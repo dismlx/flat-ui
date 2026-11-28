@@ -1552,7 +1552,7 @@ local function newFrame(W, parent, opts)
 		end
 		function f.SetStatusBarTexture(_, asset)
 			barCall("SetStatusBarTexture")
-			if type(asset) ~= "string" then
+			if type(asset) ~= "string" and not (isnum(asset) and asset > 0) then
 				bad(W, "SetStatusBarTexture: an asset name is expected")
 			end
 			local fault = W.au and W.au.fault.barTexture
@@ -20237,6 +20237,7 @@ local BTN_ON, BTN_OFF = BUTTON_ON, BUTTON_OFF
 local function held(path)
 	return function(S) return tostring(S.W.ns.Get(path)) .. "/" .. tostring(S.W.read(path)) end
 end
+TOC.PROBE_WORLD = { ["general.cursorRingClass"] = { cooldowns = true }, ["general.cursorRingShake"] = { cooldowns = true } }
 do local PROBES = {
 	{ "general.thickness", 3, function(S) return thick(S, S.o.healthBar) .. "," .. thick(S, S.o.castBar) end, "1,1", "3,3" },
 	{ "general.border", "ff336699", function(S) return ring(S, S.o.healthBar) .. " " .. ring(S, S.o.castBar) end, "0.00,0.00,0.00 0.00,0.00,0.00", "0.20,0.40,0.60 0.20,0.40,0.60" },
@@ -21071,18 +21072,26 @@ do local PROBES = {
 			to, from = other[2], labelOf[row.default]
 			base, changed = row.default .. "/" .. from, other[1] .. "/" .. other[2]
 		end
-		local probe = { path, to, held(path), base, changed, from = from }
-		if row.needs then
+		local probe = { path, to, held(path), base, changed, from = from, world = TOC.PROBE_WORLD[path] }
+		local from = row
+		while from.needs do
 			local need = true
-			if row.needsIn then
-				need = row.needsIn[1]
-				for _, choice in ipairs(ROW[row.needs].choices or {}) do
+			if from.needsIn then
+				need = from.needsIn[1]
+				for _, choice in ipairs(ROW[from.needs].choices or {}) do
 					if choice[1] == need then
 						need = choice[2]
 					end
 				end
 			end
-			probe.pre = { { row.needs, need } }
+			probe.pre = probe.pre or {}
+			table.insert(probe.pre, 1, { from.needs, need })
+			from = ROW[from.needs]
+		end
+		local switch = ROW[row.page .. ".enabled"]
+		if switch and switch ~= row and switch.default == false then
+			probe.pre = probe.pre or {}
+			table.insert(probe.pre, 1, { switch.path, true })
 		end
 		PROBES[#PROBES + 1] = probe
 	end end
