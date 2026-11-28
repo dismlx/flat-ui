@@ -30224,14 +30224,14 @@ TOC.guard(function()
 	function NP.rim(W, F)
 		local made = {}
 		for _, f in ipairs(W.addonFrames) do
-			if f.parent == F.hb then
-				made[f] = true
+			if f.parent == F.hb and f.source == "Nameplates" then
+				made[#made + 1] = f
 			end
 		end
 		for _, f in ipairs(W.addonFrames) do
-			if made[f.parent] then
+			if made[2] and f.parent == made[2] then
 				local e = W.edgesOn(f)
-				if #e == 4 and e[1].height == 1 then
+				if #e == 4 then
 					return e[1].shown and ("%.2f,%.2f,%.2f/%s"):format(e[1].color[1], e[1].color[2], e[1].color[3], g(e[1].height)) or "hidden"
 				end
 			end
@@ -30647,7 +30647,7 @@ TOC.guard(function()
 
 	local function cdHolder(W)
 		for _, f in ipairs(W.addonFrames) do
-			if f.parent == W.env.UIParent and f.scripts and f.scripts.OnUpdate and (W.rawOf[f] and W.rawOf[f].source or f.source) == "Cooldowns" then
+			if f.parent == W.env.UIParent and f.scripts and f.scripts.OnUpdate and f.source == "Cooldowns" then
 				return f
 			end
 		end
