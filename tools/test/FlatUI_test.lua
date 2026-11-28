@@ -1178,8 +1178,11 @@ local function newFrame(W, parent, opts)
 		end
 	end
 	function f.CreateTexture(_, name, layer, template, sublevel)
-		if name ~= nil or not LAYERS[layer] or template ~= nil or (sublevel ~= nil and (not isnum(sublevel) or sublevel < -8 or sublevel > 7)) then
+		if name ~= nil or (layer ~= nil and not LAYERS[layer]) or template ~= nil or (sublevel ~= nil and (not isnum(sublevel) or sublevel < -8 or sublevel > 7)) then
 			bad(W, "CreateTexture arguments")
+		end
+		if layer == nil then
+			layer, sublevel = "ARTWORK", sublevel or 0
 		end
 		if f.fault.createTexture then
 			error("CreateTexture failed", 0)
@@ -47215,6 +47218,7 @@ local function windowWorld(prep, opts)
 		W.env.UIPanelWindows.MinimapCluster = { area = "left" }
 		W.bframe("ContainerFrameCombinedBags", { point = { "BOTTOMRIGHT", ui, "BOTTOMRIGHT", 0, 100 }, width = 300, height = 100, hidden = true })
 		W.rawOf[W.env.CharacterFrame].level = 7
+		W.rawOf[W.env.PlayerFrame].points = { { "TOPLEFT", ui, "TOPLEFT", 20, -10 } }
 		W.env.UpdateContainerFrameAnchors = function() end
 		for name in pairs(W.env.UIPanelWindows) do
 			if W.env[name] then
