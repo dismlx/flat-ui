@@ -52915,10 +52915,24 @@ TOC.guard(function()
 	local function colour(o, r, g, b) return o and near(o.r, r, 1e-6) and near(o.g, g, 1e-6) and near(o.b, b, 1e-6) end
 	local function ringFrame(W)
 		for _, frame in ipairs(W.addonFrames) do
-			if frame.strata == "BACKGROUND" then
+			if frame.strata == "BACKGROUND" and frame.allPoints ~= nil and frame.allPoints == W.env.Minimap then
 				return frame
 			end
 		end
+	end
+	local function hudMasks(W, H)
+		local list = {}
+		for _, m in ipairs(W.addonMasks) do
+			local f, depth = m.owner, 0
+			while f ~= nil and depth < 20 do
+				if f == H.cluster then
+					list[#list + 1] = m
+					break
+				end
+				f, depth = (W.rawOf[f] or f).parent, depth + 1
+			end
+		end
+		return list
 	end
 	local function every(list, fn)
 		for _, item in ipairs(list) do
@@ -52933,12 +52947,12 @@ TOC.guard(function()
 	local W = H.W
 	TOC.guard(function()
 		local ring = ringFrame(W)
-		local disc, mask = ring and ring.regions[1], W.addonMasks[1]
+		local disc, mask = ring and ring.regions[1], hudMasks(W, H)[1]
 		check("hud minimap: the ring, its underlay, the plate of the zone name and the medallion border are transparent; the sun and moon stay",
 			H.compass.alpha == 0 and H.underlay.alpha == 0 and H.headerPlate.alpha == 0 and H.headerGlow.alpha == 0 and H.dielBorder.alpha == 0 and H.dielIcon.alpha == 1)
 		check("hud minimap: the border is a disc under the map, a pixel larger on every side and cut by the map's own mask, which the addon does not change",
 			ring and ring.parent == H.container and ring.allPoints == H.map and disc.color and near(disc.color[1], 0) and disc.color[4] == 1 and disc.shown
-				and #W.addonMasks == 1 and mask.atlas == MAP_MASK and mask.allPoints == disc and disc.masks[mask] and #disc.points == 2 and H.maskCalls == 0
+				and #hudMasks(W, H) == 1 and mask.atlas == MAP_MASK and mask.allPoints == disc and disc.masks[mask] and #disc.points == 2 and H.maskCalls == 0
 				and disc.points[1][1] == "TOPLEFT" and near(disc.points[1][4], -T) and near(disc.points[1][5], T) and disc.points[2][1] == "BOTTOMRIGHT" and near(disc.points[2][4], T)
 				and near(disc.points[2][5], -T), ring and disc.points[1] and tostring(disc.points[1][4]))
 		check("hud minimap: the zone name has a thin border and a background round its button, ZoneTextButton", ringOf(W, H.header, 1, 0, 0, 0) and W.state(H.header) == "SB")
@@ -53306,7 +53320,7 @@ TOC.guard(function()
 			D.W.look(D.bags.KeyRingButton.btn) == nil and D.bags.KeyRingButton.normal.alpha == 1 and D.W.look(D.buff.icon) == nil and D.exp.back.alpha == 1 and D.exp.fillRaw.atlas == EXP
 				and D.micro.CharacterMicroButton.plate.alpha == 1 and D.xp.BarFrameTexture.alpha == 1 and D.compass.alpha == 0 and D.W.state(D.header) == "SB")
 		local O = login({ saved = { options = { ["hud.enabled"] = false } } })
-		check("hud: the page off at login touches nothing", #O.W.diff("hud") == 0 and ringFrame(O.W) == nil and #O.W.addonMasks == 0 and O.W.look(O.header) == nil and O.W.look(O.tracking) == nil and O.W.look(O.trackButton) == nil
+		check("hud: the page off at login touches nothing", #O.W.diff("hud") == 0 and ringFrame(O.W) == nil and #hudMasks(O.W, O) == 0 and O.W.look(O.header) == nil and O.W.look(O.tracking) == nil and O.W.look(O.trackButton) == nil
 			and O.W.line("Minimap and HUD") == "Minimap and HUD: off")
 	end)
 
@@ -53413,7 +53427,7 @@ TOC.guard(function()
 		do
 			local H = login()
 			local W = H.W
-			K.before = K.cover(W) == nil and W.env.HybridMinimap == nil and W.line("Minimap in cities") == K.NOLOAD and #W.addonMasks == 1
+			K.before = K.cover(W) == nil and W.env.HybridMinimap == nil and W.line("Minimap in cities") == K.NOLOAD and #hudMasks(W, H) == 1
 			K.load(H, false)
 			local raw = H.cityRaw
 			check("city: before the game loads the city map nothing of it is made and the status says it is not loaded", K.before)
