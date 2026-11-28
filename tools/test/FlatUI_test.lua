@@ -67531,13 +67531,22 @@ function PT.runNav()
 		PT.go(W, "Home")
 		check("window nav: and it is listed again in the profile it was made in", PT.button(W, "Undo") ~= nil and #Hm.Log() == 1)
 		local a, b = { path = "x.a", label = "A" }, { path = "x.b", label = "B" }
+		local now = { ["x.a"] = 2, ["x.b"] = 2 }
+		local get = ns.Get
+		ns.Get = function(path)
+			if now[path] ~= nil then return now[path] end
+			return get(path)
+		end
 		Hm.Noted(a, 1, 2)
 		Hm.Noted(b, 1, 2)
+		now["x.a"] = 3
 		Hm.Noted(a, 2, 3)
 		local log = Hm.Log()
 		check("window nav: a setting has one line, the newest, with the value it had at first", #log == 3 and log[1].item == a and log[1].old == 1 and log[1].new == 3 and log[2].item == b, #log)
+		now["x.a"] = 1
 		Hm.Noted(a, 3, 1)
 		check("window nav: and a change back to the first value takes it away", #Hm.Log() == 2 and Hm.Log()[1].item == b)
+		ns.Get = get
 		clean(W, "window nav record")
 		local H = PT.world({ firstStart = true })
 		H.ns.OpenPanel()
@@ -67613,17 +67622,19 @@ function PT.runNav()
 		local function le(at) return head:byte(at) + head:byte(at + 1) * 256 end
 		check("window nav: Panel.tga is a 512 by 512 true colour image with 32 bits", #head == 18 and head:byte(3) == 2 and le(13) == 512 and le(15) == 512 and head:byte(17) == 32)
 		local cells, count, high = {}, 0, 0
-		for name, cell in pairs(ns.PanelNav.CELLS) do
-			if cells[cell] then count = count + 100 end
-			cells[cell] = name
-			count = count + 1
+		for _, cell in pairs(ns.PanelNav.CELLS) do
+			if not cells[cell] then count = count + 1 end
+			cells[cell] = true
 			high = math.max(high, cell)
 		end
 		local missing = {}
 		for _, key in ipairs(N.keys) do
 			if ns.PanelNav.CELLS[key] == nil then missing[#missing + 1] = key end
 		end
-		check("window nav: the 29 modules, Home, setup, Profiles and seven glyphs each have a cell of their own in the 8 by 8 atlas", count == 39 and high == 38 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
+		for _, key in ipairs({ "home", "setup", "profiles", "chevron", "check", "search", "close", "reset", "eye", "more" }) do
+			if ns.PanelNav.CELLS[key] == nil then missing[#missing + 1] = key end
+		end
+		check("window nav: the 36 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
 		local texture = PT.window(W):CreateTexture(nil, "ARTWORK", nil, 0)
 		ns.PanelNav.Cell(texture, "home")
 		local tc = W.rawOf[texture].texCoord
@@ -67718,18 +67729,20 @@ function PT.runTabs()
 		end
 	end
 	T.TABS = {
-		{ "Flat UI", "General, Colours" },
+		{ "Flat UI", "General, Colours, Options and setup" },
 		{ "Unit frames", "General, Per frame, Bars and pictures, Text, Icons and auras" },
-		{ "Nameplates", "General, Health bar, Colours, Threat, Text, Cast bar, Target and marks, Auras, Game settings" },
-		{ "Personal resource display", "General, Your buffs" },
+		{ "Nameplates", "General, Health bar, Colours, Threat, Text, Cast bar, Marks and icons, Auras, More" },
 		{ "Cast bars", "General, Size, Text and icon" },
+		{ "Personal resource display", "General, Your buffs" },
 		{ "Action bars", "General, Button text, Colours and cooldowns, Glows and animations" },
-		{ "Cooldowns", "General, States and text, Cooldown pulse" },
-		{ "Trackers", "General, Tracker look, Low and missing, Tracker" },
-		{ "Minimap and buffs", "General, Minimap, Buffs and debuffs, Bars, bags and micro menu, Tracker, loot and alerts" },
-		{ "Windows", "General, Which windows, Bags and items" },
-		{ "Chat and tooltips", "General, Chat text, Tooltips" },
-		{ "Errands", "General, Levelling" },
+		{ "Cooldowns", "General, States and text, Rows 2 to 4, Cooldown pulse" },
+		{ "Trackers", "General, Look and position, Low and missing, Proc alerts, Edit a tracker" },
+		{ "Combat text", "General, Scroll areas, Hits and colours, Friendly units, You and warnings" },
+		{ "Gear comparison", "General, Window and finder" },
+		{ "Chat", "General, Chat text" },
+		{ "Tooltips", "General, Combat and extra lines" },
+		{ "Windows", "General, Which windows" },
+		{ "Errands", "General, Popups and invites, Quests and levelling" },
 	}
 
 	TOC.guard(function()
@@ -67744,11 +67757,16 @@ function PT.runTabs()
 			local got = joined(PT.tabTexts(W))
 			if got ~= item[2] then bad[#bad + 1] = item[1] .. ": " .. got end
 		end
-		for _, name in ipairs({ "Fonts", "Swing timers", "Bar block", "Bar blocks", "Mount key", "Defensives on you", "Party cooldowns", "Enemy cooldowns", "Threat list", "Healer mana", "Group tools", "Combat text", "Drink and health macros", "Movers", "Fading", "Tooltip" }) do
+		local plain = { "Fonts", "Swing timers", "Bar block", "Class and item bars", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns", "Party cooldowns", "Threat list",
+			"Healer mana", "Group tools", "Ping bar", "Spell tooltips", "Hit table", "Trinket queue", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers",
+			"Experience and menu bars", "Data panels", "Bags", "Item slots", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Movers", "Fading",
+			"Hidden frames", "Tooltip position" }
+		for _, name in ipairs(plain) do
 			PT.go(W, name)
+			if PT.title(W) ~= name then bad[#bad + 1] = name .. " is not open" end
 			if #PT.tabTexts(W) ~= 0 then bad[#bad + 1] = name .. " has tabs: " .. joined(PT.tabTexts(W)) end
 		end
-		check("window tabs: the 40 child pages are the tabs of twelve modules, in the order of the design, and the other sixteen modules have none", children == 40 and #bad == 0, children .. " " .. joined(bad))
+		check("window tabs: the 44 child pages are the tabs of fourteen modules, in the order of the design, and the other 32 pages have none", children == 44 and #plain == 32 and #bad == 0, children .. " " .. joined(bad))
 		PT.go(W, "Nameplates")
 		PT.go(W, "Health bar")
 		check("window tabs: a tab shows under the title of its module, and the sidebar lists the module and no tab", PT.title(W) == "Nameplates" and PT.page(W, "Health bar") == nil
@@ -67788,16 +67806,16 @@ function PT.runTabs()
 		PT.go(W, "Nameplates")
 		PT.go(W, "Health bar")
 		local list = T.crumbs(W)
-		check("window tabs: the breadcrumb says the group, the module and the tab, with a sign between the parts", T.crumbTexts(W) == "Frames, Nameplates, Health bar" and T.count(W, ">") == 2, T.crumbTexts(W))
+		check("window tabs: the breadcrumb says the group, the module and the tab, with a sign between the parts", T.crumbTexts(W) == "Frames and bars, Nameplates, Health bar" and T.count(W, ">") == 2, T.crumbTexts(W))
 		check("window tabs: the module and the tab are links, the group is not", #list == 3 and list[1].raw.mouse == false and list[2].raw.mouse == true and list[3].raw.mouse == true)
 		check("window tabs: the breadcrumb is in the line under the top of the column and the parts follow each other", #list == 3 and near(W.rectOf(list[1].raw), W.rectOf(PT.window(W)) + 232 + 16) and list[2].l > list[1].l + 20 and list[3].l > list[2].l + 40)
 		check("window tabs: the last part of the breadcrumb has the full text colour and the others the dim one", T.rgb(list[3].raw.fonts[1].textColor) == "eceee6" and T.rgb(list[1].raw.fonts[1].textColor) == "a9ae9f"
 			and T.rgb(list[2].raw.fonts[1].textColor) == "a9ae9f", T.rgb(list[3].raw.fonts[1].textColor))
 		PT.press(W, list[2].raw)
-		check("window tabs: the module in the breadcrumb opens the module on its first tab", T.line(PT.tab(W, "General")) == "9a9cf0" and T.crumbTexts(W) == "Frames, Nameplates, General" and PT.title(W) == "Nameplates")
+		check("window tabs: the module in the breadcrumb opens the module on its first tab", T.line(PT.tab(W, "General")) == "9a9cf0" and T.crumbTexts(W) == "Frames and bars, Nameplates, General" and PT.title(W) == "Nameplates")
 		PT.press(W, PT.tab(W, "Auras"))
 		PT.press(W, T.crumbs(W)[3].raw)
-		check("window tabs: the tab in the breadcrumb stays on the tab", T.line(PT.tab(W, "Auras")) == "9a9cf0" and T.crumbTexts(W) == "Frames, Nameplates, Auras")
+		check("window tabs: the tab in the breadcrumb stays on the tab", T.line(PT.tab(W, "Auras")) == "9a9cf0" and T.crumbTexts(W) == "Frames and bars, Nameplates, Auras")
 		PT.go(W, "Fonts")
 		check("window tabs: a module with no tab has the group and the module", T.crumbTexts(W) == "Look, Fonts" and T.count(W, ">") == 1, T.crumbTexts(W))
 		PT.go(W, "Home")
@@ -67821,7 +67839,7 @@ function PT.runTabs()
 		local wl = W.rectOf(PT.window(W))
 		local hidden, seen = {}, {}
 		for _, text in ipairs(shown) do seen[text] = true end
-		for _, text in ipairs({ "Game settings", "Long page name one", "Long page name two", "Long page name three" }) do
+		for _, text in ipairs({ "Size and clicks", "Long page name one", "Long page name two", "Long page name three" }) do
 			if not seen[text] then hidden[#hidden + 1] = text end
 		end
 		local ml, _, mw = W.rectOf(more)
@@ -67837,7 +67855,7 @@ function PT.runTabs()
 		check("window tabs: the menu of More ends inside the window and at the right edge of More", ll + lw <= wl2 + ww2 + 0.01 and math.abs((ll + lw) - (ml + mw)) < 0.01, ll .. " " .. lw .. " | " .. ml .. " " .. mw .. " | " .. wl2 .. " " .. ww2)
 		PT.press(W, PT.linesOf(W, list)[#lines].raw)
 		check("window tabs: a line of the menu opens the tab, and More has the line while the tab is folded", PT.title(W) == "Nameplates" and PT.row(W, "Tab row 3") ~= nil and T.line(PT.tab(W, "More")) == "9a9cf0" and PT.list(W) == nil
-			and T.crumbTexts(W) == "Frames, Nameplates, Long page name three", T.crumbTexts(W))
+			and T.crumbTexts(W) == "Frames and bars, Nameplates, Long page name three", T.crumbTexts(W))
 		PT.press(W, PT.tab(W, "Auras"))
 		check("window tabs: a tab in view takes the line from More", T.line(PT.tab(W, "More")) == nil and T.line(PT.tab(W, "Auras")) == "9a9cf0")
 		clean(W, "window tabs more")
@@ -67869,7 +67887,7 @@ function PT.runTabs()
 		local pl, _, pw = W.rectOf(PT.chip(W, "Player"))
 		check("window tabs: the chips are 24 high with 10 inside at each side and 4 between them", near(W.rectOf(PT.chip(W, "Target")) - (pl + pw), 4) and near(W.rectOf(PT.chip(W, "Player").fonts[1]) - pl, 10))
 		check("window tabs: the chooser is under the tabs, and the page is 66 shorter", cb < tb and near(ch, 24) and near(sb + sh, wb + wh - 166) and near(sh, 540 - 66), g(sb + sh - wb))
-		check("window tabs: the breadcrumb says Per frame", T.crumbTexts(W) == "Frames, Unit frames, Per frame", T.crumbTexts(W))
+		check("window tabs: the breadcrumb says Per frame", T.crumbTexts(W) == "Frames and bars, Unit frames, Per frame", T.crumbTexts(W))
 		local wrong = {}
 		for index, name in ipairs(ORDER) do
 			PT.press(W, PT.chip(W, name))
@@ -67925,7 +67943,7 @@ function PT.runTabs()
 	TOC.guard(function()
 		local W = PT.open({ saved = { options = {}, panel = { page = "nameplatesHealth" } } })
 		check("window tabs: a window that was left on a child page opens the module on that tab", PT.title(W) == "Nameplates" and T.line(PT.tab(W, "Health bar")) == "9a9cf0" and T.line(PT.tab(W, "General")) == nil
-			and T.crumbTexts(W) == "Frames, Nameplates, Health bar")
+			and T.crumbTexts(W) == "Frames and bars, Nameplates, Health bar")
 		PT.press(W, PT.tab(W, "Auras"))
 		check("window tabs: the tab opened last is the page the window opens on the next time", W.env.FlatUIDB.panel.page == "nameplatesAuras")
 		PT.go(W, "Home")
@@ -67959,7 +67977,7 @@ function PT.runTabs()
 		PT.type(PT.searchBox(W), "border")
 		check("window tabs: a search takes the tabs and the breadcrumb away", PT.title(W) == "Search" and PT.tab(W, "Health bar") == nil and T.crumbTexts(W) == "" and T.count(W, ">") == 0)
 		PT.type(PT.searchBox(W), "")
-		check("window tabs: and the module comes back on the tab it was on", PT.title(W) == "Nameplates" and T.line(PT.tab(W, "Health bar")) == "9a9cf0" and T.crumbTexts(W) == "Frames, Nameplates, Health bar")
+		check("window tabs: and the module comes back on the tab it was on", PT.title(W) == "Nameplates" and T.line(PT.tab(W, "Health bar")) == "9a9cf0" and T.crumbTexts(W) == "Frames and bars, Nameplates, Health bar")
 		clean(W, "window tabs links")
 	end)
 
@@ -67981,19 +67999,19 @@ function PT.runTabs()
 		PT.go(W, "Nameplates")
 		ns.Set("panel.sidebar", "rail")
 		local wl = W.rectOf(PT.window(W))
-		check("window tabs: with the icon rail the tabs are all there and start at the rail", joined(PT.tabTexts(W)) == T.TABS[3][2] and near(W.rectOf(PT.tab(W, "General")), wl + 56 + 16), joined(PT.tabTexts(W)))
+		check("window tabs: with the icon rail the tabs are all there and start at the rail", joined(PT.tabTexts(W)) == "General, Health bar, Colours, Threat, Text, Cast bar, Marks and icons, Auras, Size and clicks" and near(W.rectOf(PT.tab(W, "General")), wl + 56 + 16), joined(PT.tabTexts(W)))
 		ns.Set("panel.sidebar", "full")
 		ns.Set("panel.density", "roomy")
 		PT.go(W, "Unit frames")
 		PT.press(W, PT.tab(W, "Per frame"))
-		check("window tabs: a change of Density builds the pages again, and the tabs and the chooser are still there", joined(PT.tabTexts(W)) == T.TABS[2][2] and PT.chip(W, "Player") ~= nil and T.crumbTexts(W) == "Frames, Unit frames, Per frame", joined(PT.tabTexts(W)) .. " | " .. T.crumbTexts(W))
+		check("window tabs: a change of Density builds the pages again, and the tabs and the chooser are still there", joined(PT.tabTexts(W)) == T.TABS[2][2] and PT.chip(W, "Player") ~= nil and T.crumbTexts(W) == "Frames and bars, Unit frames, Per frame", joined(PT.tabTexts(W)) .. " | " .. T.crumbTexts(W))
 		ns.Set("panel.density", "comfortable")
 		do
 			local panel = W.env.FlatUIDB.panel
 			local frame = panel.frame
 			panel.frame = "unitframesRaid"
 			ns.Set("panel.font", "arial")
-			check("window tabs: a change of Window font lays the tabs and the breadcrumb out again", panel.frame == frame and T.crumbTexts(W) == "Frames, Unit frames, Per frame", tostring(panel.frame) .. " | " .. T.crumbTexts(W))
+			check("window tabs: a change of Window font lays the tabs and the breadcrumb out again", panel.frame == frame and T.crumbTexts(W) == "Frames and bars, Unit frames, Per frame", tostring(panel.frame) .. " | " .. T.crumbTexts(W))
 			ns.Set("panel.font", "sans")
 		end
 		ns.Set("panel.accent", "sage")
