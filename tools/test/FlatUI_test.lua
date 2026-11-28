@@ -64729,29 +64729,30 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 72 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 72 and rows == 1792 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 72 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 72 and rows == 1802 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
-		check("setup: steps 1 to 55 are the ones built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", joined(built) == "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55" and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours"
-			and #steps[1].rows == 6 and #steps[2].rows == 23)
+		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
+			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
 		local settings = {}
 		for _, page in ipairs(ns.PAGES) do
-			if page.key == "general" then
+			if page.key == "generalWindow" then
 				for _, item in ipairs(page) do
-					if item.path == "setup.newCharacter" or item.path == "setup.choices" then settings[#settings + 1] = item end
+					if item.path and item.path:find("^setup%.") then settings[#settings + 1] = item end
 				end
 			end
 		end
-		check("setup: the Flat UI page has the two settings, held outside every profile, with Show profiles and Main choices as the defaults", #settings == 2 and settings[1].label == "Profile on a new character"
-			and settings[1].default == "ask" and settings[1].live == true and settings[2].label == "Choices in each step" and settings[2].default == "main" and settings[2].choices[1][2] == "Main choices"
-			and settings[2].choices[2][2] == "Every choice")
+		check("setup: the Options and setup tab has the four settings of setup, held outside every profile, with the welcome screen, a new character, the Default profile and one line as the defaults",
+			#settings == 4 and settings[1].label == "Profile on a new character" and settings[1].default == "ask" and settings[1].live == true
+			and settings[2].label == "Welcome screen shows" and settings[2].default == "character" and settings[3].label == "Keep this look uses" and settings[3].default == "default"
+			and settings[4].label == "Setup result in chat" and settings[4].default == "line", #settings)
 		local before = SU.deep(W.env.FlatUIDB.profiles)
 		ns.Set("setup.newCharacter", "default")
-		ns.Set("setup.choices", "all")
-		check("setup: they read and write FlatUIDB.setup and no profile", ns.Get("setup.newCharacter") == "default" and ns.Get("setup.choices") == "all" and W.env.FlatUIDB.setup.newCharacter == "default"
-			and W.env.FlatUIDB.setup.choices == "all" and SU.same(W.env.FlatUIDB.profiles, before))
-		ns.Set("setup.choices", "bogus")
+		ns.Set("setup.say", "none")
+		check("setup: they read and write FlatUIDB.setup and no profile", ns.Get("setup.newCharacter") == "default" and ns.Get("setup.say") == "none" and W.env.FlatUIDB.setup.newCharacter == "default"
+			and W.env.FlatUIDB.setup.say == "none" and SU.same(W.env.FlatUIDB.profiles, before))
+		ns.Set("setup.say", "bogus")
 		W.env.FlatUIDB.setup.newCharacter = "text"
-		check("setup: a value they cannot hold reads as the default", ns.Get("setup.choices") == "all" and ns.Get("setup.newCharacter") == "ask")
+		check("setup: a value they cannot hold reads as the default", ns.Get("setup.say") == "none" and ns.Get("setup.newCharacter") == "ask", tostring(ns.Get("setup.say")) .. " " .. tostring(ns.Get("setup.newCharacter")))
 		clean(W, "setup files")
 	end)
 
@@ -64789,20 +64790,20 @@ function PT.runSetup()
 		local W = PT.world()
 		W.combat = true
 		local first = W.ns.OpenSetup()
-		check("setup: /flatui setup in combat before the window was built says it opens after combat, and builds nothing", first == false and PT.window(W) == nil and joined(W.out) == "Setup opens after combat.", joined(W.out))
+		check("setup: /flatui setup in combat before the window was built says it opens after combat, and builds nothing", first == false and PT.window(W) == nil and joined(W.out) == "Flat UI: setup opens after the fight.", joined(W.out))
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
 		W.flush()
-		check("setup: and setup opens when the fight is over", W.ns.PanelShown() and PT.title(W) == "New profile" and #W.errors == 0 and #W.violations == 0)
+		check("setup: and setup opens when the fight is over", W.ns.PanelShown() and PT.title(W) == "Your character" and #W.errors == 0 and #W.violations == 0)
 		local V = PT.world()
-		check("setup: /flatui setup opens setup, prints nothing and leaves the game's options shut", V.slash("setup") == "" and V.ns.PanelShown() and PT.title(V) == "New profile" and V.opened == nil)
-		check("setup: typed again it stays in setup", V.slash("setup") == "" and V.ns.PanelShown() and PT.title(V) == "New profile")
+		check("setup: /flatui setup opens setup, prints nothing and leaves the game's options shut", V.slash("setup") == "" and V.ns.PanelShown() and PT.title(V) == "Your character" and V.opened == nil)
+		check("setup: typed again it stays in setup", V.slash("setup") == "" and V.ns.PanelShown() and PT.title(V) == "Your character")
 		V.slash("")
 		check("setup: /flatui with the window open in setup hides it, and the next one opens the options pages", not V.ns.PanelShown() and (V.slash("") == "") and V.ns.PanelShown() and PT.title(V) == "Flat UI")
-		check("setup: /flatui help lists /flatui setup", has(V.slash("help"), "/flatui setup - set up a new profile step by step"))
+		check("setup: /flatui help lists /flatui setup", has(V.slash("help"), "/flatui setup - walk round your screen in six short stops"))
 		local O = PT.open()
 		O.ns.OpenSetup()
-		check("setup: with the options window open already, setup takes it", PT.title(O) == "New profile" and O.ns.PanelShown())
+		check("setup: with the options window open already, setup takes it", PT.title(O) == "Your character" and O.ns.PanelShown())
 		SU.press(O, "Close")
 		check("setup: Close with nothing chosen closes at once and keeps nothing", not O.ns.PanelShown() and O.env.FlatUIDB.setup == nil or next(O.env.FlatUIDB.setup.drafts or {}) == nil)
 		O.ns.OpenPanel()
@@ -64814,10 +64815,10 @@ function PT.runSetup()
 		local W = SU.world()
 		W.ns.OpenPanel()
 		PT.go(W, "Profiles")
-		local button = PT.button(W, "Set up a new profile")
-		check("setup: the Profiles page has the button Set up a new profile", button ~= nil)
+		local button = PT.button(W, "Set up my screen")
+		check("setup: the Profiles page has the button Set up my screen", button ~= nil)
 		PT.press(W, button or PT.window(W))
-		check("setup: and it opens setup at New profile", PT.title(W) == "New profile" and W.ns.Setup.cur == 0)
+		check("setup: and it opens setup at its first stop", PT.title(W) == "Your character", tostring(PT.title(W)))
 		local S = W.ns.Setup
 		S.Set("general.thickness", 3)
 		PT.escape(W)
@@ -64825,9 +64826,9 @@ function PT.runSetup()
 			and W.ns.SetupHasDraft() == true)
 		W.ns.OpenPanel()
 		PT.go(W, "Profiles")
-		check("setup: and then the button says Continue setup", PT.button(W, "Continue setup") ~= nil and PT.button(W, "Set up a new profile") == nil)
+		check("setup: and then the button says Continue setup", PT.button(W, "Continue setup") ~= nil and PT.button(W, "Set up my screen") == nil)
 		SU.press(W, "Continue setup")
-		check("setup: and Continue setup opens the kept draft", PT.title(W) == "New profile" and W.ns.Setup.draft.values["general.thickness"] == 3)
+		check("setup: and Continue setup opens the kept draft", PT.title(W) == "Your character" and W.ns.Setup.draft.values["general.thickness"] == 3, tostring(PT.title(W)))
 		clean(W, "setup profiles page")
 	end)
 
