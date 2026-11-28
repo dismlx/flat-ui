@@ -851,7 +851,7 @@ end
 
 local watch = CreateFrame("Frame")
 ns.Own[watch] = true
-watch:RegisterEvent("PLAYER_ENTERING_WORLD")
+pcall(watch.RegisterEvent, watch, "PLAYER_ENTERING_WORLD")
 watch:SetScript("OnEvent", function(self)
 	self:UnregisterEvent("PLAYER_ENTERING_WORLD")
 	local ok, err = pcall(W.Login)

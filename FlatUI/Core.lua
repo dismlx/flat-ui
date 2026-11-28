@@ -1850,10 +1850,14 @@ function ns.AddSlash(key, word, fn, help)
 		return false
 	end
 	module.slash[word] = fn
-	module.help = module.help or {}
-	for _, line in ipairs(help or {}) do
-		module.help[#module.help + 1] = line
+	local lines = {}
+	for _, line in ipairs(module.help or {}) do
+		lines[#lines + 1] = line
 	end
+	for _, line in ipairs(help or {}) do
+		lines[#lines + 1] = line
+	end
+	module.help = lines
 	return true
 end
 

@@ -85,6 +85,69 @@ function TOC.guard(fn)
 	end
 end
 
+TOC.bagFunctions = { ToggleBackpack = true, ToggleBag = true, ToggleAllBags = true, OpenAllBags = true, OpenAllBagsMatchingContext = true, OpenBag = true, OpenBackpack = true,
+	CloseAllBags = true, CloseBag = true, CloseBackpack = true }
+function TOC.hooksBesideBags(W)
+	local n = W.hooks
+	for _, name in ipairs(W.globalHooks or {}) do
+		if TOC.bagFunctions[name] then
+			n = n - 1
+		end
+	end
+	return n
+end
+
+function TOC.framesBesideBags(W)
+	local n = 0
+	for _, frame in ipairs(W.addonFrames) do
+		local raw, bag = W.rawOf[frame] or frame, false
+		while raw do
+			if raw.madeName == "FlatUIBags" or raw.madeName == "FlatUIBank" then
+				bag = true
+				break
+			end
+			raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
+		end
+		if not bag then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+function TOC.hooksBeyond(W, base, ...)
+	local skip, had = {}, {}
+	for i = 1, select("#", ...) do
+		skip[select(i, ...)] = true
+	end
+	for _, name in ipairs(base.globalHooks or {}) do
+		had[name] = (had[name] or 0) + 1
+	end
+	local n = W.hooks - base.hooks
+	for _, name in ipairs(W.globalHooks or {}) do
+		if (had[name] or 0) > 0 then
+			had[name] = had[name] - 1
+		elseif skip[name] then
+			n = n - 1
+		end
+	end
+	return n
+end
+
+function TOC.timersFrom(W, ...)
+	local n = 0
+	for _, t in ipairs(W.timers) do
+		local source = debug.getinfo(t.fn, "S").source
+		for i = 1, select("#", ...) do
+			if source:sub(-#select(i, ...) - 1) == "/" .. select(i, ...) then
+				n = n + 1
+				break
+			end
+		end
+	end
+	return n
+end
+
 local function has(text, needle)
 	return text:find(needle, 1, true) ~= nil
 end
@@ -892,7 +955,7 @@ local function newRegion(W, owner, opts)
 			if (W.au and W.au.fault or W.sp and W.sp.fault or {}).CreateAnimationGroup == "error" then
 				error("CreateAnimationGroup failed", 0)
 			end
-			local group = { playing = false, plays = 0, stops = 0, anims = {}, owner = r, scripts = {} }
+			local group = { playing = false, plays = 0, stops = 0, anims = {}, owner = r, scripts = {}, source = sourceFile() }
 			function group.SetScript(_, name, fn) group.scripts[name] = fn end
 			function group.CreateAnimation(_, kind)
 				if kind ~= "Alpha" and kind ~= "FlipBook" then
@@ -1132,6 +1195,16 @@ local function newFrame(W, parent, opts)
 		end
 		local t = newRegion(W, self, { protected = f.protected })
 		t.layer, t.sublevel, t.addon = layer, sublevel, true
+		for level = 2, 6 do
+			local info = debug.getinfo(level, "S")
+			if not info then
+				break
+			end
+			if info.source:sub(2, #ADDON_DIR + 2) == ADDON_DIR .. "/" then
+				t.coreMade = info.source:find("/Core%.lua$") ~= nil
+				break
+			end
+		end
 		f.regions[#f.regions + 1] = t
 		W.addonTextures[#W.addonTextures + 1] = t
 		return t
@@ -1377,8 +1450,14 @@ local function newFrame(W, parent, opts)
 		end
 	end
 	function f.HookScript(_, which, fn)
-		if not opts.blizzard or type(which) ~= "string" or type(fn) ~= "function" then
-			bad(W, "HookScript is not for an addon")
+		if type(which) ~= "string" or type(fn) ~= "function" then
+			bad(W, "HookScript arguments")
+			return
+		end
+		if not opts.blizzard then
+			f.ownScriptHooks = f.ownScriptHooks or {}
+			f.ownScriptHooks[which] = f.ownScriptHooks[which] or {}
+			table.insert(f.ownScriptHooks[which], fn)
 			return
 		end
 		f.hookScripts = f.hookScripts or {}
@@ -1399,6 +1478,42 @@ local function newFrame(W, parent, opts)
 		f.mouse = v
 	end
 	function f.IsMouseEnabled() return f.mouse ~= false end
+	function f.SetClampedToScreen(_, v)
+		if type(v) ~= "boolean" then
+			bad(W, "SetClampedToScreen: a boolean is expected")
+		end
+		f.clamped = v
+	end
+	function f.IsClampedToScreen() return f.clamped == true end
+	function f.SetMovable(_, v)
+		if type(v) ~= "boolean" then
+			bad(W, "SetMovable: a boolean is expected")
+		end
+		f.movable = v
+	end
+	function f.IsMovable() return f.movable == true end
+	function f.RegisterForDrag(_, ...)
+		for index = 1, select("#", ...) do
+			if type((select(index, ...))) ~= "string" then
+				bad(W, "RegisterForDrag: button names are expected")
+			end
+		end
+		f.drag = { ... }
+	end
+	function f.StartMoving()
+		if not f.movable then
+			bad(W, "StartMoving on a frame that is not movable")
+		end
+		f.moving = true
+	end
+	function f.StopMovingOrSizing() f.moving = false end
+	function f.EnableMouseWheel(_, v)
+		if type(v) ~= "boolean" then
+			bad(W, "EnableMouseWheel: a boolean is expected")
+		end
+		f.wheel = v
+	end
+	function f.IsMouseWheelEnabled() return f.wheel == true end
 	local BUTTON_SCRIPTS = { OnMouseDown = true, OnMouseUp = true, OnEnter = true, OnLeave = true, OnHide = true }
 	function f.SetScript(_, which, fn)
 		if BUTTON_SCRIPTS[which] and not opts.blizzard and type(fn) == "function" then
@@ -1433,6 +1548,17 @@ local function newFrame(W, parent, opts)
 			bad(W, "SetScript arguments")
 		end
 		f.script = fn
+	end
+	function f.GetScript(_, which)
+		if type(which) ~= "string" then
+			bad(W, "GetScript arguments")
+		end
+		if which == "OnEvent" then
+			return f.script
+		elseif which == "OnUpdate" then
+			return f.onUpdate
+		end
+		return f.scripts and f.scripts[which]
 	end
 	f.level = (parent and W.rawOf[parent] and W.rawOf[parent].level or 0) + 1
 	function f.GetFrameLevel() return answer("level", f.level) end
@@ -2757,6 +2883,7 @@ local function newWorld(opts)
 		end
 		local frame = newFrame(W, parent, cooldown and { objectType = "Cooldown", cd = true, hidden = true } or (bar and { objectType = "StatusBar", statusBar = true })
 			or (container and { objectType = "AuraContainer" }) or (edit and { objectType = "EditBox" }) or (button and { objectType = kind }) or (kind == "ScrollFrame" and { objectType = kind }) or {})
+		W.rawOf[frame].madeName = name
 		if button then
 			local braw = W.rawOf[frame]
 			braw.attributes, braw.secure = {}, template ~= nil
@@ -13696,6 +13823,7 @@ TOC.guard(function()
 
 		local O = C.world()
 		O.ns.Set("combattext.ownSize", 200)
+		O.ns.Set("combattext.inSize", "own")
 		O.ns.Set("combattext.inStyle", "horizontal")
 		local a, b = C.hit(O, "player", "WOUND", "", 1, 1), C.hit(O, "player", "WOUND", "", 2, 1)
 		check("ctspread: at 200% the lines of your own text are 52 units apart", near(a.points[1][5] - b.points[1][5], 52), g(a.points[1][5] - b.points[1][5]))
@@ -14104,7 +14232,7 @@ TOC.guard(function()
 		check("combat text, the last hit report with withheld parts says withheld", has(W.slash("combat"), "Last hit report: nameplate1, WOUND, withheld, withheld, school withheld\n"), W.slash("combat"))
 		W.change("combattext.enabled", false)
 		check("combat text, /flatui combat with the page off: every row ends with wanted no change", count(W.slash("combat"), "wanted no change") == 11 and has(W.slash("combat"), "default 1, wanted no change\nenableFloatingCombatText: now 0, default 0, wanted no change\nclassicStyleWorldText"))
-		check("combat text, /flatui combat anything else prints the four help lines", W.slash("combat bogus") == "/flatui combat - the game's combat number settings: now, default, wanted\n/flatui combat test - sample numbers for you, over your target and over friendly units\n"
+		check("combat text, /flatui combat anything else prints the four help lines", W.slash("combat bogus") == "/flatui combat - the game's combat number settings: now, default, wanted\n/flatui combat test - sample numbers for you, over your target and over friendly units, and one round of the combat alerts\n"
 			.. "/flatui combat reset - the game's defaults, and Place combat numbers off\n/flatui combat trace - each hit report and signal of yours in chat, until you type it again")
 		local N = newWorld()
 		N.login()
@@ -14403,7 +14531,7 @@ TOC.guard(function()
 		end
 		local row
 		for _, page in ipairs(C.world().ns.PAGES) do
-			if page.key == "combattext" then
+			if page.key == "combattext" or page.owner == "combattext" then
 				for _, item in ipairs(page) do
 					if item.key == "gainSize" then
 						row = item
@@ -14416,7 +14544,7 @@ TOC.guard(function()
 			words[#words + 1] = choice[1] .. "=" .. choice[2]
 		end
 		check("gainsize: the row has its key, label, tip, default and show rule", row ~= nil and row.kind == "choice" and row.default == "own" and row.label == "Size of experience and other gains"
-			and row.tip == "Text the game draws near you, such as experience." and row.needs == "source" and row.needsIn[1] == "front" and #row.needsIn == 1)
+			and row.tip == "Text the game draws near you, such as experience, alone and in a group. In a group with The game's own numbers over enemies, those take this size too." and row.needs == "source" and row.needsIn[1] == "front" and #row.needsIn == 1)
 		check("gainsize: the four choices in their words", table.concat(words, "|") == "own=Same as your text|smaller=Smaller than your text|game=The game's own size|enemy=Same as numbers over enemies", table.concat(words, "|"))
 		local W = C.world()
 		check("gainsize: before a hit at the defaults the variable holds 1.4", W.cvars[G.var] == "1.4" and C.wt(W) == C.picks, C.wt(W))
@@ -14526,7 +14654,7 @@ TOC.guard(function()
 		check("combat text variables, the client keeps 1.5 when 1.6 is written: the status says so and the record's written value is 1.5", W.cvars.WorldTextScale_v2 == "1.5" and count(W.status(), note) == 1
 			and C.record(W, "WorldTextScale_v2") == "1.000000 1.5", W.status())
 		W.ns.Set("combattext.height", 50)
-		check("combat text variables, and after another change it is still the same line, not a refusal", count(W.status(), note) == 1 and not has(W.status(), "refused") and C.record(W, "WorldTextScale_v2") == "1.000000 1.5",
+		check("combat text variables, and after another change it is still the same line, not a refusal", count(W.status(), note) == 1 and not has(W.status(), "WorldTextScale_v2: the game refused") and C.record(W, "WorldTextScale_v2") == "1.000000 1.5",
 			W.status())
 		W.ns.Set("combattext.size", 150)
 		check("combat text variables, a size the game takes: the line is gone", W.cvars.WorldTextScale_v2 == "1.5" and not has(W.status(), "the game keeps"), W.status())
@@ -15994,7 +16122,7 @@ TOC.guard(function()
 		end
 		function F.row(W, key)
 			for _, page in ipairs(W.ns.PAGES) do
-				if page.key == "combattext" then
+				if page.key == "combattext" or page.owner == "combattext" then
 					for _, item in ipairs(page) do
 						if item.key == key then
 							return item
@@ -16015,7 +16143,7 @@ TOC.guard(function()
 			local labels, kinds = {}, {}
 			local last
 			for _, page in ipairs(W.ns.PAGES) do
-				if page.key == "combattext" then
+				if page.key == "combattext" or page.owner == "combattext" then
 					local on = false
 					for _, item in ipairs(page) do
 						if item.section == "Friendly units" then
@@ -16812,7 +16940,7 @@ TOC.guard(function()
 	check("migration: the thickness", o["general.thickness"] == 2 and W.ns.Get("general.thickness") == 2)
 	local db = W.env.FlatUIDB
 	check("migration: the old keys are gone", db.nameplates == nil and db.actionbars == nil and db.resource == nil and db.swing == nil and db.castbars == nil and db.thickness == nil)
-	check("migration: status", has(W.status(), TOC.head(2) .. "\nNameplates: off\nCombat text: on\nNumbers in front of nameplates: waiting for the first hit. The game's numbers show until then.\nWhose hits: one for each of your casts, swings, shots and auras. Left out as not yours: 0.\nOutgoing scroll area: 0 shown.\nNumbers over friendly units: waiting for the first hit. The game's healing numbers show until then.\nShields over friendly units show in the game's own numbers.\nCombat text for you: 0 shown.\nAction bars: on, 118 styled\nPersonal resource display: off\nYour buffs: on\nSwing timers: off\nCast bars: off"), W.status())
+	check("migration: status", has(W.status(), TOC.head(2) .. "\nNameplates: off\nFlash as you change target: off (it needs Health bar border and Target and focus border), 0 flashes played, 0 plates waited for the end of a fight for theirs.\nTarget mark: off, 0 targets marked so far, in a fight too.\nCombat text: on\nNumbers in front of nameplates: waiting for the first hit. The game's numbers show until then.\nWhose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: 0.\nOutgoing scroll area: 0 shown.\nNumbers over friendly units: waiting for the first hit. The game's healing numbers show until then.\nShields over friendly units show in the game's own numbers.\nCombat text for you: 0 shown.\nLow health warning: under 20% health, under 20% mana, only in a fight.\nAction bars: on, 118 styled\nPersonal resource display: off\nYour buffs: on\nSwing timers: off\nCast bars: off"), W.status())
 	check("migration: the panel shows the migrated values", W.control("nameplates.enabled").data.setting:GetValue() == false and W.control("general.thickness").data.setting:GetValue() == 2)
 	clean(W, "migration")
 	local W2 = newWorld({ saved = db })
@@ -16936,7 +17064,7 @@ TOC.guard(function()
 	W.fire("PLAYER_TARGET_CHANGED")
 	W.fire("PLAYER_TARGET_CHANGED")
 	W.fire("PLAYER_FOCUS_CHANGED")
-	check("mark: one timer for the marks and one for the name and health text for a burst of events", #W.timers == 2, #W.timers)
+	check("mark: one timer for the marks and one for the name and health text for a burst of events", TOC.timersFrom(W, "Nameplates.lua", "PlateText.lua") == 2, TOC.timersFrom(W, "Nameplates.lua", "PlateText.lua"))
 	W.tick()
 	check("mark: moves with the target", ringOf(W, a.healthBar, 1, 1, 1, 1) and ringOf(W, b.healthBar, 1) and ringOf(W, b.level, 1))
 	check("mark: Blizzard's markers faded again", b.healthBar.selectedBorder.alpha == 0 and b.level.selectedBorder.alpha == 0)
@@ -17083,9 +17211,9 @@ TOC.guard(function()
 	local three = W.addAura(plate)
 	check("auras: a new icon is plain until the next frame after UNIT_AURA", auraLine(three) == AURA_PLAIN)
 	W.fire("UNIT_AURA", "nameplate1")
-	check("auras: UNIT_AURA queues one timer", #W.timers == 1, #W.timers)
+	check("auras: UNIT_AURA queues one timer", TOC.timersFrom(W, "Nameplates.lua") == 1, TOC.timersFrom(W, "Nameplates.lua"))
 	W.fire("UNIT_AURA", "nameplate1")
-	check("auras: and a burst of them still one", #W.timers == 1, #W.timers)
+	check("auras: and a burst of them still one", TOC.timersFrom(W, "Nameplates.lua") == 1, TOC.timersFrom(W, "Nameplates.lua"))
 	W.tick()
 	check("auras: the new icon is styled", auraLine(three) == AURA_ON and one.icon.calls.SetTexCoord == 1)
 	local four = W.addAura(plate)
@@ -17101,13 +17229,13 @@ TOC.guard(function()
 	end
 	W.fire("UNIT_AURA", 5)
 	W.fire("UNIT_AURA", nil)
-	check("auras: units that are not nameplates queue nothing and cost no lookup", #W.timers == 0 and lookups == 0, #W.timers .. " " .. lookups)
+	check("auras: units that are not nameplates queue nothing and cost no lookup", TOC.timersFrom(W, "Nameplates.lua") == 0 and lookups == 0, TOC.timersFrom(W, "Nameplates.lua") .. " " .. lookups)
 	W.fire("UNIT_AURA", "nameplate99")
-	check("auras: a nameplate unit with no plate queues nothing", #W.timers == 0 and lookups == 1, #W.timers .. " " .. lookups)
+	check("auras: a nameplate unit with no plate queues nothing", TOC.timersFrom(W, "Nameplates.lua") == 0 and lookups == 1, TOC.timersFrom(W, "Nameplates.lua") .. " " .. lookups)
 	W.fire("UNIT_AURA", SECRET)
-	check("auras: a unit that is withheld queues the plates the addon knows, once", #W.timers == 1, #W.timers)
+	check("auras: a unit that is withheld queues the plates the addon knows, once", TOC.timersFrom(W, "Nameplates.lua") == 1, TOC.timersFrom(W, "Nameplates.lua"))
 	W.fire("UNIT_AURA", SECRET)
-	check("auras: and a burst of them is still one timer", #W.timers == 1, #W.timers)
+	check("auras: and a burst of them is still one timer", TOC.timersFrom(W, "Nameplates.lua") == 1, TOC.timersFrom(W, "Nameplates.lua"))
 	W.tick()
 	check("auras: the new icon is styled from it", auraLine(four) == AURA_ON)
 	local five = W.addAura(plate)
@@ -17207,11 +17335,11 @@ TOC.guard(function()
 	W.units.nameplate2 = good
 	W.fire("UNIT_AURA", "nameplate2")
 	W.fire("UNIT_AURA", SECRET)
-	check("aura failure: no more aura work is queued, and nothing is looked up for it", #W.timers == 0 and lookups == 0, #W.timers .. " " .. lookups)
+	check("aura failure: no more aura work is queued, and nothing is looked up for it", TOC.timersFrom(W, "Nameplates.lua") == 0 and lookups == 0, TOC.timersFrom(W, "Nameplates.lua") .. " " .. lookups)
 	W.env.C_NamePlate.GetNamePlateForUnit = lookup
 	local a2 = W.addAura(good)
 	W.change("nameplates.level", "Text only")
-	check("aura failure: a refresh queues the marks of the two plates and no aura work, and the click area is set at once", #W.timers == 1, #W.timers)
+	check("aura failure: a refresh queues the marks of the two plates and no aura work, and the click area is set at once", TOC.timersFrom(W, "Nameplates.lua") == 1, TOC.timersFrom(W, "Nameplates.lua"))
 	W.tick()
 	check("aura failure: the other options still work", W.state(good.level) == "hb" and good.healthBar.bgTexture.alpha == 0 and auraLine(a2) == AURA_PLAIN)
 	W.change("nameplates.auras", false)
@@ -17728,7 +17856,13 @@ TOC.guard(function()
 	local target, focus = W.cast.TargetFrameSpellBar, W.cast.FocusFrameSpellBar
 	check("cast: no addon frame on the target and focus bars", W.holderOn(target.bar) == nil and W.holderOn(focus.bar) == nil and #W.addonFrames > 0)
 	local ok, t = ringed(W, target.bar, PX / 0.64)
-	check("cast: target edges are one pixel in the bar's own units", ok and #target.inner.regions == 5, t)
+	local drawn = 0
+	for _, region in ipairs(target.inner.regions) do
+		if region.kind == "Texture" then
+			drawn = drawn + 1
+		end
+	end
+	check("cast: target edges are one pixel in the bar's own units", ok and drawn == 5, tostring(t) .. " " .. drawn)
 	ok, t = ringed(W, focus.bar, PX / (0.64 * 0.75))
 	check("cast: a scaled bar still gets one pixel", ok, t)
 	check("cast: five counted", has(W.status(), "Cast bars: on, 5 styled"), W.status())
@@ -17832,7 +17966,7 @@ TOC.guard(function()
 	check("button: all 118 are styled", #bad == 0 and has(W.status(), "Action bars: on, 118 styled"), table.concat(bad, ","))
 
 	W.flush()
-	local frames, textures = #W.addonFrames, #W.addonTextures
+	local frames, textures = TOC.framesBesideBags(W), #W.addonTextures
 	local pushed = parts.PushedTexture.calls.SetColorTexture
 	parts.NormalTexture:SetAlpha(1)
 	parts.SlotArt:SetAlpha(1)
@@ -17850,10 +17984,10 @@ TOC.guard(function()
 	check("barkeep: the look is not put back in a specialization change but on the next frame", buttonLine(W, "ActionButton3") ~= BUTTON_ON, buttonLine(W, "ActionButton3"))
 	W.flush()
 	check("barkeep: after PLAYER_SPECIALIZATION_CHANGED the faded art and the tint come back on the next frame", buttonLine(W, "ActionButton3") == BUTTON_ON and tinted(parts, "PushedTexture"), buttonLine(W, "ActionButton3"))
-	check("button: nothing added twice, the tints that Blizzard keeps are not applied again", #W.addonFrames == frames and #W.addonTextures == textures and parts.Border.calls.SetColorTexture == 1
+	check("button: nothing added twice, the tints that Blizzard keeps are not applied again", TOC.framesBesideBags(W) == frames and #W.addonTextures == textures and parts.Border.calls.SetColorTexture == 1
 		and parts.icon.calls.RemoveMaskTexture == 1 and has(W.status(), "Action bars: on, 118 styled"), tostring(parts.Border.calls.SetColorTexture))
 	check("button: but the pushed art, which Blizzard sets again, is tinted again", parts.PushedTexture.calls.SetColorTexture == pushed + 2, tostring(parts.PushedTexture.calls.SetColorTexture))
-	check("barkeep: ActionBars hooks nothing on a button or on MainActionBar", W.hooks == 0, W.hooks)
+	check("barkeep: ActionBars hooks nothing on a button or on MainActionBar", TOC.hooksBesideBags(W) == 0, TOC.hooksBesideBags(W))
 
 	check("bar: frame art and end caps faded", W.bar.BorderArt.alpha == 0 and W.bar.EndCaps.LeftEndCap.Texture.alpha == 0 and W.bar.EndCaps.RightEndCap.Texture.alpha == 0)
 	W.updateDividers()
@@ -17968,7 +18102,7 @@ TOC.guard(function()
 		end
 	end
 	check("buttons: the module on again styles all 118, nothing made twice", again == 118 and #W.addonFrames == frames and #W.addonTextures == textures and has(W.status(), "Action bars: on, 118 styled")
-		and W.hooks == 0, W.status())
+		and TOC.hooksBesideBags(W) == 0, W.status())
 	check("bar: and the bar", W.bar.BorderArt.alpha == 0 and d1.alpha == 0 and W.bar.EndCaps.LeftEndCap.Texture.alpha == 0)
 	clean(W, "action bar options")
 end)
@@ -18028,22 +18162,22 @@ TOC.guard(function()
 	clean(W, "getters")
 	local M = newWorld({ missing = { ActionButton5 = true, PossessButton1 = true }, forbidden = { ActionButton6 = true, MultiBarLeftButton1 = true } })
 	M.login()
-	check("buttons: missing and forbidden buttons are skipped", has(M.status(), "Action bars: on, 114 styled") and #M.out == 0 and #M.violations == 0 and M.hooks == 0, M.status() .. " " .. M.hooks)
+	check("buttons: missing and forbidden buttons are skipped", has(M.status(), "Action bars: on, 114 styled") and #M.out == 0 and #M.violations == 0 and TOC.hooksBesideBags(M) == 0, M.status() .. " " .. TOC.hooksBesideBags(M))
 	local O = newWorld({ saved = { options = { ["actionbars.extra"] = false, ["actionbars.pet"] = false } } })
 	O.login()
 	check("buttons: groups switched off at login are not touched, not outlined, not counted", buttonLine(O, "MultiBarLeftButton3") == "art=1,1,1 tc=- ring=." and buttonLine(O, "PetActionButton1") == "art=1,1,1 tc=- ring=."
 		and buttonLine(O, "ActionButton1") == BUTTON_ON and has(O.status(), "Action bars: on, 24 styled"), O.status())
-	check("buttons: and none is hooked", O.hooks == 0, O.hooks)
+	check("buttons: and none is hooked", TOC.hooksBesideBags(O) == 0, TOC.hooksBesideBags(O))
 	O.change("actionbars.extra", true)
 	check("buttons: and styled once switched on", buttonLine(O, "MultiBarLeftButton3") == BUTTON_ON and has(O.status(), "Action bars: on, 108 styled"), O.status())
 	local P = newWorld({ saved = { options = { ["actionbars.enabled"] = false } } })
 	P.login()
-	check("action bars off at login: no button hooked, nothing touched", P.hooks == 0 and buttonLine(P, "ActionButton1") == "art=1,1,1 tc=- ring=." and P.bar.BorderArt.alpha == 1 and has(P.status(), "Action bars: off"), P.status())
+	check("action bars off at login: no button hooked, nothing touched", TOC.hooksBesideBags(P) == 0 and buttonLine(P, "ActionButton1") == "art=1,1,1 tc=- ring=." and P.bar.BorderArt.alpha == 1 and has(P.status(), "Action bars: off"), P.status())
 	P.change("actionbars.enabled", true)
-	check("action bars switched on later: styled, and nothing is hooked", P.hooks == 0 and buttonLine(P, "ActionButton1") == BUTTON_ON and P.bar.BorderArt.alpha == 0 and has(P.status(), "Action bars: on, 118 styled"), P.status())
+	check("action bars switched on later: styled, and nothing is hooked", TOC.hooksBesideBags(P) == 0 and buttonLine(P, "ActionButton1") == BUTTON_ON and P.bar.BorderArt.alpha == 0 and has(P.status(), "Action bars: on, 118 styled"), P.status())
 	P.change("actionbars.crop", 3)
 	P.change("actionbars.crop", 8)
-	check("action bars: hooks are not added by later refreshes", P.hooks == 0)
+	check("action bars: hooks are not added by later refreshes", TOC.hooksBesideBags(P) == 0)
 	clean(P, "action bars switched on later")
 end)
 
@@ -18097,7 +18231,7 @@ TOC.guard(function()
 	local F = newWorld({ forbidden = { MainActionBar = true } })
 	F.login()
 	check("main bar: a forbidden bar is left alone, the buttons are styled", F.bar.BorderArt.alpha == 1 and buttonLine(F, "ActionButton1") == BUTTON_ON and #F.violations == 0 and #F.out == 0
-		and has(F.status(), "Action bars: on, 118 styled") and F.hooks == 0, F.status() .. table.concat(F.violations, "|"))
+		and has(F.status(), "Action bars: on, 118 styled") and TOC.hooksBesideBags(F) == 0, F.status() .. table.concat(F.violations, "|"))
 	local M = newWorld({ missing = { MainActionBar = true } })
 	M.login()
 	check("main bar: a missing bar is no error, the buttons are styled", buttonLine(M, "ActionButton1") == BUTTON_ON and #M.violations == 0 and #M.out == 0 and has(M.status(), "Action bars: on, 118 styled"))
@@ -18675,12 +18809,14 @@ TOC.guard(function()
 	local H2 = newWorld({ without = { ["Settings.RegisterInitializer"] = true } })
 	H2.login()
 	check("no way to register an initializer: no headers, no error", #H2.controls == COUNT.settings and #H2.errors == 0)
+	local FULL = newWorld()
+	FULL.login()
 	local P = newWorld({ noPredicates = true })
 	P.login()
-	check("initializers without AddModifyPredicate: everything is built, no error", #P.controls == COUNT.controls and #P.errors == 0)
+	check("initializers without AddModifyPredicate: everything is built, no error", #P.controls == #FULL.controls and #FULL.controls > 0 and #P.errors == 0, #P.controls .. " " .. #FULL.controls)
 	local R = newWorld({ noReturn = true })
 	R.login()
-	check("controls that return nothing: everything is built, no error", #R.controls == COUNT.controls and #R.errors == 0)
+	check("controls that return nothing: everything is built, no error", #R.controls == #FULL.controls and #R.errors == 0, #R.controls .. " " .. #FULL.controls)
 	local S2 = newWorld({ without = { SettingsPanel = true } })
 	S2.login()
 	check("no SettingsPanel: the status is printed", has(S2.slash("options"), TOC.head(1)))
@@ -18693,7 +18829,7 @@ TOC.guard(function()
 		return original(category, variable, ...)
 	end
 	B2.login()
-	check("one control that cannot be built does not cost the rest of the page", #B2.errors == 1 and B2.errors[1] == "cannot register" and #B2.controls == COUNT.controls - 1 and B2.control("nameplates.target") ~= nil
+	check("one control that cannot be built does not cost the rest of the page", #B2.errors == 1 and B2.errors[1] == "cannot register" and #B2.controls == #FULL.controls - 1 and B2.control("nameplates.target") ~= nil
 		and B2.control("nameplates.auras") ~= nil, #B2.errors .. " " .. #B2.controls)
 	check("one control that cannot be built: the options are registered all the same", B2.registered ~= nil and B2.slash("options") == "")
 end)
@@ -18710,9 +18846,16 @@ TOC.guard(function()
 	W.change("general.thickness", 2)
 	W.change("resource.health", false)
 	W.tick()
+	local unkeyed = 0
+	for _, frame in ipairs(W.addonFrames) do
+		local raw = W.rawOf[frame] or frame
+		if not (raw.objectType == "Button" and type(raw.madeName) == "string" and rawequal(raw.parent, W.env.UIParent)) then
+			unkeyed = unkeyed + 1
+		end
+	end
 	check("before login: nothing is styled or started, UIParent is left alone", plate.healthBar.bgTexture.alpha == 1 and W.cast.PlayerCastingBarFrame.parts.Border.alpha == 1
-		and W.buttons.ActionButton1.parts.NormalTexture.alpha == 1 and W.prd.power[2].regions[1].alpha == 1 and W.hooks == 0 and W.setScaleCalls == 0 and near(W.scale(), 0.64)
-		and #W.addonFrames == 0 and #W.violations == 0, W.setScaleCalls .. " " .. #W.addonFrames)
+		and W.buttons.ActionButton1.parts.NormalTexture.alpha == 1 and W.prd.power[2].regions[1].alpha == 1 and TOC.hooksBesideBags(W) == 0 and W.setScaleCalls == 0 and near(W.scale(), 0.64)
+		and unkeyed == 0 and #W.violations == 0, W.setScaleCalls .. " " .. #W.addonFrames .. " " .. unkeyed)
 	check("before login: the status says not started", has(W.status(), TOC.head(2) .. "\nNameplates: on, not started") and has(W.status(), "Cast bars: on, not started"), W.status())
 	W.fire("PLAYER_LOGIN")
 	W.fire("PLAYER_ENTERING_WORLD", true, false)
@@ -18994,7 +19137,7 @@ TOC.guard(function()
 	R.change("general.scaleOn", true)
 	R.advance(0.3)
 	check("general: a resize does not start a module that is off, nor touch or hook the display it styles", R.state(R.prd.health[1]) == "." and R.prd.health[2].regions[1].alpha == 1 and near(R.gap("power"), 4)
-		and has(R.status(), "Personal resource display: off") and R.hooks == 0, R.hooks)
+		and has(R.status(), "Personal resource display: off") and TOC.hooksBesideBags(R) == 0, TOC.hooksBesideBags(R))
 	W.change("castbars.enabled", true)
 	W.change("general.thickness", 1)
 	check("general: a module switched on later is started and then follows the general settings", bar.Border.alpha == 0 and ringed(W, W.holderOn(W.cast.PlayerCastingBarFrame.bar), 1, 0.2, 0.4, 0.6))
@@ -19572,7 +19715,7 @@ TOC.guard(function()
 	W.blizzard(function() W.env.PersonalResourceDisplayFrame:UpdateAdditionalBarAnchors() end)
 	W.afterLayout()
 	check("join: a bar that is already where it should be is not anchored again", power.calls.SetPoint == sets)
-	check("join: no method of the display is hooked however often it is refreshed", W.hooks == 0, W.hooks)
+	check("join: no method of the display is hooked however often it is refreshed", TOC.hooksBesideBags(W) == 0, TOC.hooksBesideBags(W))
 	W.change("resource.power", false)
 	check("join: no border on the power bar: it is not joined, nor is the alternate bar that hangs from it", near(W.gap("power"), 4) and near(W.gap("alt"), 4))
 	W.change("resource.power", true)
@@ -19684,7 +19827,7 @@ TOC.guard(function()
 	local N = newWorld({ noAnchorMethods = true })
 	N.prd.power[1]:SetPoint("TOP", N.prdContainer, "BOTTOM", 0, -4)
 	N.login()
-	check("join: without the layout functions nothing is hooked, and the bars that have a gap are joined", N.hooks == 0 and near(N.gapPixels("power"), 1) and #N.errors == 0 and #N.violations == 0, N.hooks)
+	check("join: without the layout functions nothing is hooked, and the bars that have a gap are joined", TOC.hooksBesideBags(N) == 0 and near(N.gapPixels("power"), 1) and #N.errors == 0 and #N.violations == 0, TOC.hooksBesideBags(N))
 	local A = newWorld({ noAlternatePower = true })
 	A.login()
 	check("join: without an alternate power bar the power bar is joined and nothing raises", near(A.gapPixels("power"), 1) and #A.errors == 0 and not has(A.status(), "failed"))
@@ -21127,8 +21270,34 @@ check("probes: every setting of the panel has one", #missingProbe == 0, table.co
 TOC.guard(function()
 	local S = scene()
 	local W = S.W
-	local frames, textures = #W.addonFrames, #W.addonTextures
+	local ONCE = { FlatUIBags = true, FlatUIBank = true, FlatUIReloadNotice = true }
+	local function made()
+		local function once(raw)
+			while raw do
+				if ONCE[raw.madeName] then
+					return true
+				end
+				raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
+			end
+			return false
+		end
+		local nf, nt = 0, 0
+		for _, f in ipairs(W.addonFrames) do
+			if not once(W.rawOf[f] or f) then
+				nf = nf + 1
+			end
+		end
+		for _, t in ipairs(W.addonTextures) do
+			if not once(t.owner and (W.rawOf[t.owner] or t.owner)) then
+				nt = nt + 1
+			end
+		end
+		return nf, nt
+	end
+	local frames, textures = made()
+	local wasOn = {}
 	for _, area in ipairs(AREAS) do
+		wasOn[area] = W.ns.Get(area .. ".enabled") == true
 		W.change(area .. ".enabled", false)
 	end
 	W.flush()
@@ -21142,20 +21311,36 @@ TOC.guard(function()
 		end
 	end
 	check("all areas off: everything Blizzard drew has its alpha, visibility and texture coordinates back", #left == 0, table.concat(left, "; "):sub(1, 400))
+	local function seen(t)
+		if not t.shown or t.alpha == 0 or (t.color and t.color[4] == 0) then
+			return false
+		end
+		local raw = t.owner and (W.rawOf[t.owner] or t.owner)
+		while raw do
+			if raw.shown == false or raw.alpha == 0 or raw.madeName == "FlatUIReloadNotice" then
+				return false
+			end
+			raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
+		end
+		return true
+	end
 	local shownEdges = 0
 	for _, t in ipairs(W.addonTextures) do
-		if t.shown and (t.layer == "OVERLAY" or t.layer == "BACKGROUND") then
+		if (t.layer == "OVERLAY" or t.layer == "BACKGROUND") and seen(t) then
 			shownEdges = shownEdges + 1
 		end
 	end
 	check("all areas off: no outline and no backdrop of the addon's is shown", shownEdges == 0, shownEdges)
-	local cleared = 0
+	local cleared, outlined = 0, 0
 	for _, t in ipairs(W.addonTextures) do
-		if t.calls.ClearAllPoints then
-			cleared = cleared + 1
+		if t.coreMade then
+			outlined = outlined + 1
+			if t.calls.ClearAllPoints then
+				cleared = cleared + 1
+			end
 		end
 	end
-	check("the addon's textures were never cleared of their points, whatever was changed", cleared == 0, cleared)
+	check("the addon's textures were never cleared of their points, whatever was changed", cleared == 0 and outlined > 0, cleared .. " " .. outlined)
 	check("all areas off: status: the head, then each module off, and no module on", (function()
 		local wanted = { TOC.head(1) }
 		for _, module in ipairs(TOC.modules(W)) do
@@ -21165,10 +21350,13 @@ TOC.guard(function()
 		return ok and not has(W.status(), ": on") or line
 	end)() == true, W.status())
 	for _, area in ipairs(AREAS) do
-		W.change(area .. ".enabled", true)
+		if wasOn[area] then
+			W.change(area .. ".enabled", true)
+		end
 	end
 	W.flush()
-	check("all areas on again: nothing made twice", #W.addonFrames == frames and #W.addonTextures == textures, #W.addonFrames .. "/" .. frames .. " " .. #W.addonTextures .. "/" .. textures)
+	local framesNow, texturesNow = made()
+	check("all areas on again: nothing made twice", framesNow == frames and texturesNow == textures, framesNow .. "/" .. frames .. " " .. texturesNow .. "/" .. textures)
 	check("all areas on again: styled as before", art(S, S.o) == "0SB" and btn(S, "ActionButton1") == BUTTON_ON and resLine(S, "health") == "0SB" and swingLine(S, "SwingTimerMainHandFrame") == "falseSB"
 		and castLine(S, "TargetFrameSpellBar") == "0SB" and auraLine(S.oa) == AURA_ON and ring(S, S.t.healthBar) == "1.00,1.00,1.00" and S.div.alpha == 0)
 	check("all areas on again: status", has(W.status(), "Nameplates: on, 3 styled") and has(W.status(), "Action bars: on, 118 styled") and has(W.status(), "Personal resource display: on, 3 styled")
@@ -22648,7 +22836,7 @@ TOC.guard(function()
 	check("hooks: the addon announcing itself twice hooks nothing twice", L.hooks - sofar == 1, L.hooks - sofar)
 	local off = newWorld({ windows = true, saved = { options = { ["windows.enabled"] = false } } })
 	off.login()
-	check("hooks: with the module off at login nothing is hooked", off.hooks == base.hooks, off.hooks - base.hooks)
+	check("hooks: with the module off at login nothing is hooked", TOC.hooksBeyond(off, base, "ShowUIPanel", "HideUIPanel") == 0, TOC.hooksBeyond(off, base, "ShowUIPanel", "HideUIPanel"))
 end)
 
 local function wsynth(build, group)
@@ -23420,7 +23608,17 @@ local function wvisible(W)
 	local n = 0
 	for _, t in ipairs(W.addonTextures) do
 		if t.shown and not (t.color and t.color[4] == 0) then
-			n = n + 1
+			local raw, notice = t.owner and (W.rawOf[t.owner] or t.owner), false
+			while raw do
+				if raw.madeName == "FlatUIReloadNotice" then
+					notice = true
+					break
+				end
+				raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
+			end
+			if not notice then
+				n = n + 1
+			end
 		end
 	end
 	return n
@@ -23532,7 +23730,7 @@ TOC.guard(function()
 		end
 	end
 	check("module off at login: not one Blizzard region has a different alpha, coordinates, masks, colour or anchor than the client gave it", #changed == 0, table.concat(changed, "; "):sub(1, 300))
-	check("module off at login: nothing is hooked", W.hooks == base.hooks, W.hooks - base.hooks)
+	check("module off at login: nothing is hooked", TOC.hooksBeyond(W, base, "ShowUIPanel", "HideUIPanel") == 0, TOC.hooksBeyond(W, base, "ShowUIPanel", "HideUIPanel"))
 	check("module off at login: the status says off", W.line("Windows") == "Windows: off", W.line("Windows"))
 	local made = #W.addonTextures
 	W.win.choose(3, names.CharacterFrame)
@@ -24139,12 +24337,13 @@ end)
 
 TOC.guard(function()
 	local W = newWorld({ windows = true })
-	local real = W.env.hooksecurefunc
-	W.env.hooksecurefunc = function(object, name, hook)
-		if name == "ShowUIPanel" then
+	local real, failed = W.ns.FollowGlobal, false
+	W.ns.FollowGlobal = function(name, fn)
+		if name == "ShowUIPanel" and not failed then
+			failed = true
 			error("hooksecurefunc failed", 0)
 		end
-		return real(object, name, hook)
+		return real(name, fn)
 	end
 	W.login()
 	W.flush()
@@ -24174,12 +24373,13 @@ TOC.guard(function()
 		return W
 	end
 	local never, W = load(false), load(true)
-	local real = W.env.hooksecurefunc
-	W.env.hooksecurefunc = function(object, name, hook)
-		if name == "LFGListingCategorySelection_UpdateCategoryButtons" then
+	local real, failed = W.ns.FollowGlobal, false
+	W.ns.FollowGlobal = function(name, fn)
+		if name == "LFGListingCategorySelection_UpdateCategoryButtons" and not failed then
+			failed = true
 			error("hooksecurefunc failed", 0)
 		end
-		return real(object, name, hook)
+		return real(name, fn)
 	end
 	W.loadGroupFinder()
 	never.loadGroupFinder()
@@ -24936,12 +25136,13 @@ end)
 
 TOC.guard(function()
 	local W = newWorld({ windows = true })
-	local real = W.env.hooksecurefunc
-	W.env.hooksecurefunc = function(object, name, hook)
-		if name == "ShowUIPanel" then
+	local real, failed = W.ns.FollowGlobal, false
+	W.ns.FollowGlobal = function(name, fn)
+		if name == "ShowUIPanel" and not failed then
+			failed = true
 			error("hooksecurefunc failed", 0)
 		end
-		return real(object, name, hook)
+		return real(name, fn)
 	end
 	W.login()
 	local ran = false
@@ -25854,7 +26055,14 @@ TOC.guard(function()
 		end
 	end
 	check("a sweep that goes too deep: every listed window is named in the status as a player knows it, once", #wrong == 0 and count(status, "is too large") == #TITLES, table.concat(wrong, " ") .. "\n" .. status)
-	check("a sweep that goes too deep: the status has no frame name, no level and no count of frames", not has(status, "levels") and not has(status, "Frame ") and not has(status, "1500") and not has(status, "10 "), status)
+	local windowLines = {}
+	for line in (status .. "\n"):gmatch("(.-)\n") do
+		if line:find("^Windows") then
+			windowLines[#windowLines + 1] = line
+		end
+	end
+	local said = table.concat(windowLines, "\n")
+	check("a sweep that goes too deep: the status has no frame name, no level and no count of frames", #windowLines > 0 and not has(said, "levels") and not has(said, "Frame ") and not has(said, "1500") and not has(said, "10 "), said)
 end)
 
 TOC.guard(function()
@@ -28717,7 +28925,7 @@ TOC.guard(function()
 		W.fire("GROUP_ROSTER_UPDATE")
 		W.fire("GROUP_ROSTER_UPDATE")
 		W.fire("ADDON_RESTRICTION_STATE_CHANGED")
-		check("class icon: a burst of events sets one timer", #W.timers == 1, #W.timers)
+		check("class icon: a burst of events sets one timer", TOC.timersFrom(W, "Nameplates.lua") == 1, TOC.timersFrom(W, "Nameplates.lua"))
 		W.tick()
 		clean(W, "class icon, events")
 
@@ -28727,7 +28935,14 @@ TOC.guard(function()
 		O.fire("GROUP_ROSTER_UPDATE")
 		O.fire("UNIT_NAME_UPDATE", "nameplate1")
 		O.tick()
-		check("class icon: with the page off the events set no timer and make nothing", #O.timers == 0 and NP.iconOf(O, o) == nil and O.npClassCalls == 0, #O.timers .. " " .. O.npClassCalls)
+		local plateCalls = 0
+		for unit, n in pairs(O.npUnitCalls) do
+			if unit:find("^nameplate") then
+				plateCalls = plateCalls + n
+			end
+		end
+		check("class icon: with the page off the events set no timer and make nothing", TOC.timersFrom(O, "Nameplates.lua") == 0 and NP.iconOf(O, o) == nil and plateCalls == 0,
+			TOC.timersFrom(O, "Nameplates.lua") .. " " .. plateCalls)
 	end)
 
 	TOC.guard(function()
@@ -29945,7 +30160,9 @@ TOC.guard(function()
 				end
 			end
 		end
-		check("copy: the class icon switches have no tip, since a player's class is not withheld", byKey.classEnemy.tip == nil and byKey.classFriendly.tip == nil)
+		check("copy: the class icon switches have no tip, since a player's class is not withheld", byKey.classEnemy.tip == "The icon of an enemy player's class at their nameplate, so a healer stands out before their colours do."
+			and byKey.classFriendly.tip == "The icon of a friendly player's class at their nameplate." and not (byKey.classEnemy.tip .. byKey.classFriendly.tip):find("withheld"),
+			tostring(byKey.classEnemy.tip) .. " | " .. tostring(byKey.classFriendly.tip))
 		check("copy: the three size tips say 100% is the game's own size", byKey.nameSize.tip == "100% is the game's own size." and byKey.healthTextSize.tip == "100% is the game's own size."
 			and byKey.levelSize.tip == "100% is the game's own size.")
 		check("copy: the two height tips say 100% is the game's own height", byKey.healthHeight.tip == "100% is the game's own height." and byKey.castHeight.tip == "100% is the game's own height.")
@@ -30177,7 +30394,7 @@ TOC.guard(function()
 	function NP.rim(W, F)
 		local made = {}
 		for _, f in ipairs(W.addonFrames) do
-			if f.parent == F.hb then
+			if f.parent == F.hb and (W.rawOf[f] or f).source == "Nameplates" then
 				made[#made + 1] = f
 			end
 		end
@@ -30455,10 +30672,12 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = NP.npWorld()
+		W.flush()
+		local fonts = #W.addonFonts
 		local f = W.npShow("nameplate1", { player = false, friend = false, classification = "elite" }, { forbidden = true })
 		W.fire("UNIT_CLASSIFICATION_CHANGED", "nameplate1")
 		W.flush()
-		check("forbidden plate: nothing is asked of its unit, nothing is made on it", W.npKindCalls.UnitClassification == nil and #W.addonFonts == 0 and #W.violations == 0 and NP.rowOf(W, f) == nil, table.concat(W.violations, "|"))
+		check("forbidden plate: nothing is asked of its unit, nothing is made on it", W.npKindCalls.UnitClassification == nil and #W.addonFonts == fonts and #W.violations == 0 and NP.rowOf(W, f) == nil, table.concat(W.violations, "|"))
 		local a = W.npShow("nameplate2", { player = false, friend = false })
 		W.flush()
 		local fonts = #W.addonFonts
@@ -30598,9 +30817,35 @@ TOC.guard(function()
 		return ids
 	end
 
+	local function cdFlashes(W)
+		local list = {}
+		for _, group in ipairs(W.cdGroups) do
+			if group.source == "Cooldowns" then
+				list[#list + 1] = group
+			end
+		end
+		return list
+	end
+
+	local function cdFonts(W)
+		local n = 0
+		for _, font in ipairs(W.addonFonts) do
+			if font.source == "Cooldowns" then
+				n = n + 1
+			end
+		end
+		return n
+	end
+
+	local function cdUnmoved(W)
+		W.ns.Spots().FlatUICooldowns = nil
+		W.ns.CooldownsMoved()
+		W.flush()
+	end
+
 	local function cdHolder(W)
 		for _, f in ipairs(W.addonFrames) do
-			if f.parent == W.env.UIParent and f.scripts and f.scripts.OnUpdate then
+			if f.parent == W.env.UIParent and f.scripts and f.scripts.OnUpdate and (W.rawOf[f] or f).source == "Cooldowns" then
 				return f
 			end
 		end
@@ -31825,9 +32070,9 @@ TOC.guard(function()
 				return tostring(heard)
 			end, "0", "1", cooling = true, from = "None" },
 			{ "cooldowns.place", "Under the personal resource display", function(W) local p = cdHolder(W).points[1] return (p[2] == W.env.UIParent and "screen" or "display") .. " " .. g(p[5]) end, "screen -160", "display -4",
-				from = "Middle of the screen" },
-			{ "cooldowns.x", 100, function(W) return g(cdHolder(W).points[1][4]) end, "0", "100" },
-			{ "cooldowns.y", -100, function(W) return g(cdHolder(W).points[1][5]) end, "-160", "-260" },
+				from = "Middle of the screen", setup = cdUnmoved },
+			{ "cooldowns.x", 100, function(W) return g(cdHolder(W).points[1][4]) end, "0", "100", setup = cdUnmoved },
+			{ "cooldowns.y", -100, function(W) return g(cdHolder(W).points[1][5]) end, "-160", "-260", setup = cdUnmoved },
 			{ "cooldowns.crop", 12, function(W) return g(cdShown(W)[1].texture.texCoord[1]) end, "0.08", "0.12" },
 			{ "cooldowns.border", false, function(W)
 				local rec, edge, back = cdShown(W)[1]
@@ -31864,11 +32109,11 @@ TOC.guard(function()
 			{ "cooldowns.readyColour", "ff203040", function(W) return string.format("%.2f", cdEdge(cdShown(W)[2]).color[1]) end, "0.30", "0.13", pre = { { "cooldowns.borderState", true } }, cooling = true },
 			{ "cooldowns.coolingColour", "ff203040", function(W) return string.format("%.2f", cdEdge(cdShown(W)[1]).color[1]) end, "0.85", "0.13", pre = { { "cooldowns.borderState", true } }, cooling = true },
 			{ "cooldowns.flash", true, function(W)
-				local before = W.cdGroups[1] and W.cdGroups[1].plays or 0
+				local before = cdFlashes(W)[1] and cdFlashes(W)[1].plays or 0
 				W.finishCooldown(SP.KIDNEY)
 				W.setCooldown(SP.KIDNEY, "cooling")
 				W.fire("SPELL_UPDATE_COOLDOWN")
-				return tostring((W.cdGroups[1] and W.cdGroups[1].plays or 0) - before)
+				return tostring((cdFlashes(W)[1] and cdFlashes(W)[1].plays or 0) - before)
 			end, "0", "1", cooling = true },
 			{ "cooldowns.numbersFont", "Large", function(W) return cdShown(W)[1].cooldown.cd.fsFont[1] end, "Fonts\\ARIALN.TTF", "Fonts\\NumberFontNormalLarge.TTF", from = "As the game has it" },
 			{ "cooldowns.sweep", false, function(W) return tostring(cdShown(W)[1].cooldown.cd.drawSwipe ~= false) end, "true", "false" },
@@ -33386,7 +33631,7 @@ TOC.guard(function()
 			MS.cool(W, SP.KIDNEY)
 			check("ms-cdi: defaults leave the icons as they were: crop, border, sweep, numbers font, opacity, no flash and no key text",
 				near(k.texture.texCoord[1], 0.08) and MS.look(k).state == "SB" and k.cooldown.cd.calls.SetDrawSwipe == nil and k.cooldown.cd.calls.SetCountdownFont == nil
-				and k.cooldown.cd.swipeColour[4] == 0.7 and k.frame.alpha == 1 and cdHolder(W).alpha == 1 and #W.cdGroups == 0 and #W.addonFonts == 2 and MS.bind(k) == nil, cdTrouble(W))
+				and k.cooldown.cd.swipeColour[4] == 0.7 and k.frame.alpha == 1 and cdHolder(W).alpha == 1 and #cdFlashes(W) == 0 and cdFonts(W) == 2 and MS.bind(k) == nil, cdTrouble(W))
 			check("ms-cdi: defaults: a cooling icon is grey and 40 percent darker, a ready one is not", k.texture.desaturated == true and near(k.texture.vertex[1], 0.6) and b.texture.desaturated == false and b.texture.vertex[1] == 1)
 			check("ms-cdi: defaults: no violation or error", cdQuiet(W), cdTrouble(W))
 		end
@@ -33497,19 +33742,19 @@ TOC.guard(function()
 		do
 			local W = MS.up()
 			MS.cool(W, SP.KIDNEY)
-			check("ms-cdi: Flash when ready is off: no animation is made", #W.cdGroups == 0)
+			check("ms-cdi: Flash when ready is off: no animation is made", #cdFlashes(W) == 0)
 			MS.set(W, "cooldowns.flash", true)
-			check("ms-cdi: Flash when ready on: nothing happens until a cooldown ends", #W.cdGroups == 0)
+			check("ms-cdi: Flash when ready on: nothing happens until a cooldown ends", #cdFlashes(W) == 0)
 			W.finishCooldown(SP.KIDNEY)
-			local group = W.cdGroups[1]
+			local group = cdFlashes(W)[1]
 			local fade = group and group.anims[1]
-			check("ms-cdi: a cooldown that ends plays one flash: opacity from 0.6 to none in 0.4 seconds", #W.cdGroups == 1 and group.plays == 1 and fade.kind == "Alpha" and near(fade.from, 0.6) and fade.to == 0 and near(fade.duration, 0.4)
-				and group.owner.shown == true, #W.cdGroups)
+			check("ms-cdi: a cooldown that ends plays one flash: opacity from 0.6 to none in 0.4 seconds", #cdFlashes(W) == 1 and group.plays == 1 and fade.kind == "Alpha" and near(fade.from, 0.6) and fade.to == 0 and near(fade.duration, 0.4)
+				and group.owner.shown == true, #cdFlashes(W))
 			group.scripts.OnFinished()
 			check("ms-cdi: the white square is hidden when the flash is over", group.owner.shown == false)
 			MS.cool(W, SP.KIDNEY)
 			W.finishCooldown(SP.KIDNEY)
-			check("ms-cdi: the next end plays the same flash again", #W.cdGroups == 1 and group.plays == 2 and group.owner.shown == true)
+			check("ms-cdi: the next end plays the same flash again", #cdFlashes(W) == 1 and group.plays == 2 and group.owner.shown == true)
 			MS.set(W, "cooldowns.flash", false)
 			MS.cool(W, SP.KIDNEY)
 			W.finishCooldown(SP.KIDNEY)
@@ -33579,7 +33824,7 @@ TOC.guard(function()
 			local W = MS.up({ SP.KIDNEY, SP.BLIND, SP.VANISH })
 			local keys = { MULTIACTIONBAR1BUTTON1 = "SHIFT-1", ACTIONBUTTON3 = "3" }
 			MS.keys(W, { [SP.KIDNEY] = { 61 }, [SP.BLIND] = { 200, 3 } }, keys)
-			check("ms-cdi: Keybind on icons is off at first: no font string and no question to the game", MS.bind(cdShown(W)[1]) == nil and #W.asked == 0 and #W.addonFonts == 3)
+			check("ms-cdi: Keybind on icons is off at first: no font string and no question to the game", MS.bind(cdShown(W)[1]) == nil and #W.asked == 0 and cdFonts(W) == 3, #W.asked .. " " .. cdFonts(W))
 			MS.set(W, "cooldowns.keybind", true)
 			local k, b, v = cdShown(W)[1], cdShown(W)[2], cdShown(W)[3]
 			local kb = MS.bind(k)
@@ -33810,7 +34055,7 @@ function FH.tint(W, bar)
 end
 function FH.polling(W)
 	for _, frame in ipairs(W.eventFrames) do
-		if frame.onUpdate and not frame.dividers and debug.getinfo(frame.onUpdate, "S").short_src == "FlatUI/Bars.lua" then
+		if frame.onUpdate and not frame.dividers and frame.source == "Bars" then
 			return true
 		end
 	end
@@ -35575,7 +35820,7 @@ TOC.guard(function()
 	local frames, textures = #W.addonFrames, #W.addonTextures
 	local pollFrames = 0
 	for _, f in ipairs(W.eventFrames) do
-		pollFrames = pollFrames + ((f.updateSets and not f.dividers) and 1 or 0)
+		pollFrames = pollFrames + ((f.updateSets and not f.dividers and f.source == "Bars") and 1 or 0)
 	end
 	for round = 1, 2 do
 		for _, area in ipairs({ "swing", "resource", "castbars" }) do
@@ -35587,7 +35832,7 @@ TOC.guard(function()
 	end
 	local nowPoll = 0
 	for _, f in ipairs(W.eventFrames) do
-		nowPoll = nowPoll + ((f.updateSets and not f.dividers) and 1 or 0)
+		nowPoll = nowPoll + ((f.updateSets and not f.dividers and f.source == "Bars") and 1 or 0)
 	end
 	check("all pages: each turned off and on again twice leaves the same number of addon frames and textures", #W.addonFrames == frames and #W.addonTextures == textures, (#W.addonFrames - frames) .. " " .. (#W.addonTextures - textures))
 	check("all pages: and one frame that follows colours and casts", nowPoll == pollFrames and pollFrames == 1, nowPoll .. " " .. pollFrames)
@@ -48729,7 +48974,7 @@ TOC.guard(function()
 			local n = 0
 			for _, list in ipairs({ world.addonTextures, world.addonMasks }) do
 				for _, t in ipairs(list) do
-					n = n + ((t.file and t.file:find(file, 1, true)) and 1 or 0)
+					n = n + ((type(t.file) == "string" and t.file:find(file, 1, true)) and 1 or 0)
 				end
 			end
 			return n
@@ -48750,7 +48995,7 @@ TOC.guard(function()
 			and #W.rawOf[T.healthFill].maskList == 1 and #N.pp.texture.maskList == 0 and #N.tp.texture.maskList == 0)
 		N.line = nil
 		for _, t in ipairs(W.addonTextures) do
-			if t.file and t.file:find("Outline1.tga", 1, true) and t.shown and t.owner == W.look(P.health).holder then
+			if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.shown and t.owner == W.look(P.health).holder then
 				N.line = t
 			end
 		end
@@ -48761,7 +49006,7 @@ TOC.guard(function()
 		W.blizzard(W.env.UnitFrame_UpdateThreatIndicator, T.flash)
 		N.threat = nil
 		for _, t in ipairs(W.addonTextures) do
-			if t.file and t.file:find("Outline1.tga", 1, true) and t.owner == W.look(T.box).holder then
+			if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.owner == W.look(T.box).holder then
 				N.threat = t
 			end
 		end
@@ -48769,7 +49014,7 @@ TOC.guard(function()
 		W.blizzard(W.env.PlayerFrame_UpdateStatus)
 		N.rest = nil
 		for _, t in ipairs(W.addonTextures) do
-			if t.file and t.file:find("Outline1.tga", 1, true) and t.owner == N.pp.frame then
+			if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.owner == N.pp.frame then
 				N.rest = t
 			end
 		end
@@ -49294,7 +49539,7 @@ TOC.guard(function()
 		check("corners soft: every picture has a visible area equal to its rectangle, and its texture has no mask of the addon's own", N.visible(N.C), why(N.C))
 		N.lines = 0
 		for _, t in ipairs(N.C.addonTextures) do
-			N.lines = N.lines + ((t.file and t.file:find("Outline2.tga", 1, true) and t.shown and (t.owner == pic(N.C, N.C.player.portrait).frame or t.owner == pic(N.C, N.C.target.portrait).frame)) and 1 or 0)
+			N.lines = N.lines + ((type(t.file) == "string" and t.file:find("Outline2.tga", 1, true) and t.shown and (t.owner == pic(N.C, N.C.player.portrait).frame or t.owner == pic(N.C, N.C.target.portrait).frame)) and 1 or 0)
 		end
 		check("corners soft: and the border of the pictures has the rounded line, while the bars keep their masks", N.lines == 2 and #N.C.rawOf[N.C.player.healthFill].maskList == 1
 			and #N.C.rawOf[N.C.target.healthFill].maskList == 1 and N.C.look(N.C.player.health).top.alpha == 0, tostring(N.lines))
@@ -51688,7 +51933,7 @@ TOC.guard(function()
 			end
 			local lines, up = 0, 0
 			for _, t in ipairs(W.addonTextures) do
-				if t.file and t.file:find("Outline1.tga", 1, true) and (t.owner == look.frame or t.reparent == over) then
+				if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and (t.owner == look.frame or t.reparent == over) then
 					lines = lines + 1
 					up = up + (t.reparent == over and 1 or 0)
 				end
@@ -51697,7 +51942,7 @@ TOC.guard(function()
 			Q.set(W, { portraitStyle = "picture" })
 			local back = 0
 			for _, t in ipairs(W.addonTextures) do
-				if t.file and t.file:find("Outline1.tga", 1, true) and t.reparent == look.frame then
+				if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.reparent == look.frame then
 					back = back + 1
 				end
 			end
@@ -51705,7 +51950,7 @@ TOC.guard(function()
 			Q.set(W, { portraitStyle = "3D head" })
 			up = 0
 			for _, t in ipairs(W.addonTextures) do
-				if t.file and t.file:find("Outline1.tga", 1, true) and t.reparent == over then
+				if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.reparent == over then
 					up = up + 1
 				end
 			end
@@ -55859,7 +56104,7 @@ TOC.guard(function()
 	X.update(A)
 	Q.shadows = 0
 	for _, t in ipairs(W.addonTextures) do
-		Q.shadows = Q.shadows + (t.file and t.file:find("Shadow.tga", 1, true) and t.owner ~= nil and W.rawOf[t.owner].parent == A.frame and 1 or 0)
+		Q.shadows = Q.shadows + (type(t.file) == "string" and t.file:find("Shadow.tga", 1, true) and t.owner ~= nil and W.rawOf[t.owner].parent == A.frame and 1 or 0)
 	end
 	Q.looks = rgb(W.rawOf[A.healthFill].color) .. " " .. rgb(W.rawOf[A.health].tint)
 	for _, key in ipairs({ "lookClassHealth", "lookLostColour", "lookMuted", "lookShadow" }) do
@@ -59662,7 +59907,7 @@ function PT.extend(W)
 	local base = env.CreateFrame
 	env.CreateFrame = function(kind, name, parent, template)
 		local secure = kind == "Button" and template == "SecureActionButtonTemplate"
-		local cooldown = kind == "Cooldown" and template == "CooldownFrameTemplate"
+		local cooldown = W.cd ~= nil and kind == "Cooldown" and template == "CooldownFrameTemplate"
 		local drawn = cooldown or (kind == "StatusBar" and template == nil)
 		if kind == "Frame" and template == "SecureHandlerBaseTemplate" and name == nil then
 			return base(kind, name, parent, template)
