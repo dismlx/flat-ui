@@ -61295,6 +61295,8 @@ function PT.runBuild()
 		local built = #W.addonFrames
 		PT.go(W, "Nameplates")
 		check("pages: a page is built when it is first shown", PT.row(W, "Restyle friendly nameplates") ~= nil and #W.addonFrames > built)
+		PT.go(W, "Flat UI")
+		PT.go(W, "Nameplates")
 		local again = #W.addonFrames
 		PT.go(W, "Flat UI")
 		PT.go(W, "Nameplates")
