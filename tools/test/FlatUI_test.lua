@@ -61229,9 +61229,10 @@ function PT.runBuild()
 		for index, text in ipairs(texts) do
 			if text == "Made up" then at = index end
 			if text == "Combat text" then parentAt = index end
-			if text == "Interface" then nextAt = index end
+			if text == "Look" and parentAt ~= nil and nextAt == nil then nextAt = index end
 		end
-		check("page with a parent: a tab of its parent, after General, and not a row of the sidebar", at == nil and parentAt ~= nil and nextAt ~= nil and joined(PT.tabTexts(W)) == "General, Made up", joined(PT.tabTexts(W)))
+		check("page with a parent: a tab of its parent, after General, and not a row of the sidebar", at == nil and parentAt ~= nil and nextAt ~= nil
+			and joined(PT.tabTexts(W)) == "General, Scroll areas, Hits and colours, Friendly units, You and warnings, Made up", joined(PT.tabTexts(W)))
 		local parent = PT.page(W, "Combat text")
 		local pl = W.rectOf(parent.fonts[1])
 		local orphan
