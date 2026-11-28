@@ -70808,7 +70808,9 @@ TOC.guard(function()
 			end
 		end
 		for _, r in ipairs(p.top and p.top.regions or {}) do
-			if r.kind == "Texture" then
+			if r.kind == "Texture" and r.color and near(r.color[1], 0.3) and near(r.color[2], 0.85) and near(r.color[3], 0.4) then
+				p.fix = r
+			elseif r.kind == "Texture" then
 				p.rim[#p.rim + 1] = r
 			end
 		end
@@ -70822,6 +70824,9 @@ TOC.guard(function()
 			end
 		end
 		return n
+	end
+	function TK.isAmber(v)
+		return type(v) == "table" and near(v[1], 1, 1e-3) and near(v[2], 0.7, 1e-3) and near(v[3], 0.2, 1e-3)
 	end
 	function TK.isRed(v)
 		return type(v) == "table" and near(v[1], RED[1], 1e-3) and near(v[2], RED[2], 1e-3) and near(v[3], RED[3], 1e-3)
@@ -70880,13 +70885,14 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = TK.up({ list = { TK.shield() } })
-		check("trackers: the module is registered after the cooldowns, with its page, and counts what it shows", has(W.status(), "Cooldowns: on, 0 styled\nTrackers: on, 1 shown\nDefensives on you: on\nParty cooldowns: on\nEnemy cooldowns: on\nWindows:"), W.status())
+		check("trackers: the module is registered after the cooldowns, with its page, and counts what it shows", has(W.status(), "\nCooldowns: on, 0 styled\nTrackers: on, 1 shown\nDefensives on you: on\n")
+			and has(W.status(), "\nParty cooldowns: on\nEnemy cooldowns: on\nWindows:"), W.status())
 		check("trackers merge: Trackers.lua and TrackerSlots.lua load after Cooldowns.lua and before Windows.lua", (function()
 			local at = {}
 			for i, name in ipairs(FILES) do
 				at[name] = i
 			end
-			return at["Cooldowns.lua"] ~= nil and at["ButtonStates.lua"] == at["Cooldowns.lua"] + 1 and at["ClassData.lua"] == at["ButtonStates.lua"] + 1 and at["Trackers.lua"] == at["ClassData.lua"] + 1 and at["TrackerSlots.lua"] == at["Trackers.lua"] + 2 and at["Windows.lua"] ~= nil and at["Windows.lua"] > at["TrackerSlots.lua"]
+			return at["Cooldowns.lua"] ~= nil and at["CooldownLooks.lua"] == at["Cooldowns.lua"] + 1 and at["ButtonStates.lua"] == at["CooldownLooks.lua"] + 1 and at["ClassData.lua"] == at["ButtonStates.lua"] + 1 and at["Trackers.lua"] == at["ClassData.lua"] + 1 and at["TrackerSlots.lua"] == at["Trackers.lua"] + 2 and at["Windows.lua"] ~= nil and at["Windows.lua"] > at["TrackerSlots.lua"]
 		end)())
 		check("trackers merge: the page follows Cooldowns and is labelled Trackers", (function()
 			local at = {}
@@ -70905,14 +70911,14 @@ TOC.guard(function()
 		check("trackers: no violation, no error", TK.ok(W), TK.why(W))
 		local none = 0
 		for _, f in ipairs(W.addonFrames) do
-			if f.onUpdate then
+			if f.onUpdate and debug.getinfo(f.onUpdate, "S").short_src:find("FlatUI/Tracker", 1, true) then
 				none = none + 1
 			end
 		end
-		check("trackers: no frame has an OnUpdate script", none == 0, none)
+		check("trackers: no frame of the trackers has an OnUpdate script", none == 0, none)
 		local watcher
 		for _, f in ipairs(W.eventFrames) do
-			if f.unitEvents and f.unitEvents.UNIT_AURA then
+			if f.unitEvents and f.unitEvents.UNIT_AURA and f.script and debug.getinfo(f.script, "S").short_src == "FlatUI/Trackers.lua" then
 				watcher = f
 			end
 		end
@@ -70940,29 +70946,28 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
-		local base = newWorld({ cooldowns = true })
-		base.login()
+		local function run(X)
+			X.giveBuff(905, { applications = 3, remaining = 600 })
+			X.auraChanged()
+			X.fire("PLAYER_REGEN_DISABLED")
+			X.fire("PLAYER_REGEN_ENABLED")
+			X.fire("PLAYER_ENTERING_WORLD", false, false)
+			X.cast(905)
+			TK.step(X, 1)
+		end
+		local base = TK.up({ options = { ["trackers.enabled"] = false } })
+		run(base)
 		local W = TK.up()
-		W.giveBuff(905, { applications = 3, remaining = 600 })
-		W.auraChanged()
-		W.fire("PLAYER_REGEN_DISABLED")
-		W.fire("PLAYER_REGEN_ENABLED")
-		W.fire("PLAYER_ENTERING_WORLD", false, false)
-		W.cast(905)
-		TK.step(W, 1)
-		check("no trackers: no frame, texture or font string is made", #W.addonFrames == #base.addonFrames and #W.addonTextures == #base.addonTextures and #W.addonFonts == #base.addonFonts,
+		run(W)
+		check("no trackers: no frame, texture or font string is made beyond those of a world with the page off", #W.addonFrames == #base.addonFrames and #W.addonTextures == #base.addonTextures and #W.addonFonts == #base.addonFonts,
 			#W.addonFrames .. " " .. #base.addonFrames)
-		check("no trackers: and no buff call is made", TK.asked(W) == 0, TK.asked(W))
+		local function reads(X) return TK.asked(X) - (X.au.calls.ShouldAurasBeSecret or 0) end
+		check("no trackers: and no buff call is made beyond those of the other modules", reads(W) == reads(base), reads(W) .. " " .. reads(base))
 		check("no trackers: the status counts nothing and the module is not stopped", has(W.status(), "Trackers: on, 0 shown") and TK.ok(W), W.line("Trackers"))
 		local off = TK.up({ list = { TK.shield() }, options = { ["trackers.enabled"] = false } })
-		off.giveBuff(905, { applications = 3, remaining = 600 })
-		off.auraChanged()
-		off.fire("PLAYER_REGEN_DISABLED")
-		off.fire("PLAYER_REGEN_ENABLED")
-		off.cast(905)
-		TK.step(off, 1)
-		check("page off: nothing is made at login or by an event, and nothing is called", #off.addonFrames == #base.addonFrames and #off.addonTextures == #base.addonTextures and #off.addonFonts == #base.addonFonts
-			and TK.asked(off) == 0 and has(off.status(), "Trackers: off"), off.line("Trackers") .. " " .. TK.asked(off) .. " " .. #off.addonFrames .. "/" .. #base.addonFrames .. " " .. #off.addonTextures .. "/" .. #base.addonTextures .. " " .. #off.addonFonts .. "/" .. #base.addonFonts)
+		run(off)
+		check("page off: a tracker makes nothing at login or by an event, and calls nothing", #off.addonFrames == #base.addonFrames and #off.addonTextures == #base.addonTextures and #off.addonFonts == #base.addonFonts
+			and reads(off) == reads(base) and has(off.status(), "Trackers: off"), off.line("Trackers") .. " " .. reads(off) .. " " .. #off.addonFrames .. "/" .. #base.addonFrames .. " " .. #off.addonTextures .. "/" .. #base.addonTextures .. " " .. #off.addonFonts .. "/" .. #base.addonFonts)
 		off.change("trackers.enabled", true)
 		off.flush()
 		local p = TK.parts(off, TK.list(off)[1])
@@ -71011,7 +71016,7 @@ TOC.guard(function()
 		check("Add a buff: the spell added is no longer offered", table.concat(V.menu("trackers.addBuff"), ",") == "Choose a spell,Earth Shield")
 		check("Remove a tracker: lists the trackers in order", table.concat(V.menu("trackers.remove"), ",") == "Choose a tracker,Lightning Shield")
 		V.pickAt("trackers.remove", 2)
-		check("Remove a tracker: choosing a line removes it and says so, and the icon goes", V.out[#V.out] == "Removed Lightning Shield." and #TK.list(V) == 0 and V.read("trackers.remove") == "Choose a tracker", V.out[#V.out])
+		check("Remove a tracker: choosing a line removes it and says so, and the icon goes", V.out[#V.out] == "Removed Lightning Shield. Bring back a tracker puts it back until you reload." and #TK.list(V) == 0 and V.read("trackers.remove") == "Choose a tracker", V.out[#V.out])
 		local N = newWorld({ trackers = true, without = { ["C_Spell.IsSpellHelpful"] = true } })
 		TK.book(N)
 		N.login()
@@ -71032,7 +71037,7 @@ TOC.guard(function()
 		C.flush()
 		check("add in combat: the icon is made when combat ends", C.ns.TrackerFrame(TK.list(C)[2]) ~= nil and #C.addonFrames > frames and TK.ok(C), TK.why(C))
 		local P = TK.up({ list = { TK.shield() }, options = { ["trackers.enabled"] = false } })
-		check("with the page off: add and remove work, and nothing is made", P.slash("tracker add Earth Shield") == "Added Earth Shield." and P.slash("tracker remove 1") == "Removed Lightning Shield."
+		check("with the page off: add and remove work, and nothing is made", P.slash("tracker add Earth Shield") == "Added Earth Shield." and P.slash("tracker remove 1") == "Removed Lightning Shield. Bring back a tracker puts it back until you reload."
 			and #TK.list(P) == 1 and P.ns.TrackerFrame(TK.list(P)[1]) == nil, TK.why(P))
 	end)
 
@@ -71108,12 +71113,13 @@ TOC.guard(function()
 		TK.step(W, 0.3)
 		check("Time left off: the countdown numbers are hidden", p.cooldown.cd.hideNumbers == true)
 		W.change("trackers.numbers", true)
+		TK.step(W, 5)
 		check("buff on: no violation", TK.ok(W), TK.why(W))
 		W.giveBuff(905, { applications = 1, remaining = 600 })
 		W.auraChanged()
 		TK.step(W, 0.3)
-		check("at 1 charge with Low at 1: the rim shows and the digit is red", TK.rim(p) == 4 and p.count.text == "1" and TK.isRed(p.count.textColour), TK.rim(p))
-		check("the rim is two screen pixels in the colour of a low buff", p.rim[1].height ~= nil and near(p.rim[1].height, 2 * 768 / 1080 / W.scale(), 1e-6) and TK.isRed(p.rim[1].color) and p.rim[1].layer == "OVERLAY",
+		check("at 1 charge with Low at 1: the rim shows and the digit is amber", TK.rim(p) == 4 and p.count.text == "1" and TK.isAmber(p.count.textColour), TK.rim(p))
+		check("the rim is two screen pixels in the colour of a low buff", p.rim[1].height ~= nil and near(p.rim[1].height, 2 * 768 / 1080 / W.scale(), 1e-6) and TK.isAmber(p.rim[1].color) and p.rim[1].layer == "OVERLAY",
 			tostring(p.rim[1].height))
 		W.change("trackers.low", 0)
 		TK.step(W, 0.3)
@@ -71147,11 +71153,13 @@ TOC.guard(function()
 		local lp = TK.parts(L, TK.list(L)[1])
 		L.giveBuff(905, { applications = 1, remaining = 40 })
 		L.auraChanged()
-		TK.step(L, 0.3)
+		TK.step(L, 1)
+		TK.step(L, 1)
 		local timers = #L.timers
-		check("Low at 30 s with 40 s left: not low yet, and one timer waits for the moment", TK.rim(lp) == 0 and timers == 1, TK.rim(lp) .. " " .. timers)
+		check("Low at 30 s with 40 s left: not low yet, and once the green flash of the buff coming has ended one timer waits for the moment", TK.rim(lp) == 0 and timers == 1, TK.rim(lp) .. " " .. timers)
 		L.auraChanged()
-		TK.step(L, 0.3)
+		TK.step(L, 1)
+		TK.step(L, 1)
 		check("Low at 30 s: a second pass for the same moment sets no second timer", #L.timers == 1, #L.timers)
 		local passes = TK.count(L)
 		L.advance(5)
@@ -71200,7 +71208,7 @@ TOC.guard(function()
 		local N = TK.up({ list = { TK.shield() }, without = { C_UnitAuras = true } })
 		TK.step(N, 0.3)
 		check("no C_UnitAuras: one line says buff trackers show a grey icon, and the tracker is a grey icon", has(N.status(), "Trackers: the game gives no buff information, so buff trackers show a grey icon.")
-			and select(2, N.status():gsub("gives no buff information", "")) == 1 and TK.grey(TK.parts(N, TK.list(N)[1]).icon.vertex) and TK.ok(N), N.status())
+			and select(2, N.status():gsub("Trackers: the game gives no buff information", "")) == 1 and TK.grey(TK.parts(N, TK.list(N)[1]).icon.vertex) and TK.ok(N), N.status())
 		local G = TK.up({ list = { TK.shield() }, without = { ["C_UnitAuras.GetPlayerAuraBySpellID"] = true } })
 		check("no GetPlayerAuraBySpellID: the same line", has(G.status(), "the game gives no buff information") and TK.ok(G))
 	end)
@@ -71854,8 +71862,8 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = TK.up({ list = { TK.shield(), TK.earth({ on = false }) } })
 		check("list: a number, the name, and ', off' for a tracker that is off", W.slash("tracker list") == "1. Lightning Shield, buff on you\n2. Earth Shield, buff on you, off", W.slash("tracker list"))
-		check("remove by a number", W.slash("tracker remove 2") == "Removed Earth Shield." and #TK.list(W) == 1)
-		check("remove by a name, whatever the capitals", W.slash("tracker remove lightning SHIELD") == "Removed Lightning Shield." and #TK.list(W) == 0)
+		check("remove by a number", W.slash("tracker remove 2") == "Removed Earth Shield. Bring back a tracker puts it back until you reload." and #TK.list(W) == 1)
+		check("remove by a name, whatever the capitals", W.slash("tracker remove lightning SHIELD") == "Removed Lightning Shield. Bring back a tracker puts it back until you reload." and #TK.list(W) == 0)
 		check("list: No trackers. when there are none", W.slash("tracker list") == "No trackers.")
 		check("remove: a number with nothing at it and a name that is not there say so", W.slash("tracker remove 3") == "No tracker numbered 3." and W.slash("tracker remove Nothing") == 'No tracker found for "Nothing".')
 		local help = {
@@ -72235,7 +72243,7 @@ TOC.guard(function()
 		TK.step(W, 0.3)
 		check("test: a pass during the test changes nothing it shows", p.count.text == "3" and TK.rim(p) == 0)
 		W.advance(2.5)
-		check("test: after 3 s in all, low", (function() W.advance(0.5) return TK.rim(p) == 4 and TK.isRed(p.count.textColour) and p.count.text == "3" end)())
+		check("test: after 3 s in all, low, in amber", (function() W.advance(0.5) return TK.rim(p) == 4 and TK.isAmber(p.count.textColour) and p.count.text == "3" end)())
 		check("test: no sound yet", #W.au.played == 0)
 		W.advance(3)
 		check("test, missing: red, desaturated, the rim, no digit, and the sound is played once with the chat saying so", p.icon.desaturated == true and TK.isRed(p.icon.vertex) and TK.rim(p) == 4 and p.count.text == ""
