@@ -348,7 +348,7 @@ local function Raw(entry)
 		return reading
 	end
 	local ok, got = pcall(trigger.Read, entry)
-	if ok and type(got) == "table" and type(got.state) == "string" and (reading.state == "unknown" or got.state == "fine" or got.state == "low") then
+	if ok and not IsSecret(got) and type(got) == "table" and type(got.state) == "string" and (reading.state == "unknown" or got.state == "fine" or got.state == "low") then
 		return got
 	end
 	return reading

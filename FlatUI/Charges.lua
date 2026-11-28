@@ -1243,6 +1243,10 @@ ns.Register(KEY, {
 			C.Queue()
 		end,
 		ADDON_RESTRICTION_STATE_CHANGED = function()
+			local game = ns.ChargesGame
+			if game then
+				game.Sync()
+			end
 			C.Queue()
 		end,
 		EDIT_MODE_LAYOUTS_UPDATED = function()

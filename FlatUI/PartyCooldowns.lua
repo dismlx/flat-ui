@@ -756,7 +756,7 @@ end
 
 function P.Retip(row, icon)
 	local ok, visible = pcall(icon.frame.IsVisible, icon.frame)
-	if not Owned(icon) or not ok or visible ~= true or not P.Tip(row, icon) then
+	if not Owned(icon) or not ok or IsSecret(visible) or visible ~= true or not P.Tip(row, icon) then
 		P.Untip(icon)
 	end
 end
