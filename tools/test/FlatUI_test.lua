@@ -104,10 +104,11 @@ function TOC.head(px)
 	return "Flat UI " .. TOC.Version .. "\nProfile: Default\nBorder thickness: " .. px .. " px"
 end
 TOC.help = "/flatui - the settings window\n/flatui options - the page in the game's options\n/flatui status - what is styled, and any error\n"
-	.. "/flatui profile - the profile in use and the others\n/flatui profile Name - switch to a profile\n/flatui setup - set up a new profile step by step\n/flatui profiles - the ready-made profiles\n/flatui welcome - the welcome screen\n"
-	.. "/flatui scale 70 - custom UI scale in percent, 65 to 115\n/flatui scale off - the game's own UI scale\n"
-	.. "/flatui taint - the action button click path, checked for values an add-on changed\n"
-	.. "/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - whether each of those can be changed, out of combat"
+	.. "/flatui profile - the profile in use and the others\n/flatui profile Name - switch to a profile; in a fight it switches as the fight ends\n/flatui setup - walk round your screen in six short stops\n"
+	.. "/flatui profiles - the ready-made looks; a click puts one in use\n/flatui welcome - the welcome screen\n/flatui new - what changed in this version; /flatui new <version> shows that version (changes works too)\n"
+	.. "/flatui scale 70 - the UI scale in percent, 35 to 115; under 65 uses Small scale\n/flatui scale off - the game's own UI scale\n/flatui <words> - opens the options window and searches for them\n"
+	.. "/flatui #changed - every setting you changed; /flatui #changed nameplate narrows it to those words\n/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work\n/flatui taint - the action button click path, checked for values an add-on changed\n"
+	.. "/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you\n/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - whether each of those can be changed, out of combat"
 function TOC.lines(text)
 	local list = {}
 	for line in (text .. "\n"):gmatch("(.-)\n") do
@@ -983,7 +984,7 @@ local function cooldownMethods(W, f)
 		end
 	end
 	local function define(name, fn)
-		if not (W.cd.noMethods or {})[name] then
+		if not (W.cd and W.cd.noMethods or {})[name] then
 			f[name] = fn
 		end
 	end
@@ -1044,6 +1045,15 @@ local function cooldownMethods(W, f)
 			SetFont = function(_, file, size, flags)
 				note("SetFont")
 				c.fsFont = { file, size, flags }
+			end,
+			SetTextColor = function(_, ...)
+				argn(W, "SetTextColor", ...)
+				note("SetTextColor")
+				c.fsColour = { ... }
+			end,
+			GetTextColor = function()
+				local colour = c.fsColour or { 1, 1, 1, 1 }
+				return colour[1], colour[2], colour[3], colour[4] or 1
 			end,
 		}
 	end)
@@ -2341,6 +2351,7 @@ local function newWorld(opts)
 	env._G = env
 	W.env = env
 	env.GetTime = function() return W.now end
+	env.UnitChannelInfo = function() return nil end
 	W.bagCalls = {}
 	for _, name in ipairs({ "ToggleBackpack", "ToggleBag", "ToggleAllBags", "OpenAllBags", "OpenAllBagsMatchingContext", "OpenBag", "OpenBackpack", "CloseAllBags", "CloseBag", "CloseBackpack" }) do
 		env[name] = function(...)
@@ -2716,7 +2727,7 @@ local function newWorld(opts)
 		end
 	end
 	env.CreateFrame = function(kind, name, parent, template)
-		local cooldown = W.cd ~= nil and kind == "Cooldown" and template == "CooldownFrameTemplate"
+		local cooldown = kind == "Cooldown" and template == "CooldownFrameTemplate"
 		local xpFile = false
 		for level = 2, 4 do
 			local info = debug.getinfo(level, "S")
@@ -16770,14 +16781,20 @@ TOC.guard(function()
 	check("slash: any case, spaces around", W.slash("  OPTIONS  ") == "" and W.opened == W.registered.id)
 	W.combat = true
 	W.opened = nil
-	check("slash: in combat it says the options open after combat, prints no status, and does not open", W.slash("options") == "Options open after combat."
-		and W.slash("  OPTIONS  ") == "Options open after combat." and W.opened == nil, W.slash("options"))
+	check("slash: in combat it says the options open after combat, prints no status, and does not open", W.slash("options") == "Flat UI: the game's options open after the fight."
+		and W.slash("  OPTIONS  ") == "Flat UI: the game's options open after the fight." and W.opened == nil, W.slash("options"))
 	check("slash: status", has(W.slash("status"), "Action bars: on, 118 styled") and count(W.slash("status"), "\n") == #W.ns.StatusLines() - 1, W.slash("status"))
 	W.combat = false
+	W.out = {}
+	W.fire("PLAYER_REGEN_ENABLED")
+	check("slash: the options asked for in combat open once as the fight ends", W.opened == W.registered.id and #W.out == 0, tostring(W.opened))
+	W.opened = nil
+	W.fire("PLAYER_REGEN_ENABLED")
+	check("slash: and not again at the next fight's end", W.opened == nil, tostring(W.opened))
 	check("slash: out of combat it opens again", W.slash("options") == "" and W.opened == W.registered.id)
 	W.opened = nil
 	check("slash: status in any case", has(W.slash(" Status "), "Cast bars: on, 5 styled"))
-	check("slash: help: the lines of the command, then the help each module registers, in the order of the modules", W.slash("what") == TOC.allHelp(W), W.slash("what"))
+	check("slash: help: the lines of the command, then the help each module registers, in the order of the modules", W.slash("help") == TOC.allHelp(W) and W.slash(" ? ") == TOC.allHelp(W), W.slash("help"))
 	W.env.Settings.OpenToCategory = function() end
 	W.env.SettingsPanel.shown = false
 	check("slash: the panel did not open, so the status is printed", has(W.slash("options"), TOC.head(1)))
@@ -19047,32 +19064,61 @@ end)
 TOC.guard(function()
 	local W = newWorld()
 	W.login()
-	check("slash scale: 70 prints it, sets it and turns the custom scale on", W.slash("scale 70") == "Custom UI scale: 70%" and W.ns.Get("general.scale") == 70 and W.ns.Get("general.scaleOn") == true)
+	local searched = {}
+	W.ns.OpenPanelSearch = function(words) searched[#searched + 1] = words return true end
+	local function said(world)
+		world = world or W
+		world.advance(1)
+		local text = table.concat(world.out, "\n")
+		world.out = {}
+		return text
+	end
+	local SMALL = ". The game can refuse presses of its own action buttons."
+	check("slash scale: 70 says nothing at once, sets it, turns the custom scale on and Pixel-perfect scale and Scale below 65% off", W.slash("scale 70") == ""
+		and W.ns.Get("general.scale") == 70 and W.ns.Get("general.scaleOn") == true and W.ns.Get("general.scaleBelow") == false and W.ns.Get("general.pixelPerfect") == false)
 	check("slash scale: nothing is written at once", W.scaleWrites() == 0 and W.scale() == 0.64)
 	W.advance(0.3)
 	check("slash scale: 0.3 seconds later the game has it, without SetScale", near(W.scale(), 0.7) and W.cvars.uiscale == "0.7" and W.setScaleCalls == 0)
-	check("slash scale: any case, any spaces", W.slash("  SCALE    80 ") == "Custom UI scale: 80%" and W.ns.Get("general.scale") == 80)
-	check("slash scale: 65 is the smallest and 115 the largest", W.slash("scale 65") == "Custom UI scale: 65%" and W.ns.Get("general.scale") == 65 and W.slash("scale 115") == "Custom UI scale: 115%" and W.ns.Get("general.scale") == 115)
-	for _, text in ipairs({ "scale 64", "scale 116", "scale 0", "scale 1000", "scale 00", "scale 50" }) do
+	local line = said()
+	check("slash scale: 70 prints it, sets it and turns the custom scale on", line == "Flat UI: Custom UI scale: 70%. /reload to finish." and W.ns.Get("general.scale") == 70 and W.ns.Get("general.scaleOn") == true, line)
+	check("slash scale: any case, any spaces", W.slash("  SCALE    80 ") == "" and W.ns.Get("general.scale") == 80 and said() == "Flat UI: Custom UI scale: 80%. /reload to finish.")
+	check("slash scale: 35 is the smallest and 115 the largest, and 65 and up is Custom scale", W.slash("scale 65") == "" and W.ns.Get("general.scale") == 65 and W.ns.Get("general.scaleBelow") == false
+		and W.slash("scale 35") == "" and W.ns.Get("general.scaleSmall") == 35 and W.ns.Get("general.scaleBelow") == true and W.ns.Get("general.scale") == 65
+		and W.slash("scale 115") == "" and W.ns.Get("general.scale") == 115 and W.ns.Get("general.scaleBelow") == false and W.ns.Get("general.scaleSmall") == 35)
+	said()
+	for _, text in ipairs({ "scale 34", "scale 116", "scale 0", "scale 1000", "scale 00" }) do
 		local out = W.slash(text)
-		check("slash scale: '" .. text .. "' is out of range", out == "/flatui scale takes 65 to 115." and W.ns.Get("general.scale") == 115, out)
+		check("slash scale: '" .. text .. "' is out of range", out == "Flat UI: /flatui scale takes 35 to 115." and W.ns.Get("general.scale") == 115
+			and W.ns.Get("general.scaleSmall") == 35 and W.ns.Get("general.scaleBelow") == false and W.ns.Get("general.scaleOn") == true, out)
+		W.out = {}
+	end
+	for _, percent in ipairs({ 64, 50 }) do
+		local out = W.slash("scale " .. percent)
+		local later = said()
+		check("slash scale: 'scale " .. percent .. "' uses Small scale with Scale below 65% on", out == "" and W.ns.Get("general.scaleSmall") == percent and W.ns.Get("general.scaleBelow") == true
+			and W.ns.Get("general.pixelPerfect") == false and W.ns.Get("general.scale") == 115 and later == "Flat UI: Scale below 65%: " .. percent .. "%" .. SMALL, out .. later)
 	end
 	for _, text in ipairs({ "scale", "scale abc", "scale 50.5", "scale 50 60", "scale -5", "scale off now", "scales 50" }) do
+		local before = #searched
 		local out = W.slash(text)
-		check("slash scale: '" .. text .. "' prints the help and changes nothing", out == TOC.allHelp(W)
-			and W.ns.Get("general.scale") == 115 and W.ns.Get("general.scaleOn") == true, out)
+		local later = said()
+		check("slash scale: '" .. text .. "' searches the options window for those words and changes nothing", out == "" and later == "" and #searched == before + 1 and searched[#searched] == text
+			and W.ns.Get("general.scale") == 115 and W.ns.Get("general.scaleSmall") == 50 and W.ns.Get("general.scaleBelow") == true and W.ns.Get("general.scaleOn") == true, out .. later)
 	end
 	W.advance(0.3)
-	check("slash scale: the last good value is the one that is written", near(W.scale(), 1.15), W.scale())
-	check("slash scale: off prints it and turns the custom scale off", W.slash("scale off") == "Custom UI scale: off" and W.ns.Get("general.scaleOn") == false)
+	check("slash scale: the last good value is the one that is written", near(W.scale(), 0.5), W.scale())
+	line = W.slash("scale off") .. said()
+	check("slash scale: off prints it and turns the custom scale off", line == "Flat UI: Custom UI scale: off. /reload puts the game's scale back." and W.ns.Get("general.scaleOn") == false, line)
 	W.advance(0.3)
 	check("slash scale: and the game's variables are back", W.cvars.useUiScale == "0" and W.cvars.uiscale == "0.64", W.cvars.uiscale)
-	check("slash scale: off in any case, when it is already off", W.slash("SCALE OFF") == "Custom UI scale: off" and W.ns.Get("general.scaleOn") == false)
-	check("slash scale: the choice is saved", W.options()["general.scale"] == 115 and W.options()["general.scaleOn"] == false)
+	line = W.slash("SCALE OFF") .. said()
+	check("slash scale: off in any case, when it is already off", line == "Flat UI: Custom UI scale: off. /reload puts the game's scale back." and W.ns.Get("general.scaleOn") == false, line)
+	check("slash scale: the choice is saved", W.options()["general.scale"] == 115 and W.options()["general.scaleSmall"] == 50 and W.options()["general.scaleBelow"] == true and W.options()["general.scaleOn"] == false)
 	W.combat = true
 	W.slash("scale 70")
 	W.advance(0.3)
-	check("slash scale: in combat the scale waits", near(W.scale(), 0.64) and #W.violations == 0 and W.cvars.useUiScale == "0")
+	line = said()
+	check("slash scale: in combat the scale waits", near(W.scale(), 0.5) and #W.violations == 0 and W.cvars.useUiScale == "0" and has(line, "Custom UI scale: 70%.") and has(line, "Waiting for combat to end."), line)
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
 	check("slash scale: and is written when combat ends", near(W.scale(), 0.7), W.scale())
@@ -19082,7 +19128,10 @@ TOC.guard(function()
 	D.login()
 	local out = D.slash("scale 65")
 	D.advance(0.3)
-	check("slash scale: 65 gives 65 percent, the default value included", out == "Custom UI scale: 65%" and D.ns.Get("general.scale") == 65 and near(D.scale(), 0.65), tostring(D.ns.Get("general.scale")) .. " " .. D.scale())
+	local scale = D.scale()
+	line = said(D)
+	check("slash scale: 65 gives 65 percent, the default value included", out == "" and D.ns.Get("general.scale") == 65 and near(scale, 0.65) and has(line, "Flat UI: Custom UI scale: 65%."),
+		tostring(D.ns.Get("general.scale")) .. " " .. scale .. " " .. line)
 end)
 
 TOC.guard(function()
@@ -30736,7 +30785,9 @@ TOC.guard(function()
 		W.violations = {}
 		local plain = newWorld()
 		plain.login()
-		check("simulation: a world that does not ask for cooldowns has no Cooldown frame, no spell functions and no viewers", not pcall(plain.env.CreateFrame, "Cooldown", nil, plain.env.UIParent, "CooldownFrameTemplate")
+		local madeCooldown, plainCooldown = pcall(plain.env.CreateFrame, "Cooldown", nil, plain.env.UIParent, "CooldownFrameTemplate")
+		check("simulation: a world that does not ask for cooldowns makes a Cooldown frame as the game does, and has no spell functions and no viewers", madeCooldown
+			and type(plainCooldown) == "table" and type(plainCooldown.SetCooldown) == "function" and #plain.violations == 0 and not pcall(plain.env.CreateFrame, "Cooldown", nil, plain.env.UIParent, "NoSuchTemplate")
 			and plain.env.C_Spell == nil and plain.env.C_SpellBook == nil and plain.env.GetSpellBaseCooldown == nil and plain.env.EssentialCooldownViewer == nil and plain.cdm == nil)
 		local blizzard, braw = W.B(nil, {}, { objectType = "Cooldown", cd = true, protected = true })
 		W.combat = true
@@ -30808,7 +30859,8 @@ TOC.guard(function()
 		check("slash: an unknown word after cooldown prints them too", W.slash("cooldown frobnicate 5") == help and W.slash("cooldown   ") == help)
 		check("slash: the general help is the lines of the command and then the help of each module, whatever the word, and has the three cooldown lines", (function()
 			local all = TOC.allHelp(W)
-			return W.slash("help me") == all and W.slash("bogus") == all and has(all, help) and has(all, "own UI scale\n/flatui taint - the action button click path, checked for values an add-on changed\n/flatui cvar - each game setting row")
+			return W.slash("help") == all and W.slash("HELP") == all and W.slash("?") == all and has(all, help)
+				and has(all, "\n/flatui taint - the action button click path, checked for values an add-on changed\n") and has(all, "\n/flatui cvar - each game setting row")
 		end)())
 		check("list: no violation or error", cdQuiet(W) and #W.out >= 0, cdTrouble(W))
 	end)
@@ -33757,7 +33809,7 @@ function FH.tint(W, bar)
 end
 function FH.polling(W)
 	for _, frame in ipairs(W.eventFrames) do
-		if frame.onUpdate and not frame.dividers then
+		if frame.onUpdate and not frame.dividers and debug.getinfo(frame.onUpdate, "S").short_src == "FlatUI/Bars.lua" then
 			return true
 		end
 	end

@@ -922,13 +922,25 @@ local function AutoShotEvent(_, event, ...)
 	end
 end
 
+local function TimerField(timer, key)
+	return timer[key]
+end
+
+local function ReadTimer(timer, key)
+	local ok, value = pcall(TimerField, timer, key)
+	if ok then
+		return value
+	end
+	return nil
+end
+
 local function SwingInFlight()
 	if not ns.Enabled("swing") then
 		return false
 	end
 	local rising, from = false, GetTime()
 	EachTimer(function(timer)
-		local shown, editing = swingShown[timer], timer.isInEditMode
+		local shown, editing = swingShown[timer], ReadTimer(timer, "isInEditMode")
 		if shown and from >= shown and from - shown < SWING_IN and not (ns.IsSecret(editing) or editing == true) then
 			rising = true
 		end
@@ -953,7 +965,7 @@ local function SwingInFlight()
 	end
 	local found, hide, now = false, ns.Get("swing.idle") == "hide", GetTime()
 	EachTimer(function(timer)
-		local ending, since = timer.swingEndTime, idleSince[timer]
+		local ending, since = ReadTimer(timer, "swingEndTime"), idleSince[timer]
 		if (not ns.IsSecret(ending) and ending ~= nil) or (hide and since ~= nil and now >= since and now - since < SWING_GRACE + SWING_FADE) then
 			found = true
 		end
