@@ -44543,8 +44543,8 @@ TOC.guard(function()
 		local hooks = W.hooks
 		local defaults = W.castTexts[1].sets == 0 and W.castTexts[3].sets == 0
 		W.change("castbars.textSize", 150)
-		check("text: cast bars are untouched at the defaults, then the player, pet, target and focus names are sized and the lock and unlock functions are followed",
-			defaults and TX.sizes(W.castTexts) == "15,15,15,15" and W.hooks == hooks + 2, TX.sizes(W.castTexts) .. " " .. (W.hooks - hooks))
+		check("text: cast bars are untouched at the defaults, then the player, pet, target and focus names are sized, and the lock and unlock functions, followed from login for the player bar's width, are not followed twice",
+			defaults and TX.sizes(W.castTexts) == "15,15,15,15" and W.hooks == hooks, TX.sizes(W.castTexts) .. " " .. (W.hooks - hooks))
 		W.attach()
 		local locked = TX.sizes(W.castTexts) == "15,15,15,15"
 		W.detach()
@@ -44657,7 +44657,7 @@ TOC.guard(function()
 		for key, value in pairs(extra or {}) do
 			o[key] = value
 		end
-		return newWorld({ windows = o, combat = o.combat, without = o.without })
+		return newWorld({ windows = o, combat = o.combat, without = o.without, saved = o.saved })
 	end
 	local function up(W)
 		W.login()
@@ -44686,7 +44686,7 @@ TOC.guard(function()
 	end
 
 	TOC.guard(function()
-		local W, n = up(second())
+		local W, n = up(second(nil, { saved = { options = { ["bags.enabled"] = false } } }))
 		local bag = n.ContainerFrame1
 		local bg = wraw(W, bag).Bg
 		local function flat()
