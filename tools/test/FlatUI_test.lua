@@ -61118,10 +61118,15 @@ function PT.runBuild()
 
 	TOC.guard(function()
 		local W = PT.open()
-		local GROUPS = { { "Look", { "Flat UI", "Fonts" } }, { "Frames", { "Unit frames", "Nameplates", "Personal resource display", "Cast bars", "Swing timers" } },
-			{ "Action bars", { "Action bars", "Bar block", "Bar blocks", "Mount key" } },
-			{ "Combat", { "Cooldowns", "Trackers", "Defensives on you", "Party cooldowns", "Enemy cooldowns", "Threat list", "Healer mana", "Group tools", "Combat text" } },
-			{ "Interface", { "Minimap and buffs", "Windows", "Chat and tooltips", "Errands", "Drink and health macros", "Data panels" } }, { "Layout", { "Movers", "Fading", "Tooltip" } } }
+		local GROUPS = { { "Look", { "Flat UI", "Fonts" } }, { "Frames and bars", { "Unit frames", "Nameplates", "Cast bars", "Personal resource display", "Swing timers" } },
+			{ "Action bars", { "Action bars", "Bar block", "Class and item bars" } },
+			{ "Combat", { "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns", "Combat text" } },
+			{ "Group", { "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar" } },
+			{ "Character and gear", { "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue" } },
+			{ "HUD", { "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels" } },
+			{ "Chat and windows", { "Chat", "Tooltips", "Windows" } }, { "Bags and items", { "Bags", "Item slots" } },
+			{ "Helpers", { "Errands", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor" } },
+			{ "Layout", { "Movers", "Fading", "Hidden frames", "Tooltip position" } } }
 		local expected = { "Home", "Flat UI setup", "Profiles", "Move frames" }
 		for _, group in ipairs(GROUPS) do
 			expected[#expected + 1] = group[1]
@@ -61146,7 +61151,7 @@ function PT.runBuild()
 		local nav = PT.nav(W)
 		local last = {}
 		for index = #expected - #nav + 1, #expected do last[#last + 1] = expected[index] end
-		check("left side: the end of the column is the last group and its modules", joined(PT.navTexts(W)) == joined(last) and nav[#nav].text == "Tooltip", joined(PT.navTexts(W)))
+		check("left side: the end of the column is the last group and its modules", joined(PT.navTexts(W)) == joined(last) and nav[#nav].text == "Tooltip position", joined(PT.navTexts(W)))
 		for _ = 1, 30 do
 			PT.wheel(W, PT.clips(W, PT.nav(W)[1].raw)[1], 10)
 		end
@@ -61155,7 +61160,7 @@ function PT.runBuild()
 		local step = nav[3].bottom - nav[4].bottom
 		check("left side: a line and a gap between the fixed rows and the first group", nav[4].text == "Move frames" and nav[5].text == "Look" and gap > step + 5, g(gap) .. " " .. g(step))
 		check("left side: the first page is open, with its title and Reset page", PT.title(W) == PAGES[1].label and PT.button(W, "Reset page") ~= nil)
-		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Game menu", "Scale", "World", "Cursor", "Options window", "Setup" }),
+		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale" }),
 			joined(PT.headers(W)))
 		PT.go(W, "Text")
 		check("left side: a click on a tab opens it under the title of its module, with its sections under the module", PT.title(W) == "Nameplates" and PT.page(W, "Level") ~= nil and PT.page(W, "Borders and backgrounds") == nil)
@@ -61163,15 +61168,15 @@ function PT.runBuild()
 		local scroll = PT.right(W)
 		local before = scroll.vscroll or 0
 		for _ = 1, 30 do
-			if PT.page(W, "Talents and Legacy") then break end
+			if PT.page(W, "Title") then break end
 			PT.wheel(W, PT.clips(W, PT.nav(W)[1].raw)[1], -2)
 		end
-		PT.press(W, PT.page(W, "Talents and Legacy"))
+		PT.press(W, PT.page(W, "Title"))
 		local after = scroll.vscroll
 		local _, child = PT.right(W)
 		local headerBottom
 		for _, fs in ipairs(child.fonts) do
-			if fs.text == "Talents and Legacy" then headerBottom = select(2, W.rectOf(fs)) end
+			if fs.text == "Title" then headerBottom = select(2, W.rectOf(fs)) end
 		end
 		local _, sb, _, sh = W.rectOf(scroll)
 		check("left side: a click on a section scrolls the right side to it", before == 0 and after > 0 and headerBottom ~= nil and headerBottom >= sb - 1 and headerBottom <= sb + sh,
