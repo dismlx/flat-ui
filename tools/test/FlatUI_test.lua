@@ -59722,9 +59722,10 @@ TOC.guard(function()
 		ns.Set("general.thickness", 2)
 		ns.Set("nameplates.dim", true)
 		T.spots().UIErrorsFrame = { point = "TOP", x = -304, y = -320, kind = "hud" }
+		local base = H.copy(H.world("Base - Realm").spots())
 		check("profiles, new: from the defaults, put in use, the name trimmed",
 			H.r(ns.NewProfile("  Raid  ")) == "true Made Raid." and ns.Profile() == "Raid" and ns.Get("general.thickness") == 1 and ns.Get("nameplates.dim") == false
-			and next(T.spots()) == nil and T.env.FlatUIDB.profileOf["Tester - Realm"] == "Raid" and T.env.FlatUIDB.profiles.Default.options["general.thickness"] == 2)
+			and next(base) ~= nil and H.same(T.spots(), base) and T.env.FlatUIDB.profileOf["Tester - Realm"] == "Raid" and T.env.FlatUIDB.profiles.Default.options["general.thickness"] == 2)
 		check("profiles, new: a copy of another, found without regard to case, and the two are separate",
 			H.r(ns.NewProfile("Copy", "default")) == "true Made Copy." and ns.Get("general.thickness") == 2 and ns.Get("nameplates.dim") == true and T.spots().UIErrorsFrame.x == -304
 			and T.spots().UIErrorsFrame ~= T.env.FlatUIDB.profiles.Default.movers.UIErrorsFrame)
@@ -59752,19 +59753,19 @@ TOC.guard(function()
 			H.r(ns.UseProfile("copy")) == "true Using Copy." and ns.Profile() == "Copy" and H.r(ns.UseProfile("Nowhere")) == "false No such profile." and ns.Profile() == "Copy"
 			and H.r(ns.UseProfile(nil)) == "false No such profile.")
 		check("profiles, copy: the profile in use takes the settings and positions of another, and keeps its name",
-			H.r(ns.CopyProfile("Default")) == "true Copied Default." and ns.Profile() == "Copy" and ns.Get("general.thickness") == 2 and T.spots().UIErrorsFrame.x == -304
+			H.r(ns.CopyProfile("Default")) == "true Copied Default. Bring back on the Profiles page puts Copy back until you reload." and ns.Profile() == "Copy" and ns.Get("general.thickness") == 2 and T.spots().UIErrorsFrame.x == -304
 			and T.spots().UIErrorsFrame ~= T.env.FlatUIDB.profiles.Default.movers.UIErrorsFrame)
 		check("profiles, copy: from itself or from a profile that does not exist is refused", H.r(ns.CopyProfile("Copy")) == "false That is the profile in use." and H.r(ns.CopyProfile("Nowhere")) == "false No such profile."
 			and ns.Get("general.thickness") == 2)
 		check("profiles, reset: every setting and position of the profile in use goes, the others stay",
-			H.r(ns.ResetProfile()) == "true Reset Copy." and ns.Get("general.thickness") == 1 and ns.Get("nameplates.dim") == false and next(T.spots()) == nil and next(T.options()) == nil
+			H.r(ns.ResetProfile()) == "true Reset Copy. Bring back on the Profiles page puts it back until you reload." and ns.Get("general.thickness") == 1 and ns.Get("nameplates.dim") == false and next(T.spots()) == nil and next(T.options()) == nil
 			and T.env.FlatUIDB.profiles.Default.options["general.thickness"] == 2)
 		local refusals = { H.r(ns.DeleteProfile("Default")), H.r(ns.DeleteProfile("default")), H.r(ns.DeleteProfile("Copy")), H.r(ns.DeleteProfile("Nowhere")) }
 		check("profiles, delete: Default, the profile in use and a profile that does not exist are refused",
 			table.concat(refusals, "|") == "false Default cannot be deleted.|false Default cannot be deleted.|false The profile in use cannot be deleted.|false No such profile.", table.concat(refusals, "|"))
 		T.env.FlatUIDB.profileOf["Other - Realm"] = "Raid"
 		check("profiles, delete: a profile is removed, and a character that used it has Default",
-			H.r(ns.DeleteProfile("raid")) == "true Deleted Raid." and T.env.FlatUIDB.profiles.Raid == nil and T.env.FlatUIDB.profileOf["Other - Realm"] == nil
+			H.r(ns.DeleteProfile("raid")) == "true Deleted Raid. Bring back on the Profiles page puts it back until you reload." and T.env.FlatUIDB.profiles.Raid == nil and T.env.FlatUIDB.profileOf["Other - Realm"] == nil
 			and H.world("Other - Realm", H.copy(T.env.FlatUIDB)).ns.Profile() == "Default")
 	end)
 
@@ -59831,7 +59832,7 @@ TOC.guard(function()
 		Y.out = {}
 		Y.ns.UseProfile("Plain")
 		check("profiles, movers: a bar of the stacks stays where it was put and a frame of Edit Mode goes back, and the player is told so and nothing more",
-			table.concat(Y.out, "|") == "Bars stay where they are until the game places them again at its next layout or after /reload.|/reload gives the game's own frames back to Edit Mode fully."
+			table.concat(Y.out, "|") == "Flat UI: Bars stay where they are until the game places them again at its next layout or after /reload.|Flat UI: /reload gives the game's own frames back to Edit Mode fully."
 			and suiteKit.pts(Y, Y.env.MainActionBar) == "BOTTOM>UIParent:BOTTOM 0,200 @1" and suiteKit.pts(Y, Y.env.MinimapCluster) == "TOPRIGHT>UIParent:TOPRIGHT 0,0 @1", table.concat(Y.out, "|"))
 	end)
 
@@ -59875,14 +59876,16 @@ TOC.guard(function()
 		local fought = { H.r(N.ns.UseProfile("Raid")), H.r(N.ns.NewProfile("Solo")), H.r(N.ns.CopyProfile("Raid")), H.r(N.ns.DeleteProfile("Raid")), H.r(N.ns.ResetProfile()), H.r(N.ns.ImportProfile(H.THICK)) }
 		check("profiles, combat: every change is refused with the same words", table.concat(fought, "|") == ("false Profiles change after the fight.|"):rep(5) .. "false Profiles change after the fight.", table.concat(fought, "|"))
 		check("profiles, combat: and nothing was saved, applied or told", H.same(N.env.FlatUIDB, before) and N.ns.Profile() == "Default" and seen.refreshed == 0 and next(seen.told) == nil and #N.errors == 0)
-		check("profiles, combat: the command says the same, and the text of the profile can still be read", N.slash("profile Raid") == "Profiles change after the fight." and N.ns.ExportProfile():sub(1, 8) == "FlatUI1:")
+		local queued = N.slash("profile Raid")
+		check("profiles, combat: the command keeps the switch for the end of the fight, and the text of the profile can still be read", queued == "Flat UI: switches to Raid when the fight ends." and N.ns.Profile() == "Default"
+			and N.ns.ExportProfile():sub(1, 8) == "FlatUI1:", queued)
 		N.combat = false
 		check("profiles, combat: after the fight the change is made", H.r(N.ns.UseProfile("Raid")) == "true Using Raid." and N.ns.Profile() == "Raid")
 	end)
 
 	TOC.guard(function()
-		local E = H.world("Tester - Realm")
-		check("profiles, export: the defaults are the prefix and six characters of check value", E.ns.ExportProfile() == "FlatUI1:AAAAAA")
+		local E = H.world("Tester - Realm", H.saved({ Default = {} }))
+		check("profiles, export: the defaults are the prefix and six characters of check value", E.ns.ExportProfile() == "FlatUI1:AAAAAA", E.ns.ExportProfile())
 		E.ns.Set("general.thickness", 2)
 		check("profiles, export: a setting is the line a reference encoder makes", E.ns.ExportProfile() == H.THICK, E.ns.ExportProfile())
 		E.spots().UIErrorsFrame = { point = "TOP", x = -304, y = -320, scale = 1.25, kind = "hud" }
@@ -59893,12 +59896,12 @@ TOC.guard(function()
 		local W2 = H.world("Tester - Realm", H.saved({ Default = {
 			options = { ["general.thickness"] = 3, ["nameplates.dim"] = true, ["general.border"] = "ff102030" }, movers = { AlertFrame = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } } } }))
 		check("profiles, import: a line replaces the settings and the positions, and a setting it does not name goes back to its default",
-			H.r(W2.ns.ImportProfile(H.BOTH)) == "true Imported into Default." and W2.ns.Get("general.thickness") == 2 and W2.ns.Get("nameplates.dim") == false and W2.ns.Get("general.border") == "ff000000"
+			H.r(W2.ns.ImportProfile(H.BOTH)) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and W2.ns.Get("general.thickness") == 2 and W2.ns.Get("nameplates.dim") == false and W2.ns.Get("general.border") == "ff000000"
 			and H.same(W2.spots(), { UIErrorsFrame = { point = "TOP", x = -304, y = -320, scale = 1.25, kind = "hud" } }))
-		check("profiles, import: a line round trip, and the text around it is trimmed", H.r(W2.ns.ImportProfile("  \n" .. H.THICK .. "\t \n")) == "true Imported into Default." and W2.ns.Get("general.thickness") == 2
+		check("profiles, import: a line round trip, and the text around it is trimmed", H.r(W2.ns.ImportProfile("  \n" .. H.THICK .. "\t \n")) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and W2.ns.Get("general.thickness") == 2
 			and next(W2.spots()) == nil)
 		check("profiles, import: a label and a name with the separator, the escape and a line break come back as they were",
-			H.r(W2.ns.ImportProfile(H.WEIRD)) == "true Imported into Default." and H.same(W2.spots(), { ["Frame|One"] = { point = "TOP", x = 1.5, y = -2.25, kind = "hud", label = "a|b%c\nd" } }))
+			H.r(W2.ns.ImportProfile(H.WEIRD)) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and H.same(W2.spots(), { ["Frame|One"] = { point = "TOP", x = 1.5, y = -2.25, kind = "hud", label = "a|b%c\nd" } }))
 	end)
 
 	TOC.guard(function()
@@ -59958,9 +59961,9 @@ TOC.guard(function()
 		check("profiles, export: by module with every module chosen is the whole export, Your buffs included", whole == chosen and R.ns.ProfilePreview(chosen).settings >= 3
 			and R.ns.ExportProfile({ modules = R.ns.ProfileShare.Cover({ general = true }) }) ~= whole and R.ns.ProfilePreview(R.ns.ExportProfile({ modules = R.ns.ProfileShare.Cover({ resource = true }) })).settings == 1)
 		local only = H.world("Tester - Realm", H.saved({ Default = { options = { ["general.thickness"] = 3, ["nameplates.dim"] = true }, movers = { AlertFrame = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } } } }))
-		check("profiles, import: the positions can be kept and only the settings replaced", H.r(only.ns.ImportProfile(H.BOTH, { spots = false })) == "true Imported into Default." and only.ns.Get("general.thickness") == 2
+		check("profiles, import: the positions can be kept and only the settings replaced", H.r(only.ns.ImportProfile(H.BOTH, { spots = false })) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and only.ns.Get("general.thickness") == 2
 			and only.ns.Get("nameplates.dim") == false and only.spots().AlertFrame ~= nil and only.spots().UIErrorsFrame == nil)
-		check("profiles, import: the settings can be kept and only the positions replaced", H.r(only.ns.ImportProfile(H.BOTH, { settings = false })) == "true Imported into Default." and only.ns.Get("general.thickness") == 2
+		check("profiles, import: the settings can be kept and only the positions replaced", H.r(only.ns.ImportProfile(H.BOTH, { settings = false })) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and only.ns.Get("general.thickness") == 2
 			and only.spots().UIErrorsFrame ~= nil and only.spots().AlertFrame == nil)
 		local made = H.r(only.ns.ImportProfile(text, { newName = "Copy" }))
 		check("profiles, import: as a new profile the old one stays as it was and the new one is in use", made == "true Imported into Copy." and only.ns.Profile() == "Copy"
@@ -59990,10 +59993,10 @@ TOC.guard(function()
 		check("profiles, import: what is not such a line is refused", table.concat(alien, "|") == ("false That is not a Flat UI profile.|"):rep(11) .. "false That is not a Flat UI profile.", table.concat(alien, "|"))
 		check("profiles, import: and none of them changed anything", H.same(X.env.FlatUIDB, kept) and #X.errors == 0 and #X.violations == 0)
 		check("profiles, import: a line from a later build with a setting this build does not have takes the rest",
-			H.r(X.ns.ImportProfile(H.LATER)) == "true Imported into Default." and X.ns.Get("general.thickness") == 2 and X.ns.Get("nameplates.health") == false and X.options()["general.futureSetting"] == nil
+			H.r(X.ns.ImportProfile(H.LATER)) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and X.ns.Get("general.thickness") == 2 and X.ns.Get("nameplates.health") == false and X.options()["general.futureSetting"] == nil
 			and H.same(X.spots(), { UIErrorsFrame = { point = "TOP", x = -304, y = -320, scale = 1.25, kind = "hud" } }) and #X.errors == 0)
 		check("profiles, import: values are normalised as at load, a position that cannot be used is dropped, and a record that is cut is ignored",
-			H.r(X.ns.ImportProfile(H.BAD)) == "true Imported into Default." and X.ns.Get("general.thickness") == 3 and X.options()["general.border"] == nil and X.options()["nameplates.level"] == nil
+			H.r(X.ns.ImportProfile(H.BAD)) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and X.ns.Get("general.thickness") == 3 and X.options()["general.border"] == nil and X.options()["nameplates.level"] == nil
 			and X.options()["nameplates.dim"] == nil and X.options()["general.backdropAlpha"] == nil and X.ns.Get("general.barTexture") == "gloss"
 			and next(X.spots()) == nil, tostring(X.options()["general.border"]))
 	end)
@@ -60022,13 +60025,13 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local L = H.world("Tester - Realm")
-		check("profiles, command: /flatui profile names the profile in use and says when there are no others", L.slash("profile") == "Profile: Default\nNo other profiles.", L.slash("profile"))
+		check("profiles, command: /flatui profile names the profile in use and says when there are no others", L.slash("profile") == "Flat UI: profile Default. No other profiles.", L.slash("profile"))
 		L.ns.NewProfile("Raid")
 		L.ns.NewProfile("raid heal")
-		check("profiles, command: and lists the others, sorted", L.slash("profile") == "Profile: raid heal\nOther profiles: Default, Raid", L.slash("profile"))
+		check("profiles, command: and lists the others, sorted", L.slash("profile") == "Flat UI: profile raid heal. Others: Default, Raid.", L.slash("profile"))
 		check("profiles, command: /flatui profile Name switches, without regard to case, and a name can have spaces",
-			L.slash("profile Raid") == "Using Raid." and L.ns.Profile() == "Raid" and L.slash("Profile  RAID HEAL") == "Using raid heal." and L.ns.Profile() == "raid heal"
-			and L.slash("profile Nowhere") == "No such profile.")
+			L.slash("profile Raid") == "Flat UI: using Raid." and L.ns.Profile() == "Raid" and L.slash("Profile  RAID HEAL") == "Flat UI: using raid heal." and L.ns.Profile() == "raid heal"
+			and L.slash("profile Nowhere") == "Flat UI: no profile named Nowhere. Profiles: Default, Raid, raid heal.", L.slash("profile Nowhere"))
 		check("profiles, command: the status has the profile in use after the version", L.status():find("^Flat UI [%d.]+\nProfile: raid heal\nBorder thickness: 1 px\n") ~= nil, L.status():sub(1, 60))
 		check("profiles, command: the help has the lines about the window, the options page and the profiles", L.slash("help"):sub(1, #TOC.help) == TOC.help and TOC.help:find("/flatui profile Name - switch to a profile", 1, true) ~= nil)
 		local opened, tried = 0, 0
