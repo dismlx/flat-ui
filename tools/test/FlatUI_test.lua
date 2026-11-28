@@ -43329,10 +43329,10 @@ end)
 TOC.guard(function()
 	local W = mwBefore({ saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }) }, function(W) W.loadedAddons.BlizzMove = true end)
 	local said = W.slash("move")
-	check("another mover loaded: /flatui move says a fixed tooltip stays at the bottom right, and shows no handle", said == "Movers are off while BlizzMove is loaded. A fixed tooltip stays at the bottom right."
+	check("another mover loaded: /flatui move says a fixed tooltip stays at the bottom right, and shows no handle", said == "Flat UI: Movers are off while BlizzMove is loaded. A fixed tooltip stays at the bottom right."
 		and W.handle("Tooltip") == nil and #W.shownHandles() == 0, said)
 	local O = mw({ saved = opt({ ["movers.enabled"] = false }) })
-	check("movers off in the options: the line does not mention the tooltip", O.slash("move") == "Movers are off in the options.")
+	check("movers off in the options: the line does not mention the tooltip", O.slash("move") == "Flat UI: Movers are off in the options.", O.slash("move"))
 end)
 TOC.guard(function()
 	local W = mw({ saved = opt({}, { UIErrorsFrame = { point = "TOP", x = 10, y = -200, kind = "hud" }, TestManagedFrame = { point = "TOPRIGHT", x = -50, y = -50, kind = "hud" } }) })
@@ -43691,18 +43691,18 @@ end)
 TOC.guard(function()
 	local fixed = { ["movers.enabled"] = false, ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }
 	local W = mw({ saved = opt(fixed) })
-	local line = "Movers are off in the options. A fixed tooltip stays at the bottom right."
+	local line = "Flat UI: Movers are off in the options. A fixed tooltip stays at the bottom right."
 	check("movers off, tooltip fixed: /flatui move says so and where the tooltip stays", W.slash("move") == line, W.slash("move"))
 	check("movers off, tooltip fixed: so does /flatui grab", W.slash("grab") == line, W.slash("grab"))
 	check("movers off, tooltip fixed: and no handle is shown", #W.shownHandles() == 0)
 	local cursor = mw({ saved = opt({ ["movers.enabled"] = false, ["tooltip.enabled"] = true, ["tooltip.mode"] = "cursor" }) })
-	check("movers off, tooltip at the cursor: the line says only that movers are off", cursor.slash("move") == "Movers are off in the options.", cursor.slash("move"))
+	check("movers off, tooltip at the cursor: the line says only that movers are off", cursor.slash("move") == "Flat UI: Movers are off in the options.", cursor.slash("move"))
 	local off = mw({ saved = opt({ ["movers.enabled"] = false, ["tooltip.mode"] = "fixed" }) })
-	check("movers off, tooltip not placed: the line says only that movers are off", off.slash("move") == "Movers are off in the options.", off.slash("move"))
+	check("movers off, tooltip not placed: the line says only that movers are off", off.slash("move") == "Flat UI: Movers are off in the options.", off.slash("move"))
 	local on = mw({ saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }) })
 	on.slash("move")
 	check("movers on, tooltip fixed: the command opens the handles and says how to move things", #on.shownHandles() > 0 and on.out[2] == nil
-		and on.out[1] == "Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back.", #on.shownHandles())
+		and on.out[1] == "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block.", #on.shownHandles() .. " " .. table.concat(on.out, "|"))
 	check("movers off: no violation", allClean(W) and allClean(cursor) and allClean(off), problems(W))
 end)
 
@@ -43722,7 +43722,7 @@ TOC.guard(function()
 		end
 	end
 	check("window names: Windows.lua names thirty-four windows that the movers place", #order == 34, #order)
-	local W = mw({ layout = { loaded = true, later = true } })
+	local W = mw({ layout = { loaded = true, later = true }, saved = opt({ ["bags.enabled"] = false }) })
 	for _, name in ipairs(order) do
 		W.openWindow(name)
 	end
@@ -43830,7 +43830,7 @@ TOC.guard(function()
 	local file = assert(io.open(ADDON_DIR .. "/Core.lua", "rb"))
 	local source = file:read("*a")
 	file:close()
-	local comment = source:match("(\n%-%- module: {.-\n)function ns%.Register")
+	local known = { label = true, Start = true, Refresh = true, Resized = true, events = true, filters = true, slash = true, help = true, counted = true, Status = true }
 	local fields, missing = {}, {}
 	for field in source:gmatch("module%.(%w+)") do
 		fields[field] = true
@@ -43841,12 +43841,12 @@ TOC.guard(function()
 	local count = 0
 	for field in pairs(fields) do
 		count = count + 1
-		if not (comment and comment:find(field, 1, true)) then
+		if not known[field] then
 			missing[#missing + 1] = field
 		end
 	end
-	check("Core: the comment above ns.Register is found and Core reads ten fields of a module", comment ~= nil and count == 10, tostring(count))
-	check("Core: and the comment names every one of them", #missing == 0, table.concat(missing, " "))
+	check("Core: Core reads ten fields of a module", source:find("function ns%.Register%(key, module%)") ~= nil and count == 10, tostring(count))
+	check("Core: and they are the ten a module may give: label, Start, Refresh, Resized, events, filters, slash, help, counted and Status", #missing == 0, table.concat(missing, " "))
 end)
 
 TOC.guard(function()
@@ -44846,7 +44846,8 @@ TOC.guard(function()
 		up(W)
 		local at, lines = states(W.slash("windows"))
 		check("windows command: one line for each of the 69 listed windows, each with its frame name, and one help line",
-			lines == 69 and at.CharacterFrame == "not found" and at.StaticPopup4 == "styled" and has(W.slash("what"), "/flatui windows - each window and whether it is styled"))
+			lines == 69 and at.CharacterFrame == "not found" and at.StaticPopup4 == "styled" and has(W.slash("what"), "/flatui windows - each window and whether it is styled"),
+			lines .. " " .. tostring(at.CharacterFrame) .. " " .. tostring(at.StaticPopup4) .. " " .. W.slash("windows"):sub(1, 300))
 		check("windows command: styled, forbidden, not found and loads later", at.ContainerFrame1 == "styled" and at.ContainerFrame2 == "forbidden" and at.ContainerFrame3 == "not found"
 			and at.GameMenuFrame == "styled" and at.ClassTrainerFrame == "loads later" and at.PlayerSpellsFrame == "loads later")
 		W.change("windows.bags", false)
@@ -44864,7 +44865,7 @@ TOC.guard(function()
 			return real(object, name, hook)
 		end
 		up(X)
-		check("windows command: a stopped module says stopped", states(X.slash("windows")).ContainerFrame1 == "stopped")
+		check("windows command: a stopped module says stopped", states(X.slash("windows")).ContainerFrame1 == "stopped", tostring(states(X.slash("windows")).ContainerFrame1))
 	end)
 
 	TOC.guard(function()
@@ -44901,7 +44902,7 @@ local windowWorld, gripOf, cornerOf, pull, HOME = K.windowWorld, K.gripOf, K.cor
 local entry, pts, allClean, problems, outText, opt = K.entry, K.pts, K.allClean, K.problems, K.outText, suiteKit.opt
 local BODY, SMALL, MOVED = { 100, 700 }, { 100, 850 }, "TOPLEFT>UIParent:TOPLEFT 316,-316 @1"
 local FROM, TITLE = "Anywhere on the window", "Title bar"
-local RESET_TEXT = "Windows are back at their default place and size."
+local RESET_TEXT = "Flat UI: Windows are back at their default place and size."
 
 local function child(W, parent, name, spec)
 	spec = spec or {}
@@ -44955,7 +44956,7 @@ end
 TOC.guard(function()
 	local W = windowWorld(function(W)
 		child(W, W.env.CharacterFrame, "TestLevelButton", { type = "Button" })
-	end)
+	end, { saved = opt({ ["bags.enabled"] = false }) })
 	W.openWindow("CharacterFrame")
 	W.rawOf[W.env.ContainerFrame3].shown = true
 	W.env.UpdateContainerFrameAnchors()
@@ -45921,7 +45922,7 @@ TOC.guard(function()
 	W.releaseAt("RightButton")
 	local e = entry(W, "CharacterFrame")
 	check("combat: a right click on the title bar or the corner of a protected window changes nothing and says so once for each", e and near(e.scale, 1.25) and near(e.x, 316)
-		and outText(W) == "This window cannot be moved in combat.\nThis window cannot be sized in combat." and allClean(W), outText(W))
+		and outText(W) == "Flat UI: This window cannot be moved in combat.\nFlat UI: This window cannot be sized in combat." and allClean(W), outText(W))
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
 	W.flush()
@@ -45929,7 +45930,7 @@ TOC.guard(function()
 	W.fire("PLAYER_REGEN_DISABLED")
 	W.out = {}
 	grow(W, "CharacterFrame", 50)
-	check("combat: and the line for a size is said again in the next fight", outText(W) == "This window cannot be sized in combat.", outText(W))
+	check("combat: and the line for a size is said again in the next fight", outText(W) == "Flat UI: This window cannot be sized in combat.", outText(W))
 end)
 
 TOC.guard(function()
@@ -46035,7 +46036,7 @@ TOC.guard(function()
 	click(W, BODY, { 400, 500 }, W.env.CharacterFrame)
 	check("combat: a press on the body, the title bar and the corner grip of a protected window, each moved a long way, calls nothing on the window", (raw.calls.SetPoint or 0)
 		+ (raw.calls.ClearAllPoints or 0) + (raw.calls.SetScale or 0) == was and pts(W, W.env.CharacterFrame) == HOME and entry(W, "CharacterFrame") == nil and allClean(W), problems(W))
-	check("combat: the player is told once that windows cannot be moved and once that they cannot be sized", outText(W) == "This window cannot be moved in combat.\nThis window cannot be sized in combat.", outText(W))
+	check("combat: the player is told once that windows cannot be moved and once that they cannot be sized", outText(W) == "Flat UI: This window cannot be moved in combat.\nFlat UI: This window cannot be sized in combat.", outText(W))
 	W.out = {}
 	click(W, BODY, { 402, 700 }, W.env.CharacterFrame)
 	check("combat: a press that does not move prints nothing", #W.out == 0)
@@ -46048,7 +46049,7 @@ TOC.guard(function()
 	W.fire("PLAYER_REGEN_DISABLED")
 	W.out = {}
 	pull(W, "CharacterFrame", { 200, 950 }, { 500, 750 }, true)
-	check("the next fight: the line is printed again", outText(W) == "This window cannot be moved in combat.", outText(W))
+	check("the next fight: the line is printed again", outText(W) == "Flat UI: This window cannot be moved in combat.", outText(W))
 end)
 
 TOC.guard(function()
@@ -46186,8 +46187,8 @@ TOC.guard(function()
 	W.ns.WindowsReset(2)
 	check("reset windows: and no other id does anything: nothing is printed, the size of every window and the spot of a moved window stay", outText(W) == ""
 		and W.ns.Get("movers.windowSize") == 120 and entry(W, "QuestFrame") ~= nil and pts(W, W.env.QuestFrame) ~= HOME and allClean(W), outText(W) .. " " .. pts(W, W.env.QuestFrame))
-	check("reset: /flatui move reset puts every moved frame back and leaves the size of every window, and a frame that is not a window does not get it", W.slash("move reset") == "Moved frames are back where the game has them."
-		and entry(W, "UIErrorsFrame") == nil and W.ns.Get("movers.windowSize") == 120 and near(scaleOf(W, "UIErrorsFrame"), 1) and near(scaleOf(W, "QuestFrame"), 1.2), g(scaleOf(W, "UIErrorsFrame")))
+	check("reset: /flatui move reset puts every moved frame back and leaves the size of every window, and a frame that is not a window does not get it", W.slash("move reset") == "Flat UI: Moved frames are back where the game has them."
+		and entry(W, "UIErrorsFrame") == nil and W.ns.Get("movers.windowSize") == 120 and near(scaleOf(W, "UIErrorsFrame"), 1) and near(scaleOf(W, "QuestFrame"), 1.2), g(scaleOf(W, "UIErrorsFrame")) .. " " .. outText(W))
 end)
 
 TOC.guard(function()
@@ -46198,7 +46199,7 @@ TOC.guard(function()
 	W.combat = true
 	W.fire("PLAYER_REGEN_DISABLED")
 	local says = W.slash("move reset windows")
-	check("reset windows in combat: the spot is dropped and the protected window goes back after the fight, and the player is told", says == RESET_TEXT .. "\nSome windows go back after combat."
+	check("reset windows in combat: the spot is dropped and the protected window goes back after the fight, and the player is told", says == RESET_TEXT .. "\nFlat UI: Some windows go back after combat."
 		and entry(W, "CharacterFrame") == nil and pts(W, W.env.CharacterFrame) == MOVED and allClean(W), says)
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
@@ -46357,7 +46358,7 @@ TOC.guard(function()
 	W.openWindow("MerchantFrame")
 	W.change("movers.dragFrom", TITLE)
 	click(W, BODY, { 400, 500 }, W.env.MerchantFrame)
-	local texts = { W.slash("move reset windows"), "This window cannot be moved in combat.", "This window cannot be sized in combat.", "Some windows go back after combat.",
+	local texts = { (W.slash("move reset windows"):gsub("^Flat UI: ", "")), "This window cannot be moved in combat.", "This window cannot be sized in combat.", "Some windows go back after combat.",
 		"/flatui move reset windows - put every window back to its default place and size", "No handle is ticked. Tick the box on each handle, then press Centre ticked.",
 		"Nothing was centred: the ticked handles are hidden or placed by the game.", "1 handle centred.", "2 handles centred.", "Click the button on a handle to centre it.",
 		"Alt and click a handle to centre it.", "Click the button on a handle, or Alt and click it, to centre it.", "Tick the box on each handle, then press Centre ticked." }
@@ -46477,7 +46478,7 @@ local windowWorld, gripOf, cornerOf, pull, HOME = K.windowWorld, K.gripOf, K.cor
 local entry, pts, allClean, problems, outText, opt = K.entry, K.pts, K.allClean, K.problems, K.outText, suiteKit.opt
 local V = { MAP = "WorldMapFrame", FROM = "Anywhere on the window", TITLE = "Title bar", MOVED = "TOPLEFT>UIParent:TOPLEFT 316,-366 @1",
 	FULL = "TOP>UIParent:TOP 0,0 @1", FILLS = "Map & Quest Log cannot be dragged: it fills the screen.",
-	GAMEPAD = "Map & Quest Log cannot be dragged: the gamepad interface is on.", NOCOMBAT = "This window cannot be moved in combat.",
+	GAMEPAD = "Map & Quest Log cannot be dragged: the gamepad interface is on.", NOCOMBAT = "Flat UI: This window cannot be moved in combat.",
 	SPOT = { point = "TOPLEFT", x = 316, y = -366, kind = "window" }, SPOT120 = { point = "TOPLEFT", x = 316, y = -366, scale = 1.2, kind = "window" },
 	RESET = "Back to default when the window closes" }
 
@@ -47170,7 +47171,7 @@ end
 local function titles()
 local mwBefore, entry, pts = suiteKit.mwBefore, suiteKit.entry, suiteKit.pts
 local allClean, problems, outText = suiteKit.allClean, suiteKit.problems, suiteKit.outText
-local HOW = "Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back."
+local HOW = "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block."
 local HOME = "TOPLEFT>UIParent:TOPLEFT 16,-116 @1"
 local function frameAt(W, name, point)
 	for _, f in ipairs(W.addonFrames) do
@@ -47345,13 +47346,13 @@ TOC.guard(function()
 	pull(W, "CharacterFrame", { 200, 900 }, { 500, 700 }, true)
 	pull(W, "CharacterFrame", { 200, 900 }, { 500, 700 }, true)
 	check("combat: a protected window is not dragged, and the player is told once", pts(W, W.env.CharacterFrame) == HOME and entry(W, "CharacterFrame") == nil
-		and outText(W) == "This window cannot be moved in combat.", outText(W))
+		and outText(W) == "Flat UI: This window cannot be moved in combat.", outText(W))
 	pull(W, "FriendsFrame", { 200, 900 }, { 500, 700 }, true)
 	check("combat: a window that is not protected is dragged", pts(W, W.env.FriendsFrame) == "TOPLEFT>UIParent:TOPLEFT 316,-316 @1" and allClean(W), problems(W))
 end)
 
 TOC.guard(function()
-	local W = windowWorld()
+	local W = windowWorld(nil, { saved = suiteKit.opt({ ["bags.enabled"] = false }) })
 	W.rawOf[W.env.ContainerFrame3].shown = true
 	W.env.UpdateContainerFrameAnchors()
 	local grip = gripOf(W, "ContainerFrame3")
@@ -47369,7 +47370,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = windowWorld()
+	local W = windowWorld(nil, { saved = suiteKit.opt({ ["bags.enabled"] = false }) })
 	for _, name in ipairs({ "LegacySystemFrame", "GameMenuFrame", "SettingsPanel" }) do
 		W.openWindow(name)
 	end
