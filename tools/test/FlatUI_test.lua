@@ -57026,12 +57026,12 @@ W.rawOf[late.frame].quality = BLUE
 W.blizzard(function() late.frame:Init() end)
 check("loot window: a card the game makes later is styled when the game starts it, and follows the colour the game gives it next",
 	styled and edgeIs(W, late.frame, BLUE) and edgeIs(W, late.item, BLUE))
-check("loot roll: the frame and the ring round the icon are transparent, both have a thin border in the colour of the item, and the timer fill is solid white",
-	X.rollBorder.alpha == 0 and X.ring.alpha == 0 and edgeIs(W, X.roll, GREEN) and W.state(X.roll) == "Sb" and W.state(X.roll.IconFrame) == "SB" and solid(X.rollFill, 1, 1, 1)
-		and X.rollTimerRaw.tint[2] == 1 and X.rollTimerRaw.tint[3] == 0)
+check("loot roll: the frame and the ring round the icon are transparent, the frame has a flat background and a thin border, the icon a thin border in the colour of the item, and the timer fill is solid white",
+	X.rollBorder.alpha == 0 and X.ring.alpha == 0 and edgeIs(W, X.roll, { 0, 0, 0 }) and W.state(X.roll) == "SB" and W.state(X.roll.IconFrame) == "SB" and edgeIs(W, X.roll.IconFrame, GREEN)
+		and solid(X.rollFill, 1, 1, 1) and X.rollTimerRaw.tint[2] == 1 and X.rollTimerRaw.tint[3] == 0)
 W.blizzard(function() W.env.GroupLootFrame_SetupItemDisplay(X.roll) end)
-check("loot roll: when the game colours the border again and gives it its alpha back, the border is transparent again and the edges follow the new colour",
-	X.rollBorder.alpha == 0 and edgeIs(W, X.roll, BLUE) and edgeIs(W, X.roll.IconFrame, BLUE))
+check("loot roll: when the game colours the border again and gives it its alpha back, the border is transparent again and the icon's edges follow the new colour",
+	X.rollBorder.alpha == 0 and edgeIs(W, X.roll, { 0, 0, 0 }) and edgeIs(W, X.roll.IconFrame, BLUE))
 
 local TOAST = { "Background", "PvPBackground", "RatedPvPBackground", "BGAtlas" }
 check("alerts: a toast in the pool at the start has every background transparent and a flat background with a thin border instead",
