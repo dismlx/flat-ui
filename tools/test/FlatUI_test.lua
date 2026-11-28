@@ -68970,7 +68970,7 @@ TOC.guard(function()
 	W.flush()
 	said = W.slash("sort")
 	check("sortbags: the command works with the Windows page off", SB.asked(W) == "SortBags" and said == "", said)
-	check("sortbags: the help of the general command lists both lines, after the line for windows", has(W.slash("what"), "/flatui windows - each window and whether it is styled\n" .. SB.help .. "\n/flatui art"))
+	check("sortbags: the help of the general command lists both lines, after the line for windows", has(W.slash("help"), "/flatui windows - each window and whether it is styled\n" .. SB.help .. "\n/flatui bags"))
 	check("sortbags: the command raises nothing", allClean(W), problems(W))
 	local Y = SB.world(nil, function(X) X.env.BankFrame = nil end)
 	check("sortbags: with no bank window the command says it is not open", Y.slash("sort bank") == SB.closed and SB.asked(Y) == "")
@@ -69234,7 +69234,7 @@ TOC.guard(function()
 		end
 	end
 	check("sortbags: the three settings have their kind, default, label, tip, what each needs and the words of each choice", table.concat(rows, "\n") ==
-		"sortButton|choice|title|Clean up bags button|" .. SB.stack .. "|nil||title=In the title bar+slots=Under the slots+none=None\n"
+		"sortButton|choice|title|Clean up bags button|" .. SB.stack .. " /flatui sort and the key Flat UI bags: clean up, under Flat UI in Key Bindings, clean up your bags too; the key also works while only the Bags page is on, waits while a clean up still runs, and the sort button of Flat UI's bag window names it.|nil||title=In the title bar+slots=Under the slots+none=None\n"
 		.. "sortBank|bool|true|Also on the bank|nil|sortButton|title+slots|\n"
 		.. "sortFrom|choice|game|Items gather|Also applies to the game's own clean up.|nil||game=As the game sorts+other=From the other end", table.concat(rows, " / "))
 	check("sortbags: none of it raised", allClean(W) and #W.out == 0, problems(W))
@@ -69439,7 +69439,7 @@ TOC.guard(function()
 	W.ns.Set("windows.bags", false)
 	W.ns.Set("windows.buttons", false)
 	W.flush()
-	check("sortbags: the button does not depend on the switches of the windows", SB.lines(W) == SB.rows(SB.title, SB.title) and #W.addonFrames == made)
+	check("sortbags: the button does not depend on the switches of the windows, and none is made again", SB.lines(W) == SB.rows(SB.title, SB.title) and SB.made(W) == 9, SB.lines(W) .. " " .. SB.made(W))
 	check("sortbags: none of it raised", allClean(W) and #W.out == 0, problems(W))
 
 	local F = SB.world({ saved = { options = { ["windows.sortButton"] = "none" } } })
@@ -69494,7 +69494,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = SB.world()
+	local W = SB.world({ saved = { options = { ["bags.enabled"] = false } } })
 	W.rawOf[W.env.ContainerFrame3].shown = true
 	W.env.UpdateContainerFrameAnchors()
 	local grip
@@ -69531,7 +69531,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = SB.world()
+	local W = SB.world({ saved = { options = { ["bags.enabled"] = false } } })
 	local bank = W.env.BankFrame
 	W.openWindow("BankFrame")
 	local grip
@@ -69567,7 +69567,7 @@ TOC.guard(function()
 		texts[#texts + 1] = line
 	end
 	for _, p in ipairs(W.ns.PAGES) do
-		if p.key == "windows" then
+		if p.key == "windows" or p.owner == "windows" then
 			local on
 			for _, item in ipairs(p) do
 				on = item.section == "Clean up bags" or (on and not item.section)
@@ -69595,16 +69595,17 @@ TOC.guard(function()
 				bad[#bad + 1] = "non-ASCII in " .. text:sub(1, 40)
 			end
 			local starts = true
+			local names = { Flat = true, Key = true, Bindings = true, Bags = true }
 			for word in text:gmatch("%S+") do
 				local plain = word:gsub("[%p]", "")
-				if not starts and plain:find("^%u%l") then
+				if not starts and plain:find("^%u%l") and not names[plain] then
 					bad[#bad + 1] = "capital " .. plain .. " in " .. text:sub(1, 40)
 				end
 				starts = word:find("[.:;]$") ~= nil
 			end
 		end
 	end
-	check("sortbags: every label, tip, choice, chat line and status line is in sentence case and free of the banned words", #bad == 0 and #texts > 18, table.concat(bad, "; ") .. " " .. #texts)
+	check("sortbags: every label, tip, choice, chat line and status line is in sentence case, past the names of Flat UI, Key Bindings and the Bags page, and free of the banned words", #bad == 0 and #texts > 18, table.concat(bad, "; ") .. " " .. #texts)
 end)
 end)
 
