@@ -60077,6 +60077,9 @@ function PT.fire(raw, which, ...)
 	if fn then
 		fn(raw, ...)
 	end
+	for _, hook in ipairs(raw.hookScripts and raw.hookScripts[which] or {}) do
+		hook(raw, ...)
+	end
 end
 
 function PT.scrolled(W, scroll)
@@ -62257,13 +62260,20 @@ function PT.runSearchProfiles()
 		local labels = {}
 		for _, r in ipairs(PT.shownRows(W)) do labels[#labels + 1] = r.fonts[1].text end
 		check("profiles: the rows, under three headers", joined(labels) == "Profile in use, New profile, Setup, Copy from, Delete profile, Rename profile, Reset profile, In a dungeon, In a raid, In a battleground or arena, Everywhere else, Export profile, Export trackers, Import trackers, Export by module, Import profile"
-			and joined(PT.headers(W)) == "Profile, Switch automatically, Switches wait until the fight ends., Share", joined(labels) .. " | " .. joined(PT.headers(W)))
+			and joined(PT.headers(W)) == "Profile, Switch automatically, Switches wait until the fight ends. A rule for the place you are in asks to switch now., Share", joined(labels) .. " | " .. joined(PT.headers(W)))
+		local function answer(text)
+			local found
+			for _, raw in ipairs(PT.byText(W, text)) do
+				if raw.scripts.OnMouseUp and #raw.fonts == 1 then found = raw end
+			end
+			return found
+		end
 		local used = PT.control(need(W, "Profile in use"))
 		check("profiles: the profile in use is the dropdown's text", used.fonts[1].text == "Default")
 		PT.press(W, used)
 		local list = PT.list(W)
 		local lines = PT.linesOf(W, list)
-		check("profiles: the dropdown lists every profile, and marks the one in use", #lines == 3 and lines[1].text == "Default" and lines[2].text == "Raid" and lines[3].text == "Solo"
+		check("profiles: the dropdown lists every profile, with the count of characters on it, and marks the one in use", #lines == 3 and lines[1].text == "Default  (1)" and lines[2].text == "Raid" and lines[3].text == "Solo"
 			and PT.marked(lines[1].raw) and not PT.marked(lines[2].raw))
 		PT.press(W, lines[2].raw)
 		check("profiles: choosing one calls ns.UseProfile with its name, and shows the answer in the strip", #state.calls == 1 and state.calls[1][1] == "UseProfile"
@@ -62297,13 +62307,13 @@ function PT.runSearchProfiles()
 		PT.press(W, lines[3].raw)
 		local chosen = from.fonts[1].text
 		PT.press(W, PT.button(W, "Copy"))
-		local question = ('Replace "%s" with a copy of "%s"?'):format(state.current, chosen)
+		local question = ('Replace "%s" with a copy of "%s"? Bring back puts it back until you reload.'):format(state.current, chosen)
 		check("profiles: Copy asks once, and nothing is called yet", #PT.byText(W, question) == 1 and #state.calls == 0, question)
-		PT.press(W, PT.button(W, "No"))
-		check("profiles: No calls nothing", #state.calls == 0 and PT.button(W, "Yes") == nil)
+		PT.press(W, answer("Keep"))
+		check("profiles: Keep calls nothing", #state.calls == 0 and answer("Replace") == nil)
 		PT.press(W, PT.button(W, "Copy"))
-		PT.press(W, PT.button(W, "Yes"))
-		check("profiles: Yes calls ns.CopyProfile with the profile chosen", #state.calls == 1 and state.calls[1][1] == "CopyProfile" and state.calls[1][2] == chosen and PT.strip(W) == "Profile copied.",
+		PT.press(W, answer("Replace"))
+		check("profiles: Replace calls ns.CopyProfile with the profile chosen", #state.calls == 1 and state.calls[1][1] == "CopyProfile" and state.calls[1][2] == chosen and PT.strip(W) == "Profile copied.",
 			joined(state.calls[1] or {}))
 		state.calls = {}
 		local doomed = PT.control(need(W, "Delete profile"))
@@ -62321,17 +62331,18 @@ function PT.runSearchProfiles()
 		PT.press(W, lines[1].raw)
 		local victim = doomed.fonts[1].text
 		PT.press(W, PT.button(W, "Delete"))
-		check("profiles: Delete asks once", #PT.byText(W, ('Delete the profile "%s"?'):format(victim)) == 1 and #state.calls == 0)
-		PT.press(W, PT.button(W, "Yes"))
-		check("profiles: Yes calls ns.DeleteProfile, and the dropdown asks for a new choice", #state.calls == 1 and state.calls[1][1] == "DeleteProfile" and state.calls[1][2] == victim
+		check("profiles: Delete asks once", #PT.byText(W, ('Delete "%s"? No other character uses it. Bring back puts it back until you reload.'):format(victim)) == 1 and #state.calls == 0)
+		PT.press(W, answer("Delete"))
+		check("profiles: Delete in the question calls ns.DeleteProfile, and the dropdown asks for a new choice", #state.calls == 1 and state.calls[1][1] == "DeleteProfile" and state.calls[1][2] == victim
 			and doomed.fonts[1].text == "Choose a profile", joined(state.calls[1] or {}))
 		state.calls = {}
 		PT.press(W, PT.button(W, "Reset"))
-		PT.press(W, PT.button(W, "No"))
-		check("profiles: Reset asks once, and No calls nothing", #state.calls == 0)
+		check("profiles: Reset asks once", #PT.byText(W, ('Reset "%s"? Every setting and every frame position goes back to its default. Bring back puts them back until you reload.'):format(state.current)) == 1)
+		PT.press(W, answer("Keep"))
+		check("profiles: and Keep calls nothing", #state.calls == 0)
 		PT.press(W, PT.button(W, "Reset"))
-		PT.press(W, PT.button(W, "Yes"))
-		check("profiles: Yes calls ns.ResetProfile", #state.calls == 1 and state.calls[1][1] == "ResetProfile" and PT.strip(W) == "Profile reset.")
+		PT.press(W, answer("Reset"))
+		check("profiles: Reset in the question calls ns.ResetProfile", #state.calls == 1 and state.calls[1][1] == "ResetProfile" and PT.strip(W) == "Profile reset.")
 		state.calls = {}
 		local out = PT.control(need(W, "Export profile"))
 		PT.press(W, PT.button(W, "Export"))
@@ -62340,12 +62351,12 @@ function PT.runSearchProfiles()
 		state.calls = {}
 		local into = PT.control(need(W, "Import profile"))
 		PT.press(W, PT.lastByText(W, "Import"))
-		check("profiles: Import with nothing pasted says so and asks nothing", #state.calls == 0 and PT.button(W, "Yes") == nil and PT.strip(W) == "Paste the settings first.")
+		check("profiles: Import with nothing pasted says so and asks nothing", #state.calls == 0 and answer("Replace") == nil and PT.strip(W) == "Paste the settings first.")
 		PT.type(into, "FLATUI1:pasted text")
 		PT.press(W, PT.lastByText(W, "Import"))
-		check("profiles: Import asks once", #PT.byText(W, ('Replace "%s" with the pasted settings?'):format(state.current)) == 1 and #state.calls == 0)
-		PT.press(W, PT.button(W, "Yes"))
-		check("profiles: Yes calls ns.ImportProfile with the pasted text, as it is", #state.calls == 1 and state.calls[1][1] == "ImportProfile" and state.calls[1][2] == "FLATUI1:pasted text"
+		check("profiles: Import asks once", #PT.byText(W, ('Replace "%s" with the pasted settings? Bring back puts them back until you reload.'):format(state.current)) == 1 and #state.calls == 0)
+		PT.press(W, answer("Replace"))
+		check("profiles: Replace calls ns.ImportProfile with the pasted text, as it is", #state.calls == 1 and state.calls[1][1] == "ImportProfile" and state.calls[1][2] == "FLATUI1:pasted text"
 			and PT.strip(W) == "Profile imported." and into.editText == "")
 		state.current = "Default"
 		ns.RefreshPanel()
@@ -62373,7 +62384,7 @@ function PT.runSearchProfiles()
 		PT.type(into, out.editText)
 		check("profiles: and into the import box as it was pasted", into.editText == line, #into.editText)
 		PT.press(W, PT.lastByText(W, "Import"))
-		PT.press(W, PT.button(W, "Yes"))
+		PT.press(W, PT.lastByText(W, "Replace"))
 		check("profiles: and ns.ImportProfile gets all of it", #state.calls == 1 and state.calls[1][1] == "ImportProfile" and state.calls[1][2] == line and into.editText == "", #state.calls)
 		check("profiles: neither box limits the number of letters", out.maxLetters == 0 and into.maxLetters == 0, tostring(out.maxLetters) .. " " .. tostring(into.maxLetters))
 		clean(W, "a long export")
@@ -62401,7 +62412,8 @@ function PT.runSearchProfiles()
 		local into = PT.control(PT.need(W, "Import profile"))
 		PT.type(into, "FLATUI1:ok")
 		check("profiles share: a pasted profile shows its name, build, settings and positions", #PT.byText(W, "Healer, Flat UI 0.4.90, 214 settings, 31 positions") == 1)
-		check("profiles share: and a warning when it was made for another screen size", #PT.byText(W, "Made for 2560 x 1440. This screen is 1920 x 1080. Check the positions after the import.") == 1)
+		check("profiles share: and a warning when it was made for another screen size", #PT.byText(W, "Made for 2560 x 1440. Positions are fitted to this 1920 x 1080 screen.") == 1
+			and #PT.byText(W, "Fit positions to this screen") == 1)
 		PT.press(W, PT.button(W, "Import selected"))
 		check("profiles share: Import selected as a new profile sends the text, the name, and both parts", imported ~= nil and imported[1] == "FLATUI1:ok" and imported[2].newName == "Healer" and imported[2].settings == true
 			and imported[2].spots == true and into.editText == "", imported and tostring(imported[2].newName))
@@ -62430,7 +62442,7 @@ function PT.runSearchProfiles()
 		local labels = {}
 		for _, r in ipairs(PT.shownRows(W)) do labels[#labels + 1] = r.fonts[1].text end
 		check("tkshare: the Share section has Export trackers and Import trackers before Export by module and Import profile", joined(labels) == "Profile in use, New profile, Setup, Copy from, Delete profile, Rename profile, Reset profile, In a dungeon, In a raid, In a battleground or arena, Everywhere else, Export profile, Export trackers, Import trackers, Export by module, Import profile"
-			and joined(PT.headers(W)) == "Profile, Switch automatically, Switches wait until the fight ends., Share", joined(labels))
+			and joined(PT.headers(W)) == "Profile, Switch automatically, Switches wait until the fight ends. A rule for the place you are in asks to switch now., Share", joined(labels) .. " | " .. joined(PT.headers(W)))
 		local out = PT.control(need(W, "Export trackers"))
 		local into = PT.control(need(W, "Import trackers"))
 		PT.press(W, PT.byText(W, "Export")[2])
@@ -62486,7 +62498,7 @@ function PT.runSearchProfiles()
 		local labels = {}
 		for _, r in ipairs(PT.shownRows(V)) do labels[#labels + 1] = r.fonts[1].text end
 		check("profiles: with only the first three, the page has the rows they serve", joined(labels) == "Profile in use, In a dungeon, In a raid, In a battleground or arena, Everywhere else"
-			and joined(PT.headers(V)) == "Profile, Switch automatically, Switches wait until the fight ends.", joined(labels))
+			and joined(PT.headers(V)) == "Profile, Switch automatically, Switches wait until the fight ends. A rule for the place you are in asks to switch now.", joined(labels) .. " | " .. joined(PT.headers(V)))
 		local U = PT.world()
 		PT.profiles(U)
 		U.ns.UseProfile = nil
@@ -62542,7 +62554,7 @@ function PT.runWindow()
 		local result = ns.OpenPanel()
 		local again = ns.OpenPanel()
 		check("combat: a first open in a fight builds nothing and says it will open after the fight", result == false and again == false and PT.window(W) == nil and #W.violations == 0
-			and joined(W.out) == "Options open after combat.", joined(W.out))
+			and joined(W.out) == "Flat UI: the options window opens after the fight.", joined(W.out))
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
 		W.flush()
@@ -62567,7 +62579,7 @@ function PT.runWindow()
 		local C = PT.world()
 		C.combat = true
 		local said, again = C.slash(""), C.slash("")
-		check("slash: in combat with no window built, /flatui says the options open after combat, once, and builds nothing", said == "Options open after combat." and again == ""
+		check("slash: in combat with no window built, /flatui says the options open after combat, once, and builds nothing", said == "Flat UI: the options window opens after the fight." and again == ""
 			and PT.window(C) == nil and C.opened == nil and #C.violations == 0, said .. " | " .. again)
 		C.combat = false
 		C.fire("PLAYER_REGEN_ENABLED")
@@ -62579,7 +62591,7 @@ function PT.runWindow()
 		local opened = B.slash("")
 		check("slash: with the window built, /flatui opens it in combat", opened == "" and B.ns.PanelShown() and B.opened == nil and #B.protectedCalls == 0 and #B.violations == 0, opened)
 		check("slash: and hides it in combat", B.slash("") == "" and not B.ns.PanelShown() and #B.protectedCalls == 0 and #B.violations == 0)
-		check("slash: /flatui options in combat says the options open after combat and opens nothing", B.slash("options") == "Options open after combat." and B.opened == nil and not B.ns.PanelShown())
+		check("slash: /flatui options in combat says the options open after combat and opens nothing", B.slash("options") == "Flat UI: the game's options open after the fight." and B.opened == nil and not B.ns.PanelShown())
 	end)
 
 	TOC.guard(function()
@@ -62623,11 +62635,15 @@ function PT.runWindow()
 			and L.ns.Get("panel.density") == "comfortable" and L.ns.Get("panel.font") == "sans" and L.ns.Get("panel.scale") == 100 and L.ns.Get("panel.accentColour") == "ff9a9cf0"
 		check("window look: the settings start at Indigo, Graphite, no borders, Square, Comfortable, Flat UI Sans and 100%", L.defaults)
 		L.labels, L.inside = {}, false
-		for _, item in ipairs(L.ns.PAGES[1]) do
+		for _, page in ipairs(L.ns.PAGES) do
+			if page.key == "generalWindow" and page.parent == "general" then L.tab = page end
+		end
+		for _, item in ipairs(L.tab or {}) do
 			if item.section then L.inside = item.section == "Options window" end
 			if L.inside and item.key then L.labels[#L.labels + 1] = item.label end
 		end
-		check("window look: the Flat UI page has them in a section Options window", table.concat(L.labels, ", ") == "Accent colour, Custom accent colour, Window tone, Borders, Corners, Density, Window font, Window scale, Sidebar, Sections, Previews, Movers grid, Samples in lists, Snap to other frames", table.concat(L.labels, ", "))
+		check("window look: the Options and setup tab of the Flat UI page has them in a section Options window", table.concat(L.labels, ", ") == "Accent colour, Custom accent colour, Window tone, Borders, Corners, Density, Window font, Window scale, Sidebar, Sections, Previews, Movers grid, Samples in lists, Snap to other frames", table.concat(L.labels, ", "))
+		PT.goPage(L.W, "generalWindow")
 		L.ns.Set("panel.tone", "ink")
 		L.ns.Set("panel.scale", 120)
 		check("window look: they are kept in FlatUIDB.panel and in no profile", L.W.env.FlatUIDB.panel.tone == "ink" and L.W.env.FlatUIDB.panel.scale == 120 and not L.has(L.W.env.FlatUIDB.profiles))
@@ -62913,6 +62929,8 @@ function PT.runWindow()
 		local timers = #W.timers
 		gets = 0
 		ns.RefreshPanel()
+		local DBGseen = {}
+		ns.Get = function(path) gets = gets + 1 local tb = debug.traceback("", 2):gsub("^%s+", "") local k = path .. " " .. tb:sub(1, 300) if not DBGseen[k] then DBGseen[k] = true io.write("DBG ", k:gsub("\n", " / "), "\n") end return get(path) end
 		W.update(2)
 		check("hidden: nothing runs, nothing is read and no timer is set", PT.running(W) == 0 and #W.timers == timers and gets == 0, PT.running(W) .. " " .. #W.timers .. " " .. gets)
 		ns.Get = get
@@ -62974,7 +62992,7 @@ function PT.runWindow()
 		PT.move(W, PT.centre(W, need(W, "Raid frames"), 0.15))
 		states[2] = PT.dump(W, "2")
 		PT.type(PT.searchBox(W), "border")
-		PT.move(W, PT.centre(W, need(W, "Border thickness"), 0.15))
+		PT.move(W, PT.centre(W, need(W, "|cff9a9cf0Border|r thickness"), 0.15))
 		states[3] = PT.dump(W, "3")
 		local lines = 0
 		for _, text in ipairs(states) do
@@ -63029,8 +63047,10 @@ function PT.runPreview()
 		local W = PT.world()
 		local ns = W.ns
 		local item
-		for _, each in ipairs(ns.PAGES[1]) do
-			if each.key == "preview" then item = each end
+		for _, page in ipairs(ns.PAGES) do
+			for _, each in ipairs(page.key == "generalWindow" and page or {}) do
+				if each.key == "preview" then item = each end
+			end
 		end
 		ns.PanelLook.Store(true).preview = nil
 		check("preview: Previews is a row of the Options window section that starts at On and has On, Collapsed and Off, kept for the account",
