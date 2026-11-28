@@ -56886,6 +56886,8 @@ local function world(more)
 	rawOf[X.rollBorder].vertex = { GREEN[1], GREEN[2], GREEN[3], 1 }
 	X.rollTimer, X.rollTimerRaw, X.rollFill = bar(ROLL_FILE, nil, nil, nil, { 1, 1, 0, 1 })
 	X.roll = set("GroupLootFrame1", B(nil, { Border = X.rollBorder, IconFrame = B(nil, { Border = X.ring, Icon = R(nil, nil) }), Timer = X.rollTimer }))
+	X.rollTimer:SetPoint("BOTTOMLEFT", X.roll, "BOTTOMLEFT", 3, 2)
+	X.rollTimer:SetSize(190, 8)
 	set("GroupLootFrame_SetupItemDisplay", function(self)
 		self.Border:SetVertexColor(BLUE[1], BLUE[2], BLUE[3])
 		self.Border:SetAlpha(1)
