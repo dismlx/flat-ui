@@ -59467,11 +59467,8 @@ TOC.guard(function()
 	B.K.login()
 	B.K.flush()
 	local K = B.K
-	for _, frame in ipairs(K.addonFrames) do
-		if frame.parent == K.env.UIParent and frame.scripts and frame.scripts.OnUpdate then
-			B.holder = frame
-		end
-	end
+	B.holder = select(2, K.ns.CooldownRow())
+	B.holder = B.holder and (K.rawOf[B.holder] or B.holder)
 	for _, frame in ipairs(K.addonFrames) do
 		if frame.parent == B.holder then
 			B.row = frame
@@ -81903,7 +81900,7 @@ TOC.guard(function()
 	LK.noBack, LK.noBackStatus = LK.fill(W, P.healthFill), W.status()
 	W.change("unitframes.backdrop", true)
 	check("bar looks: with Flat bars off the background is the general one, and with Bar background off the bar stays in the Health colour and the status says why",
-		LK.flatOff == LK.off.back and LK.noBack == LK.BASE and has(LK.noBackStatus, "Looks: Dark health bar, colour shows what is lost: needs Bar background")
+		LK.flatOff == LK.off.back and LK.noBack == LK.BASE and has(LK.noBackStatus, "Looks: Dark health bar, colour shows what is lost: needs Background")
 		and LK.fill(W, P.healthFill) == "0.10,0.10,0.10" and not has(W.status(), "Looks:"), tostring(LK.flatOff) .. " " .. tostring(LK.off.back) .. " " .. tostring(LK.noBack) .. " " .. LK.fill(W, P.healthFill)
 			.. " " .. tostring(LK.noBackStatus:match("Looks:[^\n]*")) .. " " .. tostring(W.status():match("Looks:[^\n]*")))
 	LK.set(W)
