@@ -10490,7 +10490,7 @@ local PAGES = {
 		S("unitframes.raidScale", "number", 100, "Raid frame scale", nil, { min = 50, max = 200, step = 5, unit = "%", live = true }),
 		"Portraits",
 		S("unitframes.portraitStyle", "choice", "picture", "Portrait style", "Sets every frame's Picture to As Portrait style. A frame's own Picture can then pick another.", { needs = "unitframes.squarePortrait", choices = { { "picture", "Face" }, { "head", "3D head" }, { "icon", "Class icon" }, { "none", "None" } } }),
-		S("unitframes.headFraming", "choice", "head", "3D head framing", "How close the camera sits on a 3D head picture: Face is the closest, Head and shoulders the widest.",
+		S("unitframes.headFraming", "choice", "head", "3D head framing", "How close the camera is on a 3D head picture: Face is the closest, Head and shoulders the widest.",
 			{ choices = { { "face", "Face" }, { "head", "Head" }, { "shoulders", "Head and shoulders" } } }),
 		S("unitframes.portraitSize", "choice", "frame", "Portrait size", "In One frame, As tall as the bars puts the name row over the portrait too.",
 			{ needs = "unitframes.squarePortrait", choices = { { "frame", "As tall as the frame" }, { "bars", "As tall as the bars" } } }),
@@ -49889,7 +49889,7 @@ TOC.guard(function()
 				sizes[#sizes + 1] = p and p.shown and (g(p.frame.width) .. "x" .. g(p.frame.height)) or "hidden"
 			end
 			check("no rectangle at all: when every rectangle read gives " .. fault .. " the pictures have the fixed sizes and are shown, and the status says so", table.concat(sizes, " ") == "48x48 43x43 " .. g(30.5 - N.t) .. "x" .. g(30.5 - N.t)
-				and has(Y.status(), "Player portrait: shown, 48 x 48, square corners, frame level") and has(Y.status(), ", sized from the default layout") and silent(Y), table.concat(sizes, " ") .. why(Y))
+				and has(Y.status(), "Player portrait: shown, 48 x 48, square, square corners, frame level") and has(Y.status(), ", sized from the default layout") and silent(Y), table.concat(sizes, " ") .. why(Y))
 		end
 
 		N.I = ufWorld({ prep = function(Y) Y.uf.ignoreSize = true end })
@@ -50004,11 +50004,11 @@ TOC.guard(function()
 		N.status = N.W.status()
 		check("status: the player, target and pet frames report their names, portraits and the pet frame's scale", has(N.status, "Player name: shown, the unit's name") and has(N.status, "Target name: shown, the unit's name")
 			and has(N.status, "Pet name: size 7, Small frame text size 70%") and has(N.status, "Player portrait: shown, " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. " x ")
-			and has(N.status, ", square corners, frame level ")
-			and has(N.status, "Target portrait: shown, 43 x 43, square corners, frame level ") and has(N.status, "Pet portrait: shown, " .. g(math.floor(30.5 - H.t + 0.5)) .. " x ")
+			and has(N.status, ", square, square corners, frame level ")
+			and has(N.status, "Target portrait: shown, 43 x 43, square, square corners, frame level ") and has(N.status, "Pet portrait: shown, " .. g(math.floor(30.5 - H.t + 0.5)) .. " x ")
 			and has(N.status, "Pet frame: 100% of the player frame's scale"), N.status)
 		N.W.change("unitframes.corners", "Soft")
-		check("status: rounded corners are a rounded border and the picture stays square", has(N.W.status(), "Player portrait: shown, " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. " x " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. ", rounded border, frame level "), N.W.status())
+		check("status: rounded corners are a rounded border and the picture stays square", has(N.W.status(), "Player portrait: shown, " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. " x " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. ", square, rounded border, frame level "), N.W.status())
 		N.W.change("unitframes.strip", false)
 		check("status: with the name row off the name is as the game draws it", has(N.W.status(), "Player name: as the game draws it") and has(N.W.status(), "Target name: as the game draws it"))
 		N.W.change("unitframes.strip", true)
@@ -51321,7 +51321,7 @@ TOC.guard(function()
 		V.shown[3] = W.rawOf[M.portrait].shown
 		check("pictures: the portrait of the game stays hidden whatever alpha the game writes to it", not V.shown[1] and not V.shown[2] and not V.shown[3] and pic(W, T.portrait).shown and pic(W, M.portrait).shown)
 
-		V.tt, V.clock = pic(W, W.tot.portrait).texture, { now = 100 }
+		V.tt, V.clock, V.time = pic(W, W.tot.portrait).texture, { now = 100 }, W.env.GetTime
 		W.env.GetTime = function() return V.clock.now end
 		W.blizzard(function() W.tot.frame:Update() end)
 		W.uf.tint[W.tot.frame] = { 1, 0, 0 }
@@ -51357,7 +51357,7 @@ TOC.guard(function()
 		V.clock.now = 100.45
 		W.blizzard(function() W.tot.frame:Update() end)
 		V.power.GetStatusBarTexture = V.original
-		W.env.GetTime = nil
+		W.env.GetTime = V.time
 		check("pictures: the power bar of the target of target looks for its fill once each frame, the fill is made flat again, and nothing else is repeated", V.looked == 1
 			and fillOf(W, W.tot.powerFill) == BLUE and masks(W, W.tot.powerFill) == 1, V.looked)
 
@@ -51419,7 +51419,14 @@ TOC.guard(function()
 		W.blizzard(function() T.frame:CheckClassification() F.frame:CheckClassification() end)
 		V.fill = W.rawOf[T.healthFill]
 		V.cut = #V.fill.maskList == 1 and V.fill.maskList[1].addon == true and V.fill.maskList[1].allPoints == T.box
-		V.slot = W.holderOn(T.box) ~= nil and W.holderOn(T.health) == nil and W.rawOf[T.box].height == 15 and W.rawOf[T.health].height == 20
+		V.border = function(target)
+			for _, frame in ipairs(W.addonFrames) do
+				if frame.allPoints == target and frame.objectType ~= "StatusBar" then
+					return frame
+				end
+			end
+		end
+		V.slot = V.border(T.box) ~= nil and V.border(T.health) == nil and W.rawOf[T.box].height == 15 and W.rawOf[T.health].height == 20
 		V.focus = #W.rawOf[F.healthFill].maskList == 1 and W.rawOf[F.healthFill].maskList[1].allPoints == F.box
 		W.change("unitframes.flat", false)
 		check("unit frames: a minus target has its border on the slot of the health bar and its fill cut to it, also with flat bars off and also on the focus frame",
@@ -52137,8 +52144,8 @@ TOC.guard(function()
 			check("portrait head: a 3D head pick on one frame gives that frame a head and no other", H.model(W, T.portrait) ~= nil and H.model(W, T.portrait).shown == true and H.model(W, P.portrait) == nil
 				and pic(W, P.portrait).texture.shown == true and pic(W, T.portrait).texture.shown == false, #W.uf.models .. why(W))
 			W.change("unitframes.portraitStyle", "3D head")
-			W.change("unitframes.playerPicture", "Square picture")
-			check("portrait head: a Square picture pick on a frame keeps its picture while the style is 3D head", H.model(W, P.portrait) == nil or H.model(W, P.portrait).shown == false, "")
+			W.change("unitframes.playerPicture", "Face")
+			check("portrait head: a Face pick on a frame keeps its picture while the style is 3D head", H.model(W, P.portrait) == nil or H.model(W, P.portrait).shown == false, "")
 		end
 
 		do
@@ -52390,7 +52397,7 @@ TOC.guard(function()
 		local W = ufWorld(opts)
 		W.change("unitframes.squarePortrait", true)
 		W.change("unitframes.strip", true)
-		W.change("unitframes.portraitStyle", "Picture")
+		W.change("unitframes.portraitStyle", "Face")
 		W.change("unitframes.pvpFlag", "Off")
 		W.change("unitframes.kindMark", true)
 		W.change("unitframes.levelPosition", L.POS["end"])
@@ -52549,7 +52556,7 @@ TOC.guard(function()
 		W.change("unitframes.strip", true)
 		L.set(W, "portraitStyle", "None")
 		check("level look: with no picture there is no number on it", not L.shown(W, T), tostring(L.shown(W, T)))
-		L.set(W, "portraitStyle", "Picture")
+		L.set(W, "portraitStyle", "Face")
 		check("level look: and it is back with the picture", L.shown(W, T))
 		local frames, texts = #W.addonFrames, #W.addonTextures
 		L.set(W, "levelPosition", "hidden")
@@ -107823,19 +107830,19 @@ TOC.guard(function()
 	W.change("unitframes.corners", "Square")
 	W.change("unitframes.classShape", "Round")
 	W.flush()
-	check("round class icon, unit frames: a picture set to Square picture is not a class icon and stays square", (function()
-		W.change("unitframes.playerPicture", "Square picture")
+	check("round class icon, unit frames: a picture set to Face is not a class icon and stays square", (function()
+		W.change("unitframes.playerPicture", "Face")
 		W.flush()
 		local b = RU.pic(W, P.portrait)
 		return b.look.state == "SB" and next(b.texture.masks) == nil and not b.disc.shown
 	end)())
 	W.change("unitframes.playerPicture", "As Portrait style")
-	W.change("unitframes.portraitStyle", "Picture")
+	W.change("unitframes.portraitStyle", "Face")
 	W.uf.icon[P.frame] = "classicon-warrior"
 	W.blizzard(W.env.UnitFramePortrait_Update, P.frame)
 	W.flush()
 	a = RU.pic(W, P.portrait)
-	check("round class icon, unit frames: the game's own icon under Portrait style Picture stays square, with no mask and the square edges", a.texture.atlas == "classicon-warrior" and next(a.texture.masks) == nil
+	check("round class icon, unit frames: the game's own icon under Portrait style Face stays square, with no mask and the square edges", a.texture.atlas == "classicon-warrior" and next(a.texture.masks) == nil
 		and not (a.disc and a.disc.shown) and a.look.state == "SB", tostring(a.texture.atlas) .. " " .. a.look.state)
 	W.uf.icon[P.frame] = nil
 	W.blizzard(W.env.UnitFramePortrait_Update, P.frame)
