@@ -59605,6 +59605,8 @@ TOC.guard(function()
 			return item.default == item.min and item.max or item.min
 		elseif item.kind == "colour" then
 			return item.default == "ff123456" and "ff654321" or "ff123456"
+		elseif item.kind == "text" then
+			return item.default == "bar5,bar6" and "bar6,bar5" or "bar5,bar6"
 		end
 		for _, choice in ipairs(ns.Choices(item)) do
 			if choice[1] ~= item.default then
