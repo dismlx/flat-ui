@@ -1,3 +1,17 @@
+## 0.5.52
+
+- For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Combat text: new row **Pet missing warning** (on), under **Warnings** on the **You and warnings** tab: for a hunter or warlock with no pet out, **Pet missing** shows in the middle of the screen with the icon of your highest summon (Call Pet for a hunter, or **Pet dead** with Revive Pet once your pet has died), and gently breathes until a pet is out. It waits a moment after your pet goes, so a mount that takes it away is not taken for a missing pet. It stays away while you are mounted, on a flight path, dead, resting in a city or inn or in a vehicle, for a few seconds after you log in, change zone or get off your mount, and while a warlock's demon is sacrificed. New rows **Pet missing colour**, **Size of Pet missing** and **Pet missing sound** (**None**; plays once as it starts).
+- Combat text: new row **Pet low health warning** (on) with **Pet low below** (35%): for a hunter or warlock, "Pet 23%" in red in the middle of the screen while your pet's health is under the line, read at most once a second, breathing faster the lower it goes, and gone as your pet heals over the line or dies, when Pet missing takes over. In a fight where the game keeps your pet's health from addons, the game still draws the line and its share, at a steady pace and with no sound. New rows **Pet low health colour** and **Pet low health sound** (**None**; at most once each time it falls under the line).
+- Combat text: the pet warnings are greyed for classes without a pet, and setup leaves them out.
+
+## 0.5.51
+
+- For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Windows: new row **Theme** at the top of the **Look** section: **Flat** (as before) or **Starcaller Dark Side**, black and red. **Starcaller Dark Side** gives the game's windows, Flat UI's own windows (the bags and bank, the gear comparison window and item finder, the trinket queue, **What's new** and the copy boxes) and the options window near-black backgrounds, nearly solid, with deep red borders, the titles, the chosen tab, highlights and ticked check boxes in a deep red, and a faint red glow just outside each window's edge that brightens a little while you point at it. The options window takes the red as its accent. It changes at once, and a window the game guards in a fight changes as the fight ends. Your own colours, **Window opacity** and the options window's **Accent colour** are kept and come back with **Flat**.
+- Windows: new row **RestedXP's windows** (on), in the new **Other addons** section: while that guide addon is loaded, its guide window and the steps in it, the arrow, the active item and target buttons, its menus and its other windows take Flat UI's flat backdrop and thin border, the bar texture, the fonts of the **Fonts** page and the colours of **Theme**. Off gives it its own look back, in full after `/reload`.
+- Proc alerts: a warlock's Nightfall (Shadow Trance) has a look of its own. Its art swells in from larger and brighter as it procs, glows a deep void violet, breathes slowly while it is up and flickers for its last 2 seconds, with a faint violet mist at the left and right edges of the screen that fades in and out with it. **Art size** and **Art opacity** set the mist too, and a colour you give it with `/flatui tracker proc colour`, or a **Colour** of your own, takes the place of the violet. The 4-second preview and test mode show the new look.
+
 ## 0.5.50
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.

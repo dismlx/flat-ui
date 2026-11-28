@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI
 ## Notes: Thin dark borders on the default interface. /flatui
-## Version: 0.5.50
+## Version: 0.5.52
 ## Author: dismlx
 ## X-License: MIT
 ## X-Curse-Project-ID: 1750813
@@ -12,6 +12,7 @@
 
 Config.lua
 Core.lua
+WindowTheme.lua
 TestMode.lua
 TestUnits.lua
 TestHud.lua
@@ -42,6 +43,7 @@ CombatTextSpells.lua
 CombatText.lua
 ScrollText.lua
 CombatCues.lua
+PetCues.lua
 AvoidAnnounce.lua
 Bars.lua
 ActionBars.lua
@@ -120,6 +122,7 @@ XpStats.lua
 XpBar.lua
 QuestCount.lua
 QuestieSkin.lua
+GuideSkin.lua
 MapText.lua
 ErrorFilter.lua
 ScreenText.lua
@@ -230,5 +233,6 @@ SetupDrawMovers.lua
 Setup.lua
 SetupWalk.lua
 SetupWelcome.lua
+SetupBars.lua
 WhatsNewData.lua
 WhatsNew.lua
