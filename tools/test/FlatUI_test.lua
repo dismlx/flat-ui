@@ -68071,8 +68071,10 @@ function PT.runCards()
 		local W = PT.open()
 		local ns = W.ns
 		local item
-		for _, each in ipairs(ns.PAGES[1]) do
-			if each.key == "sections" then item = each end
+		for _, page in ipairs(ns.PAGES) do
+			for _, each in ipairs(page.key == "generalWindow" and page or {}) do
+				if each.key == "sections" then item = each end
+			end
 		end
 		check("cards: Sections is a row of the Options window section that starts at Cards and has Cards and Lines",
 			item ~= nil and item.default == "cards" and item.label == "Sections" and #item.choices == 2 and item.choices[1][1] == "cards" and item.choices[2][1] == "lines" and ns.Get("panel.sections") == "cards")
@@ -68114,7 +68116,7 @@ function PT.runCards()
 			end
 		end
 		check("cards: a section is a panel as tall as its header and rows, 12 below the one before", ok and near(W.rectOf(panels[1]) - sl, 16, 0.01), #panels .. " " .. #counts)
-		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Game menu", "Scale", "World", "Cursor", "Options window", "Setup" }), joined(PT.headers(W)))
+		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale" }), joined(PT.headers(W)))
 		check("cards: a row stands 32 in from the column", near(W.rectOf(PT.shownRows(W)[1]) - sl, 32, 0.01))
 
 		local before = changedTotal(W)
@@ -68139,7 +68141,7 @@ function PT.runCards()
 		ns.Set("panel.sections", "lines")
 		local lscroll = PT.right(W)
 		check("lines: the same headers, no panel, no count, and a row stands 16 in from the column", #backs(W) == 0 and #heads(W) == 0 and changedTotal(W) == 0
-			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Game action bars, Game menu, Scale, World, Cursor, Options window, Setup", joined(PT.headers(W)))
+			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Game action bars, Scale", joined(PT.headers(W)))
 		ns.Set("panel.sections", "cards")
 		check("lines: and Cards puts the panels back", #backs(W) == #counts and #heads(W) == #counts)
 
@@ -68155,6 +68157,7 @@ function PT.runCards()
 		check("slider: the mark stays at the default while the thumb moves", near(tick.points[1][4], 0.85 * 176, 0.01) and near(PT.thumb(track).points[1][4], 0.5 * 176, 0.01))
 		ns.Set("general.backdropAlpha", 85)
 
+		PT.goPage(W, "generalWindow")
 		local corners = need(W, "Corners")
 		local box = PT.control(corners)
 		local segs = {}
@@ -68195,6 +68198,7 @@ function PT.runCards()
 		W.update(0.5)
 		check("switch: a click slides the knob across and takes the fill off", PT.marked(box) == not on and knob.points[1][4] == (on and 2 or 18) and ns.Get("nameplates.friendly") == not on)
 		PT.press(W, r, 0.1)
+		W.update(0.5)
 		check("switch: a click on the label does the same", PT.marked(box) == on and knob.points[1][4] == (on and 18 or 2))
 		clean(W, "switch")
 	end)
@@ -68229,7 +68233,7 @@ function PT.runCards()
 		end
 		local lines = 0
 		for _ in pairs(bottoms) do lines = lines + 1 end
-		check("chips: What fades is a block of chips, one for each of its 15 switches, and no row is built for them", #labels == 15 and found == 15 and PT.row(W, "Stance bar") == nil
+		check("chips: What fades is a block of chips, one for each of its 17 switches, and no row is built for them", #labels == 17 and found == 17 and PT.row(W, "Stance bar") == nil
 			and joined(PT.headers(W)):find("What fades", 1, true) ~= nil, #labels .. " " .. found)
 		check("chips: they wrap inside the column", lines >= 2 and inside, lines .. " " .. tostring(inside))
 		local chip = PT.button(W, "Stance bar")
