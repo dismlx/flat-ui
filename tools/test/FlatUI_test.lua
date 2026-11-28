@@ -59186,16 +59186,20 @@ TOC.guard(function()
 		return table.concat(out, ",")
 	end
 	local function book() return row(spells.SpellBookFrame, BOOK) .. "|" .. row(spells.TalentsFrame, TALENTS) .. "|" .. legacy() end
-	check("spells: the book keeps its pages, top bar, bookmark and corner, and the talent backdrop, frame and class picture and the three Legacy backgrounds are transparent",
+	check("spells: the book's pages, top bar, bookmark and corner, the talent backdrop, frame and class picture and the three Legacy backgrounds are transparent",
+		book() == "0,0,0,0,0,0|0,0,0|0,0,0", book())
+	W.change("windows.bookPages", true)
+	check("spells: with Spellbook parchment on the book has its pages, top bar, bookmark and corner back, and the talent and Legacy art stays transparent",
 		book() == "1,1,1,1,1,1|0,0,0|0,0,0", book())
+	W.change("windows.bookPages", false)
 	W.change("windows.bookArt", true)
 	check("spells: with Show talent backdrop on, the talent tab and the Legacy pages have their art back and the book is unchanged",
-		book() == "1,1,1,1,1,1|1,1,1|1,1,1", book())
+		book() == "0,0,0,0,0,0|1,1,1|1,1,1", book())
 	W.change("windows.bookArt", false)
 	W.change("windows.spells", false)
 	check("spells: with the group off, all of it is as the game drew it", book() == "1,1,1,1,1,1|1,1,1|1,1,1", book())
 	W.change("windows.spells", true)
-	check("spells: and with the group on again the talent and Legacy art is transparent and the book keeps its pages", book() == "1,1,1,1,1,1|0,0,0|0,0,0", book())
+	check("spells: and with the group on again the book, the talent and the Legacy art are transparent", book() == "0,0,0,0,0,0|0,0,0|0,0,0", book())
 
 	local coin = wraw(W, wraw(W, N.ContainerFrameCombinedBags).MoneyFrame).Border
 	local coin1 = wraw(W, wraw(W, N.ContainerFrame1).MoneyFrame).Border
