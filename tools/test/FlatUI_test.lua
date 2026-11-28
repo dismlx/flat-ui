@@ -61634,12 +61634,22 @@ function PT.runControls()
 		check("slider: dragging follows the mouse until the button is up, then nothing runs", dragged == 70 and value(W, "general.backdropAlpha") == 70 and track.scripts.OnUpdate == nil,
 			tostring(dragged))
 		PT.wheel(W, track, 1)
-		check("slider: a wheel step is one step", value(W, "general.backdropAlpha") == 75 and box.editText == "75")
+		local plain = value(W, "general.backdropAlpha")
+		W.keys.shift = true
+		PT.wheel(W, track, 1)
+		W.keys.shift = false
+		check("slider: a wheel step is one step", plain == 70 and value(W, "general.backdropAlpha") == 75 and box.editText == "75", plain .. " " .. value(W, "general.backdropAlpha"))
+		box.SetFocus()
 		PT.wheel(W, box, -1)
+		box.ClearFocus()
+		W.keys.shift = true
 		PT.wheel(W, track, -1)
+		W.keys.shift = false
 		check("slider: also over the number box", value(W, "general.backdropAlpha") == 65, tostring(value(W, "general.backdropAlpha")))
 		ns.Set("general.backdropAlpha", 100)
+		W.keys.shift = true
 		PT.wheel(W, track, 1)
+		W.keys.shift = false
 		check("slider: a wheel step past the end stays at the end", value(W, "general.backdropAlpha") == 100)
 		PT.type(box, "35", true)
 		check("slider: a number typed in the box and entered is set", value(W, "general.backdropAlpha") == 35 and box.editText == "35" and not box.focus)
@@ -61662,10 +61672,18 @@ function PT.runControls()
 		local scroll = PT.right(W)
 		local was = value(W, "resource.textSize")
 		PT.reveal(W, opacity)
-		PT.wheel(W, opacity, -1, 0.1)
+		local x, y = PT.centre(W, opacity, 0.1)
+		local function spin()
+			PT.move(W, x, y)
+			local top = PT.top(W, x, y, "wheel")
+			if top then
+				PT.fire(top, "OnMouseWheel", -1)
+			end
+		end
+		spin()
 		local moved = scroll.vscroll
 		for _ = 1, 100 do
-			PT.wheel(W, opacity, -1, 0.1)
+			spin()
 		end
 		check("slider: the wheel over the label scrolls the page instead", moved > 0 and scroll.vscroll == scroll.GetVerticalScrollRange() and value(W, "resource.textSize") == was,
 			moved .. " " .. scroll.vscroll)
