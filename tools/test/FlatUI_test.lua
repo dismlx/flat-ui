@@ -48518,6 +48518,38 @@ local function ufWorld(opts)
 	return W
 end
 FH.ufWorld = ufWorld
+FH.UNIT_FRAMES = { "^PlayerFrame", "^TargetFrame", "^FocusFrame", "^PetFrame", "^PartyFrame", "^PartyMemberFrame", "^Boss%d+TargetFrame" }
+function FH.protectUnitParts(W)
+	local own, ui = {}, W.rawOf[W.env.UIParent]
+	for _, f in ipairs(W.addonFrames) do
+		own[f] = true
+	end
+	local function part(raw)
+		if raw ~= nil and own[raw] and type(raw.source) == "string" and raw.source:find("^Unit") then
+			return true
+		end
+		for _ = 1, 40 do
+			if raw == nil or raw == ui then
+				return false
+			end
+			if not own[raw] and type(raw.name) == "string" then
+				for _, pattern in ipairs(FH.UNIT_FRAMES) do
+					if raw.name:find(pattern) then
+						return true
+					end
+				end
+			end
+			raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
+		end
+		return false
+	end
+	for _, f in ipairs(W.addonFrames) do
+		f.protected = f.protected or part(f)
+	end
+	for _, r in ipairs(W.addonTextures) do
+		r.protected = r.protected or part(r.owner and (W.rawOf[r.owner] or r.owner))
+	end
+end
 FH.pvpLabel = { both = "Both", icon = "Icon on the portrait", word = "Word in the name row", off = "Off", tl = "Top left", tr = "Top right", bl = "Bottom left", br = "Bottom right" }
 function FH.pvp(world, path, key) world.change(path, FH.pvpLabel[key]) end
 
@@ -48887,7 +48919,9 @@ TOC.guard(function()
 	check("portrait mask: with the module off the masks are the game's and nothing differs", listed() == "1,1,1,1,1,1" and #W.diff("player") == 0 and #W.diff("target") == 0, listed())
 	W.change("unitframes.enabled", true)
 	W.change("unitframes.playerPicture", "Game portrait")
-	check("portrait mask: a frame that shows the game's portrait keeps its mask", #player.maskList == 1 and #target.maskList == 0, #player.maskList .. " " .. #target.maskList)
+	local drawn = pic(W, W.player.portrait)
+	check("portrait mask: a frame set to Game portrait draws it in Flat UI's picture, so the game's own portrait has no mask there either", #player.maskList == 0 and #target.maskList == 0
+		and drawn ~= nil and drawn.shown == true, #player.maskList .. " " .. #target.maskList .. " " .. tostring(drawn and drawn.shown))
 end)
 
 TOC.guard(function()
@@ -49420,7 +49454,7 @@ TOC.guard(function()
 			Y.change("unitframes.corners", "Soft")
 			local shown = 0
 			for _, tex in ipairs(Y.addonTextures) do
-				shown = shown + ((tex.file and tex.file:find("Outline", 1, true) and tex.shown) and 1 or 0)
+				shown = shown + ((type(tex.file) == "string" and tex.file:find("Outline", 1, true) and tex.shown) and 1 or 0)
 			end
 			N.fallback[index] = shown == 0 and #Y.backdropOn(Y.player.health).maskList == 0 and Y.look(Y.player.health).top.alpha == 1 and H.rowOf(Y, Y.player.frame).grad.slice == nil
 				and #Y.rawOf[Y.player.healthFill].maskList == 0 and has(Y.status(), "Unit frames: the game refused sliced textures, so corners stay square.") and #Y.violations == 0 and #Y.errors == 0
@@ -49430,12 +49464,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local C = ufWorld()
-		for _, f in ipairs(C.addonFrames) do
-			f.protected = true
-		end
-		for _, r in ipairs(C.addonTextures) do
-			r.protected = true
-		end
+		FH.protectUnitParts(C)
 		C.combat = true
 		local frames, textures, masks = #C.addonFrames, #C.addonTextures, #C.addonMasks
 		C.change("unitframes.corners", "Soft")
@@ -49625,12 +49654,7 @@ TOC.guard(function()
 		C.flush()
 		local cp = pic(C, C.target.portrait)
 		check("pictures: when combat ends the pictures are made and drawn", cp ~= nil and cp.shown and select(2, H.drawn(cp.texture, C)) >= 1 and silent(C), why(C))
-		for _, f in ipairs(C.addonFrames) do
-			f.protected = true
-		end
-		for _, r in ipairs(C.addonTextures) do
-			r.protected = true
-		end
+		FH.protectUnitParts(C)
 		C.combat = true
 		local frames1, textures1 = #C.addonFrames, #C.addonTextures
 		C.uf.become("TargetFrame", "elite")
