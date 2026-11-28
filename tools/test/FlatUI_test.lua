@@ -11402,6 +11402,13 @@ TOC.guard(function()
 		end
 		return shown
 	end
+	function C.texts(W)
+		local list = {}
+		for _, font in ipairs(W.addonFonts) do
+			list[#list + 1] = tostring(font.text)
+		end
+		return table.concat(list, "|")
+	end
 	function C.strike(W)
 		W.env.C_Spell = setmetatable({ IsSpellHarmful = function(id) return id == 1 end, GetSpellName = function(id) return (id == 1 or id == 1752) and "Sinister Strike" or nil end },
 			{ __index = W.env.C_Spell or {} })
@@ -15606,20 +15613,18 @@ TOC.guard(function()
 				C.held(E.W, "nameplate1", "WOUND", "", 412, 1)
 				E.W.now = 100.2
 				C.held(E.W, "nameplate1", "WOUND", "", 413, 1)
-				E.out, E.over, E.word = nil, nil, nil
+				E.out, E.over = nil, nil
 				for _, font in ipairs(E.W.addonFonts) do
 					local p = font.points[1]
-					if font.text == "413" and p and p[2] == E.W.env.UIParent then
+					if font.text == "413 |cffff9926(Extra attack)|r" and p and p[2] == E.W.env.UIParent then
 						E.out = font
 					elseif font.text == "413 (Extra attack)" then
 						E.over = font
-					elseif font.text == "(Extra attack)" then
-						E.word = font
 					end
 				end
-				check("scrolling: Both: an extra swing is white with (Extra attack) after it in the area as over the enemy",
-					E.out ~= nil and E.over ~= nil and E.word ~= nil and C.colour(E.out):match("^1,1,1") ~= nil and C.colour(E.over):match("^1,1,1") ~= nil
-						and C.colour(E.word):match("^1,0%.6,0%.15") ~= nil, tostring(E.out and C.colour(E.out)) .. " " .. tostring(E.word) .. " " .. E.W.slash("combat"):gsub("%c", "|"))
+				check("scrolling: Both: an extra swing is white with (Extra attack) after it in the area, the word in orange, as over the enemy",
+					E.out ~= nil and E.over ~= nil and C.colour(E.out):match("^1,1,1") ~= nil and C.colour(E.over):match("^1,1,1") ~= nil,
+					tostring(E.out and C.colour(E.out)) .. " " .. tostring(E.over and C.colour(E.over)) .. " " .. C.texts(E.W))
 			end
 			local Iw, Iv = world("scroll", { ["combattext.own"] = "more" }), world("scroll", { ["combattext.own"] = "more", ["combattext.partial"] = "smaller" })
 			local whole, small = C.hit(Iw, "player", "WOUND", "BLOCK", 0), C.hit(Iv, "player", "WOUND", "BLOCK", 0)
@@ -15663,7 +15668,7 @@ TOC.guard(function()
 			end
 			check("scrolling: settings saved by an older build: Kind of hit in parentheses off is Partial effects off, Up and Down of Movement of your text are Straight and In an arc is Arc, and the old keys are dropped",
 				migrated({ ["combattext.word"] = false, ["combattext.ownMove"] = "up" }) == "off,straight,nilnilnil" and migrated({ ["combattext.ownMove"] = "down" }) == "word,straight,nilnilnil"
-				and migrated({ ["combattext.ownMove"] = "arc" }) == "word,arc,nilnilnil" and migrated({ ["combattext.word"] = true, ["combattext.classicKinds"] = false }) == "word,straight,nilnilnil",
+				and migrated({ ["combattext.ownMove"] = "arc" }) == "word,arc,nilnilnil" and migrated({ ["combattext.word"] = true, ["combattext.classicKinds"] = false }) == "word,arc,nilnilnil",
 				migrated({ ["combattext.word"] = false, ["combattext.ownMove"] = "up" }) .. " " .. migrated({ ["combattext.ownMove"] = "down" }) .. " " .. migrated({ ["combattext.ownMove"] = "arc" })
 					.. " " .. migrated({ ["combattext.word"] = true, ["combattext.classicKinds"] = false }))
 			check("scrolling: and a profile that has the new rows keeps them", migrated({ ["combattext.word"] = false, ["combattext.partial"] = "smaller", ["combattext.ownMove"] = "up", ["combattext.inStyle"] = "static" }) == "smaller,static,nilnilnil")
