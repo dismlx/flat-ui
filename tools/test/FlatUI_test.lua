@@ -129,12 +129,45 @@ function TOC.modules(W)
 	end
 	return list
 end
+function TOC.block(W, key)
+	local list, label, after = TOC.modules(W), nil, nil
+	for index, module in ipairs(list) do
+		if module.key == key then
+			label, after = module.label, list[index + 1] and list[index + 1].label
+		end
+	end
+	local out, inside = {}, false
+	for _, line in ipairs(TOC.lines(W.status())) do
+		if label and line:sub(1, #label + 1) == label .. ":" then
+			inside = true
+		elseif after and line:sub(1, #after + 1) == after .. ":" then
+			inside = false
+		end
+		if inside then
+			out[#out + 1] = line
+		end
+	end
+	return table.concat(out, "\n")
+end
 function TOC.allHelp(W)
 	local lines = { TOC.help }
 	for _, module in ipairs(TOC.modules(W)) do
 		for _, line in ipairs(module.help) do lines[#lines + 1] = line end
 	end
 	return table.concat(lines, "\n")
+end
+
+TOC.CT_PINNED = { ["combattext.style"] = "flat", ["combattext.inStyle"] = "arc", ["combattext.speed"] = "normal", ["combattext.font"] = "friz", ["combattext.missWords"] = "paren",
+	["combattext.crit"] = "same", ["combattext.size"] = 140, ["combattext.spreadWidth"] = 100, ["combattext.classicRise"] = 100, ["combattext.abilityName"] = "off",
+	["combattext.friendHeal"] = "taken", ["combattext.ownSize"] = 100, ["combattext.noTarget"] = false, ["combattext.combatState"] = false,
+	["combattext.lowHealth"] = false, ["combattext.missSize"] = "same" }
+TOC.CT_SCOPE = { "^Combat", "^ScrollText$" }
+function TOC.pinCombatText(options)
+	for path, value in pairs(TOC.CT_PINNED) do
+		if options[path] == nil then
+			options[path] = value
+		end
+	end
 end
 
 local function near(a, b, eps)
@@ -163,6 +196,37 @@ end
 local function bad(W, msg)
 	W.violations[#W.violations + 1] = msg
 	error(msg, 0)
+end
+
+local function sourceFile()
+	local core
+	for level = 3, 14 do
+		local info = debug.getinfo(level, "S")
+		if not info then
+			break
+		end
+		if info.source:sub(2, #ADDON_DIR + 2) == ADDON_DIR .. "/" then
+			local file = info.source:match("([%w_]+)%.lua$")
+			if file ~= "Core" then
+				return file
+			end
+			core = file
+		end
+	end
+	return core
+end
+
+local function inScope(W, file)
+	local scope = W.opts and W.opts.scope
+	if scope == nil then
+		return true
+	end
+	for _, pattern in ipairs(scope) do
+		if file and file:find(pattern) then
+			return true
+		end
+	end
+	return false
 end
 
 local function isnum(v)
@@ -591,10 +655,12 @@ local function newRegion(W, owner, opts)
 		function r.CreateAnimationGroup()
 			local group = { plays = 0, stops = 0, anims = {}, playing = false, owner = r }
 			function group.CreateAnimation(_, kind)
-				if kind ~= "Scale" then
-					bad(W, "CreateAnimation: a Scale animation is expected")
+				if kind ~= "Scale" and kind ~= "Alpha" then
+					bad(W, "CreateAnimation: a Scale or Alpha animation is expected")
 				end
 				local anim = { kind = kind }
+				function anim.SetFromAlpha(_, v) argn(W, "SetFromAlpha", v) anim.fromAlpha = v end
+				function anim.SetToAlpha(_, v) argn(W, "SetToAlpha", v) anim.toAlpha = v end
 				function anim.SetOrder(_, v) argn(W, "SetOrder", v) anim.order = v end
 				function anim.SetScaleFrom(_, x, y) argn(W, "SetScaleFrom", x, y) anim.from = { x, y } end
 				function anim.SetScaleTo(_, x, y) argn(W, "SetScaleTo", x, y) anim.to = { x, y } end
@@ -605,6 +671,20 @@ local function newRegion(W, owner, opts)
 			end
 			function group.Play() group.playing = true group.plays = group.plays + 1 end
 			function group.Stop() group.playing = false group.stops = group.stops + 1 end
+			function group.IsPlaying() return group.playing end
+			function group.SetToFinalAlpha(_, v)
+				if type(v) ~= "boolean" then
+					bad(W, "SetToFinalAlpha: a boolean is expected")
+				end
+				group.toFinal = v
+			end
+			function group.SetScript(_, which, fn)
+				if type(which) ~= "string" or (fn ~= nil and type(fn) ~= "function") then
+					bad(W, "SetScript arguments")
+				end
+				group.scripts = group.scripts or {}
+				group.scripts[which] = fn
+			end
 			r.groups = r.groups or {}
 			r.groups[#r.groups + 1] = group
 			return group
@@ -799,6 +879,26 @@ local function newRegion(W, owner, opts)
 			r.alphaFromBoolean = { secret = rawequal(value, SECRET) }
 		end
 	end
+	if r.kind == "Texture" and not opts.blizzard then
+		for _, pair in ipairs({ { "SetHorizTile", "horizTile" }, { "SetVertTile", "vertTile" } }) do
+			r[pair[1]] = function(_, v)
+				if type(v) ~= "boolean" then
+					bad(W, pair[1] .. ": a boolean is expected")
+				end
+				r[pair[2]] = v
+			end
+		end
+	elseif r.kind == "FontString" and not opts.blizzard then
+		function r.GetStringHeight() return r.textHeight or (r.font and r.font[2]) or 12 end
+		r.SetShadowOffset = r.SetShadowOffset or function(_, x, y)
+			argn(W, "SetShadowOffset", x, y)
+			r.shadowOffset = { x, y }
+		end
+		r.SetShadowColor = r.SetShadowColor or function(_, red, green, blue, a)
+			argn(W, "SetShadowColor", red, green, blue)
+			r.shadowColour = { red, green, blue, a }
+		end
+	end
 	W.rawOf[r] = r
 	if opts.blizzard then
 		local proxy = strict(r, "region", W)
@@ -918,6 +1018,7 @@ local function newFrame(W, parent, opts)
 	end
 	W.made = (W.made or 0) + 1
 	f.order = W.made
+	f.source = sourceFile()
 	local self
 	local function note(name)
 		f.calls[name] = (f.calls[name] or 0) + 1
@@ -946,7 +1047,7 @@ local function newFrame(W, parent, opts)
 		end
 	end
 	function f.CreateTexture(_, name, layer, template, sublevel)
-		if name ~= nil or not LAYERS[layer] or template ~= nil or not isnum(sublevel) or sublevel < -8 or sublevel > 7 then
+		if name ~= nil or not LAYERS[layer] or template ~= nil or (sublevel ~= nil and (not isnum(sublevel) or sublevel < -8 or sublevel > 7)) then
 			bad(W, "CreateTexture arguments")
 		end
 		if f.fault.createTexture then
@@ -1251,6 +1352,11 @@ local function newFrame(W, parent, opts)
 			end
 			return
 		end
+		if which ~= "OnEvent" and not opts.blizzard and type(which) == "string" and which:find("^On%u") and (fn == nil or type(fn) == "function") then
+			f.scripts = f.scripts or {}
+			f.scripts[which] = fn
+			return
+		end
 		if which ~= "OnEvent" or type(fn) ~= "function" then
 			bad(W, "SetScript arguments")
 		end
@@ -1278,7 +1384,10 @@ local function newFrame(W, parent, opts)
 		local t = newRegion(W, self, { protected = f.protected, kind = "FontString" })
 		t.layer, t.addon, t.template = layer, true, template
 		f.regions[#f.regions + 1] = t
-		W.addonFonts[#W.addonFonts + 1] = t
+		t.source = sourceFile()
+		if inScope(W, t.source) then
+			W.addonFonts[#W.addonFonts + 1] = t
+		end
 		return t
 	end
 	function f.SetFrameStrata(_, strata)
@@ -1392,6 +1501,33 @@ local function newFrame(W, parent, opts)
 				bad(W, "SetValue: a value outside the limits")
 			end
 			f.bar.value = value
+		end
+		function f.GetValue() return f.bar.value end
+		function f.GetMinMaxValues() return f.bar.min, f.bar.max end
+		function f.GetStatusBarColor()
+			local tint = f.bar.tint or { 1, 1, 1, 1 }
+			return tint[1], tint[2], tint[3], tint[4]
+		end
+		function f.SetOrientation(_, orientation)
+			barCall("SetOrientation")
+			if orientation ~= "HORIZONTAL" and orientation ~= "VERTICAL" then
+				bad(W, "SetOrientation: HORIZONTAL or VERTICAL is expected")
+			end
+			f.bar.orientation = orientation
+		end
+		function f.SetReverseFill(_, v)
+			barCall("SetReverseFill")
+			if type(v) ~= "boolean" then
+				bad(W, "SetReverseFill: a boolean is expected")
+			end
+			f.bar.reverse = v
+		end
+		function f.GetStatusBarTexture()
+			if not f.bar.fill then
+				f.bar.fill = newRegion(W, self, { protected = f.protected })
+				f.bar.fill.layer, f.bar.fill.sublevel = "ARTWORK", 0
+			end
+			return f.bar.fill
 		end
 	end
 	for key, value in pairs(opts.fields or {}) do
@@ -2142,6 +2278,13 @@ local function newWorld(opts)
 	local env = setmetatable({}, { __index = _G })
 	env._G = env
 	W.env = env
+	env.GetTime = function() return W.now end
+	W.bagCalls = {}
+	for _, name in ipairs({ "ToggleBackpack", "ToggleBag", "ToggleAllBags", "OpenAllBags", "OpenAllBagsMatchingContext", "OpenBag", "OpenBackpack", "CloseAllBags", "CloseBag", "CloseBackpack" }) do
+		env[name] = function(...)
+			W.bagCalls[#W.bagCalls + 1] = { name = name, args = { ... } }
+		end
+	end
 	local missing, forbidden = opts.missing or {}, opts.forbidden or {}
 
 	local function B(parent, fields, more)
@@ -2520,14 +2663,16 @@ local function newWorld(opts)
 				break
 			end
 		end
-		local bar = (W.au ~= nil or W.setupBars or xpFile or (name == nil and parent == nil)) and kind == "StatusBar" and template == nil
-		if W.au ~= nil and W.ac == nil and kind == "AuraContainer" then
+		local bar = kind == "StatusBar" and template == nil
+		if W.ac == nil and kind == "AuraContainer" then
 			error("CreateFrame: unknown frame type " .. tostring(kind), 0)
 		end
 		local container = W.ac ~= nil and kind == "AuraContainer" and template == "CustomAuraContainerTemplate"
 		local edit = kind == "EditBox" and template == nil
 		local handler = kind == "Frame" and template == "SecureHandlerBaseTemplate" and name == nil
-		if (kind ~= "Frame" and not cooldown and not bar and not container and not edit) or (name ~= nil and not (xpFile and name == "FlatUIXpBar")) or (template ~= nil and not cooldown and not container and not handler) or (parent ~= nil and (type(parent) ~= "table" or rawequal(parent, SECRET))) then
+		local button = (kind == "Button" or kind == "CheckButton") and (template == nil or template == "SecureActionButtonTemplate")
+		local plain = (kind == "Frame" or kind == "ScrollFrame") and template == nil
+		if (not plain and not cooldown and not bar and not container and not edit and not handler and not button) or (name ~= nil and (type(name) ~= "string" or name == "")) or (parent ~= nil and (type(parent) ~= "table" or rawequal(parent, SECRET))) then
 			bad(W, "CreateFrame arguments")
 		end
 		if W.au ~= nil and W.au.fault["CreateFrame." .. kind] == "error" and (kind == "AuraContainer" or (parent and W.rawOf[parent] and W.rawOf[parent].guardRoot)) then
@@ -2537,7 +2682,29 @@ local function newWorld(opts)
 			bad(W, "CreateFrame on a protected frame in combat")
 		end
 		local frame = newFrame(W, parent, cooldown and { objectType = "Cooldown", cd = true, hidden = true } or (bar and { objectType = "StatusBar", statusBar = true })
-			or (container and { objectType = "AuraContainer" }) or (edit and { objectType = "EditBox" }) or {})
+			or (container and { objectType = "AuraContainer" }) or (edit and { objectType = "EditBox" }) or (button and { objectType = kind }) or (kind == "ScrollFrame" and { objectType = kind }) or {})
+		if button then
+			local braw = W.rawOf[frame]
+			braw.attributes, braw.secure = {}, template ~= nil
+			function braw.RegisterForClicks(_, ...)
+				for index = 1, select("#", ...) do
+					if type((select(index, ...))) ~= "string" then
+						bad(W, "RegisterForClicks: button names are expected")
+					end
+				end
+				braw.clicks = { ... }
+			end
+			function braw.SetAttribute(_, key, value)
+				if type(key) ~= "string" then
+					bad(W, "SetAttribute: a name is expected")
+				end
+				if braw.secure and W.combat then
+					bad(W, "SetAttribute on a secure button in combat")
+				end
+				braw.attributes[key] = value
+			end
+			function braw.GetAttribute(_, key) return braw.attributes[key] end
+		end
 		for level = 2, 5 do
 			local info = debug.getinfo(level, "S")
 			if info and info.source:find("ActionBars.lua", 1, true) then
@@ -2666,6 +2833,10 @@ local function newWorld(opts)
 		W.wrappers = W.wrappers or setmetatable({}, { __mode = "k" })
 		W.wrappers[wrapper] = true
 		W.hooks = W.hooks + 1
+		if rawequal(object, env) then
+			W.globalHooks = W.globalHooks or {}
+			W.globalHooks[#W.globalHooks + 1] = name
+		end
 	end
 	env.SlashCmdList = {}
 
@@ -2866,6 +3037,15 @@ local function newWorld(opts)
 				end
 			end
 			W.fontObjects[game[1]], env[game[1]] = object, object
+		end
+		for _, game in ipairs({ "GameFontNormal", "GameFontNormalSmall", "GameFontNormalLarge", "GameFontHighlight", "GameFontHighlightSmall", "GameFontHighlightLarge",
+			"GameFontDisableSmall", "NumberFontNormal", "NumberFontNormalSmall", "NumberFontNormalSmallGray", "NumberFontNormalLarge", "NumberFontNormalHuge", "ChatFontNormal",
+			"GameTooltipTextSmall", "SystemFont_NamePlate", "SystemFont_NamePlate_Outlined", "SystemFont_NamePlateLevel", "QuestNormal" }) do
+			if W.fontObjects[game] == nil then
+				local object = { name = game, font = { "Fonts\\FRIZQT__.TTF", 12, "" }, shadow = { 1, -1 }, plain = true }
+				function object.GetFont() return object.font[1], object.font[2], object.font[3] end
+				W.fontObjects[game], env[game] = object, object
+			end
 		end
 		env.CreateFont = function(name)
 			if type(name) ~= "string" or W.fontObjects[name] then
@@ -6732,6 +6912,9 @@ local function newWorld(opts)
 	if opts.saved and not opts.unversioned and opts.saved.soundsMigrated == nil then
 		opts.saved.soundsMigrated = true
 	end
+	if opts.saved and not opts.unversioned and opts.saved.seenVersion == nil then
+		opts.saved.seenVersion = TOC.Version
+	end
 	env.FlatUIDB = opts.saved
 	env.FlatUICharDB = opts.char
 	if opts.character and not opts.offer then
@@ -9107,11 +9290,11 @@ local PAGES = {
 		"Borders and backgrounds",
 		S("general.thickness", "number", 1, "Border thickness", "Settings and frame positions belong to the profile in use. Profiles are in the options window.", { min = 1, max = 3, step = 1, unit = " px" }),
 		S("general.border", "colour", "ff000000", "Border colour"),
-		S("general.borderless", "bool", false, "Borderless", "Coloured borders stay: threat, Elite and Rare, debuff type, item quality."),
+		S("general.borderless", "bool", true, "Borderless", "Coloured borders stay: threat, Elite and Rare, debuff type, item quality."),
 		S("general.backdrop", "colour", "ff0f0f0f", "Background colour"),
-		S("general.backdropAlpha", "number", 85, "Background opacity", "Windows have their own opacity on the Windows page.", { min = 0, max = 100, step = 5, unit = "%" }),
+		S("general.backdropAlpha", "number", 75, "Background opacity", "Windows have their own opacity on the Windows page.", { min = 0, max = 100, step = 5, unit = "%" }),
 		"Bars",
-		S("general.barTexture", "choice", "flat", "Bar texture", "Used on every bar that has a flat fill.",
+		S("general.barTexture", "choice", "soft", "Bar texture", "Used on every bar that has a flat fill.",
 			{ choices = { { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
 				{ "fade", "Side fade" }, { "game", "Game status bar" }, { "skills", "Skills bar" }, { "targeting", "Targeting bar" } } }),
 		"Game action bars",
@@ -9120,11 +9303,11 @@ local PAGES = {
 		S("general.menuButton", "bool", true, "Flat UI button in the game menu", "A Flat UI button under Options. It does not work in combat."),
 		S("general.menuOpens", "choice", "options", "Flat UI button opens", nil, { needs = "general.menuButton", choices = { { "options", "Options window" }, { "setup", "Flat UI setup" } } }),
 		"Scale",
-		S("general.scaleOn", "bool", false, "Custom UI scale", "Sets the game's own UI scale. Applies out of combat."),
+		S("general.scaleOn", "bool", true, "Custom UI scale", "Sets the game's own UI scale. Applies out of combat."),
 		S("general.scale", "number", 65, "Custom scale", nil, { min = 65, max = 115, step = 1, unit = "%", needs = "general.scaleOn" }),
 		S("general.pixelPerfect", "bool", false, "Pixel-perfect scale", "One interface unit becomes a whole number of screen pixels. Applied only between 65% and 115%.", { needs = "general.scaleOn" }),
 		S("general.pixelSize", "number", 1, "Pixels per unit", nil, { min = 1, max = 4, step = 1, unit = " px", needs = "general.pixelPerfect" }),
-		S("general.scaleBelow", "bool", false, "Scale below 65%", "The game can refuse presses of its own action buttons at these sizes. /reload after turning it off.", { needs = "general.scaleOn" }),
+		S("general.scaleBelow", "bool", true, "Scale below 65%", "The game can refuse presses of its own action buttons at these sizes. /reload after turning it off.", { needs = "general.scaleOn" }),
 		S("general.scaleSmall", "number", 60, "Small scale", "Used instead of Custom scale.", { min = 35, max = 64, step = 1, unit = "%", needs = "general.scaleBelow" }),
 		"World",
 		S("general.questSparkle", "bool", true, "Quest item sparkle", "Quest items in the world sparkle. Sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start."),
@@ -9132,11 +9315,11 @@ local PAGES = {
 		"Cursor",
 		S("general.cursorRing", "choice", "off", "Cursor ring", "A ring around the mouse pointer, so you find it at a glance. It takes no clicks.",
 			{ choices = { { "always", "Always" }, { "combat", "In combat only" }, { "off", "Off" } } }),
-		S("general.cursorRingSize", "number", 48, "Cursor ring size", nil, { min = 16, max = 160, step = 4, unit = "", needs = "general.cursorRing", needsIn = { "always", "combat" } }),
-		S("general.cursorRingColour", "colour", "ffffffff", "Cursor ring colour", nil, { needs = "general.cursorRing", needsIn = { "always", "combat" } }),
+		S("general.cursorRingSize", "number", 32, "Cursor ring size", nil, { min = 16, max = 160, step = 4, unit = "", needs = "general.cursorRing", needsIn = { "always", "combat" } }),
+		S("general.cursorRingColour", "colour", "ffb991e4", "Cursor ring colour", nil, { needs = "general.cursorRing", needsIn = { "always", "combat" } }),
 		S("general.cursorRingCast", "bool", true, "Cast progress on the ring", "Your cast or channel runs round the ring.", { needs = "general.cursorRing", needsIn = { "always", "combat" } }),
-		S("general.cursorRingCastColour", "colour", "ffe6b333", "Cast progress colour", nil, { needs = "general.cursorRingCast" }),
-		S("general.cursorRingGcd", "bool", false, "Global cooldown on the ring", "Just inside the cast's ring.", { needs = "general.cursorRing", needsIn = { "always", "combat" } }),
+		S("general.cursorRingCastColour", "colour", "ff33b6e6", "Cast progress colour", nil, { needs = "general.cursorRingCast" }),
+		S("general.cursorRingGcd", "bool", true, "Global cooldown on the ring", "Just inside the cast's ring.", { needs = "general.cursorRing", needsIn = { "always", "combat" } }),
 		S("general.cursorRingGcdColour", "colour", "ffffffff", "Global cooldown colour", nil, { needs = "general.cursorRingGcd" }),
 	} },
 	{ key = "generalColours", label = "Colours", parent = "general", owner = "general", rows = {
@@ -9191,10 +9374,10 @@ local PAGES = {
 		S("nameplates.healthBackdrop", "bool", true, "Health bar background", nil, { needs = "nameplates.health" }),
 		S("nameplates.healthFlat", "bool", true, "Flat health bar", "One plain colour in place of the default gloss."),
 		S("nameplates.healthTexture", "choice", "default", "Health bar texture", nil, { choices = MS9.textures, needs = "nameplates.healthFlat" }),
-		S("nameplates.healthHeight", "number", 100, "Health bar height", "100% is the game's own height.", { min = 50, max = 200, step = 5, unit = "%" }),
+		S("nameplates.healthHeight", "number", 125, "Health bar height", "100% is the game's own height.", { min = 50, max = 200, step = 5, unit = "%" }),
 		S("nameplates.barWidth", "number", 100, "Bar width", "Narrows the health and cast bar together, from the game's own width at 100%.", { min = 50, max = 100, step = 5, unit = "%" }),
-		S("nameplates.dim", "bool", false, "Dim other nameplates", "Darkens every nameplate that is not your target or focus.", { needs = "nameplates.health" }),
-		S("nameplates.dimAmount", "number", 100, "Dim strength", nil, { min = 10, max = 100, step = 10, unit = "%", needs = "nameplates.dim" }),
+		S("nameplates.dim", "bool", true, "Dim other nameplates", "Darkens every nameplate that is not your target or focus.", { needs = "nameplates.health" }),
+		S("nameplates.dimAmount", "number", 60, "Dim strength", nil, { min = 10, max = 100, step = 10, unit = "%", needs = "nameplates.dim" }),
 		"Health bar art",
 		S("nameplates.healPrediction", "bool", true, "Incoming heals"),
 		S("nameplates.absorbs", "bool", true, "Absorb shields"),
@@ -9202,18 +9385,18 @@ local PAGES = {
 	} },
 	{ key = "nameplatesColours", label = "Colours", parent = "nameplates", owner = "nameplates", rows = {
 		"Reaction",
-		S("nameplates.colours", "bool", false, "Reaction colours on health bars", "Hostile, neutral and friendly, in the colours of the Colours page. Tapped and dead units keep the game's grey unless Custom reaction colours is on."),
+		S("nameplates.colours", "bool", true, "Reaction colours on health bars", "Hostile, neutral and friendly, in the colours of the Colours page. Tapped and dead units keep the game's grey unless Custom reaction colours is on."),
 		S("nameplates.colourPlayers", "choice", "game", "Players", "As the game has it keeps class colours when the game's class colour setting is on.",
 			{ choices = { { "game", "As the game has it" }, { "reaction", "By reaction" } }, needs = "nameplates.colours" }),
 		"Target",
 		S("nameplates.targetBar", "bool", false, "Colour the target's health bar"),
 		S("nameplates.targetBarColour", "colour", "ff66b3ff", "Target health bar colour", nil, { needs = "nameplates.targetBar" }),
 		"Mouseover",
-		S("nameplates.hover", "bool", false, "Mouseover border", nil, { needs = "nameplates.health" }),
+		S("nameplates.hover", "bool", true, "Mouseover border", nil, { needs = "nameplates.health" }),
 		S("nameplates.hoverColour", "colour", "ffd9d9d9", "Mouseover colour", nil, { needs = "nameplates.hover" }),
 		"Health left",
 		S("nameplates.healthByLeft", "bool", false, "Colour health bars by health left"),
-		S("nameplates.lowHealth", "bool", false, "Low health border"),
+		S("nameplates.lowHealth", "bool", true, "Low health border"),
 		S("nameplates.lowHealthAt", "number", 20, "Low health below", nil, { min = 5, max = 50, step = 5, unit = "%", needs = "nameplates.lowHealth" }),
 		S("nameplates.lowHealthColour", "colour", "ffff3333", "Low health border colour", nil, { needs = "nameplates.lowHealth" }),
 	} },
@@ -9329,7 +9512,7 @@ local PAGES = {
 		S("nameplates.castSpark", "bool", true, "Spark"),
 		S("nameplates.castShield", "bool", true, "Shield on uninterruptible casts"),
 		"Cast time",
-		S("nameplates.castTime", "bool", false, "Cast time", "Seconds left, at the right end of the bar."),
+		S("nameplates.castTime", "bool", true, "Cast time", "Seconds left, at the right end of the bar."),
 	} },
 	{ key = "nameplatesMarks", label = "Target and marks", parent = "nameplates", owner = "nameplates", rows = {
 		"Target and focus",
@@ -9339,7 +9522,7 @@ local PAGES = {
 		S("nameplates.targetThickness", "number", 1, "Target and focus border thickness", nil, { min = 1, max = 4, step = 1, unit = " px", needs = "nameplates.target" }),
 		"Class icons",
 		S("nameplates.classEnemy", "bool", true, "Class icon on enemy players"),
-		S("nameplates.classFriendly", "bool", false, "Class icon on friendly players"),
+		S("nameplates.classFriendly", "bool", true, "Class icon on friendly players"),
 		S("nameplates.classPosition", "choice", "left", "Class icon position", nil, { choices = CLASS_POSITIONS }),
 		S("nameplates.classFit", "choice", "bar", "Class icon size", nil, { choices = { { "bar", "Health bar height" }, { "own", "Custom" } } }),
 		S("nameplates.classSize", "number", 20, "Custom class icon size", nil, { min = 8, max = 64, step = 1, unit = "", needs = "nameplates.classFit", needsIn = { "own" } }),
@@ -9361,7 +9544,7 @@ local PAGES = {
 		S("nameplates.offscreenIcon", "bool", true, "Arrow for nameplates behind you"),
 		"Overpower",
 		S("nameplates.overpower", "bool", true, "Overpower on enemy nameplates", "Warriors only: when an enemy dodges you, Overpower's icon shows over its nameplate for 5 seconds and glows while you can use it."),
-		S("nameplates.overpowerSize", "number", 26, "Overpower icon size", nil, { min = 16, max = 48, step = 1, unit = "", needs = "nameplates.overpower" }),
+		S("nameplates.overpowerSize", "number", 34, "Overpower icon size", nil, { min = 16, max = 48, step = 1, unit = "", needs = "nameplates.overpower" }),
 	} },
 	{ key = "nameplatesAuras", label = "Auras", parent = "nameplates", owner = "nameplates", rows = {
 		S("nameplates.auras", "bool", true, "Aura icon border", "Square buff and debuff icons with a thin border."),
@@ -9395,33 +9578,33 @@ local PAGES = {
 		S("combattext.source", "choice", "front", "Numbers over enemies", "As the game has them shows only your and your pet's hits, behind the nameplate.",
 			{ choices = { { "front", "In front of nameplates" }, { "game", "As the game has them" } } }),
 		"Scroll areas",
-		S("combattext.where", "choice", "both", "Where your hits show", "Scroll area shows hits on your target only. Both shows the numbers over each enemy and scrolls the hits on every enemy with a nameplate.",
+		S("combattext.where", "choice", "over", "Where your hits show", "Scroll area shows hits on your target only. Both shows the numbers over each enemy and scrolls the hits on every enemy with a nameplate.",
 			{ choices = { { "scroll", "Scroll area" }, { "over", "Over enemies" }, { "both", "Both" } } }),
 		S("combattext.outStyle", "choice", "arc", "Outgoing style", nil,
 			{ needs = "combattext.where", needsIn = { "scroll", "both" }, choices = { { "straight", "Straight" }, { "arc", "Arc" }, { "horizontal", "Horizontal" }, { "static", "Static" } } }),
-		S("combattext.inStyle", "choice", "arc", "Incoming style", nil,
+		S("combattext.inStyle", "choice", "straight", "Incoming style", nil,
 			{ needs = "combattext.own", needsIn = { "take", "more" }, choices = { { "straight", "Straight" }, { "arc", "Arc" }, { "horizontal", "Horizontal" }, { "static", "Static" } } }),
 		S("combattext.arcWidth", "choice", "wide", "Arc width", "How far an arc number curves out to the side.", { choices = { { "narrow", "Narrow" }, { "wide", "Wide" } } }),
 		S("combattext.icons", "choice", "all", "Spell icons", "Shows the icon of your spell, swing or shot. Damage on you shows none.",
 			{ needs = "combattext.whose", needsIn = { "one" }, choices = { { "all", "All" }, { "spells", "Spells only" }, { "off", "Off" } } }),
-		S("combattext.speed", "choice", "normal", "Speed", "How long a number stays in the scroll areas.", { choices = { { "fast", "Fast" }, { "normal", "Normal" }, { "slow", "Slow" } } }),
+		S("combattext.speed", "choice", "slow", "Speed", "How long a number stays in the scroll areas.", { choices = { { "fast", "Fast" }, { "normal", "Normal" }, { "slow", "Slow" } } }),
 		"Look",
-		S("combattext.style", "choice", "flat", "Style", "Classic is the game's old floating text: straight up at a steady speed.", { choices = { { "flat", "Flat UI" }, { "classic", "Classic" } } }),
-		S("combattext.font", "choice", "friz", "Font", "For numbers in front of nameplates, the Outgoing scroll area and your own text.",
+		S("combattext.style", "choice", "classic", "Style", "Classic is the game's old floating text: straight up at a steady speed.", { choices = { { "flat", "Flat UI" }, { "classic", "Classic" } } }),
+		S("combattext.font", "choice", "arial", "Font", "For numbers in front of nameplates, the Outgoing scroll area and your own text.",
 			{ choices = { { "friz", "Friz Quadrata (the game's damage font)" }, { "arial", "Arial Narrow" }, { "skurri", "Skurri" }, { "morpheus", "Morpheus" } } }),
 		S("combattext.outline", "choice", "none", "Outline", nil, { choices = { { "thick", "Thick" }, { "thin", "Thin" }, { "none", "None" } } }),
 		S("combattext.shadow", "bool", false, "Shadow"),
 		S("combattext.pop", "choice", "pop", "How a number appears", "Also the pop of the scroll areas. Classic keeps its own look over enemies.", { choices = { { "pop", "With a pop, larger for critical hits" }, { "plain", "Plainly" } } }),
 		S("combattext.partial", "choice", "word", "Partial effects", "Glancing, Crushing, Block, Resist and Absorb.",
 			{ choices = { { "word", "Word after the number" }, { "smaller", "Smaller number only" }, { "off", "Off" } } }),
-		S("combattext.missWords", "choice", "paren", "Miss words", "Miss, Dodge, Parry, Immune and the other words.", { choices = { { "paren", "In parentheses" }, { "bare", "Bare word" } } }),
+		S("combattext.missWords", "choice", "bare", "Miss words", "Miss, Dodge, Parry, Immune and the other words.", { choices = { { "paren", "In parentheses" }, { "bare", "Bare word" } } }),
 		"Position and size",
 		S("combattext.height", "number", 60, "Height above the enemy", "With As the game has them, 40 is the game's own height. Also the height over friendly nameplates.", { min = 0, max = 100, step = 5, unit = "" }),
-		S("combattext.crit", "choice", "same", "Critical hits", nil, { choices = { { "same", "Same height" }, { "higher", "Higher" } } }),
-		S("combattext.size", "number", 140, "Size", "100% is the game's own size.", { min = 40, max = 400, step = 10, unit = "%" }),
+		S("combattext.crit", "choice", "higher", "Critical hits", nil, { choices = { { "same", "Same height" }, { "higher", "Higher" } } }),
+		S("combattext.size", "number", 170, "Size", "100% is the game's own size.", { min = 40, max = 400, step = 10, unit = "%" }),
 		"Spread and movement",
 		S("combattext.spread", "choice", "loose", "Spread", nil, { choices = { { "tight", "Tight" }, { "loose", "Loose" } } }),
-		S("combattext.spreadWidth", "number", 100, "Spread width", nil, { min = 50, max = 300, step = 10, unit = "%", needs = "combattext.spread", needsIn = { "loose" } }),
+		S("combattext.spreadWidth", "number", 160, "Spread width", nil, { min = 50, max = 300, step = 10, unit = "%", needs = "combattext.spread", needsIn = { "loose" } }),
 		S("combattext.movement", "choice", "burst", "Movement", "With a pop, Burst starts a critical hit over an enemy large. Every other number rises and falls.", { needs = "combattext.style", needsIn = { "flat" }, choices = { { "fall", "Rise and fall" }, { "up", "Straight up" }, { "burst", "Burst" } } }),
 		S("combattext.overlap", "choice", "apart", "Overlapping numbers", "Keep apart starts a number in a free lane, or higher up.", { needs = "combattext.style", needsIn = { "flat" }, choices = { { "apart", "Keep apart" }, { "turn", "Stay in turn" } } }),
 		S("combattext.rows", "number", 4, "Rows", "Most numbers stacked one above another.", { min = 1, max = 6, step = 1, unit = "" }),
@@ -9429,7 +9612,7 @@ local PAGES = {
 		S("combattext.classicColour", "choice", "portrait", "Colours", "Colour by school of magic, when on, takes their place.",
 			{ needs = "combattext.style", needsIn = { "classic" }, choices = { { "portrait", "White and yellow" }, { "game", "Red and purple" } } }),
 		S("combattext.classicSigns", "bool", false, "Plus and minus signs over enemies", nil, { needs = "combattext.style", needsIn = { "classic" } }),
-		S("combattext.classicRise", "number", 100, "Rise distance", nil, { min = 40, max = 225, step = 5, unit = "", needs = "combattext.style", needsIn = { "classic" } }),
+		S("combattext.classicRise", "number", 175, "Rise distance", nil, { min = 40, max = 225, step = 5, unit = "", needs = "combattext.style", needsIn = { "classic" } }),
 		S("combattext.classicTime", "number", 100, "Time on screen", "100% is the game's own 1.9 seconds.", { min = 50, max = 160, step = 10, unit = "%", needs = "combattext.style", needsIn = { "classic" } }),
 		S("combattext.classicStack", "choice", "up", "Stacking", nil, { needs = "combattext.style", needsIn = { "classic" }, choices = { { "up", "Older numbers move up" }, { "down", "New numbers start lower" } } }),
 		S("combattext.classicCrit", "bool", true, "Critical hits stay in place", nil, { needs = "combattext.style", needsIn = { "classic" } }),
@@ -9444,14 +9627,14 @@ local PAGES = {
 		S("combattext.school", "bool", false, "Colour by school of magic", "Off shows hits of your spells in yellow, and swings and shots in white. Special attacks are yellow unless Physical ability hits is White. On colours each hit by its school."),
 		S("combattext.abilityColour", "choice", "spell", "Physical ability hits", "Maul, Heroic Strike and other special attacks: Yellow shows them as spells and White as swings.",
 			{ needs = "combattext.whose", needsIn = { "one" }, choices = { { "spell", "Yellow" }, { "white", "White" } } }),
-		S("combattext.abilityName", "choice", "off", "Next melee ability names", "Shows the name of Maul, Heroic Strike, Cleave or Raptor Strike after its number.",
+		S("combattext.abilityName", "choice", "after", "Next melee ability names", "Shows the name of Maul, Heroic Strike, Cleave or Raptor Strike after its number.",
 			{ needs = "combattext.whose", needsIn = { "one" }, choices = { { "off", "Off" }, { "after", "After the number" } } }),
 		"Friendly units",
 		S("combattext.friend", "choice", "both", "Where friendly numbers show", "Party and raid frames show numbers where friendly nameplates are not available.",
 			{ choices = { { "off", "Off" }, { "frames", "Party and raid frames" }, { "plates", "Friendly nameplates" }, { "both", "Both" } } }),
 		S("combattext.friendUnits", "choice", "all", "Friendly units", nil, { needs = "combattext.friend", needsIn = { "frames", "plates", "both" }, choices = { { "all", "Every friendly unit" }, { "target", "Target only" } } }),
 		S("combattext.friendDamage", "bool", true, "Damage friendly units take", nil, { needs = "combattext.friend", needsIn = { "frames", "plates", "both" } }),
-		S("combattext.friendHeal", "choice", "taken", "Healing over friendly units", "Healing you do is the game's own number, on your target only and behind the nameplate.",
+		S("combattext.friendHeal", "choice", "done", "Healing over friendly units", "Healing you do is the game's own number, on your target only and behind the nameplate.",
 			{ needs = "combattext.friend", needsIn = { "frames", "plates", "both" }, choices = { { "taken", "Healing they take from anyone" }, { "done", "Healing you do" }, { "off", "Off" } } }),
 		S("combattext.friendPet", "bool", true, "Your pet", nil, { needs = "combattext.friend", needsIn = { "frames", "plates", "both" } }),
 		S("combattext.friendWords", "bool", false, "Misses and dodges over friendly units", nil, { needs = "combattext.friend", needsIn = { "frames", "plates", "both" } }),
@@ -9463,15 +9646,15 @@ local PAGES = {
 		"Your character",
 		S("combattext.own", "choice", "more", "Combat text for you", "While your text shows, Scrolling Combat Text for Self in the game's options is off and its other messages do not show.",
 			{ choices = { { "take", "Damage and healing you take" }, { "more", "Also misses, dodges and gains" }, { "off", "Off" } } }),
-		S("combattext.ownSize", "number", 100, "Size of your text", "100% is the game's own size.",
+		S("combattext.ownSize", "number", 90, "Size of your text", "100% is the game's own size.",
 			{ min = 40, max = 400, step = 10, unit = "%", needs = "combattext.own", needsIn = { "take", "more" } }),
-		S("combattext.noTarget", "bool", false, "No target warning", "In a fight with no target, or with a dead or friendly one, No target shows in the middle of the screen after a second."),
+		S("combattext.noTarget", "bool", true, "No target warning", "In a fight with no target, or with a dead or friendly one, No target shows in the middle of the screen after a second."),
 		S("combattext.noTargetFriendly", "bool", true, "Warn with a friendly target", "Off for healing in a group: a friendly target then keeps the warning away.", { needs = "combattext.noTarget" }),
 		S("combattext.noTargetSound", "choice", "none", "No target sound", "At most once every 3 seconds.", { needs = "combattext.noTarget",
 			choices = { { "none", "None" }, { "spell", "Spell alert" }, { "chimes", "Chimes" }, { "bell", "Bell" }, { "warhorn", "Warhorn" }, { "raid", "Raid warning" }, { "alarm", "Alarm" }, { "whisper", "Whisper warning" } } }),
 		S("combattext.noTargetColour", "colour", "ffc41e3a", "No target colour", nil, { needs = "combattext.noTarget" }),
 		S("combattext.noTargetSize", "number", 100, "Size of No target", "100% is the size of the game's own combat messages.", { min = 50, max = 200, step = 10, unit = "%", needs = "combattext.noTarget" }),
-		S("combattext.combatState", "bool", false, "Entering and leaving combat", "+Combat and -Combat in the middle of the screen for a moment as a fight starts and ends."),
+		S("combattext.combatState", "bool", true, "Entering and leaving combat", "+Combat and -Combat in the middle of the screen for a moment as a fight starts and ends."),
 		S("combattext.combatEnterColour", "colour", "ffff1a1a", "Entering combat colour", nil, { needs = "combattext.combatState" }),
 		S("combattext.combatLeaveColour", "colour", "ff1aff1a", "Leaving combat colour", nil, { needs = "combattext.combatState" }),
 		S("combattext.combatStateSize", "number", 100, "Size of +Combat and -Combat", "100% is the size of the game's own combat messages.", { min = 50, max = 200, step = 10, unit = "%", needs = "combattext.combatState" }),
@@ -9490,9 +9673,9 @@ local PAGES = {
 		S("actionbars.square", "bool", true, "Square icons", RELOAD),
 		S("actionbars.tints", "bool", true, "Flat highlights", "Flat tints on pressed, hovered and active buttons. " .. RELOAD),
 		S("actionbars.border", "bool", true, "Button border"),
-		S("actionbars.empty", "choice", "show", "Empty buttons", "Empty buttons show while Edit Mode's Always show buttons is on or an action is dragged.",
+		S("actionbars.empty", "choice", "faint", "Empty buttons", "Empty buttons show while Edit Mode's Always show buttons is on or an action is dragged.",
 			{ choices = { { "show", "Normal" }, { "faint", "Faint" }, { "hidden", "Hidden" } } }),
-		S("actionbars.emptyAlpha", "number", 30, "Faint empty button opacity", nil, { min = 10, max = 80, step = 5, unit = "%", needs = "actionbars.empty", needsIn = { "faint" } }),
+		S("actionbars.emptyAlpha", "number", 50, "Faint empty button opacity", nil, { min = 10, max = 80, step = 5, unit = "%", needs = "actionbars.empty", needsIn = { "faint" } }),
 		"Highlights",
 		S("actionbars.hoverColour", "colour", "ffffffff", "Mouse over colour", nil, { needs = "actionbars.tints" }),
 		S("actionbars.pressedColour", "colour", "ffffffff", "Pressed colour", nil, { needs = "actionbars.tints" }),
@@ -9506,7 +9689,7 @@ local PAGES = {
 		S("actionbars.plateColour", "colour", "ff0f0f0f", "Bar background colour", nil, { needs = "actionbars.plate" }),
 		S("actionbars.plateAlpha", "number", 60, "Bar background opacity", nil, { min = 0, max = 100, step = 5, unit = "%", needs = "actionbars.plate" }),
 		"Special bars",
-		S("actionbars.totem", "bool", false, "Totem bar buttons", RELOAD),
+		S("actionbars.totem", "bool", true, "Totem bar buttons", RELOAD),
 		S("actionbars.ability", "bool", false, "Extra action button", RELOAD),
 		"Border and background",
 		S("actionbars.lookOwn", "bool", false, "Own border and background"),
@@ -9541,7 +9724,7 @@ local PAGES = {
 		"Fill",
 		S("resource.flat", "bool", true, "Flat fill"),
 		S("resource.texture", "choice", "default", "Bar texture", nil, { choices = MS9.textures, needs = "resource.flat" }),
-		S("resource.healthOwn", "bool", false, "Custom health colour"),
+		S("resource.healthOwn", "bool", true, "Custom health colour"),
 		S("resource.healthColour", "colour", "ff2eb84d", "Health colour", nil, { needs = "resource.healthOwn" }),
 		S("resource.healthClass", "bool", false, "Class colour", "Your class colour on the health bar, in place of the Health colour."),
 		S("resource.powerOwn", "bool", false, "Custom power colour", "One colour for every power type."),
@@ -9559,12 +9742,12 @@ local PAGES = {
 	{ key = "ownbuffs", label = "Your buffs", parent = "resource", rows = {
 		S("ownbuffs.enabled", "bool", true, "Your buffs", "Short buffs you cast, with their time left."),
 		"Buffs",
-		S("ownbuffs.which", "choice", "class", "Buffs shown", nil, { choices = { { "class", "Short buffs of your class" }, { "every", "Every buff you cast" }, { "both", "Both" } } }),
+		S("ownbuffs.which", "choice", "both", "Buffs shown", nil, { choices = { { "class", "Short buffs of your class" }, { "every", "Every buff you cast" }, { "both", "Both" } } }),
 		S("ownbuffs.limit", "number", 60, "Time limit", "Buffs that last longer do not show.", { min = 10, max = 600, step = 10, unit = " s" }),
 		S("ownbuffs.trackers", "choice", "show", "Buffs that have a tracker", nil, { choices = { { "show", "Show here too" }, { "leave", "Leave out" } } }),
 		"Icons",
-		S("ownbuffs.time", "choice", "under", "Time left", nil, { choices = { { "under", "Under the icon" }, { "on", "On the icon" }, { "bar", "Thin bar under the icon" }, { "off", "Off" } } }),
-		S("ownbuffs.size", "number", 28, "Icon size", "Icons already shown change size when you log in again.", { min = 16, max = 64, step = 2, unit = "" }),
+		S("ownbuffs.time", "choice", "on", "Time left", nil, { choices = { { "under", "Under the icon" }, { "on", "On the icon" }, { "bar", "Thin bar under the icon" }, { "off", "Off" } } }),
+		S("ownbuffs.size", "number", 40, "Icon size", "Icons already shown change size when you log in again.", { min = 16, max = 64, step = 2, unit = "" }),
 		S("ownbuffs.iconBorder", "bool", true, "Icon border"),
 		S("ownbuffs.barTexture", "choice", "default", "Bar texture", nil, { choices = MS9.textures, needs = "ownbuffs.time", needsIn = { "bar" } }),
 		S("ownbuffs.tooltips", "choice", "on", "Buff tooltips", "Settings on the Tooltips page do not change this tooltip.", { choices = { { "on", "On" }, { "out", "Out of combat only" }, { "off", "Off" } } }),
@@ -9579,7 +9762,7 @@ local PAGES = {
 		S("actionbars.usableOwn", "bool", false, "Own usability colours"),
 		S("actionbars.manaColour", "colour", "ff8080ff", "Not enough power colour", nil, { needs = "actionbars.usableOwn" }),
 		S("actionbars.unusableColour", "colour", "ff666666", "Cannot use colour", nil, { needs = "actionbars.usableOwn" }),
-		S("actionbars.rangeTint", "bool", false, "Tint icon when out of range", "The game only turns the hotkey red."),
+		S("actionbars.rangeTint", "bool", true, "Tint icon when out of range", "The game only turns the hotkey red."),
 		S("actionbars.rangeColour", "colour", "ffa32626", "Out of range colour", nil, { needs = "actionbars.rangeTint" }),
 		"Cooldowns",
 		S("actionbars.sweep", "bool", true, "Cooldown sweep"),
@@ -9640,7 +9823,7 @@ local PAGES = {
 		S("castbars.stateBorder", "bool", false, "Border takes the cast colour", nil, { needs = "castbars.flat" }),
 		S("castbars.latency", "bool", false, "Latency zone on the player bar", "The end of the bar your connection delay covers.", { needs = "castbars.flat" }),
 		"Fill",
-		S("castbars.flat", "bool", true, "Flat fill"),
+		S("castbars.flat", "bool", false, "Flat fill"),
 		S("castbars.texture", "choice", "default", "Bar texture", nil, { choices = MS9.textures, needs = "castbars.flat" }),
 		"Colours",
 		S("castbars.playerClass", "bool", false, "Class colour on the player bar", nil, { needs = "castbars.flat" }),
@@ -9651,9 +9834,9 @@ local PAGES = {
 	{ key = "castbarsSize", label = "Size", parent = "castbars", owner = "castbars", rows = {
 		S("castbars.playerMatch", "choice", "resource", "Player cast bar", "Width set below is the game's 208 while Custom player cast bar size is off.",
 			{ choices = { { "resource", "Width of the personal resource display" }, { "own", "Width set below" } } }),
-		S("castbars.playerSize", "bool", false, "Custom player cast bar size"),
-		S("castbars.playerWidth", "number", 208, "Player cast bar width", nil, { min = 80, max = 400, step = 1, unit = "", needs = "castbars.playerSize" }),
-		S("castbars.playerHeight", "number", 11, "Player cast bar height", nil, { min = 6, max = 40, step = 1, unit = "", needs = "castbars.playerSize" }),
+		S("castbars.playerSize", "bool", true, "Custom player cast bar size"),
+		S("castbars.playerWidth", "number", 266, "Player cast bar width", nil, { min = 80, max = 400, step = 1, unit = "", needs = "castbars.playerSize" }),
+		S("castbars.playerHeight", "number", 18, "Player cast bar height", nil, { min = 6, max = 40, step = 1, unit = "", needs = "castbars.playerSize" }),
 		S("castbars.playerText", "choice", "game", "Player cast bar text", nil, { choices = TEXT_PLACES, needs = "castbars.playerSize" }),
 		S("castbars.petSize", "bool", false, "Custom pet cast bar size"),
 		S("castbars.petWidth", "number", 195, "Pet cast bar width", nil, { min = 80, max = 400, step = 1, unit = "", needs = "castbars.petSize" }),
@@ -9674,7 +9857,7 @@ local PAGES = {
 		S("castbars.textAlign", "choice", "game", "Spell name alignment", nil, { choices = MS9.aligns }),
 		S("castbars.textOwn", "bool", false, "Own spell name colour"),
 		S("castbars.textColour", "colour", "ffffffff", "Spell name colour", nil, { needs = "castbars.textOwn" }),
-		S("castbars.ownTime", "bool", false, "Cast time on target and focus bars", "Seconds left, at the right end of the bar."),
+		S("castbars.ownTime", "bool", true, "Cast time on target and focus bars", "Seconds left, at the right end of the bar."),
 		"Icon",
 		S("castbars.iconPos", "choice", "game", "Target and focus bar icon", nil, { choices = MS9.icons }),
 		S("castbars.playerIcon", "bool", false, "Spell icon on player and pet bars", nil, { needs = "castbars.flat" }),
@@ -9692,21 +9875,21 @@ local PAGES = {
 		S("cooldowns.removeOwnItem", "list", 0, "Remove an item", "Its own ready sound goes with it."),
 		S("cooldowns.importBar", "list", 0, "Add the spells of a bar", "Adds each spell with a cooldown on that bar that the row does not have yet. Action bar 1 is the one the main bar shows now, such as a warrior's stance bar. Later changes to the bar are not followed. /flatui cooldown import 1 does the same."),
 		"Icons",
-		S("cooldowns.size", "number", 36, "Icon size", nil, { min = 16, max = 64, step = 2, unit = "" }),
-		S("cooldowns.spacing", "number", 3, "Spacing", nil, { min = 0, max = 20, step = 1, unit = "" }),
+		S("cooldowns.size", "number", 48, "Icon size", nil, { min = 16, max = 64, step = 2, unit = "" }),
+		S("cooldowns.spacing", "number", 0, "Spacing", nil, { min = 0, max = 20, step = 1, unit = "" }),
 		S("cooldowns.perRow", "number", 12, "Icons per row", nil, { min = 1, max = 20, step = 1, unit = "" }),
 		S("cooldowns.grow", "choice", "center", "Row direction", nil, { choices = GROWS }),
 		S("cooldowns.rows", "choice", "down", "Extra rows", nil, { choices = EXTRA_ROWS }),
 		S("cooldowns.crop", "number", 8, "Icon crop", nil, { min = 0, max = 15, step = 1, unit = "%" }),
 		S("cooldowns.border", "bool", true, "Icon border", "Off also removes the dark background."),
 		S("cooldowns.numbers", "bool", true, "Time left"),
-		S("cooldowns.dim", "bool", true, "Dim on cooldown"),
+		S("cooldowns.dim", "bool", false, "Dim on cooldown"),
 		S("cooldowns.mounted", "bool", false, "Hide while mounted"),
 		S("cooldowns.resting", "bool", false, "Hide in cities and inns"),
 		S("cooldowns.show", "choice", "always", "When the row shows", "Row 1, the row of this page. Rows 2 to 4 have their own on the More rows tab. Hide while mounted, Hide in cities and inns and Row opacity out of combat still apply.", { choices = { { "always", "Always" }, { "combat", "In combat" }, { "nocombat", "Out of combat" }, { "group", "In a group" }, { "dungeon", "In a dungeon or raid" }, { "unmounted", "Not mounted" } } }),
 		S("cooldowns.tooltips", "choice", "off", "Tooltips on icons", "With tooltips the icons catch the mouse, but clicks still go through to the world.", { choices = { { "off", "Off" }, { "combat", "Out of combat only" }, { "on", "On" } } }),
 		"Ready again",
-		S("cooldowns.readySound", "choice", "none", "Sound", nil, { choices = { { "none", "None" }, { "spell", "Spell alert" }, { "chimes", "Chimes" }, { "bell", "Bell" }, { "warhorn", "Warhorn" }, { "raid", "Raid warning" }, { "alarm", "Alarm" }, { "whisper", "Whisper warning" } } }),
+		S("cooldowns.readySound", "choice", "raid", "Sound", nil, { choices = { { "none", "None" }, { "spell", "Spell alert" }, { "chimes", "Chimes" }, { "bell", "Bell" }, { "warhorn", "Warhorn" }, { "raid", "Raid warning" }, { "alarm", "Alarm" }, { "whisper", "Whisper warning" } } }),
 		S("cooldowns.iconSound", "list", 0, "Sound of one icon", "Choose an icon, then open the list again for its own sound. An icon without one plays Sound."),
 		"Position",
 		S("cooldowns.place", "choice", "screen", "Position", "Under a frame, Left to right starts at its left edge and Right to left ends at its right edge. /flatui move places the row anywhere.", { choices = { { "screen", "Middle of the screen" }, { "resource", "Under the personal resource display" }, { "player", "Under the player frame" }, { "target", "Under the target frame" } } }),
@@ -9734,14 +9917,14 @@ local PAGES = {
 		S("cooldowns.borderState", "bool", false, "Border colour by state", nil, { needs = "cooldowns.border" }),
 		S("cooldowns.readyColour", "colour", "ff4dbf59", "Ready border colour", nil, { needs = "cooldowns.borderState" }),
 		S("cooldowns.coolingColour", "colour", "ffd94040", "On cooldown border colour", nil, { needs = "cooldowns.borderState" }),
-		S("cooldowns.flash", "bool", false, "Flash when ready", nil, nil),
+		S("cooldowns.flash", "bool", true, "Flash when ready", nil, nil),
 		S("cooldowns.interruptGlow", "bool", true, "Glow on your interrupt",
 			"A gold border on the icon of your class interrupt while your target or focus casts something you can interrupt and the interrupt is ready."),
 		"Glow and buff time",
-		S("cooldowns.readyGlow", "bool", false, "Glow when ready", "A pulsing border round an icon from the end of its cooldown until you use it again."),
+		S("cooldowns.readyGlow", "bool", true, "Glow when ready", "A pulsing border round an icon from the end of its cooldown until you use it again."),
 		S("cooldowns.readyGlowColour", "colour", "ffffd133", "Ready glow colour", nil, { needs = "cooldowns.readyGlow" }),
-		S("cooldowns.procGlow", "bool", false, "Glow on procs", "The game's proc glow on the icon of a spell while a proc alert of the Trackers page for it is up."),
-		S("cooldowns.auraTime", "bool", false, "Buff time on icons", "While the buff a spell or trinket gives is on you, its icon shows the time the buff has left. Nothing shows for a buff the game hides in a fight."),
+		S("cooldowns.procGlow", "bool", true, "Glow on procs", "The game's proc glow on the icon of a spell while a proc alert of the Trackers page for it is up."),
+		S("cooldowns.auraTime", "bool", true, "Buff time on icons", "While the buff a spell or trinket gives is on you, its icon shows the time the buff has left. Nothing shows for a buff the game hides in a fight."),
 		S("cooldowns.auraColour", "colour", "ffffdb40", "Buff time colour", nil, { needs = "cooldowns.auraTime" }),
 		"Numbers and sweep",
 		S("cooldowns.numbersFont", "choice", "game", "Countdown number size", nil, { choices = { { "game", "As the game has it" }, { "small", "Small" }, { "normal", "Normal" }, { "large", "Large" }, { "huge", "Huge" } }, needs = "cooldowns.numbers" }),
@@ -9791,9 +9974,9 @@ local PAGES = {
 		S("cooldowns.row4Grow", "choice", "center", "Row direction", nil, { choices = { { "center", "From the middle" }, { "right", "Left to right" }, { "left", "Right to left" } }, needs = "cooldowns.row4" }),
 	} },
 	{ key = "pulse", label = "Cooldown pulse", parent = "cooldowns", rows = {
-		S("pulse.enabled", "bool", false, "Cooldown pulse", "When a spell of your spell book, a trinket you wear or an item you use is ready again, its icon fades in and out in the middle of the screen. /flatui move places it."),
+		S("pulse.enabled", "bool", true, "Cooldown pulse", "When a spell of your spell book, a trinket you wear or an item you use is ready again, its icon fades in and out in the middle of the screen. /flatui move places it."),
 		"What pulses",
-		S("pulse.minimum", "number", 20, "Shortest cooldown", "A shorter cooldown does not pulse, nor does the global cooldown.", { min = 0, max = 600, step = 5, unit = " s" }),
+		S("pulse.minimum", "number", 5, "Shortest cooldown", "A shorter cooldown does not pulse, nor does the global cooldown.", { min = 0, max = 600, step = 5, unit = " s" }),
 		S("pulse.ignore", "list", 0, "Leave out", "A spell is left out with all its ranks. For one that is not listed, type /flatui pulse ignore and its name."),
 		S("pulse.unignore", "list", 0, "Put back"),
 		"Look",
@@ -9827,12 +10010,12 @@ local PAGES = {
 		S("trackers.petPassive", "bool", true, "Pet on passive counts as low", "A Pet or Demon tracker is low while your pet is out and set to Passive, when it does not fight for you."),
 		S("trackers.petDefensive", "bool", false, "Pet on defensive counts as low", "Defensive is a usual choice on classic content. On, a click sets your pet to Assist."),
 		"When shown",
-		S("trackers.show", "choice", "always", "Show", nil, { choices = { { "always", "Always" }, { "low", "Only when low or missing" }, { "combat", "Only in combat" } } }),
+		S("trackers.show", "choice", "low", "Show", nil, { choices = { { "always", "Always" }, { "low", "Only when low or missing" }, { "combat", "Only in combat" } } }),
 		S("trackers.mounted", "bool", true, "Hide while mounted", "Applies to trackers set to Only when low or missing."),
 		S("trackers.resting", "bool", false, "Hide in cities and inns", "Applies to trackers set to Only when low or missing."),
 		S("trackers.combatHide", "bool", false, "Hide in combat", "Applies to trackers set to Only when low or missing: a low or missing tracker shows only between fights."),
 		"In fights",
-		S("trackers.gameIcon", "bool", true, "Game's own icon in fights", "Off: charges and time left stop updating in a fight."),
+		S("trackers.gameIcon", "bool", false, "Game's own icon in fights", "Off: charges and time left stop updating in a fight."),
 		S("trackers.without", "choice", "last", "In fights without the game's icon", nil, { choices = { { "last", "Last known" }, { "hidden", "Hidden" } } }),
 		"Action buttons",
 		S("trackers.mark", "bool", false, "Mark action buttons", "A red border on the action button that fixes a low or missing tracker. Needs Restyle action bars."),
@@ -9846,10 +10029,10 @@ local PAGES = {
 		S("trackers.procSound", "choice", "spell", "Sound", nil, { choices = { { "none", "None" }, { "spell", "Spell alert" }, { "chimes", "Chimes" }, { "bell", "Bell" }, { "warhorn", "Warhorn" },
 			{ "raid", "Raid warning" }, { "alarm", "Alarm" }, { "whisper", "Whisper warning" } } }),
 		S("trackers.art", "bool", true, "Art beside the character", "The large art beside the character while a proc is up."),
-		S("trackers.artSize", "number", 100, "Art size", nil, { min = 50, max = 200, step = 10, unit = "%", needs = "trackers.art" }),
-		S("trackers.artAlpha", "number", 65, "Art opacity", "The game's Spell Alert Opacity has no effect here.", { min = 10, max = 100, step = 5, unit = "%", needs = "trackers.art" }),
+		S("trackers.artSize", "number", 150, "Art size", nil, { min = 50, max = 200, step = 10, unit = "%", needs = "trackers.art" }),
+		S("trackers.artAlpha", "number", 40, "Art opacity", "The game's Spell Alert Opacity has no effect here.", { min = 10, max = 100, step = 5, unit = "%", needs = "trackers.art" }),
 		S("trackers.artY", "number", 0, "Art height", "Positive moves the art up.", { min = -300, max = 300, step = 5, unit = "", needs = "trackers.art" }),
-		S("trackers.glow", "bool", true, "Glow on the action button", "On the button that casts the spell the proc is for. Needs Restyle action bars.", { changed = "ProcGlowChanged" }),
+		S("trackers.glow", "bool", false, "Glow on the action button", "On the button that casts the spell the proc is for. Needs Restyle action bars.", { changed = "ProcGlowChanged" }),
 	} },
 	{ key = "trackerlook", label = "Tracker look", switch = "trackers", rows = {
 		"Shape",
@@ -9868,7 +10051,7 @@ local PAGES = {
 		S("trackers.grow", "choice", "center", "Row direction", nil, { choices = { { "center", "From the middle" }, { "right", "Left to right" }, { "left", "Right to left" } } }),
 		S("trackers.spacing", "number", 3, "Spacing", nil, { min = 0, max = 20, step = 1, unit = "" }),
 		"Position",
-		S("trackers.place", "choice", "resource", "Place", "Own position: drag the Trackers handle in /flatui move.",
+		S("trackers.place", "choice", "own", "Place", "Own position: drag the Trackers handle in /flatui move.",
 			{ choices = { { "resource", "Personal resource display" }, { "character", "Beside the character" }, { "own", "Own position" } } }),
 		S("trackers.side", "choice", "above", "Side of the personal resource display", nil, { choices = { { "above", "Above" }, { "below", "Below" } } }),
 		S("trackers.x", "number", 0, "X offset", nil, { min = -800, max = 800, step = 1, unit = "" }),
@@ -9876,12 +10059,12 @@ local PAGES = {
 	} },
 	{ key = "trackerlow", label = "Low and missing", switch = "trackers", rows = {
 		"Low",
-		S("trackers.low", "number", 1, "Low at (charges)", "0 means never.", { min = 0, max = 20, step = 1, unit = "" }),
+		S("trackers.low", "number", 0, "Low at (charges)", "0 means never.", { min = 0, max = 20, step = 1, unit = "" }),
 		S("trackers.lowTime", "number", 0, "Low at (seconds left)", "0 means never. Up to 30 minutes, for long buffs and poisons.", { min = 0, max = 1800, step = 5, unit = " s" }),
 		S("trackers.lowTimeInstance", "number", 120, "Low in dungeons and raids (seconds left)", "For a buff or weapon enchant that lasts 10 minutes or more, in a dungeon or raid: the larger of this and Low at. 0 means the same as elsewhere. In a fight, a tracker set to Only when low or missing still hides while its buff is up, so the warning shows between pulls.", { min = 0, max = 1800, step = 5, unit = " s" }),
 		"Missing",
 		S("trackers.missing", "choice", "red", "When missing", nil, { choices = { { "red", "Red icon" }, { "pulse", "Red icon that pulses" }, { "word", "Red icon and the word Missing" } } }),
-		S("trackers.sound", "bool", false, "Sound when it drops"),
+		S("trackers.sound", "bool", true, "Sound when it drops"),
 		S("trackers.comes", "bool", false, "Sound when it comes", "For a buff or debuff tracker, in the kit of Sound."),
 		S("trackers.stacks", "bool", false, "Sound when it stacks", "For a buff or debuff tracker, in the kit of Sound."),
 		S("trackers.kit", "choice", "raid", "Sound", nil, { choices = { { "spell", "Spell alert" }, { "chimes", "Chimes" }, { "bell", "Bell" }, { "warhorn", "Warhorn" }, { "raid", "Raid warning" }, { "alarm", "Alarm" }, { "whisper", "Whisper warning" } } }),
@@ -9890,13 +10073,13 @@ local PAGES = {
 	{ key = "defensives", label = "Defensives on you", rows = {
 		S("defensives.enabled", "bool", true, "Defensives on you", "Defensives other players cast on you, each with its time left."),
 		"Icons",
-		S("defensives.place", "choice", "player", "Place", "Own position has a handle in /flatui move.",
+		S("defensives.place", "choice", "resource", "Place", "Own position has a handle in /flatui move.",
 			{ choices = { { "player", "Above the player frame" }, { "resource", "At the personal resource display" }, { "own", "Own position" }, { "off", "Off" } } }),
 		S("defensives.size", "number", 32, "Icon size", "Icons already shown change size when you log in again.", { min = 16, max = 64, step = 2, unit = "" }),
 		S("defensives.spacing", "number", 3, "Spacing", nil, { min = 0, max = 20, step = 1, unit = "" }),
 		S("defensives.caster", "bool", true, "Caster's name"),
 		S("defensives.iconBorder", "bool", true, "Icon border"),
-		S("defensives.own", "bool", false, "Your own defensives", "Shield Wall, Ice Barrier and the like that you cast on yourself."),
+		S("defensives.own", "bool", true, "Your own defensives", "Shield Wall, Ice Barrier and the like that you cast on yourself."),
 		"Spells",
 		S("defensives.add", "list", 0, "Add a spell", "For a buff that is not listed, type /flatui defensives add and its spell ID."),
 		S("defensives.remove", "list", 0, "Remove a spell"),
@@ -9933,24 +10116,24 @@ local PAGES = {
 		S("enemycd.breaks", "bool", true, "Crowd control breaks"),
 		S("enemycd.wards", "bool", true, "Wards and immunities"),
 		S("enemycd.mobility", "bool", false, "Mobility"),
-		S("enemycd.offensive", "bool", false, "Offensive cooldowns"),
+		S("enemycd.offensive", "bool", true, "Offensive cooldowns"),
 		S("enemycd.add", "list", 0, "Add an ability", "For a spell that is not listed, type /flatui enemy add, its spell ID and its cooldown in seconds."),
 		S("enemycd.hide", "list", 0, "Hide an ability"),
 		"Icons",
-		S("enemycd.place", "choice", "both", "Place", "The two bars have handles in /flatui move.",
+		S("enemycd.place", "choice", "plates", "Place", "The two bars have handles in /flatui move.",
 			{ choices = { { "both", "Both" }, { "plates", "On enemy nameplates" }, { "bars", "Bars for target and focus" } } }),
-		S("enemycd.show", "choice", "cooling", "Show", nil, { choices = { { "cooling", "Only while on cooldown" }, { "always", "Always, used ones dark" } } }),
+		S("enemycd.show", "choice", "always", "Show", nil, { choices = { { "cooling", "Only while on cooldown" }, { "always", "Always, used ones dark" } } }),
 		S("enemycd.seconds", "bool", true, "Time left"),
 		S("enemycd.numbersFont", "choice", "game", "Countdown number size", nil, { choices = { { "game", "As the game has it" }, { "small", "Small" }, { "normal", "Normal" }, { "large", "Large" }, { "huge", "Huge" } }, needs = "enemycd.seconds" }),
 		S("enemycd.kindBorder", "bool", true, "Border colour by kind"),
 		S("enemycd.size", "number", 24, "Icon size", nil, { min = 16, max = 64, step = 2, unit = "" }),
 		S("enemycd.iconBorder", "bool", true, "Icon border", "Off also removes the dark background."),
 		"Ready again",
-		S("enemycd.flash", "bool", false, "Flash when ready"),
-		S("enemycd.sound", "choice", "none", "Sound", "The sound plays for your target and focus only.", { choices = { { "none", "None" }, { "spell", "Spell alert" }, { "chimes", "Chimes" }, { "bell", "Bell" }, { "warhorn", "Warhorn" }, { "raid", "Raid warning" }, { "alarm", "Alarm" }, { "whisper", "Whisper warning" } } }),
+		S("enemycd.flash", "bool", true, "Flash when ready"),
+		S("enemycd.sound", "choice", "bell", "Sound", "The sound plays for your target and focus only.", { choices = { { "none", "None" }, { "spell", "Spell alert" }, { "chimes", "Chimes" }, { "bell", "Bell" }, { "warhorn", "Warhorn" }, { "raid", "Raid warning" }, { "alarm", "Alarm" }, { "whisper", "Whisper warning" } } }),
 	} },
 	{ key = "threat", label = "Threat list", rows = {
-		S("threat.enabled", "bool", false, "Show the threat list", "Your group by threat on the enemy you fight, highest first: 100% has aggro or takes it. /flatui move places the list, /flatui threat shows a sample."),
+		S("threat.enabled", "bool", true, "Show the threat list", "Your group by threat on the enemy you fight, highest first: 100% has aggro or takes it. /flatui move places the list, /flatui threat shows a sample."),
 		"When it shows",
 		S("threat.show", "choice", "group", "Show", "Only in a fight, while your target or the target of your target is an enemy.", { choices = { { "group", "In a group" }, { "instance", "In a dungeon or raid" }, { "always", "In a group or alone" } } }),
 		"Bars",
@@ -9960,7 +10143,7 @@ local PAGES = {
 		S("threat.barHeight", "number", 16, "Bar height", "Also the height of text.", { min = 10, max = 30, step = 1, unit = " px" }),
 	} },
 	{ key = "healermana", label = "Healer mana", rows = {
-		S("healermana.enabled", "bool", false, "Show healer mana", "The mana of the healers in your group, by their role. While nobody has the healer role, a member with no role counts by class. /flatui move places the list, /flatui healers shows a sample."),
+		S("healermana.enabled", "bool", true, "Show healer mana", "The mana of the healers in your group, by their role. While nobody has the healer role, a member with no role counts by class. /flatui move places the list, /flatui healers shows a sample."),
 		"When it shows",
 		S("healermana.show", "choice", "instance", "Show", "While your group has a healer.", { choices = { { "instance", "In a dungeon or raid" }, { "group", "In a group" } } }),
 		"Bars",
@@ -9969,7 +10152,7 @@ local PAGES = {
 		S("healermana.barHeight", "number", 16, "Bar height", "Also the height of text.", { min = 10, max = 30, step = 1, unit = " px" }),
 	} },
 	{ key = "grouptools", label = "Group tools", rows = {
-		S("grouptools.enabled", "bool", false, "Show the group tools", "A row of buttons: the eight raid markers and a clear for your target, a ready check, a role poll and a pull countdown. /flatui move places it."),
+		S("grouptools.enabled", "bool", true, "Show the group tools", "A row of buttons: the eight raid markers and a clear for your target, a ready check, a role poll and a pull countdown. /flatui move places it."),
 		"When it shows",
 		S("grouptools.show", "choice", "group", "Show", "A button you cannot use now is greyed, and its tooltip says why.", { choices = { { "group", "In a group" }, { "lead", "As the leader or an assistant" }, { "always", "In a group or alone" } } }),
 		"Buttons",
@@ -9989,7 +10172,7 @@ local PAGES = {
 		S("windows.opacity", "number", 80, "Window opacity", nil, { min = 0, max = 100, step = 5, unit = "%" }),
 		S("windows.panel", "colour", "ff1e1e1e", "Button and slot colour"),
 		S("windows.accent", "colour", "ffd9d9d9", "Highlight colour"),
-		S("windows.crop", "number", 8, "Icon crop", "Trims the edge of each icon.", { min = 0, max = 15, step = 1, unit = "%" }),
+		S("windows.crop", "number", 9, "Icon crop", "Trims the edge of each icon.", { min = 0, max = 15, step = 1, unit = "%" }),
 		S("windows.portrait", "bool", false, "Show portrait", "The round picture at the top left of a window."),
 		"Controls",
 		S("windows.buttons", "bool", true, "Buttons"),
@@ -10010,7 +10193,7 @@ local PAGES = {
 		"Clean up bags",
 		S("windows.sortButton", "choice", "title", "Clean up bags button", "Under the slots, only the lowest bag of a stack has a button.", { choices = { { "title", "In the title bar" }, { "slots", "Under the slots" }, { "none", "None" } } }),
 		S("windows.sortBank", "bool", true, "Also on the bank", nil, { needs = "windows.sortButton", needsIn = { "title", "slots" } }),
-		S("windows.sortFrom", "choice", "game", "Items gather", "Also applies to the game's own clean up.", { choices = { { "game", "As the game sorts" }, { "other", "From the other end" } } }),
+		S("windows.sortFrom", "choice", "other", "Items gather", "Also applies to the game's own clean up.", { choices = { { "game", "As the game sorts" }, { "other", "From the other end" } } }),
 		"Character",
 		S("windows.raceArt", "bool", false, "Show race background", "The picture behind your character.", { needs = "windows.character" }),
 		"Talents and Legacy",
@@ -10045,20 +10228,20 @@ local PAGES = {
 		S("windows.slotTints", "bool", true, "Flat highlights", RELOAD, { needs = "windows.slots" }),
 		S("windows.qualityMin", "choice", "all", "Quality border from", nil, { needs = "windows.quality",
 			choices = { { "all", "Every item" }, { "uncommon", "Green and better" }, { "rare", "Blue and better" }, { "epic", "Epic and better" } } }),
-		S("windows.countSize", "number", 100, "Stack count size", nil, { min = 50, max = 250, step = 5, unit = "%" }),
+		S("windows.countSize", "number", 115, "Stack count size", nil, { min = 50, max = 250, step = 5, unit = "%" }),
 		"Item level",
-		S("windows.ilvlBags", "bool", false, "Item level in bags and bank"),
-		S("windows.ilvlCharacter", "bool", false, "Item level on equipped gear"),
+		S("windows.ilvlBags", "bool", true, "Item level in bags and bank"),
+		S("windows.ilvlCharacter", "bool", true, "Item level on equipped gear"),
 		S("windows.ilvlFlyout", "bool", true, "Item level in the equipment flyout", "The bag items that fit a slot of the Character window, shown while you hold Alt over the slot.",
 			{ needs = "windows.ilvlCharacter" }),
 		S("windows.ilvlInspect", "bool", true, "Item level on the Inspect window", "On each slot, and the player's average item level under their level."),
 		S("windows.ilvlCorner", "choice", "bottomLeft", "Item level corner on gear", "On the slots of the Character and Inspect windows. Bags and the flyout keep the bottom left.",
 			{ choices = { { "bottomLeft", "Bottom left" }, { "bottomRight", "Bottom right" }, { "topLeft", "Top left" }, { "topRight", "Top right" } } }),
-		S("windows.ilvlSize", "number", 12, "Item level size", nil, { min = 8, max = 18, step = 1, unit = "" }),
+		S("windows.ilvlSize", "number", 15, "Item level size", nil, { min = 8, max = 18, step = 1, unit = "" }),
 		S("windows.ilvlColour", "choice", "quality", "Item level colour", nil, { choices = { { "quality", "Item quality colour" }, { "white", "White" }, { "gold", "Gold" } } }),
 		"Bags",
 		S("windows.newGlow", "bool", true, "New item glow"),
-		S("windows.junkDim", "bool", false, "Dim grey items", "Darkens poor items that have a vendor price."),
+		S("windows.junkDim", "bool", true, "Dim grey items", "Darkens poor items that have a vendor price."),
 		S("windows.boeMark", "bool", true, "Mark bind on equip items", "BoE at the top left of an item that binds when equipped and is not bound yet."),
 		S("windows.unusableTint", "bool", true, "Tint items you cannot use", "Red over an item whose tooltip has a requirement in red: class, race, level, skill, reputation, armour or weapon type, or a recipe you already know."),
 		S("windows.petFood", "bool", true, "Mark food your pet eats", "For hunters: the Feed Pet icon at the bottom left of food your pet eats, while it is out."),
@@ -10094,7 +10277,7 @@ local PAGES = {
 		"Portraits",
 		S("unitframes.portraitStyle", "choice", "picture", "Portrait style", "Class icon shows on players. Other units keep their face.",
 			{ needs = "unitframes.squarePortrait", choices = { { "picture", "Picture" }, { "head", "3D head" }, { "icon", "Class icon" }, { "none", "None" } } }),
-		S("unitframes.headFraming", "choice", "head", "3D head framing", nil,
+		S("unitframes.headFraming", "choice", "shoulders", "3D head framing", nil,
 			{ choices = { { "face", "Face" }, { "head", "Head" }, { "shoulders", "Head and shoulders" } } }),
 		S("unitframes.portraitSize", "choice", "frame", "Portrait size", nil,
 			{ needs = "unitframes.squarePortrait", choices = { { "frame", "As tall as the frame" }, { "bars", "As tall as the bars" } } }),
@@ -10133,7 +10316,7 @@ local PAGES = {
 		S("unitframes.playerName", "bool", true, "Name"),
 		S("unitframes.playerLevel", "bool", true, "Level"),
 		S("unitframes.restAnimation", "choice", "auto", "Resting animation", nil, { choices = { { "auto", "Hidden with the resting colour" }, { "show", "Shown" }, { "hide", "Hidden" } } }),
-		S("unitframes.playerHealthBy", "choice", "custom", "Health bar colour", "Class and Reaction replace Health colour and Health in class and reaction colour.", { needs = "unitframes.flat", choices = { { "custom", "Health colour" }, { "class", "Class" }, { "reaction", "Reaction" } } }),
+		S("unitframes.playerHealthBy", "choice", "class", "Health bar colour", "Class and Reaction replace Health colour and Health in class and reaction colour.", { needs = "unitframes.flat", choices = { { "custom", "Health colour" }, { "class", "Class" }, { "reaction", "Reaction" } } }),
 		S("unitframes.playerHealthText", "choice", "game", "Health text", nil, { choices = { { "game", "As the game has it" }, { "hide", "Hidden" }, { "cur", "Current" }, { "curmax", "Current / max" }, { "pct", "Percent" }, { "curpct", "Current and percent" }, { "miss", "Missing" } } }),
 		S("unitframes.playerPowerText", "choice", "game", "Power text", nil, { choices = { { "game", "As the game has it" }, { "hide", "Hidden" }, { "cur", "Current" }, { "curmax", "Current / max" }, { "pct", "Percent" }, { "curpct", "Current and percent" }, { "miss", "Missing" } } }),
 		S("unitframes.combatIcon", "bool", true, "Combat icon"),
@@ -10145,7 +10328,7 @@ local PAGES = {
 		S("unitframes.targetName", "bool", true, "Name"),
 		S("unitframes.targetLevel", "bool", true, "Level"),
 		S("unitframes.targetHealthBy", "choice", "custom", "Health bar colour", "Class applies to players. Other units take their reaction colour.", { needs = "unitframes.flat", choices = { { "custom", "Health colour" }, { "class", "Class" }, { "reaction", "Reaction" } } }),
-		S("unitframes.targetHealthText", "choice", "game", "Health text", nil, { choices = { { "game", "As the game has it" }, { "hide", "Hidden" }, { "cur", "Current" }, { "curmax", "Current / max" }, { "pct", "Percent" }, { "curpct", "Current and percent" }, { "miss", "Missing" } } }),
+		S("unitframes.targetHealthText", "choice", "pct", "Health text", nil, { choices = { { "game", "As the game has it" }, { "hide", "Hidden" }, { "cur", "Current" }, { "curmax", "Current / max" }, { "pct", "Percent" }, { "curpct", "Current and percent" }, { "miss", "Missing" } } }),
 		S("unitframes.targetPowerText", "choice", "game", "Power text", nil, { choices = { { "game", "As the game has it" }, { "hide", "Hidden" }, { "cur", "Current" }, { "curmax", "Current / max" }, { "pct", "Percent" }, { "curpct", "Current and percent" }, { "miss", "Missing" } } }),
 		S("unitframes.targetPowerBar", "bool", true, "Power bar"),
 	} },
@@ -10182,7 +10365,7 @@ local PAGES = {
 		S("unitframes.partypetPicture", "choice", "auto", "Party pet picture", nil, { needs = "unitframes.squarePortrait", choices = { { "auto", "As Portrait style" }, { "square", "Square picture" }, { "head", "3D head" }, { "game", "Game portrait" }, { "none", "None" } } }),
 		S("unitframes.partyName", "bool", true, "Name", "On party members and their pets."),
 		S("unitframes.partyNameFit", "choice", "cut", "Long names", "On party members and their pets. Smaller text goes down to 75%, then cuts. Needs Name row on small frames.", { needs = "unitframes.partyName", choices = { { "cut", "Cut with dots" }, { "shrink", "Smaller text" } } }),
-		S("unitframes.partyHealthBy", "choice", "custom", "Health bar colour", nil, { needs = "unitframes.flat", choices = { { "custom", "Health colour" }, { "class", "Class" }, { "reaction", "Reaction" } } }),
+		S("unitframes.partyHealthBy", "choice", "class", "Health bar colour", nil, { needs = "unitframes.flat", choices = { { "custom", "Health colour" }, { "class", "Class" }, { "reaction", "Reaction" } } }),
 		S("unitframes.partyHealthText", "choice", "game", "Health text", nil, { choices = { { "game", "As the game has it" }, { "hide", "Hidden" }, { "cur", "Current" }, { "curmax", "Current / max" }, { "pct", "Percent" }, { "curpct", "Current and percent" }, { "miss", "Missing" } } }),
 		S("unitframes.partyPowerText", "choice", "game", "Power text", nil, { choices = { { "game", "As the game has it" }, { "hide", "Hidden" }, { "cur", "Current" }, { "curmax", "Current / max" }, { "pct", "Percent" }, { "curpct", "Current and percent" }, { "miss", "Missing" } } }),
 		S("unitframes.partyPowerBar", "bool", true, "Power bar"),
@@ -10224,13 +10407,13 @@ local PAGES = {
 		S("unitframes.squarePortrait", "bool", true, "Square portraits",
 			"A square portrait with a thin border on every unit frame. Off keeps the game's portraits."),
 		"Corners",
-		S("unitframes.corners", "choice", "square", "Corners", "Rounds the corners of the name row, the bars and the portrait borders on unit frames.", { choices = { { "square", "Square" }, { "slight", "Slightly soft" }, { "soft", "Soft" } } }),
+		S("unitframes.corners", "choice", "soft", "Corners", "Rounds the corners of the name row, the bars and the portrait borders on unit frames.", { choices = { { "square", "Square" }, { "slight", "Slightly soft" }, { "soft", "Soft" } } }),
 		"Name row",
 		S("unitframes.strip", "bool", true, "Name row", "A row with the name above the health bar on the player, target, focus and boss frames.", { needs = "unitframes.squarePortrait" }),
 		S("unitframes.stripColour", "choice", "gradient", "Name row colour", nil, { choices = { { "gradient", "Class or reaction colour, fading upward" }, { "flat", "Class or reaction colour" }, { "dark", "Dark with a colour mark" } }, needs = "unitframes.strip" }),
 		S("unitframes.stripFade", "number", 95, "Name row fade", "How far the colour fades toward the top of the name row. 0 is one flat colour.",
 			{ min = 0, max = 100, step = 5, unit = "%", needs = "unitframes.strip" }),
-		S("unitframes.stripBrightness", "number", 70, "Name background brightness", nil, { min = 20, max = 100, step = 5, unit = "%", needs = "unitframes.strip" }),
+		S("unitframes.stripBrightness", "number", 100, "Name background brightness", nil, { min = 20, max = 100, step = 5, unit = "%", needs = "unitframes.strip" }),
 		"Status colours",
 		S("unitframes.status", "bool", true, "Resting and combat colour", "Colours the border of the player and pet portraits: yellow while resting, red in combat. The game's glow stays hidden when this is off.",
 			{ needs = "unitframes.squarePortrait" }),
@@ -10284,7 +10467,7 @@ local PAGES = {
 		S("unitframes.auraNumbers", "bool", false, "Countdown numbers on party and pet debuffs"),
 		"Elite and Rare",
 		S("unitframes.kindMark", "bool", true, "Mark after the level", "+ for an Elite, R for a Rare, R+ for a Rare Elite.", { needs = "unitframes.levelPosition", needsIn = { "end", "before", "portrait" } }),
-		S("unitframes.kindWord", "bool", false, "Elite or Rare word", "Elite, Rare, Rare Elite or Boss in the name row, next to the level.", { needs = "unitframes.strip" }),
+		S("unitframes.kindWord", "bool", true, "Elite or Rare word", "Elite, Rare, Rare Elite or Boss in the name row, next to the level.", { needs = "unitframes.strip" }),
 		S("unitframes.kindLine", "bool", false, "Line under the name row", "A thin line between the name row and the health bar: gold for an Elite, silver for a Rare, red for a Boss.", { needs = "unitframes.strip" }),
 		"PvP flag",
 		S("unitframes.pvpFlag", "choice", "both", "PvP flag", "On the player, target and focus frames while the unit is flagged. Off also hides the icon on party frames.",
@@ -10300,7 +10483,7 @@ local PAGES = {
 		S("unitframes.pvpIcon", "bool", true, "PvP icon"),
 		S("unitframes.raidMarker", "bool", true, "Raid marker on target, focus and boss frames"),
 		S("unitframes.deadText", "bool", true, "Dead text"),
-		S("unitframes.hitNumbers", "bool", true, "Hit numbers on player and pet portraits", "The damage and healing numbers that flash over your portrait and your pet's."),
+		S("unitframes.hitNumbers", "bool", false, "Hit numbers on player and pet portraits", "The damage and healing numbers that flash over your portrait and your pet's."),
 		"Totems",
 		S("unitframes.totemTimer", "bool", true, "Totem time left"),
 		S("unitframes.totemSwipe", "bool", true, "Totem cooldown swipe"),
@@ -10326,13 +10509,11 @@ local PAGES = {
 		S("hud.lookBorder", "colour", "ff000000", "Border colour", nil, { needs = "hud.lookOwn" }),
 		S("hud.lookBack", "colour", "ff0f0f0f", "Background colour", nil, { needs = "hud.lookOwn" }),
 		S("hud.lookBackAlpha", "number", 85, "Background opacity", nil, { min = 0, max = 100, step = 5, unit = "%", needs = "hud.lookOwn" }),
-	} },
-	{ key = "hudMinimap", label = "Minimap", parent = "hud", owner = "hud", rows = {
 		S("hud.minimapArt", "bool", true, "Hide minimap ring and header", "A rotating minimap loses its north pointer."),
 		S("hud.minimapBorder", "bool", true, "Minimap border", "Thin border around the map, the zone name and the buttons beside it."),
 		S("hud.cityMap", "choice", "cover", "Minimap in cities", "Inside some cities the game shows its own city map in the minimap.",
 			{ choices = { { "ring", "Game's ring while the city map shows" }, { "cover", "Flat round cover" }, { "leave", "Leave as is" } } }),
-		S("hud.shape", "choice", "round", "Minimap shape", "Square takes the ring and pointer off the map.", { choices = { { "round", "Round" }, { "square", "Square" } } }),
+		S("hud.shape", "choice", "square", "Minimap shape", "Square takes the ring and pointer off the map.", { choices = { { "round", "Round" }, { "square", "Square" } } }),
 		S("hud.zoomReset", "number", 0, "Zoom out after", "0 is off.", { min = 0, max = 60, step = 5, unit = " s" }),
 		S("hud.dayNight", "bool", true, "Day and night icon"),
 		"Zone name",
@@ -10384,7 +10565,7 @@ local PAGES = {
 		S("hud.bags", "bool", true, "Bag bar buttons", "Square icons with a thin border, without the bar frame."),
 		"Experience and reputation bars",
 		S("hud.xpOwn", "choice", "flat", "Experience bar", "The game's bar stays in place and is not drawn.", { choices = { { "flat", "Flat UI's" }, { "game", "The game's" } } }),
-		S("hud.xpWidth", "number", 35, "Width", "100% is the game's bar at full width.", { min = 10, max = 130, step = 1, unit = "%", needs = "hud.xpOwn", needsIn = { "flat" } }),
+		S("hud.xpWidth", "number", 42, "Width", "100% is the game's bar at full width.", { min = 10, max = 130, step = 1, unit = "%", needs = "hud.xpOwn", needsIn = { "flat" } }),
 		S("hud.xpHeight", "number", 8, "Height", nil, { min = 2, max = 24, step = 1, unit = " px", needs = "hud.xpOwn", needsIn = { "flat" } }),
 		S("hud.xpShow", "choice", "both", "Bars shown", "Reputation shows for the faction you watch.", { needs = "hud.xpOwn", needsIn = { "flat" }, choices = { { "both", "Experience and reputation" }, { "xp", "Experience only" }, { "rep", "Reputation only" } } }),
 		S("hud.xpOrder", "choice", "xp", "Top bar", nil, { needs = "hud.xpOwn", needsIn = { "flat" }, choices = { { "xp", "Experience" }, { "rep", "Reputation" } } }),
@@ -10400,8 +10581,8 @@ local PAGES = {
 		S("hud.xpText", "choice", "game", "Bar text", "On the game's bar, not applied while Leave the game's action bars alone is on.", { choices = { { "game", "As the game has it" }, { "percent", "Percent" }, { "both", "Value and percent" }, { "togo", "Amount to go" }, { "hide", "Hidden" } } }),
 		S("hud.xpTextWhen", "choice", "hover", "Bar text shows", "As the game has it adds the game's experience bar text setting and the character window.", { needs = "hud.xpOwn", needsIn = { "flat" }, choices = { { "hover", "On mouse-over" }, { "always", "Always" }, { "game", "As the game has it" } } }),
 		S("hud.xpTextPlace", "choice", "on", "Bar text place", nil, { needs = "hud.xpOwn", needsIn = { "flat" }, choices = { { "on", "On the bar" }, { "above", "Above the bar" }, { "right", "Right of the bar" } } }),
-		S("hud.xpTextSize", "number", 100, "Bar text size", "On the game's bar, not applied while Leave the game's action bars alone is on.", { min = 50, max = 200, step = 5, unit = "%" }),
-		S("hud.xpTexture", "choice", "default", "Bar texture", "On the game's bar it needs Flat fill and is not applied while Leave the game's action bars alone is on.", { choices = { { "default", "Same as the Flat UI page" }, { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
+		S("hud.xpTextSize", "number", 105, "Bar text size", "On the game's bar, not applied while Leave the game's action bars alone is on.", { min = 50, max = 200, step = 5, unit = "%" }),
+		S("hud.xpTexture", "choice", "soft", "Bar texture", "On the game's bar it needs Flat fill and is not applied while Leave the game's action bars alone is on.", { choices = { { "default", "Same as the Flat UI page" }, { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
 				{ "fade", "Side fade" }, { "game", "Game status bar" }, { "skills", "Skills bar" }, { "targeting", "Targeting bar" } } }),
 		S("hud.xpTooltip", "bool", true, "Tooltip", "Experience, rested and standing on mouse-over.", { needs = "hud.xpOwn", needsIn = { "flat" } }),
 		S("hud.xpFill", "bool", true, "Flat fill", "One plain colour in place of the default gloss. Not applied while Leave the game's action bars alone is on.", { needs = "hud.xpOwn", needsIn = { "game" } }),
@@ -10433,7 +10614,7 @@ local PAGES = {
 		"Alerts",
 		S("hud.alerts", "bool", true, "Loot, money and honour alerts", "Flat background with a thin border."),
 		"Error messages",
-		S("hud.errors", "bool", false, "Hide error messages", "Only the kinds below that are on, with their sound and voice. Other red errors and the yellow quest messages show as usual, even while a macro or addon turns the game's error text off with UIErrorsFrame:UnregisterEvent."),
+		S("hud.errors", "bool", true, "Hide error messages", "Only the kinds below that are on, with their sound and voice. Other red errors and the yellow quest messages show as usual, even while a macro or addon turns the game's error text off with UIErrorsFrame:UnregisterEvent."),
 		S("hud.errorMana", "bool", true, "Not enough mana", nil, { needs = "hud.errors" }),
 		S("hud.errorPower", "bool", true, "Not enough rage or energy", "Also not enough focus for a hunter's pet, and no combo points for a finishing move.", { needs = "hud.errors" }),
 		S("hud.errorRange", "bool", true, "Out of range", "Also too far away to attack, too close for a ranged attack, and your pet out of range.", { needs = "hud.errors" }),
@@ -10514,7 +10695,7 @@ local PAGES = {
 		S("chat.tipBorder", "colour", "ff000000", "Border colour", nil, { needs = "chat.tipOwn" }),
 		"Unit colours",
 		S("chat.unitBorder", "choice", "plain", "Unit tooltip border", nil, { choices = { { "plain", "Plain" }, { "reaction", "Reaction colour" }, { "class", "Class colour for players" } } }),
-		S("chat.nameClass", "bool", false, "Class colour on player names"),
+		S("chat.nameClass", "bool", true, "Class colour on player names"),
 		S("chat.classLine", "bool", true, "Class colour on the class line", "The line with the level, race and class of a player."),
 		"Size and text",
 		S("chat.tipScale", "number", 100, "Tooltip size", nil, { min = 50, max = 200, step = 5, unit = "%" }),
@@ -10545,12 +10726,12 @@ local PAGES = {
 		S("chat.groupTipKey", "choice", "shift", "Key for party and raid frames", "Hold it as you point at one of these frames, and its tooltip shows, unless Tooltips in combat hides it.", { needs = "chat.groupTips", needsIn = { "key" },
 			choices = { { "shift", "Shift" }, { "ctrl", "Ctrl" }, { "alt", "Alt" } } }),
 		"Extra lines",
-		S("chat.ids", "bool", false, "Item and spell IDs"),
+		S("chat.ids", "bool", true, "Item and spell IDs"),
 		S("chat.iconId", "bool", false, "Icon ID", "The number of the icon file, after the ID line.", { needs = "chat.ids" }),
 		S("chat.idsWhen", "choice", "always", "Show IDs", "The IDs show while the key is held: at once over bags, action bars and the Character window, and over a link once you point at it again.",
 			{ needs = "chat.ids", choices = { { "always", "Always" }, { "shift", "While holding Shift" }, { "ctrl", "While holding Ctrl" }, { "alt", "While holding Alt" } } }),
 		S("chat.enchantId", "bool", true, "Temporary enchant ID", "On a weapon you wear: the ID of its poison, oil, stone or imbue.", { needs = "chat.ids" }),
-		S("chat.count", "bool", false, "Item count in bags and bank"),
+		S("chat.count", "bool", true, "Item count in bags and bank"),
 		S("chat.icons", "bool", true, "Item and spell icons", "The icon before the name of an item, a spell, a buff or a debuff: not on the target and focus frames, whose buff tooltip is the game's own."),
 		S("chat.targetLine", "bool", true, "Target of units", "A line naming what a unit targets, in its class or reaction colour: You when it is you."),
 		"Item comparison",
@@ -10558,7 +10739,7 @@ local PAGES = {
 			"The items you wear show beside the tooltip of an item only while you hold Shift. Sets a game setting that the game's options do not show. Turned off, the game's own value is back."),
 	} },
 	{ key = "errands", label = "Errands", rows = {
-		S("errands.enabled", "bool", false, "Run errands", "Each errand below and on the Levelling tab has its own row. Selling, repairs, Make room, Train all, summons, invites, new spell ranks and talent reminders wait for the end of a fight."),
+		S("errands.enabled", "bool", true, "Run errands", "Each errand below and on the Levelling tab has its own row. Selling, repairs, Make room, Train all, summons, invites, new spell ranks and talent reminders wait for the end of a fight."),
 		S("errands.chat", "bool", true, "Say what was done", "A line in chat after selling, repairing, training, deleting, accepting, declining and upranking, and when a quest is left to you."),
 		"Merchant",
 		S("errands.sell", "bool", true, "Sell grey items", "When a merchant opens. Hold Shift as it opens to keep them that time. /flatui sell and /flatui keep choose other items to sell or keep."),
@@ -10581,10 +10762,10 @@ local PAGES = {
 		S("errands.releaseKey", "choice", "shift", "Key to hold", nil, { needs = "errands.releaseGuard", needsIn = { "instances", "always" },
 			choices = { { "shift", "Shift" }, { "ctrl", "Ctrl" }, { "alt", "Alt" } } }),
 		S("errands.summons", "bool", false, "Accept summons", "When the game would let you take it: not in a fight, and not on a flight path."),
-		S("errands.resurrect", "bool", false, "Accept resurrections", "Not while the one who offers it is in combat or dead, and only once the game lets you after recent deaths."),
+		S("errands.resurrect", "bool", true, "Accept resurrections", "Not while the one who offers it is in combat or dead, and only once the game lets you after recent deaths."),
 		S("errands.deleteWord", "bool", true, "Type DELETE for you", "Writes the word the game asks for before it deletes a good item. You still click Yes."),
 		"Other players",
-		S("errands.invites", "choice", "friends", "Accept group invites from", "Battle.net friends count as friends. An invite that comes in a fight is accepted when the fight ends. One that asks for roles, or would take you out of a queue, is left to you.",
+		S("errands.invites", "choice", "both", "Accept group invites from", "Battle.net friends count as friends. An invite that comes in a fight is accepted when the fight ends. One that asks for roles, or would take you out of a queue, is left to you.",
 			{ choices = { { "off", "Nobody" }, { "friends", "Friends" }, { "guild", "Your guild" }, { "both", "Friends and your guild" } } }),
 		S("errands.declineDuels", "bool", false, "Decline duels", "Every duel request is declined at once, also in a fight."),
 		S("errands.mailRecipient", "bool", true, "Remember the last mail recipient", "After a letter goes, the To box keeps the name until the mailbox closes."),
@@ -10616,7 +10797,7 @@ local PAGES = {
 		S("errands.wayCommand", "bool", true, "Add the /way command", "/way 45 61 puts a pin on your map there and the game points you to it. /way Elwynn Forest 45 61, /way #1429 45 61 and /way clear work too. When another addon has /way it keeps it, and /flatui way does the same."),
 	} },
 	{ key = "consumables", label = "Drink and health macros", rows = {
-		S("consumables.enabled", "bool", false, "Keep drink and health macros", "Two macros in your account's macro list, Flat UI Drink and Flat UI Health, written again out of combat when your bags or your level change. Drag them onto a bar from the game's macro window (/macro). Turned off, they are deleted, but one still on a bar stays until you drag it off."),
+		S("consumables.enabled", "bool", true, "Keep drink and health macros", "Two macros in your account's macro list, Flat UI Drink and Flat UI Health, written again out of combat when your bags or your level change. Drag them onto a bar from the game's macro window (/macro). Turned off, they are deleted, but one still on a bar stays until you drag it off."),
 		"Drink",
 		S("consumables.drink", "bool", true, "Drink macro", "Flat UI Drink drinks the best drink in your bags that your level allows, conjured water first. A character without mana leaves it as it is."),
 		S("consumables.manaPotion", "bool", true, "Mana potion in a fight", "In a fight, where you cannot drink, Flat UI Drink takes your best mana potion.", { needs = "consumables.drink" }),
@@ -10625,9 +10806,9 @@ local PAGES = {
 		S("consumables.food", "bool", true, "Eat out of combat", "Out of combat Flat UI Health eats the best food in your bags that your level allows, conjured food first.", { needs = "consumables.health" }),
 	} },
 	{ key = "datapanels", label = "Data panels", rows = {
-		S("datapanels.enabled", "bool", false, "Show data panels", "Panels of text across the screen: bag space, gold, durability and more. Point at a slot for its tooltip. /flatui move places the panels."),
+		S("datapanels.enabled", "bool", true, "Show data panels", "Panels of text across the screen: bag space, gold, durability and more. Point at a slot for its tooltip. /flatui move places the panels."),
 		"Top panel",
-		S("datapanels.top", "bool", true, "Show the top panel", "At the top of the screen, under the game's battleground scores, until you move it."),
+		S("datapanels.top", "bool", false, "Show the top panel", "At the top of the screen, under the game's battleground scores, until you move it."),
 		S("datapanels.top1", "choice", "bags", "First slot", "A slot with nothing to show takes no room. Feeds of other addons are listed when one of them brings LibDataBroker.", { needs = "datapanels.top", choices = { { "none", "None" }, { "bags", "Bag space" }, { "gold", "Gold" }, { "durability", "Durability" }, { "hearth", "Hearthstone" }, { "coords", "Coordinates" }, { "fps", "Frame rate and latency" }, { "friends", "Friends online" }, { "guild", "Guild online" }, { "sets", "Equipment set" } } }),
 		S("datapanels.top2", "choice", "gold", "Second slot", nil, { needs = "datapanels.top", choices = { { "none", "None" }, { "bags", "Bag space" }, { "gold", "Gold" }, { "durability", "Durability" }, { "hearth", "Hearthstone" }, { "coords", "Coordinates" }, { "fps", "Frame rate and latency" }, { "friends", "Friends online" }, { "guild", "Guild online" }, { "sets", "Equipment set" } } }),
 		S("datapanels.top3", "choice", "durability", "Third slot", nil, { needs = "datapanels.top", choices = { { "none", "None" }, { "bags", "Bag space" }, { "gold", "Gold" }, { "durability", "Durability" }, { "hearth", "Hearthstone" }, { "coords", "Coordinates" }, { "fps", "Frame rate and latency" }, { "friends", "Friends online" }, { "guild", "Guild online" }, { "sets", "Equipment set" } } }),
@@ -10646,7 +10827,7 @@ local PAGES = {
 		S("datapanels.bottomWidth", "number", 0, "Panel width", "0 fits the slots.", { min = 0, max = 2000, step = 10, unit = " px", needs = "datapanels.bottom" }),
 		"Look",
 		S("datapanels.font", "choice", "sans", "Font", "Flat UI Sans is IBM Plex Sans. A language it has no letters for keeps the game font.", { choices = { { "sans", "Flat UI Sans" }, { "game", "Game font" } } }),
-		S("datapanels.textSize", "number", 100, "Text size", "100% is 12 px.", { min = 50, max = 200, step = 5, unit = "%" }),
+		S("datapanels.textSize", "number", 120, "Text size", "100% is 12 px.", { min = 50, max = 200, step = 5, unit = "%" }),
 		S("datapanels.background", "bool", true, "Background and border", "A flat background with a thin border and a line between two slots, in the colours of the Flat UI page."),
 		S("datapanels.tooltips", "bool", true, "Tooltips", "Off: the panels let clicks through, except Equipment set and a slot that shows another addon's feed, which keep their own clicks."),
 		S("datapanels.outline", "choice", "none", "Text outline", "An outline makes a slot a little wider.", { choices = { { "none", "None" }, { "thin", "Thin" }, { "thick", "Thick" } } }),
@@ -10708,19 +10889,13 @@ local PAGES = {
 	{ key = "barblock", label = "Bar block", rows = {
 		S("barblock.enabled", "bool", false, "Group action bars into a block", "Lines the bars up where the main bar is now. /flatui move shows one box, Action bar block, that moves them all. Applies out of combat. Not applied while Leave the game's action bars alone is on."),
 		"Bars",
-		S("barblock.slot1", "choice", "main", "First bar", "A bar can be in one row only.", { choices = BAR_SLOTS }),
-		S("barblock.slot2", "choice", "bar2", "Second bar", nil, { choices = BAR_SLOTS }),
-		S("barblock.slot3", "choice", "bar3", "Third bar", nil, { choices = BAR_SLOTS }),
-		S("barblock.slot4", "choice", "none", "Fourth bar", nil, { choices = BAR_SLOTS }),
-		S("barblock.slot5", "choice", "none", "Fifth bar", nil, { choices = BAR_SLOTS }),
-		S("barblock.slot6", "choice", "none", "Sixth bar", nil, { choices = BAR_SLOTS }),
 		"Layout",
 		S("barblock.direction", "choice", "up", "Stack direction", nil, { choices = { { "up", "Upward from the first bar" }, { "down", "Downward from the first bar" } } }),
 		S("barblock.align", "choice", "center", "Line up bars", nil, { choices = { { "left", "Left" }, { "center", "Centre" }, { "right", "Right" } } }),
 		S("barblock.ownGap", "bool", false, "Own gap between bars", "Off: the gap between buttons is used."),
 		S("barblock.barGap", "number", 2, "Gap between bars", nil, { min = 0, max = 20, step = 1, unit = " px", needs = "barblock.ownGap" }),
 		"Buttons",
-		S("barblock.uniform", "bool", false, "One size and spacing for every bar", "Applies after a reload. Action bars 4 and 5 become horizontal."),
+		S("barblock.uniform", "bool", true, "One size and spacing for every bar", "Applies after a reload. Action bars 4 and 5 become horizontal."),
 		S("barblock.size", "number", 100, "Button size", "100% is 45 px.", { min = 50, max = 200, step = 10, unit = "%", needs = "barblock.uniform" }),
 		S("barblock.spacing", "number", 2, "Button spacing", nil, { min = 2, max = 10, step = 1, unit = " px", needs = "barblock.uniform" }),
 		S("barblock.perRow", "choice", "12", "Buttons per row", nil, { needs = "barblock.uniform", choices = { { "12", "12" }, { "6", "6" }, { "4", "4" }, { "3", "3" } } }),
@@ -10754,12 +10929,12 @@ local PAGES = {
 			{ choices = { { "game", "Where the game puts it" }, { "aboveRight", "Above, right" }, { "aboveLeft", "Above, left" } } }),
 	} },
 	{ key = "tooltip", label = "Tooltip", rows = {
-		S("tooltip.enabled", "bool", false, "Place the tooltip"),
+		S("tooltip.enabled", "bool", true, "Place the tooltip"),
 		S("tooltip.mode", "choice", "cursor", "Position", "The Tooltip handle shows with /flatui move while Fixed is chosen.", { choices = TOOLTIP_MODES }),
 		S("tooltip.point", "choice", "BOTTOMLEFT", "Tooltip point", "The corner of the tooltip placed at the cursor or the fixed spot.", { choices = TOOLTIP_POINTS }),
-		S("tooltip.x", "number", 16, "X offset", "Positive moves the tooltip right when it follows the cursor.", { min = -200, max = 200, step = 1, unit = "" }),
-		S("tooltip.y", "number", 16, "Y offset", "Positive moves the tooltip up when it follows the cursor.", { min = -200, max = 200, step = 1, unit = "" }),
-		S("tooltip.scope", "choice", "common", "Applies to", nil, { choices = TOOLTIP_SCOPES }),
+		S("tooltip.x", "number", 69, "X offset", "Positive moves the tooltip right when it follows the cursor.", { min = -200, max = 200, step = 1, unit = "" }),
+		S("tooltip.y", "number", -48, "Y offset", "Positive moves the tooltip up when it follows the cursor.", { min = -200, max = 200, step = 1, unit = "" }),
+		S("tooltip.scope", "choice", "all", "Applies to", nil, { choices = TOOLTIP_SCOPES }),
 	} },
 	{ key = "mount", label = "Mount key", rows = {
 		S("mount.enabled", "bool", false, "Mount key", "Bind a key to Mount or travel form under Flat UI in the game's Key Bindings. It mounts a random mount you can ride; a druid takes Aquatic Form in water, and Travel Form in a fight, on the move or with no mount; a shaman takes Ghost Wolf in a fight or with no mount. Pressed again, it dismounts or leaves the form."),
@@ -10767,7 +10942,7 @@ local PAGES = {
 		S("mount.falling", "bool", false, "Slow Fall or Levitate while falling", "For a mage or a priest who knows it: pressed while you fall and are not mounted, the key casts Slow Fall or Levitate on you instead. Not in a fight."),
 	} },
 	{ key = "fade", label = "Fading", rows = {
-		S("fade.enabled", "bool", false, "Fade frames when idle"),
+		S("fade.enabled", "bool", true, "Fade frames when idle"),
 		"What fades",
 		S("fade.main", "bool", false, "Main action bar", "Not applied while Leave the game's action bars alone is on."),
 		S("fade.bar2", "bool", false, "Action bar 2", "Not applied while Leave the game's action bars alone is on."),
@@ -10779,8 +10954,8 @@ local PAGES = {
 		S("fade.bar8", "bool", false, "Action bar 8", "Not applied while Leave the game's action bars alone is on."),
 		S("fade.stance", "bool", false, "Stance bar", "Not applied while Leave the game's action bars alone is on."),
 		S("fade.pet", "bool", false, "Pet bar", "Not applied while Leave the game's action bars alone is on."),
-		S("fade.micro", "bool", false, "Micro menu", "Not applied while Leave the game's action bars alone is on."),
-		S("fade.bags", "bool", false, "Bag bar", "Not applied while Leave the game's action bars alone is on."),
+		S("fade.micro", "bool", true, "Micro menu", "Not applied while Leave the game's action bars alone is on."),
+		S("fade.bags", "bool", true, "Bag bar", "Not applied while Leave the game's action bars alone is on."),
 		S("fade.playerFrame", "bool", false, "Player frame"),
 		S("fade.petFrame", "bool", false, "Pet frame"),
 		S("fade.minimapButtons", "bool", false, "Minimap buttons", "The game's and other addons' minimap buttons, shown while the mouse is over the minimap."),
@@ -10791,11 +10966,11 @@ local PAGES = {
 		S("fade.objectiveTracker", "choice", "always", "Objective tracker", "At other times it fades like the frames above. Only outside an instance with Faded opacity at 0% takes it away in dungeons and raids until the mouse is over it. In a fight, Opacity in combat of the tracker comes first while it is under 100%.", { choices = { { "always", "Always" }, { "combat", "Only in combat" }, { "group", "Only in a group" }, { "instance", "Only in an instance" }, { "outside", "Only outside an instance" }, { "unmounted", "Only when not mounted" } } }),
 		S("fade.damageMeter", "choice", "always", "Damage meter", "At other times it fades like the frames above. The game's own Visibility in Edit Mode still applies.", { choices = { { "always", "Always" }, { "combat", "Only in combat" }, { "group", "Only in a group" }, { "instance", "Only in an instance" }, { "outside", "Only outside an instance" }, { "unmounted", "Only when not mounted" } } }),
 		"Fade",
-		S("fade.alpha", "number", 25, "Faded opacity", "Faded buttons still work.", { min = 0, max = 90, step = 5, unit = "%" }),
-		S("fade.delay", "number", 500, "Wait before fading", nil, { min = 0, max = 3000, step = 100, unit = " ms" }),
+		S("fade.alpha", "number", 90, "Faded opacity", "Faded buttons still work.", { min = 0, max = 90, step = 5, unit = "%" }),
+		S("fade.delay", "number", 100, "Wait before fading", nil, { min = 0, max = 3000, step = 100, unit = " ms" }),
 		S("fade.time", "number", 300, "Fade time", nil, { min = 100, max = 2000, step = 100, unit = " ms" }),
 		"Stay visible",
-		S("fade.combat", "bool", true, "In combat"),
+		S("fade.combat", "bool", false, "In combat"),
 		S("fade.target", "bool", false, "With a target"),
 	} },
 }
@@ -10945,7 +11120,7 @@ do
 		if file == "Panel.lua" then
 			panelAt = index
 		elseif panelAt then
-			tail = tail and (file:match("^Setup.*%.lua$") ~= nil or file:match("^Panel.+%.lua$") ~= nil)
+			tail = tail and (file:match("^Setup.*%.lua$") ~= nil or file:match("^Panel.+%.lua$") ~= nil or file:match("^WhatsNew.*%.lua$") ~= nil)
 		end
 		if file:match("^Setup") and not panelAt then
 			plain = false
@@ -10955,8 +11130,9 @@ do
 	for index, file in ipairs(FILES) do
 		setupAt[file] = index
 	end
-	check("toc: load order: every file of FlatUI.toc exists and is listed once, Config.lua and Core.lua first, Panel.lua before every Setup file, the Setup files after it, Setup.lua and then SetupWelcome.lua last", #FILES > 2 and #missing == 0 and #twice == 0
-		and FILES[1] == "Config.lua" and FILES[2] == "Core.lua" and FILES[#FILES - 1] == "Setup.lua" and FILES[#FILES] == "SetupWelcome.lua" and panelAt ~= nil and tail and plain and #FILES - panelAt >= 3
+	check("toc: load order: every file of FlatUI.toc exists and is listed once, Config.lua and Core.lua first, Panel.lua before every Setup file, the Setup files after it, Setup.lua, SetupWalk.lua and SetupWelcome.lua the last of them, then WhatsNewData.lua and WhatsNew.lua last", #FILES > 2 and #missing == 0 and #twice == 0
+		and FILES[1] == "Config.lua" and FILES[2] == "Core.lua" and FILES[#FILES - 4] == "Setup.lua" and FILES[#FILES - 3] == "SetupWalk.lua" and FILES[#FILES - 2] == "SetupWelcome.lua"
+		and FILES[#FILES - 1] == "WhatsNewData.lua" and FILES[#FILES] == "WhatsNew.lua" and panelAt ~= nil and tail and plain and #FILES - panelAt >= 3
 		and setupAt["SetupSteps.lua"] and setupAt["SetupDraw.lua"] and setupAt["SetupSteps.lua"] > panelAt and setupAt["SetupDraw.lua"] > panelAt,
 		table.concat(missing, ",") .. " " .. table.concat(twice, ",") .. " " .. table.concat(FILES, ","))
 	function TOC.lastCore()
@@ -10987,13 +11163,13 @@ do
 		return #pageKeys == #PAGE_KEYS
 	end)(), table.concat(pageKeys, ","))
 	check("pages: every setting of Config.lua has a row here and every row has a setting", pageSettings == COUNT.settings, pageSettings .. " " .. COUNT.settings)
-	check("modules: each module of the order has a switch, a label and is registered once, and fonts and fade come last", (function()
+	check("modules: each module of the order has a switch, a label and is registered once, and fonts, fade and the hidden frames come last", (function()
 		local seen, order = {}, W.ns.MODULE_ORDER
 		for _, key in ipairs(order) do
 			if seen[key] or not W.ns.modules[key] or ROW[key .. ".enabled"] == nil then return false end
 			seen[key] = true
 		end
-		return #order > 2 and order[#order - 1] == "fonts" and order[#order] == "fade" and #AREAS == #order - 2
+		return #order > 3 and order[#order - 2] == "fonts" and order[#order - 1] == "fade" and order[#order] == "hide" and #AREAS == #order - 2
 	end)(), table.concat(W.ns.MODULE_ORDER, ","))
 	local bad = {}
 	for _, row in ipairs(ALL) do
@@ -11020,8 +11196,17 @@ do
 	check("login: saved variable is created with an empty options table", type(W.env.FlatUIDB) == "table" and type(W.options()) == "table" and next(W.options()) == nil)
 	check("login: nothing is saved but changes", W.env.FlatUIDB.thickness == nil and W.env.FlatUIDB.nameplates == nil)
 	clean(W, "login")
-	check("login: the modules were started: no method of a frame is hooked, no button, no bar and not the resource display", W.hooks == 0, W.hooks)
-	check("login: UIParent is left alone", W.setScaleCalls == 0 and W.scale() == 0.64, W.setScaleCalls)
+	check("login: the modules were started: no method of a frame is hooked, no button, no bar and not the resource display; the only functions followed are the game's ten bag functions, for Flat UI bags", (function()
+		local bags = { ToggleBackpack = true, ToggleBag = true, ToggleAllBags = true, OpenAllBags = true, OpenAllBagsMatchingContext = true, OpenBag = true, OpenBackpack = true,
+			CloseAllBags = true, CloseBag = true, CloseBackpack = true }
+		local seen = {}
+		for _, name in ipairs(W.globalHooks or {}) do
+			if not bags[name] or seen[name] then return false end
+			seen[name] = true
+		end
+		return W.hooks == 10 and #(W.globalHooks or {}) == 10
+	end)(), W.hooks .. " " .. table.concat(W.globalHooks or {}, ","))
+	check("login: the default Custom UI scale with Scale below 65% writes the small scale of 60% once", W.setScaleCalls == 1 and near(W.scale(), 0.6), W.setScaleCalls .. " " .. tostring(W.scale()))
 end
 
 do
@@ -11080,13 +11265,14 @@ do
 		if options["combattext.where"] == nil then
 			options["combattext.where"] = "over"
 		end
+		TOC.pinCombatText(options)
 		local kept = {}
 		for key, value in pairs(saved or {}) do
 			kept[key] = value
 		end
 		kept.options = options
 		saved = kept
-		local opts = { worldText = true, uiSize = true, saved = saved }
+		local opts = { worldText = true, uiSize = true, saved = saved, scope = TOC.CT_SCOPE }
 		for key, value in pairs(more or {}) do
 			opts[key] = value
 		end
@@ -11132,7 +11318,7 @@ do
 		local n = 0
 		for _, list in ipairs({ W.eventFrames, W.addonFrames }) do
 			for _, frame in ipairs(list) do
-				if frame.onUpdate and not frame.dividers then
+				if frame.onUpdate and not frame.dividers and inScope(W, W.rawOf[frame] and W.rawOf[frame].source) then
 					n = n + 1
 				end
 			end
@@ -11175,7 +11361,7 @@ do
 	do
 		local W = newWorld()
 		W.login()
-		check("combat text, no variables in the client: nothing is written, said or remembered", C.writes(W) == 0 and C.noRecords(W) and #W.out == 0 and not has(W.status(), "the game refused") and not has(W.status(), "the game keeps"), W.status())
+		check("combat text, no variables in the client: nothing is written, said or remembered", C.writes(W) == 0 and C.noRecords(W) and #W.out == 0 and not has(TOC.block(W, "combattext"), "the game refused") and not has(W.status(), "the game keeps"), W.status())
 		check("combat text, no variables in the client: login makes no violation or error", #W.violations == 0 and #W.errors == 0, C.trouble(W))
 		local N = C.world({ without = { ["C_CVar.SetCVar"] = true } })
 		local texts = {}
@@ -11183,7 +11369,7 @@ do
 			texts[index] = C.say(N, "nameplate1", "WOUND", "", 100 + index)
 		end
 		check("combat text, no SetCVar: five hit reports show five numbers", table.concat(texts, ",") == "101,102,103,104,105" and has(N.status(), "Numbers in front of nameplates: 5 shown."), N.status())
-		check("combat text, no SetCVar: nothing is written, said or remembered, and nothing fails", C.rows(N) == "1111" and C.noRecords(N) and not has(N.status(), "the game refused") and C.quiet(N), C.trouble(N))
+		check("combat text, no SetCVar: nothing is written, said or remembered, and nothing fails", C.rows(N) == "1111" and C.noRecords(N) and not has(TOC.block(N, "combattext"), "the game refused") and C.quiet(N), C.trouble(N))
 		local O = newWorld({ noCVar = true })
 		O.login()
 		check("combat text, no C_CVar: the page works, and /flatui combat says the variables are not in this client",
@@ -11785,7 +11971,7 @@ do
 			for _, key in ipairs({ "style", "classicColour", "classicSigns", "classicRise", "classicTime", "classicStack", "classicCrit" }) do
 				defaults[#defaults + 1] = tostring(itemOf(ns, key).default)
 			end
-			check("ctclassic: defaults: Flat UI, White and yellow, signs off, rise 100, 100 percent, Older numbers move up, critical hits stay", table.concat(defaults, ",") == "flat,portrait,false,100,100,up,true", table.concat(defaults, ","))
+			check("ctclassic: defaults: Classic, White and yellow, signs off, rise 175, 100 percent, Older numbers move up, critical hits stay", table.concat(defaults, ",") == "classic,portrait,false,175,100,up,true", table.concat(defaults, ","))
 			local report = W.slash("combat")
 			check("ctclassic: report: Style: Classic, rise 100, 1.9 s, older numbers move up, with a count by column", has(report, "Style: Classic, rise 100, 1.9 s, older numbers move up. Started in column: 0 middle, 0 right, 0 left."), report)
 			C.hit(W, "nameplate1", "WOUND", "", 1)
@@ -12935,7 +13121,7 @@ do
 			T.J.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.jp = say(T.J)
 			check("ctown: a hit while the game still refuses the row is shown, and none once the game's row is back", T.jr == "412" and T.jp == "none", T.jr .. " " .. T.jp)
-			check("ctown: a group joined in combat: the row the game refuses stays and is written after combat", T.j == "0111" and C.rows(T.J) == "1111" and not has(T.J.status(), "the game refused"), T.j .. " " .. C.rows(T.J))
+			check("ctown: a group joined in combat: the row the game refuses stays and is written after combat", T.j == "0111" and C.rows(T.J) == "1111" and not has(TOC.block(T.J, "combattext"), "the game refused"), T.j .. " " .. C.rows(T.J))
 
 			for _, group in ipairs({ "game", "flat" }) do
 				T.N = T.world(nil, group)
@@ -13732,14 +13918,14 @@ do
 		check("combat text, and again after more changes: still the one line", count(W.status(), note) == 1 and W.env.FlatUIDB.cvars.floatingCombatTextPetMeleeDamage_v2 == nil, W.status())
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("combat text, after combat: the row is written and the line is gone", C.rows(W) == "0000" and not has(W.status(), "the game refused") and W.env.FlatUIDB.cvars.floatingCombatTextPetMeleeDamage_v2.game == "1",
+		check("combat text, after combat: the row is written and the line is gone", C.rows(W) == "0000" and not has(TOC.block(W, "combattext"), "the game refused") and W.env.FlatUIDB.cvars.floatingCombatTextPetMeleeDamage_v2.game == "1",
 			W.status())
 		W.combat = true
 		W.ns.Set("combattext.source", "game")
 		check("combat text, a second write refused in combat: the row the game would not take is the only one left written", C.rows(W) == "1101" and has(W.status(), "floatingCombatTextPetMeleeDamage_v2: the game refused 1."), C.rows(W))
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("combat text, and after that fight too the row is put back and the line is gone", C.rows(W) == "1111" and not has(W.status(), "the game refused"), W.status())
+		check("combat text, and after that fight too the row is put back and the line is gone", C.rows(W) == "1111" and not has(TOC.block(W, "combattext"), "the game refused"), W.status())
 		local O = C.world()
 		O.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = true
 		C.hit(O, "nameplate1", "WOUND", "", 412)
@@ -13750,11 +13936,11 @@ do
 		O.fire("PLAYER_REGEN_ENABLED")
 		check("combat text, and nothing is tried again after the fight", C.writes(O) == 3)
 		O.ns.Set("combattext.source", "game")
-		check("combat text, a line about a row the page no longer writes is gone", not has(O.status(), "the game refused") and C.rows(O) == "1111", O.status())
+		check("combat text, a line about a row the page no longer writes is gone", not has(TOC.block(O, "combattext"), "the game refused") and C.rows(O) == "1111", O.status())
 		O.ns.Set("combattext.source", "front")
 		O.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = nil
 		O.ns.Set("combattext.partial", "off")
-		check("combat text, and when the game takes it later, the line goes", C.rows(O) == "0000" and not has(O.status(), "the game refused"), O.status())
+		check("combat text, and when the game takes it later, the line goes", C.rows(O) == "0000" and not has(TOC.block(O, "combattext"), "the game refused"), O.status())
 	end
 
 	do
@@ -14223,7 +14409,7 @@ do
 			and count(W.status(), note) == 1 and C.record(W, "WorldTextScale_v2") == "none", C.wt(W) .. " " .. W.status())
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("combat text variables, after combat: the variable holds 1.4 and the line is gone", W.cvars.WorldTextScale_v2 == "1.4" and not has(W.status(), "the game refused") and C.record(W, "WorldTextScale_v2") == "1.000000 1.4",
+		check("combat text variables, after combat: the variable holds 1.4 and the line is gone", W.cvars.WorldTextScale_v2 == "1.4" and not has(TOC.block(W, "combattext"), "the game refused") and C.record(W, "WorldTextScale_v2") == "1.000000 1.4",
 			W.status())
 		local O = C.world(nil, nil, function(X)
 			X.cvarRefuse.WorldTextScale_v2 = true
@@ -14234,7 +14420,7 @@ do
 		check("combat text variables, a write refused out of combat: the line appears once, nothing waits for the end of combat and no record is left", count(O.status(), note) == 1 and writes == 2
 			and #O.cvarWrites == 4 and C.record(O, "WorldTextScale_v2") == "none", O.status())
 		O.ns.Set("combattext.enabled", false)
-		check("combat text variables, and with the page off the line is gone and the other variables are back", not has(O.status(), "the game refused") and C.wt(O) == C.game, O.status())
+		check("combat text variables, and with the page off the line is gone and the other variables are back", not has(TOC.block(O, "combattext"), "the game refused") and C.wt(O) == C.game, O.status())
 	end
 
 	do
@@ -19791,6 +19977,7 @@ local function scene(saved, more)
 		if options["combattext.where"] == nil then
 			options["combattext.where"] = "over"
 		end
+		TOC.pinCombatText(options)
 		local kept = {}
 		for key, value in pairs(saved or {}) do
 			kept[key] = value
