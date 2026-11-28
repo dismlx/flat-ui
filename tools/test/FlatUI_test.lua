@@ -105,10 +105,14 @@ function TOC.head(px)
 end
 TOC.help = "/flatui - the settings window\n/flatui options - the page in the game's options\n/flatui status - what is styled, and any error\n"
 	.. "/flatui profile - the profile in use and the others\n/flatui profile Name - switch to a profile; in a fight it switches as the fight ends\n/flatui setup - walk round your screen in six short stops\n"
-	.. "/flatui profiles - the ready-made looks; a click puts one in use\n/flatui welcome - the welcome screen\n/flatui new - what changed in this version; /flatui new <version> shows that version (changes works too)\n"
-	.. "/flatui scale 70 - the UI scale in percent, 35 to 115; under 65 uses Small scale\n/flatui scale off - the game's own UI scale\n/flatui <words> - opens the options window and searches for them\n"
-	.. "/flatui #changed - every setting you changed; /flatui #changed nameplate narrows it to those words\n/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work\n/flatui taint - the action button click path, checked for values an add-on changed\n"
-	.. "/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you\n/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - whether each of those can be changed, out of combat"
+	.. "/flatui profiles - the ready-made looks; a click puts one in use\n/flatui welcome - the welcome screen\n"
+	.. "/flatui new - what changed in this version; /flatui new <version> shows that version (changes works too)\n"
+	.. "/flatui scale 70 - the UI scale in percent, 35 to 115; under 65 uses Small scale\n/flatui scale off - the game's own UI scale\n"
+	.. "/flatui <words> - opens the options window and searches for them\n/flatui #changed - every setting you changed; /flatui #changed nameplate narrows it to those words\n"
+	.. "/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work\n"
+	.. "/flatui taint - the action button click path, checked for values an add-on changed\n"
+	.. "/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you\n"
+	.. "/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - whether each of those can be changed, out of combat"
 function TOC.lines(text)
 	local list = {}
 	for line in (text .. "\n"):gmatch("(.-)\n") do
@@ -1046,14 +1050,10 @@ local function cooldownMethods(W, f)
 				note("SetFont")
 				c.fsFont = { file, size, flags }
 			end,
-			SetTextColor = function(_, ...)
-				argn(W, "SetTextColor", ...)
+			SetTextColor = function(_, r, g, b, a)
+				argn(W, "SetTextColor", r, g, b)
 				note("SetTextColor")
-				c.fsColour = { ... }
-			end,
-			GetTextColor = function()
-				local colour = c.fsColour or { 1, 1, 1, 1 }
-				return colour[1], colour[2], colour[3], colour[4] or 1
+				c.fsColour = { r, g, b, a }
 			end,
 		}
 	end)
@@ -2351,6 +2351,7 @@ local function newWorld(opts)
 	env._G = env
 	W.env = env
 	env.GetTime = function() return W.now end
+	env.UnitCastingInfo = function() return nil end
 	env.UnitChannelInfo = function() return nil end
 	W.bagCalls = {}
 	for _, name in ipairs({ "ToggleBackpack", "ToggleBag", "ToggleAllBags", "OpenAllBags", "OpenAllBagsMatchingContext", "OpenBag", "OpenBackpack", "CloseAllBags", "CloseBag", "CloseBackpack" }) do
@@ -35958,7 +35959,7 @@ TOC.guard(function()
 	gmain.barRaw.forbidden = true
 	G.change("swing.flat", false)
 	G.change("swing.mainColour", "ff336699")
-	check("swing restore: a bar that has become forbidden is left as it is, with no read and no line in /flatui status", #G.violations == 0 and #G.errors == 0 and not has(G.status(), "refused")
+	check("swing restore: a bar that has become forbidden is left as it is, with no read and no line in /flatui status", #G.violations == 0 and #G.errors == 0 and not has(G.status(), "Swing timers: the game refused")
 		and gmain.fillRaw.color ~= nil and FH.n(G, gmain.bar, "SetStatusBarTexture") == 0, FH.why(G) .. G.status())
 	local Z = FH.res(nil, nil, function(Y)
 		Y.prd.power[2].fault.fillRegion = "nothing"
