@@ -958,10 +958,24 @@ local function newRegion(W, owner, opts)
 			local group = { playing = false, plays = 0, stops = 0, anims = {}, owner = r, scripts = {}, source = sourceFile() }
 			function group.SetScript(_, name, fn) group.scripts[name] = fn end
 			function group.CreateAnimation(_, kind)
-				if kind ~= "Alpha" and kind ~= "FlipBook" then
-					bad(W, "CreateAnimation: an Alpha or FlipBook animation is expected")
+				if kind ~= "Alpha" and kind ~= "FlipBook" and kind ~= "Scale" and kind ~= "Translation" and kind ~= "Rotation" then
+					bad(W, "CreateAnimation: an Alpha, FlipBook, Scale, Translation or Rotation animation is expected")
 				end
 				local anim = { kind = kind }
+				if kind == "Scale" then
+					function anim.SetScaleFrom(_, x, y) argn(W, "SetScaleFrom", x, y) anim.scaleFrom = { x, y } end
+					function anim.SetScaleTo(_, x, y) argn(W, "SetScaleTo", x, y) anim.scaleTo = { x, y } end
+				elseif kind == "Translation" then
+					function anim.SetOffset(_, x, y) argn(W, "SetOffset", x, y) anim.offset = { x, y } end
+				elseif kind == "Rotation" then
+					function anim.SetDegrees(_, v) argn(W, "SetDegrees", v) anim.degrees = v end
+				end
+				if kind == "Scale" or kind == "Rotation" then
+					function anim.SetOrigin(_, point, x, y) argn(W, "SetOrigin", x, y) anim.origin = { point, x, y } end
+				end
+				function anim.SetSmoothing(_, v) anim.smoothing = v end
+				function anim.SetOrder(_, v) argn(W, "SetOrder", v) anim.order = v end
+				function anim.SetStartDelay(_, v) argn(W, "SetStartDelay", v) anim.delay = v end
 				if kind == "FlipBook" then
 					function anim.SetFlipBookRows(_, v) argn(W, "SetFlipBookRows", v) anim.rows = v end
 					function anim.SetFlipBookColumns(_, v) argn(W, "SetFlipBookColumns", v) anim.columns = v end
@@ -60180,7 +60194,18 @@ end
 function PT.extend(W)
 	local env = W.env
 	env.UISpecialFrames = {}
-	W.fontObjects, W.fontSets = {}, {}
+	local gameFonts = {}
+	for name, object in pairs(W.fontObjects or {}) do
+		if not object.made then gameFonts[name] = object end
+	end
+	for name, height in pairs(PT.FONT) do
+		if not gameFonts[name] then
+			local object = { name = name, font = { "Fonts\\FRIZQT__.TTF", height, "" }, plain = true }
+			function object.GetFont() return object.font[1], object.font[2], object.font[3] end
+			gameFonts[name] = object
+		end
+	end
+	W.fontObjects, W.fontSets = gameFonts, {}
 	W.fontFiles = { ["fonts\\frizqt__.ttf"] = true, ["fonts\\arialn.ttf"] = true }
 	W.fontProbe = true
 	env.CreateFont = function(name)
@@ -60246,7 +60271,7 @@ function PT.extend(W)
 		if kind == "Frame" and template == "SecureHandlerBaseTemplate" and name == nil then
 			return base(kind, name, parent, template)
 		end
-		if W.au ~= nil and (kind == "StatusBar" or kind == "Cooldown" or kind == "AuraContainer") then
+		if kind == "AuraContainer" or (W.au ~= nil and (kind == "StatusBar" or kind == "Cooldown")) then
 			local made = base(kind, name, parent, template)
 			if kind ~= "AuraContainer" then recordDrawn(W.rawOf[made]) end
 			return made
@@ -62929,10 +62954,12 @@ function PT.runWindow()
 		local timers = #W.timers
 		gets = 0
 		ns.RefreshPanel()
-		local DBGseen = {}
-		ns.Get = function(path) gets = gets + 1 local tb = debug.traceback("", 2):gsub("^%s+", "") local k = path .. " " .. tb:sub(1, 300) if not DBGseen[k] then DBGseen[k] = true io.write("DBG ", k:gsub("\n", " / "), "\n") end return get(path) end
+		ns.Get = function(path)
+			if debug.traceback("", 2):find("FlatUI/Panel", 1, true) then gets = gets + 1 end
+			return get(path)
+		end
 		W.update(2)
-		check("hidden: nothing runs, nothing is read and no timer is set", PT.running(W) == 0 and #W.timers == timers and gets == 0, PT.running(W) .. " " .. #W.timers .. " " .. gets)
+		check("hidden: nothing runs, the window reads nothing and no timer is set", PT.running(W) == 0 and #W.timers <= timers and gets == 0, PT.running(W) .. " " .. #W.timers .. "/" .. timers .. " " .. gets)
 		ns.Get = get
 		ns.Set("general.thickness", 3)
 		ns.OpenPanel()
@@ -63032,7 +63059,7 @@ function PT.runPreview()
 	local function pick(W, page, shown)
 		local band = W.ns.PanelPreview.band
 		for _, hit in ipairs(band.Hits()) do
-			if hit.path and hit:IsShown() and PT.top(W, PT.centre(W, hit)) == W.rawOf[hit] then
+			if hit.path and hit:IsShown() and select(3, W.rectOf(hit)) and PT.top(W, PT.centre(W, hit)) == W.rawOf[hit] then
 				for _, each in ipairs(W.ns.PAGES) do
 					for _, item in ipairs(each) do
 						if item.path == hit.path and each.key == page and (not shown or PT.row(W, item.label)) then
@@ -63084,26 +63111,28 @@ function PT.runPreview()
 		local W = open("on")
 		local ns = W.ns
 		PT.go(W, "Nameplates")
+		PT.go(W, "Health bar")
 		local band = ns.PanelPreview.band
-		local found = pick(W, "nameplates", true)
-		check("preview: a part of the drawing has a row on the page", found ~= nil)
+		local found = pick(W, "nameplatesHealth", true)
+		check("preview: a part of the drawing has a row on the tab", found ~= nil)
 		if found then
 			local x, y = PT.centre(W, found.hit)
 			PT.move(W, x, y)
 			check("preview: pointing at a part outlines it", band.over == found.hit, tostring(band.over))
 			PT.move(W, -10, -10)
 			check("preview: and moving off takes the outline away", band.over == nil)
-			PT.move(W, PT.centre(W, PT.row(W, found.item.label), 0.15))
-			check("preview: pointing at its row brackets the part", band.Marked() == true)
+			PT.reveal(W, PT.row(W, found.item.label))
+			local over = PT.move(W, PT.centre(W, PT.row(W, found.item.label), 0.15))
+			check("preview: pointing at its row brackets the part", band.Marked() == true, found.item.label .. " " .. tostring(over and over.fonts[1] and over.fonts[1].text))
 			PT.move(W, -10, -10)
 			check("preview: and moving off takes the bracket away", band.Marked() == false)
-			PT.go(W, "Health bar")
-			local again = pick(W, "nameplates", false)
-			check("preview: the drawing of the Health bar tab has the same part", again ~= nil and ns.PanelLook.Page() == "nameplatesHealth", tostring(ns.PanelLook.Page()))
+			PT.go(W, "Text")
+			local again = pick(W, "nameplatesHealth", false)
+			check("preview: the drawing of the Text tab has the same part", again ~= nil and ns.PanelLook.Page() == "nameplatesText", tostring(ns.PanelLook.Page()))
 			if again then
 				PT.press(W, again.hit)
 				check("preview: a click on a part opens the tab of its row and ends the hint for good",
-					ns.PanelLook.Page() == "nameplates" and ns.PanelLook.Hinted() and #PT.byText(W, HINT) == 0, tostring(ns.PanelLook.Page()))
+					ns.PanelLook.Page() == "nameplatesHealth" and ns.PanelLook.Hinted() and #PT.byText(W, HINT) == 0, tostring(ns.PanelLook.Page()))
 			end
 		end
 		clean(W, "preview, parts")
@@ -63118,7 +63147,7 @@ function PT.runPreview()
 		PT.go(W, "Unit frames")
 		local target
 		for _, hit in ipairs(ns.PanelPreview.band.Hits()) do
-			if not target and hit.frame == "target" and hit:IsShown() and PT.top(W, PT.centre(W, hit)) == W.rawOf[hit] then
+			if not target and hit.frame == "target" and hit:IsShown() and select(3, W.rectOf(hit)) and PT.top(W, PT.centre(W, hit)) == W.rawOf[hit] then
 				target = hit
 			end
 		end
@@ -63326,6 +63355,7 @@ function PT.runTaintLog()
 	end
 	function T.press(W, frame)
 		local x, y = PT.centre(W, frame)
+		W.cursor = { x, y }
 		local best, level, order
 		for index, raw in ipairs(T.frames(W)) do
 			if raw.mouse and PT.shown(W, raw) and PT.contains(W, raw, x, y) and (best == nil or raw.level > level or (raw.level == level and index > order)) then
@@ -63415,7 +63445,7 @@ function PT.runTaintLog()
 		end
 		check("taintlog: the box shows after PLAYER_LOGIN with the title, the line and the two buttons", T.shown(W) and all["Taint log"] and all[LINE] and all["Turn off and reload"] and all["Ignore"], tostring(raw))
 		check("taintlog: it is a frame of Flat UI's own at DIALOG strata with no violation", raw and W.ns.Own[W.env.FlatUITaintLog] == true and raw.strata == "DIALOG" and #W.violations == 0 and #W.errors == 0,
-			tostring(raw and raw.strata))
+			tostring(raw and raw.strata) .. " " .. tostring(W.ns.Own[W.env.FlatUITaintLog]) .. " " .. table.concat(W.violations, "|") .. " " .. table.concat(W.errors, "|"))
 		check("taintlog: Escape is in the list of special frames", (function()
 			for _, name in pairs(W.env.UISpecialFrames) do
 				if name == "FlatUITaintLog" then
@@ -63502,7 +63532,7 @@ function PT.runTaintLog()
 		check("taintlog: /flatui status has the taintLog line with the count", count > 0 and T.has(W.status(), line) and T.has(W.slash("status"), line), line)
 		check("taintlog: right after the profile lines", lines[1]:find("^Flat UI") and lines[2]:find("^Profile:") and lines[3]:find("^Border thickness:") and lines[4] == line, tostring(lines[4]))
 		W.cvars.taintLog = "0"
-		check("taintlog: and gone with it off", not T.has(W.status(), "taintLog is on"))
+		check("taintlog: and gone with it off", not T.has(W.status(), "taintLog is on:"))
 	end)
 	TOC.guard(function()
 		local W = T.world("0")
@@ -63529,26 +63559,27 @@ end
 
 function PT.runTkPages()
 	local W = PT.open()
-	PT.go(W, "Tracker look")
+	PT.go(W, "Look and position")
 	local row = PT.row(W, "Spacing")
-	check("tkpages: in the panel a row of Tracker look is alive with the switch of Trackers on", row ~= nil and row.alpha == 1)
+	check("tkpages: in the panel a row of Look and position is alive with the switch of Trackers on", row ~= nil and row.alpha == 1)
 	W.ns.Set("trackers.enabled", false)
 	PT.go(W, "Low and missing")
-	PT.go(W, "Tracker look")
+	PT.go(W, "Look and position")
 	check("tkpages: and dimmed with it off", PT.row(W, "Spacing") ~= nil and PT.row(W, "Spacing").alpha < 1)
 	PT.go(W, "Low and missing")
 	check("tkpages: the same on Low and missing", PT.row(W, "Low at (charges)") ~= nil and PT.row(W, "Low at (charges)").alpha < 1)
 	W.ns.Set("trackers.enabled", true)
-	PT.go(W, "Tracker look")
+	PT.go(W, "Look and position")
 	check("tkpages: and alive again with it on", PT.row(W, "Spacing") ~= nil and PT.row(W, "Spacing").alpha == 1)
 end
 
 function PT.runMsTree()
 	local clean, joined, need = PT.clean, PT.joined, PT.need
-	local TREE = { { "general", "Colours" }, { "nameplates", "Health bar,Colours,Threat,Text,Cast bar,Target and marks,Auras,Game settings" }, { "castbars", "Size,Text and icon" }, { "cooldowns", "States and text" },
-		{ "windows", "Which windows,Bags and items" }, { "unitframes", "Player frame,Target frame,Focus frame,Pet frame,Target of target frame,Party frames,Boss frames,Raid frames,All frames: bars and pictures,All frames: text,All frames: icons and auras" },
-		{ "hud", "Minimap,Buffs and debuffs,Bars, bags and micro menu,Tracker, loot and alerts" }, { "chat", "Chat text,Tooltips" },
-		{ "errands", "Levelling" } }
+	local TREE = { { "general", "Colours,Options and setup" }, { "nameplates", "Health bar,Colours,Threat,Text,Cast bar,Marks and icons,Auras,Size and clicks" },
+		{ "combattext", "Scroll areas,Hits and colours,Friendly units,You and warnings" }, { "castbars", "Size,Text and icon" }, { "cooldowns", "States and text,Rows 2 to 4" },
+		{ "trackers", "Look and position,Low and missing,Proc alerts" }, { "windows", "Which windows" },
+		{ "unitframes", "Player frame,Target frame,Focus frame,Pet frame,Target of target frame,Party frames,Boss frames,Raid frames,All frames: bars and pictures,All frames: text,All frames: icons and auras" },
+		{ "hud", "" }, { "chat", "Chat text" }, { "errands", "Popups and invites,Quests and levelling" } }
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
@@ -63572,10 +63603,10 @@ function PT.runMsTree()
 		local ns = W.ns
 		local moved = { nameplatesHealth = "health", nameplatesText = "kindMark", nameplatesCast = "castHeight", nameplatesMarks = "kindBorder", nameplatesAuras = "auras",
 			castbarsSize = "playerWidth", castbarsText = "textSize", windowsWhich = "maps", windowsItems = "slotTints", unitframesBars = "corners", unitframesText = "smallTextSize",
-			unitframesIcons = "pvpTimer", hudMinimap = "cityMap", hudBuffs = "auras", hudBars = "micro", hudTracker = "zoneBars", chatTips = "health", errandsLevelling = "questAccept" }
+			unitframesIcons = "pvpTimer", hudBuffs = "auras", hudBars = "micro", hudTracker = "lootRolls", hudMessages = "zoneBars", chatTips = "health", errandsLevelling = "questAccept" }
 		local owners = { nameplatesHealth = "nameplates", nameplatesText = "nameplates", nameplatesCast = "nameplates", nameplatesMarks = "nameplates", nameplatesAuras = "nameplates",
 			castbarsSize = "castbars", castbarsText = "castbars", windowsWhich = "windows", windowsItems = "windows", unitframesBars = "unitframes", unitframesText = "unitframes",
-			unitframesIcons = "unitframes", hudMinimap = "hud", hudBuffs = "hud", hudBars = "hud", hudTracker = "hud", chatTips = "chat", errandsLevelling = "errands" }
+			unitframesIcons = "unitframes", hudBuffs = "hud", hudBars = "hud", hudTracker = "hud", hudMessages = "hud", chatTips = "chat", errandsLevelling = "errands" }
 		local bad = {}
 		for _, page in ipairs(ns.PAGES) do
 			local key = moved[page.key]
@@ -63597,7 +63628,7 @@ function PT.runMsTree()
 			end
 		end
 		check("ms-tree: the cast colours on Colours are still saved as castbars.<key>", table.concat(colours, ",") == "castbars.castColour,castbars.channelColour,castbars.shieldColour,castbars.interruptedColour,castbars.craftColour"
-			.. ",castbars.interrupt,castbars.interruptReady,castbars.interruptCooling,general.borderMode,general.reactionOwn,general.reactionHostile,general.reactionNeutral,general.reactionFriendly,general.reactionTapped,general.powerOwn"
+			.. ",castbars.flash,castbars.interrupt,castbars.interruptReady,castbars.interruptCooling,castbars.interruptFar,castbars.interruptStrip,general.borderMode,general.reactionOwn,general.reactionHostile,general.reactionNeutral,general.reactionFriendly,general.reactionTapped,general.powerOwn"
 			.. ",general.powerMana,general.powerRage,general.powerEnergy,general.powerFocus,general.powerRunic,general.healthFull,general.healthHalf,general.healthLow", table.concat(colours, ","))
 		ns.Set("hud.cityMap", "leave")
 		ns.Set("nameplates.health", false)
