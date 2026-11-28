@@ -78889,6 +78889,15 @@ TOC.guard(function()
 		end
 		return table.concat(parts, " ")
 	end
+	local function take(W, line)
+		for _, row in ipairs(W.ns.BarBlockLines1()) do
+			if row[2] == line then
+				W.ns.BarBlockPick1(row[1])
+				return
+			end
+		end
+		error("no line " .. line, 0)
+	end
 	local function panelOf(W)
 		for _, frame in ipairs(W.addonFrames) do
 			local point = frame.points and frame.points[1]
@@ -79202,7 +79211,7 @@ TOC.guard(function()
 			allWrites(W))
 		local Z = world({ ["barblock.fade"] = true })
 		for _, line in ipairs({ "1. Main action bar: remove", "1. Action bar 2: remove", "1. Action bar 3: remove" }) do
-			Z.change("barblock.edit1", line)
+			take(Z, line)
 		end
 		Z.flush()
 		check("bblook: held: a block left with no bar gives every frame its alpha back", alpha(Z, "MainActionBar") == 0.8 and alpha(Z, "MultiBarBottomLeft") == 1 and alpha(Z, "StanceBar") == 1, allWrites(Z))
@@ -79214,14 +79223,14 @@ TOC.guard(function()
 		tick(R)
 		check("bblook: held: and the unit over it is not", alpha(R, "MultiBarBottomRight") == 0.3, allWrites(R))
 		local V = world({ ["barblock.fade"] = true })
-		V.change("barblock.edit1", "3. Action bar 3: remove")
+		take(V, "3. Action bar 3: remove")
 		tick(V)
-		check("bblook: held: a bar taken out of the block while faded gets its alpha back", alpha(V, "MultiBarBottomRight") == 1 and writes(V, "MultiBarBottomRight") == 2 and alpha(V, "MainActionBar") == 0.3,
+		check("bblook: held: a bar taken out of the block while faded gets its alpha back", alpha(V, "MultiBarBottomRight") == 1 and writes(V, "MultiBarBottomRight") == 3 and alpha(V, "MainActionBar") == 0.3,
 			allWrites(V))
 		local U = world({ ["barblock.fade"] = true })
 		U.change("barblock.others", "Left to the game")
 		tick(U)
-		check("bblook: held: frames let go to the game get their alpha back", alpha(U, "StanceBar") == 1 and writes(U, "StanceBar") == 2 and alpha(U, "MainActionBar") == 0.3, allWrites(U))
+		check("bblook: held: frames let go to the game get their alpha back", alpha(U, "StanceBar") == 1 and writes(U, "StanceBar") == 3 and alpha(U, "MainActionBar") == 0.3, allWrites(U))
 	end)
 	TOC.guard(function()
 		local W = world({ ["barblock.background"] = true })
@@ -79258,7 +79267,7 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = world({ ["barblock.background"] = true })
 		W.slash("move")
-		W.change("barblock.edit1", "3. Action bar 3: remove")
+		take(W, "3. Action bar 3: remove")
 		W.flush()
 		check("bblook: panel: a bar taken out shortens it", panelAt(W, T.pad[1], T.pad[2], T.pad[3], 147 - 47), "")
 	end)
