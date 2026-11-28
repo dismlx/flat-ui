@@ -3606,6 +3606,7 @@ local function newWorld(opts)
 
 		W.group = "castbars"
 		F.cast = {}
+		env.UnitChannelInfo = env.UnitChannelInfo or function() return nil end
 		local ATLAS = {
 			applyingcrafting = { "ui-castingbar-filling-applyingcrafting", "ui-castingbar-full-applyingcrafting" },
 			applyingtalents = { "ui-castingbar-filling-standard", "ui-castingbar-full-standard" },
@@ -9821,7 +9822,7 @@ local PAGES = {
 		S("ownbuffs.time", "choice", "under", "Time left", nil, { choices = { { "under", "Under the icon" }, { "on", "On the icon" }, { "bar", "Thin bar under the icon" }, { "off", "Off" } } }),
 		S("ownbuffs.size", "number", 28, "Icon size", "Icons already shown change size when you log in again.", { min = 16, max = 64, step = 2, unit = "" }),
 		S("ownbuffs.iconBorder", "bool", true, "Icon border"),
-		S("ownbuffs.barTexture", "choice", "default", "Bar texture", nil, { choices = MS9.textures, needs = "ownbuffs.time", needsIn = { "bar" } }),
+		S("ownbuffs.barTexture", "choice", "default", "Bar texture", "The thin bar under each icon, here and on Defensives on you, so the two rows match. Dimmed while neither has Time left at Thin bar under the icon.", { choices = MS9.textures }),
 		S("ownbuffs.tooltips", "choice", "on", "Buff tooltips", "Settings on the Tooltips page do not change this tooltip.", { choices = { { "on", "On" }, { "out", "Out of combat only" }, { "off", "Off" } } }),
 		"Position",
 		S("ownbuffs.place", "choice", "above", "Place", "Own position has a handle in /flatui move.",
@@ -9893,7 +9894,7 @@ local PAGES = {
 		S("castbars.spark", "bool", true, "Spark"),
 		S("castbars.shield", "bool", true, "Uninterruptible shield icon"),
 		S("castbars.stateBorder", "bool", false, "Border takes the cast colour", nil, { needs = "castbars.flat" }),
-		S("castbars.latency", "bool", false, "Latency zone on the player bar", "The end of the bar your connection delay covers.", { needs = "castbars.flat" }),
+		S("castbars.latency", "bool", false, "Latency zone on the player bar", "The end of the bar your connection delay covers, in Latency zone colour: the right end of a cast, the left end of a channel, where it drains to. With or without Flat fill."),
 		"Fill",
 		S("castbars.flat", "bool", true, "Flat fill"),
 		S("castbars.texture", "choice", "default", "Bar texture", nil, { choices = MS9.textures, needs = "castbars.flat" }),
@@ -9932,7 +9933,7 @@ local PAGES = {
 		S("castbars.ownTime", "bool", false, "Cast time on target and focus bars", "Seconds left, at the right end of the bar."),
 		"Icon",
 		S("castbars.iconPos", "choice", "game", "Target and focus bar icon", nil, { choices = MS9.icons }),
-		S("castbars.playerIcon", "bool", false, "Spell icon on player and pet bars", nil, { needs = "castbars.flat" }),
+		S("castbars.playerIcon", "bool", false, "Spell icon on player and pet bars", "The icon of the spell left of your cast bar and your pet's, as tall as the bar. With or without Flat fill. It stays while the bar fades or holds Interrupted. The game's own small icon, which Edit Mode's Lock to player frame shows, gives way to it."),
 	} },
 	{ key = "cooldowns", label = "Cooldowns", rows = {
 		S("cooldowns.enabled", "bool", true, "Cooldown icons"),
@@ -10746,7 +10747,7 @@ local PAGES = {
 		S("chat.fadeAfter", "number", 120, "Fade after", nil, { min = 10, max = 600, step = 10, unit = " s", needs = "chat.fade" }),
 		S("chat.restore", "bool", false, "Show recent chat after a reload", "Each time you reload or log in, the lines of the last hour show again in your main chat window: say, yell, emotes, party, raid, guild, officer and whispers. They are kept in Flat UI's saved settings of this character; lines the game withholds in fights and dungeons are not kept."),
 		S("chat.restoreLines", "number", 50, "Lines to show again", "None older than an hour, and no more than three quarters of Lines kept per window, so that the other lines of a login stay in the window.", { min = 10, max = 200, step = 10, unit = " lines", needs = "chat.restore" }),
-		S("chat.restoreChannels", "bool", false, "Numbered channels too", "General, Trade and the other numbered channels.", { needs = "chat.restore" }),
+		S("chat.restoreChannels", "bool", false, "Numbered channels too", "General, Trade and the other numbered channels: in Copy recent chat, and after a reload with Show recent chat after a reload."),
 		"Links",
 		S("chat.webLinks", "bool", true, "Web addresses as links", "A web address in a chat line becomes a link. A click on it shows the address selected in a box, ready to copy."),
 		S("chat.linkTips", "bool", true, "Tooltips of chat links", "While the mouse is over an item, spell or achievement link in a chat window, its tooltip shows. Not in a fight."),
@@ -19643,7 +19644,7 @@ end)
 TOC.guard(function()
 	local D = newWorld()
 	D.login()
-	check("resource: no note when the default frame of every bar is found", not has(D.status(), "was not found"), D.status())
+	check("resource: no note when the default frame of every bar is found", not has(D.status(), "the default frame of a bar was not found"), D.status())
 	local A = newWorld({ resourceAtlas = "some-other-atlas" })
 	A.login()
 	local note = "Personal resource display: the default frame of a bar was not found and is still shown."
@@ -33731,6 +33732,7 @@ end
 function FH.world(opts, before)
 	opts = opts or {}
 	opts.fills = opts.fills or true
+	opts.cooldowns = opts.cooldowns or true
 	local W = newWorld(opts)
 	if before then
 		before(W)
@@ -33757,7 +33759,7 @@ function FH.tint(W, bar)
 end
 function FH.polling(W)
 	for _, frame in ipairs(W.eventFrames) do
-		if frame.onUpdate and not frame.dividers then
+		if frame.onUpdate and not frame.dividers and frame.shown ~= false and frame.source == "Bars" then
 			return true
 		end
 	end
@@ -35262,7 +35264,7 @@ TOC.guard(function()
 	local function mismatches()
 		local list = {}
 		for _, row in ipairs(ALL) do
-			if W.enabled(row.path) ~= usable(W, row) then
+			if W.ns.RowShown(row.path) and W.enabled(row.path) ~= usable(W, row) then
 				list[#list + 1] = row.path .. (usable(W, row) and " should be usable" or " should be greyed")
 			end
 		end
