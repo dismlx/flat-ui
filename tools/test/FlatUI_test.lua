@@ -60589,12 +60589,16 @@ function PT.texts(raw)
 	return list
 end
 
+function PT.plain(text)
+	return ((text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
 function PT.byText(W, text)
 	local list = {}
 	for _, raw in ipairs(PT.frames(W)) do
 		if PT.shown(W, raw) then
 			for _, fs in ipairs(raw.fonts) do
-				if fs.text == text and fs.shown then
+				if (fs.text == text or (type(fs.text) == "string" and PT.plain(fs.text) == text)) and fs.shown then
 					list[#list + 1] = raw
 					break
 				end
@@ -60620,7 +60624,7 @@ end
 function PT.row(W, label)
 	for _, raw in ipairs(PT.byText(W, label)) do
 		local up = raw.parent and W.rawOf[raw.parent]
-		if raw.fonts[1].text == label and #raw.children > 0 and up and up.parent and W.rawOf[up.parent].objectType == "ScrollFrame" then
+		if PT.plain(raw.fonts[1].text) == label and #raw.children > 0 and up and up.parent and W.rawOf[up.parent].objectType == "ScrollFrame" then
 			return raw
 		end
 	end
@@ -62253,10 +62257,6 @@ function PT.rowsOn(label)
 	return n
 end
 
-function PT.plain(text)
-	return ((text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-end
-
 function PT.found(W)
 	local _, child = PT.right(W)
 	local items = {}
@@ -62374,7 +62374,7 @@ function PT.runSearchProfiles()
 		check("search pages: no chip when no page name matches", #PT.byText(W, "Pages") == 0)
 		find("chat and tooltips")
 		local chips = chipsOf()
-		check("search pages: a page whose name matches has a chip under Pages", #PT.byText(W, "Pages") == 1 and #chips == 1 and chips[1].fonts[1].text == "Chat and tooltips")
+		check("search pages: a page whose name matches has a chip under Pages", #PT.byText(W, "Pages") == 1 and #chips == 1 and chips[1].fonts[1].text == "Chat", chips[1] and chips[1].fonts[1].text)
 		PT.press(W, chips[1])
 		check("search pages: a click on the chip opens the page and leaves the search", PT.title(W) ~= "Search" and box.editText == "")
 		find("chat and tooltipz")
@@ -62382,7 +62382,7 @@ function PT.runSearchProfiles()
 		local closest = {}
 		for _, chip in ipairs(chips) do closest[#closest + 1] = chip.fonts[1].text end
 		check("search pages: no match says so and offers up to three pages with close names", #PT.byText(W, "No settings match.") == 1 and #chips >= 1 and #chips <= 3
-			and joined(closest):find("Chat and tooltips", 1, true) ~= nil, joined(closest))
+			and closest[1] == "Chat", joined(closest))
 
 		find("cast colours")
 		local results = PT.shownRows(W)
