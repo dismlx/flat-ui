@@ -11402,6 +11402,10 @@ TOC.guard(function()
 		end
 		return shown
 	end
+	function C.strike(W)
+		W.env.C_Spell = setmetatable({ IsSpellHarmful = function(id) return id == 1 end, GetSpellName = function(id) return (id == 1 or id == 1752) and "Sinister Strike" or nil end },
+			{ __index = W.env.C_Spell or {} })
+	end
 	function C.draw(W, to)
 		W.now = to
 		for _, frame in ipairs(W.eventFrames) do
@@ -15445,11 +15449,12 @@ TOC.guard(function()
 			check("scrolling: Outgoing: an amount, a flag and a school the game withholds are shown through SetFormattedText, in white, with no word", secret ~= nil and secret.text == "<withheld>" and secret.withheld == 1 and C.colour(secret) == "1,1,1", tostring(secret and secret.text))
 			check("scrolling: Outgoing: the status counts the hits shown", has(S.status(), "Outgoing scroll area: 6 shown."), S.status())
 			local O = world("scroll", { ["combattext.whose"] = "one" })
+			C.strike(O)
 			local left = C.held(O, "target", "WOUND", "", 1)
 			O.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			local kept = C.held(O, "target", "WOUND", "", 2)
 			local second = C.held(O, "target", "WOUND", "", 3)
-			check("scrolling: Outgoing: Whose hits applies: with One hit for each of yours a hit with no cast is left out, a cast gives one hit and the next is left out", left == nil and kept ~= nil and second == nil,
+			check("scrolling: Outgoing: Whose hits applies: with Yours a hit with no cast is left out, a cast of a spell that hits one enemy gives one hit and the next is left out", left == nil and kept ~= nil and second == nil,
 				tostring(left) .. " " .. tostring(kept) .. " " .. tostring(second))
 			local Z = world("scroll", { ["combattext.outStyle"] = "arc", ["combattext.arcWidth"] = "narrow" })
 			Z.now = 0
@@ -15580,6 +15585,7 @@ TOC.guard(function()
 			C.hit(Gr, "target", "WOUND", "", 1)
 			check("scrolling: Scroll area with As the game has them: the game's rows for damage over enemies are 0 after the first hit, since the area repeats them", C.rows(Gr) == "0000", C.rows(Gr))
 			local Sg = world("scroll", { ["combattext.source"] = "game", ["combattext.whose"] = "one" })
+			C.strike(Sg)
 			Sg.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			local k1 = C.held(Sg, "target", "WOUND", "", 1)
 			local k2 = C.held(Sg, "target", "WOUND", "", 2)
@@ -15613,7 +15619,7 @@ TOC.guard(function()
 				end
 				check("scrolling: Both: an extra swing is white with (Extra attack) after it in the area as over the enemy",
 					E.out ~= nil and E.over ~= nil and E.word ~= nil and C.colour(E.out):match("^1,1,1") ~= nil and C.colour(E.over):match("^1,1,1") ~= nil
-						and C.colour(E.word):match("^1,0%.6,0%.15") ~= nil, tostring(E.out and C.colour(E.out)) .. " " .. tostring(E.word))
+						and C.colour(E.word):match("^1,0%.6,0%.15") ~= nil, tostring(E.out and C.colour(E.out)) .. " " .. tostring(E.word) .. " " .. E.W.slash("combat"):gsub("%c", "|"))
 			end
 			local Iw, Iv = world("scroll", { ["combattext.own"] = "more" }), world("scroll", { ["combattext.own"] = "more", ["combattext.partial"] = "smaller" })
 			local whole, small = C.hit(Iw, "player", "WOUND", "BLOCK", 0), C.hit(Iv, "player", "WOUND", "BLOCK", 0)
@@ -15658,7 +15664,8 @@ TOC.guard(function()
 			check("scrolling: settings saved by an older build: Kind of hit in parentheses off is Partial effects off, Up and Down of Movement of your text are Straight and In an arc is Arc, and the old keys are dropped",
 				migrated({ ["combattext.word"] = false, ["combattext.ownMove"] = "up" }) == "off,straight,nilnilnil" and migrated({ ["combattext.ownMove"] = "down" }) == "word,straight,nilnilnil"
 				and migrated({ ["combattext.ownMove"] = "arc" }) == "word,arc,nilnilnil" and migrated({ ["combattext.word"] = true, ["combattext.classicKinds"] = false }) == "word,straight,nilnilnil",
-				migrated({ ["combattext.word"] = false, ["combattext.ownMove"] = "up" }))
+				migrated({ ["combattext.word"] = false, ["combattext.ownMove"] = "up" }) .. " " .. migrated({ ["combattext.ownMove"] = "down" }) .. " " .. migrated({ ["combattext.ownMove"] = "arc" })
+					.. " " .. migrated({ ["combattext.word"] = true, ["combattext.classicKinds"] = false }))
 			check("scrolling: and a profile that has the new rows keeps them", migrated({ ["combattext.word"] = false, ["combattext.partial"] = "smaller", ["combattext.ownMove"] = "up", ["combattext.inStyle"] = "static" }) == "smaller,static,nilnilnil")
 			check("scrolling: a profile text from an older build imports Kind of hit in parentheses Off as Partial effects Off and Up and In an arc as Straight and Arc",
 				(function(lines)
@@ -15957,7 +15964,7 @@ TOC.guard(function()
 				tostring(Q.cvars.enableFloatingCombatText))
 			local T = world("0")
 			T.setCVarByPlayer("enableFloatingCombatText", "1")
-			check("ctlook: the game's text ticked during the session: the status says the numbers show twice and that /reload unticks it", has(T.status(), "Scrolling Combat Text for Self is ticked in the game's options, so your numbers show twice. /reload unticks it."), T.status())
+			check("ctlook: the game's text ticked during the session: the status says the game kept it on, the numbers may show twice and /reload unticks it", has(T.status(), "Scrolling Combat Text for Self is ticked in the game's options and the game kept it on, so your numbers may show twice. /reload unticks it."), T.status())
 			T.ns.Set("combattext.partial", "off")
 			check("ctlook: and the next change of a setting writes 0 again and takes the line away", T.cvars.enableFloatingCombatText == "0" and not has(T.status(), "Scrolling Combat Text for Self"), T.status())
 			local O = world("1")
@@ -15986,7 +15993,7 @@ TOC.guard(function()
 			W.setCVarByPlayer("enableFloatingCombatText", "1")
 			W.ns.MoverSpot = function() error("broken", 0) end
 			C.hit(W, "player", "WOUND", "", 5, 1)
-			take(W.status())
+			take(TOC.block(W, "combattext"))
 			take(W.slash("combat"))
 			W.ns.Set("combattext.own", "off")
 			W.units.target = nil
@@ -16628,7 +16635,7 @@ TOC.guard(function()
 				local setting = init and init.data and init.data.setting
 				local ok = init and init.kind == CONTROL_KIND[row.kind] and setting and setting:GetName() == row.label and setting:GetVariableType() == VAR_TYPE[row.kind]
 					and setting:GetVariable() == "FLATUI_" .. row.path:upper():gsub("%.", "_") and init.data.tooltip == row.tip
-				check("panel: " .. row.path .. " is a " .. CONTROL_KIND[row.kind] .. " named " .. row.label .. ", tip " .. tostring(row.tip), ok, init and init.kind)
+				check("panel: " .. row.path .. " is a " .. tostring(CONTROL_KIND[row.kind]) .. " named " .. tostring(row.label) .. ", tip " .. tostring(row.tip), ok, init and init.kind)
 				if setting and init.kind == CONTROL_KIND[row.kind] then
 					if row.kind == "number" then
 						local o = init.data.options
@@ -16640,10 +16647,10 @@ TOC.guard(function()
 						if type(format) == "function" then
 							for k = 0, (row.max - row.min) / row.step do
 								local v = row.min + k * row.step
-								shown[#shown + 1] = (format(v) == v .. row.unit) and "" or (v .. " shows " .. tostring(format(v)))
+								shown[#shown + 1] = (format(v) == v .. (row.unit or "")) and "" or (v .. " shows " .. tostring(format(v)))
 							end
 						end
-						check("panel: " .. row.path .. " shows every position with the unit '" .. row.unit .. "'", type(format) == "function" and table.concat(shown) == "", table.concat(shown, "; "))
+						check("panel: " .. row.path .. " shows every position with the unit '" .. (row.unit or "") .. "'", type(format) == "function" and table.concat(shown) == "", table.concat(shown, "; "))
 					elseif row.kind == "choice" then
 						local list2 = init.data.options()
 						local labels, values = {}, {}
@@ -20284,7 +20291,7 @@ do local PROBES = {
 		saved = { options = { ["combattext.whose"] = "one" } } },
 	{ "combattext.whose", "Yours", function(S)
 		local W = S.W
-		W.env.C_Spell = setmetatable({ IsSpellHarmful = function(id) return id == 1 end, GetSpellName = function(id) return id == 1 and "Sinister Strike" or nil end }, { __index = W.env.C_Spell or {} })
+		W.env.C_Spell = setmetatable({ IsSpellHarmful = function(id) return id == 1 end, GetSpellName = function(id) return (id == 1 or id == 1752) and "Sinister Strike" or nil end }, { __index = W.env.C_Spell or {} })
 		local function shows()
 			local n = 0
 			for _, font in ipairs(W.addonFonts) do
