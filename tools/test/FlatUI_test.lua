@@ -60266,7 +60266,7 @@ function PT.extend(W)
 	local base = env.CreateFrame
 	env.CreateFrame = function(kind, name, parent, template)
 		local secure = kind == "Button" and template == "SecureActionButtonTemplate"
-		local cooldown = W.cd ~= nil and kind == "Cooldown" and template == "CooldownFrameTemplate"
+		local cooldown = kind == "Cooldown" and template == "CooldownFrameTemplate"
 		local drawn = cooldown or (kind == "StatusBar" and template == nil)
 		if kind == "Frame" and template == "SecureHandlerBaseTemplate" and name == nil then
 			return base(kind, name, parent, template)
@@ -63094,7 +63094,7 @@ function PT.runPreview()
 		PT.go(V, "Nameplates")
 		check("preview: On shows the hint and takes 184 units from the rows of Nameplates", #PT.byText(V, HINT) == 1 and math.abs(off - room(V) - 184) < 0.01, off - room(V))
 		check("preview: and puts a frame over each part", #V.ns.PanelPreview.band.Hits() > 0 and PT.title(V) == "Nameplates", #V.ns.PanelPreview.band.Hits())
-		PT.go(V, "Flat UI")
+		PT.go(V, "Bags")
 		check("preview: a page with no drawing has no band", #PT.byText(V, HINT) == 0 and math.abs(room(open("off")) - room(V)) < 0.01)
 		clean(V, "preview, on")
 	end)
@@ -67047,11 +67047,15 @@ end
 function PT.runNav()
 	local clean, joined, need = PT.clean, PT.joined, PT.need
 	local N = {}
-	N.keys = { "general", "fonts", "unitframes", "nameplates", "resource", "castbars", "swing", "actionbars", "barblock", "blocks", "mount", "cooldowns", "trackers", "defensives",
-		"partycd", "enemycd", "threat", "healermana", "grouptools", "combattext", "hud", "windows", "chat", "errands", "consumables", "datapanels", "movers", "fade", "tooltip" }
-	N.names = { "Home", "Flat UI setup", "Profiles", "Move frames", "Look", "Flat UI", "Fonts", "Frames", "Unit frames", "Nameplates", "Personal resource display", "Cast bars",
-		"Swing timers", "Action bars", "Action bars", "Bar block", "Bar blocks", "Mount key", "Combat", "Cooldowns", "Trackers", "Defensives on you", "Party cooldowns", "Enemy cooldowns",
-		"Threat list", "Healer mana", "Group tools", "Combat text", "Interface", "Minimap and buffs", "Windows", "Chat and tooltips", "Errands", "Drink and health macros", "Data panels", "Layout", "Movers", "Fading", "Tooltip" }
+	N.keys = { "general", "fonts", "unitframes", "nameplates", "castbars", "resource", "swing", "actionbars", "barblock", "blocks", "cooldowns", "trackers", "defensives", "absorbs",
+		"charges", "enemycd", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "consumables",
+		"consumebar", "mount", "movers", "fade", "hide", "tooltip" }
+	N.names = { "Home", "Flat UI setup", "Profiles", "Move frames", "Look", "Flat UI", "Fonts", "Frames and bars", "Unit frames", "Nameplates", "Cast bars", "Personal resource display",
+		"Swing timers", "Action bars", "Action bars", "Bar block", "Class and item bars", "Combat", "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns",
+		"Combat text", "Group", "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar", "Character and gear", "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue",
+		"HUD", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels", "Chat and windows", "Chat", "Tooltips", "Windows",
+		"Bags and items", "Bags", "Item slots", "Helpers", "Errands", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Layout", "Movers", "Fading", "Hidden frames",
+		"Tooltip position" }
 	N.known = {}
 	for _, name in ipairs(N.names) do N.known[name] = true end
 	N.scroll = function(W) return PT.clips(W, PT.nav(W)[1].raw)[1] end
@@ -67103,7 +67107,7 @@ function PT.runNav()
 	N.on = function(ns)
 		local on = 0
 		for _, key in ipairs(N.keys) do
-			if key == "general" or ns.Get(key .. ".enabled") then on = on + 1 end
+			if key == "general" or ns.Get(key .. ".enabled") ~= false then on = on + 1 end
 		end
 		return on
 	end
@@ -67182,7 +67186,7 @@ function PT.runNav()
 	end
 	N.knob = function(raw)
 		for _, r in ipairs(raw.regions) do
-			if r.kind == "Texture" and r.layer == "ARTWORK" and r.points and r.points[1] then return r.points[1][1] end
+			if r.kind == "Texture" and r.layer == "ARTWORK" and r.points and r.points[1] then return r.points[1][1] .. r.points[1][4] end
 		end
 	end
 	N.track = function(raw)
@@ -67195,15 +67199,15 @@ function PT.runNav()
 		local W = PT.world({ firstStart = true })
 		local ns = W.ns
 		ns.OpenPanel()
-		local subtitle = ("%d of 29 modules on"):format(N.on(ns))
-		check("window nav: the first time the window opens on Home, and says how many of the 29 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
+		local subtitle = ("%d of 36 modules on"):format(N.on(ns))
+		check("window nav: the first time the window opens on Home, and says how many of the 36 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
 			and (W.env.FlatUIDB.panel == nil or W.env.FlatUIDB.panel.page == nil), subtitle .. " " .. tostring(PT.title(W)))
 		PT.go(W, "Nameplates")
 		check("window nav: a page chosen is kept in FlatUIDB.panel and in no profile", W.env.FlatUIDB.panel.page == "nameplates" and W.env.FlatUIDB.profiles[ns.Profile()].options.page == nil)
 		PT.press(W, PT.button(W, "Done"))
 		check("window nav: Done closes the window", not ns.PanelShown())
 		ns.OpenPanel()
-		check("window nav: and it opens on that page the next time", PT.title(W) == "Nameplates" and N.count(W, "Frames > Nameplates") + N.count(W, "Frames") >= 1)
+		check("window nav: and it opens on that page the next time", PT.title(W) == "Nameplates" and N.count(W, "Frames and bars") >= 1)
 		PT.go(W, "Profiles")
 		check("window nav: Profiles is kept too", W.env.FlatUIDB.panel.page == "profiles")
 		clean(W, "window nav home")
@@ -67217,7 +67221,7 @@ function PT.runNav()
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
-		check("window nav: the sidebar lists Home, Flat UI setup, Profiles and Move frames, then the six groups with the 24 modules in order", joined(N.all(W)) == joined(N.names), joined(N.all(W)))
+		check("window nav: the sidebar lists Home, Flat UI setup, Profiles and Move frames, then the eleven groups with their 46 pages in order", joined(N.all(W)) == joined(N.names), joined(N.all(W)))
 		check("window nav: the open page has one mark in the accent in the sidebar", joined(N.marks(W)) == "9a9cf0", joined(N.marks(W)))
 		check("window nav: every module row has its icon from Panel.tga", N.icons(W) >= 4 and #PT.byText(W, "Fonts") >= 1)
 		local nav = PT.nav(W)
@@ -67225,7 +67229,7 @@ function PT.runNav()
 		local open = N.turns(W)
 		PT.press(W, PT.page(W, "Look"))
 		local folded = N.turns(W)
-		check("window nav: a folded group turns its chevron to the right, with SetRotation, and an open one points down", #open == 6 and near(open[1], 0) and near(folded[1], math.pi / 2) and near(folded[2], 0), joined(open) .. " " .. joined(folded))
+		check("window nav: a folded group turns its chevron to the right, with SetRotation, and an open one points down", #open == 11 and near(open[1], 0) and near(folded[1], math.pi / 2) and near(folded[2], 0), joined(open) .. " " .. joined(folded))
 		check("window nav: a click on a group folds it, and the fold is kept in FlatUIDB.panel and in no profile", PT.page(W, "Fonts") == nil and PT.page(W, "Look") ~= nil
 			and W.env.FlatUIDB.panel.folded.Look == true and W.env.FlatUIDB.profiles[ns.Profile()].options.folded == nil)
 		check("window nav: the page of a folded group stays open", PT.title(W) == "Flat UI")
@@ -67262,7 +67266,7 @@ function PT.runNav()
 		W.combat = false
 		W.update(1)
 		PT.press(W, PT.page(W, "Flat UI setup"))
-		check("window nav: Flat UI setup opens setup in the same window", PT.title(W) == "New profile" and ns.PanelShown())
+		check("window nav: Flat UI setup opens setup in the same window, at its first stop", PT.title(W) == "Your character" and ns.PanelShown(), tostring(PT.title(W)))
 		clean(W, "window nav sidebar")
 	end)
 
@@ -67276,10 +67280,13 @@ function PT.runNav()
 			and ns.Get("nameplates.enabled") == true and N.track(switch) == "9a9cf0", tostring(label))
 		PT.press(W, switch)
 		check("window nav: a click on it turns the module off through the same setting, and the track is no longer in the accent", ns.Get("nameplates.enabled") == false and N.track(switch) == "353a31"
-			and N.knob(switch) == "LEFT" and N.chip(W, "Nameplates") == "Off", tostring(N.track(switch)))
+			and N.chip(W, "Nameplates") == "Off", tostring(N.track(switch)))
+		W.update(0.5)
+		check("window nav: and its knob slides to the left", N.knob(switch) == "LEFT2", tostring(N.knob(switch)))
 		check("window nav: the rows of the page are dim while it is off", need(W, "Restyle friendly nameplates").alpha < 1)
 		PT.press(W, switch)
-		check("window nav: and a second click puts it back", ns.Get("nameplates.enabled") == true and N.track(switch) == "9a9cf0" and N.knob(switch) == "RIGHT" and need(W, "Restyle friendly nameplates").alpha == 1)
+		W.update(0.5)
+		check("window nav: and a second click puts it back, the knob sliding back to the right", ns.Get("nameplates.enabled") == true and N.track(switch) == "9a9cf0" and N.knob(switch) == "LEFT18" and need(W, "Restyle friendly nameplates").alpha == 1, tostring(N.knob(switch)))
 		ns.Set("nameplates.enabled", false)
 		W.update(1)
 		check("window nav: a switch set elsewhere shows within half a second", N.track(switch) == "353a31")
@@ -67292,7 +67299,7 @@ function PT.runNav()
 		check("window nav: a tab of its own with a switch, Your buffs, shows it as a row and the header has the switch of the module", own ~= nil and ownLabel == "Restyle the personal resource display" and PT.row(W, "Your buffs") ~= nil, tostring(ownLabel))
 		PT.type(PT.searchBox(W), "restyle nameplates")
 		local found = PT.shownRows(W)[1]
-		check("window nav: a search shows no switch in the header, and still finds the row of it", PT.headSwitch(W) == nil and found ~= nil and found.fonts[1].text == "Restyle nameplates" and PT.title(W) == "Search")
+		check("window nav: a search shows no switch in the header, and still finds the row of it", PT.headSwitch(W) == nil and found ~= nil and found.fonts[1].text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "Restyle nameplates" and PT.title(W) == "Search")
 		PT.type(PT.searchBox(W), "")
 		check("window nav: the search is in the title bar", select(2, W.rectOf(PT.searchBox(W))) > select(2, W.rectOf(PT.window(W))) + 640)
 		clean(W, "window nav header")
@@ -67309,16 +67316,26 @@ function PT.runNav()
 	TOC.guard(function()
 		local O = PT.open()
 		local Hm = O.ns.PanelHome
+		local get = O.ns.Get
+		O.ns.Get = function(path)
+			local n = type(path) == "string" and path:match("^x%.k(%d+)$")
+			if n then return tonumber(n) + 1 end
+			return get(path)
+		end
 		for i = 1, 60 do Hm.Noted({ path = "x.k" .. i, label = "K" .. i }, i, i + 1) end
-		check("window nav: the record keeps the last 50 changes, the newest first", #Hm.Log() == 50 and Hm.Log()[1].item.label == "K60" and Hm.Log()[50].item.label == "K11")
+		local log = Hm.Log()
+		O.ns.Get = get
+		check("window nav: the record keeps the last 50 changes that still stand, the newest first", #log == 50 and log[1].item.label == "K60" and log[50].item.label == "K11", #log)
 	end)
 
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
 		local row
-		for _, item in ipairs(ns.PAGES[1]) do
-			if item.path == "panel.sidebar" then row = item end
+		for _, page in ipairs(ns.PAGES) do
+			for _, item in ipairs(page) do
+				if item.path == "panel.sidebar" and page.key == "generalWindow" then row = item end
+			end
 		end
 		local labels = {}
 		for _, choice in ipairs(row and row.choices or {}) do labels[#labels + 1] = choice[1] .. "=" .. choice[2] end
@@ -67358,7 +67375,7 @@ function PT.runNav()
 		W.ns.OpenPanel()
 		check("window nav: Home has the cards Profile, Accent and density and Recent changes, and the section Modules", N.has(W, "Profile") and N.has(W, "Accent and density") and N.has(W, "Recent changes")
 			and N.has(W, "Modules") and N.has(W, "No changes yet.") and not N.has(W, "Needs a reload"), joined(N.texts(W)):sub(1, 400))
-		check("window nav: the Profile card has the profile in use, how many characters use it and three buttons", N.has(W, "Profile in use") and N.has(W, "Default") and PT.button(W, "Edit in setup") ~= nil
+		check("window nav: the Profile card has the profile in use, how many characters use it and three buttons", N.has(W, "Profile in use") and N.has(W, "Default") and PT.button(W, "Set up my screen") ~= nil
 			and PT.button(W, "Export") ~= nil and PT.button(W, "Ready-made") ~= nil and N.has(W, "Used by 1 character"))
 		local ready = 0
 		ns.OpenProfiles = function() ready = ready + 1 end
@@ -67390,14 +67407,14 @@ function PT.runNav()
 		for _, text in ipairs(N.texts(W)) do
 			if text == "Defaults" or text:find("^%d+ changed$") then states = states + 1 end
 		end
-		check("window nav: 29 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 29 and N.has(W, ("%d on"):format(N.on(ns))), states)
+		check("window nav: 36 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 36 and N.has(W, ("%d on"):format(N.on(ns))), states)
 		check("window nav: Flat UI and Swing timers are at their defaults", N.state(W, "Flat UI") == "Defaults" and N.state(W, "Swing timers") == "Defaults")
 		local tile = N.tile(W, "Nameplates")
 		local switch = N.switchOf(W, tile)
 		check("window nav: a tile has the icon, the name, the state and the switch of the module; Flat UI has none", tile ~= nil and switch ~= nil and N.track(switch) == "9a9cf0" and N.switchOf(W, N.tile(W, "Flat UI")) == nil)
 		PT.press(W, switch)
 		check("window nav: the switch of a tile turns the module off, and Home says one module fewer", ns.Get("nameplates.enabled") == false and N.track(switch) == "353a31"
-			and N.has(W, ("%d of 29 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
+			and N.has(W, ("%d of 36 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
 		PT.press(W, switch)
 		ns.Set("swing.enabled", false)
 		ns.Set("general.thickness", 2)
@@ -67412,8 +67429,8 @@ function PT.runNav()
 		PT.press(W, N.tile(W, "Cast bars"))
 		check("window nav: a click on a tile opens the page of the module", PT.title(W) == "Cast bars" and W.env.FlatUIDB.panel.page == "castbars")
 		PT.go(W, "Home")
-		PT.press(W, PT.button(W, "Edit in setup"))
-		check("window nav: Edit in setup opens setup, and the buttons of the options pages are away", PT.title(W) == "New profile" and PT.button(W, "Done") == nil and PT.button(W, "Reset page") == nil and PT.button(W, "Reload") == nil)
+		PT.press(W, PT.button(W, "Set up my screen"))
+		check("window nav: Set up my screen opens setup, and the buttons of the options pages are away", PT.title(W) == "Your character" and PT.button(W, "Done") == nil and PT.button(W, "Reset page") == nil and PT.button(W, "Reload") == nil)
 		clean(W, "window nav home")
 	end)
 
@@ -67453,9 +67470,16 @@ function PT.runNav()
 		PT.press(W, PT.button(W, "Reset page"))
 		PT.press(W, PT.button(W, "Yes"))
 		home()
-		check("window nav: Reset page goes through the record, so a setting back at its first value leaves no line", ns.Get("general.thickness") == 1 and N.has(W, "No changes yet."), tostring(ns.Get("general.thickness")))
-		local steps = { { "Flat UI", "Borderless" }, { "Flat UI", "Flat UI button in the game menu" }, { "Nameplates", "Own border and background" },
-			{ "Nameplates", "Click through enemy nameplates" }, { "Nameplates", "Restyle friendly nameplates" } }
+		check("window nav: Reset page is one step in the record, a line with Undo", ns.Get("general.thickness") == 1 and #PT.byText(W, "Undo") == 1 and N.has(W, "Border thickness")
+			and #ns.PanelHome.Lines() == 1 and ns.PanelHome.Lines()[1].batch ~= nil, tostring(ns.Get("general.thickness")))
+		PT.press(W, PT.button(W, "Undo"))
+		check("window nav: and its Undo puts back the value the reset took away", ns.Get("general.thickness") == 3, tostring(ns.Get("general.thickness")))
+		PT.go(W, "Flat UI")
+		PT.press(W, PT.control(need(W, "Border thickness")), 0)
+		home()
+		check("window nav: and a move back to the first value after that leaves no line", ns.Get("general.thickness") == 1 and N.has(W, "No changes yet."), tostring(ns.Get("general.thickness")))
+		local steps = { { "Flat UI", "Borderless" }, { "Options and setup", "Flat UI button in the game menu" }, { "Nameplates", "Own border and background" },
+			{ "Size and clicks", "Click through enemy nameplates" }, { "Nameplates", "Restyle friendly nameplates" } }
 		for _, step in ipairs(steps) do
 			PT.go(W, step[1])
 			PT.press(W, PT.control(need(W, step[2])))
@@ -67475,7 +67499,7 @@ function PT.runNav()
 		PT.press(R, (PT.headSwitch(R)))
 		PT.go(R, "Home")
 		check("window nav: Restyle windows turned off shows Needs a reload, with the sentence and a Reload button", rns.Get("windows.enabled") == false and N.has(R, "Needs a reload")
-			and N.has(R, "Turning off Restyle windows takes full effect after a reload.") and #PT.byText(R, "Reload") == 2, joined(N.texts(R)):sub(1, 300))
+			and N.has(R, "Turning off Restyle windows takes full effect after a reload.") and #PT.byText(R, "Reload") == 1 and #PT.byText(R, "Reload (1)") == 1, joined(N.texts(R)):sub(1, 300))
 		PT.press(R, PT.byText(R, "Reload")[1])
 		check("window nav: a Reload button reloads the interface", R.reloads == 1, R.reloads)
 		PT.go(R, "Windows")
@@ -68150,7 +68174,8 @@ function PT.runCards()
 		check("switch: a track of 32 by 16 with a knob of 12 by 12", box.width == 32 and box.height == 16 and knob ~= nil)
 		check("switch: the track is filled while the setting is on, and the knob is at the right", on == (ns.Get("nameplates.friendly") == true) and knob.points[1][4] == (on and 18 or 2), tostring(knob.points[1][4]))
 		PT.press(W, box)
-		check("switch: a click moves the knob and takes the fill off", PT.marked(box) == not on and knob.points[1][4] == (on and 2 or 18) and ns.Get("nameplates.friendly") == not on)
+		W.update(0.5)
+		check("switch: a click slides the knob across and takes the fill off", PT.marked(box) == not on and knob.points[1][4] == (on and 2 or 18) and ns.Get("nameplates.friendly") == not on)
 		PT.press(W, r, 0.1)
 		check("switch: a click on the label does the same", PT.marked(box) == on and knob.points[1][4] == (on and 18 or 2))
 		clean(W, "switch")
