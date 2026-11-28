@@ -56046,11 +56046,14 @@ local STRIP, LEVEL, PVP = "UI-HUD-UnitFrame-Target-PortraitOn-Type", "UI-HUD-Uni
 TOC.guard(function()
 	local X = xWorld()
 	local W, S = X.W, X.boss
+	local cutMask = W.rawOf[S.powerFill].maskList[1]
+	local span = cutMask and cutMask.addon and cutMask.allPoints
 	check("boss: the frame art and the threat glow are transparent; the slot of the health bar and the power bar have a border and a background, and the bar frame has none",
-		alphaOf(W, S.art) == "0" and alphaOf(W, S.flash) == "0" and ringOf(W, S.box, 1) and W.state(S.box) == "SB" and ringOf(W, S.power, 1) and W.state(S.power) == "SB"
+		alphaOf(W, S.art) == "0" and alphaOf(W, S.flash) == "0" and ringOf(W, S.box, 1) and W.state(S.box) == "SB" and span ~= nil and ringOf(W, span, 1) and W.state(span) == "SB"
 		and W.state(S.health) == ".", why(W))
-	check("boss: the fills are one colour, green for health and the colour of the power type for power; the power mask is off and the health mask stays",
-		rgb(W.rawOf[S.healthFill].color) == GREEN and rgb(W.rawOf[S.powerFill].color) == BLUE and masks(W, S.healthFill) == 1 and masks(W, S.powerFill) == 0)
+	local powerMasks = W.rawOf[S.powerFill].maskList
+	check("boss: the fills are one colour, green for health and the colour of the power type for power; the power mask is the addon's cut to the slot and the health mask stays",
+		rgb(W.rawOf[S.healthFill].color) == GREEN and rgb(W.rawOf[S.powerFill].color) == BLUE and masks(W, S.healthFill) == 1 and #powerMasks == 1 and powerMasks[1].addon == true)
 	local boxed = false
 	for _, f in ipairs(W.addonFrames) do
 		if f.points[1] and f.points[1][2] == S.levelText then
