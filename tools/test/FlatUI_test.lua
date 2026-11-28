@@ -2341,8 +2341,6 @@ local function newWorld(opts)
 	env._G = env
 	W.env = env
 	env.GetTime = function() return W.now end
-	env.UnitCastingInfo = function() return nil end
-	env.UnitChannelInfo = function() return nil end
 	W.bagCalls = {}
 	for _, name in ipairs({ "ToggleBackpack", "ToggleBag", "ToggleAllBags", "OpenAllBags", "OpenAllBagsMatchingContext", "OpenBag", "OpenBackpack", "CloseAllBags", "CloseBag", "CloseBackpack" }) do
 		env[name] = function(...)
@@ -3405,6 +3403,8 @@ local function newWorld(opts)
 	W.fills = {}
 	if opts.fills then
 		local fo = opts.fills == true and {} or opts.fills
+		env.UnitCastingInfo = env.UnitCastingInfo or function() return nil end
+		env.UnitChannelInfo = env.UnitChannelInfo or function() return nil end
 		local F = W.fills
 		local lacks = {}
 		for _, name in ipairs(fo.without or {}) do
