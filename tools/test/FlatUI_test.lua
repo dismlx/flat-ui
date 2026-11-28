@@ -54018,10 +54018,11 @@ TOC.guard(function()
 		and O.W.rawOf[O.div.frame].alpha == 0 and O.div.piece.alpha == 1 and O.bagBar.BorderArt.alpha == 0 and #O.W.violations == 0)
 
 	local micro, bags, fade = rowTip(W.ns, "hudBars", "micro"), rowTip(W.ns, "hudBars", "bags"), rowTip(W.ns, "fade", "micro")
-	check("microbags: the tips of the micro menu and bag bar look rows no longer say they are not applied, and the fade rows still do", micro ~= nil and bags ~= nil and fade ~= nil
+	check("microbags: the tips of the micro menu and bag bar look rows no longer say they are not applied, and the fade rows say they fade also while the bars are left alone", micro ~= nil and bags ~= nil and fade ~= nil
 		and not micro:find("Not applied", 1, true) and not bags:find("not restyled", 1, true) and not bags:find("Not applied", 1, true)
-		and fade:find("Not applied while Leave the game's action bars alone is on.", 1, true) ~= nil and rowTip(W.ns, "fade", "bags"):find("Not applied", 1, true) ~= nil,
-		tostring(micro) .. " | " .. tostring(bags))
+		and fade:find("Also while Leave the game's action bars alone is on.", 1, true) ~= nil and rowTip(W.ns, "fade", "bags"):find("Also while Leave the game's action bars alone is on.", 1, true) ~= nil
+		and not fade:find("Not applied", 1, true) and not rowTip(W.ns, "fade", "bags"):find("Not applied", 1, true),
+		tostring(micro) .. " | " .. tostring(bags) .. " | " .. tostring(fade))
 end)
 
 TOC.guard(function()
