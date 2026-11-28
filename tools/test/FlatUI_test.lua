@@ -2341,6 +2341,8 @@ local function newWorld(opts)
 	env._G = env
 	W.env = env
 	env.GetTime = function() return W.now end
+	env.UnitCastingInfo = function() return nil end
+	env.UnitChannelInfo = function() return nil end
 	W.bagCalls = {}
 	for _, name in ipairs({ "ToggleBackpack", "ToggleBag", "ToggleAllBags", "OpenAllBags", "OpenAllBagsMatchingContext", "OpenBag", "OpenBackpack", "CloseAllBags", "CloseBag", "CloseBackpack" }) do
 		env[name] = function(...)
@@ -5678,7 +5680,7 @@ local function newWorld(opts)
 			copts = {}
 		end
 		W.cd = { opts = copts, noMethods = copts.noMethods or {}, fonts = { NumberFontNormalSmall = true, NumberFontNormal = true, NumberFontNormalLarge = true, NumberFontNormalHuge = true,
-			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true } }
+			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true, SystemFont_NamePlate = true } }
 		local sp = { data = {}, order = {}, lines = {}, calls = {}, fault = {}, made = {}, secretTimes = copts.secretTimes or false, castTimes = {}, usable = {} }
 		W.sp = sp
 		local ITEM_TYPES = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 }
@@ -19685,7 +19687,7 @@ TOC.guard(function()
 		kept = kept and #edge.points == 2 and edge.calls.ClearAllPoints == nil
 	end
 	check("cast refused: a refused re-layout leaves every edge its two old anchors and clears none", kept and near(edges[1].points[1][4], -one) and near(edges[1].points[2][4], one), edges[1] and g(edges[1].points[1][4]))
-	check("cast refused: the art stays faded since the edges are still anchored", V.cast.TargetFrameSpellBar.parts.Border.alpha == 0 and V.state(bar) == "SB" and not has(V.status(), "refused"))
+	check("cast refused: the art stays faded since the edges are still anchored", V.cast.TargetFrameSpellBar.parts.Border.alpha == 0 and V.state(bar) == "SB" and not has(V.status(), "Cast bars: the game refused"))
 	V.refuse[bar] = nil
 	V.change("general.thickness", 2)
 	check("cast refused: and the next layout the game accepts places them", ringed(V, bar, 2 * PX / 0.64))
@@ -19695,7 +19697,7 @@ TOC.guard(function()
 		F.refuse[F.cast.TargetFrameSpellBar.bar] = true
 		F.numPointsFault = fault
 		F.login()
-		check("cast refused: a point count that is " .. fault .. " is taken as anchored: faded, no note", F.cast.TargetFrameSpellBar.parts.Border.alpha == 0 and not has(F.status(), "refused") and #F.out == 0
+		check("cast refused: a point count that is " .. fault .. " is taken as anchored: faded, no note", F.cast.TargetFrameSpellBar.parts.Border.alpha == 0 and not has(F.status(), "Cast bars: the game refused") and #F.out == 0
 			and #F.violations == 0)
 	end
 end)
@@ -26720,7 +26722,7 @@ TOC.guard(function()
 
 	function NP.polling(W)
 		for _, frame in ipairs(W.eventFrames) do
-			if frame.onUpdate and not frame.dividers then
+			if frame.onUpdate and not frame.dividers and (frame.source or (W.rawOf[frame] and W.rawOf[frame].source)) == "Bars" then
 				return true
 			end
 		end
@@ -28845,7 +28847,7 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
-		local ONLY = { saved = { options = { ["castbars.flat"] = false } }, fills = true }
+		local ONLY = { saved = { options = { ["castbars.flat"] = false } }, fills = true, cooldowns = true }
 		local W = NP.npWorld(ONLY)
 		local list = {}
 		for i = 1, 6 do
@@ -28862,12 +28864,16 @@ TOC.guard(function()
 		end
 		local asked = { enabled = 0, stopped = 0 }
 		local enabled, stopped = W.ns.Enabled, W.ns.PartStopped
+		local function fromFill()
+			local info = debug.getinfo(3, "S")
+			return info ~= nil and info.source:find("Bars.lua", 1, true) ~= nil
+		end
 		W.ns.Enabled = function(key)
-			asked.enabled = asked.enabled + (key == "nameplates" and 1 or 0)
+			asked.enabled = asked.enabled + ((key == "nameplates" and fromFill()) and 1 or 0)
 			return enabled(key)
 		end
 		W.ns.PartStopped = function(key, part)
-			asked.stopped = asked.stopped + (key == "nameplates" and 1 or 0)
+			asked.stopped = asked.stopped + ((key == "nameplates" and fromFill()) and 1 or 0)
 			return stopped(key, part)
 		end
 		local from = #W.npLog
@@ -33731,6 +33737,7 @@ end
 function FH.world(opts, before)
 	opts = opts or {}
 	opts.fills = opts.fills or true
+	opts.cooldowns = opts.cooldowns or true
 	local W = newWorld(opts)
 	if before then
 		before(W)
@@ -33757,7 +33764,7 @@ function FH.tint(W, bar)
 end
 function FH.polling(W)
 	for _, frame in ipairs(W.eventFrames) do
-		if frame.onUpdate and not frame.dividers then
+		if frame.onUpdate and not frame.dividers and (frame.source or (W.rawOf[frame] and W.rawOf[frame].source)) == "Bars" then
 			return true
 		end
 	end
@@ -34573,9 +34580,20 @@ TOC.guard(function()
 	check("cast fill: it is on the fill's layer, one sublevel up", layered)
 	check("cast fill: it is a white texture", white)
 	check("cast fill: it has the cast colour and is shown", coloured and shown)
-	check("cast fill: nothing else is made, no frame and no second texture", #W.addonFrames == frames and #W.addonTextures == textures + 5, (#W.addonTextures - textures) .. " " .. (#W.addonFrames - frames))
+	local dims = 0
+	for _, name in ipairs(FH.CASTS) do
+		local bar, cover = FH.bar(W, name), FH.cover(W, FH.bar(W, name))
+		for _, t in ipairs(W.addonTextures) do
+			if cover and t.owner == bar and t ~= cover and (t.allPoints == cover or W.rawOf[t.allPoints] == cover) and t.layer == cover.layer and t.sublevel == cover.sublevel + 1
+				and t.color and t.color[1] == 0 and t.color[2] == 0 and t.color[3] == 0 and t.alpha == 0 and W.ns.Own[t] == true then
+				dims = dims + 1
+			end
+		end
+	end
+	check("cast fill: each cover has one dim layer over it, black, see-through and in ns.Own, for the blink as the interrupt comes back", dims == 5, dims)
+	check("cast fill: nothing else is made, no frame and no texture but the cover and its dim layer", #W.addonFrames == frames and #W.addonTextures == textures + 10, (#W.addonTextures - textures) .. " " .. (#W.addonFrames - frames))
 	W.frame(5)
-	check("cast fill: the textures are made once", #W.addonTextures == textures + 5)
+	check("cast fill: the textures are made once", #W.addonTextures == textures + 10)
 	local fillCalls, barCalls, fillSame = 0, 0, true
 	for _, name in ipairs(FH.CASTS) do
 		local raw = W.rawOf[FH.bar(W, name)]
@@ -34990,7 +35008,7 @@ TOC.guard(function()
 		end
 	end
 	check("cast fill: a cover that took no anchor is hidden", refused and refused.shown == false and #refused.points == 0 and FH.shownCovers(W) == 4, tostring(FH.shownCovers(W)))
-	check("cast fill: it is made once and not again", #W.addonTextures == textures + 5, #W.addonTextures - textures)
+	check("cast fill: it is made once and not again", #W.addonTextures == textures + 9, #W.addonTextures - textures)
 	check("cast fill: /flatui status says so once", count(W.status(), "Cast bars: the game refused a fill on one cast bar, which keeps its default fill.") == 1, W.status())
 	check("cast fill: the other bars are done and nothing is counted as failed", FH.shownColour(W, "PetCastingBarFrame") == FH.hex(FH.CAST_HEX.cast) and not has(W.line("Cast bars"), "failed") and #W.errors == 0 and #W.partErrors == 0)
 	for _, fault in ipairs({ "error", "secret", "string" }) do
@@ -34998,7 +35016,7 @@ TOC.guard(function()
 		X.numPointsFault = fault
 		X.fills.castStart(FH.PLAYER, "cast")
 		X.frame(2)
-		check("cast fill: GetNumPoints gives " .. fault .. ", the cover is taken for anchored", FH.shownColour(X, FH.PLAYER) == FH.hex(FH.CAST_HEX.cast) and not has(X.status(), "refused"), X.status())
+		check("cast fill: GetNumPoints gives " .. fault .. ", the cover is taken for anchored", FH.shownColour(X, FH.PLAYER) == FH.hex(FH.CAST_HEX.cast) and not has(X.status(), "Cast bars: the game refused"), X.status())
 	end
 end)
 
@@ -35012,7 +35030,7 @@ TOC.guard(function()
 	W.frame(1)
 	check("cast fill: and gets its cover on the frame after the game makes the fill", FH.shownColour(W, "PetCastingBarFrame") == FH.hex(FH.CAST_HEX.cast) and #FH.covers(W, pet) == 1)
 	check("cast fill: the cover is anchored to the region the game made", FH.cover(W, pet).points[1][2] == W.rawOf[pet].fill)
-	check("cast fill: and nothing is noted", not has(W.status(), "refused"))
+	check("cast fill: and nothing is noted", not has(W.status(), "Cast bars: the game refused"), W.status())
 end)
 
 TOC.guard(function()
