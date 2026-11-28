@@ -48929,7 +48929,7 @@ TOC.guard(function()
 			local n = 0
 			for _, list in ipairs({ world.addonTextures, world.addonMasks }) do
 				for _, t in ipairs(list) do
-					n = n + ((t.file and t.file:find(file, 1, true)) and 1 or 0)
+					n = n + ((type(t.file) == "string" and t.file:find(file, 1, true)) and 1 or 0)
 				end
 			end
 			return n
@@ -48950,7 +48950,7 @@ TOC.guard(function()
 			and #W.rawOf[T.healthFill].maskList == 1 and #N.pp.texture.maskList == 0 and #N.tp.texture.maskList == 0)
 		N.line = nil
 		for _, t in ipairs(W.addonTextures) do
-			if t.file and t.file:find("Outline1.tga", 1, true) and t.shown and t.owner == W.look(P.health).holder then
+			if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.shown and t.owner == W.look(P.health).holder then
 				N.line = t
 			end
 		end
@@ -48961,7 +48961,7 @@ TOC.guard(function()
 		W.blizzard(W.env.UnitFrame_UpdateThreatIndicator, T.flash)
 		N.threat = nil
 		for _, t in ipairs(W.addonTextures) do
-			if t.file and t.file:find("Outline1.tga", 1, true) and t.owner == W.look(T.box).holder then
+			if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.owner == W.look(T.box).holder then
 				N.threat = t
 			end
 		end
@@ -48969,7 +48969,7 @@ TOC.guard(function()
 		W.blizzard(W.env.PlayerFrame_UpdateStatus)
 		N.rest = nil
 		for _, t in ipairs(W.addonTextures) do
-			if t.file and t.file:find("Outline1.tga", 1, true) and t.owner == N.pp.frame then
+			if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.owner == N.pp.frame then
 				N.rest = t
 			end
 		end
@@ -49494,7 +49494,7 @@ TOC.guard(function()
 		check("corners soft: every picture has a visible area equal to its rectangle, and its texture has no mask of the addon's own", N.visible(N.C), why(N.C))
 		N.lines = 0
 		for _, t in ipairs(N.C.addonTextures) do
-			N.lines = N.lines + ((t.file and t.file:find("Outline2.tga", 1, true) and t.shown and (t.owner == pic(N.C, N.C.player.portrait).frame or t.owner == pic(N.C, N.C.target.portrait).frame)) and 1 or 0)
+			N.lines = N.lines + ((type(t.file) == "string" and t.file:find("Outline2.tga", 1, true) and t.shown and (t.owner == pic(N.C, N.C.player.portrait).frame or t.owner == pic(N.C, N.C.target.portrait).frame)) and 1 or 0)
 		end
 		check("corners soft: and the border of the pictures has the rounded line, while the bars keep their masks", N.lines == 2 and #N.C.rawOf[N.C.player.healthFill].maskList == 1
 			and #N.C.rawOf[N.C.target.healthFill].maskList == 1 and N.C.look(N.C.player.health).top.alpha == 0, tostring(N.lines))
@@ -51888,7 +51888,7 @@ TOC.guard(function()
 			end
 			local lines, up = 0, 0
 			for _, t in ipairs(W.addonTextures) do
-				if t.file and t.file:find("Outline1.tga", 1, true) and (t.owner == look.frame or t.reparent == over) then
+				if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and (t.owner == look.frame or t.reparent == over) then
 					lines = lines + 1
 					up = up + (t.reparent == over and 1 or 0)
 				end
@@ -51897,7 +51897,7 @@ TOC.guard(function()
 			Q.set(W, { portraitStyle = "picture" })
 			local back = 0
 			for _, t in ipairs(W.addonTextures) do
-				if t.file and t.file:find("Outline1.tga", 1, true) and t.reparent == look.frame then
+				if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.reparent == look.frame then
 					back = back + 1
 				end
 			end
@@ -51905,7 +51905,7 @@ TOC.guard(function()
 			Q.set(W, { portraitStyle = "3D head" })
 			up = 0
 			for _, t in ipairs(W.addonTextures) do
-				if t.file and t.file:find("Outline1.tga", 1, true) and t.reparent == over then
+				if type(t.file) == "string" and t.file:find("Outline1.tga", 1, true) and t.reparent == over then
 					up = up + 1
 				end
 			end
@@ -56059,7 +56059,7 @@ TOC.guard(function()
 	X.update(A)
 	Q.shadows = 0
 	for _, t in ipairs(W.addonTextures) do
-		Q.shadows = Q.shadows + (t.file and t.file:find("Shadow.tga", 1, true) and t.owner ~= nil and W.rawOf[t.owner].parent == A.frame and 1 or 0)
+		Q.shadows = Q.shadows + (type(t.file) == "string" and t.file:find("Shadow.tga", 1, true) and t.owner ~= nil and W.rawOf[t.owner].parent == A.frame and 1 or 0)
 	end
 	Q.looks = rgb(W.rawOf[A.healthFill].color) .. " " .. rgb(W.rawOf[A.health].tint)
 	for _, key in ipairs({ "lookClassHealth", "lookLostColour", "lookMuted", "lookShadow" }) do
