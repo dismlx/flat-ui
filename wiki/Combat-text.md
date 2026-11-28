@@ -14,7 +14,7 @@ Flat UI can put numbers in five places:
 - The Outgoing area: a column of your hits beside your character. It is off at first; **Where your hits show** turns it on.
 - The Incoming area: the damage and healing on you, on the other side of your character.
 - Over friendly units: the damage and healing on party and raid members, over their nameplates or their frames.
-- The middle of the screen: the alerts, such as **No target**, **Low health**, **+Combat** and **-Combat**.
+- The middle of the screen: the alerts, such as **No target**, **Low health**, **Pet missing**, **+Combat** and **-Combat**.
 
 ### Turning it on
 
@@ -201,6 +201,21 @@ While your text shows, the game's **Scrolling Combat Text for Self** is off, and
 
 A healer can set **Low mana below** to 35% and a tank **Low health below** to 30%. The lines take the size of **Size of No target** and breathe in step with it.
 
+#### Pet missing and Pet low health
+
+These two show only for a hunter or warlock; for any other class their rows are not used. They sit under the lowest of the lines above.
+
+**Pet missing warning** (on) shows **Pet missing** with the icon of your summon while you have no pet out, and gently breathes until one is. A warlock sees the highest demon they know, as Summon Felhunter; a hunter sees Call Pet, and **Pet dead** with Revive Pet once their pet has died. It waits until you know a spell that brings a pet.
+
+- It stays away while you are mounted, on a flight path, dead or a ghost, resting in a city or inn, or in a vehicle, and for a few seconds after you log in, change zone or get off your mount, while the game brings your pet back by itself. It also waits a moment after your pet goes, so a mount or flight path that takes it away is not taken for a missing pet. While a warlock's demon is sacrificed, it stays away too.
+- **Pet missing colour** (yellow) and **Size of Pet missing** (100%), which Pet low health takes too.
+- **Pet missing sound** (**None** by default) plays once as the warning starts.
+
+**Pet low health warning** (on) shows **Pet** and your pet's health, as "Pet 23%", in **Pet low health colour** (red) while your pet's health is under **Pet low below** (35%; 5% to 75%). It is read at most once a second, breathes faster the lower it goes, and goes as your pet heals over the line. If your pet dies, Pet missing takes over.
+
+- **Pet low health sound** (**None** by default) plays at most once each time your pet's health falls under the line.
+- In a fight where the game keeps your pet's health from addons, the game itself still shows the line only while your pet is under the line, with its share, as "Pet 23%". It then breathes at a steady pace and plays no sound, as Flat UI cannot tell how low it is.
+
 #### +Combat and -Combat
 
 **Entering and leaving combat** (on) shows **+Combat** as a fight starts and **-Combat** as it ends, in the middle of the screen for a moment. They pop in a little larger and settle.
@@ -257,7 +272,7 @@ Type `/flatui announce` to see where the lines go now, or why nothing is sent, w
 
 - **Combat text: your hits** is the Outgoing area.
 - **Combat text: you** is the Incoming area.
-- **Combat text: alerts** reaches from +Combat down to Low mana, so you can see where the low lines fall.
+- **Combat text: alerts** reaches from +Combat down to Low mana, so you can see where the low lines fall. Pet missing and Pet low health sit just under it while Low health and mana warning is on.
 
 To see your settings without a fight:
 
