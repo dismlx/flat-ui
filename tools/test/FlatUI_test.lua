@@ -1108,6 +1108,11 @@ local function cooldownMethods(W, f)
 				note("SetFont")
 				c.fsFont = { file, size, flags }
 			end,
+			SetTextColor = function(_, r, g, b, a)
+				argn(W, "SetTextColor", r, g, b)
+				note("SetTextColor")
+				c.fsColour = { r, g, b, a }
+			end,
 		}
 	end)
 	define("SetHideCountdownNumbers", function(_, v) boolean("SetHideCountdownNumbers", v) note("SetHideCountdownNumbers") c.hideNumbers = v end)
