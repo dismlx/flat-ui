@@ -71886,6 +71886,7 @@ TOC.guard(function()
 			"/flatui tracker add proc Shadow Trance for Shadow Bolt - a proc alert: its buff, then the spell it is for",
 			"/flatui tracker class - add the usual trackers of your class",
 			"/flatui tracker remove 1 - a number from the list, or a name",
+			"/flatui tracker back - puts the tracker you last removed back, with its own settings, until you reload",
 			"/flatui tracker list",
 			"/flatui tracker export - opens Share, to copy every tracker as text",
 			"/flatui tracker import - opens Share, to paste trackers",
@@ -71893,14 +71894,14 @@ TOC.guard(function()
 			"/flatui tracker set 1 shape bar - icon, bar or text, and colour 4d99e6 for a bar or text",
 			"/flatui tracker set 1 happy on - a pet tracker is low while a hunter's pet is not happy",
 			"/flatui tracker set 1 health 40 - a pet tracker shows your pet's health in red under 40%, or clear to use the page's",
-			"/flatui tracker proc colour 1 ffd100 - one proc's colour, time (proc time 1 10) or trigger (proc trigger 1 overlay)",
+			"/flatui tracker proc colour 1 ffd100 - one proc's colour, sound (proc sound 1 bell), time (proc time 1 10) or trigger (proc trigger 1 overlay); proc reset 1 puts them back. A proc of your class also goes by its name",
 			"/flatui tracker check - what each tracker shows and why, and what happened in the last fight",
 			"/flatui tracker check sound - the game's own sound when a tracked buff ends, until /reload",
 			"/flatui tracker test - each look for 3 seconds: fine, low, missing, then the game's own look",
 		}
 		local want = table.concat(help, "\n")
-		check("an unknown word prints the twenty-four help lines", W.slash("tracker bogus") == want and W.slash("tracker") == want and W.slash("tracker add") == want, W.slash("tracker bogus"))
-		local all = W.slash("bogus")
+		check("an unknown word prints the twenty-five help lines", W.slash("tracker bogus") == want and W.slash("tracker") == want and W.slash("tracker add") == want, W.slash("tracker bogus"))
+		local all = W.slash("help")
 		check("/flatui help has the tracker lines, after the lines of the cooldowns", has(all, want) and has(all, "/flatui cooldown list\n/flatui tracker add Lightning Shield"), all)
 		check("the commands: no violation", TK.ok(W), TK.why(W))
 	end)
