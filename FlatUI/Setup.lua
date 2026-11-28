@@ -1307,10 +1307,8 @@ function ns.SetupStatus()
 	if not found then
 		return { own }
 	end
-	local lines = { own, ("Setup: %s, %s."):format(result.name, S.Totals(result)) }
-	if own == nil then
-		table.remove(lines, 1)
-	end
+	local lines = { own }
+	lines[#lines + 1] = ("Setup: %s, %s."):format(result.name, S.Totals(result))
 	local defs = S.Defs()
 	for index, text in ipairs(result.kept) do
 		local at = type(result.keptAt) == "table" and result.keptAt[index]
@@ -1925,7 +1923,7 @@ function S.OwnLook()
 	if not profile then
 		return
 	elseif type(ns.WelcomeWanted) ~= "function" or not ns.WelcomeWanted() then
-		S.ownWhy = S.Offerable(true) and "account" or "settings"
+		S.ownWhy = (S.FindProfile(profile.label) and "applied") or (S.Offerable(true) and "account") or "settings"
 		return
 	end
 	local name = S.FindProfile(profile.label)
