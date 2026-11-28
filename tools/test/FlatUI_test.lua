@@ -78841,11 +78841,11 @@ TOC.guard(function()
 			"PetActionBar", "PossessActionBar" },
 		away = { 100, 100 }, inside = { 900, 320 }, stanceBar = { 700, 480 }, pad = { 675, 296, 570, 147 } }
 	local function world(options, prep)
-		local saved = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3" }
+		local saved = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["barblock.fadeDelay"] = 0, ["barblock.fadeTime"] = 100 }
 		for key, value in pairs(options or {}) do
 			saved[key] = value
 		end
-		return K.mwBefore({ layout = T.layout, saved = K.opt(saved, T.spot) }, function(W)
+		local made = K.mwBefore({ layout = T.layout, saved = K.opt(saved, T.spot) }, function(W)
 			for name, size in pairs({ StanceBar = { 200, 30 }, PetActionBar = { 150, 40 }, PossessActionBar = { 120, 35 } }) do
 				local frame = W.rawOf[W.env[name]]
 				frame.width, frame.height = size[1], size[2]
@@ -78862,6 +78862,8 @@ TOC.guard(function()
 				prep(W)
 			end
 		end)
+		made.run(0.2)
+		return made
 	end
 	local function raw(W, name)
 		return W.rawOf[W.env[name]]
@@ -78889,7 +78891,8 @@ TOC.guard(function()
 	end
 	local function panelOf(W)
 		for _, frame in ipairs(W.addonFrames) do
-			if frame.strata == "BACKGROUND" then
+			local point = frame.points and frame.points[1]
+			if frame.strata == "BACKGROUND" and frame.parent == W.env.UIParent and not frame.allPoints and (point == nil or point[2] == W.env.UIParent) then
 				return frame
 			end
 		end
@@ -78908,7 +78911,8 @@ TOC.guard(function()
 	local function updaters(W)
 		local n = 0
 		for _, f in ipairs(W.updaters) do
-			if f.scripts and f.scripts.OnUpdate and f.shown and not f.dividers then
+			local info = f.scripts and f.scripts.OnUpdate and debug.getinfo(f.scripts.OnUpdate, "S")
+			if info and info.short_src:find("BarBlock", 1, true) and f.shown and not f.dividers then
 				n = n + 1
 			end
 		end
@@ -78936,13 +78940,13 @@ TOC.guard(function()
 	end)
 	TOC.guard(function()
 		local W = world({ ["barblock.fade"] = true })
-		check("bblook: fade: switched on at login the frames are faded at once, the cursor away", allAt(W, 0.3) and writes(W, "MainActionBar") == 1, allWrites(W))
+		check("bblook: fade: switched on at login the frames are faded at once, the cursor away", allAt(W, 0.3) and writes(W, "MainActionBar") == 2, allWrites(W))
 		tick(W)
 		tick(W)
-		check("bblook: fade: a frame that already has the value is not written again", writes(W, "MainActionBar") == 1 and writes(W, "PossessActionBar") == 1 and allAt(W, 0.3), allWrites(W))
+		check("bblook: fade: a frame that already has the value is not written again", writes(W, "MainActionBar") == 2 and writes(W, "PossessActionBar") == 2 and allAt(W, 0.3), allWrites(W))
 		W.cursor = { T.inside[1], T.inside[2] }
 		tick(W)
-		check("bblook: fade: the cursor inside the block gives full opacity on every frame", allAt(W, 1) and writes(W, "MainActionBar") == 2, allWrites(W))
+		check("bblook: fade: the cursor inside the block gives full opacity on every frame", allAt(W, 1) and writes(W, "MainActionBar") == 3, allWrites(W))
 		W.cursor = { T.away[1], T.away[2] }
 		tick(W)
 		check("bblook: fade: the cursor away again fades them", allAt(W, 0.3), allWrites(W))
@@ -78990,7 +78994,7 @@ TOC.guard(function()
 		W.cursor = { 700, 540 }
 		tick(W)
 		check("bblook: edges: a frame that is hidden is not under the mouse", allAt(W, 0.3), allWrites(W))
-		local scaled = K.mwBefore({ layout = T.layout, saved = K.opt({ ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["barblock.fade"] = true }, T.spot), uiScale = 0.64 }, function(Q)
+		local scaled = K.mwBefore({ layout = T.layout, saved = K.opt({ ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["barblock.fadeDelay"] = 0, ["barblock.fadeTime"] = 100, ["barblock.fade"] = true }, T.spot), uiScale = 0.64 }, function(Q)
 			for _, name in ipairs(T.held) do
 				local frame = Q.rawOf[Q.env[name]]
 				frame.alpha = 1
@@ -79020,7 +79024,7 @@ TOC.guard(function()
 		N.combat = true
 		tick(N)
 		check("bblook: combat: with Full opacity in combat off they stay faded in a fight", allAt(N, 0.3), allWrites(N))
-		check("bblook: combat: and the alpha is written in a fight without a violation", K.allClean(N) and writes(N, "MainActionBar") == 1, K.problems(N))
+		check("bblook: combat: and the alpha is written in a fight without a violation", K.allClean(N) and writes(N, "MainActionBar") == 2, K.problems(N))
 	end)
 	TOC.guard(function()
 		local N = world({ ["barblock.fade"] = true, ["barblock.fadeMouse"] = false })
@@ -79062,17 +79066,19 @@ TOC.guard(function()
 			HELD[#HELD + 1] = name
 		end
 		local function shaman(options)
-			local saved = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["barblock.fade"] = true }
+			local saved = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["barblock.fadeDelay"] = 0, ["barblock.fadeTime"] = 100, ["barblock.fade"] = true }
 			for key, value in pairs(options or {}) do
 				saved[key] = value
 			end
-			return K.mwBefore({ layout = { systems = true, bars = true, totem = true }, saved = K.opt(saved, T.spot) }, function(X)
+			local made = K.mwBefore({ layout = { systems = true, bars = true, totem = true }, saved = K.opt(saved, T.spot) }, function(X)
 				for name, size in pairs({ StanceBar = { 200, 30 }, PetActionBar = { 150, 40 }, PossessActionBar = { 120, 35 } }) do
 					local frame = X.rawOf[X.env[name]]
 					frame.width, frame.height = size[1], size[2]
 				end
 				X.cursor = { T.away[1], T.away[2] }
 			end)
+			made.run(0.2)
+			return made
 		end
 		local function heldAt(W, value)
 			for _, name in ipairs(HELD) do
@@ -79154,10 +79160,13 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = world({ ["barblock.fade"] = true })
 		W.change("barblock.fadeTo", 55)
+		tick(W)
 		check("bblook: opacity: Faded opacity 55 sets 0.55 at once", allAt(W, 0.55), allWrites(W))
 		W.change("barblock.fadeTo", 0)
+		tick(W)
 		check("bblook: opacity: 0 is fully transparent", allAt(W, 0), allWrites(W))
 		W.change("barblock.fadeTo", 90)
+		tick(W)
 		check("bblook: opacity: 90 is the most, as 100 is no fade", allAt(W, 0.9), allWrites(W))
 		W.change("barblock.fadeTo", 30)
 		W.change("barblock.fade", false)
@@ -79168,6 +79177,7 @@ TOC.guard(function()
 		tick(W)
 		check("bblook: off: and then no call at all", writes(W, "MainActionBar") == was and updaters(W) == updaters(world()), writes(W, "MainActionBar") .. " " .. was)
 		W.change("barblock.fade", true)
+		tick(W)
 		check("bblook: off: on again, the original is read again and the frames fade", allAt(W, 0.3), allWrites(W))
 		W.change("barblock.enabled", false)
 		check("bblook: off: the block off gives the alpha back too", alpha(W, "MainActionBar") == 0.8 and alpha(W, "StanceBar") == 1 and K.allClean(W), allWrites(W))
@@ -79188,7 +79198,7 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = world({ ["barblock.fade"] = true, ["barblock.bars1"] = "main,bar2", ["barblock.others"] = "game" })
 		check("bblook: held: a bar that is not in the block and the frames left to the game are not touched", writes(W, "MultiBarBottomRight") == 0 and writes(W, "StanceBar") == 0
-			and writes(W, "PetActionBar") == 0 and writes(W, "MainStatusTrackingBarContainer") == 0 and alpha(W, "MultiBarBottomRight") == 1 and allWrites(W):find("MainAc 0.3/1", 1, true) ~= nil,
+			and writes(W, "PetActionBar") == 0 and writes(W, "MainStatusTrackingBarContainer") == 0 and alpha(W, "MultiBarBottomRight") == 1 and allWrites(W):find("MainAc 0.3/2", 1, true) ~= nil,
 			allWrites(W))
 		local Z = world({ ["barblock.fade"] = true })
 		for _, line in ipairs({ "1. Main action bar: remove", "1. Action bar 2: remove", "1. Action bar 3: remove" }) do
