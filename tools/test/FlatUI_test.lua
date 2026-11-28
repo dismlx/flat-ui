@@ -63176,7 +63176,7 @@ function PT.runPreview()
 end
 
 function PT.runCorrect()
-	local LINE = "Reload is blocked for add-ons here. Press Reload again."
+	local LINE = "Flat UI: Reload is blocked for add-ons here. Press Reload again."
 	local function secureClick(W, overlay, variable)
 		local useDown = overlay.attributes.useOnKeyDown
 		if useDown == nil then
@@ -64022,7 +64022,7 @@ function PT.runTkEdit()
 	function T.up(prep)
 		local W = T.world(prep)
 		W.ns.OpenPanel()
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		return W
 	end
 	function T.saved(W)
@@ -64062,7 +64062,8 @@ function PT.runTkEdit()
 	TOC.guard(function()
 		local W = T.up()
 		local ns = W.ns
-		local labels = { "Tracker", "Name", "On", "Spell IDs", "Shape", "Place", "Show", "Low at (charges)", "Low at (seconds left)", "When missing", "Sound when it drops", "Sound when it comes", "Sound when it stacks", "Colour",
+		local labels = { "Tracker", "Name", "On", "Spell IDs", "Shape", "Place", "Show", "Low at (charges)", "Low at (seconds left)", "When missing", "Sound when it drops", "Sound when it comes", "Sound when it stacks",
+			"Sound when it turns low", "Sound", "Colour",
 			"Icon size", "X offset", "Y offset", "Mark action buttons", "Order", "Own settings", "Remove this tracker" }
 		local rows, shown = {}, {}
 		for _, r in ipairs(PT.shownRows(W)) do
@@ -64071,7 +64072,7 @@ function PT.runTkEdit()
 		for _, label in ipairs(labels) do
 			shown[#shown + 1] = PT.row(W, label) ~= nil and "" or label
 		end
-		check("tkedit: the page is a tab of Trackers", PT.tab(W, "Tracker") ~= nil and PT.title(W) == "Trackers", PT.joined(PT.tabTexts(W)))
+		check("tkedit: the page is a tab of Trackers", PT.tab(W, "Edit a tracker") ~= nil and PT.title(W) == "Trackers", PT.joined(PT.tabTexts(W)))
 		check("tkedit: it has the selector, the name, the rows in order, and three rows of buttons", table.concat(rows, "|") == table.concat(labels, "|"), table.concat(rows, "|"))
 		check("tkedit: every row is there", table.concat(shown) == "", table.concat(shown, ","))
 		check("tkedit: the four buttons", PT.button(W, "Clear own settings") ~= nil and PT.button(W, "Move up") ~= nil and PT.button(W, "Move down") ~= nil and PT.button(W, "Remove") ~= nil)
@@ -64097,8 +64098,10 @@ function PT.runTkEdit()
 		check("tkedit: a choice: picking Bar gives the tracker its own shape", T.pick(W, "Shape", "Bar") and ns.TrackerOwn(1, "shape") == "bar" and ns.Get("trackers.shape") == "icon"
 			and T.shown(W, "Shape") == "Bar", tostring(ns.TrackerOwn(1, "shape")))
 		check("tkedit: and the row is no longer greyed, the other trackers are untouched", T.row(W, "Shape").alpha == 1 and T.saved(W)[2].shape == "bar" and T.saved(W)[3].shape == nil)
+		W.keys.shift = true
 		PT.wheel(W, PT.control(T.row(W, "Low at (charges)")), 1)
-		check("tkedit: a slider: a step up from the page's value is the tracker's own value", ns.TrackerOwn(1, "low") == 2 and ns.Get("trackers.low") == 1
+		W.keys.shift = false
+		check("tkedit: a slider: Shift and a step up from the page's value is the tracker's own value", ns.TrackerOwn(1, "low") == 2 and ns.Get("trackers.low") == 1
 			and PT.box(T.row(W, "Low at (charges)")).editText == "2", tostring(ns.TrackerOwn(1, "low")))
 		PT.type(PT.box(T.row(W, "Low at (seconds left)")), "12", true)
 		check("tkedit: a typed number is rounded to the step of its row (5 seconds)", ns.TrackerOwn(1, "lowTime") == 10 and ns.Get("trackers.lowTime") == 0, tostring(ns.TrackerOwn(1, "lowTime")))
@@ -64257,8 +64260,10 @@ function PT.runTkEdit()
 		ns.TrackerSetOwn(5, "low", nil)
 		T.tick(W)
 		local shownLow = PT.box(T.row(W, "Low at (charges)")).editText
+		W.keys.shift = true
 		PT.wheel(W, PT.control(T.row(W, "Low at (charges)")), 1)
-		check("tkedit: with no own Low at, an ammunition tracker shows the Ammunition minimum, and one wheel tick gives it an own low of 201", shownLow == "200" and ns.TrackerOwn(5, "low") == 201, tostring(shownLow) .. " " .. tostring(ns.TrackerOwn(5, "low")))
+		W.keys.shift = false
+		check("tkedit: with no own Low at, an ammunition tracker shows the Ammunition minimum, and one wheel tick with Shift gives it an own low of 201", shownLow == "200" and ns.TrackerOwn(5, "low") == 201, tostring(shownLow) .. " " .. tostring(ns.TrackerOwn(5, "low")))
 		T.pick(W, "Tracker", "2. Earth Shield")
 		ns.TrackerMove(2, -1)
 		T.tick(W)
@@ -64288,7 +64293,7 @@ function PT.runTkEdit()
 		local W = T.world()
 		W.ns.OpenPanel()
 		W.combat = true
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		check("tkedit: opened in a fight, the page says so and builds nothing", #PT.byText(W, "Open this page after the fight.") == 1 and PT.row(W, "Name") == nil and PT.row(W, "Tracker") == nil
 			and #W.violations == 0, #PT.byText(W, "Open this page after the fight."))
 		T.tick(W)
@@ -64311,31 +64316,33 @@ function PT.runTkEdit()
 
 	TOC.guard(function()
 		local W = T.world(function(W)
-			W.added = { W.ns.TrackerEditorRow("kit", "choice"), W.ns.TrackerEditorRow("kit", "choice"), W.ns.TrackerEditorRow(7, "bool"), W.ns.TrackerEditorRow("mark", nil) }
+			W.added = { W.ns.TrackerEditorRow("tooltips", "choice"), W.ns.TrackerEditorRow("tooltips", "choice"), W.ns.TrackerEditorRow(7, "bool"), W.ns.TrackerEditorRow("mark", nil) }
 		end)
 		W.ns.OpenPanel()
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		local rows = {}
 		for _, r in ipairs(PT.shownRows(W)) do
 			rows[#rows + 1] = r.fonts[1].text
 		end
 		check("tkedit: a row added with ns.TrackerEditorRow is after the template, once, with the label and the choices of the page", W.added[1] == true and W.added[2] == true and W.added[3] == false and W.added[4] == false
-			and rows[18] == "Mark action buttons" and rows[19] == "Sound" and rows[20] == "Order" and #rows == 22 and T.shown(W, "Sound") == "Raid warning", table.concat(rows, "|"))
-		check("tkedit: and writes the tracker's own value", T.pick(W, "Sound", "Alarm") and W.ns.TrackerOwn(1, "kit") == "alarm" and W.ns.Get("trackers.kit") == "raid" and T.row(W, "Sound").alpha == 1)
+			and rows[20] == "Mark action buttons" and rows[21] == "Tracker tooltips" and rows[22] == "Order" and #rows == 24 and T.shown(W, "Tracker tooltips") == "Out of combat only", table.concat(rows, "|"))
+		local picked = T.pick(W, "Tracker tooltips", "Off")
+		check("tkedit: a setting a tracker cannot hold of its own is not written, and the strip says why", picked and W.ns.TrackerOwn(1, "tooltips") == nil and W.ns.Get("trackers.tooltips") == "out"
+			and PT.strip(W) == "tooltips is not a setting of a tracker.", tostring(PT.strip(W)))
 		W.ns.TrackerSetOwn(1, "shape", "bar")
 		PT.type(PT.searchBox(W), "spell ids")
 		check("tkedit: Search lists none of the rows of the editor", PT.row(W, "Spell IDs") == nil and PT.row(W, "Shape") == nil and PT.row(W, "Name") == nil)
 		PT.type(PT.searchBox(W), "shape")
 		local shapes = 0
 		for _, r in ipairs(PT.shownRows(W)) do
-			if r.fonts[1].text == "Shape" then shapes = shapes + 1 end
+			if r.fonts[1].text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "Shape" then shapes = shapes + 1 end
 		end
 		check("tkedit: and the setting of the Trackers page is listed once", shapes == 1, shapes)
 		PT.type(PT.searchBox(W), "")
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		PT.press(W, PT.button(W, "Reset page"))
 		PT.press(W, PT.button(W, "Yes"))
-		check("tkedit: Reset page leaves the own values of the trackers", W.ns.TrackerOwn(1, "shape") == "bar" and W.ns.TrackerOwn(1, "kit") == "alarm" and T.shown(W, "Shape") == "Bar")
+		check("tkedit: Reset page leaves the own values of the trackers", W.ns.TrackerOwn(1, "shape") == "bar" and T.shown(W, "Shape") == "Bar")
 		PT.go(W, "Trackers")
 		check("tkedit: and the Trackers page still has its own rows", PT.row(W, "Show") ~= nil and PT.row(W, "Add a buff") ~= nil)
 		check("tkedit: the game's own options have no Tracker page and no control for it", (function()
@@ -64351,7 +64358,7 @@ function PT.runTkEdit()
 	TOC.guard(function()
 		local W = T.make({ trackers = true, char = { trackers = {} } })
 		W.ns.OpenPanel()
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		check("tkedit: with no tracker the selector says so and the buttons do nothing", T.shown(W, "Tracker") == "No trackers" and T.box(W, "Name").editText == "" and (function()
 			PT.press(W, PT.button(W, "Remove"))
 			PT.press(W, PT.button(W, "Clear own settings"))
