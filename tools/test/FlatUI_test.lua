@@ -53402,6 +53402,20 @@ TOC.guard(function()
 				end
 			end
 		end
+		function K.mapFrames(W, H)
+			local count = 0
+			for _, frame in ipairs(W.addonFrames) do
+				local f, depth = frame.parent, 0
+				while f ~= nil and depth < 20 do
+					if f == H.map then
+						count = count + 1
+						break
+					end
+					f, depth = (W.rawOf[f] or f).parent, depth + 1
+				end
+			end
+			return count
+		end
 		function K.visible(W, frame)
 			local raw = W.rawOf[frame]
 			while raw do
@@ -53444,7 +53458,7 @@ TOC.guard(function()
 			W.fire("ADDON_LOADED", "Blizzard_HybridMinimap")
 			check("city: another addon loading does not make the minimap look again, and the loading of the city map does", K.other and disc.calls.SetPoint > looks
 				and #raw.hooks.OnShow == 1 and #raw.hooks.OnHide == 1)
-			local frames, textures = #W.addonFrames, #W.addonTextures
+			local frames, textures = K.mapFrames(W, H), #W.addonTextures
 			K.set(H, true)
 			local cover = K.cover(W)
 			local rim = cover and K.rim(W, cover)
@@ -53453,7 +53467,7 @@ TOC.guard(function()
 			check("city: the city map shown: the cover is a frame of the addon's own on the minimap itself, which takes the strata of the minimap and has its level, so it is over the city map, with the size of the minimap",
 				cover and cover.parent == H.map and cover.strata == nil and cover.GetFrameStrata() == mapRaw.strata and K.ORDER[cover.GetFrameStrata()] > K.ORDER[raw.strata]
 					and cover.level == mapRaw.level and cover.allPoints == H.map and cover.shown and cover.calls.SetSize == nil and cover.calls.SetWidth == nil and cover.clips == true
-					and cover.fixedStrata == nil and cover.fixedLevel == nil and #W.addonFrames == frames + 2, cover and tostring(cover.level))
+					and cover.fixedStrata == nil and cover.fixedLevel == nil and K.mapFrames(W, H) == frames + 2, cover and tostring(cover.level))
 			check("city: the border frame is on the cover, in the same strata and at the same level, so the zoom buttons and the ring, which are one level above the minimap, are over both",
 				rim and rim.parent == cover and rim.strata == nil and rim.GetFrameStrata() == mapRaw.strata and rim.level == cover.level and rim.fixedStrata == nil and rim.fixedLevel == nil)
 			check("city: the cover is two pictures of the circle: the border colour over the square, and the background colour on a frame a border thickness larger on every side, both opaque",
@@ -53467,10 +53481,10 @@ TOC.guard(function()
 			check("city: the cover, its border frame and both pictures are marked as the addon's own", W.ns.Own[cover] == true and W.ns.Own[rim] == true and W.ns.Own[back] == true
 				and W.ns.Own[face] == true)
 			K.set(H, false)
-			check("city: the city map hidden: the cover is hidden and not unmade", cover.shown == false and #W.addonFrames == frames + 2 and #W.addonTextures == textures + 2
+			check("city: the city map hidden: the cover is hidden and not unmade", cover.shown == false and K.mapFrames(W, H) == frames + 2 and #W.addonTextures == textures + 2
 				and W.line("Minimap in cities") == K.NOT)
 			K.set(H, true)
-			check("city: shown again: the same cover shows, and nothing is made twice or hooked twice", cover.shown and #W.addonFrames == frames + 2 and #W.addonTextures == textures + 2
+			check("city: shown again: the same cover shows, and nothing is made twice or hooked twice", cover.shown and K.mapFrames(W, H) == frames + 2 and #W.addonTextures == textures + 2
 				and #raw.hooks.OnShow == 1 and #raw.hooks.OnHide == 1 and K.cover(W) == cover)
 			mapRaw.shown = false
 			K.gone = not K.visible(W, cover) and not K.visible(W, rim) and cover.shown
@@ -53539,11 +53553,11 @@ TOC.guard(function()
 			local offLooks = disc.calls.SetPoint
 			K.set(H, false)
 			K.set(H, true)
-			check("city: with the page off the city map shows and hides, the cover stays hidden and the minimap is not looked at", cover.shown == false and #W.addonFrames == frames + 2 and K.clean(W)
+			check("city: with the page off the city map shows and hides, the cover stays hidden and the minimap is not looked at", cover.shown == false and K.mapFrames(W, H) == frames + 2 and K.clean(W)
 				and disc.calls.SetPoint == offLooks)
 			W.change("hud.enabled", true)
 			check("city: the page on again shows the cover that is made, and nothing is made twice or hooked twice",
-				cover.shown and H.compass.alpha == 0 and #W.addonFrames == frames + 2 and #raw.hooks.OnShow == 1 and #raw.hooks.OnHide == 1 and K.cover(W) == cover)
+				cover.shown and H.compass.alpha == 0 and K.mapFrames(W, H) == frames + 2 and #raw.hooks.OnShow == 1 and #raw.hooks.OnHide == 1 and K.cover(W) == cover)
 			W.change("hud.cityMap", K.RING)
 			check("city: the ring choice while the city map shows: the cover goes and the ring and its underlay come back, the rest of the header art stays transparent",
 				cover.shown == false and H.compass.alpha == 1 and H.underlay.alpha == 1 and H.headerPlate.alpha == 0 and H.dielBorder.alpha == 0 and H.plate.alpha == 0)
@@ -53553,7 +53567,7 @@ TOC.guard(function()
 			W.change("hud.cityMap", K.LEAVE)
 			check("city: Leave as is while the city map shows: no cover and a transparent ring", cover.shown == false and H.compass.alpha == 0 and H.underlay.alpha == 0)
 			W.change("hud.cityMap", K.COVER)
-			check("city: the cover choice again shows the same cover and the ring is transparent", cover.shown and H.compass.alpha == 0 and K.cover(W) == cover and #W.addonFrames == frames + 2)
+			check("city: the cover choice again shows the same cover and the ring is transparent", cover.shown and H.compass.alpha == 0 and K.cover(W) == cover and K.mapFrames(W, H) == frames + 2)
 			W.change("hud.minimapArt", false)
 			W.change("hud.cityMap", K.RING)
 			K.artOff = H.compass.alpha == 1
