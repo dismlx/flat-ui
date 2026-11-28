@@ -62023,6 +62023,13 @@ function PT.runControls()
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
+		for _, page in ipairs(ns.PAGES) do
+			for _, item in ipairs(page.key == "nameplatesHealth" and page or {}) do
+				if item.key == "healthBackdrop" then
+					item.tip = nil
+				end
+			end
+		end
 		PT.go(W, "Health bar")
 		local r = need(W, "Dim other nameplates")
 		local tip = "Darkens every nameplate that is not your target or focus."
