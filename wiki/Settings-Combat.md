@@ -1,4 +1,4 @@
-Every setting of the **Combat** group of the options window, 358 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 366 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
 Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
@@ -694,6 +694,14 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
 | **Low mana colour** | #4D9CFF | Needs **Low health and mana warning** on. |
 | **Share on Low health and Low mana** | On | As Low health 14%, read as your health or mana changes, in a fight too. Needs **Low health and mana warning** on. |
 | **Glow at the screen's edges** | Off | A soft glow in Low health colour along the four edges of the screen while your health is under Low health below, so you notice it while you watch the boss. It breathes and fades with the Low health line, in a fight too. Needs **Low health and mana warning** on. |
+| **Pet missing warning** | On | For a hunter or warlock who knows a spell that brings a pet, Pet missing and the icon of that spell show in the middle of the screen while no pet is out, and gently breathe until one is. A hunter whose pet died sees Pet dead and Revive Pet. Not while you are mounted, on a flight path, dead, resting in a city or inn or in a vehicle, for a few seconds after you log in, change zone or get off your mount, or while your demon is sacrificed. |
+| **Pet missing colour** | #FFCC33 | Needs **Pet missing warning** on. |
+| **Size of Pet missing** | 100% | 100% is the size of the game's own combat messages. Pet low health takes this size too. Needs **Pet missing warning** on. |
+| **Pet missing sound** | None | Plays once as Pet missing shows, and once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. Needs **Pet missing warning** on. |
+| **Pet low health warning** | On | For a hunter or warlock, Pet and its health, as Pet 23%, in the middle of the screen while your pet's health is under Pet low below, read at most once a second. It breathes faster the lower it goes, and goes as your pet heals over the line or dies, when Pet missing takes over. In a fight where the game keeps your pet's health from addons, the game still draws the line and its share, at a steady pace and with no sound. |
+| **Pet low below** | 35% | Pet low health shows while your pet's health is under this share. Needs **Pet low health warning** on. |
+| **Pet low health colour** | #FF3333 | Needs **Pet low health warning** on. |
+| **Pet low health sound** | None | Plays at most once each time your pet's health falls under Pet low below, and once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. Needs **Pet low health warning** on. |
 | **Entering and leaving combat** | On | +Combat and -Combat in the middle of the screen for a moment as a fight starts and ends. |
 | **Entering combat colour** | #FF1A1A | Needs **Entering and leaving combat** on. |
 | **Leaving combat colour** | #1AFF1A | Needs **Entering and leaving combat** on. |

@@ -1135,9 +1135,15 @@ function ns.CombatCuesRefresh()
 	if ns.PartStopped(KEY, PART) or not ns.Enabled(KEY) then
 		pcall(HideAll)
 	end
+	if type(ns.PetCuesRefresh) == "function" then
+		ns.PetCuesRefresh()
+	end
 end
 
 local function HideSample()
+	if type(ns.PetCuesUnsample) == "function" then
+		ns.PetCuesUnsample()
+	end
 	if S.sampled then
 		S.sampled = nil
 		if not S.fighting then
@@ -1202,6 +1208,10 @@ local function TestStep(quiet)
 				Place()
 				Shown()
 			end
+			if type(ns.PetCuesSample) == "function" then
+				local mode = ns.TestMode
+				ns.PetCuesSample(not quiet and mode ~= nil and mode.Sound("petcues"))
+			end
 		end
 		S.flashes, S.warnings = flashes, warnings
 	end)
@@ -1263,12 +1273,16 @@ if ns.TestMode then
 end
 
 function ns.CombatCuesShown()
-	return ns.Enabled(KEY) and (Opt("noTarget") == true or Opt("combatState") == true or Opt("lowHealth") == true)
+	return ns.Enabled(KEY) and (Opt("noTarget") == true or Opt("combatState") == true or Opt("lowHealth") == true
+		or (type(ns.PetCuesShown) == "function" and ns.PetCuesShown() == true))
 end
 
 function ns.CombatCuesMoved()
 	if S.frame then
 		Run(Place)
+	end
+	if type(ns.PetCuesMoved) == "function" then
+		ns.PetCuesMoved()
 	end
 end
 

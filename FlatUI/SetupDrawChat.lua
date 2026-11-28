@@ -929,9 +929,11 @@ do
 	local COL_W, CAPTION = 140, 14
 	local ON_YOU = { { text = "-412", kind = "damage" }, { text = "+300", kind = "heal" }, { text = "Dodge", kind = "word" }, { text = "+20", kind = "gain" } }
 	local GAIN, CAPTION_GREY = { 0.41, 0.8, 0.94 }, { 0.72, 0.72, 0.72 }
-	local KINDS = { "enter", "leave", "warn", "health", "mana" }
-	local FALLBACK = { enter = "+Combat", leave = "-Combat", health = "Low health", mana = "Low mana" }
-	local COLOUR = { enter = "combatEnterColour", leave = "combatLeaveColour", warn = "noTargetColour", health = "lowColour", mana = "lowManaColour" }
+	local KINDS = { "enter", "leave", "warn", "health", "mana", "petMissing", "petLow" }
+	local FALLBACK = { enter = "+Combat", leave = "-Combat", health = "Low health", mana = "Low mana", petMissing = "Pet missing", petLow = "Pet 23%" }
+	local COLOUR = { enter = "combatEnterColour", leave = "combatLeaveColour", warn = "noTargetColour", health = "lowColour", mana = "lowManaColour",
+		petMissing = "petMissingColour", petLow = "petLowColour" }
+	local PET_ICON, ICON_GAP = { HUNTER = "Interface\\Icons\\Ability_Hunter_BeastCall", WARLOCK = "Interface\\Icons\\Spell_Shadow_SummonImp" }, 4
 	local GLOW_DEEP, GLOW_ALPHA = 14, 0.45
 	local GLOW_SIDES = { { "TOP", "VERTICAL", false }, { "BOTTOM", "VERTICAL", true }, { "LEFT", "HORIZONTAL", true }, { "RIGHT", "HORIZONTAL", false } }
 
@@ -988,6 +990,9 @@ do
 		S.caption = U.text(S.root)
 		S.caption:SetJustifyH("CENTER")
 		S.caption:SetText("On you")
+		S.petIcon = U.tex(S.root, "ARTWORK", 0)
+		pcall(S.petIcon.SetTexCoord, S.petIcon, 0.08, 0.92, 0.08, 0.92)
+		S.petIcon:Hide()
 		S.glow = {}
 		for index, spec in ipairs(GLOW_SIDES) do
 			local side, point = U.tex(S.root, "BACKGROUND", 1), spec[1]
@@ -1025,6 +1030,15 @@ do
 			return true
 		end
 		return class ~= "WARRIOR" and class ~= "ROGUE"
+	end
+
+	local function PetIcon()
+		local ok, _, class = pcall(UnitClass, "player")
+		if not ok or ns.IsSecret(class) or PET_ICON[class] == nil then
+			return nil
+		end
+		local file = type(ns.PetCuesIcon) == "function" and ns.PetCuesIcon() or nil
+		return file or PET_ICON[class]
 	end
 
 	local function DrawYou(S, on)
@@ -1109,22 +1123,33 @@ do
 		local hWarn = HEIGHT * (ns.Get("combattext.noTargetSize") or 100) / 100
 		local step = hWarn + GAP
 		local mana = low and HasMana()
-		local shown = { enter = flash, leave = flash, warn = warn, health = low, mana = mana }
+		local icon = on and PetIcon() or nil
+		local petMissing, petLow = icon ~= nil and ns.Get("combattext.petMissing") == true, icon ~= nil and ns.Get("combattext.petLow") == true
+		local hPet = HEIGHT * (ns.Get("combattext.petMissingSize") or 100) / 100
+		local petSlot = low and 3 or (warn and 1 or 0)
+		local lowSlot = petSlot + (petMissing and 1 or 0)
+		local shown = { enter = flash, leave = flash, warn = warn, health = low, mana = mana, petMissing = petMissing, petLow = petLow }
+		local heights = { enter = hFlash, leave = hFlash, warn = hWarn, health = hWarn, mana = hWarn, petMissing = hPet, petLow = hPet }
 		local left = DrawYou(S, on) and COL_W or 0
 		local share = ns.Get("combattext.lowShare") == true
 		local texts = {
 			enter = Words("enter"), warn = Words("warn"), health = share and Words("health") .. "  15%" or Words("health"),
 			mana = share and Words("mana") .. "  12%" or Words("mana"),
 			leave = ns.Get("combattext.combatLength") == true and Words("leave") .. "  1:24" or Words("leave"),
+			petMissing = FALLBACK.petMissing, petLow = FALLBACK.petLow,
 		}
 		local widths = {}
 		for _, kind in ipairs(KINDS) do
-			widths[kind] = Set(S.lines[kind], texts[kind], file, (kind == "enter" or kind == "leave") and hFlash or hWarn, kind)
+			widths[kind] = Set(S.lines[kind], texts[kind], file, heights[kind], kind)
 		end
+		widths.petMissing = widths.petMissing + hPet + ICON_GAP
 		local above = flash and (GAP + hFlash) or 0
 		local below = (low and (GAP + (mana and 2 or 1) * step + hWarn)) or (warn and (GAP + hWarn)) or 0
+		if petMissing or petLow then
+			below = math.max(below, GAP + (petLow and lowSlot or petSlot) * step + hPet)
+		end
 		local half = 0
-		for _, kind in ipairs({ "enter", "warn", "health", "mana" }) do
+		for _, kind in ipairs({ "enter", "warn", "health", "mana", "petMissing", "petLow" }) do
 			if shown[kind] then
 				half = math.max(half, widths[kind] / 2)
 			end
@@ -1139,7 +1164,7 @@ do
 			local fs = S.lines[kind]
 			fs:SetShown(shown[kind])
 			if shown[kind] and k < 1 then
-				Set(fs, texts[kind], file, ((kind == "enter" or kind == "leave") and hFlash or hWarn) * k, kind)
+				Set(fs, texts[kind], file, heights[kind] * k, kind)
 			end
 		end
 		local lines = S.lines
@@ -1148,6 +1173,14 @@ do
 		U.at(lines.warn, "TOP", S.root, "BOTTOMLEFT", cx, cy - GAP * k)
 		U.at(lines.health, "TOP", S.root, "BOTTOMLEFT", cx, cy - (GAP + step) * k)
 		U.at(lines.mana, "TOP", S.root, "BOTTOMLEFT", cx, cy - (GAP + 2 * step) * k)
+		U.at(lines.petMissing, "TOP", S.root, "BOTTOMLEFT", cx + (hPet + ICON_GAP) / 2 * k, cy - (GAP + petSlot * step) * k)
+		U.at(lines.petLow, "TOP", S.root, "BOTTOMLEFT", cx, cy - (GAP + lowSlot * step) * k)
+		S.petIcon:SetShown(petMissing)
+		if petMissing then
+			S.petIcon:SetTexture(icon)
+			S.petIcon:SetSize(hPet * k, hPet * k)
+			U.at(S.petIcon, "RIGHT", lines.petMissing, "LEFT", -ICON_GAP * k, 0)
+		end
 		PaintGlow(S, low and ns.Get("combattext.lowEdge") == true)
 	end
 
@@ -1166,6 +1199,8 @@ do
 		p["combattext.lowHealth"], p["combattext.lowColour"], p["combattext.lowManaColour"] = lines.health, lines.health, lines.mana
 		p["combattext.lowShare"] = lines.health
 		p["combattext.lowEdge"] = S.glow[1]
+		p["combattext.petMissing"], p["combattext.petMissingColour"], p["combattext.petMissingSize"] = lines.petMissing, lines.petMissing, lines.petMissing
+		p["combattext.petLow"], p["combattext.petLowColour"] = lines.petLow, lines.petLow
 		p["combattext.combatState"], p["combattext.combatEnterColour"], p["combattext.combatStateSize"] = lines.enter, lines.enter, lines.enter
 		p["combattext.combatLeaveColour"], p["combattext.combatLength"] = lines.leave, lines.leave
 		local you = S.you

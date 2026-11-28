@@ -43,6 +43,7 @@ CombatTextSpells.lua
 CombatText.lua
 ScrollText.lua
 CombatCues.lua
+PetCues.lua
 AvoidAnnounce.lua
 Bars.lua
 ActionBars.lua
