@@ -60664,6 +60664,10 @@ function PT.page(W, text)
 end
 
 function PT.control(row) return row.children[1] end
+function PT.blocker(W, row, c)
+	local over = c.allPoints
+	return c.objectType ~= "EditBox" and #c.fonts == 0 and #(c.regions or {}) == 0 and #c.children == 0 and over ~= nil and (over == row or W.rawOf[over] == row)
+end
 function PT.box(row) return row.children[2] end
 
 function PT.profiles(W, state)
@@ -61303,7 +61307,7 @@ function PT.runBuild()
 						reset = reset or tostring(region.file or ""):find("Panel.tga", 1, true) ~= nil
 					end
 				end
-				if not reset then list[#list + 1] = c end
+				if not reset and not PT.blocker(W, r, c) then list[#list + 1] = c end
 			end
 			return list
 		end
@@ -61485,9 +61489,11 @@ function PT.runBuild()
 				if PT.width(label.text, PT.size(label)) > label.width then problems[#problems + 1] = "label " .. label.text end
 				local kids = {}
 				for _, c in ipairs(r.children) do
-					local cl, cb, cw, ch = W.rectOf(c)
-					kids[#kids + 1] = { cl, cb, cw, ch, c }
-					if cl < l + label.width or cl + cw > l + w or cb < b or cb + ch > b + h then problems[#problems + 1] = "control out of " .. label.text end
+					if not PT.blocker(W, r, c) then
+						local cl, cb, cw, ch = W.rectOf(c)
+						kids[#kids + 1] = { cl, cb, cw, ch, c }
+						if cl < l + label.width or cl + cw > l + w or cb < b or cb + ch > b + h then problems[#problems + 1] = "control out of " .. label.text end
+					end
 				end
 				local hex = r.fonts[2]
 				if hex and PT.width(hex.text, PT.size(hex)) > hex.width then problems[#problems + 1] = "text " .. hex.text end
