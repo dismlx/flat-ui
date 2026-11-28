@@ -55686,7 +55686,7 @@ TOC.guard(function()
 		.. "Durability,Encounter bar,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Essential cooldowns,Game's experience bar,External defensives,Extra abilities,Focus frame,Group finder,Leave vehicle button,Loot window,Main action bar,"
 		.. "Main hand swing timer,Micro menu,Minimap,Objective tracker,Off hand swing timer,Party frames,Personal resource display,Pet bar,Pet frame,Player frame,Possess bar,Raid frames,Raid warning,"
 		.. "Ranged swing timer,Game's second status bar,Stance bar,Talking head,Target frame,Timer bars,Top widgets,Totem bar,Tracked buff bars,Tracked buffs,Tooltip,Utility cooldowns,Vehicle seats,Zone text,"
-		.. "Loss of control"
+		.. "Loss of control,Absorb shields,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Ping bar,Proc art,Reload notice,Trinket queue"
 	local W = mw({ missing = { PlayerCastingBarFrame = true, PersonalResourceDisplayFrame = true, SwingTimerOffHandFrame = true, SwingTimerRangedFrame = true },
 		layout = { systems = true, tooltip = true, allSystems = NAMES } })
 	W.rawOf[W.env.LootFrame].shown = true
@@ -58974,7 +58974,7 @@ TOC.guard(function()
 	W.out = {}
 	W.slash("move reset")
 	check("corner: Reset all does not put it back at the corner, and says the bar stays until the game places it", pts(W, W.env[XP]) == "BOTTOM>UIParent:BOTTOM 0,100 @1" and entry(W, XP) == nil
-		and outText(W) == "Moved frames are back where the game has them, but " .. BARS_STAY, pts(W, W.env[XP]) .. " " .. outText(W))
+		and outText(W) == "Flat UI: Moved frames are back where the game has them, but " .. BARS_STAY, pts(W, W.env[XP]) .. " " .. outText(W))
 
 	local B = mw({ saved = opt({}, { MainActionBar = { point = "BOTTOM", x = 0, y = 200, kind = "hud" } }), layout = LAYOUT })
 	B.slash("move")
@@ -58988,7 +58988,7 @@ TOC.guard(function()
 	B.out = {}
 	B.rightClick("Main action bar")
 	check("stack: Reset on a bar of the stacks does not put points back; the bar stays and the line says so", pts(B, B.env.MainActionBar):find("^BOTTOM>UIParent:BOTTOM 0,") ~= nil and not pts(B, B.env.MainActionBar):find(" 0,6 ")
-		and entry(B, "MainActionBar") == nil and outText(B) == "Main action bar stays where it is until the game places it again at its next layout or after /reload." and B.line("Movers") == "Movers: on, 0 moved",
+		and entry(B, "MainActionBar") == nil and outText(B) == "Flat UI: Main action bar stays where it is until the game places it again at its next layout or after /reload." and B.line("Movers") == "Movers: on, 0 moved",
 		pts(B, B.env.MainActionBar) .. " " .. outText(B))
 
 	local C = mwBefore({ saved = opt({}, { BuffFrame = { point = "TOPRIGHT", x = -50, y = -50, kind = "hud" } }), layout = LAYOUT }, function(W)
@@ -58997,7 +58997,7 @@ TOC.guard(function()
 	C.slash("move")
 	C.out = {}
 	C.rightClick("Buffs")
-	check("corner: a frame Edit Mode owns that was at the corner when it was first moved is not put back there", pts(C, C.env.BuffFrame) == "TOPRIGHT>UIParent:TOPRIGHT -50,-50 @1" and outText(C) == "Buffs goes back to its place after /reload.",
+	check("corner: a frame Edit Mode owns that was at the corner when it was first moved is not put back there", pts(C, C.env.BuffFrame) == "TOPRIGHT>UIParent:TOPRIGHT -50,-50 @1" and outText(C) == "Flat UI: Buffs goes back to its place after /reload.",
 		pts(C, C.env.BuffFrame) .. " " .. outText(C))
 
 	local D = mwBefore({ saved = opt({}, { BuffFrame = { point = "TOPRIGHT", x = -50, y = -50, kind = "hud" } }), layout = LAYOUT }, function(W)
@@ -59016,18 +59016,18 @@ TOC.guard(function()
 	T.out = {}
 	T.rightClick("Main hand swing timer")
 	check("corner: a frame a container lays out keeps no points while it is hidden, because the container does not place it", pts(T, T.env.SwingTimerMainHandFrame) == "BOTTOM>UIParent:BOTTOM 0,500 @1"
-		and outText(T) == "Main hand swing timer goes back to its place after /reload.", pts(T, T.env.SwingTimerMainHandFrame) .. " " .. outText(T))
+		and outText(T) == "Flat UI: Main hand swing timer goes back to its place after /reload.", pts(T, T.env.SwingTimerMainHandFrame) .. " " .. outText(T))
 
 	local zero = { point = "TOPLEFT", x = 0, y = 0, kind = "hud" }
 	local E = mw({ saved = opt({}, { [XP] = zero, [SECOND] = zero, MinimapCluster = zero }), layout = LAYOUT })
 	check("corner: at login a spot of a bar of the stacks at the corner of the screen is dropped with one line, and one of another frame is kept", entry(E, XP) == nil and entry(E, SECOND) == nil
-		and entry(E, "MinimapCluster") ~= nil and outText(E) == "Dropped the saved spot of Game's experience bar, Game's second status bar: it was the top left corner of the screen." and E.line("Movers") == "Movers: on, 1 moved",
+		and entry(E, "MinimapCluster") ~= nil and outText(E) == "Flat UI: Dropped the saved spot of Game's experience bar, Game's second status bar: it was the top left corner of the screen." and E.line("Movers") == "Movers: on, 1 moved",
 		outText(E) .. " " .. E.line("Movers"))
 
 	local L = mw({ saved = opt({}, { MainActionBar = { point = "BOTTOM", x = 0, y = 200, kind = "hud" } }), layout = LAYOUT })
 	L.out = {}
 	L.change("movers.systems", false)
-	check("stack: with the game's own frames off a bar stays where it was put, and the line says so", outText(L) == "Bars " .. BARS_STAY:sub(6) and pts(L, L.env.MainActionBar):find("0,200") ~= nil,
+	check("stack: with the game's own frames off a bar stays where it was put, and the line says so", outText(L) == "Flat UI: Bars " .. BARS_STAY:sub(6) and pts(L, L.env.MainActionBar):find("0,200") ~= nil,
 		outText(L) .. " " .. pts(L, L.env.MainActionBar))
 end)
 
@@ -59080,7 +59080,7 @@ TOC.guard(function()
 	W.flush()
 	check("edit mode: a frame placed in Edit Mode is left where Edit Mode put it, with or without a new size", pts(W, W.env.BuffFrame) == "TOP>UIParent:TOP 10,-10 @1" and entry(W, "BuffFrame") == nil and entry(W, "MinimapCluster") == nil,
 		pts(W, W.env.BuffFrame) .. " " .. tostring(entry(W, "BuffFrame")))
-	check("edit mode: one line names both, and a frame Edit Mode did not change keeps its spot", outText(W) == "Changed in Edit Mode, so the saved spot is dropped: Buffs, Minimap." and pts(W, W.env.MultiBar5) == "BOTTOM>UIParent:BOTTOM 0,200 @1"
+	check("edit mode: one line names both, and a frame Edit Mode did not change keeps its spot", outText(W) == "Flat UI: Changed in Edit Mode, so the saved spot is dropped: Buffs, Minimap." and pts(W, W.env.MultiBar5) == "BOTTOM>UIParent:BOTTOM 0,200 @1"
 		and W.line("Movers") == "Movers: on, 1 moved" and allClean(W), outText(W) .. " " .. W.line("Movers") .. problems(W))
 
 	local PLACE = { { "isInDefaultPosition", function(info) info.isInDefaultPosition = false end }, { "point", function(info) info.anchorInfo.point = "TOP" end },
@@ -59092,7 +59092,7 @@ TOC.guard(function()
 		part[2](raw(P, "BuffFrame").systemInfo)
 		P.editMode(false)
 		P.flush()
-		check("edit mode: a new " .. part[1] .. " alone drops the spot", entry(P, "BuffFrame") == nil and outText(P) == "Changed in Edit Mode, so the saved spot is dropped: Buffs.", outText(P))
+		check("edit mode: a new " .. part[1] .. " alone drops the spot", entry(P, "BuffFrame") == nil and outText(P) == "Flat UI: Changed in Edit Mode, so the saved spot is dropped: Buffs.", outText(P))
 	end
 
 	local R = mw({ saved = opt({}, spots), layout = LAYOUT })
