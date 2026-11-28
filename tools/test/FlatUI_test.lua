@@ -53394,7 +53394,11 @@ TOC.guard(function()
 		function K.cover(W)
 			for _, frame in ipairs(W.addonFrames) do
 				if frame.parent == W.env.Minimap then
-					return frame
+					for _, region in ipairs(frame.regions) do
+						if region.file == K.FILE then
+							return frame
+						end
+					end
 				end
 			end
 		end
