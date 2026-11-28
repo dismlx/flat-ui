@@ -62318,11 +62318,16 @@ function PT.runSearchProfiles()
 		check("search: a row whose setting is off is dim here as well", dim ~= nil and dim.alpha < 1)
 		PT.press(W, PT.control(dim))
 		check("search: and does nothing", not W.ns.PanelColour.Shown())
+		find("target colour")
+		dim = nil
+		for _, r in ipairs(PT.shownRows(W)) do
+			if PT.plain(r.fonts[1].text) == "Target colour" and not dim then dim = r end
+		end
 		ns.Set("nameplates.enabled", true)
 		ns.Set("nameplates.health", true)
 		ns.Set("nameplates.target", true)
 		ns.RefreshPanel()
-		check("search: and comes alive when the setting is on", dim.alpha == 1)
+		check("search: and comes alive when the setting is on", dim ~= nil and dim.alpha == 1)
 		find("bar texture")
 		PT.press(W, PT.control(PT.shownRows(W)[1]))
 		local list = PT.list(W)
