@@ -61484,7 +61484,7 @@ function PT.runBuild()
 		PT.type(box, rareItem.label)
 		local hit, at
 		for index, row in ipairs(PT.shownRows(W)) do
-			if not hit and row.fonts[1] and row.fonts[1].text == rareItem.label then hit, at = row, index end
+			if not hit and row.fonts[1] and PT.plain(row.fonts[1].text) == rareItem.label then hit, at = row, index end
 		end
 		if hit then
 			for _ = 2, at do PT.fire(box, "OnArrowPressed", "DOWN") end
@@ -62141,6 +62141,36 @@ end
 function PT.expected(text)
 	local words = {}
 	for word in text:lower():gmatch("%S+") do words[#words + 1] = word end
+	local ns = PT.ns
+	if ns and ns.PanelSearch then
+		words = ns.PanelSearch.Words(text)
+	end
+	local byKey = {}
+	for _, page in ipairs(ns and ns.PAGES or {}) do byKey[page.key] = page end
+	local function named(page)
+		local real, parts = byKey[page.key], { page.label }
+		local top = real
+		for _ = 1, 8 do
+			local up = top and top.parent and byKey[top.parent]
+			if not up or up == top then break end
+			top = up
+		end
+		for _, each in ipairs({ real, top ~= real and top or nil }) do
+			parts[#parts + 1] = each.label or ""
+			parts[#parts + 1] = type(each.moduleLabel) == "string" and each.moduleLabel or ""
+		end
+		parts[#parts + 1] = PT.TAB_NAMES[page.key] or ""
+		return table.concat(parts, " ")
+	end
+	local function choiceWords(r)
+		local def = ns and r.kind == "choice" and ns.Def(r.path)
+		local out = {}
+		local ok, list = pcall(function() return def and ns.Choices(def) or {} end)
+		for _, each in ipairs(ok and type(list) == "table" and list or {}) do
+			if type(each) == "table" and type(each[2]) == "string" then out[#out + 1] = each[2] end
+		end
+		return table.concat(out, "\n")
+	end
 	local groups = {}
 	local function add(name, hits)
 		if #hits == 0 then return end
@@ -62157,17 +62187,27 @@ function PT.expected(text)
 		for _, r in ipairs(page.rows) do
 			if type(r) == "string" then
 				section = r
-			else
+			elseif not ns then
 				local tier = PT.tier(words, r.label, r.tip, section, page.label)
+				if tier then hits[#hits + 1] = { label = r.label, tier = tier } end
+			elseif ns.RowShown(r.path) and not page.panelOnly then
+				local tier = PT.tier(words, r.label, r.tip, section, named(page) .. "\n" .. choiceWords(r))
 				if tier then hits[#hits + 1] = { label = r.label, tier = tier } end
 			end
 		end
 		add(page.label, hits)
 	end
 	local hits = {}
-	for _, label in ipairs(PT.PROFILE_ROWS) do
-		local tier = PT.tier(words, label, "", "Profiles", "Profiles")
-		if tier then hits[#hits + 1] = { label = label, tier = tier } end
+	if ns and ns.PanelSearch then
+		for _, record in ipairs(ns.PanelSearch.PROFILE_ROWS) do
+			local tier = PT.tier(words, record.label, record.tip, record.section, "Profiles")
+			if tier then hits[#hits + 1] = { label = record.label, tier = tier } end
+		end
+	else
+		for _, label in ipairs(PT.PROFILE_ROWS) do
+			local tier = PT.tier(words, label, "", "Profiles", "Profiles")
+			if tier then hits[#hits + 1] = { label = label, tier = tier } end
+		end
 	end
 	add("Profiles", hits)
 	hits = {}
@@ -62182,7 +62222,7 @@ function PT.expected(text)
 	end)
 	local list = {}
 	for _, group in ipairs(groups) do
-		list[#list + 1] = "#" .. group.name
+		list[#list + 1] = ns and "#" or ("#" .. group.name)
 		for _, hit in ipairs(group.hits) do list[#list + 1] = hit.label end
 	end
 	return list
@@ -62208,16 +62248,20 @@ function PT.rowsOn(label)
 	return n
 end
 
+function PT.plain(text)
+	return ((text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
 function PT.found(W)
 	local _, child = PT.right(W)
 	local items = {}
 	for _, fs in ipairs(child.fonts) do
 		if fs.shown and fs.text ~= "" and fs.text ~= "No settings match." then
-			items[#items + 1] = { "#" .. fs.text, select(2, W.rectOf(fs)) }
+			items[#items + 1] = { PT.ns and "#" or ("#" .. fs.text), select(2, W.rectOf(fs)) }
 		end
 	end
 	for _, r in ipairs(PT.shownRows(W)) do
-		items[#items + 1] = { r.fonts[1].text, select(2, W.rectOf(r)) + 16 }
+		items[#items + 1] = { PT.ns and PT.plain(r.fonts[1].text) or r.fonts[1].text, select(2, W.rectOf(r)) + 16 }
 	end
 	table.sort(items, function(a, b) return a[2] > b[2] end)
 	local list = {}
@@ -62232,6 +62276,7 @@ function PT.runSearchProfiles()
 		local W = PT.open()
 		local ns = W.ns
 		PT.steps = ns.SETUP_STEPS
+		PT.ns = ns
 		local box = PT.searchBox(W)
 		local function find(text)
 			PT.type(box, text)
@@ -62252,18 +62297,18 @@ function PT.runSearchProfiles()
 		local rows = PT.shownRows(W)
 		local opacity
 		for _, r in ipairs(rows) do
-			if r.fonts[1].text == "Background opacity" and not opacity then opacity = r end
+			if PT.plain(r.fonts[1].text) == "Background opacity" and not opacity then opacity = r end
 		end
 		PT.press(W, PT.control(opacity), 0.5)
 		check("search: a row found is usable where it is", opacity ~= nil and ns.Get("general.backdropAlpha") == 50 and PT.box(opacity).editText == "50", tostring(ns.Get("general.backdropAlpha")))
 		find("restyle nameplates")
 		local switch = PT.shownRows(W)[1]
 		PT.press(W, PT.control(switch))
-		check("search: a tick box found works, and its row is the one on the page too", switch.fonts[1].text == "Restyle nameplates" and ns.Get("nameplates.enabled") == false)
+		check("search: a tick box found works, and its row is the one on the page too", PT.plain(switch.fonts[1].text) == "Restyle nameplates" and ns.Get("nameplates.enabled") == false)
 		find("target colour")
 		local dim
 		for _, r in ipairs(PT.shownRows(W)) do
-			if r.fonts[1].text == "Target colour" then dim = r end
+			if PT.plain(r.fonts[1].text) == "Target colour" then dim = r end
 		end
 		check("search: a row whose setting is off is dim here as well", dim ~= nil and dim.alpha < 1)
 		PT.press(W, PT.control(dim))
@@ -62376,6 +62421,7 @@ function PT.runSearchProfiles()
 		check("search index: a result of setup opens setup at its step", S.cur ~= nil and S.cur >= 1 and ns.SETUP_STEPS[S.cur].id == "look", tostring(S.cur))
 		clean(W, "search order")
 		clean(W, "search")
+		PT.ns = nil
 	end)
 
 	TOC.guard(function()
