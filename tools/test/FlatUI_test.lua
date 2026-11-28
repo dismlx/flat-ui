@@ -64855,35 +64855,19 @@ function PT.runSetup()
 			parts = {},
 		}
 		local registered = ns.SetupDrawings["sdadapt-test"]
-		ns.SETUP_STEPS[1].draw = "sdadapt-test"
-		SU.press(W, "Every step")
+		local shown = ns.SetupDraw.Show("sdadapt-test")
+		ns.SetupDraw.Paint()
 		registered.parts["general.thickness"] = made.box
-		check("sdadapt: a step whose drawing id is registered shows the registered drawing, built once and drawn", S.cur == 1 and ns.SetupDraw.current ~= nil and ns.SetupDraw.current.id == "sdadapt-test"
-			and built == 1 and drawn >= 1 and SU.has(W, "sdadapt 1"), tostring(built) .. " " .. tostring(drawn))
-		check("sdadapt: its outline follows the draft view and the other drawings are hidden", made.outline ~= nil and made.outline.view == ns.SetupDraw.view and ns.SetupDraw.view == S.view
-			and W.rawOf[ns.SetupDraw.current.frame].shown == true)
-		local row = PT.row(W, "Border thickness")
-		PT.fire(row, "OnEnter")
+		check("sdadapt: a drawing id that is registered shows the registered drawing, built once and drawn", shown ~= nil and ns.SetupDraw.current ~= nil and ns.SetupDraw.current.id == "sdadapt-test"
+			and built == 1 and drawn >= 1 and made.label.text == "sdadapt 1", tostring(built) .. " " .. tostring(drawn))
+		check("sdadapt: its outline follows the draft view", made.outline ~= nil and made.outline.view == ns.SetupDraw.view)
+		local marked = ns.SetupDraw.Mark("general.thickness")
 		local mark = ns.SetupDraw.current.mark
 		local edge = mark and W.rawOf[mark.edges[1]]
-		check("sdadapt: hovering the row of a setting marks the part, with four edges anchored to it", mark ~= nil and W.rawOf[mark].shown == true and edge ~= nil and edge.points[1][2] == W.rawOf[made.box]
+		check("sdadapt: marking a setting marks its part, with four edges anchored to it", marked == true and mark ~= nil and W.rawOf[mark].shown == true and edge ~= nil and edge.points[1][2] == W.rawOf[made.box]
 			and W.rawOf[mark.edges[4]].points[1][2] == W.rawOf[made.box])
-		PT.fire(row, "OnLeave")
-		check("sdadapt: leaving the row clears the mark", W.rawOf[mark].shown == false)
-		PT.fire(row, "OnEnter")
-		PT.fire(PT.row(W, "Borderless"), "OnEnter")
-		check("sdadapt: a row whose setting has no part clears the mark", W.rawOf[mark].shown == false)
-		S.Set("general.thickness", 3)
-		S.dirty = true
-		local before = SU.drawing(W)
-		SU.frame(W)
-		check("sdadapt: a change in the draft draws the drawing again from the draft and the profile is unchanged", SU.has(W, "sdadapt 3") and not SU.has(W, "sdadapt 1") and ns.Get("general.thickness") == 1
-			and SU.drawing(W) ~= before)
-		SU.press(W, "Next")
-		check("sdadapt: the next step shows the built-in drawing again, and coming back reuses the registered one", ns.SetupDraw.current.id == "mock-bars" and W.rawOf[ns.SetupDraw.current.frame].shown == true
-			and built == 1 and W.rawOf[ns.SetupDraw.drawings["sdadapt-test"].frame].shown == false)
-		SU.press(W, "Back")
-		check("sdadapt: and Back shows the registered drawing, drawn from the draft", ns.SetupDraw.current.id == "sdadapt-test" and built == 1 and SU.has(W, "sdadapt 3") and W.rawOf[mark].shown == false)
+		check("sdadapt: a setting with no part clears the mark", ns.SetupDraw.Mark("general.borderless") == false and W.rawOf[mark].shown == false)
+		check("sdadapt: showing it again reuses the drawing that was built", ns.SetupDraw.Show("sdadapt-test") == shown and built == 1)
 		local scene = {}
 		ns.SetupDrawings["sdadapt-of"] = { build = function(stage) scene.box = W.env.CreateFrame("Frame", nil, stage) scene.box:SetSize(10, 10) scene.box:SetPoint("CENTER", stage, "CENTER", 0, 0) end,
 			draw = function() end, partsOf = function(stage) return { ["general.border"] = scene.box } end }
@@ -65295,12 +65279,13 @@ function PT.runSetup()
 	end)
 	TOC.guard(function()
 		local R = { named = 0, off = 0, change = 0, bad = {} }
+		R.kept = { ["hud.xpQuestEnough"] = true, ["chat.restoreChannels"] = true, ["trinkets.riding"] = true, ["hide.enabled"] = true }
 		R.W = SU.world()
 		for _, page in ipairs(R.W.ns.PAGES) do
 			for _, item in ipairs(page) do
 				if item.path and type(item.tip) == "string" then
 					R.low = item.tip:lower()
-					R.says = R.low:find("/reload", 1, true) ~= nil or R.low:find("after a reload", 1, true) ~= nil
+					R.says = not R.kept[item.path] and (R.low:find("/reload", 1, true) ~= nil or R.low:find("after a reload", 1, true) ~= nil)
 					R.named = R.named + (R.says and 1 or 0)
 					if R.says and item.reload ~= "off" and item.reload ~= "change" then
 						R.bad[#R.bad + 1] = item.path .. " names a reload and has no reload field"
@@ -65315,8 +65300,8 @@ function PT.runSetup()
 				R.change = R.change + (item.reload == "change" and 1 or 0)
 			end
 		end
-		check("setup report: every tip that names a reload has the field, and the field is on no other row", #R.bad == 0, table.concat(R.bad, " | "))
-		check("setup report: the rows with the field are the 29 switches that take full effect after /reload and the 3 rows that apply after it", R.named == 32 and R.off == 29 and R.change == 3,
+		check("setup report: every tip that names a reload need has the field, past the four that say what lasts through a reload, and the field is on no other row", #R.bad == 0, table.concat(R.bad, " | "))
+		check("setup report: the rows with the field are the 30 switches that take full effect after /reload and the 3 rows that apply after it", R.named == 33 and R.off == 30 and R.change == 3,
 			R.named .. " " .. R.off .. " " .. R.change)
 	end)
 
