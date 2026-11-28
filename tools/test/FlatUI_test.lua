@@ -70732,7 +70732,7 @@ TOC.guard(function()
 			opts.char = { trackers = o.list }
 			opts.list = nil
 		end
-		local options = { ["trackers.click"] = "none" }
+		local options = { ["trackers.click"] = "none", ["charges.enabled"] = false }
 		for k, v in pairs(o.options or {}) do
 			options[k] = v
 		end
@@ -71517,12 +71517,13 @@ TOC.guard(function()
 		local Q = TK.up({ list = { TK.shield() } })
 		Q.giveBuff(905, { applications = 3, remaining = 600 })
 		Q.auraChanged()
-		TK.step(Q, 0.3)
+		TK.step(Q, 1)
+		TK.step(Q, 1)
 		local qc = TK.count(Q)
 		for _ = 1, 10 do
 			Q.advance(1)
 		end
-		check("one tracker and no event for 10 s: no pass runs and no timer waits", qc.n == 0 and #Q.timers == 0, qc.n .. " " .. #Q.timers)
+		check("one tracker and no event for 10 s after its green flash: no pass runs and no timer waits", qc.n == 0 and #Q.timers == 0, qc.n .. " " .. #Q.timers)
 		for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
 			local X = TK.up({ list = { TK.shield() } })
 			local xc = TK.count(X)
@@ -71643,6 +71644,7 @@ TOC.guard(function()
 			W.giveBuff(905, { applications = 3, remaining = 600 })
 			W.auraChanged()
 			TK.step(W, 0.3)
+			TK.step(W, 1)
 			return W, TK.parts(W, TK.list(W)[1])
 		end
 		local function allShown(W, p)
@@ -71659,6 +71661,8 @@ TOC.guard(function()
 		W.giveBuff(905, { applications = 3, remaining = 600 })
 		W.auraChanged()
 		TK.step(W, 0.3)
+		check("Show, Only when low or missing: a buff that comes back flashes at full alpha for a moment", p.frame.alpha == 1 and p.fix ~= nil and p.fix.shown)
+		TK.step(W, 1)
 		check("Show, Only when low or missing: hidden again when fine", p.frame.alpha == 0)
 		W.takeBuff(905)
 		W.auraChanged()
@@ -71667,6 +71671,7 @@ TOC.guard(function()
 		W.giveBuff(905, { applications = 3, remaining = 600 })
 		W.auraChanged()
 		TK.step(W, 0.3)
+		TK.step(W, 1)
 		check("Show, Only when low or missing: hidden once more", p.frame.alpha == 0)
 		W.beginFight()
 		TK.step(W, 0.3)
@@ -71709,6 +71714,7 @@ TOC.guard(function()
 		T.giveBuff(52127, { applications = 3, remaining = 600 })
 		T.auraChanged()
 		TK.step(T, 0.3)
+		TK.step(T, 1)
 		local list = TK.list(T)
 		local function xs()
 			local out = {}
