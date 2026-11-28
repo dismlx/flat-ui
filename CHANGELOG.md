@@ -1,6 +1,9 @@
 ## 0.5.52
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Combat text: new row **Pet missing warning** (on), under **Warnings** on the **You and warnings** tab: for a hunter or warlock with no pet out, **Pet missing** shows in the middle of the screen with the icon of your highest summon (Call Pet for a hunter, or **Pet dead** with Revive Pet once your pet has died), and gently breathes until a pet is out. It waits a moment after your pet goes, so a mount that takes it away is not taken for a missing pet. It stays away while you are mounted, on a flight path, dead, resting in a city or inn or in a vehicle, for a few seconds after you log in, change zone or get off your mount, and while a warlock's demon is sacrificed. New rows **Pet missing colour**, **Size of Pet missing** and **Pet missing sound** (**None**; plays once as it starts).
+- Combat text: new row **Pet low health warning** (on) with **Pet low below** (35%): for a hunter or warlock, "Pet 23%" in red in the middle of the screen while your pet's health is under the line, read at most once a second, breathing faster the lower it goes, and gone as your pet heals over the line or dies, when Pet missing takes over. In a fight where the game keeps your pet's health from addons, the game still draws the line and its share, at a steady pace and with no sound. New rows **Pet low health colour** and **Pet low health sound** (**None**; at most once each time it falls under the line).
+- Combat text: the pet warnings are greyed for classes without a pet, and setup leaves them out.
 
 ## 0.5.51
 
