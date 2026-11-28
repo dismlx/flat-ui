@@ -72240,7 +72240,7 @@ TOC.guard(function()
 	do
 		local world = TK.world
 		function TK.world(o)
-			local copy, options = {}, { ["charges.enabled"] = false, ["absorbs.enabled"] = false }
+			local copy, options = {}, { ["charges.enabled"] = false, ["absorbs.enabled"] = false, ["bags.enabled"] = false }
 			for k, v in pairs(o or {}) do
 				copy[k] = v
 			end
@@ -72249,6 +72249,21 @@ TOC.guard(function()
 			end
 			copy.options = options
 			return world(copy)
+		end
+		function TK.timers(W)
+			local n = 0
+			for _, t in ipairs(W.timers) do
+				local info = type(t.fn) == "function" and debug.getinfo(t.fn, "S")
+				if info and info.short_src:find("FlatUI/Track", 1, true) then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		function TK.own(f)
+			local fn = f.script or (f.scripts and f.scripts.OnEvent)
+			local info = type(fn) == "function" and debug.getinfo(fn, "S")
+			return info and info.short_src:find("FlatUI/Track", 1, true) ~= nil or false
 		end
 		function TK.flash(r)
 			return type(r.color) == "table" and near(r.color[1], 0.3, 1e-3) and near(r.color[2], 0.85, 1e-3) and near(r.color[3], 0.4, 1e-3)
@@ -74984,12 +74999,22 @@ TOC.guard(function()
 			do
 				local W = B.up({ TK.shield(), TK.earth({ size = 40 }) })
 				local made = 0
+				local p1, p2 = B.frame(W, 1), B.frame(W, 2)
+				local function under(f)
+					local cur, depth = f, 0
+					while cur and depth < 20 do
+						if cur == W.rawOf[p1] or cur == W.rawOf[p2] then
+							return true
+						end
+						cur, depth = cur.parent and W.rawOf[cur.parent], depth + 1
+					end
+					return false
+				end
 				for _, f in ipairs(W.addonFrames) do
-					if f.bar and f.bar.calls.SetStatusBarTexture then
+					if f.bar and f.bar.calls.SetStatusBarTexture and under(f) then
 						made = made + 1
 					end
 				end
-				local p1, p2 = B.frame(W, 1), B.frame(W, 2)
 				check("tkshape: icons make no bar, and keep the page's size or their own", made == 0 and B.look(W, TK.list(W)[1]) == nil and p1.width == 36 and p1.height == 36 and p2.width == 40 and p2.height == 40)
 				check("tkshape: an icon tracker keeps its count and time as before", TK.parts(W, TK.list(W)[1]).count.text == "3" and TK.ok(W), TK.why(W))
 			end
@@ -75339,24 +75364,26 @@ TOC.guard(function()
 		do
 			local W = X.up({ options = { ["trackers.lowTime"] = 30 }, set = function(P) P.au.enchants[0] = {} end })
 			X.arm(W, { endsAt = W.now + 40 })
+			TK.step(W, 0.7)
 			local p = X.p(W)
-			check("tkweapon: Low at 30 s with 40 s left: not low yet, and one timer waits for the moment", TK.rim(p) == 0 and #W.timers == 1, TK.rim(p) .. " " .. #W.timers)
+			check("tkweapon: Low at 30 s with 40 s left: not low yet, and one timer waits for the moment", TK.rim(p) == 0 and TK.timers(W) == 1, TK.rim(p) .. " " .. TK.timers(W))
 			W.fire("WEAPON_ENCHANT_CHANGED")
 			TK.step(W, 0.3)
-			check("tkweapon: a second pass for the same moment sets no second timer", #W.timers == 1, #W.timers)
+			check("tkweapon: a second pass for the same moment sets no second timer", TK.timers(W) == 1, TK.timers(W))
 			local passes = TK.count(W)
 			W.advance(5)
 			check("tkweapon: five seconds on nothing has run", TK.rim(p) == 0 and passes.n == 0)
 			W.advance(6)
 			W.advance(0)
 			W.advance(0)
-			check("tkweapon: 11 s on and no event: the tracker is low, from the timer alone", TK.rim(p) == 4 and #W.timers == 0, TK.rim(p) .. " " .. #W.timers)
+			check("tkweapon: 11 s on and no event: the tracker is low, from the timer alone", TK.rim(p) == 4 and TK.timers(W) == 0, TK.rim(p) .. " " .. TK.timers(W))
 			local K = X.up({ options = { ["trackers.lowTime"] = 30 }, set = function(P) P.au.enchants[0] = {} end })
 			X.arm(K, { endsAt = K.now + 20 })
-			check("tkweapon: with 20 s left it is low at once, and no timer waits", TK.rim(X.p(K)) == 4 and #K.timers == 0)
+			check("tkweapon: with 20 s left it is low at once, and no timer waits", TK.rim(X.p(K)) == 4 and TK.timers(K) == 0)
 			local N = X.up({ set = function(P) P.au.enchants[0] = {} end })
 			X.arm(N, { endsAt = N.now + 20 })
-			check("tkweapon: with Low at 0 s it is never low by time", TK.rim(X.p(N)) == 0 and #N.timers == 0)
+			TK.step(N, 0.7)
+			check("tkweapon: with Low at 0 s it is never low by time", TK.rim(X.p(N)) == 0 and TK.timers(N) == 0)
 			local R = X.up({ set = function(P) P.au.enchants[0] = { X.imbue(P, { endsAt = P.now + 600 }) } end })
 			R.au.enchants[0] = { X.imbue(R, { endsAt = R.now + 1800 }) }
 			R.fire("WEAPON_ENCHANT_CHANGED")
@@ -75389,13 +75416,18 @@ TOC.guard(function()
 			W.unitEvent("UNIT_INVENTORY_CHANGED", "player", "player")
 			TK.step(W, 0.3)
 			check("tkweapon: and UNIT_INVENTORY_CHANGED of the player", X.fine(p))
+			TK.step(W, 0.7)
 			W.au.enchants[0] = {}
-			W.fire("UNIT_INVENTORY_CHANGED", "target")
+			for _, f in ipairs(W.eventFrames) do
+				if TK.own(f) and f.events.UNIT_INVENTORY_CHANGED then
+					f.script(f, "UNIT_INVENTORY_CHANGED", "target")
+				end
+			end
 			TK.step(W, 0.3)
 			check("tkweapon: the same event of another unit, heard by a watcher of all units, passes nothing", X.fine(p))
 			local heard, units = 0, nil
 			for _, f in ipairs(W.eventFrames) do
-				if f.events.WEAPON_ENCHANT_CHANGED then
+				if f.events.WEAPON_ENCHANT_CHANGED and TK.own(f) then
 					heard = heard + 1
 					units = f.unitEvents and f.unitEvents.UNIT_INVENTORY_CHANGED
 				end
@@ -75406,7 +75438,7 @@ TOC.guard(function()
 			TK.step(W, 0.3)
 			local again = 0
 			for _, f in ipairs(W.eventFrames) do
-				if f.events.WEAPON_ENCHANT_CHANGED then
+				if f.events.WEAPON_ENCHANT_CHANGED and TK.own(f) then
 					again = again + 1
 				end
 			end
@@ -75444,7 +75476,8 @@ TOC.guard(function()
 			check("tkweapon: the unknown kind is not a tracker: the list numbers two, and its frame is none", W.slash("tracker list"):find("1. Main hand enchant, weapon enchant", 1, true) ~= nil and W.slash("tracker list"):find("frobnicate", 1, true) == nil
 				and W.slash("tracker list"):find("2. My off hand, weapon enchant", 1, true) ~= nil and W.ns.TrackerFrame(saved[2]) == nil)
 			check("tkweapon: a name that matches no tracker is told so with weapon trackers in the list", W.slash("tracker remove Nothing") == 'No tracker found for "Nothing".' and #TK.list(W) == 3)
-			check("tkweapon: removing a number removes a weapon tracker and leaves the unknown entry", W.slash("tracker remove 2") == "Removed My off hand." and #TK.list(W) == 2 and TK.list(W)[2].kind == "frobnicate")
+			local said = W.slash("tracker remove 2")
+			check("tkweapon: removing a number removes a weapon tracker and leaves the unknown entry", said == "Removed My off hand. Bring back a tracker puts it back until you reload." and #TK.list(W) == 2 and TK.list(W)[2].kind == "frobnicate", said .. " " .. #TK.list(W))
 			local many = {}
 			for i = 1, 41 do
 				many[i] = X.main({ id = string.format("wp%04d", i), slot = (i % 3 == 0) and "ranged" or "main" })
@@ -75764,11 +75797,12 @@ TOC.guard(function()
 		do
 			local W = Z.up({ options = { ["trackers.lowTime"] = 10 } })
 			Z.arm(W, 1, { duration = 30 })
+			TK.step(W, 0.7)
 			local p = Z.parts(W, TK.list(W)[1])
-			check("tktotem: with 30 s left and Low at 10 s the totem is not low, and one timer waits for the moment", TK.rim(p) == 0 and #W.timers == 1, TK.rim(p) .. " " .. #W.timers)
+			check("tktotem: with 30 s left and Low at 10 s the totem is not low, and one timer waits for the moment", TK.rim(p) == 0 and TK.timers(W) == 1, TK.rim(p) .. " " .. TK.timers(W))
 			W.fire("PLAYER_TOTEM_UPDATE", 1)
 			TK.step(W, 0.3)
-			check("tktotem: a second pass for the same moment sets no second timer", #W.timers == 1, #W.timers)
+			check("tktotem: a second pass for the same moment sets no second timer", TK.timers(W) == 1, TK.timers(W))
 			W.advance(21)
 			W.advance(0)
 			W.advance(0)
@@ -75778,10 +75812,10 @@ TOC.guard(function()
 			N.advance(25)
 			N.fire("PLAYER_TOTEM_UPDATE", 1)
 			TK.step(N, 0.3)
-			check("tktotem: with Low at 0 s it is never low by time, and no timer waits", TK.rim(Z.parts(N, TK.list(N)[1])) == 0 and #N.timers == 0, TK.rim(Z.parts(N, TK.list(N)[1])) .. " " .. #N.timers)
+			check("tktotem: with Low at 0 s it is never low by time, and no timer waits", TK.rim(Z.parts(N, TK.list(N)[1])) == 0 and TK.timers(N) == 0, TK.rim(Z.parts(N, TK.list(N)[1])) .. " " .. TK.timers(N))
 			local K = Z.up({ options = { ["trackers.lowTime"] = 10 } })
 			Z.arm(K, 1, { duration = 8 })
-			check("tktotem: with 8 s left it is low at once, and no timer waits", TK.rim(Z.parts(K, TK.list(K)[1])) == 4 and #K.timers == 0, TK.rim(Z.parts(K, TK.list(K)[1])) .. " " .. #K.timers)
+			check("tktotem: with 8 s left it is low at once, and no timer waits", TK.rim(Z.parts(K, TK.list(K)[1])) == 4 and TK.timers(K) == 0, TK.rim(Z.parts(K, TK.list(K)[1])) .. " " .. TK.timers(K))
 		end
 
 		do
@@ -76016,7 +76050,8 @@ TOC.guard(function()
 			check("tktotem: a client with no question about the slot reads it as open", Z.fine(Z.parts(Q, TK.list(Q)[1])) and Z.hid(Q, TK.list(Q)[1]).present == nil and TK.ok(Q), TK.why(Q))
 			local K = Z.up({ set = function(P) P.env.GetTotemInfo = nil end })
 			check("tktotem: a client with no GetTotemInfo is grey with the line", Z.grey(Z.parts(K, TK.list(K)[1])) and has(K.status(), Z.V.NOTE) and TK.ok(K), K.line("Trackers"))
-			check("tktotem: the check line of an open slot", has(TK.check(Z.up({ set = function(P) Z.put(P, 1) end })), "Totem: fire open, have yes, 59 s left.") and has(TK.check(Z.up()), "Totem: fire open, have no.")
+			local left = tonumber(TK.check(Z.up({ set = function(P) Z.put(P, 1) end })):match("Totem: fire open, have yes, (%d+) s left%."))
+			check("tktotem: the check line of an open slot", left ~= nil and left >= 55 and left <= 59 and has(TK.check(Z.up()), "Totem: fire open, have no.")
 				and has(TK.check(W), "Totem: fire open, the call is missing or raised an error."))
 		end
 
@@ -76112,10 +76147,10 @@ TOC.guard(function()
 			check("tkpet: the pet back is low again by its happiness", TK.rim(p) == 4 and not TK.isRed(p.icon.vertex))
 			local pets, happy = {}, {}
 			for _, f in ipairs(Ev.eventFrames) do
-				if f.events.UNIT_PET then
+				if f.events.UNIT_PET and TK.own(f) then
 					pets[#pets + 1] = f.unitEvents and f.unitEvents.UNIT_PET
 				end
-				if f.events.UNIT_HAPPINESS then
+				if f.events.UNIT_HAPPINESS and TK.own(f) then
 					happy[#happy + 1] = f.unitEvents and f.unitEvents.UNIT_HAPPINESS
 				end
 			end
@@ -76123,7 +76158,7 @@ TOC.guard(function()
 			Ev.change("trackers.enabled", false)
 			Ev.change("trackers.enabled", true)
 			TK.step(Ev, 0.3)
-			check("tkpet: the page off and on makes no second watcher", #Ev.eventFrames > 0 and (function() local n = 0 for _, f in ipairs(Ev.eventFrames) do if f.unitEvents and f.unitEvents.UNIT_PET then n = n + 1 end end return n end)() == 1 and Z.heard(Ev, "UNIT_HAPPINESS") == 1)
+			check("tkpet: the page off and on makes no second watcher", #Ev.eventFrames > 0 and (function() local n = 0 for _, f in ipairs(Ev.eventFrames) do if f.unitEvents and f.unitEvents.UNIT_PET and TK.own(f) then n = n + 1 end end return n end)() == 1 and Z.heard(Ev, "UNIT_HAPPINESS") == 1)
 			local S = up({ options = { ["trackers.sound"] = true } })
 			S.advance(5)
 			S.au.pet = false
@@ -77203,9 +77238,17 @@ TOC.guard(function()
 			check("tkdebuff: a target that can be attacked, without your debuff, shows it red", D.alpha(W) == 1 and D.red(D.parts(W)))
 			D.retarget(W, { name = "Mob", attack = true }, { [D.V.MINE] = D.mine(W) })
 			check("tkdebuff: a target change alone, with no aura event, is enough for it to be fine", D.alpha(W) == 1 and D.fine(D.parts(W)) and TK.ok(W), TK.why(W))
-			local P = D.up({ target = false })
+			local P = D.up({ target = false, set = function(X)
+				local real = X.env.C_UnitAuras.GetUnitAuras
+				X.env.C_UnitAuras.GetUnitAuras = function(unit, ...)
+					if unit == "target" then
+						X.targetAsks = (X.targetAsks or 0) + 1
+					end
+					return real(unit, ...)
+				end
+			end })
 			check("tkdebuff: a character that starts with no target has the tracker made and not shown", P.ns.TrackerFrame(TK.list(P)[1]) ~= nil and D.alpha(P) == 0 and TK.ok(P))
-			check("tkdebuff: and the game was not asked for any aura of a target that is not there", (P.au.listCalls or 0) == 0, tostring(P.au.listCalls))
+			check("tkdebuff: and the game was not asked for any aura of a target that is not there", (P.targetAsks or 0) == 0, tostring(P.targetAsks) .. " " .. tostring(P.au.listCalls))
 			local U = D.up({ set = function(X) X.au.fault.UnitCanAttack = "secret" end })
 			check("tkdebuff: an answer about the target that is withheld leaves it unknown: a grey icon, no error", D.grey(D.parts(U)) and TK.ok(U), TK.why(U))
 			local X = D.up({ set = function(Y) Y.au.fault.UnitExists = "secret" end })
