@@ -60849,7 +60849,7 @@ function PT.more(W, label)
 	PT.press(W, more)
 	local list = PT.list(W)
 	for _, line in ipairs(list and PT.linesOf(W, list) or {}) do
-		if line.text == label then
+		if line.text == label or line.text == label .. " |cff9a9cf0\226\128\162|r" then
 			PT.press(W, line.raw)
 			return line.raw
 		end
@@ -63698,6 +63698,7 @@ function PT.runMsTree()
 			return refused and ns.Get("nameplates.msWord") == "b" and W.options()["nameplates.msWord"] == "b"
 		end)())
 		ns.Set("nameplates.enabled", false)
+		ns.PanelLook.Store(true).preview = "off"
 		ns.OpenPanel()
 		PT.go(W, "Live page")
 		check("ms-tree: with the page switch off a live row is usable and another row is not", need(W, "Live row").alpha == 1 and need(W, "Plain row").alpha < 1 and need(W, "Word row").alpha < 1)
@@ -63873,7 +63874,7 @@ function PT.runMsGame()
 		local W = PT.world()
 		W.cvars.nameplateMinAlpha = nil
 		W.ns.OpenPanel()
-		PT.go(W, "Game settings")
+		PT.go(W, "Size and clicks")
 		check("ms-game: a row whose CVar the client lacks is not shown, and the others are", PT.row(W, "Far nameplate opacity") == nil and PT.row(W, "Far nameplate scale") ~= nil and PT.row(W, "Nameplate distance") ~= nil)
 		check("ms-game: and the status counts fifteen", has(W.status(), "Game settings: 15 of 15 rows not turned down so far"), W.status())
 		clean(W, "ms-game: a missing CVar")
@@ -63892,8 +63893,8 @@ function PT.runMsGame()
 		local W = PT.open()
 		local missing = {}
 		for _, spec in ipairs({
-			{ "Game settings", "Cast bars on nameplates,Nameplate distance,Nameplate style,Nameplate size,Horizontal overlap,Vertical overlap,Nameplates at the unit's feet,Target nameplate scale,Far nameplate scale,Far nameplate opacity,Opacity behind obstacles,Opacity of other nameplates with a target" },
-			{ "Chat text", "Timestamps,Class colours in chat" }, { "Fonts", "Game text size" }, { "Bags and items", "Combine bags" } }) do
+			{ "Size and clicks", "Cast bars on nameplates,Nameplate distance,Nameplate style,Nameplate size,Horizontal overlap,Vertical overlap,Nameplates at the unit's feet,Far nameplate scale,Far nameplate opacity,Opacity behind obstacles" },
+			{ "Marks and icons", "Target nameplate size,Other nameplates' opacity" }, { "Chat text", "Timestamps,Class colours in chat" }, { "Fonts", "Game text size" }, { "Item slots", "Combine bags" } }) do
 			PT.go(W, spec[1])
 			for label in spec[2]:gmatch("[^,]+") do
 				if PT.row(W, label) == nil then
@@ -63911,7 +63912,7 @@ function PT.runMsGame()
 			ns.Set(row[1], row[4])
 		end
 		local moved = #W.cvarWrites
-		for _, label in ipairs({ "Game settings", "Chat text", "Fonts", "Bags and items" }) do
+		for _, label in ipairs({ "Size and clicks", "Marks and icons", "Chat text", "Fonts", "Item slots" }) do
 			PT.go(W, label)
 			PT.press(W, PT.button(W, "Reset page"))
 			PT.press(W, PT.button(W, "Yes"))
@@ -63922,7 +63923,7 @@ function PT.runMsGame()
 				bad[#bad + 1] = row[1] .. "=" .. tostring(value(W, row))
 			end
 		end
-		check("ms-game: Reset page on the four pages writes none of the sixteen rows", #W.cvarWrites == moved and #bad == 0, joined(bad))
+		check("ms-game: Reset page on the five pages writes none of the sixteen rows", #W.cvarWrites == moved and #bad == 0, joined(bad))
 		W.defaults()
 		for _, row in ipairs(ROWS) do
 			if value(W, row) ~= row[4] then
@@ -63943,7 +63944,13 @@ function PT.runMsGame()
 		end
 		local said = W.slash("cvar")
 		local _, lineCount = said:gsub("\n", "\n")
-		check("ms-game: /flatui cvar prints a line per row with the value, the default and the secure flag", lineCount == 15 and has(said, "nameplateMaxDistance: 45.000000, default d, secure")
+		local cvarRows = 0
+		for _, page in ipairs(W.ns.PAGES) do
+			for _, item in ipairs(page) do
+				if item.key and item.cvar then cvarRows = cvarRows + 1 end
+			end
+		end
+		check("ms-game: /flatui cvar prints a line per row with the value, the default and the secure flag", cvarRows > 16 and lineCount == cvarRows - 1 and has(said, "nameplateMaxDistance: 45.000000, default d, secure")
 			and has(said, "showTimestamps: none, default d, not secure"), said)
 		W.cvars.combinedBags = nil
 		check("ms-game: and says when the client does not have one", has(W.slash("cvar"), "combinedBags: not in this client"))
