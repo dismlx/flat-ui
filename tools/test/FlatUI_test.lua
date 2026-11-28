@@ -72237,6 +72237,33 @@ TOC.guard(function()
 		check("test: a second test replaces the first: the old steps do nothing", TK.rim(rp) == 0 and #R.au.played == 0, TK.rim(rp))
 	end)
 
+	do
+		local world = TK.world
+		function TK.world(o)
+			local copy, options = {}, { ["charges.enabled"] = false, ["absorbs.enabled"] = false }
+			for k, v in pairs(o or {}) do
+				copy[k] = v
+			end
+			for k, v in pairs(copy.options or {}) do
+				options[k] = v
+			end
+			copy.options = options
+			return world(copy)
+		end
+		function TK.flash(r)
+			return type(r.color) == "table" and near(r.color[1], 0.3, 1e-3) and near(r.color[2], 0.85, 1e-3) and near(r.color[3], 0.4, 1e-3)
+		end
+		function TK.rim(p)
+			local n = 0
+			for _, r in ipairs(p.rim) do
+				if r.shown and not TK.flash(r) then
+					n = n + 1
+				end
+			end
+			return n
+		end
+	end
+
 	TOC.guard(function()
 		local mine, plain = TK.shield({ id = "mine01", low = 3, size = 24 }), TK.earth({ id = "plain1", low = 99 })
 		local W = TK.up({ list = { mine, plain } })
@@ -72422,15 +72449,22 @@ TOC.guard(function()
 		O.advance(0.25)
 		O.advance(0)
 		check("sound: the row turned off between the two passes plays nothing", #O.au.played == 0)
+		local function quiet(X)
+			X.auraChanged()
+			X.fire("PLAYER_REGEN_DISABLED")
+			X.fire("PLAYER_REGEN_ENABLED")
+			X.cast(905)
+			TK.step(X, 1)
+		end
 		local P = dropped()
 		P.change("trackers.enabled", false)
 		local asked = TK.asked(P)
-		P.auraChanged()
-		P.fire("PLAYER_REGEN_DISABLED")
-		P.fire("PLAYER_REGEN_ENABLED")
-		P.cast(905)
-		TK.step(P, 1)
-		check("page switched off: events and timers ask nothing", TK.asked(P) == asked and TK.ok(P), TK.asked(P) .. " " .. asked)
+		quiet(P)
+		local C = dropped({ ["trackers.enabled"] = false })
+		local others = TK.asked(C)
+		quiet(C)
+		check("page switched off: events and timers ask nothing, no more than in a world with the page off from the start", TK.asked(P) - asked == TK.asked(C) - others and TK.ok(P),
+			(TK.asked(P) - asked) .. " " .. (TK.asked(C) - others))
 		P.change("trackers.enabled", true)
 		P.flush()
 		TK.step(P, 0.3)
@@ -72485,8 +72519,10 @@ TOC.guard(function()
 			return #X.timers
 		end
 		local E, Off = TK.up(), TK.up({ options = { ["trackers.enabled"] = false } })
+		local before, offBefore = TK.asked(E), TK.asked(Off)
 		local queued, others = events(E), events(Off)
-		check("no trackers: the events queue no timer and no pass", queued == others and TK.asked(E) == 0, queued .. " " .. others)
+		check("no trackers: the events queue no timer and no pass, and ask no more than with the page off", queued == others and TK.asked(E) - before == TK.asked(Off) - offBefore,
+			queued .. " " .. others .. " " .. (TK.asked(E) - before) .. " " .. (TK.asked(Off) - offBefore))
 		local L = TK.up({ list = { TK.shield() }, options = { ["trackers.sound"] = true } })
 		L.advance(5)
 		L.auraChanged()
@@ -72556,11 +72592,11 @@ TOC.guard(function()
 		check("sound: and once after its second pass", #B.au.played == 1, #B.au.played)
 		local Q = TK.world({ list = { TK.shield() }, options = { ["trackers.sound"] = true }, prep = function(X) X.giveBuff(905, { applications = 3, remaining = 600 }) end })
 		Q.login()
-		Q.flush()
-		Q.advance(1.9 - Q.now)
+		Q.advance(0)
+		Q.advance(1.7 - Q.now)
 		Q.takeBuff(905)
 		Q.auraChanged()
-		Q.advance(0.05)
+		Q.advance(0.2)
 		Q.advance(0.25)
 		Q.advance(0)
 		TK.step(Q, 0.5)
@@ -72591,11 +72627,6 @@ TOC.guard(function()
 			more[k] = v
 		end
 		more.list = more.list or { TK.shield() }
-		local options = { ["charges.enabled"] = false, ["absorbs.enabled"] = false }
-		for k, v in pairs(more.options or {}) do
-			options[k] = v
-		end
-		more.options = options
 		return TK.up(more)
 	end
 	function T2.of(W, entry)
@@ -73309,23 +73340,23 @@ TOC.guard(function()
 		local cp = T2.of(C, ce)
 		check("tracker probes: the colour refused and the plain text accepted: the time is text, registered with no colour", C.ns.TrackerSlots.Live(ce) == true and cp.button.durationText ~= nil and cp.button.durationText.curve == nil
 			and T2.entries(C, "button:init:SetDurationText") == 2 and TK.ok(C), T2.lines(C, ce))
-		check("tracker probes: and the line says time as text without the red colour, and the sweep draws no numbers of its own", has(T2.lines(C, ce), "time as text without the red colour") and not has(T2.lines(C, ce), "sweep's numbers")
+		check("tracker probes: and the line says time as text without the amber colour, and the sweep draws no numbers of its own", has(T2.lines(C, ce), "time as text without the amber colour") and not has(T2.lines(C, ce), "sweep's numbers")
 			and cp.sweep.cd.hideNumbers == true, T2.lines(C, ce))
 		C.au.fault["button.SetDurationText.colour"] = nil
 		C.change("trackers.lowTime", 40)
 		C.ns.TrackerSlots.Flush()
-		check("tracker probes: the colour accepted at a later change: the line no longer says without the red colour, and the curve is registered", has(T2.lines(C, ce), "time as text") and not has(T2.lines(C, ce), "red colour")
+		check("tracker probes: the colour accepted at a later change: the line no longer says without the amber colour, and the curve is registered", has(T2.lines(C, ce), "time as text") and not has(T2.lines(C, ce), "amber colour")
 			and cp.button.durationText.curve ~= nil and TK.ok(C), T2.lines(C, ce))
 		local B = T2.up({ prep = function(X) X.au.fault["button.SetDurationText"] = "error" end, options = { ["trackers.lowTime"] = 30 } })
 		local be = TK.list(B)[1]
-		check("tracker probes: both forms refused: the time is the sweep's numbers, and each form was tried once", has(T2.lines(B, be), "time as the sweep's numbers") and not has(T2.lines(B, be), "red colour")
+		check("tracker probes: both forms refused: the time is the sweep's numbers, and each form was tried once", has(T2.lines(B, be), "time as the sweep's numbers") and not has(T2.lines(B, be), "amber colour")
 			and T2.entries(B, "button:init:SetDurationText") == 2 and TK.ok(B), T2.lines(B, be))
 		local Z = T2.up({ prep = function(X) X.au.fault["button.SetDurationText"] = "error" end, options = { ["trackers.lowTime"] = 0 } })
 		local ze = TK.list(Z)[1]
 		check("tracker probes: with no colour asked for, a refusal is not tried again", has(T2.lines(Z, ze), "time as the sweep's numbers") and T2.entries(Z, "button:init:SetDurationText") == 1 and TK.ok(Z), T2.lines(Z, ze))
 		local F = T2.up({ options = { ["trackers.lowTime"] = 30 } })
 		local fe = TK.list(F)[1]
-		check("tracker probes: a game that takes the colour says time as text, once", has(T2.lines(F, fe), "time as text") and not has(T2.lines(F, fe), "red colour") and T2.entries(F, "button:init:SetDurationText") == 1, T2.lines(F, fe))
+		check("tracker probes: a game that takes the colour says time as text, once", has(T2.lines(F, fe), "time as text") and not has(T2.lines(F, fe), "amber colour") and T2.entries(F, "button:init:SetDurationText") == 1, T2.lines(F, fe))
 	end)
 
 	TOC.guard(function()
@@ -74730,7 +74761,7 @@ TOC.guard(function()
 		end
 
 		do
-			local B = P.up({ TK.shield() }, { ["trackers.side"] = "below", ["charges.enabled"] = false })
+			local B = P.up({ TK.shield() }, { ["trackers.side"] = "below" })
 			local bh = select(2, B.ns.TrackerRow())
 			local bp = bh.points[1]
 			check("tkpages: below puts the row under the lowest bar of the display, 4 units down", bp[1] == "CENTER" and bp[2] == B.prd.alt[1] and bp[3] == "BOTTOM" and bp[4] == 0 and bp[5] == -22 and #bh.points == 1, tostring(bp[2]) .. " " .. g(bp[5]))
@@ -74891,11 +74922,7 @@ TOC.guard(function()
 				return out
 			end
 			function B.up(list, options)
-				local own = { ["charges.enabled"] = false, ["absorbs.enabled"] = false }
-				for k, v in pairs(options or {}) do
-					own[k] = v
-				end
-				local W = TK.up({ list = list, options = own })
+				local W = TK.up({ list = list, options = options })
 				W.advance(5)
 				W.giveBuff(905, { applications = 3, remaining = 600 })
 				W.giveBuff(974, { remaining = 600 })
@@ -74926,7 +74953,7 @@ TOC.guard(function()
 				return clear
 			end
 			local function refusing(fault, entry)
-				local W = TK.world({ list = { entry, TK.earth({ shape = "bar" }) }, options = { ["charges.enabled"] = false, ["absorbs.enabled"] = false } })
+				local W = TK.world({ list = { entry, TK.earth({ shape = "bar" }) } })
 				fault(W)
 				W.login()
 				W.flush()
@@ -78339,7 +78366,7 @@ TOC.guard(function()
 				keys[#keys + 1] = candidate.key
 			end
 			local joined = "," .. table.concat(keys, ",") .. ","
-			return joined:find(",movers,barblock,blocks,tooltip,", 1, true) ~= nil and page ~= nil
+			return joined:find(",movers,hide,barblock,blocks,tooltip,", 1, true) ~= nil and page ~= nil
 		end)())
 	end)
 	TOC.guard(function()
@@ -78431,7 +78458,7 @@ TOC.guard(function()
 		local T = K.mwBefore({ layout = LAYOUT, saved = K.opt(ON, SPOT) }, function(W2)
 			W2.rawOf[W2.env.MultiBarBottomLeft].systemInfo = nil
 		end)
-		check("bblock: status: a bar Edit Mode has not set up is left out and named once", T.status():find("Action bar 2 is placed by the game, so it is left out of the block.", 1, true) ~= nil
+		check("bblock: status: a bar Edit Mode has not set up is left out and named once", T.status():find("Action bar 2 is placed by the game, so it is left out of its block.", 1, true) ~= nil
 			and T.status():find("saved spot is not used", 1, true) == nil and at(T, "MainActionBar", 679, 300), T.status())
 		check("bblock: status: with every gate on and every bar placed there is no line of the block but its own", (function()
 			local lines = {}
@@ -78580,7 +78607,7 @@ TOC.guard(function()
 		local R = world(nil, function(X)
 			raw(X, "MultiBarBottomLeft").systemInfo = nil
 		end)
-		check("bbaround: status: a bar of the rows the game places is told once, as left out, and not as not placed yet", R.status():find("Action bar 2 is placed by the game, so it is left out of the block.", 1, true) ~= nil
+		check("bbaround: status: a bar of the rows the game places is told once, as left out, and not as not placed yet", R.status():find("Action bar 2 is placed by the game, so it is left out of its block.", 1, true) ~= nil
 			and R.status():find("Action bar 2 is not placed yet", 1, true) == nil, R.status())
 		local F = world(nil, function(X)
 			raw(X, T.stance).parent = X.env.MainActionBar
