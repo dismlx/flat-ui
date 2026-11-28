@@ -216,7 +216,7 @@ local function Resolve(name)
 	local first, rest = name:match("^([^.]+)%.?(.*)$")
 	local at = _G[first]
 	for key in rest:gmatch("[^.]+") do
-		if type(at) ~= "table" or ns.IsSecret(at) then
+		if type(at) ~= "table" or ns.IsSecret(at) or ns.Forbidden(at) then
 			return nil
 		end
 		local ok, child = pcall(function()
