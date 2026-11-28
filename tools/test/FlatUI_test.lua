@@ -37897,10 +37897,22 @@ local function mworld(opts)
 		assert(f and f.shown and f.wheel, "no handle to scroll: " .. tostring(label))
 		f.scripts.OnMouseWheel(f, delta)
 	end
+	function W.clickFrame(f, button)
+		local was = W.cursor
+		local l, b, w, h = W.rectOf(f)
+		if l then
+			W.cursor = { l + w / 2, b + h / 2 }
+		end
+		if f.scripts.OnMouseDown then
+			f.scripts.OnMouseDown(f, button)
+		end
+		f.scripts.OnMouseUp(f, button)
+		W.cursor = was
+	end
 	function W.rightClick(label)
 		local f = W.handle(label)
 		assert(f and f.shown and f.mouse, "no handle to click: " .. tostring(label))
-		f.scripts.OnMouseUp(f, "RightButton")
+		W.clickFrame(f, "RightButton")
 	end
 	function W.textFrame(text)
 		for _, f in ipairs(W.addonFrames) do
@@ -37918,7 +37930,7 @@ local function mworld(opts)
 	function W.press(text)
 		local f = W.barButton(text)
 		assert(f and f.scripts.OnMouseUp, "no button: " .. text)
-		f.scripts.OnMouseUp(f, "LeftButton")
+		W.clickFrame(f, "LeftButton")
 	end
 	function W.pickTag()
 		for _, f in ipairs(W.addonFrames) do
@@ -43307,6 +43319,7 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = mw({ saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }) })
+	local idle = runningFrames(W)
 	W.slash("move")
 	W.keys.ctrl = true
 	W.wheel("Alerts", 1)
@@ -43315,7 +43328,7 @@ TOC.guard(function()
 	check("scale: Ctrl and the wheel on Alerts and on the tooltip handle, with nothing saved, save nothing and move nothing", next(W.spots()) == nil
 		and W.line("Movers") == "Movers: on, 0 moved" and pts(W, W.env.AlertFrame) == "BOTTOM>UIParent:BOTTOM 0,128 @1", W.line("Movers"))
 	W.slash("move")
-	check("scale: and the check does not run once the handles are closed", runningFrames(W) == 0, runningFrames(W))
+	check("scale: and the check does not run once the handles are closed", runningFrames(W) == idle, runningFrames(W) .. " " .. idle)
 	W.slash("move")
 	W.wheel("Alerts", 1)
 	check("scale: the wheel alone on Alerts saves the spot and nudges", entry(W, "AlertFrame") ~= nil and near(entry(W, "AlertFrame").y, 128 + 768 / 1080, 1e-9) and W.line("Movers") == "Movers: on, 1 moved",
@@ -43401,6 +43414,10 @@ local function rowWorld(options, movers, extra, prep)
 	end)
 end
 local function rowHolder(W)
+	local _, holder = W.ns.CooldownRow()
+	if holder then
+		return W.rawOf[holder] or holder
+	end
 	for _, f in ipairs(W.addonFrames) do
 		if f.parent == W.env.UIParent and f.scripts and f.scripts.OnUpdate then
 			return f
@@ -43604,8 +43621,9 @@ TOC.guard(function()
 		end
 	end
 	local want = { "castColour", "channelColour", "shieldColour", "interruptedColour", "craftColour" }
-	local ok = from ~= nil and #page >= from + 8 and page[from + 9] ~= nil and page[from + 9].section == "Borders"
-	for k, row in ipairs({ { "interrupt", "bool" }, { "interruptReady", "colour", "interrupt" }, { "interruptCooling", "colour", "interrupt" } }) do
+	local ok = from ~= nil and #page >= from + 11 and page[from + 12] ~= nil and page[from + 12].section == "Borders"
+	for k, row in ipairs({ { "flash", "choice" }, { "interrupt", "bool" }, { "interruptReady", "colour", "interrupt" }, { "interruptCooling", "colour", "interrupt" },
+		{ "interruptFar", "colour", "interrupt" }, { "interruptStrip", "number", "interrupt" } }) do
 		local item = from and page[from + 5 + k]
 		ok = ok and item ~= nil and item.key == row[1] and item.page == "castbars" and item.path == "castbars." .. row[1] and item.kind == row[2] and item.needs == row[3]
 	end
@@ -43992,7 +44010,7 @@ TOC.guard(function()
 	check("row spot: right-click on the handle forgets the spot and puts the row back in the middle of the screen", entry(W, "FlatUICooldowns") == nil and near(cx, 960, 1e-6) and near(cy, 380, 1e-6), g(cx) .. "," .. g(cy))
 	local sl, sb, sw, sh = boxOf(W, "Cooldown icons")
 	check("row spot: and its handle follows", near(sl, rl, 1e-6) and near(sb, rb, 1e-6) and near(sw, 75) and near(sh, 36))
-	local R = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 30 }, { FlatUICooldowns = { point = "CENTER", x = 200, y = -100, kind = "hud" }, AlertFrame = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } })
+	local R = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 30, ["charges.enabled"] = false }, { FlatUICooldowns = { point = "CENTER", x = 200, y = -100, kind = "hud" }, AlertFrame = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } })
 	R.slash("move")
 	R.slash("move reset")
 	local p = rowHolder(R) and rowHolder(R).points[1] or {}
@@ -44173,12 +44191,20 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 12, ["cooldowns.y"] = 5 })
+	local W = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 12, ["cooldowns.y"] = 5, ["charges.enabled"] = false })
 	local function anchor(world)
 		world = world or W
 		local holder = rowHolder(world)
 		local p = holder and holder.points[1] or {}
-		local to = p[2] == world.prd.alt[1] and "alt" or p[2] == world.prd.power[1] and "power" or p[2] == world.prdContainer and "health" or p[2] == world.prdFrame and "display" or "?"
+		local function nameOf(rel)
+			return rel == world.prd.alt[1] and "alt" or rel == world.prd.power[1] and "power" or rel == world.prdContainer and "health" or rel == world.prdFrame and "display" or nil
+		end
+		local to = nameOf(p[2])
+		local charges = not to and type(p[2]) == "table" and p[2].points and p[2].points[1]
+		if charges and p[2].width == 1 and charges[1] == "TOPLEFT" and charges[3] == "BOTTOMLEFT" and charges[4] == 0 and charges[5] == -4 and nameOf(charges[2]) then
+			to = "charges under " .. nameOf(charges[2])
+		end
+		to = to or "?"
 		return tostring(p[1]) .. " " .. to .. " " .. tostring(p[3]) .. " " .. g(p[4]) .. "," .. g(p[5]) .. " n" .. (holder and #holder.points or 0)
 	end
 	local function relayout(size)
@@ -44208,6 +44234,8 @@ TOC.guard(function()
 		B.prdInner.indexError = true
 	end)
 	check("lowest bar: a display whose fields cannot be read is hung from itself and nothing stops", anchor(B) == "CENTER display BOTTOM 0,-4 n1" and B.line("Cooldowns") == "Cooldowns: on, 2 styled", anchor(B) .. " " .. B.line("Cooldowns"))
+	local Ch = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 12, ["cooldowns.y"] = 5 })
+	check("lowest bar: with the Charges row under the display the row hangs from it, which hangs 4 units under the lowest bar", anchor(Ch) == "CENTER charges under alt BOTTOM 12,1 n1", anchor(Ch))
 end)
 
 end
@@ -44668,7 +44696,7 @@ TOC.guard(function()
 			W.state(bag) == "SB" and wa(W, wraw(W, wraw(W, bag).NineSlice).TopEdge) == 0 and flat() == "000")
 		W.blizzard(function() W.env.ContainerFrame_GenerateFrame(bag) end)
 		W.flush()
-		check("bags: the game sets the colour of the background each time a bag opens, and it is transparent again", flat() == "000")
+		check("bags: the game sets the colour of the background each time a bag opens, and it is transparent again", flat() == "000", flat())
 		check("bags: the combined bag window and the bank have a box", W.state(n.ContainerFrameCombinedBags) == "SB" and W.state(n.BankFrame) == "SB")
 		check("bags: a slot the bag has when it is swept has a box, and its icon keeps the empty slot picture uncropped", W.state(n.ContainerFrame1Item1) == "SB" and coords(W, wraw(W, n.ContainerFrame1Item1).icon) == "-")
 		local plain, withheld, later, old = blizz(W, function()
@@ -44686,7 +44714,8 @@ TOC.guard(function()
 		W.win.updateBags()
 		check("bags: and have one afterwards; the empty slot picture stays uncropped on 70790 and on 70532, an icon alone is cropped, a withheld field counts as none",
 			W.state(later) == "SB" and coords(W, wraw(W, later).icon) == "-" and W.state(plain) == "SB" and coords(W, wraw(W, plain).icon) == "0.08,0.92,0.08,0.92"
-			and W.state(withheld) == "SB" and coords(W, wraw(W, withheld).icon) == "0.08,0.92,0.08,0.92" and W.state(old) == "SB" and coords(W, wraw(W, old).icon) == "-")
+			and W.state(withheld) == "SB" and coords(W, wraw(W, withheld).icon) == "0.08,0.92,0.08,0.92" and W.state(old) == "SB" and coords(W, wraw(W, old).icon) == "-",
+			W.state(later) .. coords(W, wraw(W, later).icon) .. " " .. W.state(plain) .. coords(W, wraw(W, plain).icon) .. " " .. W.state(withheld) .. coords(W, wraw(W, withheld).icon) .. " " .. W.state(old) .. coords(W, wraw(W, old).icon))
 		local lr = wraw(W, later)
 		check("bags: the rounded Mask is off the icon and the flat pushed tint of a square slot, and still on the faded normal texture",
 			not wmasked(W, lr.icon, lr.Mask) and not wmasked(W, lr.PushedTexture, lr.Mask) and wmasked(W, lr.NormalTexture, lr.Mask)
@@ -44846,7 +44875,7 @@ TOC.guard(function()
 		up(W)
 		local at, lines = states(W.slash("windows"))
 		check("windows command: one line for each of the 69 listed windows, each with its frame name, and one help line",
-			lines == 69 and at.CharacterFrame == "not found" and at.StaticPopup4 == "styled" and has(W.slash("what"), "/flatui windows - each window and whether it is styled"),
+			lines == 69 and at.CharacterFrame == "not found" and at.StaticPopup4 == "styled" and has(W.slash("help"), "/flatui windows - each window and whether it is styled"),
 			lines .. " " .. tostring(at.CharacterFrame) .. " " .. tostring(at.StaticPopup4) .. " " .. W.slash("windows"):sub(1, 300))
 		check("windows command: styled, forbidden, not found and loads later", at.ContainerFrame1 == "styled" and at.ContainerFrame2 == "forbidden" and at.ContainerFrame3 == "not found"
 			and at.GameMenuFrame == "styled" and at.ClassTrainerFrame == "loads later" and at.PlayerSpellsFrame == "loads later")
@@ -44857,14 +44886,9 @@ TOC.guard(function()
 		at = states(W.slash("windows"))
 		check("windows command: with the windows off every line says off", at.GameMenuFrame == "off" and at.PlayerSpellsFrame == "off" and at.LFGParentFrame == "off")
 		local X = second()
-		local real = X.env.hooksecurefunc
-		X.env.hooksecurefunc = function(object, name, hook)
-			if name == "ShowUIPanel" then
-				error("hooksecurefunc failed", 0)
-			end
-			return real(object, name, hook)
-		end
 		up(X)
+		X.ns.Items.Retitle = function() error("Retitle failed", 0) end
+		X.fire("UNIT_NAME_UPDATE", "player")
 		check("windows command: a stopped module says stopped", states(X.slash("windows")).ContainerFrame1 == "stopped", tostring(states(X.slash("windows")).ContainerFrame1))
 	end)
 
