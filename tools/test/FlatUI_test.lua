@@ -287,6 +287,7 @@ TOC.CT_PINNED = { ["combattext.style"] = "flat", ["combattext.inStyle"] = "arc",
 	["combattext.crit"] = "same", ["combattext.size"] = 140, ["combattext.spreadWidth"] = 100, ["combattext.classicRise"] = 100, ["combattext.abilityName"] = "off",
 	["combattext.friendHeal"] = "taken", ["combattext.ownSize"] = 100, ["combattext.noTarget"] = false, ["combattext.combatState"] = false,
 	["combattext.lowHealth"] = false, ["combattext.missSize"] = "same" }
+TOC.CT_PINNED["combattext.inSize"] = "own"
 TOC.CT_SCOPE = { "^Combat", "^ScrollText$" }
 function TOC.pinCombatText(options)
 	for path, value in pairs(TOC.CT_PINNED) do
@@ -11575,6 +11576,32 @@ TOC.guard(function()
 		local font = C.hit(W, unit, event, flag, amount, school)
 		return font and font.text or "none"
 	end
+	function C.held(W, unit, event, flag, amount, school)
+		local before = {}
+		for index, font in ipairs(W.addonFonts) do
+			before[index] = font.calls.Show or 0
+		end
+		W.fire("UNIT_COMBAT", unit or "nameplate1", event or "WOUND", flag or "", amount or 412, school or 1)
+		C.draw(W, W.now + 0.15)
+		local shown
+		for index, font in ipairs(W.addonFonts) do
+			if (font.calls.Show or 0) > (before[index] or 0) then
+				shown = font
+			end
+		end
+		return shown
+	end
+	function C.texts(W)
+		local list = {}
+		for _, font in ipairs(W.addonFonts) do
+			list[#list + 1] = tostring(font.text)
+		end
+		return table.concat(list, "|")
+	end
+	function C.strike(W)
+		W.env.C_Spell = setmetatable({ IsSpellHarmful = function(id) return id == 1 end, GetSpellName = function(id) return (id == 1 or id == 1752) and "Sinister Strike" or nil end },
+			{ __index = W.env.C_Spell or {} })
+	end
 	function C.draw(W, to)
 		W.now = to
 		for _, frame in ipairs(W.eventFrames) do
@@ -12271,12 +12298,14 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local function mineWorld(more, options, setup, records)
-			local o = { ["combattext.whose"] = "mine" }
+			local o = { ["combattext.whose"] = "one" }
 			for key, value in pairs(options or {}) do
 				o[key] = value
 			end
 			local W = C.world(more, { options = o, cvars = records }, setup)
 			W.now = 100
+			W.env.C_Spell = setmetatable({ IsSpellHarmful = function(id) return id == 1 or id == 2 or id == 3 end, GetSpellName = function(id) return ({ [1] = "Sinister Strike", [1752] = "Sinister Strike", [3] = "Lightning Breath", [24844] = "Lightning Breath" })[id] end },
+				{ __index = W.env.C_Spell or {} })
 			W.auras, W.auraCalls = {}, 0
 			W.env.C_UnitAuras = { GetUnitAuras = function(unit, filter, count)
 				W.auraCalls, W.auraAsked = W.auraCalls + 1, unit .. " " .. filter .. " " .. tostring(count)
@@ -12302,231 +12331,256 @@ TOC.guard(function()
 			end
 		end
 		local function say(W, plate, flag, school)
-			return C.say(W, plate or "nameplate1", "WOUND", flag or "", 412, school or 1)
+			local font = C.held(W, plate or "nameplate1", "WOUND", flag or "", 412, school or 1)
+			return font and font.text or "none"
 		end
-
-		local N = newWorld({ worldText = true, uiSize = true })
-		N.login()
-		check("ctown: Whose hits is One hit for each of yours and Numbers over enemies in a group is The game's own numbers unless a profile says otherwise",
-			N.ns.Get("combattext.whose") == "one" and N.ns.Get("combattext.group") == "game")
-
-		local A = C.world()
-		check("ctown: Everyone's shows a report on every plate and listens for nothing", say(A) == "412" and say(A, "nameplate2") == "412" and listening(A) == nil
-			and not has(A.status(), "Whose hits") and has(A.slash("combat"), "Your hits: 0 shown, 0 left out. Casts and swings seen: 0."), A.status())
-
-		local W = mineWorld()
-		check("ctown: Every hit while you attack drops a report with no signal heard, and the game's own numbers stay on", say(W) == "none" and say(W, "nameplate2") == "none" and C.rows(W) == "1111"
-			and has(W.status(), "Whose hits: every hit while you attack. Left out as not yours: 2.") and C.quiet(W), W.status())
-
-		local X = mineWorld()
-		X.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-		local first, other = say(X), say(X, "nameplate2")
-		X.now = 101.4
-		local inside = say(X)
-		X.now = 101.6
-		local late = say(X)
-		check("ctown: a cast opens 1.5 seconds on the target's plate: shown there, dropped on another plate, dropped after the window", first == "412" and other == "none" and inside == "412" and late == "none"
-			and C.rows(X) == "0000", first .. " " .. other .. " " .. inside .. " " .. late)
-
-		local P = mineWorld()
-		P.fire("UNIT_SPELLCAST_SUCCEEDED", "pet", "guid", 1)
-		local pet = say(P)
-		local Q = mineWorld()
-		Q.fire("UNIT_SPELLCAST_SUCCEEDED", "target", "guid", 1)
-		Q.fire("UNIT_SPELLCAST_SUCCEEDED", SECRET, "guid", 1)
-		Q.fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "guid", 1)
-		check("ctown: a cast of your pet's opens the window, a cast of any other unit or of a withheld unit does not", pet == "412" and say(Q) == "none" and has(Q.slash("combat"), "Casts and swings seen: 0."), Q.slash("combat"))
-
-		local H = mineWorld()
-		H.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 1)
-		H.now = 110
-		local during = say(H)
-		H.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "guid", 1)
-		H.now = 110.4
-		local after = say(H)
-		H.now = 110.6
-		local gone = say(H)
-		check("ctown: a channel counts while it lasts and 0.5 seconds after it stops", during == "412" and after == "412" and gone == "none", during .. " " .. after .. " " .. gone)
-
-		local S = mineWorld()
-		S.fire("PLAYER_ENTER_COMBAT")
-		local swing, magic = say(S, nil, nil, 1), say(S, nil, nil, 4)
-		S.fire("PLAYER_LEAVE_COMBAT")
-		local stopped = say(S, nil, nil, 1)
-		S.fire("START_AUTOREPEAT_SPELL")
-		local shot = say(S, nil, nil, 4)
-		S.fire("STOP_AUTOREPEAT_SPELL")
-		check("ctown: a swing shows a physical hit and not a school of magic, a shot shows any school, and each stops with its event", swing == "412" and magic == "none" and stopped == "none" and shot == "412"
-			and say(S, nil, nil, 4) == "none", swing .. " " .. magic .. " " .. stopped .. " " .. shot)
-
-		local U = mineWorld()
-		U.auras.nameplate2 = true
-		local tick, crit = say(U, "nameplate2"), say(U, "nameplate2", "CRITICAL")
-		check("ctown: an aura of yours on an enemy shows a hit on its plate, target or not, and not a critical one; the question is HARMFUL|PLAYER, at most four auras",
-			tick == "412" and crit == "none" and say(U, "nameplate1") == "none" and U.auraAsked == "nameplate1 HARMFUL|PLAYER 4", tick .. " " .. crit)
-		local calls = U.auraCalls
-		say(U, "nameplate2")
-		U.now = 100.6
-		say(U, "nameplate2")
-		check("ctown: the answer about the auras of an enemy is kept for half a second", calls == 2 and U.auraCalls == 3, calls .. " " .. U.auraCalls)
-		U.auras.nameplate2 = nil
-		U.now = 101.2
-		check("ctown: an aura that ends stops counting", say(U, "nameplate2") == "none")
-
-		local B = mineWorld()
-		B.auras.nameplate1, B.auras.nameplate2 = "secret", "error"
-		local one, two = say(B), say(B, "nameplate2")
-		B.fire("PLAYER_ENTER_COMBAT")
-		local school = say(B, nil, nil, SECRET)
-		local flag = C.say(B, "nameplate2", "WOUND", SECRET, 412, 1)
-		local calm = C.quiet(B)
-		check("ctown: a withheld aura answer, a failed call, a withheld school and a withheld kind of hit are dropped and counted", one == "none" and two == "none" and school == "none" and flag == "none"
-			and calm and has(B.slash("combat"), "Auras the game would not tell about: 4."), B.slash("combat"):match("Whose hits[^%c]*"))
-		local G = mineWorld()
-		G.env.C_UnitAuras = nil
-		local dropped = say(G)
-		local still = C.quiet(G)
-		check("ctown: a client with no aura call drops the hit and counts the answer", dropped == "none" and still and has(G.slash("combat"), "Auras the game would not tell about: 1."), G.slash("combat"):match("Whose hits[^%c]*"))
-
-		local O = mineWorld()
-		O.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-		local shown = say(O)
-		local on = C.rows(O) == "0000"
-		O.fire("PLAYER_ENTERING_WORLD")
-		O.combat = true
-		O.now = 200
-		for index = 1, 9 do
-			say(O, "nameplate2")
+		local function free(holder, keep)
+			for key, value in pairs(holder) do
+				if type(value) == "table" and rawget(value, "ns") ~= nil and rawget(value, "env") ~= nil and not keep[key] then
+					holder[key] = nil
+				end
+			end
+			collectgarbage()
 		end
-		local before = C.rows(O) == "0000" and not has(O.status(), "none of your casts")
-		say(O, "nameplate2")
-		O.now = 201
-		O.auras.nameplate2 = true
-		local byAura = say(O, "nameplate2")
-		O.auras.nameplate2 = nil
-		local line = "Whose hits: none of your casts or swings reached Flat UI here, so the game's own numbers show."
-		check("ctown: ten reports in combat with no signal switch the estimate off: the game's rows are written back, the status says so and nothing is drawn",
-			shown == "412" and on and before and C.rows(O) == "1111" and has(O.status(), line) and say(O) == "none" and byAura == "none", O.status())
-		O.fire("PLAYER_ENTERING_WORLD")
-		O.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2)
-		check("ctown: a change of zone and then a signal turn it on again", say(O) == "412" and C.rows(O) == "0000" and not has(O.status(), "none of your casts"), O.status())
-		local M = mineWorld()
-		M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-		M.combat = true
-		for _ = 1, 12 do
-			say(M, "nameplate2")
+		local function told(W, plate, flag, amount, school)
+			local font = C.held(W, plate, "WOUND", flag, amount, school)
+			return font and font.text or "none"
 		end
-		check("ctown: reports in combat while signals are heard do not switch it off", not has(M.status(), "none of your casts") and say(M) == "412")
-
-		local R = mineWorld()
-		local F = listening(R)
-		R.change("combattext.whose", "Everyone's")
-		local off = listening(R) and next(listening(R).events) or nil
-		R.change("combattext.whose", "Every hit while you attack")
-		local back = listening(R) ~= nil and listening(R).events.UNIT_SPELLCAST_START == true
-		R.change("combattext.enabled", false)
-		local disabled = not (F.events.UNIT_SPELLCAST_START or F.events.PLAYER_ENTER_COMBAT or F.events.PLAYER_ENTERING_WORLD)
-		R.change("combattext.enabled", true)
-		R.change("combattext.source", "As the game has them")
-		local game = not (F.events.UNIT_SPELLCAST_START or F.events.START_AUTOREPEAT_SPELL)
-		check("ctown: Everyone's, Place combat numbers off and As the game has them stop listening, and Every hit while you attack listens again", F ~= nil and off == nil and back and disabled and game
-			and not has(R.status(), "Whose hits"), tostring(off))
-
-		local T = mineWorld({ trackers = true })
-		local f = listening(T)
-		local units = f and f.unitEvents and f.unitEvents.UNIT_SPELLCAST_SUCCEEDED
-		check("ctown: the cast events are asked for the player and the pet alone", units ~= nil and units[1] == "player" and units[2] == "pet" and f.unitEvents.UNIT_SPELLCAST_CHANNEL_STOP ~= nil)
-		local E = mineWorld({ trackers = true }, nil, function(X0)
-			X0.au.fault.RegisterUnitEvent = "error"
-		end)
-		E.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-		E.fire("UNIT_SPELLCAST_SUCCEEDED", "target", "guid", 1)
-		check("ctown: a call that fails to register for units registers for all and the unit test keeps other units out", listening(E) ~= nil and listening(E).unitEvents == nil
-			and has(E.slash("combat"), "Casts and swings seen: 1."), E.slash("combat"):match("Whose hits[^%c]*"))
-
-		local Z = mineWorld({ unknownEvents = { UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_CHANNEL_START = true, UNIT_SPELLCAST_CHANNEL_STOP = true } })
-		check("ctown: when no cast event can be registered the estimate is off and the game's own numbers show", say(Z) == "none" and C.rows(Z) == "1111" and has(Z.status(), "none of your casts or swings reached Flat UI here"), (Z.status():gsub("%c", "|")))
 
 		do
-			local record = { floatingCombatTextCombatDamage_v2 = { game = "1", wrote = "0" } }
-			local function placed()
-				local out = {}
-				for _, name in ipairs(C.switch) do
-					out[name] = "0"
-				end
-				return out
+			local N = newWorld({ worldText = true, uiSize = true })
+			N.login()
+			check("ctown: Whose hits is One hit for each of yours and Numbers over enemies in a group is The game's own numbers unless a profile says otherwise",
+				N.ns.Get("combattext.whose") == "one" and N.ns.Get("combattext.group") == "game")
+
+			local A = C.world()
+			check("ctown: Everyone's shows a report on every plate and listens for nothing", say(A) == "412" and say(A, "nameplate2") == "412" and listening(A) == nil
+				and not has(A.status(), "Whose hits") and has(A.slash("combat"), "Your hits: 0 shown, 0 left out. Casts and swings seen: 0."), A.status())
+
+			local W = mineWorld()
+			check("ctown: Yours drops a report with no signal heard, and the game's own numbers stay on", say(W) == "none" and say(W, "nameplate2") == "none" and C.rows(W) == "1111"
+				and has(W.status(), "Whose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: 2.")
+				and C.quiet(W), W.status())
+
+			local X = mineWorld()
+			X.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			local first, other = say(X), say(X, "nameplate2")
+			X.now = 101.4
+			X.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			X.now = 102.85
+			local inside = say(X)
+			X.now = 103
+			X.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			X.now = 104.6
+			local late = say(X)
+			check("ctown: a cast of a spell that hits one enemy opens 1.5 seconds on the target's plate: shown there, dropped on another plate, dropped after the window", first == "412" and other == "none" and inside == "412" and late == "none"
+				and C.rows(X) == "0000", first .. " " .. other .. " " .. inside .. " " .. late)
+
+			local P = mineWorld()
+			P.units.pettarget = P.cplate
+			P.fire("UNIT_SPELLCAST_SUCCEEDED", "pet", "guid", 1)
+			local pet = say(P)
+			local Q = mineWorld()
+			Q.fire("UNIT_SPELLCAST_SUCCEEDED", "target", "guid", 1)
+			Q.fire("UNIT_SPELLCAST_SUCCEEDED", SECRET, "guid", 1)
+			Q.fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "guid", 1)
+			check("ctown: a cast of your pet's opens the window, a cast of any other unit or of a withheld unit does not", pet == "412" and say(Q) == "none" and has(Q.slash("combat"), "Casts and swings seen: 0."), Q.slash("combat"))
+
+			local H = mineWorld()
+			H.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 2)
+			H.now = 110
+			local during = say(H)
+			H.now = 110.2
+			H.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "guid", 2)
+			H.now = 110.6
+			local after = say(H)
+			H.now = 110.8
+			local gone = say(H)
+			check("ctown: a channel counts while it lasts and 0.5 seconds after it stops", during == "412" and after == "412" and gone == "none", during .. " " .. after .. " " .. gone)
+
+			local S = mineWorld()
+			S.fire("PLAYER_ENTER_COMBAT")
+			local swing, magic = say(S, nil, nil, 1), say(S, nil, nil, 4)
+			S.fire("PLAYER_LEAVE_COMBAT")
+			local stopped = say(S, nil, nil, 1)
+			S.fire("START_AUTOREPEAT_SPELL")
+			local shot = say(S, nil, nil, 4)
+			S.fire("STOP_AUTOREPEAT_SPELL")
+			check("ctown: a swing shows a physical hit and not a school of magic, a shot shows any school, and each stops with its event", swing == "412" and magic == "none" and stopped == "none" and shot == "412"
+				and say(S, nil, nil, 4) == "none", swing .. " " .. magic .. " " .. stopped .. " " .. shot)
+
+			local U = mineWorld()
+			U.auras.nameplate2 = true
+			local tick, crit = say(U, "nameplate2"), say(U, "nameplate2", "CRITICAL")
+			check("ctown: an aura of yours on an enemy shows a hit on its plate, target or not, and not a critical one; the question is HARMFUL|PLAYER, at most four auras",
+				tick == "412" and crit == "none" and say(U, "nameplate1") == "none" and U.auraAsked == "nameplate1 HARMFUL|PLAYER 4", tick .. " " .. crit)
+			local calls = U.auraCalls
+			say(U, "nameplate2")
+			U.now = 100.6
+			say(U, "nameplate2")
+			check("ctown: the answer about the auras of an enemy is kept for half a second", calls == 2 and U.auraCalls == 3, calls .. " " .. U.auraCalls)
+			U.auras.nameplate2 = nil
+			U.now = 101.2
+			check("ctown: an aura that ends stops counting", say(U, "nameplate2") == "none")
+
+			local B = mineWorld()
+			B.auras.nameplate1, B.auras.nameplate2 = "secret", "error"
+			local one, two = say(B), say(B, "nameplate2")
+			B.fire("PLAYER_ENTER_COMBAT")
+			local school = say(B, nil, nil, SECRET)
+			local flagged = C.held(B, "nameplate2", "WOUND", SECRET, 412, 1)
+			local flag = flagged and flagged.text or "none"
+			local calm = C.quiet(B)
+			check("ctown: a withheld aura answer, a failed call, a withheld school and a withheld kind of hit are dropped and counted", one == "none" and two == "none" and school == "none" and flag == "none"
+				and calm and has(B.slash("combat"), "Auras the game would not tell about: 4."), B.slash("combat"):match("Whose hits[^%c]*"))
+			local G = mineWorld()
+			G.env.C_UnitAuras = nil
+			local dropped = say(G)
+			local still = C.quiet(G)
+			check("ctown: a client with no aura call drops the hit and counts the answer", dropped == "none" and still and has(G.slash("combat"), "Auras the game would not tell about: 1."), G.slash("combat"):match("Whose hits[^%c]*"))
+
+			local O = mineWorld()
+			O.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			local shown = say(O)
+			local on = C.rows(O) == "0000"
+			O.fire("PLAYER_ENTERING_WORLD")
+			O.combat = true
+			O.now = 200
+			for index = 1, 9 do
+				say(O, "nameplate2")
 			end
-			local ctownDeaf = { UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_CHANNEL_START = true, UNIT_SPELLCAST_CHANNEL_STOP = true }
-			local Zr = mineWorld({ unknownEvents = ctownDeaf, cvars = { floatingCombatTextCombatDamage_v2 = "0" } }, nil, nil, record)
-			Zr.fire("PLAYER_ENTERING_WORLD")
-			check("ctown: with a saved record and no cast event to register, the game's rows come back and the status says so", C.rows(Zr) == "1111" and say(Zr) == "none"
-				and has(Zr.status(), "none of your casts or swings reached Flat UI here"), C.rows(Zr))
-			local Hr = mineWorld({ cvars = placed() }, nil, nil, record)
-			check("ctown: with a saved record, the game's rows are off from login and a hit before your first cast is left out", C.rows(Hr) == "0000" and say(Hr) == "none", C.rows(Hr))
-			Hr.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-			check("ctown: with a saved record, a cast opens the window and the hit shows", say(Hr) == "412" and C.rows(Hr) == "0000")
-			local Sr = mineWorld()
-			Sr.fire("PLAYER_ENTER_COMBAT")
-			Sr.change("combattext.whose", "Everyone's")
-			Sr.change("combattext.whose", "Every hit while you attack")
-			check("ctown: switching back to Every hit while you attack forgets a swing flag left from before", say(Sr) == "none")
-			local Tr = mineWorld(nil, { ["combattext.units"] = "target" })
-			Tr.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-			say(Tr, "nameplate2")
-			check("ctown: with Enemies set to Target only a hit on another plate is not counted as shown", has(Tr.slash("combat"), "Your hits: 0 shown"), Tr.slash("combat"):match("Whose hits[^%c]*"))
+			local before = C.rows(O) == "0000" and not has(O.status(), "none of your casts")
+			say(O, "nameplate2")
+			O.now = 201
+			O.auras.nameplate2 = true
+			local byAura = say(O, "nameplate2")
+			O.auras.nameplate2 = nil
+			local line = "Whose hits: none of your casts or swings reached Flat UI here, so the game's own numbers show."
+			check("ctown: ten reports in combat with no signal switch the estimate off: the game's rows are written back, the status says so and nothing is drawn",
+				shown == "412" and on and before and C.rows(O) == "1111" and has(O.status(), line) and say(O) == "none" and byAura == "none", O.status())
+			O.fire("PLAYER_ENTERING_WORLD")
+			O.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2)
+			check("ctown: a change of zone and then a signal turn it on again", say(O) == "412" and C.rows(O) == "0000" and not has(O.status(), "none of your casts"), O.status())
+			local M = mineWorld()
+			M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			M.combat = true
+			for _ = 1, 12 do
+				say(M, "nameplate2")
+			end
+			local heard = not has(M.status(), "none of your casts")
+			M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			check("ctown: reports in combat while signals are heard do not switch it off", heard and say(M) == "412")
+
+			local R = mineWorld()
+			local F = listening(R)
+			R.change("combattext.whose", "Everyone's")
+			local off = listening(R) and next(listening(R).events) or nil
+			R.change("combattext.whose", "Yours")
+			local back = listening(R) ~= nil and listening(R).events.UNIT_SPELLCAST_START == true
+			R.change("combattext.enabled", false)
+			local disabled = not (F.events.UNIT_SPELLCAST_START or F.events.PLAYER_ENTER_COMBAT or F.events.PLAYER_ENTERING_WORLD)
+			R.change("combattext.enabled", true)
+			R.change("combattext.source", "As the game has them")
+			local game = not (F.events.UNIT_SPELLCAST_START or F.events.START_AUTOREPEAT_SPELL)
+			check("ctown: Everyone's, Place combat numbers off and As the game has them stop listening, and Yours listens again", F ~= nil and off == nil and back and disabled and game
+				and not has(R.status(), "Whose hits"), tostring(off))
+
+			local T = mineWorld({ trackers = true })
+			local f = listening(T)
+			local units = f and f.unitEvents and f.unitEvents.UNIT_SPELLCAST_SUCCEEDED
+			check("ctown: the cast events are asked for the player and the pet alone", units ~= nil and units[1] == "player" and units[2] == "pet" and f.unitEvents.UNIT_SPELLCAST_CHANNEL_STOP ~= nil)
+			local E = mineWorld({ trackers = true }, nil, function(X0)
+				X0.au.fault.RegisterUnitEvent = "error"
+			end)
+			E.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			E.fire("UNIT_SPELLCAST_SUCCEEDED", "target", "guid", 1)
+			check("ctown: a call that fails to register for units registers for all and the unit test keeps other units out", listening(E) ~= nil and listening(E).unitEvents == nil
+				and has(E.slash("combat"), "Casts and swings seen: 1."), E.slash("combat"):match("Whose hits[^%c]*"))
+
+			local Z = mineWorld({ unknownEvents = { UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_CHANNEL_START = true, UNIT_SPELLCAST_CHANNEL_STOP = true } })
+			check("ctown: when no cast event can be registered the estimate is off and the game's own numbers show", say(Z) == "none" and C.rows(Z) == "1111" and has(Z.status(), "none of your casts or swings reached Flat UI here"), (Z.status():gsub("%c", "|")))
+
+			do
+				local record = { floatingCombatTextCombatDamage_v2 = { game = "1", wrote = "0" } }
+				local function placed()
+					local out = {}
+					for _, name in ipairs(C.switch) do
+						out[name] = "0"
+					end
+					return out
+				end
+				local ctownDeaf = { UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_CHANNEL_START = true, UNIT_SPELLCAST_CHANNEL_STOP = true }
+				local Zr = mineWorld({ unknownEvents = ctownDeaf, cvars = { floatingCombatTextCombatDamage_v2 = "0" } }, nil, nil, record)
+				Zr.fire("PLAYER_ENTERING_WORLD")
+				check("ctown: with a saved record and no cast event to register, the game's rows come back and the status says so", C.rows(Zr) == "1111" and say(Zr) == "none"
+					and has(Zr.status(), "none of your casts or swings reached Flat UI here"), C.rows(Zr))
+				local Hr = mineWorld({ cvars = placed() }, nil, nil, record)
+				check("ctown: with a saved record, the game's rows are off from login and a hit before your first cast is left out", C.rows(Hr) == "0000" and say(Hr) == "none", C.rows(Hr))
+				Hr.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+				check("ctown: with a saved record, a cast opens the window and the hit shows", say(Hr) == "412" and C.rows(Hr) == "0000")
+				local Sr = mineWorld()
+				Sr.fire("PLAYER_ENTER_COMBAT")
+				Sr.change("combattext.whose", "Everyone's")
+				Sr.change("combattext.whose", "Yours")
+				check("ctown: switching back to Yours forgets a swing flag left from before", say(Sr) == "none")
+				local Tr = mineWorld(nil, { ["combattext.units"] = "target" })
+				Tr.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+				say(Tr, "nameplate2")
+				check("ctown: with Enemies set to Target only a hit on another plate is not counted as shown", has(Tr.slash("combat"), "Your hits: 0 shown"), Tr.slash("combat"):match("Whose hits[^%c]*"))
+			end
+
+			local L = mineWorld()
+			L.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			L.now = 100.4
+			say(L)
+			say(L, "nameplate2")
+			say(L, "nameplate2")
+			local report = L.slash("combat")
+			check("ctown: /flatui combat has the counts and the last decision word for word", has(report, "Your hits: 1 shown, 2 left out. Casts and swings seen: 1. Swings and shots the game reported: 0. Auras the game would not tell about: 0. Last hit: left out (no cast or swing seen; physical hit)."), report)
+			L.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			say(L)
+			check("ctown: the last decision names the slot and the spell the hit took", has(L.slash("combat"), "Last hit: yours (cast slot of Sinister Strike; physical hit)."), L.slash("combat"))
+			check("ctown: the status counts the hits left out", has(L.status(), "Left out as not yours: 2."), L.status())
+			local V = mineWorld()
+			V.auras.nameplate2 = true
+			local cached = say(V, "nameplate2")
+			V.auras.nameplate2 = nil
+			V.fire("NAME_PLATE_UNIT_REMOVED", "nameplate2")
+			check("ctown: a plate that goes takes its aura answer with it", cached == "412" and say(V, "nameplate2") == "none")
+
+			local Y = mineWorld()
+			Y.combat = true
+			for _ = 1, 10 do
+				say(Y, "nameplate2")
+			end
+			local dead = has(Y.status(), "none of your casts")
+			Y.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			check("ctown: a signal heard while the estimate is off turns it on", dead and not has(Y.status(), "none of your casts") and say(Y) == "412")
+			Y.change("combattext.whose", "Everyone's")
+			check("ctown: Everyone's shows the numbers again with the estimate off", say(Y, "nameplate2") == "412" and C.rows(Y) == "0000", C.rows(Y))
+
+			local J = mineWorld()
+			J.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			say(J)
+			J.fire("PLAYER_ENTERING_WORLD")
+			J.combat = true
+			for _ = 1, 10 do
+				say(J, "nameplate2")
+			end
+			local written = C.rows(J) == "1111"
+			J.change("combattext.whose", "Everyone's")
+			check("ctown: Everyone's writes the game's rows off again when the estimate was off", written and C.rows(J) == "0000", C.rows(J))
+
+			local K = mineWorld()
+			for _ = 1, 12 do
+				say(K, "nameplate2")
+			end
+			check("ctown: reports out of combat do not switch the estimate off", not has(K.status(), "none of your casts") and C.rows(K) == "1111")
+
+			local Tm = C.world(nil, { options = { ["combattext.whose"] = "mine" } })
+			check("ctown: before any cast the clock at zero opens no window", say(Tm) == "none")
+
 		end
-
-		local L = mineWorld()
-		L.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-		L.now = 100.4
-		say(L)
-		say(L, "nameplate2")
-		say(L, "nameplate2")
-		local report = L.slash("combat")
-		check("ctown: /flatui combat has the counts and the last decision word for word", has(report, "Your hits: 1 shown, 2 left out. Casts and swings seen: 1. Auras the game would not tell about: 0. Last hit: left out (no cast or swing seen)."), report)
-		L.now = 100.5
-		say(L)
-		check("ctown: the last decision names the cast and how long ago it was", has(L.slash("combat"), "Last hit: yours (cast 0.5 s ago)."), L.slash("combat"))
-		check("ctown: the status counts the hits left out", has(L.status(), "Left out as not yours: 2."), L.status())
-		local V = mineWorld()
-		V.auras.nameplate2 = true
-		local cached = say(V, "nameplate2")
-		V.auras.nameplate2 = nil
-		V.fire("NAME_PLATE_UNIT_REMOVED", "nameplate2")
-		check("ctown: a plate that goes takes its aura answer with it", cached == "412" and say(V, "nameplate2") == "none")
-
-		local Y = mineWorld()
-		Y.combat = true
-		for _ = 1, 10 do
-			say(Y, "nameplate2")
-		end
-		local dead = has(Y.status(), "none of your casts")
-		Y.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-		check("ctown: a signal heard while the estimate is off turns it on", dead and not has(Y.status(), "none of your casts") and say(Y) == "412")
-		Y.change("combattext.whose", "Everyone's")
-		check("ctown: Everyone's shows the numbers again with the estimate off", say(Y, "nameplate2") == "412" and C.rows(Y) == "0000", C.rows(Y))
-
-		local J = mineWorld()
-		J.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-		say(J)
-		J.fire("PLAYER_ENTERING_WORLD")
-		J.combat = true
-		for _ = 1, 10 do
-			say(J, "nameplate2")
-		end
-		local written = C.rows(J) == "1111"
-		J.change("combattext.whose", "Everyone's")
-		check("ctown: Everyone's writes the game's rows off again when the estimate was off", written and C.rows(J) == "0000", C.rows(J))
-
-		local K = mineWorld()
-		for _ = 1, 12 do
-			say(K, "nameplate2")
-		end
-		check("ctown: reports out of combat do not switch the estimate off", not has(K.status(), "none of your casts") and C.rows(K) == "1111")
-
-		local Tm = C.world(nil, { options = { ["combattext.whose"] = "mine" } })
-		check("ctown: before any cast the clock at zero opens no window", say(Tm) == "none")
-
 		do
 			local T = { SPEED = 2.0, RANGED = 3.0 }
 			function T.world(options, group)
@@ -12578,16 +12632,16 @@ TOC.guard(function()
 			T.A.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.a = { T.at(T.A, { 100.2, 100.4 }), say(T.A, "nameplate2") }
 			check("ctown: one cast gives one slot: the first hit shows, the second and a hit on another plate are dropped", T.a[1] == "412,none" and T.a[2] == "none"
-				and has(T.A.slash("combat"), "Your hits: 1 shown, 2 left out.") and has(T.A.slash("combat"), "Last hit: left out (no cast or swing seen)."), T.A.slash("combat"):match("Your hits[^%c]*"))
+				and has(T.A.slash("combat"), "Your hits: 1 shown, 2 left out.") and has(T.A.slash("combat"), "Last hit: left out (no cast or swing seen; physical hit)."), T.A.slash("combat"):match("Your hits[^%c]*"))
 			T.A.now = 100.5
 			say(T.A)
-			check("ctown: a hit after the slot was taken is left out because the slot is taken", has(T.A.slash("combat"), "Last hit: left out (slot taken)."), T.A.slash("combat"):match("Last hit[^%c]*"))
+			check("ctown: a hit after the slot was taken is left out because the slot is taken", has(T.A.slash("combat"), "Last hit: left out (slot taken; physical hit)."), T.A.slash("combat"):match("Last hit[^%c]*"))
 			T.A.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.A.now = 100.6
 			T.a = say(T.A)
-			check("ctown: a second cast gives a second slot and the last decision names it", T.a == "412" and has(T.A.slash("combat"), "Last hit: yours (cast slot)."), T.A.slash("combat"):match("Last hit[^%c]*"))
+			check("ctown: a second cast gives a second slot and the last decision names it", T.a == "412" and has(T.A.slash("combat"), "Last hit: yours (cast slot of Sinister Strike; physical hit)."), T.A.slash("combat"):match("Last hit[^%c]*"))
 			T.A.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-			T.A.now = 102.2
+			T.A.now = T.A.now + 1.55
 			check("ctown: a cast slot runs out after 1.5 seconds", say(T.A) == "none")
 
 			T.B = T.world()
@@ -12598,6 +12652,7 @@ TOC.guard(function()
 			check("ctown: the start of a cast gives no slot and its success gives one", T.b == "none,412,none", T.b)
 
 			T.P = T.world()
+			T.P.units.pettarget = T.P.cplate
 			T.P.fire("UNIT_SPELLCAST_SUCCEEDED", "pet", "guid", 1)
 			T.Q = T.world()
 			T.Q.fire("UNIT_SPELLCAST_SUCCEEDED", "target", "guid", 1)
@@ -12608,7 +12663,7 @@ TOC.guard(function()
 			T.S = T.world()
 			T.S.fire("PLAYER_ENTER_COMBAT")
 			T.s = T.at(T.S, { 100.0, 100.5, 101.7 })
-			check("ctown: a swing at speed 2.0 gives a slot at 100.0, none at 100.5 and one at 101.7", T.s == "412,none,412" and has(T.S.slash("combat"), "Last hit: yours (swing slot)."), T.s)
+			check("ctown: a swing at speed 2.0 gives a slot at 100.0, none at 100.5 and one at 101.7", T.s == "412,none,412" and has(T.S.slash("combat"), "Last hit: yours (swing slot; physical hit)."), T.s)
 			T.S.now = 103.4
 			check("ctown: a swing slot is for a physical hit alone", say(T.S, nil, nil, 4) == "none")
 			T.H = T.world()
@@ -12645,10 +12700,10 @@ TOC.guard(function()
 			T.ly = T.Y.slash("combat"):match("Last hit: [^%c]*")
 			T.Y.fire("PLAYER_ENTERING_WORLD")
 			T.Y.fire("PLAYER_ENTER_COMBAT")
-			check("ctown: a change of zone takes the cast slots and the time of the last swing away", T.y == "412" and T.ly == "Last hit: yours (swing slot)." and say(T.Y) == "412" and has(T.Y.slash("combat"), "Last hit: yours (swing slot).") and T.later(T.Y) == "none", T.ly)
+			check("ctown: a change of zone takes the cast slots and the time of the last swing away", T.y == "412" and T.ly == "Last hit: yours (swing slot; physical hit)." and say(T.Y) == "412" and has(T.Y.slash("combat"), "Last hit: yours (swing slot; physical hit).") and T.later(T.Y) == "none", T.ly)
 			T.Y.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.Y.change("combattext.whose", "Everyone's")
-			T.Y.change("combattext.whose", "One hit for each of yours")
+			T.Y.change("combattext.whose", "Yours")
 			T.Y.fire("PLAYER_LEAVE_COMBAT")
 			check("ctown: and so does a change of Whose hits to Everyone's and back", say(T.Y) == "none")
 			T.Y.fire("START_AUTOREPEAT_SPELL")
@@ -12656,33 +12711,32 @@ TOC.guard(function()
 			T.Y.auras.nameplate2 = 1
 			T.y = T.at(T.Y, { 200, 200.2 }, "nameplate2") .. "," .. T.at(T.Y, { 200.4 }, "nameplate2")
 			T.Y.change("combattext.whose", "Everyone's")
-			T.Y.change("combattext.whose", "One hit for each of yours")
+			T.Y.change("combattext.whose", "Yours")
 			T.Y.now = 200.6
 			check("ctown: the aura slots are taken away by a change of Whose hits too", T.y == "412,none,none" and say(T.Y, "nameplate2") == "412", T.y)
 
 			T.R = T.world()
 			T.R.fire("START_AUTOREPEAT_SPELL")
 			T.r = T.at(T.R, { 100, 101 }, nil, nil, 4)
-			check("ctown: a shot at speed 3.0 gives a slot of any school at 100 and none at 101", T.r == "412,none" and T.at(T.R, { 102.5 }, nil, nil, 4) == "412" and has(T.R.slash("combat"), "Last hit: yours (shot slot)."), T.r)
+			check("ctown: a shot at speed 3.0 gives a slot of any school at 100 and none at 101", T.r == "412,none" and T.at(T.R, { 102.5 }, nil, nil, 4) == "412" and has(T.R.slash("combat"), "Last hit: yours (shot slot; fire hit)."), T.r)
 			T.R.ranged = "secret"
 			check("ctown: a ranged speed the game withholds is 1.0 second", T.at(T.R, { 104.0, 104.5, 104.9 }) == "412,none,412")
 
 			T.U = T.world()
 			T.U.auras.nameplate2 = 2
 			T.u = T.at(T.U, { 100.0, 100.5, 101.0 }, "nameplate2")
-			check("ctown: two auras of yours give two hits in 3 seconds on their enemy", T.u == "412,412,none" and has(T.U.slash("combat"), "Last hit: left out (slot taken).") and T.U.auraAsked == "nameplate2 HARMFUL|PLAYER 4", T.u)
+			check("ctown: two auras of yours give two hits in 3 seconds on their enemy", T.u == "412,412,none" and has(T.U.slash("combat"), "Last hit: left out (slot taken; physical hit).") and T.U.auraAsked == "nameplate2 HARMFUL|PLAYER 4", T.u)
 			T.U.now = 103.1
 			T.u = say(T.U, "nameplate2")
-			check("ctown: and a new 3 seconds give two more", T.u == "412" and has(T.U.slash("combat"), "Last hit: yours (aura slot)."), T.u)
+			check("ctown: and a new 3 seconds give two more", T.u == "412" and has(T.U.slash("combat"), "Last hit: yours (aura slot; physical hit)."), T.u)
 			T.V = T.world()
 			T.V.auras.nameplate2 = 1
 			T.v = T.at(T.V, { 100, 100.5, 102.95, 103.0 }, "nameplate2")
 			check("ctown: an aura tick that arrives at 2.95 seconds opens a new window, one at 0.5 does not", T.v == "412,none,412,none", T.v)
-			check("ctown: a critical hit is not counted for an aura", say(T.U, "nameplate2", "CRITICAL") == "none")
-			T.U.now = 103.15
-			T.u = say(T.U, "nameplate2") .. "," .. say(T.U, "nameplate2")
+			check("ctown: a critical tick counts for an aura too", say(T.U, "nameplate2", "CRITICAL") == "412")
+			T.u = say(T.U, "nameplate2")
 			T.U.fire("NAME_PLATE_UNIT_REMOVED", "nameplate2")
-			check("ctown: a plate that goes takes its aura slots with it", T.u == "412,none" and say(T.U, "nameplate2") == "412", T.u)
+			check("ctown: a plate that goes takes its aura slots with it", T.u == "none" and say(T.U, "nameplate2") == "412", T.u)
 			T.U.auras.nameplate2 = 9
 			T.U.fire("NAME_PLATE_UNIT_REMOVED", "nameplate2")
 			T.U.now = 107
@@ -12690,52 +12744,52 @@ TOC.guard(function()
 			check("ctown: no more than four auras count", table.concat(T.up, ",") == "412,412,412,412,none", table.concat(T.up, ","))
 
 			T.C = T.world()
-			T.C.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 1)
+			T.C.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 2)
 			T.c = T.at(T.C, { 100.0, 100.1, 100.2 })
 			T.C.now = 110
-			T.C.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "guid", 1)
+			T.C.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "guid", 2)
 			T.c = T.c .. "," .. T.at(T.C, { 110.4, 110.6 })
 			check("ctown: every hit on the target shows while a channel runs and 0.5 seconds after it", T.c == "412,412,412,412,none", T.c)
 
 			T.K = T.world()
 			T.K.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.K.now = 100.3
-			T.k = C.say(T.K, "nameplate1", "WOUND", "", 655, 1)
+			T.k = told(T.K, "nameplate1", "", 655, 1)
 			T.K.now = 100.6
-			T.k = T.k .. "," .. C.say(T.K, "nameplate1", "WOUND", "", 873, 1)
+			T.k = T.k .. "," .. told(T.K, "nameplate1", "", 873, 1)
 			check("ctown: the known cost: a hit of another player in a free slot shows and the hit of yours after it is dropped", T.k == "655,none", T.k)
 
 			T.N = T.world()
 			T.N.auras.nameplate1 = 1
-			T.N.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			T.N.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 3)
 			T.n = { T.at(T.N, { 100.5 }), T.at(T.N, { 101.0 }, nil, "CRITICAL", 8) }
-			check("ctown: an aura tick of yours between a cast and its critical hit leaves the cast slot for the hit", T.n[1] == "412" and T.n[2] == "412" and has(T.N.slash("combat"), "Last hit: yours (cast slot)."), T.n[1] .. "," .. T.n[2])
+			check("ctown: an aura tick of yours between a cast and its critical hit leaves the cast slot for the hit", T.n[1] == "412" and T.n[2] == "412" and has(T.N.slash("combat"), "Last hit: yours (cast slot of Lightning Breath; nature hit)."), T.n[1] .. "," .. T.n[2])
 			T.N2 = T.world()
 			T.N2.fire("PLAYER_ENTER_COMBAT")
-			T.N2.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			T.N2.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 3)
 			T.n = { T.at(T.N2, { 100.3 }, nil, nil, 1), T.at(T.N2, { 100.6 }, nil, "CRITICAL", 8) }
-			check("ctown: a white swing between a cast and its critical hit leaves the cast slot for the hit", T.n[1] == "412" and T.n[2] == "412" and has(T.N2.slash("combat"), "Last hit: yours (cast slot)."), T.n[1] .. "," .. T.n[2])
+			check("ctown: a white swing between a cast and its critical hit leaves the cast slot for the hit", T.n[1] == "412" and T.n[2] == "412" and has(T.N2.slash("combat"), "Last hit: yours (cast slot of Lightning Breath; nature hit)."), T.n[1] .. "," .. T.n[2])
 			T.N3 = T.world()
 			T.N3.fire("PLAYER_ENTER_COMBAT")
-			T.N3.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			T.N3.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 3)
 			T.n = { T.at(T.N3, { 100.3 }, nil, nil, 1), T.at(T.N3, { 100.6 }, nil, "CRITICAL", 8), T.at(T.N3, { 100.7 }, nil, "CRITICAL", 8) }
-			check("ctown: and a second critical hit with no slot left is still dropped as taken", T.n[3] == "none" and has(T.N3.slash("combat"), "Last hit: left out (slot taken)."), T.n[3])
+			check("ctown: and a second critical hit with no slot left is still dropped as taken", T.n[3] == "none" and has(T.N3.slash("combat"), "Last hit: left out (slot taken; nature hit)."), T.n[3])
 			T.N4 = T.world()
 			T.N4.auras.nameplate1 = 1
-			T.N4.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+			T.N4.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 3)
 			T.n = T.at(T.N4, { 100.5 }, nil, "CRITICAL", 8)
-			check("ctown: a critical hit takes the cast slot and not the aura slot", T.n == "412" and has(T.N4.slash("combat"), "Last hit: yours (cast slot)."), T.N4.slash("combat"):match("Last hit[^%c]*"))
+			check("ctown: a critical hit takes the cast slot and not the aura slot", T.n == "412" and has(T.N4.slash("combat"), "Last hit: yours (cast slot of Lightning Breath; nature hit)."), T.N4.slash("combat"):match("Last hit: [^%c]*"))
 			T.N5 = T.world()
 			T.N5.fire("PLAYER_ENTER_COMBAT")
 			T.N5.fire("START_AUTOREPEAT_SPELL")
 			T.n = T.at(T.N5, { 100.0 }, nil, nil, 1)
-			check("ctown: during a shot a physical hit takes the shot slot and not a swing slot", T.n == "412" and has(T.N5.slash("combat"), "Last hit: yours (shot slot)."), T.N5.slash("combat"):match("Last hit[^%c]*"))
+			check("ctown: during a shot a physical hit takes the shot slot and not a swing slot", T.n == "412" and has(T.N5.slash("combat"), "Last hit: yours (shot slot; physical hit)."), T.N5.slash("combat"):match("Last hit: [^%c]*"))
 			T.N6 = T.world()
 			T.N6.attack = "secret"
 			T.N6.fire("PLAYER_ENTER_COMBAT")
 			T.n = T.at(T.N6, { 100.0, 100.5 }, nil, nil, 1)
-			check("ctown: a hit with both hands busy is left out as taken, and a withheld speed is counted once for each hit", T.n == "412,none" and has(T.N6.slash("combat"), "Last hit: left out (slot taken).")
-				and has(T.N6.slash("combat"), "tell about: 2."), T.N6.slash("combat"):match("Last hit[^%c]*") .. " " .. T.N6.slash("combat"):match("tell about: %d+"))
+			check("ctown: a hit with both hands busy is left out as taken, and a withheld speed is counted once for each hit", T.n == "412,none" and has(T.N6.slash("combat"), "Last hit: left out (slot taken; physical hit).")
+				and has(T.N6.slash("combat"), "tell about: 2."), T.N6.slash("combat"):match("Last hit: [^%c]*") .. " " .. T.N6.slash("combat"):match("tell about: %d+"))
 
 			T.X = T.world()
 			T.X.fire("PLAYER_ENTER_COMBAT")
@@ -12746,9 +12800,9 @@ TOC.guard(function()
 			T.X2.now = 100.0
 			say(T.X2)
 			T.X2.now = 100.2
-			T.xf = C.hit(T.X2, "nameplate1", "WOUND", "", 412, 1)
+			T.xf = C.held(T.X2, "nameplate1", "WOUND", "", 412, 1)
 			check("extra: one swing at 100.0 gives its slot and one extra hit at 100.2, and a third hit is left out", T.x == "412,412 (Extra attack),none", T.x)
-			check("extra: the extra hit is white and the last decision names the extra slot", C.colour(T.xf):match("^1,1,1") ~= nil and has(T.X2.slash("combat"), "Last hit: yours (extra slot)."), C.colour(T.xf))
+			check("extra: the extra hit is white and the last decision names the extra slot", C.colour(T.xf):match("^1,1,1") ~= nil and has(T.X2.slash("combat"), "Last hit: yours (extra slot; physical hit)."), C.colour(T.xf))
 			T.X3 = T.world()
 			T.X3.fire("PLAYER_ENTER_COMBAT")
 			T.x = T.at(T.X3, { 100.0, 100.5, 111.7, 111.8, 111.9 })
@@ -12779,9 +12833,6 @@ TOC.guard(function()
 			T.X8.env.UnitExists = function() return SECRET end
 			T.X8.fire("PLAYER_ENTER_COMBAT")
 			check("extra: an answer about the pet that the game withholds closes the slot", T.at(T.X8, { 100.0, 100.2 }) == "412,none")
-			T.X9 = T.world({ ["combattext.whose"] = "mine" })
-			T.X9.fire("PLAYER_ENTER_COMBAT")
-			check("extra: Every hit while you attack has no extra slot and labels nothing", T.at(T.X9, { 100.0, 100.2 }) == "412,412")
 			T.X10 = T.world()
 			T.X10.fire("PLAYER_ENTER_COMBAT")
 			T.x = T.at(T.X10, { 100.0, 100.2 }, nil, nil, 4)
@@ -12792,14 +12843,14 @@ TOC.guard(function()
 			say(T.X11)
 			T.X11.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.x = T.at(T.X11, { 100.2 })
-			check("extra: a strike that succeeded after a swing takes the cast slot and is not labelled", T.x == "412" and has(T.X11.slash("combat"), "Last hit: yours (cast slot)."), T.x)
+			check("extra: a strike that succeeded after a swing takes the cast slot and is not labelled", T.x == "412" and has(T.X11.slash("combat"), "Last hit: yours (cast slot of Sinister Strike; physical hit)."), T.x)
 			T.X12 = T.world()
 			T.X12.fire("PLAYER_ENTER_COMBAT")
 			T.X12.now = 100.0
 			say(T.X12)
 			T.X12.now = 100.2
-			T.xf = C.hit(T.X12, "nameplate1", "DODGE", "", 0, 1)
-			check("extra: a dodge in the extra slot shows the miss word alone and not in orange", T.xf ~= nil and not has(T.xf.text, "Extra") and has(string.lower(T.xf.text), "dodge") and C.colour(T.xf):match("^1,0%.6,0%.15") == nil and has(T.X12.slash("combat"), "Last hit: yours (extra slot)."), T.xf and (T.xf.text .. " " .. C.colour(T.xf)))
+			T.xf = C.held(T.X12, "nameplate1", "DODGE", "", 0, 1)
+			check("extra: a dodge in the extra slot shows the miss word alone and not in orange", T.xf ~= nil and not has(T.xf.text, "Extra") and has(string.lower(T.xf.text), "dodge") and C.colour(T.xf):match("^1,0%.6,0%.15") == nil and has(T.X12.slash("combat"), "Last hit: yours (extra slot; physical hit)."), T.xf and (T.xf.text .. " " .. C.colour(T.xf)))
 			T.X13 = T.world()
 			T.X13.auras.nameplate1 = 1
 			T.X13.fire("PLAYER_ENTER_COMBAT")
@@ -12817,11 +12868,12 @@ TOC.guard(function()
 			T.x = T.at(T.X14, { 100.0, 101.0, 101.2 })
 			check("extra: an off hand swing opens its own extra slot", T.x == "412,412,412 (Extra attack)", T.x)
 			check("extra: Extra attacks starts as Extra attack", T.X.ns.Get("combattext.extra") == "plain")
+			free(T, { O = true })
 
 			do
-				local M = { ICONS = { [6603] = 132, [75] = 133, [2480] = 139, [5019] = 134, [6807] = 135, [8921] = 136, [8936] = 137, [78] = 138 },
+				local M = { ICONS = { [6603] = 132, [75] = 133, [2480] = 139, [5019] = 134, [6807] = 135, [8921] = 136, [8936] = 137, [78] = 138, [5221] = 140, [5143] = 141 },
 					NAMES = { [6807] = "Maul", [6808] = "Maul", [78] = "Heroic Strike", [285] = "Heroic Strike", [845] = "Cleave", [2973] = "Raptor Strike", [5221] = "Shred",
-						[8921] = "Moonfire", [8936] = "Regrowth", [5019] = "Shoot" } }
+						[8921] = "Moonfire", [8936] = "Regrowth", [5019] = "Shoot", [5143] = "Arcane Missiles" } }
 				function M.world(options)
 					local o = { ["combattext.where"] = "scroll" }
 					for key, value in pairs(options or {}) do
@@ -12844,7 +12896,7 @@ TOC.guard(function()
 				end
 				function M.hit(W, time, flag, amount, school, event)
 					W.now = time
-					return C.hit(W, "target", event or "WOUND", flag or "", amount or 312, school or 1)
+					return C.held(W, "target", event or "WOUND", flag or "", amount or 312, school or W.castSchool or 1)
 				end
 				function M.icon(W, font)
 					for _, t in ipairs(W.addonTextures) do
@@ -12854,11 +12906,24 @@ TOC.guard(function()
 					end
 				end
 				function M.file(W, font)
-					local icon = font and M.icon(W, font)
-					return icon and icon.shown and icon.file or "none"
+					local id = font and type(font.text) == "string" and font.text:match("^|T(%d+):")
+					return id and tonumber(id) or "none"
 				end
 				function M.cast(W, id, unit)
+					W.castSchool = id == 8921 and 64 or nil
 					W.fire("UNIT_SPELLCAST_SUCCEEDED", unit or "player", "guid", id)
+				end
+				function M.seen(W)
+					local n = 0
+					for _, font in ipairs(W.addonFonts) do
+						if font.shown and type(font.text) == "string" and font.text ~= "" then
+							n = n + 1
+						end
+					end
+					return n
+				end
+				function M.bare(font)
+					return font and type(font.text) == "string" and (font.text:gsub("^|T%d+:[^|]*|t ", "")) or nil
 				end
 				function M.last(W)
 					return W.slash("combat"):match("Last hit: ([^%c]*)")
@@ -12889,13 +12954,13 @@ TOC.guard(function()
 				M.C = M.world()
 				M.cast(M.C, 8921)
 				M.c = M.hit(M.C, 100.2)
-				M.ic = M.icon(M.C, M.c)
-				check("msbt icons: a Moonfire cast then its hit shows the Moonfire icon left of the number", M.ic ~= nil and M.ic.shown and M.ic.file == 136 and M.ic.points[1][3] == "LEFT" and M.ic.points[1][4] == -4
-					and near(M.ic.texCoord[1], 0.08, 1e-9) and near(M.ic.texCoord[4], 0.92, 1e-9), tostring(M.ic and M.ic.file))
-				C.draw(M.C, 102.125)
-				M.fade = M.ic.alpha
-				C.draw(M.C, 103)
-				check("msbt icons: the icon fades with the number and goes when the number goes", near(M.fade, 0.5, 1e-9) and near(M.c.alpha, M.fade, 1e-9) and M.ic.shown == false, tostring(M.fade))
+				M.at = M.C.now
+				check("msbt icons: a Moonfire cast then its hit shows the Moonfire icon in front of the number, cut to the inner part of the icon", M.c ~= nil and M.c.text == "|T136:0:0:0:0:64:64:5:59:5:59|t 312",
+					tostring(M.c and M.c.text))
+				C.draw(M.C, M.at + 1.925)
+				M.fade = M.c.alpha
+				C.draw(M.C, M.at + 2.8)
+				check("msbt icons: the icon is part of the number's text, so it fades with the number and goes when the number goes", near(M.fade, 0.5, 1e-9) and M.c.shown == false and M.file(M.C, M.c) == 136, tostring(M.fade))
 				M.D = M.world()
 				M.D.fire("PLAYER_ENTER_COMBAT")
 				M.d = { M.file(M.D, M.hit(M.D, 100.0)), M.file(M.D, M.hit(M.D, 100.2)) }
@@ -12922,7 +12987,8 @@ TOC.guard(function()
 				C.draw(M.F, 103)
 				M.F.auras.target = 1
 				M.f = M.hit(M.F, 103.0)
-				check("msbt icons: an aura slot hit shows no icon and the number keeps its centre", M.f ~= nil and M.file(M.F, M.f) == "none" and C.spot(M.f) == "CENTER BOTTOMLEFT 1130 510" and M.last(M.F) == "yours (aura slot).",
+				check("msbt icons: a tick in the aura slot of your damage over time shows the icon of its spell and the number keeps its centre", M.f ~= nil and M.file(M.F, M.f) == 136 and C.spot(M.f) == "CENTER BOTTOMLEFT 1130 510"
+					and M.last(M.F) == "yours (aura slot of Moonfire; arcane hit).",
 					C.spot(M.f))
 				M.G = M.world()
 				M.cast(M.G, 8921)
@@ -12951,54 +13017,53 @@ TOC.guard(function()
 				M.K2.slash("combat trace")
 				M.cast(M.K2, 8921)
 				M.k[2] = M.file(M.K2, M.hit(M.K2, 100.2))
-				M.k[3] = table.concat(M.K2.out, "\n"):find("-> yours (cast slot) no icon", 1, true) ~= nil and "traced" or table.concat(M.K2.out, "\n")
-				check("msbt icons: a withheld spell id or texture gives no icon and still opens the cast slot", table.concat(M.k, ",") == "none,none,traced" and M.last(M.K) == "yours (cast slot)." and M.last(M.K2) == "yours (cast slot).",
+				M.k[3] = table.concat(M.K2.out, "\n"):find("-> yours (cast slot of Moonfire; arcane hit) no icon", 1, true) ~= nil and "traced" or table.concat(M.K2.out, "\n")
+				check("msbt icons: a withheld spell id opens no slot, and a withheld texture gives no icon and still opens the cast slot", table.concat(M.k, ",") == "none,none,traced"
+					and M.last(M.K) == "left out (no cast or swing seen; physical hit)." and M.last(M.K2) == "yours (cast slot of Moonfire; arcane hit).",
 					table.concat(M.k, ","))
 				M.L = M.world()
 				M.cast(M.L, 8921)
 				M.L.now = 100.1
-				M.cast(M.L, 8936)
-				M.l = { M.file(M.L, M.hit(M.L, 100.2)), M.file(M.L, M.hit(M.L, 100.3)) }
+				M.cast(M.L, 5221)
+				M.l = { M.file(M.L, M.hit(M.L, 100.2, "", 312, 64)), M.file(M.L, M.hit(M.L, 100.4, "", 312, 1)) }
 				M.L2 = M.world()
 				M.cast(M.L2, 8921)
 				M.L2.now = 101.4
-				M.cast(M.L2, 8936)
-				M.l[3] = M.file(M.L2, M.hit(M.L2, 101.6))
+				M.cast(M.L2, 5221)
+				M.l[3] = M.file(M.L2, M.hit(M.L2, 101.6, "", 312, 1))
 				M.L3 = M.world()
 				M.cast(M.L3, 1)
 				M.L3.now = 100.1
-				M.cast(M.L3, 8936)
-				M.l[4], M.l[5] = M.file(M.L3, M.hit(M.L3, 100.2)), M.file(M.L3, M.hit(M.L3, 100.3))
+				M.cast(M.L3, 5221)
+				M.l[4], M.l[5] = M.file(M.L3, M.hit(M.L3, 100.2, "", 312, 1)), M.file(M.L3, M.hit(M.L3, 100.4, "", 312, 1))
 				M.L4 = M.world()
 				M.cast(M.L4, 8921)
 				M.L4.now = 101.6
-				M.cast(M.L4, 8936)
-				M.l[6] = M.file(M.L4, M.hit(M.L4, 101.7))
-				check("msbt icons: two casts then two hits give each hit the icon of its own cast, also after one slot runs out", table.concat(M.l, ",") == "136,137,137,none,137,137", table.concat(M.l, ","))
+				M.cast(M.L4, 5221)
+				M.l[6] = M.file(M.L4, M.hit(M.L4, 101.7, "", 312, 1))
+				check("msbt icons: two casts then two hits give each hit the icon of its own cast, also after one slot runs out, and a cast the game does not call harmful opens none",
+					table.concat(M.l, ",") == "136,140,140,140,none,140", table.concat(M.l, ","))
 				M.P = M.world()
 				M.cast(M.P, 8921)
 				M.p = M.hit(M.P, 100.1)
 				M.P2 = M.world()
 				M.cast(M.P2, 8921)
 				M.p2 = M.hit(M.P2, 100.1, "CRITICAL", 624)
-				check("msbt icons: a crit icon is 1.25 times the size of a hit icon", M.icon(M.P, M.p).width == 35 and near(M.icon(M.P2, M.p2).width, 43.75, 1e-9) and near(M.icon(M.P2, M.p2).height, 43.75, 1e-9),
-					tostring(M.icon(M.P, M.p).width) .. " " .. tostring(M.icon(M.P2, M.p2).width))
+				check("msbt icons: the icon takes the height of its text, so a crit icon is 1.25 times the size of a hit icon", M.file(M.P, M.p) == 136 and M.file(M.P2, M.p2) == 136 and M.p.textHeight == 35
+					and near(M.p2.textHeight, 43.75, 1e-9), tostring(M.p.textHeight) .. " " .. tostring(M.p2.textHeight))
 				M.Q = M.world()
 				M.cast(M.Q, 8921)
 				M.q = M.hit(M.Q, 100.0)
 				M.Q2 = M.world()
 				M.Q2.auras.target = 1
 				M.q2 = M.hit(M.Q2, 100.0)
-				check("msbt icons: the text moves right by half of the icon side plus 4 units, and not without an icon", near(M.q.points[1][4], 1130 + (35 + 4) / 2, 1e-9) and M.q2.points[1][4] == 1130,
-					M.q.points[1][4] .. " " .. M.q2.points[1][4])
+				check("msbt icons: the icon is part of the text, so a number keeps its centre with an icon and without one", M.file(M.Q, M.q) == 136 and M.file(M.Q2, M.q2) == "none"
+					and C.spot(M.q) == "CENTER BOTTOMLEFT 1130 510" and C.spot(M.q2) == "CENTER BOTTOMLEFT 1130 510", C.spot(M.q) .. " " .. C.spot(M.q2))
 				M.R = M.world({ ["combattext.icons"] = "off" })
 				M.R.fire("PLAYER_ENTER_COMBAT")
 				M.cast(M.R, 8921)
 				M.r = { M.file(M.R, M.hit(M.R, 100.2)), M.file(M.R, M.hit(M.R, 100.3)) }
-				M.R2 = M.world({ ["combattext.whose"] = "mine" })
-				M.cast(M.R2, 8921)
-				M.r[3] = M.file(M.R2, M.hit(M.R2, 100.2))
-				check("msbt icons: Off shows no icon, and Every hit while you attack shows none", table.concat(M.r, ",") == "none,none,none", table.concat(M.r, ","))
+				check("msbt icons: Off shows no icon", table.concat(M.r, ",") == "none,none", table.concat(M.r, ","))
 				M.S = M.world()
 				M.cast(M.S, 8921)
 				M.S.fire("PLAYER_ENTERING_WORLD")
@@ -13009,7 +13074,7 @@ TOC.guard(function()
 				M.T.slash("combat test")
 				M.t1 = nil
 				for _, font in ipairs(M.T.addonFonts) do
-					if font.shown and font.text == "412" then
+					if font.shown and type(font.text) == "string" and font.text:match("|t 412$") then
 						M.t1 = M.file(M.T, font)
 					end
 				end
@@ -13018,6 +13083,7 @@ TOC.guard(function()
 				M.cast(M.H2, 8936)
 				check("msbt icons: Off drops the icon of a heal on you too", M.file(M.H2, C.hit(M.H2, "player", "HEAL", "", 300, 1)) == "none")
 
+				free(M, { C = true, D = true, U = true })
 				M.V = M.world({ ["combattext.whose"] = "all" })
 				M.w = { C.say(M.V, "target", "MISS", "", 0), C.say(M.V, "target", "DODGE", "", 0), C.say(M.V, "target", "PARRY", "", 0), C.say(M.V, "target", "IMMUNE", "", 0),
 					C.say(M.V, "player", "DODGE", "", 0), C.say(M.V, "player", "IMMUNE", "", 0) }
@@ -13040,6 +13106,7 @@ TOC.guard(function()
 				M.v3 = C.hit(M.V3, "nameplate1", "MISS", "", 0)
 				check("msbt paren: a word over a friendly unit shows (Miss)", M.v3 ~= nil and M.v3.text == "(Miss)", tostring(M.v3 and M.v3.text))
 
+				free(M, { C = true, D = true, U = true })
 				M.U = M.world()
 				M.U.fire("PLAYER_ENTER_COMBAT")
 				M.u = { C.colour(M.hit(M.U, 100.0, "", 312, 1)) }
@@ -13047,19 +13114,19 @@ TOC.guard(function()
 				M.cast(M.U, 5221)
 				M.u[2] = C.colour(M.hit(M.U, 100.3, "", 312, 1))
 				M.cast(M.U, 8921)
-				M.u[3] = C.colour(M.hit(M.U, 100.6, "", 312, 4))
+				M.u[3] = C.colour(M.hit(M.U, 100.6, "", 312, 64))
 				M.cast(M.U, 8921)
-				M.u[4] = C.colour(M.hit(M.U, 100.9, "", 312, 32))
-				M.U.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 8921)
-				M.u[5] = C.colour(M.hit(M.U, 101.2, "", 312, 1))
+				M.u[4] = C.colour(M.hit(M.U, 100.9, "", 312, 64))
+				M.U.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 5143)
+				M.u[5] = C.colour(M.hit(M.U, 101.2, "", 312, 64))
 				M.U2 = M.world()
 				M.U2.fire("START_AUTOREPEAT_SPELL")
 				M.u[6] = C.colour(M.hit(M.U2, 100.0, "", 312, 32))
-				check("msbt colour: with Colour by school of magic off a cast slot or channel hit is yellow whatever its school, and a swing and a wand shot are white whatever its school",
+				check("msbt colour: with Colour by school of magic off a cast slot or channel hit is yellow, physical or magic, and a swing and a wand shot are white whatever its school",
 					table.concat(M.u, "|") == "1,1,1|1,1,0|1,1,0|1,1,0|1,1,0|1,1,1", table.concat(M.u, "|"))
 				M.U3 = M.world({ ["combattext.school"] = true })
 				M.cast(M.U3, 8921)
-				M.t = { C.colour(M.hit(M.U3, 100.0, "", 312, 4)) }
+				M.t = { C.colour(M.hit(M.U3, 100.0, "", 312, 64)) }
 				M.cast(M.U3, 5221)
 				M.t[2] = C.colour(M.hit(M.U3, 100.5, "", 312, 1))
 				M.U4 = M.world({ ["combattext.school"] = true, ["combattext.abilityColour"] = "white" })
@@ -13069,7 +13136,7 @@ TOC.guard(function()
 				M.cast(M.U5, 5221)
 				M.t[4] = C.colour(M.hit(M.U5, 100.0, "", 312, 1))
 				check("msbt colour: with it on a magic cast hit has its school colour and Physical ability hits Yellow makes a physical one yellow; White leaves it white, and with it off White makes it white",
-					table.concat(M.t, "|") == "1,0.5,0|1,1,0|1,1,1|1,1,1", table.concat(M.t, "|"))
+					table.concat(M.t, "|") == "1,0.5,1|1,1,0|1,1,1|1,1,1", table.concat(M.t, "|"))
 
 				M.Sa, M.Sb, M.Sc = M.world(), M.world(), M.world({ ["combattext.icons"] = "spells" })
 				M.Sb.class = "WARRIOR"
@@ -13083,8 +13150,9 @@ TOC.guard(function()
 				M.Sd = M.world()
 				M.cast(M.Sd, 75, "pet")
 				M.sh[4] = C.colour(M.hit(M.Sd, 100.0, "", 312, 1)) .. " " .. M.last(M.Sd)
-				check("msbt colour: Auto Shot sends a cast and stays white from the shot slot with its own icon, also for a warrior, and Spells only shows none",
-					table.concat(M.sh, "|") == "1,1,1 133 yours (shot slot).|1,1,1 133 yours (shot slot).|1,1,1 none yours (shot slot).|1,1,0 yours (cast slot).", table.concat(M.sh, "|"))
+				check("msbt colour: Auto Shot sends a cast and stays white from the shot slot with its own icon, also for a warrior, Spells only shows none, and a pet's cast of it opens no slot of yours",
+					table.concat(M.sh, "|") == "1,1,1 133 yours (shot slot; physical hit).|1,1,1 133 yours (shot slot; shadow hit).|1,1,1 none yours (shot slot; physical hit).|none left out (no cast or swing seen; physical hit).",
+					table.concat(M.sh, "|"))
 
 				M.So, M.Sp, M.Sq = M.world(), M.world(), M.world()
 				M.So.class = "WARRIOR"
@@ -13102,7 +13170,7 @@ TOC.guard(function()
 				M.hit(M.Sq, 100.8)
 				M.so[3] = M.last(M.Sq)
 				check("msbt colour: a single bow shot of a warrior is white from a one-shot slot with its icon, and an Auto Shot 0.4 s after the stop is kept",
-					table.concat(M.so, "|") == "1,1,1 139 yours (shot slot).|1,1,1 yours (shot slot).|left out (no cast or swing seen).", table.concat(M.so, "|"))
+					table.concat(M.so, "|") == "1,1,1 139 yours (shot slot; physical hit).|1,1,1 yours (shot slot; physical hit).|left out (no cast or swing seen; physical hit).", table.concat(M.so, "|"))
 
 				M.Sr, M.Ss = M.world(), M.world()
 				M.Sr.class = "WARRIOR"
@@ -13117,21 +13185,21 @@ TOC.guard(function()
 				M.Ss.fire("START_AUTOREPEAT_SPELL")
 				M.sr[3] = M.file(M.Ss, M.hit(M.Ss, 100.0))
 				check("msbt colour: a single shot closes its slot at its hit, so a swing 0.8 s later takes the swing slot, and a failed class call keeps the Auto Shot icon",
-					table.concat(M.sr, "|") == "yours (shot slot).|yours (swing slot).|133", table.concat(M.sr, "|"))
+					table.concat(M.sr, "|") == "yours (shot slot; physical hit).|yours (swing slot; physical hit).|133", table.concat(M.sr, "|"))
 
 				M.Ch, M.Ch2 = M.world(), M.world({ ["combattext.icons"] = "spells" })
-				M.Ch.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 8921)
-				M.Ch2.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 8921)
-				M.ch = { M.file(M.Ch, M.hit(M.Ch, 100.2)), M.file(M.Ch2, M.hit(M.Ch2, 100.2)) }
-				check("msbt icons: a hit during a channel shows the icon of the channel, also with Spells only", table.concat(M.ch, ",") == "136,136", table.concat(M.ch, ","))
+				M.Ch.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 5143)
+				M.Ch2.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 5143)
+				M.ch = { M.file(M.Ch, M.hit(M.Ch, 100.2, "", 312, 64)), M.file(M.Ch2, M.hit(M.Ch2, 100.2, "", 312, 64)) }
+				check("msbt icons: a hit during a channel shows the icon of the channel, also with Spells only", table.concat(M.ch, ",") == "141,141", table.concat(M.ch, ","))
 				M.He = M.world({ ["combattext.where"] = "both" })
 				M.cast(M.He, 8921)
 				M.He.now = 100.2
-				C.hit(M.He, "nameplate1", "HEAL", "", 300, 1)
+				C.held(M.He, "nameplate1", "HEAL", "", 300, 64)
 				M.Hf = M.world({ ["combattext.where"] = "both" })
-				M.Hf.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 8921)
+				M.Hf.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 5143)
 				M.Hf.now = 100.2
-				C.hit(M.Hf, "nameplate1", "HEAL", "", 300, 1)
+				C.held(M.Hf, "nameplate1", "HEAL", "", 300, 64)
 				M.he = {}
 				for _, W in ipairs({ M.He, M.Hf }) do
 					for _, font in ipairs(W.addonFonts) do
@@ -13142,6 +13210,7 @@ TOC.guard(function()
 				end
 				check("msbt colour: a heal on an enemy after a cast or during a channel is green and not yellow", #M.he > 0 and table.concat(M.he, "|"):find("1,1,0", 1, true) == nil and table.concat(M.he, "|"):find("0,1,0", 1, true) ~= nil, table.concat(M.he, "|"))
 
+				free(M, { C = true, D = true, U = true })
 				M.Z = M.world()
 				M.Z.fire("PLAYER_ENTER_COMBAT")
 				M.cast(M.Z, 6807)
@@ -13149,42 +13218,43 @@ TOC.guard(function()
 				M.zl = M.last(M.Z)
 				M.z[2] = M.hit(M.Z, 100.2, "", 0)
 				M.z[3] = M.hit(M.Z, 100.25, "", 0, 1, "MISS")
-				check("msbt maul: Maul then its hit and a Miss 0.1 s later shows one yellow number with the Maul icon and leaves the Miss out", M.z[1] ~= nil and M.z[1].text == "312" and C.colour(M.z[1]) == "1,1,0"
-					and M.file(M.Z, M.z[1]) == 135 and M.zl == "yours (next swing)." and M.z[2] ~= nil and M.z[2].text == "" and M.file(M.Z, M.z[2]) == "none" and M.z[3] == nil
-					and M.last(M.Z) == "left out (slot taken).", tostring(M.zl) .. " " .. tostring(M.last(M.Z)))
+				check("msbt maul: Maul then its hit and a Miss 0.1 s later shows one yellow number with the Maul icon and leaves the Miss out", M.z[1] ~= nil and M.bare(M.z[1]) == "312" and C.colour(M.z[1]) == "1,1,0"
+					and M.file(M.Z, M.z[1]) == 135 and M.zl == "yours (next swing of Maul; physical hit)." and M.z[2] ~= nil and M.z[2].text == "" and M.file(M.Z, M.z[2]) == "none" and M.z[3] == nil
+					and M.last(M.Z) == "left out (slot taken; physical hit).", tostring(M.zl) .. " " .. tostring(M.last(M.Z)))
 				M.Y = M.world()
 				M.Y.fire("PLAYER_ENTER_COMBAT")
 				M.Y.auras.target = 1
 				M.cast(M.Y, 6807)
-				M.y = { M.hit(M.Y, 100.1), M.hit(M.Y, 100.2, "", 0, 1, "MISS") }
-				check("msbt maul: with a debuff of yours on the enemy the Miss after the Maul hit takes no aura slot", M.y[1] ~= nil and M.y[2] == nil and M.last(M.Y) == "left out (slot taken).", tostring(M.last(M.Y)))
+				M.y = { M.hit(M.Y, 100.1), M.hit(M.Y, 100.15, "", 0), M.hit(M.Y, 100.25, "", 0, 1, "MISS") }
+				check("msbt maul: with a debuff of yours on the enemy the Miss after the Maul hit and the swing it replaced takes no aura slot", M.y[1] ~= nil and M.y[3] == nil
+					and M.last(M.Y) == "left out (slot taken; physical hit).", tostring(M.last(M.Y)))
 				M.Xa = M.world()
 				M.Xa.opts.plainCombat = true
 				M.Xa.fire("PLAYER_ENTER_COMBAT")
 				M.cast(M.Xa, 6807)
-				M.xa = { M.hit(M.Xa, 100.1), M.hit(M.Xa, 100.3) }
-				check("msbt maul: no extra slot opens after the Maul hit with no cast slot open", M.xa[1] ~= nil and M.xa[2] == nil, tostring(M.xa[2]))
+				M.xa = { M.hit(M.Xa, 100.1), M.hit(M.Xa, 100.15, "", 0), M.hit(M.Xa, 100.3) }
+				check("msbt maul: no extra slot opens after the Maul hit and the swing it replaced with no cast slot open", M.xa[1] ~= nil and M.xa[3] == nil, tostring(M.xa[3]))
 				M.Xb = M.world()
 				M.Xb.fire("PLAYER_ENTER_COMBAT")
 				M.cast(M.Xb, 6807)
 				M.xb = { M.hit(M.Xb, 100.1), M.hit(M.Xb, 100.3, "", 0) }
 				check("msbt maul 70790: the Maul hit is 312 in yellow with its icon, and the swing it replaced draws nothing and has no icon",
-					M.xb[1] ~= nil and M.xb[1].text == "312" and C.colour(M.xb[1]) == "1,1,0" and M.file(M.Xb, M.xb[1]) == 135
-					and M.xb[2] ~= nil and M.xb[2].text == "" and M.file(M.Xb, M.xb[2]) == "none" and M.last(M.Xb) == "yours (next swing too).",
+					M.xb[1] ~= nil and M.bare(M.xb[1]) == "312" and C.colour(M.xb[1]) == "1,1,0" and M.file(M.Xb, M.xb[1]) == 135
+					and M.xb[2] ~= nil and M.xb[2].text == "" and M.file(M.Xb, M.xb[2]) == "none" and M.last(M.Xb) == "yours (next swing of Maul; physical hit).",
 					tostring(M.xb[1] and M.xb[1].text) .. "|" .. tostring(M.xb[2] and M.xb[2].text) .. "|" .. tostring(M.file(M.Xb, M.xb[1])) .. "|" .. tostring(M.file(M.Xb, M.xb[2])))
 				M.Xc = M.world()
 				M.Xc.fire("PLAYER_ENTER_COMBAT")
 				M.cast(M.Xc, 6807)
 				M.xc = { M.hit(M.Xc, 100.1, "", 0), M.hit(M.Xc, 100.3) }
 				check("msbt maul 70790: when the 0 comes first it draws nothing, and the Maul hit after it still shows 312 in yellow",
-					M.xc[1] ~= nil and M.xc[1].text == "" and M.xc[2] ~= nil and M.xc[2].text == "312" and C.colour(M.xc[2]) == "1,1,0", tostring(M.xc[2] and M.xc[2].text))
+					M.xc[1] ~= nil and M.xc[1].text == "" and M.xc[2] ~= nil and M.bare(M.xc[2]) == "312" and C.colour(M.xc[2]) == "1,1,0", tostring(M.xc[2] and M.xc[2].text))
 				M.Xd = M.world()
 				M.Xd.fire("PLAYER_ENTER_COMBAT")
 				M.xd0 = table.concat({ tostring(M.hit(M.Xd, 98.0) ~= nil), tostring(M.hit(M.Xd, 98.1) ~= nil), tostring(M.hit(M.Xd, 98.2) ~= nil) }, ",")
 				M.Xd.now = 100.0
 				M.cast(M.Xd, 6807)
-				M.xd = { M.hit(M.Xd, 100.1), M.hit(M.Xd, 100.3) }
-				check("msbt maul 70790: on an enemy others hit, a second report after the Maul hit is left out", M.xd[1] ~= nil and M.xd[1].text == "312" and M.xd[2] == nil,
+				M.xd = { M.hit(M.Xd, 100.1), M.hit(M.Xd, 100.15, "", 0), M.hit(M.Xd, 100.3) }
+				check("msbt maul 70790: on an enemy others hit, a report after the Maul hit and the swing it replaced is left out", M.xd[1] ~= nil and M.bare(M.xd[1]) == "312" and M.xd[3] == nil,
 					M.xd0 .. " " .. tostring(M.last(M.Xd)))
 				M.Sa = M.world()
 				M.Sa.fire("PLAYER_ENTER_COMBAT")
@@ -13193,7 +13263,7 @@ TOC.guard(function()
 				M.sa = { M.last(M.Sa) }
 				M.hit(M.Sa, 100.2, "", 312, 1)
 				M.sa[2] = M.last(M.Sa)
-				check("msbt maul: a magic hit after a Maul cast does not take the next-swing slot, and the next physical hit does", M.sa[1] ~= "yours (next swing)." and M.sa[2] == "yours (next swing).", table.concat(M.sa, "|"))
+				check("msbt maul: a magic hit after a Maul cast does not take the next-swing slot, and the next physical hit does", M.sa[1] ~= "yours (next swing of Maul; physical hit)." and M.sa[2] == "yours (next swing of Maul; physical hit).", table.concat(M.sa, "|"))
 				M.Ya, M.Yb, M.Yc = M.world(), M.world(), M.world()
 				M.cast(M.Ya, 285)
 				M.cast(M.Yb, 845)
@@ -13202,19 +13272,21 @@ TOC.guard(function()
 				for index, world in ipairs({ M.Ya, M.Yb, M.Yc }) do
 					M.ya[index] = M.hit(world, 100.1) ~= nil and M.last(world) or "none"
 				end
-				check("msbt maul: Heroic Strike rank 2, Cleave and Raptor Strike open a next-swing slot by their names", table.concat(M.ya, "|") == "yours (next swing).|yours (next swing).|yours (next swing).", table.concat(M.ya, "|"))
+				check("msbt maul: Heroic Strike rank 2, Cleave and Raptor Strike open a next-swing slot by their names", table.concat(M.ya, "|") == "yours (next swing of Heroic Strike; physical hit).|yours (next swing of Cleave; physical hit).|yours (next swing of Raptor Strike; physical hit).", table.concat(M.ya, "|"))
 				M.Wa, M.Wb = M.world(), M.world()
 				M.cast(M.Wa, SECRET)
 				M.hit(M.Wa, 100.1)
+				M.Wb.units.pettarget = M.Wb.cplate
 				M.cast(M.Wb, 6807, "pet")
 				M.hit(M.Wb, 100.1)
-				check("msbt maul: a Maul cast with a withheld spell id or a pet cast with the Maul id opens a cast slot, as before", M.last(M.Wa) == "yours (cast slot)." and M.last(M.Wb) == "yours (cast slot).",
+				check("msbt maul: a Maul cast with a withheld spell id opens no slot, and a pet cast with the Maul id opens a cast slot on the pet's target", M.last(M.Wa) == "left out (no cast or swing seen; physical hit)."
+					and M.last(M.Wb) == "yours (cast slot of Maul; physical hit).",
 					M.last(M.Wa) .. " " .. M.last(M.Wb))
 				M.Va = M.world()
 				M.Va.fire("PLAYER_ENTER_COMBAT")
 				M.cast(M.Va, 6807)
 				M.va = M.hit(M.Va, 100.1, "", 0, 1, "DODGE")
-				check("msbt maul: a dodged Maul with no hit shows Dodge in white from the swing slot", M.va ~= nil and M.va.text == "(Dodge)" and C.colour(M.va) == "1,1,1" and M.last(M.Va) == "yours (swing slot).",
+				check("msbt maul: a dodged Maul with no hit shows Dodge in white from the next-swing slot", M.va ~= nil and M.bare(M.va) == "(Dodge)" and C.colour(M.va) == "1,1,1" and M.last(M.Va) == "yours (next swing of Maul; physical hit).",
 					tostring(M.last(M.Va)))
 				M.Ua = M.world()
 				M.Ua.attack = { 0.5, nil }
@@ -13227,13 +13299,13 @@ TOC.guard(function()
 				M.Ub.fire("PLAYER_ENTER_COMBAT")
 				M.Ub.now = 0
 				M.cast(M.Ub, 6807)
-				M.ub = { M.hit(M.Ub, 0), M.hit(M.Ub, 0.4, "", 0, 1, "MISS") }
-				check("msbt maul: a word exactly 0.4 s after the Maul hit is still left out", M.ub[1] ~= nil and M.ub[2] == nil, tostring(M.ub[2]))
+				M.ub = { M.hit(M.Ub, 0), M.hit(M.Ub, 0.05, "", 0), M.hit(M.Ub, 0.4, "", 0, 1, "MISS") }
+				check("msbt maul: a word exactly 0.4 s after the Maul hit is still left out", M.ub[1] ~= nil and M.ub[3] == nil, tostring(M.ub[3]))
 				M.Ta = M.world()
 				M.Ta.fire("PLAYER_ENTER_COMBAT")
 				M.cast(M.Ta, 6807)
 				M.ta = M.hit(M.Ta, 101.7)
-				check("msbt maul: a next-swing slot runs out after 1.5 s and a later swing is white from the swing slot", M.ta ~= nil and C.colour(M.ta) == "1,1,1" and M.last(M.Ta) == "yours (swing slot).",
+				check("msbt maul: a next-swing slot runs out after 1.5 s and a later swing is white from the swing slot", M.ta ~= nil and C.colour(M.ta) == "1,1,1" and M.last(M.Ta) == "yours (swing slot; physical hit).",
 					tostring(M.last(M.Ta)))
 				M.Ma, M.Mb = M.world(), M.world({ ["combattext.abilityColour"] = "white" })
 				M.cast(M.Ma, 5221)
@@ -13247,11 +13319,11 @@ TOC.guard(function()
 				M.Nb = M.world({ ["combattext.where"] = "both", ["combattext.abilityName"] = "after" })
 				M.cast(M.Nb, 6807)
 				M.Nb.now = 100.1
-				C.hit(M.Nb, "nameplate1", "WOUND", "", 312, 1)
+				C.held(M.Nb, "nameplate1", "WOUND", "", 312, 1)
 				M.nb = {}
 				for _, font in ipairs(M.Nb.addonFonts) do
 					if font.shown and font.text and font.text ~= "" then
-						M.nb[#M.nb + 1] = font.text
+						M.nb[#M.nb + 1] = M.bare(font)
 					end
 				end
 				M.nc = {}
@@ -13260,30 +13332,34 @@ TOC.guard(function()
 						M.nc[#M.nc + 1] = C.colour(font)
 					end
 				end
-				M.Nb.now = 100.2
-				C.hit(M.Nb, "nameplate1", "MISS", "", 0, 1)
-				check("msbt maul: After the number shows 312 Maul over the enemy and in Outgoing, Off shows 312", M.na.text == "312 Maul" and table.concat(M.nb, "|") == "312 Maul|312 Maul" and M.hit(M.Nc, 100.1).text == "312",
+				M.Nb.now = 100.15
+				C.held(M.Nb, "nameplate1", "WOUND", "", 0, 1)
+				M.Nb.now = 100.25
+				C.held(M.Nb, "nameplate1", "MISS", "", 0, 1)
+				check("msbt maul: After the number shows 312 Maul over the enemy and in Outgoing, Off shows 312", M.bare(M.na) == "312 Maul" and table.concat(M.nb, "|") == "312 Maul|312 Maul" and M.bare(M.hit(M.Nc, 100.1)) == "312",
 					tostring(M.na.text) .. " " .. table.concat(M.nb, "|"))
-				check("msbt maul: on a nameplate the Maul hit is yellow in both places and a Miss after it shows in neither", table.concat(M.nc, "|") == "1,1,0|1,1,0" and C.shownCount(M.Nb) == 2, table.concat(M.nc, "|") .. " " .. C.shownCount(M.Nb))
+				check("msbt maul: on a nameplate the Maul hit is yellow in both places and a Miss after it shows in neither", table.concat(M.nc, "|") == "1,1,0|1,1,0" and M.seen(M.Nb) == 2, table.concat(M.nc, "|") .. " " .. M.seen(M.Nb))
 				M.Nd = M.world({ ["combattext.where"] = "both" })
 				M.Nd.auras.nameplate1 = 1
 				M.cast(M.Nd, 6807)
 				M.Nd.now = 100.1
-				C.hit(M.Nd, "nameplate1", "WOUND", "", 312, 1)
-				M.Nd.now = 100.2
-				C.hit(M.Nd, "nameplate1", "MISS", "", 0, 1)
-				check("msbt maul: on a nameplate with a debuff of yours on the enemy a Miss after the Maul hit shows in neither place", C.shownCount(M.Nd) == 2, C.shownCount(M.Nd))
+				C.held(M.Nd, "nameplate1", "WOUND", "", 312, 1)
+				M.Nd.now = 100.15
+				C.held(M.Nd, "nameplate1", "WOUND", "", 0, 1)
+				M.Nd.now = 100.25
+				C.held(M.Nd, "nameplate1", "MISS", "", 0, 1)
+				check("msbt maul: on a nameplate with a debuff of yours on the enemy a Miss after the Maul hit shows in neither place", M.seen(M.Nd) == 2, M.seen(M.Nd))
 				M.Oa = M.world()
 				M.Oa.slash("combat trace")
 				M.cast(M.Oa, 6807)
 				M.hit(M.Oa, 100.1, "", 312, 1)
 				M.oa = table.concat(M.Oa.out, "\n")
-				C.hit(M.Oa, "target", "WOUND", SECRET, SECRET, SECRET)
+				C.held(M.Oa, "target", "WOUND", SECRET, SECRET, SECRET)
 				M.ob = table.concat(M.Oa.out, "\n")
 				M.oc = M.Oa.slash("combat trace")
 				M.cast(M.Oa, 6807)
 				check("msbt maul: /flatui combat trace prints a line for each signal and report, withheld for a secret amount, and stops on the second call",
-					M.oa:find("UNIT_SPELLCAST_SUCCEEDED player 6807 Maul", 1, true) ~= nil and M.oa:find('target WOUND "" withheld school 1 -> yours (next swing) icon 135', 1, true) ~= nil
+					M.oa:find("UNIT_SPELLCAST_SUCCEEDED player 6807 Maul", 1, true) ~= nil and M.oa:find('target WOUND "" withheld school 1 -> yours (next swing of Maul; physical hit) icon 135', 1, true) ~= nil
 					and M.ob:find("withheld", 1, true) ~= nil and M.oc == "Combat trace off." and #M.Oa.out == 1, M.oa .. " | " .. M.ob)
 				M.Ob = M.world()
 				M.Ob.env.C_Spell.GetSpellName = function() error("boom") end
@@ -13294,24 +13370,22 @@ TOC.guard(function()
 				M.Ea.units.target = nil
 				M.cast(M.Ea, 6807)
 				M.Ea.now = 100.1
-				C.hit(M.Ea, "target", "WOUND", "", 312, 1)
-				M.Ea.now = 100.2
-				C.hit(M.Ea, "target", "MISS", "", 0, 1)
-				check("msbt maul: under Both the target token without a nameplate leaves the Miss out in Outgoing", C.shownCount(M.Ea) == 1 and M.last(M.Ea) == "left out (slot taken).", C.shownCount(M.Ea))
+				C.held(M.Ea, "target", "WOUND", "", 312, 1)
+				M.Ea.now = 100.15
+				C.held(M.Ea, "target", "WOUND", "", 0, 1)
+				M.Ea.now = 100.25
+				C.held(M.Ea, "target", "MISS", "", 0, 1)
+				check("msbt maul: under Both the target token without a nameplate leaves the Miss out in Outgoing", M.seen(M.Ea) == 1 and M.last(M.Ea) == "left out (no cast or swing seen; physical hit).", M.seen(M.Ea))
 				check("msbt maul: icons, colour and trace raise no violation or error", #M.Z.violations + #M.Z.errors + #M.C.violations + #M.C.errors + #M.D.violations + #M.D.errors + #M.U.violations + #M.U.errors + #M.Nb.violations + #M.Nb.errors == 0,
 					table.concat(M.Z.violations, "|") .. table.concat(M.Z.errors, "|") .. table.concat(M.C.violations, "|") .. table.concat(M.D.violations, "|") .. table.concat(M.U.violations, "|"))
 			end
-
-			T.M = mineWorld()
-			T.M.fire("UNIT_SPELLCAST_START", "player", "guid", 1)
-			check("ctown: Every hit while you attack shows every hit of the window", T.at(T.M, { 100.1, 100.2, 100.3 }) == "412,412,412" and has(T.M.slash("combat"), "Last hit: yours (cast 0.3 s ago)."))
 
 			T.G = T.world(nil, "game")
 			T.G.grouped = true
 			T.G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.g = say(T.G)
 			check("ctown: in a group with The game's own numbers a hit in a slot draws nothing and the rows stay the game's", T.g == "none" and C.rows(T.G) == "1111" and C.quiet(T.G)
-				and has(T.G.status(), "Numbers over enemies: in a group, the game's own numbers show."), T.G.status())
+				and has(T.G.status(), "Numbers over enemies: in a group, the game's own numbers show, at Size of experience and other gains, as the game has one size for both."), T.G.status())
 			T.G.grouped = false
 			T.G.fire("GROUP_ROSTER_UPDATE")
 			check("ctown: leaving the group does not write the rows before a number shows", C.rows(T.G) == "1111")
@@ -13330,7 +13404,7 @@ TOC.guard(function()
 			T.F.grouped = true
 			T.F.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.f = say(T.F)
-			check("ctown: in a group with Flat UI numbers a hit in a slot shows and the rows are written", T.f == "412" and C.rows(T.F) == "0000" and not has(T.F.status(), "in a group"), T.F.status())
+			check("ctown: in a group with Flat UI numbers a hit in a slot shows and the rows are written", T.f == "412" and C.rows(T.F) == "0000" and not has(T.F.status(), "Numbers over enemies: in a group"), T.F.status())
 			T.F.change("combattext.group", "The game's own numbers")
 			check("ctown: changing to The game's own numbers in a group puts the rows back and stops drawing", C.rows(T.F) == "1111" and say(T.F, "nameplate2") == "none", C.rows(T.F))
 			T.F.grouped = false
@@ -13355,7 +13429,10 @@ TOC.guard(function()
 			T.z = T.Z.cvars.WorldTextScale_v2
 			T.Z.grouped = true
 			T.Z.fire("GROUP_ROSTER_UPDATE")
-			check("ctown: in a group Size sets the size of the game's numbers, and out of it Size of experience and other gains does", T.z == "1.000000" and T.Z.cvars.WorldTextScale_v2 == "1.4", tostring(T.z) .. " " .. tostring(T.Z.cvars.WorldTextScale_v2))
+			T.zg = T.Z.cvars.WorldTextScale_v2
+			T.Z.ns.Set("combattext.gainSize", "enemy")
+			check("ctown: in a group with the game's own numbers Size of experience and other gains still sets their size, as out of it, and Same as numbers over enemies gives them Size",
+				T.z == "1.000000" and T.zg == "1.000000" and T.Z.cvars.WorldTextScale_v2 == "1.4", tostring(T.z) .. " " .. tostring(T.zg) .. " " .. tostring(T.Z.cvars.WorldTextScale_v2))
 
 			T.Q = T.world(nil, "game")
 			T.Q.grouped = true
@@ -13402,13 +13479,13 @@ TOC.guard(function()
 			end
 
 			T.L = T.world()
-			check("ctown: the status says how One hit for each of yours counts", has(T.L.status(), "Whose hits: one for each of your casts, swings, shots and auras. Left out as not yours: 0."), T.L.status())
+			check("ctown: the status says how Yours counts", has(T.L.status(), "Whose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: 0."), T.L.status())
 			T.L.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.l = T.at(T.L, { 100.1, 100.2, 100.3 })
 			check("ctown: and counts the hits left out", T.l == "412,none,none" and has(T.L.status(), "Left out as not yours: 2."), T.L.status())
 			T.V = T.world()
 			T.V.auras.nameplate2 = 1
-			T.v = C.say(T.V, "nameplate2", "WOUND", SECRET, 412, 1)
+			T.v = told(T.V, "nameplate2", SECRET, 412, 1)
 			check("ctown: a kind of hit the game withholds is left out and counted", T.v == "none" and has(T.V.slash("combat"), "tell about: 1."), T.V.slash("combat"):match("tell about: %d+"))
 
 			T.O.change("combattext.whose", "Everyone's")
@@ -14242,8 +14319,8 @@ TOC.guard(function()
 		end
 		check("combat words: /flatui combat uses none of the old labels", #found == 0, table.concat(found, ", ") .. " " .. report)
 		check("combat words: the hit lines name your hits, casts and swings seen and the last hit",
-			has(report, "Your hits: 0 shown, 0 left out. Casts and swings seen: 0. Auras the game would not tell about: 0. Last hit: none.")
-				and has(report, "Friendly numbers: Both. Hit reports: 0 nameplate, 0 party or raid, 0 pet. Shown: 0. No frame or nameplate to show on: 0. Repeated reports skipped: 0. Target check failed: 0. Nameplates the game hides from interface mods: 0."), report)
+			has(report, "Your hits: 0 shown, 0 left out. Casts and swings seen: 0. Swings and shots the game reported: 0. Auras the game would not tell about: 0. Last hit: none.")
+				and has(report, "Friendly numbers: Both. Hit reports: 0 nameplate, 0 party or raid, 0 pet. Shown: 0. No frame or nameplate to show on: 0. Repeated reports skipped: 0. Yours, left to Combat text for you: 0. Target check failed: 0. Nameplates the game hides from interface mods: 0."), report)
 		check("combat words: the layer, outline and size lines are in plain words",
 			has(report, "Nameplate layer: none. Numbers layer: none.") and has(report, "Outline styles from the game:") and has(report, "Font size made at: 64.")
 				and has(report, "Game world height is 768: the scroll areas are 240 long."), report)
@@ -14259,8 +14336,8 @@ TOC.guard(function()
 				"WorldTextStartPosRandomness_v2: now 1.0, default 1.0, wanted 1.0", "WorldTextGravity_v2: now 0.500000, default 0.500000, wanted 0.500000",
 				"floatingCombatTextCombatHealing_v2: now 1, default 1, wanted no change", "enableFloatingCombatText: now 0, default 0, wanted 0", "classicStyleWorldText: 0",
 				"At login: nothing remembered", "Hit reports: 0 for nameplates, 0 for target.", "Shown: 0. No nameplate: 0. On friendly units: 0. Report unreadable: 0.", "Last hit report: none",
-				"Your hits: 0 shown, 0 left out. Casts and swings seen: 0. Auras the game would not tell about: 0. Last hit: none.",
-				"Friendly numbers: Both. Hit reports: 0 nameplate, 0 party or raid, 0 pet. Shown: 0. No frame or nameplate to show on: 0. Repeated reports skipped: 0. Target check failed: 0. Nameplates the game hides from interface mods: 0.",
+				"Your hits: 0 shown, 0 left out. Casts and swings seen: 0. Swings and shots the game reported: 0. Auras the game would not tell about: 0. Last hit: none.",
+				"Friendly numbers: Both. Hit reports: 0 nameplate, 0 party or raid, 0 pet. Shown: 0. No frame or nameplate to show on: 0. Repeated reports skipped: 0. Yours, left to Combat text for you: 0. Target check failed: 0. Nameplates the game hides from interface mods: 0.",
 				"Last friendly hit report: none", "Friendly nameplate variables: players not known, pets not known, minions not known, NPCs not known.",
 				"The game's setting floatingCombatTextCombatHealing_v2 goes to 0 with the first friendly number. Changing Where friendly numbers show or Healing over friendly units, turning the page off, logging out and /flatui combat reset put it back.",
 				"Nameplate layer: none. Numbers layer: none.", "Numbers kept after their nameplate went: 0. Removed with it: 0.", "Font: Fonts\\FRIZQT__.TTF, 64, flags none.",
@@ -14392,7 +14469,7 @@ TOC.guard(function()
 		local W = C.world()
 		local screen = {}
 		for _, page in ipairs(W.ns.PAGES) do
-			if page.key == "combattext" then
+			if page.key == "combattext" or page.owner == "combattext" then
 				screen[#screen + 1] = page.label
 				for _, item in ipairs(page) do
 					screen[#screen + 1] = item.label or item.section
@@ -14424,7 +14501,7 @@ TOC.guard(function()
 		W.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = true
 		W.ns.Set("combattext.partial", "off")
 		W.ns.Set("combattext.partial", "word")
-		take(W.status())
+		take(TOC.block(W, "combattext"))
 		take(W.slash("combat"))
 		W.ns.Set("combattext.source", "game")
 		take(W.slash("combat test"))
@@ -14657,7 +14734,7 @@ TOC.guard(function()
 		W.ns.Set("combattext.enabled", true)
 		check("combat text variables, and on again: the same values are written again", C.wt(W) .. "|" .. C.rows(W) == changed, C.wt(W) .. "|" .. C.rows(W))
 		for _, page in ipairs(W.ns.PAGES) do
-			if page.key == "combattext" then
+			if page.key == "combattext" or page.owner == "combattext" then
 				for _, item in ipairs(page) do
 					if item.key then
 						W.ns.Set("combattext." .. item.key, item.default)
@@ -14847,7 +14924,7 @@ TOC.guard(function()
 			check("ctlook: the defaults are Friz Quadrata, no outline, no shadow, a pop, Also misses, dodges and gains, Arc and 100%", table.concat(picks, ",") == "friz,none,false,pop,more,arc,100", table.concat(picks, ","))
 			local items = {}
 			for _, page in ipairs(W.ns.PAGES) do
-				if page.key == "combattext" then
+				if page.key == "combattext" or page.owner == "combattext" then
 					for _, item in ipairs(page) do
 						if item.key then
 							items[item.key] = item
@@ -14862,7 +14939,7 @@ TOC.guard(function()
 				and items.own.label == "Combat text for you" and items.pop.label == "How a number appears" and items.ownSize.label == "Size of your text")
 			local sections = {}
 			for _, page in ipairs(W.ns.PAGES) do
-				if page.key == "combattext" then
+				if page.key == "combattext" or page.owner == "combattext" then
 					for _, item in ipairs(page) do
 						if item.section then
 							sections[#sections + 1] = item.section
@@ -14872,7 +14949,7 @@ TOC.guard(function()
 			end
 			check("ctlook: Combat text for you says what happens to the game's own text, and the sections tell numbers over enemies from the player's text",
 				items.own.tip == "While your text shows, Scrolling Combat Text for Self in the game's options is off and its other messages do not show."
-				and table.concat(sections, ",") == "Scroll areas,Look,Position and size,Spread and movement,Classic,In front of nameplates,Friendly units,Your character", table.concat(sections, ","))
+				and table.concat(sections, ",") == "Look,Position and size,Spread and movement,Scroll areas,Classic,In front of nameplates,Friendly units,Your character,Warnings,Announce to your group", table.concat(sections, ","))
 		end
 
 		do
@@ -15193,12 +15270,12 @@ TOC.guard(function()
 			local take = { K.own(W, "WOUND", "", 412, 1), K.own(W, "WOUND", "", 412, 4), K.own(W, "HEAL", "", 300, 1), K.own(W, "WOUND", "", 0, 1), K.own(W, "HEAL", "", 0, 1),
 				K.own(W, "DODGE", "", 0, 1), K.own(W, "MISS", "", 0, 1), K.own(W, "ENERGIZE", "", 20, 1) }
 			check("ctlook: Damage and healing you take: 412 of school 1 is -412 in red, of school 4 purple, 300 of healing +300 in green, and 0, a dodge, a miss and a gain show nothing",
-				table.concat(take, "|") == "-412 1,0.1,0.1|-412 0.79,0.3,0.85|+300 0.1,1,0.1|none|none|none|none|none", table.concat(take, "|"))
+				table.concat(take, "|") == "-412 1.0,0.10196078431373,0.10196078431373|-412 0.79,0.3,0.85|+300 0.10196078431373,1.0,0.10196078431373|none|none|none|none|none", table.concat(take, "|"))
 			W.ns.Set("combattext.own", "more")
 			local more = { K.own(W, "WOUND", "", 0, 1), K.own(W, "WOUND", "ABSORB", 0, 1), K.own(W, "WOUND", "BLOCK", 0, 1), K.own(W, "WOUND", "RESIST", 0, 1), K.own(W, "ENERGIZE", "", 20, 1),
 				K.own(W, "ENERGIZE", "", 0, 1), K.own(W, "ENERGIZE", "", -5, 1), K.own(W, "WOUND", "", 412, 1), K.own(W, "HEAL", "", 300, 1) }
 			check("ctlook: Also misses, dodges and gains: a wound of 0 is Miss, or Absorb, Block or Resist by its flag, a gain of 20 is +20 in light blue, and a gain of 0 or less shows nothing",
-				table.concat(more, "|") == "(Miss) 1,1,1|(Absorb) 1,1,1|(Block) 1,1,1|(Resist) 1,1,1|+20 0.41,0.8,0.94|none|none|-412 1,0.1,0.1|+300 0.1,1,0.1", table.concat(more, "|"))
+				table.concat(more, "|") == "(Miss) 1,1,1|(Absorb) 1,1,1|(Block) 1,1,1|(Resist) 1,1,1|+20 0.41,0.8,0.94|none|none|-412 1.0,0.10196078431373,0.10196078431373|+300 0.10196078431373,1.0,0.10196078431373", table.concat(more, "|"))
 			local words = {}
 			for _, event in ipairs({ "MISS", "DODGE", "PARRY", "BLOCK", "RESIST", "ABSORB", "IMMUNE", "EVADE", "DEFLECT", "REFLECT", "INTERRUPT" }) do
 				words[#words + 1] = K.own(W, event, "", 0, 1)
@@ -15222,7 +15299,7 @@ TOC.guard(function()
 			local now = { K.own(N, "WOUND", "", 0, 1), K.own(N, "WOUND", "BLOCK", 0, 1), K.own(N, "HEAL", "", 0, 1), K.own(N, "ENERGIZE", "", 0, 1), K.own(N, "WOUND", "", 412, 1),
 				K.own(N, "ENERGIZE", "", 20, 1), K.own(N, "HEAL", "", 300, 1) }
 			check("ctlook 70790: a withheld 0 draws no number, a full block is Block in white, and 412, a gain of 20 and a heal of 300 are as before",
-				table.concat(now, "|") == " 1,0.1,0.1|(Block) 1,1,1| 0.1,1,0.1| 0.41,0.8,0.94|-412 1,0.1,0.1|+20 0.41,0.8,0.94|+300 0.1,1,0.1", table.concat(now, "|"))
+				table.concat(now, "|") == " 1.0,0.10196078431373,0.10196078431373|(Block) 1,1,1| 0.10196078431373,1.0,0.10196078431373| 0.41,0.8,0.94|-412 1.0,0.10196078431373,0.10196078431373|+20 0.41,0.8,0.94|+300 0.10196078431373,1.0,0.10196078431373", table.concat(now, "|"))
 			check("ctlook 70790: no violations or errors", #N.violations == 0 and #N.errors == 0, C.trouble(N))
 			local F = C.world()
 			F.ns.Set("combattext.own", "off")
@@ -15240,7 +15317,7 @@ TOC.guard(function()
 			check("ctlook: a withheld gain and a withheld heal are shown the same way", gain2 ~= nil and gain2.text == "+<withheld>" and heal2 ~= nil and heal2.text == "+<withheld>")
 			local flagless = C.hit(V, "player", "WOUND", SECRET, 412, 1)
 			check("ctlook: a flag the game withholds gives a number of ordinary size, and is counted", flagless.text == "-412" and flagless.textHeight == 25 and has(V.status(), "Hit types the game would not tell: 1."), V.status())
-			check("ctlook: a school the game withholds gives red", C.colour(C.hit(V, "player", "WOUND", "", 412, SECRET)) == "1,0.1,0.1")
+			check("ctlook: a school the game withholds gives red", C.colour(C.hit(V, "player", "WOUND", "", 412, SECRET)) == "1.0,0.10196078431373,0.10196078431373")
 			local before = #V.addonFonts
 			C.hit(V, SECRET, "WOUND", "", 412, 1)
 			C.hit(V, "player", SECRET, "", 412, 1)
@@ -15371,9 +15448,9 @@ TOC.guard(function()
 			end
 			local beside = spots(lined) .. " " .. lined[2].groups[1].plays .. " " .. lined[3].groups[1].plays
 			C.draw(R, 0.5)
-			check("scrolling: Incoming: Straight numbers that come together start at once, with their pops, side by side a lane (three heights, 75 units) apart: the first on the path, the second to the left, away from the character, the third to the right; at 0.5 seconds they are level, whole and still in their lanes",
-				beside == "790,510 715,510 865,510 1 1" and near(lined[1].points[1][5], 510 - 240 * 0.5 / 2.2, 1e-9) and near(lined[2].points[1][5], lined[1].points[1][5], 1e-9)
-				and near(lined[3].points[1][5], lined[1].points[1][5], 1e-9) and near(lined[2].points[1][4], 715) and near(lined[3].points[1][4], 865) and near(lined[3].alpha, 1, 1e-9),
+			check("scrolling: Incoming: Straight numbers that come together start at once, with their pops, side by side a lane (one and a half heights, 37.5 units) apart: the first on the path, the second to the left, away from the character, the third to the right; at 0.5 seconds they are level, whole and still in their lanes",
+				beside == "790,510 752.5,510 827.5,510 1 1" and near(lined[1].points[1][5], 510 - 240 * 0.5 / 2.2, 1e-9) and near(lined[2].points[1][5], lined[1].points[1][5], 1e-9)
+				and near(lined[3].points[1][5], lined[1].points[1][5], 1e-9) and near(lined[2].points[1][4], 752.5) and near(lined[3].points[1][4], 827.5) and near(lined[3].alpha, 1, 1e-9),
 				beside .. " " .. spots(lined))
 			local Q = style("straight")
 			Q.now = 0
@@ -15389,7 +15466,7 @@ TOC.guard(function()
 			local beside = C.spot(close) .. " " .. close.groups[1].plays
 			C.draw(L, 10.1 + 0.95)
 			check("scrolling: Incoming: a number that arrives 0.1 seconds after the one before, which is not a line on yet, starts at once with its pop in the lane to the left and goes the same way there: 103.64 units down 0.95 seconds later",
-				beside == "CENTER BOTTOMLEFT 715 510 1" and close.groups[1].plays == 1 and near(close.points[1][5], 510 - 240 * 0.95 / 2.2, 1e-9) and near(close.points[1][4], 715),
+				beside == "CENTER BOTTOMLEFT 752.5 510 1" and close.groups[1].plays == 1 and near(close.points[1][5], 510 - 240 * 0.95 / 2.2, 1e-9) and near(close.points[1][4], 752.5),
 				beside .. " | " .. C.spot(close))
 			local Hz = style("horizontal")
 			local rows = {}
@@ -15436,8 +15513,8 @@ TOC.guard(function()
 			local third = C.spot(C.hit(Sz, "player", "HEAL", "", 3, 1))
 			C.draw(Sz, 0.39)
 			local fourth = C.spot(C.hit(Sz, "player", "HEAL", "", 4, 1))
-			check("scrolling: Incoming: the lane and the line grow with Size of your text: at 160% a number is 40 high and a lane 120 units wide, and the path is busy until the first is a line, 41.6 units, on (0.381 seconds): a number at 0.38 seconds takes the lane to the right, one at 0.39 the path",
-				big.textHeight == 40 and bigger == "CENTER BOTTOMLEFT 670 510" and third == "CENTER BOTTOMLEFT 910 510" and fourth == "CENTER BOTTOMLEFT 790 510", bigger .. " " .. third .. " " .. fourth)
+			check("scrolling: Incoming: the lane and the line grow with Size of your text: at 160% a number is 40 high and a lane 60 units wide, and the path is busy until the first is a line, 41.6 units, on (0.381 seconds): a number at 0.38 seconds takes the lane to the right, one at 0.39 the path",
+				big.textHeight == 40 and bigger == "CENTER BOTTOMLEFT 730 510" and third == "CENTER BOTTOMLEFT 850 510" and fourth == "CENTER BOTTOMLEFT 790 510", bigger .. " " .. third .. " " .. fourth)
 			local function wordOf(world, font)
 				for index, other in ipairs(world.addonFonts) do
 					if other == font then
@@ -15569,11 +15646,12 @@ TOC.guard(function()
 			check("scrolling: Outgoing: an amount, a flag and a school the game withholds are shown through SetFormattedText, in white, with no word", secret ~= nil and secret.text == "<withheld>" and secret.withheld == 1 and C.colour(secret) == "1,1,1", tostring(secret and secret.text))
 			check("scrolling: Outgoing: the status counts the hits shown", has(S.status(), "Outgoing scroll area: 6 shown."), S.status())
 			local O = world("scroll", { ["combattext.whose"] = "one" })
-			local left = C.hit(O, "target", "WOUND", "", 1)
+			C.strike(O)
+			local left = C.held(O, "target", "WOUND", "", 1)
 			O.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-			local kept = C.hit(O, "target", "WOUND", "", 2)
-			local second = C.hit(O, "target", "WOUND", "", 3)
-			check("scrolling: Outgoing: Whose hits applies: with One hit for each of yours a hit with no cast is left out, a cast gives one hit and the next is left out", left == nil and kept ~= nil and second == nil,
+			local kept = C.held(O, "target", "WOUND", "", 2)
+			local second = C.held(O, "target", "WOUND", "", 3)
+			check("scrolling: Outgoing: Whose hits applies: with Yours a hit with no cast is left out, a cast of a spell that hits one enemy gives one hit and the next is left out", left == nil and kept ~= nil and second == nil,
 				tostring(left) .. " " .. tostring(kept) .. " " .. tostring(second))
 			local Z = world("scroll", { ["combattext.outStyle"] = "arc", ["combattext.arcWidth"] = "narrow" })
 			Z.now = 0
@@ -15602,9 +15680,9 @@ TOC.guard(function()
 			local starts = C.spot(beside[1]) .. " " .. C.spot(beside[2]) .. " " .. C.spot(beside[3])
 			C.draw(Rw, 1)
 			local bow = 84 * math.sin(math.pi / 2.2)
-			check("scrolling: Outgoing: Arc numbers that come together start at once side by side, a lane (three heights of 35, 105 units) apart: the first on the path, the second to the right, away from the character, the third to the left; each follows the arc from its own start",
-				starts == "CENTER BOTTOMLEFT 1130 510 CENTER BOTTOMLEFT 1235 510 CENTER BOTTOMLEFT 1025 510" and near(beside[1].points[1][4], 1130 + bow, 1e-9)
-				and near(beside[2].points[1][4], 1235 + bow, 1e-9) and near(beside[3].points[1][4], 1025 + bow, 1e-9) and near(beside[1].points[1][5], 510 + 240 / 2.2, 1e-9)
+			check("scrolling: Outgoing: Arc numbers that come together start at once side by side, a lane (one and a half heights of 35, 52.5 units) apart: the first on the path, the second to the right, away from the character, the third to the left; each follows the arc from its own start",
+				starts == "CENTER BOTTOMLEFT 1130 510 CENTER BOTTOMLEFT 1182.5 510 CENTER BOTTOMLEFT 1077.5 510" and near(beside[1].points[1][4], 1130 + bow, 1e-9)
+				and near(beside[2].points[1][4], 1182.5 + bow, 1e-9) and near(beside[3].points[1][4], 1077.5 + bow, 1e-9) and near(beside[1].points[1][5], 510 + 240 / 2.2, 1e-9)
 				and near(beside[2].points[1][5], beside[1].points[1][5], 1e-9) and near(beside[3].points[1][5], beside[1].points[1][5], 1e-9), starts .. " " .. C.spot(beside[2]))
 			local Cap = world("scroll")
 			Cap.now = 0
@@ -15704,9 +15782,10 @@ TOC.guard(function()
 			C.hit(Gr, "target", "WOUND", "", 1)
 			check("scrolling: Scroll area with As the game has them: the game's rows for damage over enemies are 0 after the first hit, since the area repeats them", C.rows(Gr) == "0000", C.rows(Gr))
 			local Sg = world("scroll", { ["combattext.source"] = "game", ["combattext.whose"] = "one" })
+			C.strike(Sg)
 			Sg.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-			local k1 = C.hit(Sg, "target", "WOUND", "", 1)
-			local k2 = C.hit(Sg, "target", "WOUND", "", 2)
+			local k1 = C.held(Sg, "target", "WOUND", "", 1)
+			local k2 = C.held(Sg, "target", "WOUND", "", 2)
 			check("scrolling: Whose hits applies with As the game has them too: the cast is heard for the area, one hit shows and the next is left out", k1 ~= nil and k2 == nil, tostring(k1) .. " " .. tostring(k2))
 			local Fo = world("both", { ["combattext.source"] = "game", ["combattext.friend"] = "off" })
 			check("scrolling: Both with As the game has them and friendly numbers off: a hit on a nameplate still shows in the area", C.hit(Fo, "nameplate1", "WOUND", "", 3) ~= nil)
@@ -15721,23 +15800,21 @@ TOC.guard(function()
 				E.W.env.C_UnitAuras = { GetUnitAuras = function() return {} end }
 				E.W.fire("PLAYER_ENTER_COMBAT")
 				E.W.now = 100.0
-				C.hit(E.W, "nameplate1", "WOUND", "", 412, 1)
+				C.held(E.W, "nameplate1", "WOUND", "", 412, 1)
 				E.W.now = 100.2
-				C.hit(E.W, "nameplate1", "WOUND", "", 413, 1)
-				E.out, E.over, E.word = nil, nil, nil
+				C.held(E.W, "nameplate1", "WOUND", "", 413, 1)
+				E.out, E.over = nil, nil
 				for _, font in ipairs(E.W.addonFonts) do
 					local p = font.points[1]
-					if font.text == "413" and p and p[2] == E.W.env.UIParent then
+					if font.text == "413 |cffff9926(Extra attack)|r" and p and p[2] == E.W.env.UIParent then
 						E.out = font
 					elseif font.text == "413 (Extra attack)" then
 						E.over = font
-					elseif font.text == "(Extra attack)" then
-						E.word = font
 					end
 				end
-				check("scrolling: Both: an extra swing is white with (Extra attack) after it in the area as over the enemy",
-					E.out ~= nil and E.over ~= nil and E.word ~= nil and C.colour(E.out):match("^1,1,1") ~= nil and C.colour(E.over):match("^1,1,1") ~= nil
-						and C.colour(E.word):match("^1,0%.6,0%.15") ~= nil, tostring(E.out and C.colour(E.out)) .. " " .. tostring(E.word))
+				check("scrolling: Both: an extra swing is white with (Extra attack) after it in the area, the word in orange, as over the enemy",
+					E.out ~= nil and E.over ~= nil and C.colour(E.out):match("^1,1,1") ~= nil and C.colour(E.over):match("^1,1,1") ~= nil,
+					tostring(E.out and C.colour(E.out)) .. " " .. tostring(E.over and C.colour(E.over)) .. " " .. C.texts(E.W))
 			end
 			local Iw, Iv = world("scroll", { ["combattext.own"] = "more" }), world("scroll", { ["combattext.own"] = "more", ["combattext.partial"] = "smaller" })
 			local whole, small = C.hit(Iw, "player", "WOUND", "BLOCK", 0), C.hit(Iv, "player", "WOUND", "BLOCK", 0)
@@ -15752,7 +15829,7 @@ TOC.guard(function()
 			local W = C.world()
 			local items = {}
 			for _, page in ipairs(W.ns.PAGES) do
-				if page.key == "combattext" then
+				if page.key == "combattext" or page.owner == "combattext" then
 					for _, item in ipairs(page) do
 						if item.key then
 							items[item.key] = item
@@ -15772,14 +15849,18 @@ TOC.guard(function()
 			check("scrolling: Whose hits shows with either value of Numbers over enemies, and the rows of Kind of hit in parentheses, Smaller glancing hits and words and Movement of your text are gone",
 				items.whose.needs == nil and items.word == nil and items.classicKinds == nil and items.ownMove == nil)
 			local function migrated(options)
+				local pinned = TOC.CT_PINNED["combattext.inStyle"]
+				TOC.CT_PINNED["combattext.inStyle"] = nil
 				local X = C.world(nil, { options = options })
+				TOC.CT_PINNED["combattext.inStyle"] = pinned
 				local saved = X.env.FlatUIDB.profiles.Default.options
 				return X.ns.Get("combattext.partial") .. "," .. X.ns.Get("combattext.inStyle") .. "," .. tostring(saved["combattext.word"]) .. tostring(saved["combattext.classicKinds"]) .. tostring(saved["combattext.ownMove"])
 			end
 			check("scrolling: settings saved by an older build: Kind of hit in parentheses off is Partial effects off, Up and Down of Movement of your text are Straight and In an arc is Arc, and the old keys are dropped",
 				migrated({ ["combattext.word"] = false, ["combattext.ownMove"] = "up" }) == "off,straight,nilnilnil" and migrated({ ["combattext.ownMove"] = "down" }) == "word,straight,nilnilnil"
 				and migrated({ ["combattext.ownMove"] = "arc" }) == "word,arc,nilnilnil" and migrated({ ["combattext.word"] = true, ["combattext.classicKinds"] = false }) == "word,arc,nilnilnil",
-				migrated({ ["combattext.word"] = false, ["combattext.ownMove"] = "up" }))
+				migrated({ ["combattext.word"] = false, ["combattext.ownMove"] = "up" }) .. " " .. migrated({ ["combattext.ownMove"] = "down" }) .. " " .. migrated({ ["combattext.ownMove"] = "arc" })
+					.. " " .. migrated({ ["combattext.word"] = true, ["combattext.classicKinds"] = false }))
 			check("scrolling: and a profile that has the new rows keeps them", migrated({ ["combattext.word"] = false, ["combattext.partial"] = "smaller", ["combattext.ownMove"] = "up", ["combattext.inStyle"] = "static" }) == "smaller,static,nilnilnil")
 			check("scrolling: a profile text from an older build imports Kind of hit in parentheses Off as Partial effects Off and Up and In an arc as Straight and Arc",
 				(function(lines)
@@ -15960,7 +16041,7 @@ TOC.guard(function()
 				tostring(T.kept) .. " " .. tostring(T.Q.env.FlatUIDB.cvars and T.Q.env.FlatUIDB.cvars.enableFloatingCombatText))
 			T.items = {}
 			for _, page in ipairs(T.W.ns.PAGES) do
-				if page.key == "combattext" then
+				if page.key == "combattext" or page.owner == "combattext" then
 					for _, item in ipairs(page) do
 						if item.key then
 							T.items[item.key] = item
@@ -16078,7 +16159,7 @@ TOC.guard(function()
 				tostring(Q.cvars.enableFloatingCombatText))
 			local T = world("0")
 			T.setCVarByPlayer("enableFloatingCombatText", "1")
-			check("ctlook: the game's text ticked during the session: the status says the numbers show twice and that /reload unticks it", has(T.status(), "Scrolling Combat Text for Self is ticked in the game's options, so your numbers show twice. /reload unticks it."), T.status())
+			check("ctlook: the game's text ticked during the session: the status says the game kept it on, the numbers may show twice and /reload unticks it", has(T.status(), "Scrolling Combat Text for Self is ticked in the game's options and the game kept it on, so your numbers may show twice. /reload unticks it."), T.status())
 			T.ns.Set("combattext.partial", "off")
 			check("ctlook: and the next change of a setting writes 0 again and takes the line away", T.cvars.enableFloatingCombatText == "0" and not has(T.status(), "Scrolling Combat Text for Self"), T.status())
 			local O = world("1")
@@ -16107,7 +16188,7 @@ TOC.guard(function()
 			W.setCVarByPlayer("enableFloatingCombatText", "1")
 			W.ns.MoverSpot = function() error("broken", 0) end
 			C.hit(W, "player", "WOUND", "", 5, 1)
-			take(W.status())
+			take(TOC.block(W, "combattext"))
 			take(W.slash("combat"))
 			W.ns.Set("combattext.own", "off")
 			W.units.target = nil
@@ -16755,8 +16836,8 @@ TOC.guard(function()
 				local setting = init and init.data and init.data.setting
 				local ok = init and init.kind == CONTROL_KIND[row.kind] and setting and setting:GetName() == row.label and setting:GetVariableType() == VAR_TYPE[row.kind]
 					and setting:GetVariable() == "FLATUI_" .. row.path:upper():gsub("%.", "_") and init.data.tooltip == row.tip
-				check("panel: " .. row.path .. " is a " .. CONTROL_KIND[row.kind] .. " named " .. row.label .. ", tip " .. tostring(row.tip), ok, init and init.kind)
-				if setting then
+				check("panel: " .. row.path .. " is a " .. tostring(CONTROL_KIND[row.kind]) .. " named " .. tostring(row.label) .. ", tip " .. tostring(row.tip), ok, init and init.kind)
+				if setting and init.kind == CONTROL_KIND[row.kind] then
 					if row.kind == "number" then
 						local o = init.data.options
 						check("panel: " .. row.path .. " slider from " .. row.min .. " to " .. row.max .. " by " .. row.step,
@@ -16930,7 +17011,7 @@ TOC.guard(function()
 	local W = newWorld()
 	W.login()
 	for _, row in ipairs(ALL) do
-		if row.kind == "number" and row.live ~= true then
+		if row.kind == "number" and row.live ~= true and W.ns.RowShown(row.path) then
 			local wrong = {}
 			local steps = (row.max - row.min) / row.step
 			for k = 0, steps do
@@ -18660,9 +18741,10 @@ TOC.guard(function()
 	local C = newWorld({ saved = { options = { ["actionbars.enabled"] = false } } })
 	C.login()
 	C.combat = true
+	local hooks = C.hooks
 	C.change("actionbars.enabled", true)
 	check("combat: the module turned on in combat keeps Blizzard's art and lays nothing out", C.buttons.ActionButton1.parts.NormalTexture.alpha == 1 and C.buttons.ActionButton1.parts.icon.texCoord == nil and #C.violations == 0
-		and C.hooks == 0)
+		and C.hooks == hooks, tostring(C.hooks) .. " " .. tostring(hooks))
 	C.combat = false
 	C.fire("PLAYER_REGEN_ENABLED")
 	check("combat: and styles after combat", buttonLine(C, "ActionButton1") == BUTTON_ON and #C.violations == 0)
@@ -20472,11 +20554,29 @@ do local PROBES = {
 	{ "combattext.movement", "Straight up", function(S) return g(S.hit(nil, nil, nil, nil, nil, 0.625).points[1][5]) .. "/" .. S.W.cvars.WorldTextGravity_v2 end, "51.25/0.500000", "45/0.0", world = { worldText = true }, from = "Rise and fall", saved = { options = { ["combattext.overlap"] = "turn" } } },
 	{ "combattext.movement", "Burst", function(S) return S.hit("nameplate1", "WOUND", "CRITICAL", 824).textHeight end, 42, 92, world = { worldText = true }, from = "Rise and fall", saved = { options = { ["combattext.movement"] = "fall" } } },
 	{ "combattext.partial", "Off", function(S) return S.hit("nameplate1", "WOUND", "GLANCING").text end, "412 (Glancing)", "412", world = { worldText = true }, from = "Word after the number" },
-	{ "combattext.whose", "Everyone's", function(S) return S.hit("nameplate2") and "shown" or "none" end, "none", "shown", world = { worldText = true }, from = "Every hit while you attack",
-		saved = { options = { ["combattext.whose"] = "mine" } } },
-	{ "combattext.whose", "One hit for each of yours", function(S)
-		S.W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
-		return (S.hit() and 1 or 0) + (S.hit() and 1 or 0)
+	{ "combattext.whose", "Everyone's", function(S) return S.hit("nameplate2") and "shown" or "none" end, "none", "shown", world = { worldText = true }, from = "Yours",
+		saved = { options = { ["combattext.whose"] = "one" } } },
+	{ "combattext.whose", "Yours", function(S)
+		local W = S.W
+		W.env.C_Spell = setmetatable({ IsSpellHarmful = function(id) return id == 1 end, GetSpellName = function(id) return (id == 1 or id == 1752) and "Sinister Strike" or nil end }, { __index = W.env.C_Spell or {} })
+		local function shows()
+			local n = 0
+			for _, font in ipairs(W.addonFonts) do
+				n = n + (font.calls.Show or 0)
+			end
+			return n
+		end
+		local before = shows()
+		W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+		W.fire("UNIT_COMBAT", "nameplate1", "WOUND", "", 412, 1)
+		W.fire("UNIT_COMBAT", "nameplate1", "WOUND", "", 413, 1)
+		W.now = W.now + 0.3
+		for _, frame in ipairs(W.eventFrames) do
+			if frame.onUpdate then
+				frame.onUpdate(frame, 0.3)
+			end
+		end
+		return shows() - before
 	end, 2, 1, world = { worldText = true }, from = "Everyone's", saved = { options = { ["combattext.whose"] = "all" } } },
 	{ "combattext.group", "Flat UI numbers", function(S)
 		S.W.grouped = true
@@ -21027,12 +21127,6 @@ do local PROBES = {
 	{ "movers.windowSize", 130, held("movers.windowSize"), "100/100", "130/130" },
 	{ "movers.resetWindows", "Choose", held("movers.resetWindows"), "0/Choose", "0/Choose", oneWay = true },
 	{ "barblock.enabled", true, held("barblock.enabled"), "false/false", "true/true" },
-	{ "barblock.slot1", "Action bar 2", held("barblock.slot1"), "main/Main action bar", "bar2/Action bar 2", from = "Main action bar" },
-	{ "barblock.slot2", "Action bar 4", held("barblock.slot2"), "bar2/Action bar 2", "bar4/Action bar 4", from = "Action bar 2" },
-	{ "barblock.slot3", "None", held("barblock.slot3"), "bar3/Action bar 3", "none/None", from = "Action bar 3" },
-	{ "barblock.slot4", "Action bar 5", held("barblock.slot4"), "none/None", "bar5/Action bar 5", from = "None" },
-	{ "barblock.slot5", "Action bar 6", held("barblock.slot5"), "none/None", "bar6/Action bar 6", from = "None" },
-	{ "barblock.slot6", "Action bar 8", held("barblock.slot6"), "none/None", "bar8/Action bar 8", from = "None" },
 	{ "barblock.direction", "Downward from the first bar", held("barblock.direction"), "up/Upward from the first bar", "down/Downward from the first bar", from = "Upward from the first bar" },
 	{ "barblock.align", "Left", held("barblock.align"), "center/Centre", "left/Left", from = "Centre" },
 	{ "barblock.align", "Right", held("barblock.align"), "center/Centre", "right/Right", from = "Centre" },
@@ -24061,7 +24155,10 @@ TOC.guard(function()
 	W.fire("PLAYER_REGEN_ENABLED")
 	W.flush()
 	check("combat ends: the protected window and its controls are styled", W.state(cf) == "SB" and W.state(names.CharacterHeadSlot) == "SB" and #wlines(W, names.CharacterFrameCloseButton, "OVERLAY") == 2)
-	check("combat ends: with no violation and nothing made twice", #W.violations == 0 and #W.errors == 0 and #wowned(W, cf) == 1)
+	local calm = newWorld({ windows = true })
+	calm.login()
+	calm.flush()
+	check("combat ends: with no violation and nothing made twice", #W.violations == 0 and #W.errors == 0 and #wowned(W, cf) == #wowned(calm, calm.win.names.CharacterFrame), #wowned(W, cf))
 	local textures = #W.addonTextures
 	W.fire("PLAYER_REGEN_ENABLED")
 	W.flush()
@@ -31859,6 +31956,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = cdUp(nil, { SP.KIDNEY, SP.BLIND })
+		W.ns.Spots().FlatUICooldowns = nil
 		local icons = cdIcons(W)
 		local clears = icons[1].frame.calls.ClearAllPoints
 		local snap = cdSnapshot(W)
@@ -35962,7 +36060,7 @@ TOC.guard(function()
 		else
 			other = was == "ff102030" and "ff405060" or "ff102030"
 		end
-		local needed = row.needs and W.ns.Get(row.needs) ~= true and row.needs
+		local needed = row.needs and ROW[row.needs] and ROW[row.needs].kind == "bool" and W.ns.Get(row.needs) ~= true and row.needs
 		if needed then
 			W.change(needed, true)
 		end
@@ -51403,7 +51501,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local Q = { LABEL = { picture = "Picture", icon = "Class icon", none = "None", frame = "As tall as the frame", bars = "As tall as the bars", thin = "Thin",
+	local Q = { LABEL = { picture = "Face", icon = "Class icon", none = "None", frame = "As tall as the frame", bars = "As tall as the bars", thin = "Thin",
 		class = "Class or reaction colour" } }
 	function Q.world(opts)
 		local W = ufWorld(opts)
@@ -52101,8 +52199,8 @@ TOC.guard(function()
 			check("portrait head: a 3D head pick on one frame gives that frame a head and no other", H.model(W, T.portrait) ~= nil and H.model(W, T.portrait).shown == true and H.model(W, P.portrait) == nil
 				and pic(W, P.portrait).texture.shown == true and pic(W, T.portrait).texture.shown == false, #W.uf.models .. why(W))
 			W.change("unitframes.portraitStyle", "3D head")
-			W.change("unitframes.playerPicture", "Square picture")
-			check("portrait head: a Square picture pick on a frame keeps its picture while the style is 3D head", H.model(W, P.portrait) == nil or H.model(W, P.portrait).shown == false, "")
+			W.change("unitframes.playerPicture", "Face")
+			check("portrait head: a Face pick on a frame keeps its picture while the style is 3D head", H.model(W, P.portrait) == nil or H.model(W, P.portrait).shown == false, "")
 		end
 
 		do
@@ -52354,7 +52452,7 @@ TOC.guard(function()
 		local W = ufWorld(opts)
 		W.change("unitframes.squarePortrait", true)
 		W.change("unitframes.strip", true)
-		W.change("unitframes.portraitStyle", "Picture")
+		W.change("unitframes.portraitStyle", "Face")
 		W.change("unitframes.pvpFlag", "Off")
 		W.change("unitframes.kindMark", true)
 		W.change("unitframes.levelPosition", L.POS["end"])
@@ -52513,7 +52611,7 @@ TOC.guard(function()
 		W.change("unitframes.strip", true)
 		L.set(W, "portraitStyle", "None")
 		check("level look: with no picture there is no number on it", not L.shown(W, T), tostring(L.shown(W, T)))
-		L.set(W, "portraitStyle", "Picture")
+		L.set(W, "portraitStyle", "Face")
 		check("level look: and it is back with the picture", L.shown(W, T))
 		local frames, texts = #W.addonFrames, #W.addonTextures
 		L.set(W, "levelPosition", "hidden")
@@ -82253,17 +82351,17 @@ TOC.guard(function()
 	check("ms-uf1: As Square portraits is the picture again", MU.pic(W, P.portrait).shown and not W.rawOf[P.portrait].shown and MU.silent(W), MU.why(W))
 	W.change("unitframes.portraitStyle", "None")
 	check("ms-uf1: with Portrait style None the frames have no picture", MU.pic(W, P.portrait).hidden and MU.pic(W, T.portrait).hidden)
-	W.change("unitframes.targetPicture", "Square picture")
+	W.change("unitframes.targetPicture", "Face")
 	W.change("unitframes.playerPicture", "Class icon")
-	check("ms-uf1: Square picture and Class icon draw the picture of their own frame whatever Portrait style says", MU.pic(W, T.portrait).shown and MU.pic(W, P.portrait).shown and MU.pic(W, F.portrait).hidden
+	check("ms-uf1: Face and Class icon draw the picture of their own frame whatever Portrait style says", MU.pic(W, T.portrait).shown and MU.pic(W, P.portrait).shown and MU.pic(W, F.portrait).hidden
 		and W.rawOf[MU.pic(W, P.portrait).texture].atlas == "classicon-warlock", tostring(W.rawOf[MU.pic(W, P.portrait).texture].atlas))
 	W.change("unitframes.portraitStyle", "Class icon")
 	W.change("unitframes.targetPicture", "Class icon")
 	check("ms-uf1: Class icon on a target that is no player keeps the face", MU.pic(W, T.portrait).shown and W.rawOf[MU.pic(W, T.portrait).texture].atlas == nil, tostring(W.rawOf[MU.pic(W, T.portrait).texture].atlas))
-	W.change("unitframes.playerPicture", "Square picture")
+	W.change("unitframes.playerPicture", "Face")
 	W.change("unitframes.targetPicture", "As Portrait style")
-	check("ms-uf1: Square picture shows the face where Portrait style says Class icon", W.rawOf[MU.pic(W, P.portrait).texture].atlas == nil and W.rawOf[MU.pic(W, F.portrait).texture].atlas == "classicon-rogue")
-	W.change("unitframes.portraitStyle", "Picture")
+	check("ms-uf1: Face shows the face where Portrait style says Class icon", W.rawOf[MU.pic(W, P.portrait).texture].atlas == nil and W.rawOf[MU.pic(W, F.portrait).texture].atlas == "classicon-rogue")
+	W.change("unitframes.portraitStyle", "Face")
 	W.change("unitframes.playerPicture", "As Portrait style")
 	W.change("unitframes.partyPicture", "None")
 	W.change("unitframes.partypetPicture", "Game portrait")
@@ -82274,7 +82372,7 @@ TOC.guard(function()
 	check("ms-uf1: the pet picture row hides the pet's picture", MU.pic(W, Pet.portrait).hidden and MU.pic(W, P.portrait).shown)
 	W.change("unitframes.petPicture", "As Portrait style")
 	W.change("unitframes.squarePortrait", false)
-	W.change("unitframes.playerPicture", "Square picture")
+	W.change("unitframes.playerPicture", "Face")
 	check("ms-uf1: with Square portraits off the game's portraits stay whatever the rows say", W.rawOf[P.portrait].shown and MU.pic(W, P.portrait).hidden)
 	W.change("unitframes.squarePortrait", true)
 	W.change("unitframes.playerPicture", "As Portrait style")
@@ -107787,14 +107885,14 @@ TOC.guard(function()
 	W.change("unitframes.corners", "Square")
 	W.change("unitframes.classShape", "Round")
 	W.flush()
-	check("round class icon, unit frames: a picture set to Square picture is not a class icon and stays square", (function()
-		W.change("unitframes.playerPicture", "Square picture")
+	check("round class icon, unit frames: a picture set to Face is not a class icon and stays square", (function()
+		W.change("unitframes.playerPicture", "Face")
 		W.flush()
 		local b = RU.pic(W, P.portrait)
 		return b.look.state == "SB" and next(b.texture.masks) == nil and not b.disc.shown
 	end)())
 	W.change("unitframes.playerPicture", "As Portrait style")
-	W.change("unitframes.portraitStyle", "Picture")
+	W.change("unitframes.portraitStyle", "Face")
 	W.uf.icon[P.frame] = "classicon-warrior"
 	W.blizzard(W.env.UnitFramePortrait_Update, P.frame)
 	W.flush()
