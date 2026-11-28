@@ -1046,7 +1046,7 @@ local function cooldownMethods(W, f)
 		end
 	end
 	local function define(name, fn)
-		if not (W.cd.noMethods or {})[name] then
+		if not (W.cd and W.cd.noMethods or {})[name] then
 			f[name] = fn
 		end
 	end
@@ -2842,7 +2842,7 @@ local function newWorld(opts)
 		end
 	end
 	env.CreateFrame = function(kind, name, parent, template)
-		local cooldown = W.cd ~= nil and kind == "Cooldown" and template == "CooldownFrameTemplate"
+		local cooldown = kind == "Cooldown" and template == "CooldownFrameTemplate"
 		local xpFile = false
 		for level = 2, 4 do
 			local info = debug.getinfo(level, "S")
@@ -30981,7 +30981,9 @@ TOC.guard(function()
 		W.violations = {}
 		local plain = newWorld()
 		plain.login()
-		check("simulation: a world that does not ask for cooldowns has no Cooldown frame, no spell functions and no viewers", not pcall(plain.env.CreateFrame, "Cooldown", nil, plain.env.UIParent, "CooldownFrameTemplate")
+		local madeCooldown, plainCooldown = pcall(plain.env.CreateFrame, "Cooldown", nil, plain.env.UIParent, "CooldownFrameTemplate")
+		check("simulation: a world that does not ask for cooldowns makes a Cooldown frame as the game does, and has no spell functions and no viewers", madeCooldown
+			and type(plainCooldown) == "table" and type(plainCooldown.SetCooldown) == "function" and #plain.violations == 0 and not pcall(plain.env.CreateFrame, "Cooldown", nil, plain.env.UIParent, "NoSuchTemplate")
 			and plain.env.C_Spell == nil and plain.env.C_SpellBook == nil and plain.env.GetSpellBaseCooldown == nil and plain.env.EssentialCooldownViewer == nil and plain.cdm == nil)
 		local blizzard, braw = W.B(nil, {}, { objectType = "Cooldown", cd = true, protected = true })
 		W.combat = true
@@ -31051,11 +31053,11 @@ TOC.guard(function()
 		local help = "/flatui cooldown add 2094 - a spell ID, a name or a shift-clicked spell\n/flatui cooldown remove 2094\n/flatui cooldown list"
 		check("slash: cooldown alone prints the three help lines", W.slash("cooldown") == help, W.slash("cooldown"))
 		check("slash: an unknown word after cooldown prints them too", W.slash("cooldown frobnicate 5") == help and W.slash("cooldown   ") == help)
-		check("list: no violation or error", cdQuiet(W) and #W.out >= 0, cdTrouble(W))
 		check("slash: the general help is the lines of the command and then the help of each module, whatever the word, and has the three cooldown lines", (function()
 			local all = TOC.allHelp(W)
 			return W.slash("help me") == all and W.slash("bogus") == all and has(all, help) and has(all, "own UI scale\n/flatui taint - the action button click path, checked for values an add-on changed\n/flatui cvar - each game setting row")
 		end)())
+		check("list: no violation or error", cdQuiet(W) and #W.out >= 0, cdTrouble(W))
 	end)
 
 	TOC.guard(function()
