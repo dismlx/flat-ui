@@ -1477,7 +1477,7 @@ local function newFrame(W, parent, opts)
 		end
 		f.strata = strata
 	end
-	for _, pair in ipairs({ { "SetClipsChildren", "clips" }, { "SetFixedFrameStrata", "fixedStrata" }, { "SetFixedFrameLevel", "fixedLevel" }, { "SetClampedToScreen", "clamped" } }) do
+	for _, pair in ipairs({ { "SetClipsChildren", "clips" }, { "SetFixedFrameStrata", "fixedStrata" }, { "SetFixedFrameLevel", "fixedLevel" }, { "SetClampedToScreen", "clamped" }, { "SetToplevel", "toplevel" }, { "SetMovable", "movable" } }) do
 		f[pair[1]] = function(_, v)
 			layout(pair[1])
 			if type(v) ~= "boolean" then
@@ -2357,6 +2357,7 @@ local function newWorld(opts)
 		rawOf = setmetatable({}, { __mode = "k" }), addonLines = {}, addonMasks = {}, addonFonts = {}, fontReturn = opts.fontReturn }
 	local env = setmetatable({}, { __index = _G })
 	env._G = env
+	env.unpack = env.unpack or table.unpack
 	W.env = env
 	env.GetTime = function() return W.now end
 	W.bagCalls = {}
@@ -20975,7 +20976,75 @@ do local PROBES = {
 	{ "fonts.titles", "Arial Narrow", held("fonts.titles"), "default/Game font", "arial/Arial Narrow", from = "Game font", world = { fontReturn = "true" } },
 	{ "chat.fadeOut", "As the game has it", held("chat.fadeOut"), "fast/Fast", "game/As the game has it", from = "Fast" },
 }
-	for _, path in ipairs({ "nameplates.friendly", "general.healthFull", "general.healthHalf", "general.healthLow", "nameplates.healthByLeft", "nameplates.lowHealth", "nameplates.lowHealthAt", "nameplates.lowHealthColour", "nameplates.castTime", "resource.healthByLeft", "castbars.ownTime", "unitframes.combatIcon", "unitframes.playerPowerBar", "unitframes.targetPowerBar", "unitframes.focusPowerBar", "unitframes.petHappiness", "unitframes.petPowerBar", "unitframes.totPowerBar", "unitframes.partyPowerBar", "unitframes.partyRangeDim", "unitframes.partyRangeOpacity", "unitframes.bossPowerBar", "unitframes.raidRangeAlpha", "unitframes.raidRoleIcon", "unitframes.raidName", "unitframes.raidStatusText", "unitframes.healthByLeft", "unitframes.healPrediction", "unitframes.absorbShield", "unitframes.healAbsorb", "unitframes.leaderIcon", "unitframes.roleIcon", "unitframes.pvpIcon", "unitframes.raidMarker", "unitframes.deadText", "unitframes.totemTimer", "unitframes.totemSwipe", "chat.frameBorder", "chat.inputPlace", "chat.inputIdle", "chat.inputFocus", "chat.outline", "chat.shadow", "chat.history", "chat.fade", "chat.fadeAfter", "chat.tipOwn", "chat.tipBorder", "chat.unitBorder", "chat.nameClass", "chat.tipScale", "chat.tipTitleSize", "chat.tipTextSize", "chat.barHide", "chat.barHeight", "chat.combat", "chat.combatKey", "chat.ids", "chat.count", "fonts.enabled", "fonts.outline", "fonts.shadow", "fonts.size", "fonts.minimum", "nameplates.healthTexture", "nameplates.barWidth", "nameplates.dimAmount", "nameplates.healPrediction", "nameplates.absorbs", "nameplates.healAbsorbs", "nameplates.castTexture", "nameplates.raidMarker", "nameplates.raidMarkerSize", "nameplates.raidMarkerX", "nameplates.raidMarkerY", "nameplates.offscreenIcon", "nameplates.auraCrop", "nameplates.auraBorderOwn", "nameplates.auraBorderColour", "nameplates.auraTimers", "nameplates.auraStacks", "nameplates.auraOpacity", "nameplates.aurasWhen", "unitframes.playerPicture", "unitframes.playerLevel", "unitframes.restAnimation", "unitframes.playerHealthBy", "unitframes.targetPicture", "unitframes.targetLevel", "unitframes.targetHealthBy", "unitframes.focusPicture", "unitframes.focusLevel", "unitframes.focusHealthBy", "unitframes.petPicture", "unitframes.petHealthBy", "unitframes.totPicture", "unitframes.totHealthBy", "unitframes.partyPicture", "unitframes.partypetPicture", "unitframes.partyHealthBy", "unitframes.bossLevel", "unitframes.bossHealthBy", "unitframes.healthTexture", "unitframes.powerTexture", "unitframes.stripBrightness", "unitframes.auraCrop", "unitframes.auraTypeColours", "unitframes.auraCountSize", "unitframes.auraNumbers", "trackers.mark", "trackers.art", "trackers.artSize", "trackers.artAlpha", "trackers.artY", "trackers.glow", "enemycd.show", "enemycd.flash", "enemycd.sound", "enemycd.arenaBreak", "nameplates.colours", "nameplates.colourPlayers", "nameplates.targetBar", "nameplates.targetBarColour", "nameplates.threat", "nameplates.threatRole", "nameplates.threatGood", "nameplates.threatTransition", "nameplates.threatBad", "nameplates.hover", "nameplates.hoverColour", "nameplates.kindBorder", "nameplates.eliteColour", "nameplates.rareColour", "nameplates.bossColour", "nameplates.clickThroughFriendly", "nameplates.clickThroughEnemy", "nameplates.clickExtraX", "nameplates.clickExtraY", "nameplates.nameShow", "nameplates.nameColour", "nameplates.nameCustomColour", "nameplates.healthTextColour", "nameplates.healthTextWhen", "nameplates.healthFormat", "nameplates.castTextSize", "nameplates.castTextOutline", "nameplates.castTextColour", "nameplates.castIconSize", "nameplates.castSpark", "nameplates.castShield" }) do
+	for _, list in ipairs({ { "nameplates.friendly", "general.healthFull", "general.healthHalf", "general.healthLow", "nameplates.healthByLeft", "nameplates.lowHealth", "nameplates.lowHealthAt", "nameplates.lowHealthColour", "nameplates.castTime", "resource.healthByLeft", "castbars.ownTime", "unitframes.combatIcon", "unitframes.playerPowerBar", "unitframes.targetPowerBar", "unitframes.focusPowerBar", "unitframes.petHappiness", "unitframes.petPowerBar", "unitframes.totPowerBar", "unitframes.partyPowerBar", "unitframes.partyRangeDim", "unitframes.partyRangeOpacity", "unitframes.bossPowerBar", "unitframes.raidRangeAlpha", "unitframes.raidRoleIcon", "unitframes.raidName", "unitframes.raidStatusText", "unitframes.healthByLeft", "unitframes.healPrediction", "unitframes.absorbShield", "unitframes.healAbsorb", "unitframes.leaderIcon", "unitframes.roleIcon", "unitframes.pvpIcon", "unitframes.raidMarker", "unitframes.deadText", "unitframes.totemTimer", "unitframes.totemSwipe", "chat.frameBorder", "chat.inputPlace", "chat.inputIdle", "chat.inputFocus", "chat.outline", "chat.shadow", "chat.history", "chat.fade", "chat.fadeAfter", "chat.tipOwn", "chat.tipBorder", "chat.unitBorder", "chat.nameClass", "chat.tipScale", "chat.tipTitleSize", "chat.tipTextSize", "chat.barHide", "chat.barHeight", "chat.combat", "chat.combatKey", "chat.ids", "chat.count", "fonts.enabled", "fonts.outline", "fonts.shadow", "fonts.size", "fonts.minimum", "nameplates.healthTexture", "nameplates.barWidth", "nameplates.dimAmount", "nameplates.healPrediction", "nameplates.absorbs", "nameplates.healAbsorbs", "nameplates.castTexture", "nameplates.raidMarker", "nameplates.raidMarkerSize", "nameplates.raidMarkerX", "nameplates.raidMarkerY", "nameplates.offscreenIcon", "nameplates.auraCrop", "nameplates.auraBorderOwn", "nameplates.auraBorderColour", "nameplates.auraTimers", "nameplates.auraStacks", "nameplates.auraOpacity", "nameplates.aurasWhen", "unitframes.playerPicture", "unitframes.playerLevel", "unitframes.restAnimation", "unitframes.playerHealthBy", "unitframes.targetPicture", "unitframes.targetLevel", "unitframes.targetHealthBy", "unitframes.focusPicture", "unitframes.focusLevel", "unitframes.focusHealthBy", "unitframes.petPicture", "unitframes.petHealthBy", "unitframes.totPicture", "unitframes.totHealthBy", "unitframes.partyPicture", "unitframes.partypetPicture", "unitframes.partyHealthBy", "unitframes.bossLevel", "unitframes.bossHealthBy", "unitframes.healthTexture", "unitframes.powerTexture", "unitframes.stripBrightness", "unitframes.auraCrop", "unitframes.auraTypeColours", "unitframes.auraCountSize", "unitframes.auraNumbers", "trackers.mark", "trackers.art", "trackers.artSize", "trackers.artAlpha", "trackers.artY", "trackers.glow", "enemycd.show", "enemycd.flash", "enemycd.sound", "enemycd.arenaBreak", "nameplates.colours", "nameplates.colourPlayers", "nameplates.targetBar", "nameplates.targetBarColour", "nameplates.threat", "nameplates.threatRole", "nameplates.threatGood", "nameplates.threatTransition", "nameplates.threatBad", "nameplates.hover", "nameplates.hoverColour", "nameplates.kindBorder", "nameplates.eliteColour", "nameplates.rareColour", "nameplates.bossColour", "nameplates.clickThroughFriendly", "nameplates.clickThroughEnemy", "nameplates.clickExtraX", "nameplates.clickExtraY", "nameplates.nameShow", "nameplates.nameColour", "nameplates.nameCustomColour", "nameplates.healthTextColour", "nameplates.healthTextWhen", "nameplates.healthFormat", "nameplates.castTextSize", "nameplates.castTextOutline", "nameplates.castTextColour", "nameplates.castIconSize", "nameplates.castSpark", "nameplates.castShield" }, {
+		"castbars.flash", "castbars.interruptFar", "castbars.interruptStrip", "general.whatsNew", "general.sparkleStrength", "general.sparkleGlow", "general.sparkleGlowColour", "general.sparkleGlowSize",
+		"general.sparkleGlowSound", "general.cursorRingClass", "general.cursorRingShake", "general.lavaTimer", "general.lavaWidth", "general.lavaHeight", "general.lavaLead", "general.lavaFlash",
+		"general.lavaSound", "general.lavaColour", "general.lavaJumpColour", "nameplates.lowHealthLine", "nameplates.threatFlash", "nameplates.threatRingPx", "nameplates.threatSlipping", "nameplates.threatSlipGrow",
+		"nameplates.threatSlipScale", "nameplates.threatSlipBack", "nameplates.targetFlash", "nameplates.targetMark", "nameplates.targetMarkColour", "nameplates.targetMarkGlow", "nameplates.targetArrows", "nameplates.targetArrowSize",
+		"nameplates.targetArrowsLow", "nameplates.targetArrowsMove", "nameplates.focusMark", "nameplates.overpower", "nameplates.overpowerSize", "nameplates.overpowerX", "nameplates.overpowerY", "nameplates.overpowerSwipe",
+		"nameplates.overpowerSeconds", "nameplates.comboPoints", "nameplates.comboColour", "nameplates.comboFull", "nameplates.comboFullColour", "nameplates.comboBreathe", "nameplates.comboSize", "nameplates.comboY",
+		"nameplates.questMark", "nameplates.questMarkSize", "nameplates.questMarkCount", "nameplates.questMarkPlace", "nameplates.questMarkX", "nameplates.questMarkY", "nameplates.questMarkQuestie", "nameplates.clickThroughFriendlyWhere",
+		"combattext.missSize", "combattext.outSize", "combattext.inSize", "combattext.outDir", "combattext.inDir", "combattext.kicks", "combattext.kicksMissed", "combattext.ownHeal",
+		"combattext.ownDamageColour", "combattext.ownHealColour", "combattext.noTargetKey", "combattext.lowHealth", "combattext.lowFight", "combattext.lowHealthAt", "combattext.lowManaAt", "combattext.lowColour",
+		"combattext.lowManaColour", "combattext.lowShare", "combattext.lowEdge", "combattext.petMissing", "combattext.petMissingColour", "combattext.petMissingSize", "combattext.petMissingSound", "combattext.petLow",
+		"combattext.petLowAt", "combattext.petLowColour", "combattext.petLowSound", "combattext.combatLength", "combattext.combatEnterSound", "combattext.combatLeaveSound", "combattext.announce", "combattext.announceTo",
+		"combattext.announceInstance", "combattext.announceEvery", "combattext.announceSeconds", "combattext.announceBlock", "combattext.announceDodge", "combattext.announceParry", "combattext.announceMiss", "combattext.announceResist",
+		"combattext.announceImmune", "combattext.announceAbsorb", "combattext.announceDefensives", "combattext.announceKicks", "actionbars.pageArrows", "actionbars.emptyBars", "actionbars.hotkeyEmpty", "actionbars.nameColour",
+		"actionbars.namePoint", "actionbars.countColour", "actionbars.countPoint", "resource.barrier", "resource.barrierColour", "resource.barrierAlpha", "resource.barrierSheen", "resource.barrierOutline",
+		"resource.barrierText", "ownbuffs.spacing", "ownbuffs.flash", "ownbuffs.endSound", "actionbars.sweepColour", "actionbars.sweepGcd", "actionbars.sweepEdge", "actionbars.sweepEdgeColour",
+		"actionbars.cdColour", "actionbars.cdTenths", "actionbars.readyFlash", "actionbars.readyColour", "actionbars.readyMinimum", "actionbars.readySound", "swing.queued", "swing.queuedColour",
+		"actionbars.aimAnim", "castbars.latencyColour", "castbars.queue", "castbars.queueColour", "castbars.ticks", "castbars.ticksColour", "castbars.kickedSound", "castbars.landSound",
+		"castbars.focusSound", "castbars.targetSound", "castbars.castTarget", "castbars.kickTime", "castbars.playerTime", "castbars.timeTotal", "castbars.pushback", "castbars.pushbackColour",
+		"pulse.when", "pulse.pet", "pulse.alpha", "pulse.name", "pulse.grow", "pulse.burst", "trackers.outside", "trackers.readyCheck",
+		"trackers.tooltips", "trackers.pack", "trackers.lowSound", "trackers.procAuto", "trackers.artStacks", "trackers.artTime", "trackers.glowStyle", "trackers.glowTime",
+		"defensives.x", "defensives.y", "defensives.time", "defensives.tooltips", "defensives.sound", "defensives.endSound", "defensives.flash", "absorbs.enabled",
+		"absorbs.show", "absorbs.scale", "absorbs.barWidth", "absorbs.barHeight", "absorbs.spacing", "absorbs.grow", "absorbs.texture", "absorbs.timeStrip",
+		"absorbs.amount", "absorbs.time", "absorbs.name", "absorbs.tooltips", "absorbs.school", "absorbs.colour", "absorbs.stripes", "absorbs.priest",
+		"absorbs.mage", "absorbs.warlock", "absorbs.potions", "absorbs.items", "absorbs.sound", "absorbs.target", "charges.enabled", "charges.style",
+		"charges.fill", "charges.pipSize", "charges.icon", "charges.spin", "charges.iconSize", "charges.orbSize", "charges.colourBy", "charges.colour",
+		"charges.ghosts", "charges.burst", "charges.name", "charges.count", "charges.time", "charges.place", "charges.combat", "charges.mounted",
+		"charges.sound", "partycd.grow", "partycd.kindBorder", "partycd.tooltips", "partycd.range", "partycd.flash", "partycd.sound", "partycd.soundMinimum",
+		"enemycd.platePlace", "enemycd.tooltips", "enemycd.soundMinimum", "threat.view", "threat.follow", "threat.grow", "threat.barTexture", "threat.mine",
+		"threat.keepMine", "threat.animate", "threat.warn", "threat.warnAt", "threat.lost", "threat.others", "threat.otherTanks", "threat.warnSound",
+		"threat.slipAt", "threat.lostSound", "healermana.grow", "healermana.barTexture", "healermana.mine", "healermana.lowAt", "healermana.drinking", "healermana.range",
+		"healermana.readyAt", "healermana.readySound", "grouptools.readySound", "grouptools.markColours", "grouptools.fade", "pingbar.enabled", "pingbar.show", "pingbar.ping",
+		"pingbar.attack", "pingbar.warning", "pingbar.onMyWay", "pingbar.assist", "pingbar.cooldown", "pingbar.size", "pingbar.spacing", "pingbar.layout",
+		"pingbar.colours", "pingbar.keys", "pingbar.fade", "windows.theme", "windows.bookPages", "windows.questPages", "windows.guideSkin", "windows.bagKey",
+		"windows.durabilitySlots", "windows.thorns", "windows.thornsZero", "windows.statTips", "bags.enabled", "bags.view", "bags.columns", "bags.bankColumns",
+		"bags.slotSize", "bags.freeSlots", "bags.bagSlots", "bags.currencies", "bags.fullSay", "bags.fullSound", "bags.newItems", "bags.gear",
+		"bags.addSlots", "bags.consumables", "bags.tradeGoods", "bags.itemOrder", "bags.pinMoves", "bags.itemLevel", "bags.quality", "bags.marks",
+		"bags.junkCoin", "bags.newGlow", "bags.bank", "bags.openWithBank", "bags.bankButtons", "bags.sellButton", "bags.openWithTrade", "bags.altCounts",
+		"unitframes.statusIconSpot", "unitframes.druidManaText", "unitframes.druidManaHeight", "unitframes.druidManaShift", "unitframes.manaRule", "unitframes.energyTick", "unitframes.petTargetWarn", "unitframes.petTargetWarnColour",
+		"unitframes.totHealthText", "unitframes.totSpot", "unitframes.partyPowerFor", "unitframes.frameStyle", "unitframes.hoverHighlight", "unitframes.lostTrail", "unitframes.lowHealth", "unitframes.lowHealthAt",
+		"unitframes.lowHealthColour", "unitframes.lowHealthPulse", "unitframes.lowHealthTarget", "unitframes.lowHealthTargetAt", "unitframes.dispelSound", "unitframes.dispelFlash", "unitframes.partyRezIcon", "unitframes.partyAfk",
+		"unitframes.raidAfk", "unitframes.focusBorder", "unitframes.focusBorderColour", "unitframes.hotFade", "hud.zoneGapOwn", "hud.zoneGap", "hud.addonButtonsFlat", "hud.mapWorldCoords",
+		"hud.mapPingName", "hud.mapDurabilityWhen", "hud.mapTextSize", "hud.durationWarn", "hud.durationTenths", "hud.xpUnder", "hud.xpTextRested", "hud.xpArt",
+		"hud.xpClicks", "hud.xpSmooth", "hud.xpGainText", "hud.xpLevelLine", "hud.xpQuestEnough", "hud.trackerCountWarn", "hud.trackerCountReady", "hud.trackerQuestie",
+		"hud.lootRollTime", "hud.lootRollSound", "hud.lootRollsGrow", "hud.errorsWhen", "hud.errorTextSize", "hud.errorSight", "hud.errorControl", "hud.errorForm",
+		"hud.zoneTitleSize", "hud.mirrorTime", "hud.hitTable", "hud.hitTableTip", "hud.hitTableTipCtrl", "hud.hitTableTipHint", "hud.hitTableLines", "hud.hitTableSpecial",
+		"hud.hitTableAgainst", "hud.hitTableFacing", "hud.hitTableRules", "hud.hitTableShow", "hud.hitTableHover", "hud.hitTableFont", "hud.hitTableSize", "hud.hitTableBack",
+		"hud.hitTableTipSize", "chat.inputLeft", "chat.arrows", "chat.channelNames", "chat.mentions", "chat.mentionColour", "chat.mentionSound", "chat.mentionTab",
+		"chat.mentionFlash", "chat.raidMarker", "chat.awayTag", "chat.guildLine", "chat.barColour", "chat.barText", "chat.itemLevel", "chat.auraCaster",
+		"chat.targetedBy", "chat.compareHint", "chat.spellPower", "chat.spellStats", "chat.spellTotal", "chat.spellRates", "chat.spellLowRank", "chat.spellNextRank",
+		"chat.spellThreat", "chat.spellWhen", "chat.spellHint", "chat.tipDetail", "chat.gear", "chat.gearWhen", "chat.gearMost", "chat.gearTotals",
+		"chat.gearAgainst", "chat.gearFacing", "chat.gearRules", "chat.gearAvoid", "chat.gearSwing", "chat.gearCharButton", "chat.gearWinFont", "chat.gearFindLevel",
+		"chat.gearFindUsable", "trinkets.enabled", "trinkets.autoTop", "trinkets.autoBottom", "trinkets.ready", "trinkets.say", "trinkets.sound", "trinkets.riding",
+		"trinkets.slotButtons", "trinkets.tipLine", "errands.releaseBattleground", "errands.rewardValue", "errands.wayArrive", "errands.navigation", "consumables.say", "consumables.manaGem",
+		"consumebar.enabled", "consumebar.which", "consumebar.empty", "consumebar.count", "consumebar.kindFood", "consumebar.kindPotion", "consumebar.kindElixir", "consumebar.kindScroll",
+		"consumebar.kindBandage", "consumebar.kindEnhance", "consumebar.kindExplosive", "consumebar.kindOther", "consumebar.size", "consumebar.perRow", "consumebar.spacing", "consumebar.grow",
+		"consumebar.fade", "consumebar.fadeAlpha", "movers.clearUnits", "hide.enabled", "hide.main", "hide.bar2", "hide.bar3", "hide.bar4",
+		"hide.bar5", "hide.bar6", "hide.bar7", "hide.bar8", "hide.stance", "hide.pet", "hide.possess", "hide.totem",
+		"hide.vehicleLeave", "hide.micro", "hide.bagBar", "hide.xpBar", "hide.statusBar", "hide.playerFrame", "hide.targetFrame", "hide.focusFrame",
+		"hide.petFrame", "hide.partyFrames", "hide.raidFrames", "hide.bossFrames", "hide.minimap", "hide.mapZone", "hide.mapTracking", "hide.mapMail",
+		"hide.mapCalendar", "hide.mapClock", "hide.mapAddons", "hide.mapZoom", "hide.buffs", "hide.debuffs", "hide.externals", "hide.castBar",
+		"hide.resource", "hide.swingMain", "hide.swingOff", "hide.swingRanged", "hide.mirrorTimers", "hide.encounterBar", "hide.durability", "hide.archaeology",
+		"hide.alerts", "hide.errors", "hide.zoneText", "hide.raidWarning", "hide.lossOfControl", "hide.talkingHead", "hide.topWidgets", "hide.tracker",
+		"hide.damageMeter", "hide.queue", "hide.extraAbilities", "hide.vehicleSeats", "hide.essential", "hide.utility", "hide.trackedBuffs", "hide.trackedBars",
+		"barblock.direction2", "barblock.align2", "barblock.ownGap2", "barblock.barGap2", "barblock.direction3", "barblock.align3", "barblock.ownGap3", "barblock.barGap3",
+		"barblock.backgroundOwn", "barblock.backgroundColour", "barblock.backgroundAlpha", "barblock.fadeWhich", "barblock.fadeDelay", "barblock.fadeTime", "barblock.fadeTarget", "barblock.fadeCast",
+		"barblock.fadeProc", "barblock.fadeHurt", "fade.bagWindows", "fade.xpBar", "fade.microAlpha", "fade.bagsAlpha", "fade.barsAlpha", "fade.barsTogether",
+		"fade.cast", "fade.proc", "fade.hurt", "fade.holdKey"
+	} }) do for _, path in ipairs(list) do
 		local row = assert(ROW[path], path)
 		local to, from, base, changed
 		if row.kind == "bool" then
@@ -21016,7 +21085,7 @@ do local PROBES = {
 			probe.pre = { { row.needs, need } }
 		end
 		PROBES[#PROBES + 1] = probe
-	end
+	end end
 local covered = {}
 for _, P in ipairs(PROBES) do
 	TOC.guard(function()
@@ -21047,6 +21116,23 @@ for _, P in ipairs(PROBES) do
 end
 for _, path in ipairs({ "combattext.style", "combattext.classicColour", "combattext.classicSigns", "combattext.where", "combattext.outStyle", "combattext.speed", "combattext.classicRise", "combattext.classicTime", "combattext.classicStack", "combattext.classicCrit", "actionbars.hotkeyShow", "actionbars.hotkeyText", "actionbars.hotkeySize", "actionbars.hotkeyOwn", "actionbars.hotkeyColour", "actionbars.hotkeyPoint", "actionbars.hotkeyX", "actionbars.hotkeyY", "actionbars.nameShow", "actionbars.nameSize", "actionbars.countSize", "actionbars.textOutline", "actionbars.usableOwn", "actionbars.manaColour", "actionbars.unusableColour", "actionbars.rangeTint", "actionbars.rangeColour", "actionbars.sweep", "actionbars.sweepOwn", "actionbars.sweepAlpha", "actionbars.cdFont", "actionbars.cdGrey", "actionbars.proc", "actionbars.procColour", "actionbars.assist", "actionbars.castAnim", "actionbars.interruptAnim", "actionbars.abilityArt", "movers.presetLayout", "movers.layoutText" }) do
 	covered[path] = true
+end
+for _, path in ipairs({
+	"general.sparkleSetup", "cooldowns.moveLeft", "cooldowns.moveRight", "trackers.bringBack", "trackers.restoreProc", "absorbs.add", "absorbs.remove", "charges.add",
+	"charges.remove", "bags.placed", "bags.order", "bags.folded", "bags.remove", "bags.hidden", "bags.custom", "bags.pins",
+	"bags.forget", "chat.copyChat", "chat.mentionWords", "chat.gearAdd", "chat.gearRemove", "chat.gearBar", "chat.gearReset", "chat.gearOpen",
+	"chat.gearWinReset", "chat.gearFind", "trinkets.window", "consumables.pickup", "consumebar.add", "consumebar.remove", "consumebar.left", "consumebar.right",
+	"barblock.edit1", "barblock.add1", "barblock.edit2", "barblock.add2", "barblock.edit3", "barblock.add3", "mount.bind"
+}) do
+	covered[path] = true
+	TOC.guard(function()
+		local S = scene()
+		local W = S.W
+		local c = W.control(path)
+		local ok, labels = pcall(W.menu, path)
+		check(path .. ": a list with a line for each entry, and opening it raises nothing", c ~= nil and c.kind == "dropdown" and ok and type(labels) == "table" and #labels > 0
+			and #W.errors == 0 and #W.violations == 0, tostring(ok and #labels or labels) .. " " .. table.concat(W.errors, "|") .. table.concat(W.violations, "|"))
+	end)
 end
 local missingProbe = {}
 covered["general.handsOff"] = true
@@ -21151,7 +21237,7 @@ for _, path in ipairs({ "nameplates.threatValue", "nameplates.threatValueWhen", 
 	covered[path] = true
 end
 for _, row in ipairs(ALL) do
-	if not covered[row.path] and row.live ~= true then
+	if not covered[row.path] and row.live ~= true and row.shown ~= false then
 		missingProbe[#missingProbe + 1] = row.path
 	end
 end
@@ -23348,7 +23434,72 @@ local W_PROBES = {
 		end
 		return "none"
 	end, "none", "dim", prep = IP.junk },
+	{ "windows.thorns", false, function(S) return TOC.wthorns(S) end, "shown Thorns 0", "hidden", prep = function(W) TOC.wtips(W) W.items.equipped[17] = "|cffffffff|Hitem:2129:1704:0|h[Large Round Shield]|h|r" end },
+	{ "windows.thornsZero", true, function(S) return TOC.wthorns(S) end, "hidden", "shown Thorns 0", prep = function(W) TOC.wtips(W) end },
+	{ "windows.statTips", false, function(S) return TOC.wstat(S) end, "lines 2+", "lines 1", prep = function(W) TOC.wstatPrep(W) end },
+	{ "windows.guideSkin", false, function(S)
+		local frame = S.W.env.RXPFrame
+		return g(wa(S.W, wraw(S.W, frame).TopEdge)) .. S.W.state(frame)
+	end, "0SB", "1hb", prep = function(W) TOC.wguide(W) end },
 }
+function TOC.wtips(W)
+	W.env.C_TooltipInfo = W.env.C_TooltipInfo or { GetUnitBuffByAuraInstanceID = function() return nil end }
+end
+function TOC.wthorns(S)
+	for _, t in ipairs(S.W.addonFonts) do
+		if type(t.text) == "string" and t.text:find("^Thorns %d") and t.shown and wraw(S.W, t.owner).shown then
+			return "shown " .. t.text:gsub(", %+.*", "")
+		end
+	end
+	return "hidden"
+end
+function TOC.wstatPrep(W)
+	local was = W.group
+	W.group = "windows"
+	W.statFrame = W.win.frame(W.env.UIParent, nil, { name = "CharacterStatsPaneFireResist" })
+	W.group = was
+	W.seal()
+	W.env.PAPERDOLL_STATCATEGORIES = { { stats = { { stat = "FIRE_RESIST" } } } }
+	W.env.PAPERDOLL_STATINFO = { FIRE_RESIST = { updateFunc = function() end } }
+	W.env.UnitLevel = function() return 60 end
+	W.env.UnitResistance = function() return 30, 30, 30, 0 end
+	W.env.ExpectedSpellResistance = function(level, value) return math.min(0.75, value / (level * 5)) end
+	local tip = { lines = 0, shown = false }
+	function tip.SetOwner(_, owner) tip.owner, tip.lines = owner, 0 end
+	function tip.IsOwned(_, frame) return tip.owner == frame end
+	function tip.IsShown() return tip.shown end
+	function tip.IsForbidden() return false end
+	function tip.NumLines() return tip.lines end
+	function tip.AddLine() tip.lines = tip.lines + 1 end
+	function tip.AddDoubleLine() tip.lines = tip.lines + 1 end
+	function tip.Show() tip.shown = true end
+	function tip.Hide() tip.shown = false end
+	W.statTip, W.env.GameTooltip = tip, tip
+end
+function TOC.wstat(S)
+	local W, frame, tip = S.W, S.W.statFrame, S.W.statTip
+	W.blizzard(function()
+		W.env.PAPERDOLL_STATINFO.FIRE_RESIST.updateFunc(frame, "player")
+		tip:SetOwner(frame)
+		tip:AddLine("Fire resistance")
+		tip:Show()
+	end)
+	W.hookRun(frame, "OnEnter")
+	W.hookRun(frame, "OnLeave")
+	return "lines " .. (tip.lines > 1 and "2+" or tostring(tip.lines))
+end
+function TOC.wguide(W)
+	local was = W.group
+	W.group = "windows"
+	local frame = W.win.frame(W.env.UIParent, nil, { name = "RXPFrame", width = 300, height = 400 })
+	wraw(W, frame).backdropInfo = {}
+	local edge = W.win.tex(frame, "TopEdge", nil)
+	wraw(W, edge).IsForbidden = function() return false end
+	W.group = was
+	W.seal()
+	W.env.RXP = {}
+	W.win.loaded.RXPGuides = true
+end
 function TOC.wfont(S, pattern)
 	local found = {}
 	for _, t in ipairs(S.W.addonFonts) do
@@ -23392,7 +23543,7 @@ for _, P in ipairs(W_PROBES) do
 	W.flush()
 	local _, again = pcall(read, S)
 	check(label .. ": and again", again == changed, again)
-	check(label .. ": no violations, errors or messages", #W.violations == 0 and #W.errors == 0 and #W.out == 0, table.concat(W.violations, "|") .. table.concat(W.out, "|"))
+	check(label .. ": no violations, errors or messages", #W.violations == 0 and #W.errors == 0 and #W.out == 0, table.concat(W.violations, "|") .. table.concat(W.errors, "|") .. table.concat(W.out, "|"))
 	end)
 end
 for _, row in ipairs(ALL) do
