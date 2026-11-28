@@ -1477,7 +1477,7 @@ local function newFrame(W, parent, opts)
 		end
 		f.strata = strata
 	end
-	for _, pair in ipairs({ { "SetClipsChildren", "clips" }, { "SetFixedFrameStrata", "fixedStrata" }, { "SetFixedFrameLevel", "fixedLevel" }, { "SetClampedToScreen", "clamped" }, { "SetToplevel", "toplevel" }, { "SetMovable", "movable" } }) do
+	for _, pair in ipairs({ { "SetClipsChildren", "clips" }, { "SetFixedFrameStrata", "fixedStrata" }, { "SetFixedFrameLevel", "fixedLevel" }, { "SetClampedToScreen", "clamped" } }) do
 		f[pair[1]] = function(_, v)
 			layout(pair[1])
 			if type(v) ~= "boolean" then
@@ -23429,7 +23429,7 @@ local W_PROBES = {
 		local slot = wraw(S.W, wN(S, "ContainerFrame1Item1"))
 		S.W.win.updateBags()
 		return tostring(wraw(S.W, slot.NewItemTexture).shown) .. tostring(wraw(S.W, slot.flash).shown)
-	end, "truetrue", "falsefalse", prep = IP.glow },
+	end, "truetrue", "falsefalse", prep = IP.glow, saved = { options = { ["bags.enabled"] = false } } },
 	{ "windows.theme", "Starcaller Dark Side", function(S) return wedge(S, "CharacterFrame") .. "|" .. wedge(S, "ContainerFrame1") end, "0.00,0.00,0.00|0.00,0.00,0.00", "0.48,0.04,0.06|0.48,0.04,0.06", from = "Flat" },
 	{ "windows.questPages", false, function(S) return tostring(S.W.cvars.questTextContrast) end, "4", "0", prep = function(W) W.cvars.questTextContrast = "0" end },
 	{ "windows.durabilitySlots", "Off", function(S) return TOC.wfont(S, "^%d+%%$") end, "shown 10%,shown 40%", "hidden 10%,hidden 40%", from = "At 50% or less",
