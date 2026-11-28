@@ -57150,7 +57150,7 @@ TOC.guard(function()
 	local C = world({ combat = true, protected = true })
 	C.W.login()
 	C.W.flush()
-	local during = #C.W.violations == 0 and C.W.look(C.queue) == nil and C.queueNine.TopEdge.alpha == 1 and C.W.state(C.tracker.Header) == "SB" and C.W.state(C.roll) == "Sb"
+	local during = #C.W.violations == 0 and C.W.look(C.queue) == nil and C.queueNine.TopEdge.alpha == 1 and C.W.state(C.tracker.Header) == "SB" and C.W.state(C.roll) == "SB"
 	C.W.combat = false
 	C.W.fire("PLAYER_REGEN_ENABLED")
 	C.W.flush()
