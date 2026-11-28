@@ -1697,9 +1697,8 @@ local function StatusLine()
 	return line
 end
 
-local base = ns.StatusLines
-function ns.StatusLines()
-	local lines = base()
+ns.AddStatus("castbars", function()
+	local lines = {}
 	local line = StatusLine()
 	if line ~= nil then
 		lines[#lines + 1] = line
@@ -1735,4 +1734,4 @@ function ns.StatusLines()
 		end
 	end
 	return lines
-end
+end)

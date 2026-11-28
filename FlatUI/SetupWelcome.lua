@@ -522,8 +522,8 @@ function W.Build()
 	ns.Own[listener] = true
 	listener:RegisterEvent("PLAYER_REGEN_DISABLED")
 	listener:RegisterEvent("PLAYER_REGEN_ENABLED")
-	listener:RegisterEvent("UI_SCALE_CHANGED")
-	listener:RegisterEvent("DISPLAY_SIZE_CHANGED")
+	pcall(listener.RegisterEvent, listener, "UI_SCALE_CHANGED")
+	pcall(listener.RegisterEvent, listener, "DISPLAY_SIZE_CHANGED")
 	frame:SetScript("OnHide", function()
 		W.fought = nil
 		frame:SetScript("OnUpdate", nil)
