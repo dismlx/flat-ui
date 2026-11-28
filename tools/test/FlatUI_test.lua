@@ -62313,7 +62313,7 @@ function PT.runSearchProfiles()
 		find("target colour")
 		local dim
 		for _, r in ipairs(PT.shownRows(W)) do
-			if PT.plain(r.fonts[1].text) == "Target colour" then dim = r end
+			if PT.plain(r.fonts[1].text) == "Target colour" and not dim then dim = r end
 		end
 		check("search: a row whose setting is off is dim here as well", dim ~= nil and dim.alpha < 1)
 		PT.press(W, PT.control(dim))
@@ -62423,7 +62423,9 @@ function PT.runSearchProfiles()
 			joined(PT.found(W)))
 		PT.press(W, PT.control(need(W, "Borders and backgrounds")))
 		local S = ns.Setup
-		check("search index: a result of setup opens setup at its step", S.cur ~= nil and S.cur >= 1 and ns.SETUP_STEPS[S.cur].id == "look", tostring(S.cur))
+		local at = S.screen
+		check("search index: a result of setup opens setup at its step", at ~= nil and at.kind == "page" and at.number ~= nil and ns.SETUP_STEPS[at.number].id == "look",
+			tostring(at and at.kind) .. " " .. tostring(at and (at.number or at.id)))
 		clean(W, "search order")
 		clean(W, "search")
 		PT.ns = nil
