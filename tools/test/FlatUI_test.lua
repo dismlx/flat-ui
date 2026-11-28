@@ -70555,7 +70555,7 @@ end)
 TOC.guard(function()
 	local K = {}
 	function K.world(setup)
-		local W = newWorld({ worldText = true, uiSize = true, saved = { options = { ["combattext.whose"] = "all", ["combattext.where"] = "over" } } })
+		local W = newWorld({ worldText = true, uiSize = true, scope = { "^CombatText$", "^ScrollText$" }, saved = { options = { ["combattext.whose"] = "all", ["combattext.where"] = "over" } } })
 		if setup then
 			setup(W)
 		end
