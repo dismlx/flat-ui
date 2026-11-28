@@ -37900,6 +37900,9 @@ local function mworld(opts)
 	function W.rightClick(label)
 		local f = W.handle(label)
 		assert(f and f.shown and f.mouse, "no handle to click: " .. tostring(label))
+		if f.scripts.OnMouseDown then
+			f.scripts.OnMouseDown(f, "RightButton")
+		end
 		f.scripts.OnMouseUp(f, "RightButton")
 	end
 	function W.textFrame(text)
@@ -37918,6 +37921,9 @@ local function mworld(opts)
 	function W.press(text)
 		local f = W.barButton(text)
 		assert(f and f.scripts.OnMouseUp, "no button: " .. text)
+		if f.scripts.OnMouseDown then
+			f.scripts.OnMouseDown(f, "LeftButton")
+		end
 		f.scripts.OnMouseUp(f, "LeftButton")
 	end
 	function W.pickTag()
