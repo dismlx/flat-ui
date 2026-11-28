@@ -1178,6 +1178,9 @@ local function newFrame(W, parent, opts)
 		end
 	end
 	function f.CreateTexture(_, name, layer, template, sublevel)
+		if layer == nil and sublevel == nil then
+			layer = "ARTWORK"
+		end
 		if name ~= nil or not LAYERS[layer] or template ~= nil or (sublevel ~= nil and (not isnum(sublevel) or sublevel < -8 or sublevel > 7)) then
 			bad(W, "CreateTexture arguments")
 		end
@@ -52329,7 +52332,7 @@ TOC.guard(function()
 	local W = newWorld()
 	W.login()
 	W.flush()
-	check("unit frames: a client without the frames or their functions shows the status line alone", has(W.status(), "Unit frames: on, 0 styled\nMinimap and buffs") and silent(W), W.line("Unit frames"))
+	check("unit frames: a client without the frames or their functions shows the status line alone", has(W.status(), "Unit frames: on, 0 styled\nLost health trail: on 0 frames\nMinimap and HUD") and silent(W), W.line("Unit frames"))
 end)
 TOC.guard(function()
 	local L = { POS = { ["end"] = "End of the name row", before = "Before the name", portrait = "On the portrait", hidden = "Hidden" } }
@@ -53269,7 +53272,7 @@ TOC.guard(function()
 		LW.change("hud.minimapArt", true)
 		check("hud legacy minimap buttons: art on again, nothing is made twice", L.plate.alpha == 0 and #LW.edgesOn(LW.holderOn(L.tracking)) == 4 and every(MODES, function(key) return modes[key].border.alpha == 0 end))
 		check("hud legacy: no violation, error or message, and the status counts the 3 banner pictures as well (22 styled)",
-			#LW.violations == 0 and #LW.errors == 0 and #LW.out == 0 and has(LW.status(), "Minimap and buffs: on, 22 styled"), LW.line("Minimap and buffs"))
+			#LW.violations == 0 and #LW.errors == 0 and #LW.out == 0 and has(LW.status(), "Minimap and HUD: on, 22 styled"), LW.line("Minimap and HUD"))
 	end)
 	TOC.guard(function()
 		local cm = H.micro.CharacterMicroButton
@@ -53280,7 +53283,7 @@ TOC.guard(function()
 		check("hud micro menu: off gives the plates and the menu frame back", W.state(cm.btn) == "hb" and cm.plate.alpha == 1 and cm.pushed.alpha == 1 and H.menu.BorderArt.alpha == 1)
 		W.change("hud.micro", true)
 		check("hud: no violation, error or message, and the status counts the ring, the header, the tracking button, 7 bag buttons, 4 aura buttons, 2 bars and 3 micro buttons",
-			#W.violations == 0 and #W.errors == 0 and #W.out == 0 and has(W.status(), "Minimap and buffs: on, 19 styled"), W.line("Minimap and buffs"))
+			#W.violations == 0 and #W.errors == 0 and #W.out == 0 and has(W.status(), "Minimap and HUD: on, 19 styled"), W.line("Minimap and HUD"))
 	end)
 
 	TOC.guard(function()
@@ -53304,7 +53307,7 @@ TOC.guard(function()
 				and D.micro.CharacterMicroButton.plate.alpha == 1 and D.xp.BarFrameTexture.alpha == 1 and D.compass.alpha == 0 and D.W.state(D.header) == "SB")
 		local O = login({ saved = { options = { ["hud.enabled"] = false } } })
 		check("hud: the page off at login touches nothing", #O.W.diff("hud") == 0 and ringFrame(O.W) == nil and #O.W.addonMasks == 0 and O.W.look(O.header) == nil and O.W.look(O.tracking) == nil and O.W.look(O.trackButton) == nil
-			and O.W.line("Minimap and buffs") == "Minimap and buffs: off")
+			and O.W.line("Minimap and HUD") == "Minimap and HUD: off")
 	end)
 
 	TOC.guard(function()
@@ -53347,7 +53350,7 @@ TOC.guard(function()
 	TOC.guard(function()
 		local K = login({ broken = true })
 		check("hud: three bag buttons that cannot take a texture stop the bags alone, and the bags that were styled are put back",
-			has(K.W.status(), "Minimap and buffs: bags stopped. CreateTexture failed") and K.W.state(K.bags.MainMenuBarBackpackButton.btn) == "hb" and K.bags.MainMenuBarBackpackButton.normal.alpha == 1
+			has(K.W.status(), "Minimap and HUD: bags stopped. CreateTexture failed") and K.W.state(K.bags.MainMenuBarBackpackButton.btn) == "hb" and K.bags.MainMenuBarBackpackButton.normal.alpha == 1
 				and K.bags.CharacterBag2Slot.highlight.alpha == 0.4 and K.W.state(K.exp.status) == "SB" and K.W.state(K.buff.icon) == "Sb" and #K.W.errors == 0, K.W.status())
 	end)
 
@@ -53442,7 +53445,7 @@ TOC.guard(function()
 					and near(rim.points[1][5], T) and rim.points[2][1] == "BOTTOMRIGHT" and near(rim.points[2][4], T) and near(rim.points[2][5], -T) and #W.addonTextures == textures + 2)
 			check("city: the ring stays transparent with the cover, the border disc under the map is as it was, and the status counts the cover and says the city map is shown",
 				H.compass.alpha == 0 and H.underlay.alpha == 0 and ringFrame(W).regions[1].shown and W.line("Minimap in cities") == K.shown(H, true)
-					and has(W.status(), "Minimap and buffs: on, 20 styled"), W.status())
+					and has(W.status(), "Minimap and HUD: on, 20 styled"), W.status())
 			check("city: the cover, its border frame and both pictures are marked as the addon's own", W.ns.Own[cover] == true and W.ns.Own[rim] == true and W.ns.Own[back] == true
 				and W.ns.Own[face] == true)
 			K.set(H, false)
@@ -53829,7 +53832,7 @@ TOC.guard(function()
 		end
 		local N = login({ none = gone })
 		check("hud: a client without these frames does nothing and says only its own line",
-			N.W.line("Minimap and buffs") == "Minimap and buffs: on, 0 styled" and select(2, N.W.status():gsub("Minimap and buffs", "")) == 1 and ringFrame(N.W) == nil
+			N.W.line("Minimap and HUD") == "Minimap and HUD: on, 0 styled" and select(2, N.W.status():gsub("Minimap and HUD", "")) == 1 and ringFrame(N.W) == nil
 				and #N.W.violations == 0 and #N.W.errors == 0 and #N.W.out == 0, N.W.status())
 	end)
 end)
@@ -57032,7 +57035,7 @@ allSwitches(W, true)
 check("all on again: the same frames are styled, nothing is made twice and no hook is added",
 	W.state(late.frame) == "Sb" and W.state(bonus.bar) == "SB" and solid(line2.fill, 1, 1, 1) and X.mod.Background.shown == false and W.hooks == hooks and #W.addonFrames == madeFrames
 		and #W.addonTextures == madeTextures, W.hooks .. " " .. hooks .. " " .. #W.addonFrames .. " " .. madeFrames)
-check("status: the frames styled are counted once each", has(W.status(), "Minimap and buffs: on, 25 styled"), W.line("Minimap and buffs"))
+check("status: the frames styled are counted once each", has(W.status(), "Minimap and HUD: on, 25 styled"), W.line("Minimap and HUD"))
 clean(W, "tracker, loot, alerts, timers and the rest")
 
 TOC.guard(function()
@@ -57042,7 +57045,7 @@ TOC.guard(function()
 	local N = newWorld({ hud = true })
 	N.login()
 	N.flush()
-	check("a client without these frames: the status line alone, and nothing printed", N.line("Minimap and buffs") == "Minimap and buffs: on, 0 styled" and #N.out == 0
+	check("a client without these frames: the status line alone, and nothing printed", N.line("Minimap and HUD") == "Minimap and HUD: on, 0 styled" and #N.out == 0
 		and #N.violations == 0 and #N.errors == 0)
 	local saved = { options = {} }
 	for _, key in ipairs(ALL) do
@@ -57074,7 +57077,7 @@ TOC.guard(function()
 	FH.script(P.W, P.quest, "OnSizeChanged")
 	P.W.flush()
 	check("failures: bars that cannot take a texture stop the tracker bars alone, the bars that were styled are put back, and the headers stay",
-		has(P.W.status(), "Minimap and buffs: tracker bars stopped. CreateTexture failed") and alphas(pick(P.first.art, BAR_ART)) == "1,1,1" and P.first.fill.file == BAR_FILE
+		has(P.W.status(), "Minimap and HUD: tracker bars stopped. CreateTexture failed") and alphas(pick(P.first.art, BAR_ART)) == "1,1,1" and P.first.fill.file == BAR_FILE
 			and P.W.state(P.first.bar) == "hb" and P.W.state(P.tracker.Header) == "SB" and #P.W.errors == 0, P.W.status())
 	local C = world({ combat = true, protected = true })
 	C.W.login()
@@ -61024,7 +61027,7 @@ function PT.runBuild()
 				for i, name in ipairs(FILES) do at[name] = i end
 				local setupOnly = at["Panel.lua"] ~= nil
 				for i, name in ipairs(FILES) do
-					if at["Panel.lua"] and i > at["Panel.lua"] and not name:match("^Setup.*%.lua$") and not name:match("^Panel.+%.lua$") then setupOnly = false end
+					if at["Panel.lua"] and i > at["Panel.lua"] and not name:match("^Setup.*%.lua$") and not name:match("^Panel.+%.lua$") and not name:match("^WhatsNew.*%.lua$") then setupOnly = false end
 				end
 				return setupOnly and at["Panel.lua"] > at["Reload.lua"] and at["Panel.lua"] > at["Options.lua"]
 			end)() and TOC.AddonCompartmentFunc == "FlatUI_OnAddonCompartmentClick"
