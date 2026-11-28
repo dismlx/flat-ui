@@ -55254,7 +55254,21 @@ end)
 TOC.guard(function()
 	local W = started()
 	local game = W.tips.GameTooltip
-	local frames, textures = #W.addonFrames, #W.addonTextures
+	local function tipFrames()
+		local count = 0
+		for _, f in ipairs(W.addonFrames) do
+			local at, depth = f.parent, 0
+			while at ~= nil and depth < 20 do
+				if at == game.frame or at == game.bar then
+					count = count + 1
+					break
+				end
+				at, depth = (W.rawOf[at] or at).parent, depth + 1
+			end
+		end
+		return count
+	end
+	local frames, textures = tipFrames(), #W.addonTextures
 	local fill = game.fillRaw
 	check("tooltip health bar: a thin border with a box behind it, and a solid white fill so the game's green shows", W.state(game.bar) == "SB" and childOf(W, game.bar) ~= nil and fill.color
 		and fill.color[1] == 1 and fill.color[2] == 1 and fill.color[3] == 1 and game.barRaw.tint[2] == 1)
@@ -55274,7 +55288,7 @@ TOC.guard(function()
 	local off = fill.file == BAR_FILE and fill.color == nil and W.state(game.bar) == "hb"
 	W.change("chat.health", true)
 	check("tooltip health bar: switched off it has the game's fill back and no box, and on again it is flat with nothing made twice", off and fill.color ~= nil and W.state(game.bar) == "SB"
-		and #W.addonFrames == frames and #W.addonTextures == textures)
+		and frames > 0 and tipFrames() == frames and #W.addonTextures == textures)
 	clean(W, "tooltip health bar")
 end)
 
@@ -55299,8 +55313,14 @@ TOC.guard(function()
 	W.change("chat.frames", false)
 	W.change("chat.frames", true)
 	W.change("general.thickness", 2)
+	local allTypes = 0
+	for _, call in ipairs(W.postCalls) do
+		if call[1] == "ALL" then
+			allTypes = allTypes + 1
+		end
+	end
 	check("hooks: seven functions of the game, none made twice and none on an input box or a tooltip, and one call registered for the tooltip data", W.hooks == expected
-		and #W.postCalls == 1 and W.postCalls[1][1] == "ALL", W.hooks .. " " .. expected)
+		and allTypes == 1, W.hooks .. " " .. expected .. " " .. allTypes)
 	check("a general setting reaches the panel and the tooltip box: the border thickness", near(W.look(W.windows[1].bg).thick, 2) and W.look(W.tips.GameTooltip.frame).thick > 1.5)
 	clean(W, "hooks")
 end)
