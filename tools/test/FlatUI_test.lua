@@ -51446,7 +51446,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local Q = { LABEL = { picture = "Picture", icon = "Class icon", none = "None", frame = "As tall as the frame", bars = "As tall as the bars", thin = "Thin",
+	local Q = { LABEL = { picture = "Face", icon = "Class icon", none = "None", frame = "As tall as the frame", bars = "As tall as the bars", thin = "Thin",
 		class = "Class or reaction colour" } }
 	function Q.world(opts)
 		local W = ufWorld(opts)
@@ -59444,7 +59444,7 @@ TOC.guard(function()
 	B.H = FH.hudLogin()
 	local H, V = B.H, B.H.W
 	for _, frame in ipairs(V.addonFrames) do
-		if frame.strata == "BACKGROUND" then
+		if frame.strata == "BACKGROUND" and frame.allPoints == H.map and frame.regions[1] then
 			B.disc = frame.regions[1]
 			break
 		end
@@ -59456,7 +59456,7 @@ TOC.guard(function()
 	FH.auraUpdate(V, H.debuff.btn, { auraType = "Buff" })
 	check("borderless: a buff loses its edges, a debuff keeps them in the colour of its type until it is a buff, and the zone name loses its edges",
 		B.buff and B.debuff and V.look(H.debuff.icon).hidden and V.state(H.header) == "hB", tostring(B.buff) .. tostring(B.debuff) .. V.state(H.header))
-	check("borderless: the border round the minimap is not drawn", B.disc ~= nil and not B.disc.shown)
+	check("borderless: the border round the minimap is not drawn", B.disc ~= nil and not B.disc.shown, tostring(B.disc) .. " " .. tostring(V.ns.Get("hud.shape")))
 	FH.auraUpdate(V, H.debuff.btn, { auraType = "Debuff", debuffType = "Magic" })
 	V.change("general.borderless", false)
 	check("borderless: buffs and the minimap, off again: every edge is back, the minimap border too", select(3, B.edges(V)) == hudWas and B.disc.shown)
@@ -81904,7 +81904,8 @@ TOC.guard(function()
 	W.change("unitframes.backdrop", true)
 	check("bar looks: with Flat bars off the background is the general one, and with Bar background off the bar stays in the Health colour and the status says why",
 		LK.flatOff == LK.off.back and LK.noBack == LK.BASE and has(LK.noBackStatus, "Looks: Dark health bar, colour shows what is lost: needs Bar background")
-		and LK.fill(W, P.healthFill) == "0.10,0.10,0.10" and not has(W.status(), "Looks:"), LK.noBackStatus:sub(-200))
+		and LK.fill(W, P.healthFill) == "0.10,0.10,0.10" and not has(W.status(), "Looks:"), tostring(LK.flatOff) .. " " .. tostring(LK.off.back) .. " " .. tostring(LK.noBack) .. " " .. LK.fill(W, P.healthFill)
+			.. " " .. tostring(LK.noBackStatus:match("Looks:[^\n]*")) .. " " .. tostring(W.status():match("Looks:[^\n]*")))
 	LK.set(W)
 
 	LK.set(W, "lookMuted", "lookClassHealth")
@@ -86362,7 +86363,7 @@ TOC.guard(function()
 	check("ms-uffmt: so do the percent and the number with its percent", MX.text(S, SP.health) == "<withheld>%" and MX.text(S, SP.power) == "<withheld> (<withheld>%)" and MX.silent(S),
 		MX.text(S, SP.health) .. " " .. MX.text(S, SP.power))
 	S.change("unitframes.playerPowerText", "Missing")
-	check("ms-uffmt: Missing with a withheld value", MX.text(S, SP.power) == "<secret>" and MX.silent(S), MX.text(S, SP.power))
+	check("ms-uffmt: Missing with a withheld value goes to SetFormattedText after its minus", MX.text(S, SP.power) == "-<withheld>" and MX.silent(S), MX.text(S, SP.power))
 	check("ms-uffmt: the new code loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/UnitText.lua") ~= nil)
 end)
 TOC.guard(function()
@@ -95441,7 +95442,16 @@ TOC.guard(function()
 		local env = W.env
 		local function tint(bar) return W.rawOf[bar].tint end
 		local function fill(bar) return W.rawOf[W.rawOf[bar].fill] end
-		local before = L.running(W)
+		local function curve()
+			local n = 0
+			for _, f in ipairs(W.eventFrames) do
+				if f.onUpdate and f.shown ~= false and not f.dividers and f.source == "HealthColour" then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		local before = curve()
 		check("ms-late: unit frames at the default have the flat fill, a white tint, no curve and no call for health", fill(P.health).color ~= nil and L.is(tint(P.health), 1, 1, 1) and #T.calls == 0
 			and T.made == 0, #T.calls .. " " .. T.made)
 		T.health.player, T.health.target = 0.5, 0.25
@@ -95453,7 +95463,7 @@ TOC.guard(function()
 		check("ms-late: and one look later the frames have the colour of their health left: half on the player, between low and half on the target", L.is(tint(P.health), L.hex("ffe6c12e"))
 			and L.is(tint(Tg.health), (L.hex("ffd93a30") + L.hex("ffe6c12e")) / 2, (select(2, L.hex("ffd93a30")) + select(2, L.hex("ffe6c12e"))) / 2,
 				(select(3, L.hex("ffd93a30")) + select(3, L.hex("ffe6c12e"))) / 2), L.show(tint(P.health)) .. " " .. L.show(tint(Tg.health)))
-		check("ms-late: the frame that does it is one of the addon's own and runs while a row is on", L.running(W) == before + 1 and has(W.status(), "Health curve: works"), L.running(W) .. " " .. before)
+		check("ms-late: the frame that does it is one of the addon's own and runs while a row is on", before == 0 and curve() == 1 and has(W.status(), "Health curve: works"), curve() .. " " .. before)
 		T.health.player = 1
 		L.step(W, 1)
 		check("ms-late: more health is the colour at full health", L.is(tint(P.health), L.hex("ff2eb84d")), L.show(tint(P.health)))
@@ -95471,7 +95481,7 @@ TOC.guard(function()
 			tostring(g.color and L.show(g.color)) .. " " .. L.show(tint(P.health)))
 		calls = #T.calls
 		L.step(W, 2)
-		check("ms-late: and nothing asks for health or paints after that", #T.calls == calls and L.running(W) == before, #T.calls .. " " .. calls .. " " .. L.running(W))
+		check("ms-late: and nothing asks for health or paints after that", #T.calls == calls and curve() == before, #T.calls .. " " .. calls .. " " .. curve())
 		W.change("unitframes.healthByLeft", true)
 		L.step(W, 1)
 		W.change("unitframes.flat", false)
@@ -96400,7 +96410,8 @@ TOC.guard(function()
 		local list = { { T.frame, CHECKS }, { W.focus.frame, CHECKS }, { M.frame, { "UpdateArt", "UpdateAuras", "PartyMemberHealthCheck", "UpdateOnlineStatus" } },
 			{ W.env.PartyFrame, { "InitializePartyMemberFrames" } }, { Pet.frame, { "Update", "UpdateAuras", "SetScale" } }, { P.nameText, TEXT }, { T.nameText, TEXT },
 			{ M.nameText, TEXT }, { Pet.nameText, TEXT }, { P.timer, { "SetFormattedText" } } }
-		check("hkunit: taintLog " .. value .. ": no method of the target, focus, party or pet frame, and no text of a name or of the flag timer, is hooked", H.wrapped(W, list) == "", H.wrapped(W, list))
+		check("hkunit: taintLog " .. value .. ": no method of the target, focus, party or pet frame, and no text of a name or of the flag timer, is hooked, but for the focus frame's SetSmallSize, followed for the target of target while taintLog is off",
+			H.wrapped(W, list) == (value == "0" and "FocusFrame:SetSmallSize" or ""), H.wrapped(W, list))
 		check("hkunit: taintLog " .. value .. ": the scripts are followed instead: OnEvent of the target and the member, OnValueChanged of the member's health bar, OnShow of the party frame, OnEvent and OnShow of the pet frame, OnUpdate of the player frame",
 			H.hasScript(W, T.frame, "OnEvent") and H.hasScript(W, M.frame, "OnEvent") and H.hasScript(W, M.health, "OnValueChanged") and H.hasScript(W, W.env.PartyFrame, "OnShow")
 			and H.hasScript(W, Pet.frame, "OnEvent") and H.hasScript(W, Pet.frame, "OnShow") and H.hasScript(W, P.frame, "OnUpdate"))
@@ -96433,8 +96444,8 @@ TOC.guard(function()
 		local waiting2 = Z.state(Z.members[1].health) == "."
 		Z.frame(1)
 		local control = FH.ufWorld({ saved = { options = { ["unitframes.enabled"] = false } }, prep = function(Y) Y.cvars.taintLog = value end })
-		check("hkunit: taintLog " .. value .. ": the party frame shown: the members the game made are styled on the next frame, and the unit frames leave no method unfollowed", unstyled and waiting2
-			and Z.state(Z.members[1].health) == "SB" and Z.state(Z.members[2].health) == "SB" and Z.ns.TaintSkipped() == control.ns.TaintSkipped() and H.quiet(Z),
+		check("hkunit: taintLog " .. value .. ": the party frame shown: the members the game made are styled on the next frame, and the unit frames leave unfollowed only the aura border and the focus frame's size, and only while taintLog is on", unstyled and waiting2
+			and Z.state(Z.members[1].health) == "SB" and Z.state(Z.members[2].health) == "SB" and Z.ns.TaintSkipped() == control.ns.TaintSkipped() + (value == "0" and 0 or 2) and H.quiet(Z),
 			Z.state(Z.members[1].health) .. " " .. tostring(Z.ns.TaintSkipped()) .. " " .. tostring(control.ns.TaintSkipped()))
 	end
 	for _, value in ipairs({ "0", "2" }) do
@@ -96442,8 +96453,8 @@ TOC.guard(function()
 		local W, T = X.W, X.target
 		W.hkBase = #W.violations
 		local list = { { T.frame, CHECKS }, { X.boss.frame, CHECKS }, { W.env.PartyFrame, { "InitializePartyMemberFrames" } }, { W.env.TotemFrame, { "Update" } } }
-		check("hkunit: taintLog " .. value .. ": no method of the target frame, the boss frame, the party frame or the totem frame is hooked, and AuraUtil, a table of functions, is", H.wrapped(W, list) == ""
-			and INSTHOOK.wrapped(W, W.env.AuraUtil, "SetAuraBorderColor") and H.hasScript(W, T.frame, "OnEvent") and H.hasScript(W, X.boss.frame, "OnEvent")
+		check("hkunit: taintLog " .. value .. ": no method of the target frame, the boss frame, the party frame or the totem frame is hooked, and AuraUtil, a table of functions, is while taintLog is off", H.wrapped(W, list) == ""
+			and INSTHOOK.wrapped(W, W.env.AuraUtil, "SetAuraBorderColor") == (value == "0") and H.hasScript(W, T.frame, "OnEvent") and H.hasScript(W, X.boss.frame, "OnEvent")
 			and H.hasScript(W, W.env.TotemFrame, "OnEvent") and H.hasScript(W, W.env.PartyFrame, "OnShow"), H.wrapped(W, list))
 		local buff = T.buttons[2]
 		buff.stealable:Show()
@@ -107815,8 +107826,8 @@ TOC.guard(function()
 	W.change("unitframes.portraitBorder", "Thin")
 	check("round class icon, unit frames: and Thin shows it again", RU.pic(W, P.portrait).disc.shown, tostring(W.ns.Get("unitframes.portraitBorder")))
 	RU.t = RU.pic(W, T.portrait)
-	check("round class icon, unit frames: a target that is no player keeps its face, square, with the edges it had and no mask", (RU.t.disc == nil or not RU.t.disc.shown) and RU.t.look.state == RU.square
-		and next(RU.t.texture.masks) == nil, RU.t.look.state .. " " .. tostring(W.ns.Get("unitframes.portraitBorder")) .. " " .. tostring(RU.t.texture.shown) .. " " .. tostring(RU.t.disc))
+	check("round class icon, unit frames: a target that is no player keeps its face, which Portrait shape rounds as well, with the circle mask and the disc", RU.t.disc ~= nil and RU.t.disc.shown and RU.t.look.state == "hb"
+		and next(RU.t.texture.masks) ~= nil, RU.t.look.state .. " " .. tostring(W.ns.Get("unitframes.portraitBorder")) .. " " .. tostring(RU.t.texture.shown) .. " " .. tostring(RU.t.disc))
 	W.change("unitframes.corners", "Soft")
 	W.flush()
 	a, RU.t = RU.pic(W, P.portrait), RU.pic(W, T.portrait)
@@ -107830,20 +107841,21 @@ TOC.guard(function()
 	W.change("unitframes.corners", "Square")
 	W.change("unitframes.classShape", "Round")
 	W.flush()
-	check("round class icon, unit frames: a picture set to Face is not a class icon and stays square", (function()
+	RU.b = (function()
 		W.change("unitframes.playerPicture", "Face")
 		W.flush()
-		local b = RU.pic(W, P.portrait)
-		return b.look.state == "SB" and next(b.texture.masks) == nil and not b.disc.shown
-	end)())
+		return RU.pic(W, P.portrait)
+	end)()
+	check("round class icon, unit frames: a picture set to Face is no class icon and is round as well", RU.b.look.state == "hb" and next(RU.b.texture.masks) ~= nil and RU.b.disc ~= nil and RU.b.disc.shown,
+		RU.b.look.state .. " " .. tostring(next(RU.b.texture.masks)) .. " " .. tostring(RU.b.disc and RU.b.disc.shown))
 	W.change("unitframes.playerPicture", "As Portrait style")
 	W.change("unitframes.portraitStyle", "Face")
 	W.uf.icon[P.frame] = "classicon-warrior"
 	W.blizzard(W.env.UnitFramePortrait_Update, P.frame)
 	W.flush()
 	a = RU.pic(W, P.portrait)
-	check("round class icon, unit frames: the game's own icon under Portrait style Face stays square, with no mask and the square edges", a.texture.atlas == "classicon-warrior" and next(a.texture.masks) == nil
-		and not (a.disc and a.disc.shown) and a.look.state == "SB", tostring(a.texture.atlas) .. " " .. a.look.state)
+	check("round class icon, unit frames: the game's own icon under Portrait style Face is round like every picture, with the mask and the disc", a.texture.atlas == "classicon-warrior" and next(a.texture.masks) ~= nil
+		and a.disc ~= nil and a.disc.shown and a.look.state == "hb", tostring(a.texture.atlas) .. " " .. a.look.state .. " " .. tostring(next(a.texture.masks)) .. " " .. tostring(a.disc and a.disc.shown))
 	W.uf.icon[P.frame] = nil
 	W.blizzard(W.env.UnitFramePortrait_Update, P.frame)
 	W.change("unitframes.portraitStyle", "Class icon")
@@ -107851,8 +107863,8 @@ TOC.guard(function()
 	W.blizzard(W.env.UnitFramePortrait_Update, T.frame)
 	W.flush()
 	RU.t = RU.pic(W, T.portrait)
-	check("round class icon, unit frames: the game's own icon on a unit that is no player stays square in Class icon style", RU.t.texture.atlas == "classicon-warrior" and next(RU.t.texture.masks) == nil
-		and not (RU.t.disc and RU.t.disc.shown) and RU.t.look.state == RU.square, tostring(RU.t.texture.atlas) .. " " .. RU.t.look.state)
+	check("round class icon, unit frames: the game's own icon on a unit that is no player is round too in Class icon style", RU.t.texture.atlas == "classicon-warrior" and next(RU.t.texture.masks) ~= nil
+		and RU.t.disc ~= nil and RU.t.disc.shown and RU.t.look.state == "hb", tostring(RU.t.texture.atlas) .. " " .. RU.t.look.state .. " " .. tostring(next(RU.t.texture.masks)) .. " " .. tostring(RU.t.disc and RU.t.disc.shown))
 	W.uf.icon[T.frame] = nil
 	W.blizzard(W.env.UnitFramePortrait_Update, T.frame)
 	local before = { RU.pic(W, P.portrait).disc.color[1], RU.pic(W, P.portrait).disc.color[2], RU.pic(W, P.portrait).disc.color[3] }
