@@ -207,7 +207,7 @@ These two show only for a hunter or warlock; for any other class their rows are 
 
 **Pet missing warning** (on) shows **Pet missing** with the icon of your summon while you have no pet out, and gently breathes until one is. A warlock sees the highest demon they know, as Summon Felhunter; a hunter sees Call Pet, and **Pet dead** with Revive Pet once their pet has died. It waits until you know a spell that brings a pet.
 
-- It stays away while you are mounted, on a flight path, dead or a ghost, resting in a city or inn, or in a vehicle, and for a few seconds after you log in, change zone or get off your mount, while the game brings your pet back by itself. While a warlock's demon is sacrificed, it stays away too.
+- It stays away while you are mounted, on a flight path, dead or a ghost, resting in a city or inn, or in a vehicle, and for a few seconds after you log in, change zone or get off your mount, while the game brings your pet back by itself. It also waits a moment after your pet goes, so a mount or flight path that takes it away is not taken for a missing pet. While a warlock's demon is sacrificed, it stays away too.
 - **Pet missing colour** (yellow) and **Size of Pet missing** (100%), which Pet low health takes too.
 - **Pet missing sound** (**None** by default) plays once as the warning starts.
 

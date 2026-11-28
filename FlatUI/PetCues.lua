@@ -3,7 +3,7 @@ local _, ns = ...
 local KEY, PART = "combattext", "pet warnings"
 local MOVER, WIDTH, TALL, X, Y, HEIGHT, GAP, ICON_GAP = "FlatUICombatCues", 200, 170, 0, 100, 25, 2, 4
 local BREATHE_TO, BREATHE_TIME, FASTEST, PACE_STEP, WARN_FADE = 0.55, 0.6, 0.2, 0.05, 0.25
-local GRACE_WORLD, GRACE_BACK, POLL, PAINT_GAP, LOW_AT = 6, 4, 1, 1, 0.35
+local GRACE_WORLD, GRACE_BACK, GRACE_LEFT, POLL, PAINT_GAP, LOW_AT = 6, 4, 1.5, 1, 1, 0.35
 local WORDS = { missing = "Pet missing", dead = "Pet dead", low = "Pet" }
 local CLASSES = { HUNTER = true, WARLOCK = true }
 local SUMMONS = { WARLOCK = { 30146, 691, 712, 697, 688 }, HUNTER = { 883 } }
@@ -444,6 +444,12 @@ JudgeMissing = function()
 	end
 	S.away = away
 	local state = PetState()
+	if state == "gone" and S.lastState == "out" then
+		Grace(GRACE_LEFT)
+	end
+	if state ~= nil then
+		S.lastState = state
+	end
 	if state == nil then
 		StartPoll()
 		return
@@ -517,8 +523,12 @@ end
 
 local function PaintHidden(rec)
 	local curve = Curve()
-	if not (curve and pcall(HiddenAlpha, rec.holder, curve)) then
-		S.curveRefused = true
+	if not curve then
+		return false
+	elseif not pcall(HiddenAlpha, rec.holder, curve) then
+		if type(UnitHealthPercent) ~= "function" or Ask(UnitExists, "pet") == true then
+			S.curveRefused = true
+		end
 		return false
 	end
 	local hundred = Hundred()
@@ -539,9 +549,10 @@ local function PaintLow()
 	if S.sampled or not rec then
 		return
 	end
-	if not LowWanted() or Ask(UnitExists, "pet") ~= true or Ask(UnitIsDead, "pet") == true then
+	local dead = Ask(UnitIsDead, "pet") == true
+	if not LowWanted() or Ask(UnitExists, "pet") ~= true or dead then
 		S.under = false
-		Show(rec, false)
+		Show(rec, false, dead)
 		return
 	end
 	local okHealth, health = pcall(UnitHealth, "pet")
@@ -564,7 +575,11 @@ local function PaintLow()
 		return
 	end
 	S.under = nil
-	Show(rec, PaintHidden(rec))
+	if (okHealth and ns.IsSecret(health)) or (okMost and ns.IsSecret(most)) then
+		Show(rec, PaintHidden(rec))
+	else
+		Show(rec, false)
+	end
 end
 
 local function AskPaint()
@@ -600,17 +615,34 @@ local function Spells()
 end
 
 local function Watch()
-	if not S.died and Ask(UnitIsDead, "pet") == true then
-		S.died = true
-		JudgeMissing()
+	if Ask(UnitExists, "pet") ~= true then
+		return false
 	end
+	local dead = Ask(UnitIsDead, "pet")
+	if type(dead) ~= "boolean" or dead == (S.died == true) then
+		return false
+	end
+	S.died = dead
+	JudgeMissing()
+	PaintLow()
+	if S.low.on then
+		StopFade(S.missing, true)
+	elseif S.missing.on then
+		StopFade(S.low, true)
+	end
+	return true
 end
 
 local function OnEvent(_, event, unit)
 	if UNIT_EVENTS[event] then
 		if not ns.IsSecret(unit) and unit == "pet" then
-			Run(Watch)
-			AskPaint()
+			local flipped = false
+			Run(function()
+				flipped = Watch()
+			end)
+			if not flipped then
+				AskPaint()
+			end
 		end
 	elseif PLAYER_EVENTS[event] then
 		if not ns.IsSecret(unit) and unit == "player" then
