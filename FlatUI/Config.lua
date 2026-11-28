@@ -868,7 +868,7 @@ ns.PAGES = {
 			choices = { { "none", "None" }, { "spell", "Spell alert" }, { "chimes", "Chimes" }, { "bell", "Bell" }, { "warhorn", "Warhorn" },
 				{ "raid", "Raid warning" }, { "alarm", "Alarm" }, { "whisper", "Whisper warning" } } },
 		{ key = "petLow", kind = "bool", default = true, label = "Pet low health warning", overIf = "PetCuesUnused",
-			tip = "For a hunter or warlock, Pet and its health, as Pet 23%, in the middle of the screen while your pet's health is under Pet low below, read at most once a second. It breathes faster the lower it goes, and goes as your pet heals over the line or dies, when Pet missing takes over. In a fight where the game keeps your pet's health from addons, the game still draws the line and its share, at a steady pace and with no sound." },
+			tip = "For a hunter or warlock, Pet and its health, as Pet 23%, in the middle of the screen while your pet's health is under Pet low below, read at most once a second. It breathes faster the lower it goes, and goes as your pet heals over the line or dies, when Pet missing takes over. In a fight where the game keeps your pet's health from interface mods, the game still draws the line and its share, at a steady pace and with no sound." },
 		{ key = "petLowAt", kind = "number", default = 35, min = 5, max = 75, step = 5, unit = "%", label = "Pet low below", needs = "petLow", overIf = "PetCuesUnused",
 			tip = "Pet low health shows while your pet's health is under this share." },
 		{ key = "petLowColour", kind = "colour", default = "ffff3333", label = "Pet low health colour", needs = "petLow", overIf = "PetCuesUnused" },
