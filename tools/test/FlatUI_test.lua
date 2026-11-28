@@ -11275,7 +11275,7 @@ do
 		end
 		laid[at[page.key]] = rows
 		local spec = PAGES[at[page.key]]
-		spec.label, spec.parent, spec.owner, spec.switch, spec.panelOnly = page.label, page.parent, page.owner, page.switch, page.panelOnly
+		spec.label, spec.parent, spec.owner, spec.switch, spec.panelOnly = page.label, page.parent, page.owner, page.switch, page.panelOnly or spec.panelOnly
 	end
 	for index, page in ipairs(PAGES) do
 		local rows = laid[index]
@@ -61285,7 +61285,9 @@ function PT.runBuild()
 	end)
 
 	TOC.guard(function()
-		local W = PT.world()
+		local W = PT.world({ cvars = { nameplateShowClassColor = "0", nameplateShowFriendlyClassColor = "0", nameplateAuraScale = "1.000000", nameplateShowEnemies = "0",
+			nameplateShowFriendlyPlayers = "0", nameplateShowFriendlyNpcs = "0", nameplateShowAll = "1", nameplateShowEnemyMinions = "0", nameplateShowEnemyMinus = "0",
+			nameplateShowOnlyNameForFriendlyPlayerUnits = "0" } })
 		local ns = W.ns
 		local frames0, textures0 = #W.addonFrames, #W.addonTextures
 		ns.OpenPanel()
@@ -61315,7 +61317,11 @@ function PT.runBuild()
 			bool = function(r) local k = kids(r) return #k == 1 and k[1].mouse and #k[1].fonts == 0 and not k[1].wheel and #r.fonts == 1 end,
 			number = function(r) local k = kids(r) return #k == 2 and k[1].wheel and k[2].objectType == "EditBox" and #r.fonts == 2 end,
 			colour = function(r) local k = kids(r) return #k == 1 and k[1].mouse and #k[1].fonts == 0 and #r.fonts == 2 and (r.fonts[2].text or ""):find("^#%x%x%x%x%x%x$") ~= nil end,
-			choice = function(r) local k = kids(r) return #k == 1 and #r.fonts == 1 and ((k[1].mouse and #k[1].fonts == 1) or (#k[1].fonts == 0 and #k[1].children >= 2)) end,
+			choice = function(r)
+				local k = kids(r)
+				local play = #k == 2 and k[2].mouse and k[2].fonts[1] ~= nil and k[2].fonts[1].text == "Play"
+				return (#k == 1 or play) and #r.fonts == 1 and ((k[1].mouse and #k[1].fonts == 1) or (#k[1].fonts == 0 and #k[1].children >= 2))
+			end,
 		}
 		KIND.list = KIND.choice
 		local total, expectedTotal, wrong = 0, 0, {}
@@ -61327,11 +61333,12 @@ function PT.runBuild()
 			for _, r in ipairs(page.rows) do
 				if type(r) == "string" then headers[#headers + 1] = r
 				elseif r.path == page.key .. ".enabled" and r.kind == "bool" and not page.parent then own = r
-				else labels[#labels + 1] = r end
+				elseif W.ns.RowShown(r.path) then labels[#labels + 1] = r end
 			end
 			local moduleSwitch
-			for _, r in ipairs(byTest[top.key] and byTest[top.key].rows or {}) do
-				if type(r) ~= "string" and r.path == top.key .. ".enabled" and r.kind == "bool" then moduleSwitch = r end
+			local switchKey = top.owner or top.key
+			for _, r in ipairs(byTest[switchKey] and byTest[switchKey].rows or {}) do
+				if type(r) ~= "string" and r.path == switchKey .. ".enabled" and r.kind == "bool" then moduleSwitch = r end
 			end
 			local rows = page.panelOnly and {} or PT.shownRows(W)
 			local chipped = {}
@@ -61391,7 +61398,14 @@ function PT.runBuild()
 			total, expectedTotal = total + #rows + chips, expectedTotal + #labels
 		end
 		check("pages: every row of every page once, in order, with a control of its kind, under its section headers, and the title", #wrong == 0, joined(wrong))
-		check("pages: " .. expectedTotal .. " rows in all, the number of settings in PAGES", total == expectedTotal and expectedTotal == COUNT.settings, total .. " " .. expectedTotal .. " " .. COUNT.settings)
+		local showable, unshown = 0, {}
+		for _, row in ipairs(ALL) do
+			if W.ns.RowShown(row.path) then showable = showable + 1 else unshown[#unshown + 1] = row.path end
+		end
+		table.sort(unshown)
+		check("pages: " .. expectedTotal .. " rows in all, the number of settings in PAGES that the window shows", total == expectedTotal and expectedTotal == showable
+			and table.concat(unshown, ",") == "barblock.bars1,barblock.bars2,barblock.bars3,nameplates.spread,nameplates.stackEnemies,nameplates.stackFriends",
+			total .. " " .. expectedTotal .. " " .. showable .. " " .. table.concat(unshown, ","))
 		PT.go(W, "Unit frames")
 		PT.press(W, (PT.headSwitch(W)))
 		PT.press(W, PT.button(W, "Reset page"))
