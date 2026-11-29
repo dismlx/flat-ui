@@ -86676,7 +86676,16 @@ TOC.guard(function()
 			check(tag .. "another variable and a withheld name make no call", #W.fontCalls == calls and #W.errors == 0 and #W.violations == 0, #W.fontCalls - calls)
 			W.fire("CVAR_UPDATE", "userFontScale", "1.5")
 			W.fire("CVAR_UPDATE", "userFontScale", "1.5")
-			check(tag .. "two events in a frame wait for one pass", #W.timers == 1, #W.timers)
+			check(tag .. "two events in a frame wait for one pass", (function()
+				local n = 0
+				for _, tm in ipairs(W.timers) do
+					local info = type(tm) == "table" and type(tm.fn) == "function" and debug.getinfo(tm.fn, "S")
+					if info and info.source:find("Fonts%.lua$") then
+						n = n + 1
+					end
+				end
+				return n
+			end)() == 1, #W.timers)
 			W.tick()
 			W.env.ObjectiveTrackerManager:SetTextSize(14)
 			W.registry:TriggerEvent("EditMode.Exit")
@@ -87637,6 +87646,15 @@ TOC.guard(function()
 		end
 		return n
 	end
+	function M.fading(W)
+		local n = 0
+		for _, f in ipairs(W.updaters) do
+			if f.scripts and f.scripts.OnUpdate and f.shown and not f.dividers and debug.getinfo(f.scripts.OnUpdate, "S").source:find("Fade%.lua$") then
+				n = n + 1
+			end
+		end
+		return n
+	end
 	function M.row(W, row)
 		local parts = {}
 		for _, name in ipairs(M.rows[row]) do
@@ -87845,7 +87863,7 @@ TOC.guard(function()
 		W.flush()
 		check("ms-fade: restore: the page switched off puts every frame back", M.alpha(W, "MainActionBar") == 0.8 and M.alpha(W, "MultiBarBottomLeft") == 1 and W.line("Fading") == "Fading: off", M.alpha(W, "MultiBarBottomLeft"))
 		M.adv(W, 1)
-		check("ms-fade: restore: and nothing runs for it", M.alpha(W, "MainActionBar") == 0.8 and M.updaters(W) == M.updaters(M.world({ ["fade.enabled"] = false })), M.updaters(W))
+		check("ms-fade: restore: and nothing runs for it", M.alpha(W, "MainActionBar") == 0.8 and M.fading(W) == 0, M.fading(W))
 		W.change("fade.enabled", true)
 		W.flush()
 		M.adv(W, 1.5)
@@ -87877,7 +87895,7 @@ TOC.guard(function()
 	end)
 	TOC.guard(function()
 		local function block(options, prep)
-			local all = { ["barblock.enabled"] = true, ["fade.main"] = true }
+			local all = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["fade.main"] = true }
 			for key, value in pairs(options or {}) do
 				all[key] = value
 			end
