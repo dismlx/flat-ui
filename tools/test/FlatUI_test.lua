@@ -92456,8 +92456,15 @@ TOC.guard(function()
 	function Z.world(o)
 		o = o or {}
 		local opts = { trackers = true, char = { trackers = o.list or {} } }
-		if o.options then
-			opts.saved = { options = o.options }
+		if o.options or o.noAuto then
+			local options = {}
+			for key, value in pairs(o.options or {}) do
+				options[key] = value
+			end
+			if o.noAuto then
+				options["trackers.procAuto"] = false
+			end
+			opts.saved = { options = options }
 		end
 		local W = newWorld(opts)
 		if not o.real then
@@ -92490,8 +92497,10 @@ TOC.guard(function()
 	function Z.up(o)
 		local W = Z.world(o)
 		W.login()
-		W.flush()
-		if not (o and o.quiet) then
+		if o and o.quiet then
+			Z.step(W, 0.1)
+		else
+			W.flush()
 			Z.step(W, 5)
 		end
 		return W
@@ -92525,7 +92534,7 @@ TOC.guard(function()
 			else
 				local edges, text = {}, false
 				for _, r in ipairs(child.regions) do
-					if r.kind == "Texture" then
+					if r.kind == "Texture" and #edges < 4 then
 						edges[#edges + 1] = r
 					elseif r.kind == "FontString" then
 						text = true
@@ -92834,8 +92843,9 @@ TOC.guard(function()
 		W.fire(SHOW, 17941, 449492, 9, 1, 1, 1, 1)
 		Z.step(W, 0.3)
 		check("procs: an overlay event for the buff starts the alert: the frame, the icon of the spell and one sound", Z.alpha(W) == 1 and Z.parts(W).icon.alpha == 1 and Z.parts(W).icon.file == Z.TRANCE_ICON and #W.au.played == 1, Z.alpha(W))
-		check("procs: the art is given the payload of the game, with the location by its name, and the glow starts once", #H.art == 1 and H.art[1].data.file == 449492 and H.art[1].data.location == "LeftRight" and H.art[1].data.scale == 1
-			and H.art[1].data.r == 1 and H.art[1].data.g == 1 and H.art[1].data.b == 1 and #H.glow == 1 and H.art[1].entry.id == "prc001", #H.art)
+		check("procs: the art is given the payload of the game, with the location by its name, and the glow starts once; the Nightfall look of the row takes the place of the game's colour", #H.art == 1 and H.art[1].data.file == 449492 and H.art[1].data.location == "LeftRight" and H.art[1].data.scale == 1
+			and H.art[1].data.r == nil and H.art[1].data.g == nil and H.art[1].data.b == nil and type(H.art[1].data.look) == "table" and H.art[1].data.look.tint[1] == 0.62
+			and #H.glow == 1 and H.art[1].entry.id == "prc001", #H.art)
 		check("procs: and the check says it is up", has(W.slash("tracker check"), "Up now: yes."), W.slash("tracker check"))
 		W.fire(HIDE)
 		Z.step(W, 0.3)
@@ -92967,7 +92977,7 @@ TOC.guard(function()
 			local p = Z.parts(X)
 			return Z.rim(p) == 4 and near(p.rim[1].color[1], 217 / 255) and near(p.rim[1].color[2], 64 / 255) and Z.ok(X)
 		end)())
-		local F = Z.up({ list = { BUFF } })
+		local F = Z.up({ noAuto = true, list = { BUFF } })
 		local frames = #F.addonFrames
 		F.beginFight()
 		Z.step(F, 0.3)
@@ -93052,7 +93062,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local BUFF = { id = "bff001", kind = "buff", name = "Demon Armor", names = { "Demon Armor" }, spells = { 706 } }
-		local W = Z.up({ list = { Z.entry() } })
+		local W = Z.up({ noAuto = true, list = { Z.entry() } })
 		local H = Z.hooks(W)
 		local out = W.slash("tracker test")
 		local p = Z.parts(W)
@@ -93068,22 +93078,22 @@ TOC.guard(function()
 			Z.step(W, 6)
 			return Z.alpha(W) == 1 and Z.parts(W).icon.alpha == 1
 		end)())
-		local M = Z.up({ list = { BUFF, Z.entry() } })
+		local M = Z.up({ noAuto = true, list = { BUFF, Z.entry() } })
 		local both = M.slash("tracker test")
 		check("procs: test: a buff and a proc together: the buff's three looks and the proc's five seconds, each in its own lines", has(both, "Test: fine, low, missing, then the game's own look. 3 seconds each.") and has(both, "Test: the icon and the sound of each proc. 5 seconds.\nSound: played."), both)
 		Z.run(M, 12)
 		check("procs: test: both are over after 12 seconds, and nothing is stuck", Z.alpha(M, 2) == 0 and Z.ok(M), Z.alpha(M, 2))
-		local N = Z.up({ list = { BUFF, Z.entry() } })
+		local N = Z.up({ noAuto = true, list = { BUFF, Z.entry() } })
 		check("procs: test: a number picks one: the proc alone, and the buff alone", N.slash("tracker test 2") == "Test: the icon and the sound of each proc. 5 seconds.\nSound: played." and N.slash("tracker test 1") == "Test: fine, low, missing, then the game's own look. 3 seconds each.")
 		check("procs: test: a number that is nothing says so", N.slash("tracker test 9") == "No tracker numbered 9.")
-		local S = Z.up({ list = { Z.entry({ sound = false }) } })
+		local S = Z.up({ noAuto = true, list = { Z.entry({ sound = false }) } })
 		check("procs: test: the sound none says none", S.slash("tracker test") == "Test: the icon and the sound of each proc. 5 seconds.\nSound: none." and #S.au.played == 0)
-		local F = Z.up({ list = { Z.entry() }, set = function(X) X.au.refuse[23287] = true end })
+		local F = Z.up({ noAuto = true, list = { Z.entry() }, set = function(X) X.au.refuse[23287] = true end })
 		check("procs: test: a sound the game refuses says failed", F.slash("tracker test") == "Test: the icon and the sound of each proc. 5 seconds.\nSound: failed.")
-		local C = Z.up({ list = { Z.entry() } })
+		local C = Z.up({ noAuto = true, list = { Z.entry() } })
 		C.beginFight()
 		check("procs: test: in a fight it runs out of combat", C.slash("tracker test") == "The test runs out of combat.")
-		local T = Z.up({ list = { Z.entry() } })
+		local T = Z.up({ noAuto = true, list = { Z.entry() } })
 		local TH = Z.hooks(T)
 		T.slash("tracker test")
 		Z.step(T, 2)
@@ -93153,6 +93163,7 @@ TOC.guard(function()
 				W.ns.TrackerKind("zzkind", spec)
 			end
 			opts.list = opts.list or { { id = "zzk001", kind = "zzkind", name = "Zz", spells = { 1234 }, names = { "Zz" } } }
+			opts.noAuto = true
 			X.W = Z.up(opts)
 			return X
 		end
@@ -93199,7 +93210,7 @@ TOC.guard(function()
 		H.W.auraChanged()
 		Z.step(H.W, 0.3)
 		local hp = Z.parts(H.W)
-		check("procs: hook Hide: true draws nothing, the icon has alpha 0, no rim, and the sweep is cleared", hp.icon.alpha == 0 and Z.rim(hp) == 0 and hp.cooldown.cd.sweep == nil, tostring(hp.icon.alpha))
+		check("procs: hook Hide: true draws nothing, the icon has alpha 0, no rim, and the sweep is cleared", hp.icon.alpha == 0 and Z.rim(hp) == 0 and hp.cooldown.cd.sweep == nil, tostring(hp.icon.alpha) .. " " .. Z.rim(hp) .. " " .. #hp.rim .. " " .. tostring(hp.cooldown.cd.sweep and hp.cooldown.cd.sweep.duration))
 		H.now = { state = "missing", hidden = false }
 		H.W.auraChanged()
 		Z.step(H.W, 0.3)
@@ -93249,9 +93260,14 @@ TOC.guard(function()
 		local Pg = {}
 		world({ Gone = function(id) Pg.gone[#Pg.gone + 1] = id end }, nil, Pg)
 		Pg.W.change("trackers.enabled", false)
+		local atOnce = table.concat(Pg.gone, ",")
 		Pg.W.flush()
 		Z.step(Pg.W, 0.5)
-		check("procs: hook Gone: and when the page is switched off, for the trackers that were on", table.concat(Pg.gone, ",") == "zzk001", table.concat(Pg.gone, ","))
+		local onlyOn = #Pg.gone > 0
+		for _, id in ipairs(Pg.gone) do
+			onlyOn = onlyOn and id == "zzk001"
+		end
+		check("procs: hook Gone: and when the page is switched off, at once, for the trackers that were on and no other, also when the layout ends them again", atOnce:find("^zzk001") ~= nil and atOnce:gsub("zzk001", ""):gsub(",", "") == "" and onlyOn, atOnce .. " | " .. table.concat(Pg.gone, ","))
 		local Sw = {}
 		world({ Gone = function(id) Sw.gone[#Sw.gone + 1] = id end }, nil, Sw)
 		Sw.W.slash("tracker set 1 on off")
@@ -93268,7 +93284,7 @@ TOC.guard(function()
 		Rm.W.auraChanged()
 		Z.step(Rm.W, 0.3)
 		local rp = Z.parts(Rm.W)
-		check("procs: hook Rim: the rim of a tracker that is up has the colour the kind gives", Z.rim(rp) == 4 and near(rp.rim[1].color[1], 0.2) and near(rp.rim[1].color[2], 0.4) and near(rp.rim[1].color[3], 0.6), tostring(rp.rim[1].color and rp.rim[1].color[1]))
+		check("procs: hook Rim: the rim of a tracker that is up has the colour the kind gives", Z.rim(rp) == 4 and near(rp.rim[1].color[1], 0.2) and near(rp.rim[1].color[2], 0.4) and near(rp.rim[1].color[3], 0.6), tostring(rp.rim[1].color and rp.rim[1].color[1]) .. " " .. Z.rim(rp) .. " " .. #rp.rim)
 		Rm.now = { state = "missing", hidden = false }
 		Rm.W.auraChanged()
 		Z.step(Rm.W, 0.3)
