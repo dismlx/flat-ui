@@ -86181,7 +86181,7 @@ TOC.guard(function()
 	function MX.updating(W)
 		local n = 0
 		for _, frame in ipairs(W.eventFrames) do
-			if frame.onUpdate ~= nil and not frame.dividers then
+			if frame.onUpdate ~= nil and not frame.dividers and debug.getinfo(frame.onUpdate, "S").source:find("UnitText%.lua$") then
 				n = n + 1
 			end
 		end
@@ -86212,8 +86212,8 @@ TOC.guard(function()
 			end
 		end
 		check("ms-uffmt: the fifteen rows are there with their defaults", #wrong == 0 and n == 15, table.concat(wrong, " "))
-		check("ms-uffmt: Power text is on every frame page but the target of target frames", ROW["unitframes.bossPowerText"] ~= nil and ROW["unitframes.totHealthText"] == nil
-			and ROW["unitframes.partypetHealthText"] == nil and ROW["unitframes.partyPowerText"] ~= nil)
+		check("ms-uffmt: Power text is on every frame page but the target of target frames, which have Health text alone", ROW["unitframes.bossPowerText"] ~= nil and ROW["unitframes.totHealthText"] ~= nil
+			and ROW["unitframes.totPowerText"] == nil and ROW["unitframes.partypetHealthText"] == nil and ROW["unitframes.partyPowerText"] ~= nil)
 	end)
 
 	W.frame(30)
@@ -86233,7 +86233,7 @@ TOC.guard(function()
 	W.change("unitframes.playerHealthText", "Current and percent")
 	check("ms-uffmt: Current and percent writes both", MX.text(W, P.health) == "12.3k (62%)", MX.text(W, P.health))
 	W.change("unitframes.playerHealthText", "Missing")
-	check("ms-uffmt: Missing writes what the game says is missing", MX.text(W, P.health) == "7655", MX.text(W, P.health))
+	check("ms-uffmt: Missing writes what the game says is missing, with a minus and the Number style", MX.text(W, P.health) == "-7.7k", MX.text(W, P.health))
 	W.change("unitframes.playerHealthText", "Current")
 	W.change("unitframes.numberStyle", "12,345")
 	check("ms-uffmt: Number style 12,345 breaks the number up", MX.text(W, P.health) == "12,345", MX.text(W, P.health))
@@ -86245,7 +86245,7 @@ TOC.guard(function()
 	W.change("unitframes.playerPowerText", "Percent")
 	check("ms-uffmt: Power text Percent", MX.text(W, P.power) == "40%", MX.text(W, P.power))
 	W.change("unitframes.playerPowerText", "Missing")
-	check("ms-uffmt: Power text Missing", MX.text(W, P.power) == "600", MX.text(W, P.power))
+	check("ms-uffmt: Power text Missing", MX.text(W, P.power) == "-600", MX.text(W, P.power))
 	local own, ownPower = MX.own(W, P.health), MX.own(W, P.power)
 	check("ms-uffmt: the strings are centred by default", own.justify == "CENTER" and ownPower.justify == "CENTER", tostring(own.justify) .. tostring(ownPower.justify))
 	W.change("unitframes.healthTextPos", "Right")
@@ -86276,14 +86276,24 @@ TOC.guard(function()
 	MX.gone.player = nil
 	MX.dead.player = true
 	W.frame(8)
-	check("ms-uffmt: a dead unit has an empty string", MX.text(W, P.health) == "", MX.text(W, P.health))
+	check("ms-uffmt: a dead unit reads Dead", MX.text(W, P.health) == "Dead", MX.text(W, P.health))
 	MX.dead.player = nil
 	W.frame(8)
 	check("ms-uffmt: and the text is back with the unit", MX.text(W, P.health) == "4.0k", MX.text(W, P.health))
 	W.change("unitframes.ownTextWhen", "Under the mouse")
 	MX.over = false
 	W.frame(8)
-	check("ms-uffmt: Under the mouse shows nothing while the cursor is away", MX.text(W, P.health) == "", MX.text(W, P.health))
+	local fading = false
+	for _, group in ipairs(MX.own(W, P.health).groups or {}) do
+		if group.playing then
+			fading = true
+			group.playing = false
+			if group.scripts and group.scripts.OnFinished then
+				group.scripts.OnFinished(group)
+			end
+		end
+	end
+	check("ms-uffmt: Under the mouse fades the text out while the cursor is away and then shows nothing", fading and MX.text(W, P.health) == "", MX.text(W, P.health))
 	MX.over = true
 	W.frame(8)
 	check("ms-uffmt: and the text while it is over the frame", MX.text(W, P.health) == "4.0k", MX.text(W, P.health))
@@ -86370,7 +86380,7 @@ TOC.guard(function()
 	check("ms-uffmt: so do the percent and the number with its percent", MX.text(S, SP.health) == "<withheld>%" and MX.text(S, SP.power) == "<withheld> (<withheld>%)" and MX.silent(S),
 		MX.text(S, SP.health) .. " " .. MX.text(S, SP.power))
 	S.change("unitframes.playerPowerText", "Missing")
-	check("ms-uffmt: Missing with a withheld value", MX.text(S, SP.power) == "<secret>" and MX.silent(S), MX.text(S, SP.power))
+	check("ms-uffmt: Missing with a withheld value", MX.text(S, SP.power) == "-<withheld>" and MX.silent(S), MX.text(S, SP.power))
 	check("ms-uffmt: the new code loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/UnitText.lua") ~= nil)
 end)
 TOC.guard(function()
