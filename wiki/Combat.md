@@ -501,9 +501,9 @@ It covers Lightning Shield, Water Shield, Earth Shield, Inner Fire, Shadowguard 
 
 ### The gems of each spell
 
-Each spell has the game's resource art that suits it, in its own colour:
+Each spell has the resource art that suits it, in its own colour; Lightning Shield's is Flat UI's own, the others are the game's:
 
-- Lightning Shield: Flat UI's own small orbs of blue-white lightning, with thin arcs that turn slowly and now and then flare.
+- Lightning Shield: Flat UI's own small orbs of blue-white lightning, with thin arcs that turn slowly and now and then flare; in a fight where the game hides the charges, the orbs show without their arcs.
 - Water Shield: the chi orbs, tinted sea green.
 - Earth Shield: the druid's combo points, tinted earthy green.
 - Maelstrom Weapon: the arcane charges, tinted electric blue white.

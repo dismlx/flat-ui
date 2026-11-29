@@ -669,8 +669,9 @@ function L.Tick(d, now, elapsed)
 		end
 	end
 	d.busy = animating
-	if d.alive and d.kind == "pip" and not d.secret and d.mode ~= "hidden" then
+	if d.alive and d.kind == "pip" and not d.secret and d.mode ~= "hidden" and (d.lit or 0) > 0 then
 		ns.ChargesBar.Crackle(d, now)
+		busy = true
 	end
 	if d.pulse then
 		L.Pulse(d, now)
