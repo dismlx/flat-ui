@@ -7267,11 +7267,16 @@ local function newWorld(opts)
 	end
 	function W.holderOn(target)
 		local span = W.spanOf(target)
+		local first
 		for _, frame in ipairs(W.addonFrames) do
 			if frame.allPoints == target or (span and frame.allPoints == span) then
-				return frame
+				if #W.edgesOn(frame) == 4 then
+					return frame
+				end
+				first = first or frame
 			end
 		end
+		return first
 	end
 	function W.backdropOn(target)
 		local span = W.spanOf(target)
@@ -106486,10 +106491,10 @@ end)
 TOC.guard(function()
 	local V = { lines = { buttons = "Action buttons: Flat UI's, 96 on 8 bars.", waiting = "Action buttons: Flat UI's buttons are built when combat ends.",
 		page = "Main bar page: 7, the game's 7.", keys = "Key presses: through the game's buttons.", flyoutkeys = "Keys on flyout slots: sent to Flat UI's buttons, 2 keys.",
-		parked = "Game bars 1 to 8: hidden.", leave = "Vehicle leave button: shown without the main bar.",
+		parked = "Game bars 1 to 8: hidden.", empty = "Hidden for being empty: Action bar 3.", leave = "Vehicle leave button: shown without the main bar.",
 		taint = "Flat UI's buttons: popup on FlatUIBar1Button5 written outside secure code.",
 		totem = "Totem and extra action buttons are the game's. A click on them can still be refused." },
-		ids = { "buttons", "waiting", "page", "keys", "flyoutkeys", "parked", "leave", "taint", "totem" },
+		ids = { "buttons", "waiting", "page", "keys", "flyoutkeys", "parked", "empty", "leave", "taint", "totem" },
 		reload = "Flat UI: Action buttons applies after /reload." }
 	local function slurp(name)
 		local handle = io.open(ADDON_DIR .. "/../" .. name, "rb")
@@ -106562,13 +106567,13 @@ TOC.guard(function()
 			end
 		end
 	end
-	local effectsOk = true
-	for _, path in ipairs({ "actionbars.assist", "actionbars.castAnim", "actionbars.interruptAnim" }) do
-		effectsOk = effectsOk and effects[path] ~= nil and effects[path].tip == "Shows on the game's buttons only."
-	end
-	check("ownset: Rotation helper highlight, Cast fill animation and Interrupt flash say they show on the game's buttons only", effectsOk)
-	check("ownset: Leave the game's action bars alone names the bars it covers and leaves bars 1 to 8 to Action buttons", hands ~= nil
-		and hands.tip == "Flat UI does not move, group or fade the game's micro menu, bag bar, stance and pet bars, or the game's experience bar while Experience bar is The game's, and the game's Options page has one button that opens Flat UI. Applies after a reload.")
+	local assist, cast, flash = effects["actionbars.assist"], effects["actionbars.castAnim"], effects["actionbars.interruptAnim"]
+	check("ownset: Rotation helper highlight says it shows on the game's buttons only, and Cast fill animation and Interrupt flash work on Flat UI's buttons too",
+		assist ~= nil and assist.tip == "Shows on the game's buttons only." and cast ~= nil and cast.tip:find("^On Flat UI's own buttons") ~= nil
+		and flash ~= nil and not flash.tip:find("game's buttons only", 1, true))
+	check("ownset: Leave the game's action bars alone names the bars it covers, leaves the bars of a block to the Bar block page, and the micro menu and bag bar to Fading and Hidden frames", hands ~= nil
+		and hands.tip == "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload.",
+		hands and hands.tip)
 	local firstRow = step and step.rows[1]
 	check("ownset: the Action buttons step of setup starts with the new row as a main choice with its sentence", firstRow ~= nil and firstRow[1] == "actionbars.own" and firstRow[2] == "c" and firstRow[3] == "behaviour"
 		and firstRow[4] == "Mouse clicks go to Flat UI's buttons. Keys go through the game's buttons.")
@@ -106578,7 +106583,8 @@ TOC.guard(function()
 			handsRow = row
 		end
 	end
-	check("ownset: the step's sentence for Leave the game's action bars alone leaves out bars 1 to 8", handsRow ~= nil and handsRow[4] == "Flat UI does not move, group or fade the game's stance and pet bars, or the game's experience bar while Experience bar is The game's.")
+	check("ownset: the step's sentence for Leave the game's action bars alone leaves out the bars of a block", handsRow ~= nil and handsRow[4] == "Flat UI does not move, group or fade the game's action bars in no bar block, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar, which still fade and hide.",
+		handsRow and handsRow[4])
 	local owners = 0
 	for _, each in ipairs(W.ns.SETUP_STEPS) do
 		for _, row in ipairs(each.rows) do
@@ -106611,7 +106617,7 @@ TOC.guard(function()
 			order = order and at ~= nil and at > last
 			last = at or last
 		end
-		check("ownset: /flatui status has each of the nine lines of Flat UI's buttons, in the order of the design", order, text)
+		check("ownset: /flatui status has each of the ten lines of Flat UI's buttons, in the order of the design", order, text)
 		local seen = {}
 		for _, id in ipairs(asked) do
 			seen[id] = (seen[id] or 0) + 1
@@ -106620,7 +106626,7 @@ TOC.guard(function()
 		for _, id in ipairs(V.ids) do
 			once = once and seen[id] == 1
 		end
-		check("ownset: each line is asked for once, by its id", once and #asked == 9)
+		check("ownset: each line is asked for once, by its id", once and #asked == 10, #asked)
 		local longest, bad = 0, nil
 		for _, id in ipairs(V.ids) do
 			local line = V.lines[id]
@@ -106654,18 +106660,19 @@ TOC.guard(function()
 			at[file] = index
 		end
 		check("ownset: the TOC loads OwnBars.lua then OwnPaint.lua right after ActionBars.lua", at["ActionBars.lua"] ~= nil and at["OwnBars.lua"] == at["ActionBars.lua"] + 1 and at["OwnPaint.lua"] == at["OwnBars.lua"] + 1)
-		local changelog, description = slurp("FlatUI_release/changelog.md"), slurp("FlatUI_release/description.md")
+		local changelog, description = slurp("CHANGELOG.md"), slurp("wiki/Action-bars.md")
 		local top = changelog:match("\n## 0%.4%.58\n(.-)\n## ") or changelog
 		check("ownset: the changelog entry of the build that added Action buttons says what Action buttons does and what it does not yet do",
 			top:find("**Action buttons**", 1, true) ~= nil and top:find("Key presses still go through the game's buttons", 1, true) ~= nil
 			and top:find("Edit Mode still places bars 1 to 8", 1, true) ~= nil and top:find("totem and extra action buttons are still the game's", 1, true) ~= nil
 			and top:find("**Cast fill animation**", 1, true) ~= nil and top:find("game's buttons only", 1, true) ~= nil)
-		check("ownset: the description has the row, the art rows and the glow rows with the same limits", description:find("**Action buttons:**", 1, true) ~= nil
-			and description:find("They apply with **The game's** buttons.", 1, true) ~= nil and description:find("show on the game's buttons only", 1, true) ~= nil
-			and description:find("Action bars 1 to 8 follow **Action buttons**", 1, true) ~= nil)
+		check("ownset: the wiki page of the action bars has the row, the art rows and the glow rows with their limits", description:find("**Action buttons**, at the top of the **General** tab", 1, true) ~= nil
+			and description:find("**Hide bar frame**, **Hide end caps** and **Hide dividers**, under **Main bar art**, apply with the game's buttons.", 1, true) ~= nil
+			and description:find("**Rotation helper highlight** is the other way round: it shows on the game's buttons only.", 1, true) ~= nil
+			and description:find("so Edit Mode still places the bars", 1, true) ~= nil)
 		check("ownset: the release text has no em dash", not top:find("\226\128\148", 1, true) and not description:find("\226\128\148", 1, true))
-		local json = slurp("FlatUI_release/settings.json")
-		check("ownset: the settings dump has the new row and its choices", json:find("Action buttons", 1, true) ~= nil and json:find("Flat UI's", 1, true) ~= nil and json:find("The game's", 1, true) ~= nil)
+		local json = slurp("wiki/Settings-Action-bars.md")
+		check("ownset: the settings list of the wiki has the new row and its choices", json:find("| **Action buttons** | Flat UI's |", 1, true) ~= nil and json:find("Choices: Flat UI's, The game's.", 1, true) ~= nil)
 	end)
 	check("ownset: nothing here broke the world", #W.errors == 0)
 end)
@@ -106718,7 +106725,7 @@ TOC.guard(function()
 			if W.ns.OwnBar(button) then listed = listed + 1 end
 			twin = twin or button == W.env.ActionButton3
 		end
-		check("ownflow: the look modules list and style the 96 buttons and not the game's twins", listed == 96 and not twin and W.look(b3.icon) ~= nil, listed)
+		check("ownflow: the look modules list and style the 96 buttons and not the game's twins", listed == 96 and not twin and W.look(b3.icon) ~= nil, listed .. " " .. tostring(twin) .. " " .. tostring(W.look(b3.icon)) .. " " .. tostring(W.holderOn(b3.icon)) .. " " .. #W.edgesOn(W.holderOn(b3.icon) or b3.icon))
 		check("ownflow: after a login with Flat UI's buttons no twin is remembered, on or styled", (function()
 			for n = 1, 8 do
 				local name = ({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton", "MultiBarLeftButton", "MultiBar5Button", "MultiBar6Button", "MultiBar7Button" })[n]
