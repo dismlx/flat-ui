@@ -94527,6 +94527,15 @@ TOC.guard(function()
 		local raw = W.rawOf[icon.texture]
 		return raw.desaturated == false and raw.vertex[1] == 1
 	end
+	function ER.states(W, row)
+		local out = {}
+		for _, icon in ipairs(row and row.icons or {}) do
+			if W.rawOf[icon.frame].shown == true and icon.key then
+				out[#out + 1] = icon.key .. "=" .. (icon.unknown and "?" or ER.dark(W, icon) and "dark" or ER.bright(W, icon) and "bright" or "other")
+			end
+		end
+		return table.concat(out, ",")
+	end
 	function ER.done(W, icon)
 		local raw = W.rawOf[icon.cooldown] or icon.cooldown
 		raw.scripts.OnCooldownDone(icon.cooldown)
@@ -94557,7 +94566,7 @@ TOC.guard(function()
 	check("enemyready: Show starts on Only while on cooldown, Flash when ready off and Sound on None", W.ns.Get("enemycd.show") == "cooling" and W.ns.Get("enemycd.flash") == false and W.ns.Get("enemycd.sound") == "none")
 	check("enemyready: Show has the two choices of the design", rows.show ~= nil and rows.show.kind == "choice" and rows.show.choices[1][2] == "Only while on cooldown" and rows.show.choices[2][1] == "always" and rows.show.choices[2][2] == "Always, used ones dark")
 	check("enemyready: Flash when ready is a switch, and Sound says who hears it", rows.flash ~= nil and rows.flash.kind == "bool" and rows.flash.label == "Flash when ready" and rows.ready == nil
-		and rows.sound.tip == "The sound plays for your target and focus only.")
+		and rows.sound.tip == "The sound plays for your target and focus only. Picking one plays it.")
 	check("enemyready: gap sounds: Sound has None and the seven sounds of the shared list, in its order, and is never greyed", rows.sound ~= nil and #rows.sound.choices == 8 and rows.sound.choices[1][2] == "None" and rows.sound.choices[2][2] == "Spell alert" and rows.sound.choices[6][2] == "Raid warning"
 		and rows.sound.choices[8][2] == "Whisper warning" and rows.sound.needs == nil, tostring(rows.sound and rows.sound.needs))
 	check("enemyready: Add an ability and Hide an ability are lists with the tip for a spell that is not listed", rows.add ~= nil and rows.add.kind == "list" and rows.add.items == "EnemyAbilityCandidates" and rows.add.pick == "EnemyAbilityAdd" and rows.hide ~= nil and rows.hide.kind == "list"
@@ -94574,27 +94583,29 @@ TOC.guard(function()
 	end)
 	ER.pick(W, "target", { guid = EB.A, class = "MAGE" })
 	local row = EB.bar(W, "target")
-	check("enemyready: Always with the casts and buffs of the target withheld shows the interrupt alone, bright, with no sweep", row ~= nil and EC.keys(W, row) == "MAGE:Counterspell" and EC.sweep(W, row, 1) == nil and ER.bright(W, row.icons[1]), EC.keys(W, row))
+	check("enemyready: Always with the casts and buffs of the target withheld shows his abilities dim with a question mark, ready or used not known, with no sweep", row ~= nil
+		and ER.states(W, row) == "MAGE:Counterspell=?,ALL:Will to Survive=?,MAGE:Blink=?,MAGE:Fire Ward=?,MAGE:Frost Ward=?" and EC.sweep(W, row, 1) == nil, ER.states(W, row))
 	W.au.castSecrecy[1953] = 0
 	W.change("enemycd.show", "Only while on cooldown")
 	W.change("enemycd.show", "Always, used ones dark")
-	check("enemyready: a cast the game never hides adds that ability: Blink, which breaks a crowd control too", EC.keys(W, row) == "MAGE:Counterspell,MAGE:Blink", EC.keys(W, row))
+	check("enemyready: a cast the game never hides makes that ability known: Blink, which breaks a crowd control too, is bright", ER.states(W, row) == "MAGE:Counterspell=?,ALL:Will to Survive=?,MAGE:Blink=bright,MAGE:Fire Ward=?,MAGE:Frost Ward=?", ER.states(W, row))
 	W.au.hidden = false
 	W.ns.EnemyRender()
-	check("enemyready: with buffs readable the abilities that leave a buff are added, in the order of their kinds", EC.keys(W, row) == "MAGE:Counterspell,MAGE:Blink,MAGE:Fire Ward,MAGE:Frost Ward", EC.keys(W, row))
+	check("enemyready: with buffs readable the abilities that leave a buff stay dim for their cooldown, since a use while they were hidden was not seen", ER.states(W, row) == "MAGE:Counterspell=?,ALL:Will to Survive=?,MAGE:Blink=bright,MAGE:Fire Ward=?,MAGE:Frost Ward=?", ER.states(W, row))
 	check("enemyready: and an ability of another race, a talent not seen and an ability with no switch are not", not EC.keys(W, row):find("Stoneform", 1, true) and not EC.keys(W, row):find("Ice Block", 1, true) and not EC.keys(W, row):find("Frost Nova", 1, true))
 	local before = EC.keys(W, row)
 	EB.used(W, EB.A, 2139, "MAGE")
 	W.ns.EnemyRender()
 	local icon = ER.icon(W, row, "MAGE:Counterspell")
-	check("enemyready: a used ability is dark with the sweep, desaturated at 60 percent, and keeps its place", icon ~= nil and ER.dark(W, icon) and EC.sweep(W, row, 1) ~= nil and EC.sweep(W, row, 1).duration == 30 and EC.keys(W, row) == before, EC.keys(W, row))
-	check("enemyready: the others stay bright", ER.bright(W, ER.icon(W, row, "MAGE:Blink")) and ER.bright(W, ER.icon(W, row, "MAGE:Fire Ward")))
+	check("enemyready: a used ability is dark with the sweep, desaturated at 60 percent, and keeps its place", icon ~= nil and ER.dark(W, icon) and EC.sweep(W, row, 1) ~= nil and EC.sweep(W, row, 1).duration == 30 and EC.keys(W, row) == before, ER.states(W, row))
+	check("enemyready: the others keep their look: Blink bright, Fire Ward dim with its question mark", ER.bright(W, ER.icon(W, row, "MAGE:Blink")) and ER.icon(W, row, "MAGE:Fire Ward").unknown == true, ER.states(W, row))
 	W.advance(31)
-	check("enemyready: when its timer ends it is bright again, with no sweep, and stays", ER.bright(W, ER.icon(W, row, "MAGE:Counterspell")) and EC.sweep(W, row, 1) == nil and EC.keys(W, row) == before, EC.keys(W, row))
+	check("enemyready: when its timer ends it is not known again, dim with no sweep, and keeps its place, and the abilities seen by their buff are bright once their cooldown has passed",
+		ER.states(W, row) == "MAGE:Counterspell=?,ALL:Will to Survive=?,MAGE:Blink=bright,MAGE:Fire Ward=bright,MAGE:Frost Ward=bright" and EC.sweep(W, row, 1) == nil and EC.keys(W, row) == before, ER.states(W, row))
 	check("enemyready: with Show on Only while on cooldown nothing but the used abilities shows", (function()
 		W.change("enemycd.show", "Only while on cooldown")
 		return EC.keys(W, row) == ""
-	end)(), EC.keys(W, row))
+	end)(), ER.states(W, row))
 	check("enemyready: and the icons are bright there, as they were", (function()
 		EB.used(W, EB.A, 2139, "MAGE")
 		W.ns.EnemyRender()
@@ -94641,7 +94652,7 @@ TOC.guard(function()
 	EB.used(W, EB.A, 12051, "MAGE")
 	local plate = EC.enemy(W, 1, { class = "MAGE", guid = EB.A })
 	local keys = EC.keys(W, EC.row(W, plate))
-	check("enemyready: over four, the ready icons of the last ranks go first and the used one stays", keys == "MAGE:Counterspell,MAGE:Blink,MAGE:Fire Ward,MAGE:Evocation", keys)
+	check("enemyready: over four, the icons whose use is not known go first, then the ready icons of the last ranks, and the used one stays", keys == "MAGE:Blink,MAGE:Fire Ward,MAGE:Frost Ward,MAGE:Evocation", keys)
 	check("enemyready: nothing in this section broke a rule of the client", EC.ok(W), EC.why(W))
 end)
 TOC.guard(function()
@@ -94862,7 +94873,7 @@ TOC.guard(function()
 	end)
 	local plate = EC.enemy(W, 1, { class = "MAGE", guid = EB.A })
 	local text = W.slash("enemy list")
-	check("enemyready: list prints each ability shown with its cooldown and whether its use can be seen here", text:find("Counterspell (Mage): 30 seconds, use can be seen here.", 1, true) ~= nil and text:find("Fire Ward (Mage): 30 seconds, use cannot be seen here.", 1, true) ~= nil
+	check("enemyready: list prints each ability shown with its cooldown and whether its use can be seen here", text:find("Counterspell (Mage): 30 seconds, use seen here only when it stops your own cast.", 1, true) ~= nil and text:find("Fire Ward (Mage): 30 seconds, use cannot be seen here.", 1, true) ~= nil
 		and not text:find("Frost Nova", 1, true), text:sub(1, 300))
 	W.au.hidden = false
 	check("enemyready: and with buffs readable the abilities that leave a buff can be seen", W.slash("enemy list"):find("Fire Ward (Mage): 30 seconds, use can be seen here.", 1, true) ~= nil)
