@@ -101196,6 +101196,7 @@ TOC.guard(function()
 		W.uiInner.width, W.uiInner.height = uw, uh
 		W.login()
 		W.flush()
+		W.spots().FlatUICooldowns = nil
 		local ns, env = W.ns, W.env
 		local D = ns.SetupDrawings["mock-screen"]
 		local stage = env.CreateFrame("Frame", nil, env.UIParent)
@@ -101478,13 +101479,23 @@ TOC.guard(function()
 			W.run(2)
 			local control = hworld({}, nil, { layout = { systems = true, bars = true, layouts = { active = 4 } } })
 			pass(control)
-			check("useaction: handsoff: with the bar block, bar blocks, moved bars and a fade on, no bar is touched and none is held", W.touched == 0 and W.ns.MoverHeld("MainActionBar").held == false
-				and W.ns.MoverHeld("MultiBarBottomLeft").held == false and K.pts(W, W.env.MainActionBar) == K.pts(control, control.env.MainActionBar), W.touched .. " " .. log(W))
-			check("useaction: handsoff: the layout is not saved and the button writer has nothing pending", W.em.saves == 0 and W.ns.LayoutSpots.WriterState("buttons") == nil and K.allClean(W),
+			local touchedBars, names = {}, {}
+			for _, entry in ipairs(W.touchLog) do
+				local name = entry:match("^(.-)%.")
+				if name and not touchedBars[name] then
+					touchedBars[name] = true
+					names[#names + 1] = name
+				end
+			end
+			table.sort(names)
+			check("useaction: handsoff: with the bar block, bar blocks, moved bars and a fade on, the Bar block places and holds the four bars of block 1 and no other bar is touched",
+				table.concat(names, ",") == "MainActionBar,MultiBarBottomLeft,MultiBarBottomRight,MultiBarRight" and W.ns.MoverHeld("MainActionBar").held == true
+				and W.ns.MoverHeld("MultiBarBottomLeft").held == true and W.ns.MoverHeld("MultiBarLeft").held ~= true, W.touched .. " " .. table.concat(names, ",") .. " " .. K.problems(W))
+			check("useaction: handsoff: the layout is not saved", W.em.saves == 0 and K.allClean(W),
 				tostring(W.em.saves) .. " " .. tostring(W.ns.LayoutSpots.WriterState("buttons")))
-			check("useaction: handsoff: the status says the block and the blocks are not applied",
-				W.status():find("Action bar block: not applied while Leave the game's action bars alone is on.", 1, true) ~= nil
-				and W.status():find("Bar blocks: not applied while Leave the game's action bars alone is on.", 1, true) ~= nil, W.status():sub(1, 300))
+			check("useaction: handsoff: the status says the block leaves the stance, pet and experience bars to the game and the class and item bars are not applied",
+				W.status():find("Action bar block: the stance and pet bars and the game's experience bars stay with the game while Leave the game's action bars alone is on.", 1, true) ~= nil
+				and W.status():find("Class and item bars: not applied while Leave the game's action bars alone is on.", 1, true) ~= nil, W.status():sub(1, 300))
 		end
 
 		do
@@ -101513,8 +101524,8 @@ TOC.guard(function()
 			end
 			local W = fworld(true)
 			W.run(3)
-			check("useaction: fade: with the bars left alone the micro menu, the main bar and the pet bar keep full opacity", alpha(W, "MicroMenuContainer") == 1
-				and alpha(W, "MainActionBar") == 1 and alpha(W, "PetActionBar") == 1, alpha(W, "MicroMenuContainer") .. " " .. alpha(W, "MainActionBar"))
+			check("useaction: fade: with the bars left alone the main bar and the pet bar keep full opacity, and the micro menu fades whatever that row says", alpha(W, "MicroMenuContainer") < 1
+				and alpha(W, "MainActionBar") == 1 and alpha(W, "PetActionBar") == 1, alpha(W, "MicroMenuContainer") .. " " .. alpha(W, "MainActionBar") .. " " .. alpha(W, "PetActionBar"))
 			check("useaction: fade: and no alpha was written on a bar or on the micro menu", W.touched == 0 and K.allClean(W), W.touched .. " " .. log(W))
 			local O = fworld(false)
 			O.run(3)
@@ -101522,8 +101533,8 @@ TOC.guard(function()
 				and alpha(O, "MicroMenuContainer") < 1, alpha(O, "MainActionBar") .. "")
 			O.ns.HandsOff = function() return true end
 			O.run(1)
-			check("useaction: fade: a bar faded before the setting went on gets its alpha back and is left alone after", alpha(O, "MainActionBar") == 1 and alpha(O, "PetActionBar") == 1
-				and alpha(O, "MicroMenuContainer") == 1, alpha(O, "MainActionBar") .. "")
+			check("useaction: fade: a bar faded before the setting went on gets its alpha back and is left alone after, and the micro menu still fades", alpha(O, "MainActionBar") == 1 and alpha(O, "PetActionBar") == 1
+				and alpha(O, "MicroMenuContainer") < 1, alpha(O, "MainActionBar") .. " " .. alpha(O, "PetActionBar") .. " " .. alpha(O, "MicroMenuContainer"))
 			O.run(3)
 			check("useaction: fade: and stays at full opacity", alpha(O, "MainActionBar") == 1)
 		end
@@ -101580,7 +101591,12 @@ TOC.guard(function()
 			W.ns.OpenPanel = function() panelOpened = panelOpened + 1 end
 			local raw = button and (W.rawOf[button] or button)
 			local click = raw and raw.scripts and raw.scripts.OnMouseUp
+			local press = raw and raw.scripts and raw.scripts.OnMouseDown
 			if type(click) == "function" then
+				raw.IsMouseOver = function() return true end
+				if type(press) == "function" then
+					press(button, "LeftButton")
+				end
 				click(button, "LeftButton")
 			end
 			check("useaction: options: it has a button that opens Flat UI's own window", button ~= nil and type(click) == "function" and panelOpened == 1,
@@ -101611,7 +101627,16 @@ TOC.guard(function()
 				return W
 			end
 			local W, O, R = world(true, false), world(false, false), world(true, true)
-			check("useaction: hooks: with Restyle action bars off and the bars left alone nothing is hooked on the game's range, cooldown or alert code", #W.followed == 0 and #O.followed >= 4,
+			local function notBags(list)
+				local n = 0
+				for _, name in ipairs(list) do
+					if not TOC.bagFunctions[name] then
+						n = n + 1
+					end
+				end
+				return n
+			end
+			check("useaction: hooks: with Restyle action bars off and the bars left alone nothing is hooked on the game's range, cooldown or alert code", notBags(W.followed) == 0 and notBags(O.followed) >= 4,
 				table.concat(W.followed, ",") .. " | " .. table.concat(O.followed, ","))
 			check("useaction: hooks: with Restyle action bars on they are hooked as before", #R.followed == #O.followed and #R.errors == 0 and #R.violations == 0, #R.followed .. " " .. #O.followed)
 		end
@@ -101620,7 +101645,7 @@ TOC.guard(function()
 			local W = newWorld({ handsOff = true })
 			local want = "Not applied while Leave the game's action bars alone is on."
 			local missing = {}
-			for _, path in ipairs({ "barblock.enabled", "blocks.enabled", "fade.main", "fade.bar2", "fade.bar8", "fade.stance", "fade.pet", "fade.micro", "fade.bags", "hud.xpFrame", "hud.xpFill", "hud.xpDividers", "hud.xpText",
+			for _, path in ipairs({ "blocks.enabled", "fade.stance", "fade.pet", "hud.xpFrame", "hud.xpFill", "hud.xpDividers", "hud.xpText",
 				"hud.xpTextSize", "hud.xpTexture" }) do
 				local row
 				for _, page in ipairs(W.ns.PAGES) do
