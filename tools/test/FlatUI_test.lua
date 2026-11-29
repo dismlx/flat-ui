@@ -79241,7 +79241,11 @@ TOC.guard(function()
 		bar6 = "MultiBar5", bar7 = "MultiBar6", bar8 = "MultiBar7", pet = "PetActionBar",
 		stacks = " the game still stacks it and moves it in combat. In Edit Mode press an arrow key once on it and save to keep it." }
 	local function world(options, prep, layout, spots)
-		return K.mwBefore({ layout = layout or T.layout, saved = K.opt(options or {}, spots) }, prep)
+		options = options or {}
+		if options["barblock.enabled"] and options["barblock.bars1"] == nil then
+			options["barblock.bars1"] = "main,bar2,bar3"
+		end
+		return K.mwBefore({ layout = layout or T.layout, saved = K.opt(options, spots) }, prep)
 	end
 	local function raw(W, name)
 		return W.rawOf[W.env[name]]
@@ -79403,10 +79407,10 @@ TOC.guard(function()
 		end
 		local bl, bb = A.rectOf(A.env[T.bar6])
 		check("bxblocks: place: Above, left lands over the experience, stance and pet bars", top > 439 and math.abs(bb - (top + 4)) < 1e-6 and bb >= top, ("bar6 y %s, top of the bars %s"):format(tostring(bb), tostring(top)))
-		local N = world({ ["blocks.classBar"] = "bar6", ["blocks.classPlace"] = "aboveLeft", ["barblock.enabled"] = true, ["barblock.slot4"] = "bar6" }, nil, nil, T.spot)
-		local control = world({ ["barblock.enabled"] = true, ["barblock.slot4"] = "bar6" }, nil, nil, T.spot)
+		local N = world({ ["blocks.classBar"] = "bar6", ["blocks.classPlace"] = "aboveLeft", ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3,bar6" }, nil, nil, T.spot)
+		local control = world({ ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3,bar6" }, nil, nil, T.spot)
 		check("bxblocks: from: a bar in a row of the Bar block page stays there and the status says so once", K.rectText(N, T.bar6) == K.rectText(control, T.bar6) and at(N, T.bar6, 679, 441)
-			and lines(N, "Action bar 6 is already in the Action bar block.") == 1 and K.allClean(N), K.rectText(N, T.bar6) .. " " .. K.rectText(control, T.bar6) .. N.status())
+			and lines(N, "Action bar 6 is already in a block of the Bar block page.") == 1 and K.allClean(N), K.rectText(N, T.bar6) .. " " .. K.rectText(control, T.bar6) .. N.status())
 	end)
 	TOC.guard(function()
 		local W = world()
