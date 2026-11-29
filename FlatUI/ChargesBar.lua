@@ -30,8 +30,20 @@ B.MEDIA = {
 	glow = { file = L.GLOW, size = 2.3, blend = "ADD", tint = true, a = 1 },
 	deplete = { file = L.GLOW, size = 1.7, blend = "ADD", rgb = { 1, 1, 1 }, a = 1 },
 }
+B.OWN = {
+	lightning = {
+		tune = { popFrom = 1.2, swell = 1.5 },
+		shadow = { file = L.GLOW, size = 1.35, y = -1, blend = "BLEND", rgb = { 0, 0, 0 }, a = 0.55 },
+		socket = { file = L.SHIELD.spent, size = 1.1, blend = "BLEND", tint = true, a = 0.5 },
+		gem = { file = L.SHIELD.orb, grey = L.SHIELD.grey, size = 1.7, blend = "BLEND", tint = true, native = true, lift = 0.2, a = 1 },
+		frame = { file = L.GLOW, size = 0.9, blend = "ADD", tint = true, lift = 0.7, a = 0.85, onlyTint = true },
+		glow = { file = L.GLOW, size = 2.3, blend = "ADD", tint = true, a = 1 },
+		deplete = { file = L.SHIELD.sparks, size = 1.6, blend = "ADD", tint = true, lift = 0.7, a = 1 },
+		arcs = { file = L.SHIELD.arcs, size = 1.4, blend = "ADD", tint = true, lift = 0.7, a = 0.5 },
+	},
+}
 B.SETS = {
-	lightning = { "rogue", native = { rogue = true } },
+	lightning = { own = "lightning", native = {} },
 	maelstrom = { "arcane", "rogue", native = {} },
 	water = { "chi", "rogue", native = {} },
 	earth = { "druid", "rogue", native = {} },
@@ -42,6 +54,7 @@ B.SETS = {
 }
 
 local IsSecret = ns.IsSecret
+local TAU = math.pi * 2
 local Opt, Own = L.Opt, L.Own
 
 local function Charges()
@@ -94,6 +107,14 @@ function B.Piece(set, name, tinted)
 	return { file = media.file, w = media.size, h = media.size, y = (media.y or 0) / 20, blend = media.blend, tint = media.tint, rgb = media.rgb, a = media.a }
 end
 
+function B.OwnPiece(spec, tinted)
+	if not spec or (spec.onlyTint and not tinted) then
+		return nil
+	end
+	local tint = spec.tint == true and (tinted or not spec.native)
+	return { file = tinted and spec.grey or spec.file, w = spec.size, h = spec.size, y = (spec.y or 0) / 20, blend = spec.blend, tint = tint, lift = spec.lift, rgb = spec.rgb, a = spec.a }
+end
+
 function B.Look(d)
 	local key = d.family.key
 	local set = B.SETS[key] or B.SETS.added
@@ -102,12 +123,22 @@ function B.Look(d)
 	local look = B.looks[cache]
 	if not look then
 		look = {}
+		local kit = set.own and B.OWN[set.own]
 		for _, name in ipairs(B.PIECES) do
-			look[name] = B.Piece(set, name, tinted)
+			if kit then
+				look[name] = B.OwnPiece(kit[name], tinted)
+			else
+				look[name] = B.Piece(set, name, tinted)
+			end
+		end
+		if kit then
+			look.arcs = B.OwnPiece(kit.arcs, tinted)
+			look.tune = kit.tune
 		end
 		B.looks[cache] = look
 	end
 	d.look = look
+	d.alive = look.arcs ~= nil
 	if d.kind == "art" then
 		d.artTint = tinted
 	end
@@ -145,6 +176,9 @@ end
 function B.Rgb(piece, r, g, b)
 	if piece.rgb then
 		return piece.rgb[1], piece.rgb[2], piece.rgb[3]
+	elseif piece.tint and piece.lift then
+		local k = piece.lift
+		return r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k
 	elseif piece.tint then
 		return r, g, b
 	end
@@ -269,6 +303,51 @@ function B.Layer(d, index)
 	return orb
 end
 
+function B.Live(orb)
+	if not orb.live then
+		local live = Own(CreateFrame("Frame", nil, orb.frame))
+		live:SetPoint("CENTER", orb.frame, "CENTER", 0, 0)
+		live:SetFrameLevel(orb.frame:GetFrameLevel() + 4)
+		live:Hide()
+		orb.arcs = { B.Texture(live, "ARTWORK", 0), B.Texture(live, "ARTWORK", 1) }
+		for _, texture in ipairs(orb.arcs) do
+			texture:SetPoint("CENTER", live, "CENTER", 0, 0)
+		end
+		orb.live = live
+	end
+	return orb.live
+end
+
+function B.PaintArcs(orb, arcs, s, r, g, b)
+	orb.alive = arcs ~= nil
+	if arcs then
+		B.Live(orb):SetSize(s, s)
+		for _, texture in ipairs(orb.arcs) do
+			B.Apply(texture, arcs, r, g, b)
+			texture:SetSize(arcs.w * s, arcs.h * s)
+			texture:SetAlpha(1)
+			texture:Show()
+		end
+	end
+	if orb.live then
+		orb.live:SetShown(orb.alive and orb.on == true)
+	end
+end
+
+function B.Crackle(d, now)
+	for index = 1, math.min(d.lit or 0, d.n) do
+		local orb = d.orbs[index]
+		local arcs = orb and orb.on and orb.alive and orb.arcs
+		if arcs then
+			local spark = math.sin(math.floor(now * 10 + index * 5.3) * 12.9898) * 43758.5453
+			arcs[1]:SetRotation(index * 1.7 + now * TAU / 12)
+			arcs[2]:SetRotation(index * 2.9 - now * TAU / 17)
+			arcs[1]:SetAlpha(0.8 + 0.2 * math.sin(now * TAU / (4.5 + 0.6 * index) + index))
+			arcs[2]:SetAlpha(spark - math.floor(spark) > 0.98 and 1 or 0.35)
+		end
+	end
+end
+
 function B.Sizes(d)
 	return d.pip, 0
 end
@@ -310,6 +389,9 @@ function B.PaintPip(d, orb)
 	for _, texture in ipairs({ orb.pop, orb.burst, orb.flash }) do
 		texture:SetAlpha(0)
 	end
+	local tune = look.tune
+	orb.popFrom, orb.swell = tune and tune.popFrom or 1.3, tune and tune.swell or 1.25
+	B.PaintArcs(orb, look.arcs, s, r, g, b)
 	L.TintOrb(orb, r, g, b)
 	orb.frame:SetShown(on)
 end
