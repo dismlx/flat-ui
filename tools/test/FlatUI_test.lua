@@ -37902,10 +37902,13 @@ local function mworld(opts)
 	function W.rightClick(label)
 		local f = W.handle(label)
 		assert(f and f.shown and f.mouse, "no handle to click: " .. tostring(label))
+		local over = f.IsMouseOver
+		f.IsMouseOver = function() return true end
 		if f.scripts.OnMouseDown then
 			f.scripts.OnMouseDown(f, "RightButton")
 		end
 		f.scripts.OnMouseUp(f, "RightButton")
+		f.IsMouseOver = over
 	end
 	function W.textFrame(text)
 		for _, f in ipairs(W.addonFrames) do
