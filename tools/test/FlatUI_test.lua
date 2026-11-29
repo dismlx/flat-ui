@@ -37922,6 +37922,13 @@ local function mworld(opts)
 	function W.press(text)
 		local f = W.barButton(text)
 		assert(f and f.scripts.OnMouseUp, "no button: " .. text)
+		local l, b, w, h = W.rectOf(f)
+		if l then
+			W.cursor = { l + w / 2, b + h / 2 }
+		end
+		if f.scripts.OnMouseDown then
+			f.scripts.OnMouseDown(f, "LeftButton")
+		end
 		f.scripts.OnMouseUp(f, "LeftButton")
 	end
 	function W.pickTag()
