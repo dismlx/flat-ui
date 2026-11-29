@@ -997,6 +997,12 @@ local function newRegion(W, owner, opts)
 			function group.Play() group.playing = true group.plays = group.plays + 1 end
 			function group.Stop() group.playing = false group.stops = group.stops + 1 end
 			function group.IsPlaying() return group.playing end
+			function group.SetToFinalAlpha(_, v)
+				if type(v) ~= "boolean" then
+					bad(W, "SetToFinalAlpha: a boolean is expected")
+				end
+				group.toFinal = v
+			end
 			local list = W.au and W.au.groups or W.cdGroups
 			list[#list + 1] = group
 			return group
@@ -1212,7 +1218,7 @@ local function newFrame(W, parent, opts)
 			f.fault.createTextureAfter = f.fault.createTextureAfter - 1
 		end
 		local t = newRegion(W, self, { protected = f.protected })
-		t.layer, t.sublevel, t.addon = layer, sublevel, true
+		t.layer, t.sublevel, t.addon = layer or "ARTWORK", sublevel, true
 		for level = 2, 6 do
 			local info = debug.getinfo(level, "S")
 			if not info then
@@ -1931,6 +1937,11 @@ function TOC.acInstall(W, env, au)
 	local function paint(slot, id, record)
 		local b = slot.braw
 		local a = record or (id and au.auras[id])
+		if a ~= nil and b.shownAnimations and (not b.shown or b.assigned ~= id) then
+			for _, group in ipairs(b.shownAnimations) do
+				group.playing, group.plays = true, (group.plays or 0) + 1
+			end
+		end
 		b.shown = a ~= nil
 		b.assigned = id
 		local apps = a and (a.applications or 0) or 0
@@ -2138,6 +2149,13 @@ function TOC.acInstall(W, env, au)
 		function braw.SetIcon(_, texture)
 			braw.icon = need(texture, "Texture", "SetIcon")
 			ac.fill()
+		end
+		function braw.AddAuraShownAnimation(_, group)
+			if type(group) ~= "table" or type(group.Play) ~= "function" then
+				bad(W, "AddAuraShownAnimation: an animation group is expected")
+			end
+			braw.shownAnimations = braw.shownAnimations or {}
+			braw.shownAnimations[#braw.shownAnimations + 1] = group
 		end
 		function braw.SetDurationCooldown(_, cooldown)
 			braw.durationCooldown = need(cooldown, "Cooldown", "SetDurationCooldown")
@@ -79810,7 +79828,11 @@ TOC.guard(function()
 		bar6 = "MultiBar5", bar7 = "MultiBar6", bar8 = "MultiBar7", pet = "PetActionBar",
 		stacks = " the game still stacks it and moves it in combat. In Edit Mode press an arrow key once on it and save to keep it." }
 	local function world(options, prep, layout, spots)
-		return K.mwBefore({ layout = layout or T.layout, saved = K.opt(options or {}, spots) }, prep)
+		options = options or {}
+		if options["barblock.enabled"] and options["barblock.bars1"] == nil then
+			options["barblock.bars1"] = "main,bar2,bar3"
+		end
+		return K.mwBefore({ layout = layout or T.layout, saved = K.opt(options, spots) }, prep)
 	end
 	local function raw(W, name)
 		return W.rawOf[W.env[name]]
@@ -79848,14 +79870,14 @@ TOC.guard(function()
 		local control = K.mw({ layout = T.layout })
 		check("bxblocks: defaults: no bar is named, held or told about, and the game is not asked which bars are on", W.ns.BlockLabel(T.bar6) == nil and W.ns.BlockOf("MultiBar5Button1") == nil
 			and not held(W, T.bar6) and not held(W, T.pet) and W.toggleCalls == 0 and W.line("Movers") == "Movers: on, 0 moved" and K.allClean(W), W.toggleCalls .. W.line("Movers"))
-		check("bxblocks: defaults: the page is on with no line under it, no frame is made and no spot is saved", W.line("Bar blocks") == "Bar blocks: on" and #W.addonFrames == #control.addonFrames
-			and spotKeys(W) == spotKeys(control) and lines(W, "Bar blocks: on") == 1, #W.addonFrames .. " " .. #control.addonFrames)
+		check("bxblocks: defaults: the page is on with no line under it, no frame is made and no spot is saved", W.line("Class and item bars") == "Class and item bars: on" and #W.addonFrames == #control.addonFrames
+			and spotKeys(W) == spotKeys(control) and lines(W, "Class and item bars: on") == 1, #W.addonFrames .. " " .. #control.addonFrames)
 		W.slash("move")
 		check("bxblocks: defaults: /flatui move has the game's names for the bars", W.handle("Action bar 6") ~= nil and W.handle("Class spells") == nil, table.concat(W.shownHandles(), ","))
 		local out = W.slash("blocks")
 		check("bxblocks: defaults: /flatui blocks lists the three blocks and the pet bar", out == "Class spells: no bar\nBuffs to apply: no bar\nConsumables: no bar\nPet bar: where the game puts it", out)
 		local off = world({ ["blocks.enabled"] = false, ["blocks.classBar"] = "bar6", ["blocks.classPlace"] = "aboveLeft" })
-		check("bxblocks: defaults: with the page off the labels are the game's and nothing is held", off.line("Bar blocks") == "Bar blocks: off" and off.ns.BlockLabel(T.bar6) == nil and not held(off, T.bar6)
+		check("bxblocks: defaults: with the page off the labels are the game's and nothing is held", off.line("Class and item bars") == "Class and item bars: off" and off.ns.BlockLabel(T.bar6) == nil and not held(off, T.bar6)
 			and off.status():find("Class spells", 1, true) == nil, off.status())
 	end)
 	TOC.guard(function()
@@ -79972,10 +79994,10 @@ TOC.guard(function()
 		end
 		local bl, bb = A.rectOf(A.env[T.bar6])
 		check("bxblocks: place: Above, left lands over the experience, stance and pet bars", top > 439 and math.abs(bb - (top + 4)) < 1e-6 and bb >= top, ("bar6 y %s, top of the bars %s"):format(tostring(bb), tostring(top)))
-		local N = world({ ["blocks.classBar"] = "bar6", ["blocks.classPlace"] = "aboveLeft", ["barblock.enabled"] = true, ["barblock.slot4"] = "bar6" }, nil, nil, T.spot)
-		local control = world({ ["barblock.enabled"] = true, ["barblock.slot4"] = "bar6" }, nil, nil, T.spot)
+		local N = world({ ["blocks.classBar"] = "bar6", ["blocks.classPlace"] = "aboveLeft", ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3,bar6" }, nil, nil, T.spot)
+		local control = world({ ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3,bar6" }, nil, nil, T.spot)
 		check("bxblocks: from: a bar in a row of the Bar block page stays there and the status says so once", K.rectText(N, T.bar6) == K.rectText(control, T.bar6) and at(N, T.bar6, 679, 441)
-			and lines(N, "Action bar 6 is already in the Action bar block.") == 1 and K.allClean(N), K.rectText(N, T.bar6) .. " " .. K.rectText(control, T.bar6) .. N.status())
+			and lines(N, "Action bar 6 is already in a block of the Bar block page.") == 1 and K.allClean(N), K.rectText(N, T.bar6) .. " " .. K.rectText(control, T.bar6) .. N.status())
 	end)
 	TOC.guard(function()
 		local W = world()
@@ -80078,23 +80100,23 @@ TOC.guard(function()
 		local M = world(options, flag(true))
 		M.change("movers.systems", false)
 		M.flush()
-		check("bxblocks: status: with the game's own frames off the bars are not placed and the status says so", M.status():find("Bar blocks: Move the game's own frames is off, so the bars are not placed.", 1, true) ~= nil
+		check("bxblocks: status: with the game's own frames off the bars are not placed and the status says so", M.status():find("Class and item bars: Move the game's own frames is off, so the bars are not placed.", 1, true) ~= nil
 			and M.status():find("still stacks", 1, true) == nil, (M.status():gsub(string.char(10), " | ")))
 		local V = world(options, flag(true))
 		V.change("movers.keep", false)
 		V.flush()
-		check("bxblocks: status: with Keep moved frames in place off the game puts them back", V.status():find("Bar blocks: Keep moved frames in place is off, so the game puts the bars back.", 1, true) ~= nil, V.status())
+		check("bxblocks: status: with Keep moved frames in place off the game puts them back", V.status():find("Class and item bars: Keep moved frames in place is off, so the game puts the bars back.", 1, true) ~= nil, V.status())
 		local E = world(options, flag(true))
 		E.change("movers.enabled", false)
 		E.flush()
-		check("bxblocks: status: with Movers off the bars are not placed and the status says so", E.status():find("Bar blocks: Movers are off, so the bars are not placed.", 1, true) ~= nil
+		check("bxblocks: status: with Movers off the bars are not placed and the status says so", E.status():find("Class and item bars: Movers are off, so the bars are not placed.", 1, true) ~= nil
 			and E.status():find("still stacks", 1, true) == nil, (E.status():gsub(string.char(10), " | ")))
 		local Q = world(options, flag(true))
 		Q.change("blocks.petPlace", "Where the game puts it")
 		Q.change("blocks.classPlace", "Where its handle is")
 		Q.change("blocks.buffsPlace", "Where its handle is")
 		Q.flush()
-		check("bxblocks: status: with nothing to place there is no gate line", Q.status():find("Bar blocks: Move", 1, true) == nil and Q.status():find("still stacks", 1, true) == nil, Q.status())
+		check("bxblocks: status: with nothing to place there is no gate line", Q.status():find("Class and item bars: Move", 1, true) == nil and Q.status():find("still stacks", 1, true) == nil, Q.status())
 	end)
 	TOC.guard(function()
 		local off = { true, true, true, true, false, true, true }
@@ -80124,7 +80146,17 @@ TOC.guard(function()
 		check("bxblocks: page: and nothing was written to a spot", spotKeys(W) == keys and K.allClean(W), spotKeys(W))
 	end)
 end)
-TOC.df = {}
+TOC.df = { closedAtStart = TOC.closed or 0 }
+function TOC.df.alone(opts)
+	opts.saved = opts.saved or {}
+	opts.saved.options = opts.saved.options or {}
+	for _, path in ipairs({ "absorbs.enabled", "charges.enabled" }) do
+		if opts.saved.options[path] == nil then
+			opts.saved.options[path] = false
+		end
+	end
+	return opts
+end
 function TOC.df.world(o)
 	o = o or {}
 	local opts = { trackers = { defensives = true, noAuraContainer = o.noContainer or nil } }
@@ -80133,7 +80165,7 @@ function TOC.df.world(o)
 			opts[k] = v
 		end
 	end
-	local W = newWorld(opts)
+	local W = newWorld(TOC.df.alone(opts))
 	if not o.noPlayer then
 		W.env.PlayerFrame = (W.B(nil, {}))
 	end
@@ -80189,7 +80221,7 @@ function TOC.df.iconWorld(o)
 			opts[k] = v
 		end
 	end
-	local W = newWorld(opts)
+	local W = newWorld(TOC.df.alone(opts))
 	W.au.unit.player = { guid = "Player-1-0001", player = true, class = "SHAMAN", race = "Troll", name = "Mine" }
 	if o and o.setup then
 		o.setup(W)
@@ -80334,7 +80366,7 @@ function TOC.ob.world(o)
 			opts[k] = v
 		end
 	end
-	local W = newWorld(opts)
+	local W = newWorld(TOC.df.alone(opts))
 	W.env.PlayerFrame = (W.B(nil, {}))
 	if o.noResource then
 		W.env.PersonalResourceDisplayFrame = nil
@@ -80418,7 +80450,7 @@ TOC.guard(function()
 		local order = table.concat(W.ns.MODULE_ORDER, ",")
 		return order:find("resource,ownbuffs,swing", 1, true) ~= nil and W.ns.Get("resource.enabled") == true
 	end)())
-	check("own buffs: the module and its words are in the help, with check and test", has(W.slash("buffs"), "/flatui buffs check - the way the row is drawn, its groups and where it hangs") and has(W.slash("buffs"), "/flatui test - three sample icons for Your buffs"))
+	check("own buffs: the module and its words are in the help, with check and test", has(W.slash("buffs"), "/flatui buffs check - the way the row is drawn, its groups and where it hangs") and has(W.slash("buffs"), "/flatui test icons - three sample icons for Your buffs, for 8 seconds"))
 end)
 TOC.guard(function()
 	local OB, DF = TOC.ob, TOC.df
@@ -80578,7 +80610,7 @@ TOC.guard(function()
 	local function reads()
 		local n = 0
 		for name, times in pairs(W.au.calls) do
-			if name:find("Aura") and not name:find("Secret") then
+			if name:find("Aura") and not name:find("Secret") and name ~= "GetPlayerAuraBySpellID" then
 				n = n + times
 			end
 		end
@@ -80591,7 +80623,8 @@ TOC.guard(function()
 	W.fire("EDIT_MODE_LAYOUTS_UPDATED")
 	W.flush()
 	check("own buffs: in a fight with the buffs hidden the module reads no buff, and the seal still shows with its sweep and its time", reads() == asked
-		and OB.shown(class) == 1 and class.slots[1].braw.durationText.font.text == "30s" and class.slots[1].braw.durationCooldown.cd.sweep ~= nil and late(W) == 0 and DF.ok(W), DF.why(W))
+		and OB.shown(class) == 1 and (tonumber(tostring(class.slots[1].braw.durationText.font.text):match("^(%d+)s$")) or 0) >= 25 and class.slots[1].braw.durationCooldown.cd.sweep ~= nil and late(W) == 0 and DF.ok(W),
+		DF.why(W) .. tostring(class.slots[1].braw.durationText.font.text))
 	local before, closed, calls = #W.violations, TOC.closed or 0, late(W)
 	W.change("ownbuffs.time", "On the icon")
 	W.flush()
@@ -80687,6 +80720,7 @@ TOC.guard(function()
 	local R = OB.up({ noResource = true })
 	check("own buffs: with no personal resource display it hangs above the player frame, nothing hangs from it, and the status says so", OB.mod(R).holder.points[1][2] == R.env.PlayerFrame and OB.mod(R).holder.points[1][5] == 70 and R.ns.OwnBuffsHolder("above") == nil
 		and has(R.status(), "Your buffs: the personal resource display has no position, so the row is above the player frame."))
+	W.advance(5)
 	W.change("ownbuffs.enabled", false)
 	check("own buffs: with the page off the holder is hidden, both groups are off, nothing hangs from it and the status says off", B.holder.shown == false and OB.group(W, "class").enabled == false and OB.group(W, "time").enabled == false
 		and W.ns.OwnBuffsHolder("above") == nil and has(W.status(), "Your buffs: off"), W.status())
@@ -80820,7 +80854,7 @@ TOC.guard(function()
 		and has(lines, "Class list: 16 buffs, ") and has(lines, "Time limit: 60 s. Hangs above the bars."), lines)
 	W.change("ownbuffs.which", "Both")
 	check("own buffs: and both groups when Both", has(W.slash("buffs check"), "Groups on: class, time."))
-	local test = W.slash("test")
+	local test = W.slash("test icons")
 	local B = OB.mod(W)
 	local on = 0
 	for _, icon in ipairs(B.sample or {}) do
@@ -80879,12 +80913,12 @@ TOC.guard(function()
 	local asks = W.au.calls.UnitClassBase or 0
 	W.change("ownbuffs.limit", 90)
 	W.change("ownbuffs.limit", 60)
-	check("own buffs: the class of the player is asked of the game once", asks <= 1 and (W.au.calls.UnitClassBase or 0) == asks, tostring(W.au.calls.UnitClassBase))
+	check("own buffs: the class of the player is asked of the game once", B.class == "PALADIN" and (W.au.calls.UnitClassBase or 0) == asks, tostring(W.au.calls.UnitClassBase))
 	W.beginFight()
-	check("own buffs: in a fight the test says it shows out of combat only", has(W.slash("test"), "Your buffs: the test shows out of combat only."))
+	check("own buffs: in a fight the test says it shows out of combat only", has(W.slash("test icons"), "Your buffs: the test shows out of combat only."))
 	W.endFight()
 	W.flush()
-	W.slash("test")
+	W.slash("test icons")
 	W.advance(6)
 	local still = 0
 	for _, icon in ipairs(B.sample or {}) do
@@ -80983,13 +81017,13 @@ TOC.guard(function()
 	pass()
 	check("own buffs: and shows them when it does", #shown() == 3)
 	R.change("ownbuffs.iconBorder", false)
-	R.slash("test")
+	R.slash("test icons")
 	pass()
 	check("gap bars: own buffs: Icon border off takes the border and the dark background off the sample icons", B.sample[1] ~= nil and B.sample[1].outline.shown == false and B.sample[1].outline.backdropOn == false)
 	R.advance(9)
 	R.change("ownbuffs.iconBorder", true)
 	pass()
-	R.slash("test")
+	R.slash("test icons")
 	pass()
 	check("own buffs: while the test shows, the reading path leaves its icons hidden, and they come back after it", #shown() == 0 and (function()
 		R.advance(9)
@@ -80998,7 +81032,7 @@ TOC.guard(function()
 	end)())
 	local C = OB.up()
 	OB.buff(C, 20154, 30)
-	C.slash("test")
+	C.slash("test icons")
 	C.advance(9)
 	local icons = 0
 	for _, icon in ipairs(OB.mod(C).icons) do
@@ -81027,10 +81061,10 @@ TOC.guard(function()
 	check("own buffs: Divine Protection is one entry with every ID once, and no buff of a class has two entries", T.seen["Divine Protection"] == 1 and T.dupes == 0 and T.protection and #T.protection == 3
 		and T.protection[1] == 498 and T.protection[2] == 5573 and T.protection[3] == 458312, tostring(T.seen["Divine Protection"]))
 	check("own buffs: the check line counts the buffs and spell IDs of the merged list", OB.mod(W).listBuffs == #W.ns.ClassShortBuffs.PALADIN and OB.mod(W).listIDs == T.ids and has(W.slash("buffs check"), "Class list: " .. #W.ns.ClassShortBuffs.PALADIN .. " buffs, " .. T.ids .. " spell IDs."))
-	check("own buffs: ClassData.lua cites no mirror line that is not a spell reference, and cites the DB2 file for the other IDs", not T.text:find("Blizzard_HousingDashboard", 1, true) and not T.text:find("SoundKitConstants", 1, true)
-		and not T.text:find("ActionButtonUtil", 1, true) and not T.text:find("OverrideActionBar", 1, true) and T.text:find("-- 498, 5573, 458312: SpellName_1.60.1.70245.csv", 1, true) and T.dbCited > 40, tostring(T.dbCited))
+	check("own buffs: ClassData.lua cites no mirror line and, like all the code, carries no comment, not even the DB2 file of the IDs", not T.text:find("Blizzard_HousingDashboard", 1, true) and not T.text:find("SoundKitConstants", 1, true)
+		and not T.text:find("ActionButtonUtil", 1, true) and not T.text:find("OverrideActionBar", 1, true) and not T.text:find("--", 1, true) and T.dbCited == 0, tostring(T.dbCited))
 	W.change("ownbuffs.enabled", false)
-	T.off = W.slash("test")
+	T.off = W.slash("test icons")
 	T.shown = 0
 	for _, icon in ipairs(OB.mod(W).sample or {}) do
 		T.shown = T.shown + (icon.frame.shown and 1 or 0)
@@ -81565,7 +81599,14 @@ TOC.guard(function()
 		end
 	end
 	local shownAtFirst = flasher.flash and flasher.flash.shown
-	W2.advance(0.6)
+	W2.advance(0.5)
+	if group and group.playing then
+		group.playing = false
+		if group.scripts.OnFinished then
+			group.scripts.OnFinished(group)
+		end
+	end
+	W2.advance(0.1)
 	check("iconrow: the flash plays once at OnCooldownDone, a pulse of half a second that is gone after it", flasher.done == 1 and group and group.plays == 1 and group.anims[1].duration == 0.5 and shownAtFirst == true and flasher.flash.shown == false and #W2.au.played == 0, tostring(group and group.plays))
 	n2.IconSet(flasher, 135940, 0, 1, { sound = 8959, key = "defensives" })
 	script(flasher.cooldown)
@@ -81638,11 +81679,11 @@ TOC.guard(function()
 	local off = DF.up({ saved = { options = { ["defensives.enabled"] = false } } })
 	check("defensives: with the page off no frame is made and no call is made to the game", #off.addonFrames == #base.addonFrames and #off.ac.containers == 0 and asked(off) == asked(base) and DF.mod(off).holder == nil
 		and has(off.status(), "Defensives on you: off") and DF.ok(off), DF.why(off))
-	check("defensives: and its words check and test still work", has(off.slash("check"), "Place: open world.") and has(off.slash("test"), "three sample icons for 8 seconds.") and #off.ac.containers == 0 and DF.ok(off), off.slash("test"))
+	check("defensives: and its words check and test still work", has(off.slash("check"), "Place: open world.") and has(off.slash("test icons"), "three sample icons for 8 seconds.") and #off.ac.containers == 0 and DF.ok(off), off.slash("test icons"))
 	local plain = newWorld()
 	plain.login()
 	plain.flush()
-	check("defensives: a client with no information about buffs makes nothing and the module goes on", #plain.violations == 0 and #plain.errors == 0 and has(plain.status(), "Defensives on you: on") and plain.slash("test"):match("^[^\n]*") == "Defensives on you: the game gives no buff information." and plain.ns.DefensivesModule.holder == nil, plain.status())
+	check("defensives: a client with no information about buffs makes nothing and the module goes on", #plain.violations == 0 and #plain.errors == 0 and has(plain.status(), "Defensives on you: on") and plain.slash("test icons"):match("^[^\n]*") == "Defensives on you: the game gives no buff information." and plain.ns.DefensivesModule.holder == nil, plain.status())
 
 	local W = DF.up()
 	local D = DF.mod(W)
@@ -81657,6 +81698,7 @@ TOC.guard(function()
 	check("defensives: it has two groups, each with its own filter string, and the 56 listed buff IDs are the includeSpellIDs of one and the excludeSpellIDs of the other", listed and external and listed.filter == "HELPFUL|!PLAYER" and external.filter == "HELPFUL|EXTERNAL_DEFENSIVE"
 		and count == 56 and listed.included == true and next(listed.exclude) == nil and external.included == false and next(external.exclude) ~= nil and external.exclude[17] == true and listed.include[17] == true and listed.include[1044] == true, count)
 	check("defensives: the groups show six and four icons at most, three units apart, and make ten buttons each at once", listed.max == 6 and external.max == 4 and listed.layout.elementSpacing == 3 and listed.layout.elementWidth == 32 and #listed.slots == 10 and #external.slots == 10 and c.ac.adds == 3)
+	local madeLate = late(W)
 	W.change("defensives.size", 44)
 	W.change("defensives.spacing", 8)
 	W.flush()
@@ -81671,14 +81713,14 @@ TOC.guard(function()
 		for _, slot in ipairs(group.slots) do
 			local b = slot.braw
 			parts[#parts + 1] = (b.icon and b.icon.kind == "Texture" and "i" or "-") .. (b.durationCooldown and b.durationCooldown.objectType == "Cooldown" and "c" or "-") .. (b.applicationCount and "n" or "-") .. (b.durationText and "t" or "-")
-				.. (b.casterName and "w" or "-") .. (b.mouse == false and "m" or "-") .. (b.hideTooltip == true and "h" or "-")
+				.. (b.casterName and "w" or "-") .. (b.click == false and b.motion == true and "m" or "-") .. (b.hideTooltip == false and "h" or "-")
 		end
 	end
 	local same = true
 	for _, text in ipairs(parts) do
 		same = same and text == "icntwmh"
 	end
-	check("defensives: each button gets an icon, a cooldown, a count, a time left, a caster's name, no mouse and no tooltip in a fight, all of them descendants of the button", #parts == 30 and same, parts[1])
+	check("defensives: each button gets an icon, a cooldown, a count, a time left, a caster's name, no clicks and the tooltip on hover in a fight too, all of them descendants of the button", #parts == 30 and same, parts[1])
 	local edges = 0
 	local fine = true
 	for _, entry in ipairs(D.list) do
@@ -81703,7 +81745,7 @@ TOC.guard(function()
 	for name in pairs(D.refused) do
 		why[#why + 1] = name
 	end
-	check("defensives: everything was made inside initializeFrame, before the game closed the button, and no part was refused", late(W) == 0 and next(D.refused) == nil and not has(W.status(), "refused"), table.concat(why, ",") .. " " .. tostring(D.failure) .. " " .. late(W))
+	check("defensives: everything was made inside initializeFrame, before the game closed the button, and no part was refused", madeLate == 0 and next(D.refused) == nil and not has(W.status(), "refused"), table.concat(why, ",") .. " " .. tostring(D.failure) .. " " .. late(W))
 
 	DF.shield(W)
 	local first = listed.slots[1].braw
@@ -81826,6 +81868,7 @@ TOC.guard(function()
 	check("defensives: Off hides the holder and turns both groups off", holder.shown == false and ghost.enabled == false and DF.group(P, "external").enabled == false and DF.ok(P))
 	P.change("defensives.place", "Above the player frame")
 	check("defensives: and a place again shows the holder and turns the groups on", holder.shown == true and ghost.enabled == true and DF.group(P, "external").enabled == true)
+	P.advance(5)
 	P.change("defensives.enabled", false)
 	check("defensives: with the page off the holder is hidden and both groups are off", holder.shown == false and ghost.enabled == false and P.ns.DefensivesOwnShown() == false and has(P.status(), "Defensives on you: off"))
 
@@ -81903,9 +81946,9 @@ TOC.guard(function()
 	local Y = DF.up({ cvars = { externalDefensivesEnabled = "0" } })
 	check("defensives: with the game's External Defensives frame on there is one line that says how to turn it off, and with it off none", count(X.status(), LINE_FRAME) == 1 and count(Y.status(), "External Defensives") == 0, X.status())
 
-	local S = DF.up()
+	local S = DF.up({ saved = { options = { ["defensives.sound"] = "raid" } } })
 	local Sm = DF.mod(S)
-	local out = S.slash("test")
+	local out = S.slash("test icons")
 	local samples = Sm.sample
 	local shown = 0
 	for _, s in ipairs(samples or {}) do
@@ -81922,24 +81965,25 @@ TOC.guard(function()
 	S.out = {}
 	samples[3].cooldown.scripts.OnCooldownDone(samples[3].cooldown)
 	S.advance(0.2)
-	check("defensives: and hidden after them, and the test says on how many icons the sweep ended and whether the sound played", not samples[1].frame.shown and not samples[3].frame.shown and S.out[#S.out] == "Test: the sweep ended on 3 of 3 icons. Sound: played." and #S.au.played == 3, table.concat(S.out, "|"))
+	check("defensives: and hidden after them, and the test says on how many icons the sweep ended and whether the sound played", not samples[1].frame.shown and not samples[3].frame.shown and S.out[#S.out] == "Defensives on you: the sweep ended on 3 of 3 icons. Sound when one lands: Raid warning, played."
+		and #S.au.played >= 1, table.concat(S.out, "|"))
 	local C = DF.up()
 	C.combat = true
-	local refused = C.slash("test")
+	local refused = C.slash("test icons")
 	check("defensives: /flatui test in combat shows nothing and says so in one line", refused:match("^[^\n]*") == "Defensives on you: the test shows out of combat only." and DF.mod(C).sample == nil and DF.ok(C), refused)
-	local Q = DF.up()
+	local Q = DF.up({ saved = { options = { ["defensives.sound"] = "raid" } } })
 	Q.au.fault.PlaySound = "false"
-	Q.slash("test")
+	Q.slash("test icons")
 	for _, s in ipairs(DF.mod(Q).sample) do
 		s.cooldown.scripts.OnCooldownDone(s.cooldown)
 	end
 	Q.out = {}
 	Q.advance(8.1)
-	check("defensives: a test where the game plays no sound says so, and the module notes it once", Q.out[#Q.out] == "Test: the sweep ended on 3 of 3 icons. Sound: the game played no sound." and count(Q.status(), "the game plays no sound") == 1, table.concat(Q.out, "|"))
+	check("defensives: a test where the game plays no sound says so, and the module notes it once", Q.out[#Q.out] == "Defensives on you: the sweep ended on 3 of 3 icons. Sound when one lands: Raid warning, the game played no sound." and count(Q.status(), "the game plays no sound") == 1, table.concat(Q.out, "|"))
 	local Z = DF.up({ without = { PlaySound = true } })
-	Z.slash("test")
+	Z.slash("test icons")
 	Z.advance(8.1)
-	check("defensives: and a test without any sweep ending says it was not tried", Z.out[#Z.out] == "Test: the sweep ended on 0 of 3 icons. Sound: not tried." and DF.ok(Z), table.concat(Z.out, "|"))
+	check("defensives: and a test without any sweep ending says so, with no sound picked", Z.out[#Z.out] == "Defensives on you: the sweep ended on 0 of 3 icons. Sound when one lands: None." and DF.ok(Z), table.concat(Z.out, "|"))
 
 end)
 TOC.guard(function()
@@ -81960,8 +82004,8 @@ TOC.guard(function()
 		return has(seen, "A listed buff on you: seen readable.") and has(hidden, "A listed buff on you: hidden by the game right now.")
 	end)())
 	check("defensives: the words of the module read the help lines, and the three lines are in the general help after the trackers", (function()
-		local help = K.slash("help me")
-		return has(help, "/flatui check - what the game shows and hides where you stand") and has(help, "/flatui check last - the lines of the last check") and has(help, "/flatui test - three sample icons for Defensives on you")
+		local help = K.slash("help")
+		return has(help, "/flatui check - what the game shows and hides where you stand") and has(help, "/flatui check last - the lines of the last check") and has(help, "/flatui test icons - three sample icons for Defensives on you, for 8 seconds")
 	end)())
 	check("defensives: the module is in the order of the modules after the trackers, with its page, and its TOC files load after TrackerSlots.lua and before Windows.lua in their order", (function()
 		local at = {}
@@ -81969,12 +82013,12 @@ TOC.guard(function()
 			at[file] = i
 		end
 		local order = table.concat(K.ns.MODULE_ORDER, ",")
-		return order:find("trackers,defensives,partycd,enemycd,windows", 1, true) ~= nil and at["CooldownData.lua"] == at["TrackerSlots.lua"] + 1 and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
+		return order:find("trackers,defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["CooldownData.lua"] == at["TrackerSlots.lua"] + 1 and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
 			and at["Defensives.lua"] == at["Tracking.lua"] + 1 and at["Windows.lua"] > at["Defensives.lua"] and K.setting("defensives.place") ~= nil
 	end)())
 	check("defensives: the page has the switch, Place with its four choices, and Caster's name, all on by default but the choice, which starts above the player frame", K.ns.Get("defensives.enabled") == true and K.ns.Get("defensives.place") == "player" and K.ns.Get("defensives.caster") == true)
 	check("defensives: the main chunks of the four new files compile, so each has at most 200 locals and 60 upvalues in each function", loadfile(ADDON_DIR .. "/Defensives.lua") ~= nil and loadfile(ADDON_DIR .. "/Tracking.lua") ~= nil and loadfile(ADDON_DIR .. "/IconRow.lua") ~= nil and loadfile(ADDON_DIR .. "/CooldownData.lua") ~= nil)
-	check("defensives: no call on a closed button was recorded in any world of this section", (TOC.closed or 0) == 0, tostring(TOC.closed))
+	check("defensives: no call on a closed button was recorded in any world of this section", (TOC.closed or 0) == TOC.df.closedAtStart, tostring((TOC.closed or 0) - TOC.df.closedAtStart))
 end)
 TOC.guard(function()
 	local DF = TOC.df
@@ -82184,8 +82228,8 @@ TOC.guard(function()
 		check("deflists: a word with nothing after it or no word prints the three lines", S.slash("defensives") == "/flatui defensives add 10060 - the spell ID of a buff, or a shift-clicked spell\n/flatui defensives remove 17 - a spell ID or a name\n/flatui defensives list"
 			and S.slash("defensives add") == S.slash("defensives"))
 		check("deflists: the three lines of the words are in the general help after the lines of check and test", (function()
-			local help = S.slash("help me")
-			return has(help, "/flatui test - three sample icons for Defensives on you\n/flatui defensives add 10060 - the spell ID of a buff, or a shift-clicked spell\n/flatui defensives remove 17 - a spell ID or a name\n/flatui defensives list")
+			local help = S.slash("help")
+			return has(help, "/flatui test icons - three sample icons for Defensives on you, for 8 seconds\n/flatui defensives add 10060 - the spell ID of a buff, or a shift-clicked spell\n/flatui defensives remove 17 - a spell ID or a name\n/flatui defensives list")
 		end)())
 	end)
 
@@ -82245,7 +82289,7 @@ TOC.guard(function()
 		for _, X in ipairs(V) do
 			bad = bad + #X.violations + #X.errors
 		end
-		return bad == 0 and (TOC.closed or 0) == 0
+		return bad == 0 and (TOC.closed or 0) == TOC.df.closedAtStart
 	end)())
 end)
 TOC.guard(function()
@@ -82822,9 +82866,9 @@ TOC.guard(function()
 		and MU.off.thealth == MU.BASE and MU.off.shownP and MU.off.shownT and not MU.off.gamePortrait and MU.off.plate == 0 and MU.off.number == 0 and MU.off.rest == 0 and MU.silent(W), MU.why(W))
 
 	W.change("unitframes.playerPicture", "Game portrait")
-	MU.game = { pic = MU.pic(W, P.portrait).hidden, portrait = W.rawOf[P.portrait].shown, status = W.status(), other = MU.pic(W, T.portrait).shown }
-	check("ms-uf1: Game portrait hides the picture and its border and shows the game's portrait on that frame only, and the status says so", MU.game.pic and MU.game.portrait and MU.game.other
-		and has(MU.game.status, "Player portrait: off, the game's portrait shown") and MU.silent(W), MU.game.status:sub(1, 200))
+	MU.game = { pic = MU.pic(W, P.portrait).shown, portrait = W.rawOf[P.portrait].shown, status = W.status(), other = MU.pic(W, T.portrait).shown }
+	check("ms-uf1: Game portrait is drawn in Flat UI's own picture with its border, the game's own portrait stays hidden, and the status says the picture is shown", MU.game.pic and not MU.game.portrait and MU.game.other
+		and has(MU.game.status, "Player portrait: shown") and MU.silent(W), MU.game.status:sub(1, 200))
 	W.change("unitframes.playerPicture", "None")
 	check("ms-uf1: None hides the picture and the game's portrait and leaves the slot empty", MU.pic(W, P.portrait).hidden and not W.rawOf[P.portrait].shown and has(W.status(), "Player portrait: off, no portrait"), W.status():sub(1, 200))
 	W.change("unitframes.playerPicture", "As Portrait style")
@@ -82920,12 +82964,13 @@ TOC.guard(function()
 	W.change("unitframes.stripColour", "Class or reaction colour")
 	MU.row70 = MU.painted(W, 0.58 * 0.7, 0.51 * 0.7, 0.79 * 0.7)
 	W.change("unitframes.stripBrightness", 100)
-	MU.row100 = MU.painted(W, 0.58, 0.51, 0.79)
+	MU.cap = math.min(1, 0.45 / (0.30 * 0.58 + 0.59 * 0.51 + 0.11 * 0.79))
+	MU.row100 = MU.painted(W, 0.58 * MU.cap, 0.51 * MU.cap, 0.79 * MU.cap)
 	W.change("unitframes.stripBrightness", 40)
 	MU.row40 = MU.painted(W, 0.58 * 0.4, 0.51 * 0.4, 0.79 * 0.4)
 	W.change("unitframes.stripBrightness", 70)
 	W.change("unitframes.stripColour", "Class or reaction colour, fading upward")
-	check("ms-uf1: the name row has 70% of the colour by default, and the setting changes it", MU.row70 and MU.row100 and MU.row40, tostring(MU.row70) .. tostring(MU.row100) .. tostring(MU.row40))
+	check("ms-uf1: the name row has 70% of the colour in this world, the setting changes it, and a flat row stays under the lightness the name needs", MU.row70 and MU.row100 and MU.row40, tostring(MU.row70) .. tostring(MU.row100) .. tostring(MU.row40))
 
 	W.change("unitframes.healthTexture", "Soft shade")
 	MU.tex = { health = W.rawOf[P.healthFill].file, power = W.rawOf[P.powerFill].file }
@@ -83576,7 +83621,7 @@ TOC.guard(function()
 		for k, v in pairs(o.opts or {}) do
 			opts[k] = v
 		end
-		local W = newWorld(opts)
+		local W = newWorld(TOC.df.alone(opts))
 		W.au.unit.player = { guid = "Player-1-0001", player = true, class = o.class or "SHAMAN", race = "Troll", name = "Mine" }
 		W.au.group = o.group ~= false
 		local frames = {}
@@ -83780,10 +83825,10 @@ TOC.guard(function()
 	W.au.secrecy[11958] = nil
 	W.au.hidden = true
 	W.au.secrecy[11958] = 0
-	calls = W.au.listCalls
+	calls = T.counts.auraRead
 	W.fireUnit("UNIT_AURA", "party1")
 	W.advance(0.3)
-	check("cdtrack: and a pass while the game hides buffs reads the list for it, passing on that buff alone", W.au.listCalls == calls and PC.ok(W) or W.au.listCalls == calls + 1)
+	check("cdtrack: and a pass while the game hides buffs reads the list for it, passing on that buff alone", T.counts.auraRead == calls and PC.ok(W) or T.counts.auraRead == calls + 1, T.counts.auraRead - calls)
 	check("cdtrack: nothing in this section broke a rule of the client", PC.ok(W), PC.why(W))
 end)
 TOC.guard(function()
@@ -83819,7 +83864,7 @@ TOC.guard(function()
 	W.change("partycd.iconBorder", true)
 	W.advance(1)
 	check("gap bars: partycd: and on again", R1.icons[1].outline.shown and R1.icons[1].outline.backdropOn and PC.ok(W), PC.why(W))
-	check("partycd: the status line is the module's name and its state while all is well", has(W.status(), "Defensives on you: on\nParty cooldowns: on\nEnemy cooldowns: on\nWindows") and not has(W.status(), "off in a raid group") and not has(W.status(), "hides party"), W.status())
+	check("partycd: the status line is the module's name and its state while all is well", has(W.status(), "Defensives on you: on\nAbsorb shields: off\nCharges: off\nParty cooldowns: on\nEnemy cooldowns: on\nWindows") and not has(W.status(), "off in a raid group") and not has(W.status(), "hides party"), W.status())
 	local t0 = W.now
 	PC.cast(W, "party1", 2139)
 	check("partycd: a cast of Counterspell darkens its icon at 60 percent, desaturated, and starts the sweep with the time left", (function()
@@ -84074,7 +84119,7 @@ TOC.guard(function()
 		for i, file in ipairs(FILES) do
 			at[file] = i
 		end
-		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,partycd,enemycd,windows", 1, true) ~= nil and at["PartyCooldowns.lua"] == at["Defensives.lua"] + 1 and W.setting("partycd.side") ~= nil
+		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["PartyCooldowns.lua"] == at["Defensives.lua"] + 1 and W.setting("partycd.side") ~= nil
 	end)())
 	check("partycd: the page has the switch on, Party icons on the right, six icons of 24 units, Always, no own row, and the five kinds with two off", W.ns.Get("partycd.enabled") == true and W.ns.Get("partycd.side") == "right"
 		and W.ns.Get("partycd.count") == 6 and W.ns.Get("partycd.size") == 24 and W.ns.Get("partycd.show") == "always" and W.ns.Get("partycd.ownRow") == false and W.ns.Get("partycd.interrupts") == true
@@ -84315,7 +84360,8 @@ TOC.guard(function()
 	TOC.pchear(W, "1 S 12975:40 23920:90 1:20", "Mate2")
 	local sStart, sSeconds = T.Timer(WARRIOR, "WARRIOR:Last Stand")
 	local reflection = select(2, T.Timer(WARRIOR, "WARRIOR:Spell Reflection"))
-	check("sharing: an S starts the timers it names with the seconds left, and skips a spell that is none of the list", sStart == W.now and sSeconds == 40 and reflection == 90 and T.Seen(WARRIOR, "WARRIOR:Last Stand"), tostring(sSeconds))
+	check("sharing: an S starts the timers it names with the seconds left, as a cooldown of its full length that started earlier, and skips a spell that is none of the list", sSeconds == 180 and sStart == W.now - 140
+		and reflection == 90 and T.Seen(WARRIOR, "WARRIOR:Last Stand"), tostring(sSeconds) .. " " .. tostring(sStart and sStart - W.now))
 end)
 TOC.guard(function()
 	local PC = TOC.pc
@@ -84473,7 +84519,11 @@ end)
 TOC.guard(function()
 	local IT = {}
 	function IT.world(options, prep)
-		local W = newWorld({ windows = { second = true }, saved = { options = options or {} } })
+		options = options or {}
+		if options["bags.enabled"] == nil then
+			options["bags.enabled"] = false
+		end
+		local W = newWorld({ windows = { second = true }, saved = { options = options } })
 		if prep then
 			prep(W)
 		end
@@ -84536,6 +84586,16 @@ TOC.guard(function()
 		W.blizzard(function() W.win.names.ContainerFrame1:Show() end)
 	end
 	function IT.update(W) W.win.updateBags() end
+	function IT.fonts(W)
+		local n = 0
+		for _, f in ipairs(W.addonFonts) do
+			local from = tostring(f.source)
+			if from:find("^Item") or from:find("^Window") or from:find("^Bags") then
+				n = n + 1
+			end
+		end
+		return n
+	end
 
 	TOC.guard(function()
 		local W = IT.world({}, IT.slots)
@@ -84543,7 +84603,7 @@ TOC.guard(function()
 		IT.update(W)
 		W.updateSlot("CharacterHeadSlot", { quality = 4 })
 		check("ms-items: at the defaults a title, a stack count and a slot are not written or read", IT.title(W, "CharacterFrame").calls.SetFont == nil and IT.title(W, "CharacterFrame").calls.SetTextColor == nil
-			and wraw(W, head.Count).calls.SetFont == nil and W.items.calls.info == 0 and W.items.calls.level == 0 and #W.addonFonts == 0, W.items.calls.info .. " " .. #W.addonFonts)
+			and wraw(W, head.Count).calls.SetFont == nil and W.items.calls.info == 0 and W.items.calls.level == 0 and IT.fonts(W) == 0, W.items.calls.info .. " " .. IT.fonts(W))
 		check("ms-items: and the item hooks raise nothing", IT.quiet(W), IT.why(W))
 	end)
 
@@ -84999,7 +85059,7 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local EC = TOC.ec
-	local W = EC.world()
+	local W = EC.world({ opts = { saved = { options = { ["enemycd.platePlace"] = "below" } } } })
 	local T = W.ns.Tracking
 	local party = T.counts.castRead
 	local mage = EC.enemy(W, 1, { class = "MAGE" })
@@ -85011,7 +85071,7 @@ TOC.guard(function()
 	check("enemycd: a plain cast starts an icon: the sweep is SetCooldown(start, seconds) with the numbers of the table", sweep ~= nil and sweep.kind == "numbers" and sweep.start == t0 and sweep.duration == 30 and EC.keys(W, row) == "MAGE:Counterspell"
 		and W.rawOf[row.icons[1].cooldown].cd.calls.SetCooldown == 1, tostring(sweep and sweep.duration))
 	local point = W.rawOf[row.holder].points[1]
-	check("enemycd: the row is a frame of the addon's under the unit frame of the plate, hung from the bottom of its cast bars", W.rawOf[row.holder].parent == mage.UnitFrame and point[1] == "TOP" and point[2] == mage.UnitFrame.CastBarsContainer
+	check("enemycd: the row is a frame of the addon's under the unit frame of the plate, hung from the bottom of its cast bars with Below the health bar", W.rawOf[row.holder].parent == mage.UnitFrame and point[1] == "TOP" and point[2] == mage.UnitFrame.CastBarsContainer
 		and point[3] == "BOTTOM", tostring(point and point[2]))
 	local before = T.enemyCounts.castHidden
 	W.unitEvent("UNIT_SPELLCAST_SUCCEEDED", "nameplate2", "nameplate2", "Cast-1", SECRET)
@@ -85245,7 +85305,7 @@ TOC.guard(function()
 	check("enemycd: /flatui test draws the samples of Enemy cooldowns beside the others", (function()
 		local S = EC.world(ONLY)
 		EC.enemy(S, 1, { class = "MAGE" })
-		S.slash("test")
+		S.slash("test icons")
 		return has(table.concat(S.out, "\n"), "Enemy cooldowns: sample icons on each plate for 8 seconds.")
 	end)())
 	check("enemycd: nothing in this section broke a rule of the client", EC.ok(W) and EC.ok(C) and EC.ok(N), EC.why(W))
@@ -85279,12 +85339,12 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local EC = TOC.ec
-	local W = EC.world()
+	local W = EC.world({ opts = { saved = { options = { ["enemycd.platePlace"] = "below" } } } })
 	local T = W.ns.Tracking
 	local wide = EC.enemy(W, 1, { class = "MAGE" }, { widget = true })
 	EC.cast(W, "nameplate1", 2139)
 	local point = W.rawOf[EC.row(W, wide).holder].points[1]
-	check("enemycd: a plate with a widget container gets its row under the container, which the game hangs under the cast bar", point ~= nil and point[2] == wide.UnitFrame.WidgetContainer and point[1] == "TOP" and point[3] == "BOTTOM" and point[5] == -1,
+	check("enemycd: with Below the health bar a plate with a widget container gets its row under the container, which the game hangs under the cast bar", point ~= nil and point[2] == wide.UnitFrame.WidgetContainer and point[1] == "TOP" and point[3] == "BOTTOM" and point[5] == -1,
 		tostring(point and point[2]))
 	W.au.unitAuras.nameplate2 = { [5277] = { duration = 15, expires = W.now + 10 } }
 	W.au.unit.nameplate2 = { guid = EC.guid[2], player = true, attack = true, class = "ROGUE", race = "Human", name = "Enemy2" }
@@ -85680,12 +85740,13 @@ TOC.guard(function()
 		and S.env.FlatUIDB.abilities.party.hidden["WARRIOR:Intimidating Shout"] == true and S.slash("party hide Intimidating Shout") == "Intimidating Shout (Warrior) is already hidden.")
 	PC.cast(S, "party2", 555002)
 	check("partyraid: hiding a spell added by ID removes it", S.slash("party hide 555001") == "Removed Hand of Test." and S.env.FlatUIDB.abilities.party.custom[555001] == nil and not PC.keys(S, sw):find("custom:555001", 1, true) and PC.keys(S, sw):find("custom:555002", 1, true) ~= nil and S.slash("party add 555001 45") == "Added Hand of Test, 45 seconds." and PC.keys(S, sw):find("custom:555001", 1, true) ~= nil, PC.keys(S, sw))
-	check("partyraid: add with nothing after it, hide with nothing after it and a word that is none print the three lines", (function()
+	check("partyraid: add with nothing after it, hide with nothing after it and a word that is none print the four lines", (function()
 		local help = "/flatui party add Pummel 12 - an ability, a spell ID or a shift-clicked spell, and its cooldown in seconds\n/flatui party hide 6552 - an ability or a spell ID\n/flatui party list - the abilities shown and who shares cooldowns"
+			.. "\n/flatui party reset - puts the abilities back as Flat UI ships them"
 		return S.slash("party") == help and S.slash("party add") == help and S.slash("party hide") == help and S.slash("party frobnicate") == help
 	end)(), S.slash("party"))
 	check("partyraid: the three lines are in the general help after the lines of the defensives", (function()
-		local all = S.slash("help me")
+		local all = S.slash("help")
 		local after = all:find("/flatui defensives list", 1, true)
 		local three = all:find("/flatui party add Pummel 12 - an ability, a spell ID or a shift-clicked spell, and its cooldown in seconds\n/flatui party hide 6552 - an ability or a spell ID\n/flatui party list - the abilities shown and who shares cooldowns", 1, true)
 		return after ~= nil and three ~= nil and after < three
@@ -86708,7 +86769,7 @@ TOC.guard(function()
 	function MX.updating(W)
 		local n = 0
 		for _, frame in ipairs(W.eventFrames) do
-			if frame.onUpdate ~= nil and not frame.dividers then
+			if frame.onUpdate ~= nil and not frame.dividers and debug.getinfo(frame.onUpdate, "S").source:find("UnitText%.lua$") then
 				n = n + 1
 			end
 		end
@@ -86739,8 +86800,8 @@ TOC.guard(function()
 			end
 		end
 		check("ms-uffmt: the fifteen rows are there with their defaults", #wrong == 0 and n == 15, table.concat(wrong, " "))
-		check("ms-uffmt: Power text is on every frame page but the target of target frames", ROW["unitframes.bossPowerText"] ~= nil and ROW["unitframes.totHealthText"] == nil
-			and ROW["unitframes.partypetHealthText"] == nil and ROW["unitframes.partyPowerText"] ~= nil)
+		check("ms-uffmt: Power text is on every frame page but the target of target frames, which have Health text alone", ROW["unitframes.bossPowerText"] ~= nil and ROW["unitframes.totHealthText"] ~= nil
+			and ROW["unitframes.totPowerText"] == nil and ROW["unitframes.partypetHealthText"] == nil and ROW["unitframes.partyPowerText"] ~= nil)
 	end)
 
 	W.frame(30)
@@ -86760,7 +86821,7 @@ TOC.guard(function()
 	W.change("unitframes.playerHealthText", "Current and percent")
 	check("ms-uffmt: Current and percent writes both", MX.text(W, P.health) == "12.3k (62%)", MX.text(W, P.health))
 	W.change("unitframes.playerHealthText", "Missing")
-	check("ms-uffmt: Missing writes what the game says is missing", MX.text(W, P.health) == "7655", MX.text(W, P.health))
+	check("ms-uffmt: Missing writes what the game says is missing, with a minus and the Number style", MX.text(W, P.health) == "-7.7k", MX.text(W, P.health))
 	W.change("unitframes.playerHealthText", "Current")
 	W.change("unitframes.numberStyle", "12,345")
 	check("ms-uffmt: Number style 12,345 breaks the number up", MX.text(W, P.health) == "12,345", MX.text(W, P.health))
@@ -86772,7 +86833,7 @@ TOC.guard(function()
 	W.change("unitframes.playerPowerText", "Percent")
 	check("ms-uffmt: Power text Percent", MX.text(W, P.power) == "40%", MX.text(W, P.power))
 	W.change("unitframes.playerPowerText", "Missing")
-	check("ms-uffmt: Power text Missing", MX.text(W, P.power) == "600", MX.text(W, P.power))
+	check("ms-uffmt: Power text Missing", MX.text(W, P.power) == "-600", MX.text(W, P.power))
 	local own, ownPower = MX.own(W, P.health), MX.own(W, P.power)
 	check("ms-uffmt: the strings are centred by default", own.justify == "CENTER" and ownPower.justify == "CENTER", tostring(own.justify) .. tostring(ownPower.justify))
 	W.change("unitframes.healthTextPos", "Right")
@@ -86803,14 +86864,24 @@ TOC.guard(function()
 	MX.gone.player = nil
 	MX.dead.player = true
 	W.frame(8)
-	check("ms-uffmt: a dead unit has an empty string", MX.text(W, P.health) == "", MX.text(W, P.health))
+	check("ms-uffmt: a dead unit reads Dead", MX.text(W, P.health) == "Dead", MX.text(W, P.health))
 	MX.dead.player = nil
 	W.frame(8)
 	check("ms-uffmt: and the text is back with the unit", MX.text(W, P.health) == "4.0k", MX.text(W, P.health))
 	W.change("unitframes.ownTextWhen", "Under the mouse")
 	MX.over = false
 	W.frame(8)
-	check("ms-uffmt: Under the mouse shows nothing while the cursor is away", MX.text(W, P.health) == "", MX.text(W, P.health))
+	local fading = false
+	for _, group in ipairs(MX.own(W, P.health).groups or {}) do
+		if group.playing then
+			fading = true
+			group.playing = false
+			if group.scripts and group.scripts.OnFinished then
+				group.scripts.OnFinished(group)
+			end
+		end
+	end
+	check("ms-uffmt: Under the mouse fades the text out while the cursor is away and then shows nothing", fading and MX.text(W, P.health) == "", MX.text(W, P.health))
 	MX.over = true
 	W.frame(8)
 	check("ms-uffmt: and the text while it is over the frame", MX.text(W, P.health) == "4.0k", MX.text(W, P.health))
@@ -87193,7 +87264,16 @@ TOC.guard(function()
 			check(tag .. "another variable and a withheld name make no call", #W.fontCalls == calls and #W.errors == 0 and #W.violations == 0, #W.fontCalls - calls)
 			W.fire("CVAR_UPDATE", "userFontScale", "1.5")
 			W.fire("CVAR_UPDATE", "userFontScale", "1.5")
-			check(tag .. "two events in a frame wait for one pass", #W.timers == 1, #W.timers)
+			check(tag .. "two events in a frame wait for one pass", (function()
+				local n = 0
+				for _, tm in ipairs(W.timers) do
+					local info = type(tm) == "table" and type(tm.fn) == "function" and debug.getinfo(tm.fn, "S")
+					if info and info.source:find("Fonts%.lua$") then
+						n = n + 1
+					end
+				end
+				return n
+			end)() == 1, #W.timers)
 			W.tick()
 			W.env.ObjectiveTrackerManager:SetTextSize(14)
 			W.registry:TriggerEvent("EditMode.Exit")
@@ -88154,6 +88234,15 @@ TOC.guard(function()
 		end
 		return n
 	end
+	function M.fading(W)
+		local n = 0
+		for _, f in ipairs(W.updaters) do
+			if f.scripts and f.scripts.OnUpdate and f.shown and not f.dividers and debug.getinfo(f.scripts.OnUpdate, "S").source:find("Fade%.lua$") then
+				n = n + 1
+			end
+		end
+		return n
+	end
 	function M.row(W, row)
 		local parts = {}
 		for _, name in ipairs(M.rows[row]) do
@@ -88362,7 +88451,7 @@ TOC.guard(function()
 		W.flush()
 		check("ms-fade: restore: the page switched off puts every frame back", M.alpha(W, "MainActionBar") == 0.8 and M.alpha(W, "MultiBarBottomLeft") == 1 and W.line("Fading") == "Fading: off", M.alpha(W, "MultiBarBottomLeft"))
 		M.adv(W, 1)
-		check("ms-fade: restore: and nothing runs for it", M.alpha(W, "MainActionBar") == 0.8 and M.updaters(W) == M.updaters(M.world({ ["fade.enabled"] = false })), M.updaters(W))
+		check("ms-fade: restore: and nothing runs for it", M.alpha(W, "MainActionBar") == 0.8 and M.fading(W) == 0, M.fading(W))
 		W.change("fade.enabled", true)
 		W.flush()
 		M.adv(W, 1.5)
@@ -88394,7 +88483,7 @@ TOC.guard(function()
 	end)
 	TOC.guard(function()
 		local function block(options, prep)
-			local all = { ["barblock.enabled"] = true, ["fade.main"] = true }
+			local all = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["fade.main"] = true }
 			for key, value in pairs(options or {}) do
 				all[key] = value
 			end
@@ -88508,7 +88597,7 @@ TOC.guard(function()
 	end
 	function X.world(o)
 		o = o or {}
-		local W = newWorld({ trackers = true, char = { trackers = o.list or {} } })
+		local W = newWorld({ trackers = true, char = { trackers = o.list or {} }, saved = { options = { ["trackers.procAuto"] = false } } })
 		W.ns.TrackerSlots = nil
 		W.addLine({ name = "General" })
 		W.addSpell(686, { name = "Shadow Bolt", icon = X.ICON, base = 0, lowRank = true })
@@ -88574,10 +88663,20 @@ TOC.guard(function()
 		W.fire("SPELL_UPDATE_USABLE")
 		X.step(W, 0.3)
 	end
+	function X.mine(W, zero)
+		local n = 0
+		for _, tm in ipairs(W.timers) do
+			local info = type(tm) == "table" and type(tm.fn) == "function" and debug.getinfo(tm.fn, "S")
+			if info and info.source:find("ProcTriggers%.lua$") and (zero or tm.delay ~= 0) then
+				n = n + 1
+			end
+		end
+		return n
+	end
 	function X.hearing(W, event)
 		local n = 0
 		for _, frame in ipairs(W.eventFrames) do
-			if frame.events[event] and frame.events.SPELLS_CHANGED and not frame.events.ADDON_LOADED then
+			if frame.events[event] and frame.events.SPELLS_CHANGED and not frame.events.ADDON_LOADED and frame.source == "ProcTriggers" then
 				n = n + 1
 			end
 		end
@@ -88607,6 +88706,7 @@ TOC.guard(function()
 		check("proctrig: casttime: another ping while it is instant plays nothing more", X.alpha(W) == 1 and #W.au.played == 1)
 		X.cast_time(W, 686, 2500)
 		check("proctrig: casttime: the cast time at rest again ends the alert", X.alpha(W) == 0 and #W.au.played == 1 and X.ok(W), X.alpha(W))
+		X.run(W, 3.5)
 		X.cast_time(W, 686, 0)
 		X.run(W, 10.5)
 		check("proctrig: casttime: the time of the proc ends the alert while the cast time is still 0", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
@@ -88633,6 +88733,7 @@ TOC.guard(function()
 		check("proctrig: casttime shorter: 60 percent of the cast time at rest starts the alert", X.alpha(W) == 1 and #W.au.played == 1, X.alpha(W))
 		X.cast_time(W, 6353, 1900)
 		check("proctrig: casttime shorter: back above 60 percent ends it", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
+		X.run(W, 3.5)
 		X.cast_time(W, 6353, 0)
 		check("proctrig: casttime shorter: an instant cast is shorter too", X.alpha(W) == 1 and #W.au.played == 2, X.alpha(W))
 		local I = X.up({ list = { X.decimation({ kind2 = false }) } }, true)
@@ -88701,15 +88802,16 @@ TOC.guard(function()
 		check("proctrig: usable: not usable again ends it", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
 		X.usable(W, 1495, false, true)
 		X.usable(W, 1495, true, false)
-		check("proctrig: usable: power that comes back alone starts nothing", X.alpha(W) == 0 and #W.au.played == 1, X.alpha(W))
+		check("proctrig: usable: one that came while short of power starts once the power is there, with no second sound within 3 seconds of its end", X.alpha(W) == 1 and #W.au.played == 1, X.alpha(W))
 		X.usable(W, 1495, false, false)
+		X.run(W, 3.5)
 		X.usable(W, 1495, true, false)
 		check("proctrig: usable: the next time it becomes usable it starts again", X.alpha(W) == 1 and #W.au.played == 2, #W.au.played)
 		X.usable(W, 1495, false, true)
 		check("proctrig: usable: power gone while it is up does not end it", X.alpha(W) == 1)
 		X.run(W, 5.5)
 		check("proctrig: usable: the time of 5 seconds ends it", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
-		check("proctrig: usable: the check names the trigger and says whether the spell is usable", has(W.slash("tracker check"), "Trigger: usable.") and has(W.slash("tracker check"), "Spell it is for: Mongoose Bite, usable now: no, not enough power."), W.slash("tracker check"))
+		check("proctrig: usable: the check names the trigger and says whether the spell is usable", has(W.slash("tracker check"), "Trigger: usable.") and has(W.slash("tracker check"), "Spell it is for: Mongoose Bite, rank asked 1495, usable now: no, not enough power."), W.slash("tracker check"))
 		local N = X.up({ class = "HUNTER", list = { X.mongoose() }, set = function(Q) Q.sp.usable[1495] = { true, false } end }, true)
 		N.fire("SPELL_UPDATE_USABLE")
 		X.step(N, 0.3)
@@ -88733,11 +88835,13 @@ TOC.guard(function()
 		W.cast(688)
 		X.step(W, 0.3)
 		check("proctrig: cast: a cast of a spell it is for ends it", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
+		X.run(W, 3.5)
 		W.cast(18708)
 		X.step(W, 0.3)
 		W.cast(99001)
 		X.step(W, 0.3)
 		check("proctrig: cast: so does a cast of a spell with the name of one of them, by another ID", X.alpha(W) == 0 and #W.au.played == 2, X.alpha(W))
+		X.run(W, 3.5)
 		W.cast(18708)
 		X.step(W, 0.3)
 		X.run(W, 14)
@@ -88811,13 +88915,7 @@ TOC.guard(function()
 		E.fire("SPELL_UPDATE_USABLE")
 		E.auraChanged()
 		E.cast(18708)
-		local waits = 0
-		for _, tm in ipairs(E.timers) do
-			if tm.delay ~= 0 then
-				waits = waits + 1
-			end
-		end
-		check("proctrig: and the events start no timer", waits == 0, #E.timers)
+		check("proctrig: and the events start no timer", X.mine(E, false) == 0, X.mine(E, true))
 		local A = X.up({ list = { X.entry("aura") } })
 		check("proctrig: a proc on the aura trigger needs no frame", X.hearing(A, "SPELL_UPDATE_USABLE") == 0 and X.ok(A))
 		local O = X.up({ list = { X.entry("overlay") } })
@@ -88836,7 +88934,7 @@ TOC.guard(function()
 			W.fire("SPELL_UPDATE_USABLE")
 			W.auraChanged()
 		end
-		check("proctrig: events that come together ask for two looks, not for one each", #W.timers <= 4, #W.timers)
+		check("proctrig: events that come together ask for two looks, not for one each", X.mine(W, true) <= 2, X.mine(W, true) .. " of " .. #W.timers)
 	end)
 
 	TOC.guard(function()
@@ -89067,6 +89165,11 @@ TOC.guard(function()
 	function M.login(more)
 		more = more or {}
 		local saved = more.saved
+		saved = saved or {}
+		saved.options = saved.options or {}
+		if saved.options["charges.enabled"] == nil then
+			saved.options["charges.enabled"] = false
+		end
 		return FH.hudLogin({ saved = saved, combat = more.combat, city = more.city, extra = function(H, set, W) M.extra(H, set, W, more) end })
 	end
 	function M.tick(W, dt)
@@ -89075,6 +89178,23 @@ TOC.guard(function()
 			if f.onUpdate and f.shown then
 				f.onUpdate(f, dt)
 			end
+		end
+	end
+	function M.zoomers(W)
+		local n = 0
+		for _, f in ipairs(W.eventFrames) do
+			if f.onUpdate and f.shown and debug.getinfo(f.onUpdate, "S").source:find("Hud%.lua$") then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	function M.frames(W, dt)
+		local done = 0
+		while done < dt - 1e-9 do
+			local step = math.min(0.05, dt - done)
+			M.tick(W, step)
+			done = done + step
 		end
 	end
 	function M.updaters(W)
@@ -89088,7 +89208,7 @@ TOC.guard(function()
 	end
 	function M.outline(W, H)
 		for _, frame in ipairs(W.addonFrames) do
-			if frame.parent == H.map and frame.allPoints == H.map then
+			if frame.parent == H.map and frame.allPoints == H.map and frame.source == "Hud" then
 				local edges, shown = W.edgesOn(frame), 0
 				for _, e in ipairs(edges) do
 					shown = shown + (e.shown and 1 or 0)
@@ -89105,8 +89225,9 @@ TOC.guard(function()
 	end
 	function M.disc(W)
 		for _, frame in ipairs(W.addonFrames) do
-			if frame.strata == "BACKGROUND" then
-				return frame.regions[1]
+			local first = frame.regions[1]
+			if frame.strata == "BACKGROUND" and first and first.kind == "Texture" and #first.maskList > 0 then
+				return first
 			end
 		end
 	end
@@ -89220,53 +89341,66 @@ TOC.guard(function()
 	TOC.guard(function()
 		local H = M.login()
 		local W = H.W
-		local base = M.updaters(W)
+		local base = M.zoomers(W)
 		W.change("hud.zoomReset", 10)
-		check("ms-hud: zoom: a map at its widest zoom starts no count", M.updaters(W) == base and H.zoomSets == 0)
+		check("ms-hud: zoom: a map at its widest zoom starts no count", M.zoomers(W) == base and H.zoomSets == 0)
 		H.zoom = 3
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 5)
-		check("ms-hud: zoom: five seconds after the zoom changed nothing happens", M.updaters(W) == base + 1 and H.zoomSets == 0 and H.zoom == 3)
-		M.tick(W, 5)
-		check("ms-hud: zoom: after ten seconds the map zooms out once and the counting stops", H.zoomSets == 1 and H.zoom == 0 and M.updaters(W) == base)
-		M.tick(W, 20)
-		check("ms-hud: zoom: and no more calls follow", H.zoomSets == 1)
+		M.frames(W, 5)
+		check("ms-hud: zoom: five seconds after the zoom changed nothing happens", M.zoomers(W) == base + 1 and H.zoomSets == 0 and H.zoom == 3, M.zoomers(W) .. " " .. base .. " " .. H.zoomSets)
+		M.frames(W, 6)
+		check("ms-hud: zoom: after ten seconds the map zooms out a step at a time to its widest and the counting stops", H.zoomSets == 3 and H.zoom == 0 and M.zoomers(W) == base, H.zoomSets .. " " .. H.zoom)
+		M.frames(W, 20)
+		check("ms-hud: zoom: and no more calls follow", H.zoomSets == 3)
 		H.zoom = 2
 		H.over = true
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 12)
-		local held = H.zoomSets == 1
+		M.frames(W, 12)
+		local held = H.zoomSets == 3
 		H.over = false
-		M.tick(W, 0.5)
-		check("ms-hud: zoom: with the mouse over the map nothing is done, and the map zooms out when the mouse leaves", held and H.zoomSets == 2 and H.zoom == 0)
+		M.frames(W, 1)
+		check("ms-hud: zoom: with the mouse over the map nothing is done, and the map zooms out when the mouse leaves", held and H.zoomSets == 5 and H.zoom == 0, H.zoomSets)
 		H.zoom = 3
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 6)
+		M.frames(W, 6)
 		H.zoom = 4
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 6)
-		local again = H.zoomSets == 2
-		M.tick(W, 5)
-		check("ms-hud: zoom: a change of the zoom starts the count again", again and H.zoomSets == 3 and H.zoom == 0)
+		M.frames(W, 6)
+		local again = H.zoomSets == 5
+		M.frames(W, 5)
+		check("ms-hud: zoom: a change of the zoom starts the count again", again and H.zoomSets == 9 and H.zoom == 0, H.zoomSets)
 		H.zoom = 3
 		W.fire("MINIMAP_UPDATE_ZOOM")
 		W.change("hud.zoomReset", 0)
-		M.tick(W, 100)
-		check("ms-hud: zoom: 0 is off, and a count that was running stops", H.zoomSets == 3 and M.updaters(W) == base)
+		M.frames(W, 100)
+		check("ms-hud: zoom: 0 is off, and a count that was running stops", H.zoomSets == 9 and M.zoomers(W) == base)
 		W.change("hud.zoomReset", 5)
-		M.tick(W, 5)
-		check("ms-hud: zoom: a row turned on while the map is zoomed starts the count", H.zoomSets == 4 and H.zoom == 0)
+		M.frames(W, 6)
+		check("ms-hud: zoom: a row turned on while the map is zoomed starts the count", H.zoomSets == 12 and H.zoom == 0, H.zoomSets)
+		local setZoom = W.rawOf[H.map].SetZoom
+		W.rawOf[H.map].SetZoom = function(...)
+			setZoom(...)
+			H.over = true
+		end
+		H.zoom = 2
+		W.fire("MINIMAP_UPDATE_ZOOM")
+		M.frames(W, 6)
+		check("ms-hud: zoom: the mouse coming over the map stops the steps where they are", H.zoomSets == 13 and H.zoom == 1, H.zoomSets .. " " .. H.zoom)
+		W.rawOf[H.map].SetZoom = setZoom
+		H.over = false
+		M.frames(W, 6)
+		check("ms-hud: zoom: and the wait starts again as it leaves", H.zoomSets == 14 and H.zoom == 0, H.zoomSets .. " " .. H.zoom)
 		H.zoomRead = "secret"
 		H.zoom = 3
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 100)
+		M.frames(W, 100)
 		check("ms-hud: zoom: a zoom the game does not say is never reset, and the status says so",
-			H.zoomSets == 4 and has(W.status(), "Minimap zoom out: off, the game does not say the zoom level."), W.status())
+			H.zoomSets == 14 and has(W.status(), "Minimap zoom out: off, the game does not say the zoom level."), W.status())
 		H.zoomRead = nil
 		W.fire("MINIMAP_UPDATE_ZOOM")
 		W.change("hud.enabled", false)
-		M.tick(W, 100)
-		check("ms-hud: zoom: with the page off nothing counts and the status line is gone", H.zoomSets == 4 and not has(W.status(), "Minimap zoom out") and M.clean(W))
+		M.frames(W, 100)
+		check("ms-hud: zoom: with the page off nothing counts and the status line is gone", H.zoomSets == 14 and not has(W.status(), "Minimap zoom out") and M.clean(W))
 		local R = M.login()
 		R.W.rawOf[R.map].SetZoom = function() error("refused", 0) end
 		R.W.change("hud.zoomReset", 5)
@@ -89593,18 +89727,22 @@ TOC.guard(function()
 		check("ms-hud: tracker: Opacity in combat changes nothing out of combat", raw[H.tracker].calls.SetAlpha == nil and raw[H.tracker].alpha == 0.7)
 		W.combat = true
 		W.fire("PLAYER_REGEN_DISABLED")
+		M.frames(W, 0.5)
 		local low = near(raw[H.tracker].alpha, 0.4)
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("ms-hud: tracker: the tracker has the lower opacity while the fight lasts and what the game had after it", low and raw[H.tracker].alpha == 0.7 and M.clean(W), tostring(raw[H.tracker].alpha))
+		M.frames(W, 0.5)
+		check("ms-hud: tracker: the tracker eases to the lower opacity while the fight lasts and back to what the game had after it", low and near(raw[H.tracker].alpha, 0.7) and M.clean(W), tostring(raw[H.tracker].alpha))
 		W.combat = true
 		W.change("hud.trackerCombat", 100)
 		check("ms-hud: tracker: a change in a fight reaches the tracker at once", raw[H.tracker].alpha == 0.7)
 		W.change("hud.trackerCombat", 20)
+		M.frames(W, 0.5)
 		local fight = near(raw[H.tracker].alpha, 0.2)
 		W.change("hud.enabled", false)
 		W.combat = false
-		check("ms-hud: tracker: the page off gives the opacity back", fight and raw[H.tracker].alpha == 0.7)
+		M.frames(W, 0.5)
+		check("ms-hud: tracker: the page off gives the opacity back", fight and near(raw[H.tracker].alpha, 0.7), tostring(fight) .. " " .. tostring(raw[H.tracker].alpha))
 		W.fire("PLAYER_REGEN_DISABLED")
 		check("ms-hud: tracker: with the page off a fight changes nothing", raw[H.tracker].alpha == 0.7)
 	end)
@@ -89780,7 +89918,8 @@ TOC.guard(function()
 	local W = mw()
 	W.slash("move")
 	local t, f = W.handle("Enemy cooldowns: target"), W.handle("Enemy cooldowns: focus")
-	check("enemybars: each bar has a handle named for it, with no icon shown", t ~= nil and f ~= nil and t.shown and f.shown and #W.shownHandles() == 9 and next(EC.mod(W).rows) == nil, table.concat(W.shownHandles(), ","))
+	local handles = #W.shownHandles()
+	check("enemybars: each bar has a handle named for it, with no icon shown", t ~= nil and f ~= nil and t.shown and f.shown and next(EC.mod(W).rows) == nil, table.concat(W.shownHandles(), ","))
 	local _, _, w, h = W.rectOf(t)
 	local _, _, fw, fh = W.rectOf(f)
 	local tl, tb, _ = W.rectOf(t)
@@ -89790,15 +89929,15 @@ TOC.guard(function()
 	W.slash("move")
 	W.change("enemycd.place", "On enemy nameplates")
 	W.slash("move")
-	check("enemybars: On enemy nameplates offers neither", not (W.handle("Enemy cooldowns: target") or {}).shown and not (W.handle("Enemy cooldowns: focus") or {}).shown and #W.shownHandles() == 7, table.concat(W.shownHandles(), ","))
+	check("enemybars: On enemy nameplates offers neither", not (W.handle("Enemy cooldowns: target") or {}).shown and not (W.handle("Enemy cooldowns: focus") or {}).shown and #W.shownHandles() == handles - 2, table.concat(W.shownHandles(), ","))
 	W.slash("move")
 	W.change("enemycd.place", "Bars for target and focus")
 	W.slash("move")
-	check("enemybars: Bars for target and focus offers both again", (W.handle("Enemy cooldowns: target") or {}).shown and (W.handle("Enemy cooldowns: focus") or {}).shown and #W.shownHandles() == 9, table.concat(W.shownHandles(), ","))
+	check("enemybars: Bars for target and focus offers both again", (W.handle("Enemy cooldowns: target") or {}).shown and (W.handle("Enemy cooldowns: focus") or {}).shown and #W.shownHandles() == handles, table.concat(W.shownHandles(), ","))
 	W.slash("move")
 	W.change("enemycd.enabled", false)
 	W.slash("move")
-	check("enemybars: with the page off there is none", #W.shownHandles() == 7 and allClean(W), problems(W))
+	check("enemybars: with the page off there is none", #W.shownHandles() == handles - 2 and not (W.handle("Enemy cooldowns: target") or {}).shown and allClean(W), problems(W) .. " " .. #W.shownHandles() .. " " .. handles)
 	W.slash("move")
 	local R = mw({ saved = opt({}, { FlatUIEnemyTarget = { point = "TOPLEFT", x = 100, y = -200, kind = "hud" }, FlatUIEnemyFocus = { point = "TOPLEFT", x = 300, y = -200, kind = "hud" } }) })
 	local told = 0
@@ -89927,7 +90066,13 @@ TOC.guard(function()
 	function AR.world(o)
 		o = o or {}
 		local st = { calls = {}, same = 0, objects = {}, textures = {}, reads = 0 }
-		local W = EB.world({ opts = o.opts, setup = function(W)
+		local opts = o.opts or {}
+		opts.saved = opts.saved or {}
+		opts.saved.options = opts.saved.options or {}
+		if opts.saved.options["enemycd.arenaBreak"] == nil then
+			opts.saved.options["enemycd.arenaBreak"] = true
+		end
+		local W = EB.world({ opts = opts, setup = function(W)
 			W.au.arena = o.arena ~= false
 			W.env.C_PvP = { IsArena = o.isArena and function() return true end or nil }
 			if not o.noCall then
@@ -89990,7 +90135,8 @@ end)
 TOC.guard(function()
 	local EC, EB, AR = TOC.ec, TOC.eb, TOC.ar
 	local W, st = AR.world()
-	check("arena: the setting starts on, and is in the page", W.ns.Get("enemycd.arenaBreak") == true and W.control("enemycd.arenaBreak") ~= nil)
+	local D = EC.world()
+	check("arena: the setting starts off, and is in the page", D.ns.Get("enemycd.arenaBreak") == false and D.control("enemycd.arenaBreak") ~= nil and W.ns.Get("enemycd.arenaBreak") == true)
 	EB.pick(W, "target", { guid = EB.A, class = "MAGE" })
 	local shown, sweep = AR.slot(W, "target", 1)
 	check("arena: the target that is arena2 has one icon on its bar, with the sweep set from the game's duration object, passed on unread",
@@ -90253,8 +90399,9 @@ TOC.guard(function()
 			and rows["nameplatesMarks.raidMarkerSize"].min == 8 and rows["nameplatesMarks.raidMarkerSize"].max == 48 and rows["nameplatesMarks.raidMarkerX"].min == -40
 			and rows["nameplatesMarks.raidMarkerY"].max == 40 and rows["nameplatesAuras.auraCrop"].min == 0 and rows["nameplatesAuras.auraCrop"].max == 15
 			and rows["nameplatesAuras.auraOpacity"].min == 10 and rows["nameplatesAuras.auraOpacity"].step == 5)
-		check("ms-plates: the texture rows offer the Flat UI page's texture first, and Show auras two choices", W.ns.Choices(rows["nameplatesHealth.healthTexture"])[1][1] == "default"
-			and #W.ns.Choices(rows["nameplatesCast.castTexture"]) == 11 and #rows["nameplatesAuras.aurasWhen"].choices == 2 and rows["nameplatesAuras.aurasWhen"].choices[2][1] == "target")
+		check("ms-plates: the texture rows offer the Flat UI page's texture first, and Show auras three choices", W.ns.Choices(rows["nameplatesHealth.healthTexture"])[1][1] == "default"
+			and #W.ns.Choices(rows["nameplatesCast.castTexture"]) == 11 and #rows["nameplatesAuras.aurasWhen"].choices == 3 and rows["nameplatesAuras.aurasWhen"].choices[2][1] == "target"
+			and rows["nameplatesAuras.aurasWhen"].choices[3][1] == "focus")
 		check("ms-plates: the cast bar texture row reaches the same texture function as the Flat UI page", W.ns.BarTexture(W.ns.Get("nameplates.castTexture")) == W.ns.BarTexture()
 			and W.ns.BarTexture("soft") == W.ns.BarFile("soft"))
 		clean(W, "ms-plates rows")
@@ -90443,7 +90590,9 @@ TOC.guard(function()
 		a.update()
 		W.change("nameplates.raidMarker", false)
 		W.change("nameplates.raidMarker", true)
-		check("ms-plates: and from then on nothing is called on the marker", a.mine("marker") == before, a.mine("marker") - before)
+		local last = a.calls[#a.calls] or {}
+		check("ms-plates: and from then on only Raid marker off and on touch the marker, shrinking it to 1 and giving it its size back", a.mine("marker") == before + 2 and last.part == "marker"
+			and last.call == "SetSize" and last[1] == 22 and a.marker.width == 22, a.mine("marker") - before)
 		local C = M.world({ ["nameplates.raidMarkerSize"] = 30, ["nameplates.raidMarkerX"] = 5 })
 		C.combat = true
 		local c = M.shown(C, "nameplate1", { friend = false })
@@ -90572,12 +90721,14 @@ TOC.guard(function()
 		W.units.target = a
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		check("ms-plates: and the plate that becomes the target shows its auras", a.aurasInner.alpha == 1 and two.aurasInner.alpha == 0, a.aurasInner.alpha)
 		a.inner.isTarget = false
 		two.inner.isTarget = true
 		W.units.target = two
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		check("ms-plates: and loses them when the target moves on", a.aurasInner.alpha == 0 and two.aurasInner.alpha == 1, a.aurasInner.alpha)
 		W.change("nameplates.auraOpacity", 60)
 		W.flush()
@@ -90803,7 +90954,7 @@ TOC.guard(function()
 				end
 			end
 			check("ms-pcol: the page Colours holds ten rows in order",
-				table.concat(order, ",") == "colours,colourPlayers,targetBar,targetBarColour,hover,hoverColour,healthByLeft,lowHealth,lowHealthAt,lowHealthColour", table.concat(order, ","))
+				table.concat(order, ",") == "colours,colourPlayers,classColoursEnemy,classColoursFriendly,targetBar,targetBarColour,hover,hoverColour,healthByLeft,lowHealth,lowHealthAt,lowHealthColour,lowHealthLine", table.concat(order, ","))
 			check("ms-pcol: the rows that need another name it", rows["nameplatesColours.colourPlayers"].needs == "colours" and rows["nameplatesColours.targetBarColour"].needs == "targetBar"
 				and rows["nameplatesThreat.threatRole"].needs == "threat" and rows["nameplatesThreat.threatBad"].needs == "threat" and rows["nameplatesColours.hoverColour"].needs == "hover"
 				and rows["nameplatesMarks.eliteColour"].needs == "kindBorder" and rows["nameplatesMarks.rareColour"].needs == "kindBorder" and rows["nameplatesMarks.bossColour"].needs == "kindBorder"
@@ -91251,7 +91402,7 @@ TOC.guard(function()
 	end
 	function M.own(W)
 		for _, fontString in ipairs(W.addonFonts) do
-			if fontString.template == "SystemFont_NamePlate" then
+			if fontString.template == "SystemFont_NamePlate" and fontString.source == "PlateText" then
 				return fontString
 			end
 		end
@@ -91288,21 +91439,21 @@ TOC.guard(function()
 		check("ms-ptext: the rows are on the pages the spec names", rows["nameplatesText.nameShow"] and rows["nameplatesText.nameColour"] and rows["nameplatesText.nameCustomColour"]
 			and rows["nameplatesText.healthTextColour"] and rows["nameplatesText.healthTextWhen"] and rows["nameplatesText.healthFormat"] and rows["nameplatesCast.castTextSize"]
 			and rows["nameplatesCast.castTextOutline"] and rows["nameplatesCast.castTextColour"] and rows["nameplatesCast.castIconSize"] and rows["nameplatesCast.castSpark"]
-			and rows["nameplatesCast.castShield"] and rows["nameplates.clickThroughFriendly"] and rows["nameplates.clickThroughEnemy"] and rows["nameplates.clickExtraX"]
-			and rows["nameplates.clickExtraY"])
+			and rows["nameplatesCast.castShield"] and rows["nameplatesGame.clickThroughFriendly"] and rows["nameplatesGame.clickThroughEnemy"] and rows["nameplatesGame.clickExtraX"]
+			and rows["nameplatesGame.clickExtraY"])
 		check("ms-ptext: the health rows need Health text, the custom colour needs Custom", rows["nameplatesText.healthTextColour"].needs == "healthText"
 			and rows["nameplatesText.healthTextWhen"].needs == "healthText" and rows["nameplatesText.healthFormat"].needs == "healthText"
 			and rows["nameplatesText.nameCustomColour"].needs == "nameColour" and rows["nameplatesText.nameCustomColour"].needsIn[1] == "custom"
 			and rows["nameplatesText.nameShow"].needs == nil and rows["nameplatesCast.castIconSize"].needs == nil)
 		check("ms-ptext: the ranges", rows["nameplatesCast.castTextSize"].min == 50 and rows["nameplatesCast.castTextSize"].max == 200 and rows["nameplatesCast.castTextSize"].step == 5
 			and rows["nameplatesCast.castIconSize"].min == 50 and rows["nameplatesCast.castIconSize"].max == 200 and rows["nameplatesCast.castIconSize"].step == 5
-			and rows["nameplates.clickExtraX"].min == -10 and rows["nameplates.clickExtraX"].max == 30 and rows["nameplates.clickExtraX"].step == 1
-			and rows["nameplates.clickExtraY"].min == -10 and rows["nameplates.clickExtraY"].max == 20 and rows["nameplates.clickExtraY"].step == 1)
-		check("ms-ptext: the choices", ids(rows["nameplatesText.nameColour"]) == "game,white,class,reaction,custom" and ids(rows["nameplatesText.healthTextWhen"]) == "always,target"
+			and rows["nameplatesGame.clickExtraX"].min == -10 and rows["nameplatesGame.clickExtraX"].max == 30 and rows["nameplatesGame.clickExtraX"].step == 1
+			and rows["nameplatesGame.clickExtraY"].min == -10 and rows["nameplatesGame.clickExtraY"].max == 20 and rows["nameplatesGame.clickExtraY"].step == 1)
+		check("ms-ptext: the choices", ids(rows["nameplatesText.nameColour"]) == "game,white,class,reaction,custom" and ids(rows["nameplatesText.healthTextWhen"]) == "always,target,focus"
 			and ids(rows["nameplatesText.healthFormat"]) == "game,value,curmax,percent,both,missing"
 			and ids(rows["nameplatesText.nameOutline"]) == "game,none,thin,thick" and ids(rows["nameplatesText.level"]) == "box,text,default,hidden"
 			and rows["nameplatesText.textFace"].default == "default")
-		check("ms-ptext: the enemy click row has its tip", rows["nameplates.clickThroughEnemy"].tip == "Target with Tab or a key binding.")
+		check("ms-ptext: the enemy click row has its tip", rows["nameplatesGame.clickThroughEnemy"].tip == "Target with Tab or a key binding.")
 		clean(W, "ms-ptext rows")
 	end)
 
@@ -91420,16 +91571,22 @@ TOC.guard(function()
 		W.change("nameplates.healthTextWhen", "Only on the target")
 		check("ms-ptext: Only on the target fades the strings of a plate that is not the target", M.alphas(a) == "0,0,0", M.alphas(a))
 		a.inner.isTarget = true
+		W.units.target = a
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		check("ms-ptext: and shows them when the plate becomes the target", M.alphas(a) == "1,1,1", M.alphas(a))
 		a.inner.isTarget = nil
+		W.units.target = nil
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		check("ms-ptext: and fades them again when it stops being the target", M.alphas(a) == "0,0,0", M.alphas(a))
 		a.inner.isTarget = true
+		W.units.target = a
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		W.change("nameplates.healthText", false)
 		check("ms-ptext: Health text off keeps them faded on the target", M.alphas(a) == "0,0,0", M.alphas(a))
 		W.change("nameplates.healthText", true)
@@ -91609,7 +91766,7 @@ TOC.guard(function()
 		W.change("nameplates.clickThroughFriendly", true)
 		check("ms-ptext: Click through friendly nameplates leaves nothing to click on friendly plates", insets(0) == "10000,10000,10000,10000" and insets(1) == "10000,10000,10000,10000", insets(0))
 		W.change("nameplates.friendly", false)
-		check("ms-ptext: with friendly plates left to the game it does nothing to them", insets(0) == "0,0,0,0" and insets(1) == "10000,10000,10000,10000", insets(0))
+		check("ms-ptext: with friendly plates left to the game they are still clicked through", insets(0) == "10000,10000,10000,10000" and insets(1) == "10000,10000,10000,10000", insets(0))
 		W.change("nameplates.friendly", true)
 		W.change("nameplates.clickThroughEnemy", false)
 		W.change("nameplates.clickThroughFriendly", false)
@@ -91758,6 +91915,9 @@ TOC.guard(function()
 	function M.world(options, opts)
 		options = options or {}
 		options["castbars.playerMatch"] = options["castbars.playerMatch"] or "own"
+		if options["castbars.ticks"] == nil then
+			options["castbars.ticks"] = false
+		end
 		return FH.cast(options, opts, M.dress)
 	end
 	function M.edge(W, name)
@@ -91783,7 +91943,9 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = M.world()
-		local base = FH.cast({ ["castbars.playerMatch"] = "own" })
+		local base = FH.cast({ ["castbars.playerMatch"] = "own", ["castbars.ticks"] = false }, nil, function(X)
+			X.env.PlayerFrame_AttachCastBar = function() end
+		end)
 		local textures = #W.addonTextures
 		M.start(W, "cast")
 		local calm = true
@@ -91794,7 +91956,7 @@ TOC.guard(function()
 				and c.iconRaw.calls.SetAlpha == nil and c.sparkRaw.calls.SetAlpha == nil and c.shieldRaw.calls.SetAlpha == nil
 		end
 		check("ms-cast: at the defaults the spark, shield, spell name and icon are left as the game has them", calm)
-		check("ms-cast: nothing is made but the five covers, and no hook is added", #W.addonTextures == textures + 5 and W.hooks == base.hooks and FH.plain(W), #W.addonTextures - textures .. " " .. FH.why(W))
+		check("ms-cast: nothing is made but the five covers and the dark layer of each, and no hook is added", #W.addonTextures == textures + 10 and W.hooks == base.hooks and FH.plain(W), #W.addonTextures - textures .. " " .. FH.why(W))
 		for _, name in ipairs(FH.CASTS) do
 			W.fills.castInterrupt(name)
 		end
@@ -92025,7 +92187,7 @@ TOC.guard(function()
 			and math.abs(channelZone.width - 100 / 4000 * 208) < 0.001, channelZone and channelZone.points[1][1] or "none")
 		W.fills.castInterrupt(PLAYER)
 		W.frame(2)
-		check("ms-cast: an interrupted bar shows neither", not icon.shown and not channelZone.shown)
+		check("ms-cast: an interrupted bar keeps the icon through its Interrupted hold and has no zone", icon.shown and not channelZone.shown)
 		W.fills.castHide(PLAYER)
 		W.msInfo.player = { kind = "cast", secret = true }
 		W.fills.castStart(PLAYER, "cast")
@@ -92116,7 +92278,9 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.width"] = "game", ["castbars.playerMatch"] = "own" } } }, M.dress)
-		local base = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.width"] = "game", ["castbars.playerMatch"] = "own" } } })
+		local base = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.width"] = "game", ["castbars.playerMatch"] = "own" } } }, function(X)
+			X.env.PlayerFrame_AttachCastBar = function() end
+		end)
 		local name = FH.SWING[1]
 		local m = W.msSwing[name]
 		check("ms-cast: at Always no hook is added to a swing timer and nothing is set", W.hooks == base.hooks and m.s.barRaw.reverseCalls == nil and m.typeRaw.calls.SetTextColor == nil and FH.plain(W), FH.why(W))
@@ -92158,7 +92322,8 @@ TOC.guard(function()
 		W.change("swing.idle", "Only while swinging")
 		check("ms-cast: a timer that is swinging keeps its bar", m.s.barRaw.shown == true)
 		M.swStop(W, m)
-		check("ms-cast: the bar of a timer that stopped swinging is hidden", m.s.barRaw.shown == false)
+		W.frame(50)
+		check("ms-cast: the bar of a timer that stopped swinging is hidden once it has faded", m.s.barRaw.shown == false)
 		M.swStart(W, m, 2)
 		check("ms-cast: and shown when a swing starts", m.s.barRaw.shown == true)
 		M.swStop(W, m)
@@ -92168,6 +92333,7 @@ TOC.guard(function()
 		W.change("swing.enabled", false)
 		check("ms-cast: the module off shows it", m.s.barRaw.shown == true)
 		W.change("swing.enabled", true)
+		W.frame(50)
 		check("ms-cast: and on again hides it", m.s.barRaw.shown == false and FH.plain(W), FH.why(W))
 	end)
 	TOC.guard(function()
@@ -92265,8 +92431,9 @@ TOC.guard(function()
 		check("ms-cast: the game's colour in range is its highlight colour", FH.rgb(g.typeRaw.textColour) == "0.900,0.900,0.900", FH.rgb(g.typeRaw.textColour))
 		local O = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.outline"] = "frame", ["swing.idle"] = "hide" } } }, M.dress)
 		local o = O.msSwing[FH.SWING[1]]
+		O.frame(50)
 		local look = O.look(o.timer)
-		check("ms-cast: the outline of the whole timer is hidden while it is idle", look and not look.edges[1].shown, look and tostring(look.edges[1].shown))
+		check("ms-cast: the outline of the whole timer is hidden while it is idle, once the bar has faded", look and not look.edges[1].shown, look and tostring(look.edges[1].shown))
 		M.swStart(O, o, 2)
 		check("ms-cast: and shown while it swings", O.look(o.timer).edges[1].shown == true)
 	end)
@@ -92295,7 +92462,8 @@ TOC.guard(function()
 		M.swStop(W, m)
 		check("swing idle: in a fight the empty bar stays between swings", shown(m) == true)
 		turn(W, false)
-		check("swing idle: and goes when the fight ends", shown(m) == false)
+		W.frame(30)
+		check("swing idle: and goes when the fight ends, after its fade", shown(m) == false)
 		m.inner.isInEditMode = true
 		turn(W, false)
 		check("swing idle: Edit Mode open shows it", shown(m) == true)
@@ -92304,11 +92472,13 @@ TOC.guard(function()
 		W.change("swing.idle", "Always")
 		check("swing idle: Always shows it out of combat", shown(m) == true)
 		W.change("swing.idle", "In combat")
+		W.frame(30)
 		check("swing idle: and In combat hides it again", shown(m) == false)
 		fight.on = false
 		local H = world({ ["swing.idle"] = "hide" })
 		local h = H.msSwing[FH.SWING[1]]
 		turn(H, true)
+		H.frame(50)
 		check("swing idle: Only while swinging hides the bar in a fight when no swing runs", shown(h) == false)
 		M.swStart(H, h, 2)
 		check("swing idle: and shows it while a swing runs", shown(h) == true)

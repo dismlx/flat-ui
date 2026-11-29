@@ -1409,6 +1409,9 @@ end
 
 function D.Up()
 	if D.path == "container" then
+		if not T.Open() then
+			return true
+		end
 		for _, parts in ipairs(D.list) do
 			local ok, shown = pcall(parts.button.IsShown, parts.button)
 			if not ok or IsSecret(shown) or shown == true then
