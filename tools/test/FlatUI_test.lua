@@ -65876,7 +65876,14 @@ function PT.runSetup()
 			["chat.tipShading"] = { { "chat.tipBackground", "darkblue" }, { "chat.tipOpacity", 100 } }, ["chat.tipOwn"] = { { "chat.tipBorder", "ffff0000" } },
 			["hud.lookOwn"] = { { "general.border", "ff3366cc" } },
 			["unitframes.classShape"] = { { "unitframes.portraitStyle", "icon" } },
+			["general.scale"] = { { "general.scaleBelow", false } },
+			["nameplates.threatSameColours"] = { { "nameplates.threatRole", "damage" }, { "nameplates.threatDamageGood", "ff112233" }, { "nameplates.threatDamageTransition", "ff223344" },
+				{ "nameplates.threatDamageBad", "ff334455" } },
+			["nameplates.threatFadeSame"] = { { "nameplates.threatRole", "damage" }, { "nameplates.threatFadeDamage", 20 } },
+			["nameplates.threatTanks"] = { { "nameplates.threatRole", "tank" } },
+			["nameplates.threatTankColour"] = { { "nameplates.threatRole", "tank" }, { "nameplates.threatTanks", true } },
 		}
+		local CLASS = { ["unitframes.energyTick"] = "ROGUE", ["combattext.petMissing"] = "HUNTER", ["combattext.petLow"] = "HUNTER" }
 		for _, number in ipairs(S.built) do
 			S.Go(S.PageOf(number))
 			local behaves, own = {}, {}
@@ -65901,6 +65908,8 @@ function PT.runSetup()
 				for _, need in ipairs(needs[path] or {}) do S.Set(need[1], need[2]) end
 				satisfy(def)
 				for key, value in pairs(pre[path] or {}) do S.Set(key, value) end
+				W.au.unit.player.class = CLASS[path] or (path:find("^nameplates%.overpower") and "WARRIOR") or (path:find("^nameplates%.combo") and "ROGUE")
+					or (path:find("^unitframes%.druidMana") and "DRUID") or "SHAMAN"
 				ns.SETUP_STEPS[number].draw = own[path] or stepDraw
 				S.Redraw()
 				local function shadows(raw)
@@ -65934,6 +65943,7 @@ function PT.runSetup()
 				end
 			end
 		end
+		W.au.unit.player.class = "SHAMAN"
 		check("setup: every drawn setting of every built step changes its drawing", drawn == 958 and #failed == 0, joined(failed) .. " " .. drawn)
 		clean(W, "setup drawings")
 	end)
@@ -66176,7 +66186,9 @@ function PT.runSetup()
 			NP.click(M, 2)
 			local minimal = M.env.FlatUIDB.profiles.Minimal
 			local jonFrames, baseline = {}, minimal ~= nil and next(minimal.movers) ~= nil
-			for _, spot in ipairs(M.ns.Setup.PresetOf("jon").movers) do jonFrames[spot.frame] = true end
+			for _, raw in ipairs(M.ns.SETUP_PROFILES) do
+				for _, spot in ipairs(raw.id == "jon" and raw.movers or {}) do jonFrames[spot.frame] = true end
+			end
 			for name in pairs(minimal and minimal.movers or {}) do baseline = baseline and jonFrames[name] == true end
 			check("jon profile: the Minimal tile has no positions of its own, so its profile gets the positions of the baseline, Jon Default, as every new profile does", baseline and M.ns.Profile() == "Minimal")
 		end
@@ -66646,7 +66658,7 @@ function PT.runSetup()
 			return true
 		end
 		function RP.colour(raw)
-			return raw.color or { -1, -1, -1 }
+			return (raw.file and raw.vertex) or raw.color or { -1, -1, -1 }
 		end
 		function RP.near(c, r, g, b)
 			return near(c[1], r) and near(c[2], g) and near(c[3], b)
@@ -66689,7 +66701,7 @@ function PT.runSetup()
 					threat = threat and path ~= "nameplates.threat" and path ~= "nameplates.threatRole" and path ~= "chat.combat"
 				end
 			end
-			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 249 and #W.errors == 0, tostring(count))
+			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 245 and #W.errors == 0, tostring(count))
 			check("setup profiles: no value equals its setting's default, outside Jon Default", defaults)
 			check("setup profiles: every value of Jon Default is its setting's default, as Jon Default is the baseline of every setting", base)
 			check("setup profiles: no profile sets Custom scale, Pixel-perfect scale, Pixels per unit, a setup row, a bar block row or a setting the game holds", banned)
@@ -66911,6 +66923,7 @@ function PT.runSetup()
 			E.advance(1.5)
 			local none = E.named.FlatUIWelcome == nil
 			E.combat = false
+			E.fire("PLAYER_REGEN_ENABLED")
 			E.ns.OpenProfiles()
 			E.combat = true
 			local ES = E.ns.Welcome
@@ -66990,10 +67003,15 @@ function PT.runSetup()
 				local L = RP.login("preset:jon")
 				local logged, spot = 0, L.env.FlatUIDB.profiles["Jon Default"]
 				for _ in pairs(spot and spot.movers or {}) do logged = logged + 1 end
-				check("jon profile: a click on its tile and Profile on a new character both put in use a profile with its 17 positions", clicked == 17 and logged == 17 and used.movers.PlayerFrame.point == "TOPLEFT"
-					and spot.movers.LootFrame.y == used.movers.LootFrame.y, tostring(clicked) .. " " .. tostring(logged))
+				check("jon profile: a click on its tile and Profile on a new character both put in use a profile with its 16 positions", clicked == 16 and logged == 16 and used.movers.FlatUICooldowns.point == "CENTER"
+					and spot.movers.FlatUIXpBar.y == used.movers.FlatUIXpBar.y, tostring(clicked) .. " " .. tostring(logged))
 				local plain = RP.login("preset:healer").env.FlatUIDB.profiles.Healer
-				check("jon profile: a profile without positions gets none", plain ~= nil and next(plain.movers) == nil)
+				local base, jonFrames = plain ~= nil and next(plain.movers) ~= nil, {}
+				for _, raw in ipairs(RP.world().ns.SETUP_PROFILES) do
+					for _, spot in ipairs(raw.id == "jon" and raw.movers or {}) do jonFrames[spot.frame] = true end
+				end
+				for name in pairs(plain and plain.movers or {}) do base = base and jonFrames[name] == true end
+				check("jon profile: a profile without positions of its own gets those of the baseline, Jon Default", base, (function() local k = {} for n in pairs(plain and plain.movers or {}) do k[#k + 1] = n end return table.concat(k, ",") end)())
 			end
 			do
 				local bad = SU.world()
@@ -67104,65 +67122,66 @@ function PT.runSetup()
 			for index, choice in ipairs(lists.ns.SetupNewChoices()) do ids[index] = choice[1] end
 			check("setup profiles: Profile on a new character lists Show profiles, Default profile, Recommended profile, the seven profiles and the saved ones, without Default and without a name of a tile",
 				joined(ids) == "ask, default, recommended, preset:standard, preset:minimal, preset:damage, preset:tank, preset:healer, preset:large, preset:jon, profile:Mira, profile:Zed", joined(ids))
-			check("setup profiles: the lines are named as the setting has them", lists.ns.SetupNewChoices()[1][2] == "Show profiles" and lists.ns.SetupNewChoices()[2][2] == "Default profile"
-				and lists.ns.SetupNewChoices()[3][2] == "Recommended profile" and lists.ns.SetupNewChoices()[8][2] == "Healer")
+			check("setup profiles: the lines are named as the setting has them", lists.ns.SetupNewChoices()[1][2] == "Show the welcome screen" and lists.ns.SetupNewChoices()[2][2] == "Default profile"
+				and lists.ns.SetupNewChoices()[3][2] == "Suggested profile" and lists.ns.SetupNewChoices()[8][2] == "Healer")
 			local P = RP.panel()
-			local PS = P.ns.Setup
-			local label = SU.offerHas(P, "Same profile on new characters")
-			local bl, bb, bw, bh = P.rectOf(PS.box)
+			local PS = P.ns.Welcome
+			local label = SU.welcomeHas(P, "Same profile on new characters")
+			local bl, bb, bw, bh = P.rectOf(PS.shareBox)
 			local tl, tb = P.rectOf(PS.tiles[7].frame)
-			local ol, ob, ow, oh = P.rectOf(PS.open)
-			local fl, fb, fw, fh = P.rectOf(P.env.FlatUISetupOffer)
-			check("setup profiles: the panel has Same profile on new characters, unticked, between the tiles and the buttons, and is 644 by 518", label ~= nil and PS.mark:IsShown() == false and near(fw, 644) and near(fh, 518)
-				and bb > ob + oh and bb + bh < tb and near(bl, fl + 12), g(bb) .. " " .. g(ob) .. " " .. g(tb))
-			SU.click(P.rawOf[PS.box])
-			local ticked = PS.mark:IsShown() == true
+			local ol, ob, ow, oh = P.rectOf(PS.back)
+			local fl, fb, fw, fh = P.rectOf(P.env.FlatUIWelcome)
+			check("setup profiles: Ready-made looks has Same profile on new characters, unticked, between the tiles and Close, and is 640 wide", label ~= nil and PS.shareMark:IsShown() == false and near(fw, 640)
+				and bb > ob + oh and bb + bh < tb and near(bl, fl + 16), g(bb) .. " " .. g(ob) .. " " .. g(tb) .. " " .. g(bl - fl))
+			SU.tap(P, P.rawOf[PS.shareBox])
+			local ticked = PS.shareMark:IsShown() == true
 			RP.click(P, 5)
 			local shared = P.env.FlatUIDB.setup.newCharacter
 			check("setup profiles: with the box ticked a click on Healer also sets Profile on a new character to Healer", ticked and shared == "preset:healer" and P.env.FlatUIDB.profileOf[SU.CHARACTER] == "Healer")
 			local next1 = suiteKit.mwBefore({ character = "Other - Realm", offer = true, saved = SU.deep(P.env.FlatUIDB) }, PT.extend)
 			next1.advance(1.5)
 			check("setup profiles: the next character gets Healer at login with no click: the same profile, one line, no panel", next1.env.FlatUIDB.profileOf["Other - Realm"] == "Healer"
-				and RP.count(next1) == 2 and RP.told(next1, "Flat UI: using Healer.") == 1 and next1.named.FlatUISetupOffer == nil)
+				and RP.count(next1) == 2 and RP.told(next1, "Flat UI: using Healer.") == 1 and next1.named.FlatUIWelcome == nil)
 			local Q = RP.panel()
 			RP.click(Q, 4)
 			check("setup profiles: with the box unticked a click leaves Profile on a new character at Show profiles", Q.ns.Get("setup.newCharacter") == "ask")
 			local R = RP.panel()
-			SU.click(R.rawOf[R.ns.Setup.box])
-			R.env.FlatUISetupOffer:Hide()
+			SU.tap(R, R.rawOf[R.ns.Welcome.shareBox])
+			R.env.FlatUIWelcome:Hide()
 			R.ns.OpenProfiles()
-			check("setup profiles: the box is unticked again when the panel opens again", R.ns.Setup.mark:IsShown() == false and R.ns.Setup.share == false)
+			check("setup profiles: the box is unticked again when Ready-made looks opens again", R.ns.Welcome.shareMark:IsShown() == false and R.ns.Welcome.share == false)
 			local T = RP.panel(nil, { saved = { profiles = RP.profiles({ Mira = RP.mira }), profileOf = { ["Other - Realm"] = "Mira" } } })
-			SU.click(T.rawOf[T.ns.Setup.box])
-			SU.click(T.rawOf[T.ns.Setup.same])
+			SU.tap(T, T.rawOf[T.ns.Welcome.shareBox])
+			SU.tap(T, T.rawOf[T.ns.Welcome.same])
 			check("setup profiles: with the box ticked Same as Mira sets Profile on a new character to Mira", T.env.FlatUIDB.setup.newCharacter == "profile:Mira" and T.env.FlatUIDB.profileOf[SU.CHARACTER] == "Mira")
 			local U = RP.panel(nil, { saved = { profiles = RP.profiles({ Mira = RP.mira }), profileOf = { ["Other - Realm"] = "Mira" } } })
-			SU.click(U.rawOf[U.ns.Setup.same])
+			SU.tap(U, U.rawOf[U.ns.Welcome.same])
 			check("setup profiles: and with the box unticked it leaves the setting alone", U.ns.Get("setup.newCharacter") == "ask")
 			clean(healer, "setup profiles login")
 		end
 
 		do
-			local W = RP.panel()
-			local ns, S = W.ns, W.ns.Setup
+			local W = RP.panel(nil, { currentDefaults = true })
+			local ns, S = W.ns, W.ns.Welcome
 			local function card(index) return S.tiles[index].card end
 			local function top(index) return W.rawOf[card(index).outlines[1].top] end
-			check("setup profiles: Standard has its borders and Minimal none", top(1).shown == true and top(2).shown == false)
-			check("setup profiles: Large has 2 px borders and Standard 1 px, at the card's scale", top(6).height == 2 and top(1).height == 1 and near(W.rawOf[card(6).frame].scale, 0.595))
+			check("setup profiles: with the baseline's Borderless on no card shows its border, Minimal included", top(1).shown == false and top(2).shown == false)
+			check("setup profiles: Large has 2 px borders and Standard 1 px, at the card's scale", top(6).height == 2 and top(1).height == 1 and near(W.rawOf[card(6).frame].scale, 196 / 336), g(W.rawOf[card(6).frame].scale))
 			local tank, healer, standard = card(4).parts, card(5).parts, card(1).parts
-			check("setup profiles: Tank has current and percent health text and the defensive square, Standard neither", W.rawOf[tank.healthText].text == "9,360 (78%)" and W.rawOf[tank.defensive].shown == true
-				and W.rawOf[standard.healthText].text == "9,360" and W.rawOf[standard.defensive].shown == false)
+			check("setup profiles: Tank has current and percent health text, Standard the default's, and both the defensive square of the baseline", W.rawOf[tank.healthText].text == "9,360 (78%)"
+				and W.rawOf[standard.healthText].text ~= W.rawOf[tank.healthText].text and W.rawOf[tank.defensive].shown == W.rawOf[standard.defensive].shown, tostring(W.rawOf[standard.healthText].text))
 			check("setup profiles: Healer shows missing health on the party column and dims the third member", W.rawOf[healer.party[1].text].text == "2,640" and near(W.rawOf[healer.party[3].bar.frame].alpha, 0.6)
 				and near(W.rawOf[healer.party[1].bar.frame].alpha, 1) and near(W.rawOf[standard.party[3].bar.frame].alpha, 1))
 			local r, g, b = ns.HealthLeftColour(0.78)
-			check("setup profiles: Healer's health is coloured by health left, Standard's is the game's green", RP.near(RP.colour(W.rawOf[healer.health.fill]), r, g, b) and RP.near(RP.colour(W.rawOf[standard.health.fill]), 0.24, 0.77, 0.35))
-			check("setup profiles: Damage has a low health border and a cast time on its plates, Tank has the cast time and no low health border", W.rawOf[card(3).parts.plates[2].edge].shown == true
-				and W.rawOf[card(3).parts.plateCastTime].shown == true and W.rawOf[tank.plateCastTime].shown == true and W.rawOf[standard.plateCastTime].shown == false
-				and W.rawOf[standard.plates[2].edge].shown == false and W.rawOf[tank.plates[2].edge].shown == false)
-			check("setup profiles: Large has taller bars than Standard and Minimal fades the second row of buttons", W.rawOf[card(6).parts.cast.frame].height > W.rawOf[card(1).parts.cast.frame].height
-				and near(W.rawOf[card(2).parts.rows[2].frame].alpha, 0.25) and near(W.rawOf[standard.rows[2].frame].alpha, 1))
+			check("setup profiles: Healer's health is coloured by health left, Standard's is the game's green", RP.near(RP.colour(W.rawOf[healer.health.fill]), r, g, b) and RP.near(RP.colour(W.rawOf[standard.health.fill]), 0.24, 0.77, 0.35), table.concat(RP.colour(W.rawOf[healer.health.fill]), ",") .. " " .. table.concat(RP.colour(W.rawOf[standard.health.fill]), ",") .. " " .. table.concat({ r, g, b }, ","))
+			local first, plain = RP.colour(W.rawOf[card(3).parts.plates[1].bar.fill]), RP.colour(W.rawOf[standard.plates[1].bar.fill])
+			check("setup profiles: Damage brightens the bar of its target plate, and every card has the low health border and cast time of the baseline", not RP.near(first, plain[1], plain[2], plain[3])
+				and W.rawOf[card(3).parts.plates[2].edge].shown == true and W.rawOf[standard.plates[2].edge].shown == true and W.rawOf[card(3).parts.plateCastTime].shown == true
+				and W.rawOf[standard.plateCastTime].shown == true, table.concat(first, ",") .. " " .. table.concat(plain, ",") .. " " .. tostring(W.rawOf[card(3).parts.plates[2].edge].shown) .. tostring(W.rawOf[standard.plates[2].edge].shown) .. tostring(W.rawOf[card(3).parts.plateCastTime].shown) .. tostring(W.rawOf[standard.plateCastTime].shown))
+			check("setup profiles: Large has a taller nameplate cast bar than Standard and Minimal fades the second row of buttons", W.rawOf[card(6).parts.plateCast.frame].height > W.rawOf[standard.plateCast.frame].height
+				and near(W.rawOf[card(2).parts.rows[2].frame].alpha, ns.Get("fade.alpha") / 100) and ns.Get("fade.alpha") < 100 and near(W.rawOf[standard.rows[2].frame].alpha, 1))
 			ns.Set("general.thickness", 3)
-			S.UpdateOffer()
+			S.Update()
 			check("setup profiles: painting the cards leaves the profile in use as it was, and Standard still shows 1 px while Large shows 2", ns.Get("general.thickness") == 3 and ns.Get("fonts.enabled") == false
 				and top(1).height == 1 and top(6).height == 2)
 			do
@@ -67172,29 +67191,20 @@ function PT.runSetup()
 				first.card.Paint()
 				local shown = W.rawOf[first.card.parts.castIcon].shown == true or W.rawOf[first.card.parts.portrait].shown == true or W.rawOf[first.card.parts.party[1].picture].shown == true
 				local plain = RP.near(RP.colour(W.rawOf[first.card.parts.health.fill]), 0.24, 0.77, 0.35)
-				first.values = { ["castbars.playerIcon"] = true, ["unitframes.portraitPlayer"] = true, ["unitframes.partyPicture"] = "auto" }
+				first.values = { ["castbars.playerIcon"] = true, ["castbars.flat"] = true, ["unitframes.portraitPlayer"] = true, ["unitframes.partyPicture"] = "auto" }
 				first.card.Paint()
 				local back = W.rawOf[first.card.parts.castIcon].shown == true and W.rawOf[first.card.parts.portrait].shown == true and W.rawOf[first.card.parts.party[1].picture].shown == true
-				S.UpdateOffer()
-				check("setup profiles: a card shows no icon, portrait, party picture or health-left colour when the switch each needs is off, and shows them when it is on", not shown and plain and back, tostring(shown) .. tostring(plain) .. tostring(back))
+				S.Update()
+				check("setup profiles: a card shows no icon, portrait, party picture or health-left colour when the switch each needs is off, and shows them when it is on", not shown and plain and back, tostring(shown) .. tostring(plain) .. tostring(back) .. " " .. tostring(W.rawOf[first.card.parts.castIcon].shown) .. tostring(W.rawOf[first.card.parts.portrait].shown) .. tostring(W.rawOf[first.card.parts.party[1].picture].shown) )
 			end
-			SU.open(W)
-			local D = ns.SetupDraw
-			local drawing = D.Show("mock-profiles")
-			ns.Viewing(S.view, D.Paint)
-			local drawn = drawing ~= nil and #drawing.cards == 7
-			check("setup profiles: the drawing mock-profiles has seven cards at scale 0.415 painted from their own views", drawn and near(W.rawOf[drawing.cards[6].frame].scale, 0.415)
-				and W.rawOf[drawing.cards[6].outlines[1].top].height == 2 and W.rawOf[drawing.cards[2].outlines[1].top].shown == false and W.rawOf[drawing.cards[1].outlines[1].top].height == 1)
 			do
-				local sl, sb, sw, sh = W.rectOf(D.stage)
-				local inside = drawn
-				for _, tile in ipairs(drawn and drawing.tiles or {}) do
-					local l, b, w, h = W.rectOf(tile.frame)
-					inside = inside and l >= sl - 0.01 and l + w <= sl + sw + 0.01 and b >= sb - 0.01 and b + h <= sb + sh + 0.01
+				local inside = #S.tiles == 7
+				for _, tile in ipairs(S.tiles) do
+					local point = W.rawOf[tile.card.frame].points[1]
+					inside = inside and point ~= nil and point[1] == "TOPLEFT" and W.rawOf[point[2]] == W.rawOf[tile.frame] and W.rawOf[tile.card.frame].scale < 1
 				end
-				check("jon profile: the seven cards of the drawing are inside the stage", inside and #drawing.tiles == 7)
+				check("jon profile: the seven cards are each inside their tile, painted from their own values", inside and W.rawOf[card(6).outlines[1].top].height == 2 and W.rawOf[card(2).outlines[1].top].shown == false)
 			end
-			D.Show("mock-start")
 			clean(W, "setup profiles cards")
 		end
 	end)
