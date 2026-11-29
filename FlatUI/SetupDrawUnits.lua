@@ -2024,18 +2024,18 @@ function T.single(o, g, on)
 	end
 	local swipe = not on or Get("totemSwipe") == true
 	o.swipe:SetShown(swipe)
+	o.swipe:ClearAllPoints()
+	o.swipe:SetPoint("TOPLEFT", o.root, "TOPLEFT", pad, -pad)
+	o.swipe:SetSize(size, size * 0.45)
 	if swipe then
-		o.swipe:ClearAllPoints()
-		o.swipe:SetPoint("TOPLEFT", o.root, "TOPLEFT", pad, -pad)
-		o.swipe:SetSize(size, size * 0.45)
 		Solid(o.swipe, 0, 0, 0, 0.6)
 	end
 	local time = not on or Get("totemTimer") == true
 	o.time:SetShown(time)
+	o.time:ClearAllPoints()
+	o.time:SetPoint("CENTER", o.root, "CENTER", 0, 0)
 	if time then
 		o.time:SetText("12")
-		o.time:ClearAllPoints()
-		o.time:SetPoint("CENTER", o.root, "CENTER", 0, 0)
 		Style(o.time, { percent = 100, flags = "OUTLINE", r = 1, g = 1, b = 1 })
 	end
 end
@@ -2078,6 +2078,17 @@ function T.row(o, g)
 			slot.time:ClearAllPoints()
 			slot.time:SetPoint("TOP", o.root, "TOPLEFT", x + size / 2, -(y + size + 2))
 			Style(slot.time, { percent = tonumber(Get("totemTimeSize")) or 100, flags = "OUTLINE", r = 1, g = 1, b = 1 })
+		end
+	end
+	local first = o.bar[1]
+	local frame = first and first.icon and first.icon.frame
+	local timeOver = timer and first and first.time or frame
+	local swipeOver = swipe and first and first.swipe or frame
+	for region, over in pairs({ [o.time] = timeOver, [o.swipe] = swipeOver }) do
+		if over then
+			region:ClearAllPoints()
+			region:SetPoint("TOPLEFT", over, "TOPLEFT", 0, 0)
+			region:SetPoint("BOTTOMRIGHT", over, "BOTTOMRIGHT", 0, 0)
 		end
 	end
 	local empty = Get("totemBarEmpty") == true

@@ -84,7 +84,7 @@ for _, entry in ipairs(ENTRIES) do
 	BY_KEY[entry.key] = entry
 end
 
-local state = { held = {}, found = {}, told = false, waiting = false, clock = 0, toasts = setmetatable({}, { __mode = "k" }) }
+local state = { held = {}, found = {}, lent = {}, told = false, waiting = false, clock = 0, toasts = setmetatable({}, { __mode = "k" }) }
 local SNIPPET_HOLD = [[
 	local f = self:GetFrameRef("f")
 	if f then f:SetParent(self) end
@@ -239,7 +239,7 @@ local function Wait()
 	end
 end
 
-local function Hold(frame, key)
+local function Hold(frame, key, lent)
 	local holder = Holder()
 	local parent = Read("GetParent", frame)
 	if holder and parent == holder then
@@ -253,7 +253,7 @@ local function Hold(frame, key)
 	elseif not (holder and parent) then
 		return
 	end
-	local record = { parent = parent, strata = Read("GetFrameStrata", frame), level = Read("GetFrameLevel", frame), key = key }
+	local record = { parent = parent, strata = Read("GetFrameStrata", frame), level = Read("GetFrameLevel", frame), key = key, lent = lent == true }
 	if type(ns.FadeLetGo) == "function" then
 		pcall(ns.FadeLetGo, frame)
 	end
@@ -367,6 +367,13 @@ local function Apply()
 			end
 		end
 	end
+	for name, label in pairs(state.lent) do
+		local frame = Resolve(name)
+		if frame then
+			wanted[frame] = true
+			ns.EachPart(KEY, PART, Hold, frame, label, true)
+		end
+	end
 	state.toastsOn = Wanted(BY_KEY.alerts)
 	if state.toastsOn then
 		if not state.followed and type(AlertFrame) == "table" then
@@ -426,8 +433,8 @@ end
 
 local function Status()
 	local count = 0
-	for _ in pairs(state.held) do
-		count = count + 1
+	for _, record in pairs(state.held) do
+		count = count + (record.lent and 0 or 1)
 	end
 	local lines = {}
 	if count > 0 or ns.Enabled(KEY) then
@@ -438,7 +445,7 @@ local function Status()
 	end
 	local stuck = 0
 	for _, record in pairs(state.held) do
-		stuck = stuck + (record.stuck and 1 or 0)
+		stuck = stuck + ((record.stuck and not record.lent) and 1 or 0)
 	end
 	if stuck > 0 then
 		lines[#lines + 1] = ("Hidden frames: %d unticked %s come back after a reload"):format(stuck, stuck == 1 and "frame" or "frames")
@@ -550,6 +557,25 @@ function H.HeldBy(frame)
 		at = parent
 	end
 	return nil
+end
+
+function H.Lend(name, label, on)
+	if type(name) ~= "string" then
+		return false
+	end
+	local want = on == true and (type(label) == "string" and label or name) or nil
+	if state.lent[name] ~= want then
+		state.lent[name] = want
+		if InCombatLockdown() then
+			state.waiting = true
+			driver:Show()
+		else
+			Step()
+		end
+	end
+	local frame = Resolve(name)
+	local record = frame and state.held[frame]
+	return want ~= nil and record ~= nil and record.lent and Read("GetParent", frame) == state.holder
 end
 
 function H.List()

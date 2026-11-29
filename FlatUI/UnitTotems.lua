@@ -18,9 +18,11 @@ local BUTTON = "FlatUITotemButton"
 local LINE_WAITS = "Unit frames: Totem bar: a change waits for the end of the fight."
 local LINE_BROKEN = "Unit frames: Totem bar: the game did not make the bar's buttons, so the game's totems stay under the player frame until /reload."
 local LINE_NO_INFO = "Unit frames: Totem bar: the game gives no totem information, so the game's totems stay under the player frame."
+local LINE_STOPPED = "Unit frames: Totem bar: stopped; the game's totems come back when the fight ends."
 local LINE_SHOWS = "Unit frames: Totem bar: the game refused to hide its totems, so they show as well."
 local FADE_NOTE = "Unit frames: Totem bar stopped. The game refused a change of opacity on a region of a frame."
 local TELL_WAITS = "Flat UI: the totem bar changes when the fight ends."
+local LENT = "The game's totem frame"
 local REFUSED = {
 	sweep = "Unit frames: Totem bar: the game refused a sweep from the totem's duration, so a hidden totem shows no sweep.",
 	time = "Unit frames: Totem bar: the game refused the time text of a totem, so a hidden totem shows no time.",
@@ -358,9 +360,27 @@ local function Quiet(button)
 	X.mouse(PART, button, true)
 end
 
+local function Lend(on)
+	local H = ns.HideFrames
+	if type(H) ~= "table" or type(H.Lend) ~= "function" then
+		return false
+	end
+	local ok, held = pcall(H.Lend, "TotemFrame", LENT, on)
+	return ok and held == true
+end
+
 local function Blank()
 	local frame = _G.TotemFrame
-	if frame == nil or IsSecret(frame) or ns.Forbidden(frame) or X.off(PART) then
+	if frame == nil or IsSecret(frame) or ns.Forbidden(frame) then
+		return
+	end
+	if B.hung then
+		Lend(false)
+	elseif Lend(true) then
+		X.release(PART)
+		return
+	end
+	if X.off(PART) then
 		return
 	end
 	X.fade(PART, frame, true)
@@ -608,12 +628,12 @@ end
 function Off()
 	if not B.used then
 		X.release(PART)
+		Lend(false)
 		return
 	end
 	if Fighting() then
 		if Dropped() then
 			Visuals()
-			X.release(PART)
 		end
 		X.tell(TELL_WAITS)
 		Later()
@@ -623,6 +643,7 @@ function Off()
 	Visuals()
 	pcall(B.panel.Hide, B.panel)
 	X.release(PART)
+	Lend(false)
 	Settled()
 end
 
@@ -630,7 +651,7 @@ function Read()
 	if not (B.used and B.panel) or Dropped() then
 		return
 	end
-	local now, sampling, live = Now(), Sampling(), false
+	local now, sampling, live, sampled = Now(), Sampling(), false, false
 	for _, entry in ipairs(B.entries) do
 		local info, why = Info(entry.slot)
 		if why == "hidden" then
@@ -646,12 +667,12 @@ function Read()
 			local sample = SAMPLES[entry.slot]
 			local start = B.testStart + math.floor((now - B.testStart) / sample.length) * sample.length
 			Showing(entry, sample.icon, start, sample.length, true, now)
-			live = true
+			live, sampled = true, true
 		else
 			Gone(entry)
 		end
 	end
-	Ticking(live)
+	Ticking(live and (sampled or Opt("totemTimer") ~= false))
 	Mice()
 end
 
@@ -784,7 +805,9 @@ ns.AddStatus(KEY, function()
 	if B.noInfo then
 		lines[#lines + 1] = LINE_NO_INFO
 	end
-	if B.later then
+	if B.later and B.used and Dropped() then
+		lines[#lines + 1] = LINE_STOPPED
+	elseif B.later then
 		lines[#lines + 1] = LINE_WAITS
 	end
 	if B.shows then
