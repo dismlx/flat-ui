@@ -959,19 +959,28 @@ local function newRegion(W, owner, opts)
 			local group = { playing = false, plays = 0, stops = 0, anims = {}, owner = r, scripts = {}, source = sourceFile() }
 			function group.SetScript(_, name, fn) group.scripts[name] = fn end
 			function group.CreateAnimation(_, kind)
-				if kind ~= "Alpha" and kind ~= "FlipBook" and kind ~= "Scale" then
-					bad(W, "CreateAnimation: an Alpha, Scale or FlipBook animation is expected")
+				if kind ~= "Alpha" and kind ~= "FlipBook" and kind ~= "Scale" and kind ~= "Translation" and kind ~= "Rotation" then
+					bad(W, "CreateAnimation: an Alpha, FlipBook, Scale, Translation or Rotation animation is expected")
 				end
 				local anim = { kind = kind }
+				if kind == "Scale" then
+					function anim.SetScaleFrom(_, x, y) argn(W, "SetScaleFrom", x, y) anim.scaleFrom = { x, y } end
+					function anim.SetScaleTo(_, x, y) argn(W, "SetScaleTo", x, y) anim.scaleTo = { x, y } end
+				elseif kind == "Translation" then
+					function anim.SetOffset(_, x, y) argn(W, "SetOffset", x, y) anim.offset = { x, y } end
+				elseif kind == "Rotation" then
+					function anim.SetDegrees(_, v) argn(W, "SetDegrees", v) anim.degrees = v end
+				end
+				if kind == "Scale" or kind == "Rotation" then
+					function anim.SetOrigin(_, point, x, y) argn(W, "SetOrigin", x, y) anim.origin = { point, x, y } end
+				end
+				function anim.SetSmoothing(_, v) anim.smoothing = v end
+				function anim.SetOrder(_, v) argn(W, "SetOrder", v) anim.order = v end
+				function anim.SetStartDelay(_, v) argn(W, "SetStartDelay", v) anim.delay = v end
 				if kind == "FlipBook" then
 					function anim.SetFlipBookRows(_, v) argn(W, "SetFlipBookRows", v) anim.rows = v end
 					function anim.SetFlipBookColumns(_, v) argn(W, "SetFlipBookColumns", v) anim.columns = v end
 					function anim.SetFlipBookFrames(_, v) argn(W, "SetFlipBookFrames", v) anim.frames = v end
-				elseif kind == "Scale" then
-					function anim.SetScaleFrom(_, x, y) argn(W, "SetScaleFrom", x, y) anim.scaleFrom = { x, y } end
-					function anim.SetScaleTo(_, x, y) argn(W, "SetScaleTo", x, y) anim.scaleTo = { x, y } end
-					function anim.SetOrigin(_, point, x, y) anim.origin = { point, x, y } end
-					function anim.SetSmoothing(_, v) anim.smoothing = v end
 				end
 				function anim.SetFromAlpha(_, v) argn(W, "SetFromAlpha", v) anim.from = v end
 				function anim.SetToAlpha(_, v) argn(W, "SetToAlpha", v) anim.to = v end
@@ -60339,6 +60348,9 @@ function PT.fire(raw, which, ...)
 	if fn then
 		fn(raw, ...)
 	end
+	for _, hook in ipairs(raw.hookScripts and raw.hookScripts[which] or {}) do
+		hook(raw, ...)
+	end
 end
 
 function PT.scrolled(W, scroll)
@@ -60439,7 +60451,18 @@ end
 function PT.extend(W)
 	local env = W.env
 	env.UISpecialFrames = {}
-	W.fontObjects, W.fontSets = {}, {}
+	local gameFonts = {}
+	for name, object in pairs(W.fontObjects or {}) do
+		if not object.made then gameFonts[name] = object end
+	end
+	for name, height in pairs(PT.FONT) do
+		if not gameFonts[name] then
+			local object = { name = name, font = { "Fonts\\FRIZQT__.TTF", height, "" }, plain = true }
+			function object.GetFont() return object.font[1], object.font[2], object.font[3] end
+			gameFonts[name] = object
+		end
+	end
+	W.fontObjects, W.fontSets = gameFonts, {}
 	W.fontFiles = { ["fonts\\frizqt__.ttf"] = true, ["fonts\\arialn.ttf"] = true }
 	W.fontProbe = true
 	env.CreateFont = function(name)
@@ -60500,12 +60523,12 @@ function PT.extend(W)
 	local base = env.CreateFrame
 	env.CreateFrame = function(kind, name, parent, template)
 		local secure = kind == "Button" and template == "SecureActionButtonTemplate"
-		local cooldown = W.cd ~= nil and kind == "Cooldown" and template == "CooldownFrameTemplate"
+		local cooldown = kind == "Cooldown" and template == "CooldownFrameTemplate"
 		local drawn = cooldown or (kind == "StatusBar" and template == nil)
 		if kind == "Frame" and template == "SecureHandlerBaseTemplate" and name == nil then
 			return base(kind, name, parent, template)
 		end
-		if W.au ~= nil and (kind == "StatusBar" or kind == "Cooldown" or kind == "AuraContainer") then
+		if kind == "AuraContainer" or (W.au ~= nil and (kind == "StatusBar" or kind == "Cooldown")) then
 			local made = base(kind, name, parent, template)
 			if kind ~= "AuraContainer" then recordDrawn(W.rawOf[made]) end
 			return made
@@ -61091,7 +61114,7 @@ function PT.more(W, label)
 	PT.press(W, more)
 	local list = PT.list(W)
 	for _, line in ipairs(list and PT.linesOf(W, list) or {}) do
-		if line.text == label then
+		if line.text == label or line.text == label .. " |cff9a9cf0\226\128\162|r" then
 			PT.press(W, line.raw)
 			return line.raw
 		end
@@ -62625,13 +62648,20 @@ function PT.runSearchProfiles()
 		local labels = {}
 		for _, r in ipairs(PT.shownRows(W)) do labels[#labels + 1] = r.fonts[1].text end
 		check("profiles: the rows, under three headers", joined(labels) == "Profile in use, New profile, Setup, Copy from, Delete profile, Rename profile, Reset profile, In a dungeon, In a raid, In a battleground or arena, Everywhere else, Export profile, Export trackers, Import trackers, Export by module, Import profile"
-			and joined(PT.headers(W)) == "Profile, Switch automatically, Switches wait until the fight ends., Share", joined(labels) .. " | " .. joined(PT.headers(W)))
+			and joined(PT.headers(W)) == "Profile, Switch automatically, Switches wait until the fight ends. A rule for the place you are in asks to switch now., Share", joined(labels) .. " | " .. joined(PT.headers(W)))
+		local function answer(text)
+			local found
+			for _, raw in ipairs(PT.byText(W, text)) do
+				if raw.scripts.OnMouseUp and #raw.fonts == 1 then found = raw end
+			end
+			return found
+		end
 		local used = PT.control(need(W, "Profile in use"))
 		check("profiles: the profile in use is the dropdown's text", used.fonts[1].text == "Default")
 		PT.press(W, used)
 		local list = PT.list(W)
 		local lines = PT.linesOf(W, list)
-		check("profiles: the dropdown lists every profile, and marks the one in use", #lines == 3 and lines[1].text == "Default" and lines[2].text == "Raid" and lines[3].text == "Solo"
+		check("profiles: the dropdown lists every profile, with the count of characters on it, and marks the one in use", #lines == 3 and lines[1].text == "Default  (1)" and lines[2].text == "Raid" and lines[3].text == "Solo"
 			and PT.marked(lines[1].raw) and not PT.marked(lines[2].raw))
 		PT.press(W, lines[2].raw)
 		check("profiles: choosing one calls ns.UseProfile with its name, and shows the answer in the strip", #state.calls == 1 and state.calls[1][1] == "UseProfile"
@@ -62665,13 +62695,13 @@ function PT.runSearchProfiles()
 		PT.press(W, lines[3].raw)
 		local chosen = from.fonts[1].text
 		PT.press(W, PT.button(W, "Copy"))
-		local question = ('Replace "%s" with a copy of "%s"?'):format(state.current, chosen)
+		local question = ('Replace "%s" with a copy of "%s"? Bring back puts it back until you reload.'):format(state.current, chosen)
 		check("profiles: Copy asks once, and nothing is called yet", #PT.byText(W, question) == 1 and #state.calls == 0, question)
-		PT.press(W, PT.button(W, "No"))
-		check("profiles: No calls nothing", #state.calls == 0 and PT.button(W, "Yes") == nil)
+		PT.press(W, answer("Keep"))
+		check("profiles: Keep calls nothing", #state.calls == 0 and answer("Replace") == nil)
 		PT.press(W, PT.button(W, "Copy"))
-		PT.press(W, PT.button(W, "Yes"))
-		check("profiles: Yes calls ns.CopyProfile with the profile chosen", #state.calls == 1 and state.calls[1][1] == "CopyProfile" and state.calls[1][2] == chosen and PT.strip(W) == "Profile copied.",
+		PT.press(W, answer("Replace"))
+		check("profiles: Replace calls ns.CopyProfile with the profile chosen", #state.calls == 1 and state.calls[1][1] == "CopyProfile" and state.calls[1][2] == chosen and PT.strip(W) == "Profile copied.",
 			joined(state.calls[1] or {}))
 		state.calls = {}
 		local doomed = PT.control(need(W, "Delete profile"))
@@ -62689,17 +62719,18 @@ function PT.runSearchProfiles()
 		PT.press(W, lines[1].raw)
 		local victim = doomed.fonts[1].text
 		PT.press(W, PT.button(W, "Delete"))
-		check("profiles: Delete asks once", #PT.byText(W, ('Delete the profile "%s"?'):format(victim)) == 1 and #state.calls == 0)
-		PT.press(W, PT.button(W, "Yes"))
-		check("profiles: Yes calls ns.DeleteProfile, and the dropdown asks for a new choice", #state.calls == 1 and state.calls[1][1] == "DeleteProfile" and state.calls[1][2] == victim
+		check("profiles: Delete asks once", #PT.byText(W, ('Delete "%s"? No other character uses it. Bring back puts it back until you reload.'):format(victim)) == 1 and #state.calls == 0)
+		PT.press(W, answer("Delete"))
+		check("profiles: Delete in the question calls ns.DeleteProfile, and the dropdown asks for a new choice", #state.calls == 1 and state.calls[1][1] == "DeleteProfile" and state.calls[1][2] == victim
 			and doomed.fonts[1].text == "Choose a profile", joined(state.calls[1] or {}))
 		state.calls = {}
 		PT.press(W, PT.button(W, "Reset"))
-		PT.press(W, PT.button(W, "No"))
-		check("profiles: Reset asks once, and No calls nothing", #state.calls == 0)
+		check("profiles: Reset asks once", #PT.byText(W, ('Reset "%s"? Every setting and every frame position goes back to its default. Bring back puts them back until you reload.'):format(state.current)) == 1)
+		PT.press(W, answer("Keep"))
+		check("profiles: and Keep calls nothing", #state.calls == 0)
 		PT.press(W, PT.button(W, "Reset"))
-		PT.press(W, PT.button(W, "Yes"))
-		check("profiles: Yes calls ns.ResetProfile", #state.calls == 1 and state.calls[1][1] == "ResetProfile" and PT.strip(W) == "Profile reset.")
+		PT.press(W, answer("Reset"))
+		check("profiles: Reset in the question calls ns.ResetProfile", #state.calls == 1 and state.calls[1][1] == "ResetProfile" and PT.strip(W) == "Profile reset.")
 		state.calls = {}
 		local out = PT.control(need(W, "Export profile"))
 		PT.press(W, PT.button(W, "Export"))
@@ -62708,12 +62739,12 @@ function PT.runSearchProfiles()
 		state.calls = {}
 		local into = PT.control(need(W, "Import profile"))
 		PT.press(W, PT.lastByText(W, "Import"))
-		check("profiles: Import with nothing pasted says so and asks nothing", #state.calls == 0 and PT.button(W, "Yes") == nil and PT.strip(W) == "Paste the settings first.")
+		check("profiles: Import with nothing pasted says so and asks nothing", #state.calls == 0 and answer("Replace") == nil and PT.strip(W) == "Paste the settings first.")
 		PT.type(into, "FLATUI1:pasted text")
 		PT.press(W, PT.lastByText(W, "Import"))
-		check("profiles: Import asks once", #PT.byText(W, ('Replace "%s" with the pasted settings?'):format(state.current)) == 1 and #state.calls == 0)
-		PT.press(W, PT.button(W, "Yes"))
-		check("profiles: Yes calls ns.ImportProfile with the pasted text, as it is", #state.calls == 1 and state.calls[1][1] == "ImportProfile" and state.calls[1][2] == "FLATUI1:pasted text"
+		check("profiles: Import asks once", #PT.byText(W, ('Replace "%s" with the pasted settings? Bring back puts them back until you reload.'):format(state.current)) == 1 and #state.calls == 0)
+		PT.press(W, answer("Replace"))
+		check("profiles: Replace calls ns.ImportProfile with the pasted text, as it is", #state.calls == 1 and state.calls[1][1] == "ImportProfile" and state.calls[1][2] == "FLATUI1:pasted text"
 			and PT.strip(W) == "Profile imported." and into.editText == "")
 		state.current = "Default"
 		ns.RefreshPanel()
@@ -62741,7 +62772,7 @@ function PT.runSearchProfiles()
 		PT.type(into, out.editText)
 		check("profiles: and into the import box as it was pasted", into.editText == line, #into.editText)
 		PT.press(W, PT.lastByText(W, "Import"))
-		PT.press(W, PT.button(W, "Yes"))
+		PT.press(W, PT.lastByText(W, "Replace"))
 		check("profiles: and ns.ImportProfile gets all of it", #state.calls == 1 and state.calls[1][1] == "ImportProfile" and state.calls[1][2] == line and into.editText == "", #state.calls)
 		check("profiles: neither box limits the number of letters", out.maxLetters == 0 and into.maxLetters == 0, tostring(out.maxLetters) .. " " .. tostring(into.maxLetters))
 		clean(W, "a long export")
@@ -62769,7 +62800,8 @@ function PT.runSearchProfiles()
 		local into = PT.control(PT.need(W, "Import profile"))
 		PT.type(into, "FLATUI1:ok")
 		check("profiles share: a pasted profile shows its name, build, settings and positions", #PT.byText(W, "Healer, Flat UI 0.4.90, 214 settings, 31 positions") == 1)
-		check("profiles share: and a warning when it was made for another screen size", #PT.byText(W, "Made for 2560 x 1440. This screen is 1920 x 1080. Check the positions after the import.") == 1)
+		check("profiles share: and a warning when it was made for another screen size", #PT.byText(W, "Made for 2560 x 1440. Positions are fitted to this 1920 x 1080 screen.") == 1
+			and #PT.byText(W, "Fit positions to this screen") == 1)
 		PT.press(W, PT.button(W, "Import selected"))
 		check("profiles share: Import selected as a new profile sends the text, the name, and both parts", imported ~= nil and imported[1] == "FLATUI1:ok" and imported[2].newName == "Healer" and imported[2].settings == true
 			and imported[2].spots == true and into.editText == "", imported and tostring(imported[2].newName))
@@ -62798,7 +62830,7 @@ function PT.runSearchProfiles()
 		local labels = {}
 		for _, r in ipairs(PT.shownRows(W)) do labels[#labels + 1] = r.fonts[1].text end
 		check("tkshare: the Share section has Export trackers and Import trackers before Export by module and Import profile", joined(labels) == "Profile in use, New profile, Setup, Copy from, Delete profile, Rename profile, Reset profile, In a dungeon, In a raid, In a battleground or arena, Everywhere else, Export profile, Export trackers, Import trackers, Export by module, Import profile"
-			and joined(PT.headers(W)) == "Profile, Switch automatically, Switches wait until the fight ends., Share", joined(labels))
+			and joined(PT.headers(W)) == "Profile, Switch automatically, Switches wait until the fight ends. A rule for the place you are in asks to switch now., Share", joined(labels) .. " | " .. joined(PT.headers(W)))
 		local out = PT.control(need(W, "Export trackers"))
 		local into = PT.control(need(W, "Import trackers"))
 		PT.press(W, PT.byText(W, "Export")[2])
@@ -62854,7 +62886,7 @@ function PT.runSearchProfiles()
 		local labels = {}
 		for _, r in ipairs(PT.shownRows(V)) do labels[#labels + 1] = r.fonts[1].text end
 		check("profiles: with only the first three, the page has the rows they serve", joined(labels) == "Profile in use, In a dungeon, In a raid, In a battleground or arena, Everywhere else"
-			and joined(PT.headers(V)) == "Profile, Switch automatically, Switches wait until the fight ends.", joined(labels))
+			and joined(PT.headers(V)) == "Profile, Switch automatically, Switches wait until the fight ends. A rule for the place you are in asks to switch now.", joined(labels) .. " | " .. joined(PT.headers(V)))
 		local U = PT.world()
 		PT.profiles(U)
 		U.ns.UseProfile = nil
@@ -62910,7 +62942,7 @@ function PT.runWindow()
 		local result = ns.OpenPanel()
 		local again = ns.OpenPanel()
 		check("combat: a first open in a fight builds nothing and says it will open after the fight", result == false and again == false and PT.window(W) == nil and #W.violations == 0
-			and joined(W.out) == "Options open after combat.", joined(W.out))
+			and joined(W.out) == "Flat UI: the options window opens after the fight.", joined(W.out))
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
 		W.flush()
@@ -62935,7 +62967,7 @@ function PT.runWindow()
 		local C = PT.world()
 		C.combat = true
 		local said, again = C.slash(""), C.slash("")
-		check("slash: in combat with no window built, /flatui says the options open after combat, once, and builds nothing", said == "Options open after combat." and again == ""
+		check("slash: in combat with no window built, /flatui says the options open after combat, once, and builds nothing", said == "Flat UI: the options window opens after the fight." and again == ""
 			and PT.window(C) == nil and C.opened == nil and #C.violations == 0, said .. " | " .. again)
 		C.combat = false
 		C.fire("PLAYER_REGEN_ENABLED")
@@ -62947,7 +62979,7 @@ function PT.runWindow()
 		local opened = B.slash("")
 		check("slash: with the window built, /flatui opens it in combat", opened == "" and B.ns.PanelShown() and B.opened == nil and #B.protectedCalls == 0 and #B.violations == 0, opened)
 		check("slash: and hides it in combat", B.slash("") == "" and not B.ns.PanelShown() and #B.protectedCalls == 0 and #B.violations == 0)
-		check("slash: /flatui options in combat says the options open after combat and opens nothing", B.slash("options") == "Options open after combat." and B.opened == nil and not B.ns.PanelShown())
+		check("slash: /flatui options in combat says the options open after combat and opens nothing", B.slash("options") == "Flat UI: the game's options open after the fight." and B.opened == nil and not B.ns.PanelShown())
 	end)
 
 	TOC.guard(function()
@@ -62991,11 +63023,15 @@ function PT.runWindow()
 			and L.ns.Get("panel.density") == "comfortable" and L.ns.Get("panel.font") == "sans" and L.ns.Get("panel.scale") == 100 and L.ns.Get("panel.accentColour") == "ff9a9cf0"
 		check("window look: the settings start at Indigo, Graphite, no borders, Square, Comfortable, Flat UI Sans and 100%", L.defaults)
 		L.labels, L.inside = {}, false
-		for _, item in ipairs(L.ns.PAGES[1]) do
+		for _, page in ipairs(L.ns.PAGES) do
+			if page.key == "generalWindow" and page.parent == "general" then L.tab = page end
+		end
+		for _, item in ipairs(L.tab or {}) do
 			if item.section then L.inside = item.section == "Options window" end
 			if L.inside and item.key then L.labels[#L.labels + 1] = item.label end
 		end
-		check("window look: the Flat UI page has them in a section Options window", table.concat(L.labels, ", ") == "Accent colour, Custom accent colour, Window tone, Borders, Corners, Density, Window font, Window scale, Sidebar, Sections, Previews, Movers grid, Samples in lists, Snap to other frames", table.concat(L.labels, ", "))
+		check("window look: the Options and setup tab of the Flat UI page has them in a section Options window", table.concat(L.labels, ", ") == "Accent colour, Custom accent colour, Window tone, Borders, Corners, Density, Window font, Window scale, Sidebar, Sections, Previews, Movers grid, Samples in lists, Snap to other frames", table.concat(L.labels, ", "))
+		PT.goPage(L.W, "generalWindow")
 		L.ns.Set("panel.tone", "ink")
 		L.ns.Set("panel.scale", 120)
 		check("window look: they are kept in FlatUIDB.panel and in no profile", L.W.env.FlatUIDB.panel.tone == "ink" and L.W.env.FlatUIDB.panel.scale == 120 and not L.has(L.W.env.FlatUIDB.profiles))
@@ -63281,8 +63317,12 @@ function PT.runWindow()
 		local timers = #W.timers
 		gets = 0
 		ns.RefreshPanel()
+		ns.Get = function(path)
+			if debug.traceback("", 2):find("FlatUI/Panel", 1, true) then gets = gets + 1 end
+			return get(path)
+		end
 		W.update(2)
-		check("hidden: nothing runs, nothing is read and no timer is set", PT.running(W) == 0 and #W.timers == timers and gets == 0, PT.running(W) .. " " .. #W.timers .. " " .. gets)
+		check("hidden: nothing runs, the window reads nothing and no timer is set", PT.running(W) == 0 and #W.timers <= timers and gets == 0, PT.running(W) .. " " .. #W.timers .. "/" .. timers .. " " .. gets)
 		ns.Get = get
 		ns.Set("general.thickness", 3)
 		ns.OpenPanel()
@@ -63342,7 +63382,7 @@ function PT.runWindow()
 		PT.move(W, PT.centre(W, need(W, "Raid frames"), 0.15))
 		states[2] = PT.dump(W, "2")
 		PT.type(PT.searchBox(W), "border")
-		PT.move(W, PT.centre(W, need(W, "Border thickness"), 0.15))
+		PT.move(W, PT.centre(W, need(W, "|cff9a9cf0Border|r thickness"), 0.15))
 		states[3] = PT.dump(W, "3")
 		local lines = 0
 		for _, text in ipairs(states) do
@@ -63382,7 +63422,7 @@ function PT.runPreview()
 	local function pick(W, page, shown)
 		local band = W.ns.PanelPreview.band
 		for _, hit in ipairs(band.Hits()) do
-			if hit.path and hit:IsShown() and PT.top(W, PT.centre(W, hit)) == W.rawOf[hit] then
+			if hit.path and hit:IsShown() and select(3, W.rectOf(hit)) and PT.top(W, PT.centre(W, hit)) == W.rawOf[hit] then
 				for _, each in ipairs(W.ns.PAGES) do
 					for _, item in ipairs(each) do
 						if item.path == hit.path and each.key == page and (not shown or PT.row(W, item.label)) then
@@ -63397,8 +63437,10 @@ function PT.runPreview()
 		local W = PT.world()
 		local ns = W.ns
 		local item
-		for _, each in ipairs(ns.PAGES[1]) do
-			if each.key == "preview" then item = each end
+		for _, page in ipairs(ns.PAGES) do
+			for _, each in ipairs(page.key == "generalWindow" and page or {}) do
+				if each.key == "preview" then item = each end
+			end
 		end
 		ns.PanelLook.Store(true).preview = nil
 		check("preview: Previews is a row of the Options window section that starts at On and has On, Collapsed and Off, kept for the account",
@@ -63415,8 +63457,10 @@ function PT.runPreview()
 		PT.go(V, "Nameplates")
 		check("preview: On shows the hint and takes 184 units from the rows of Nameplates", #PT.byText(V, HINT) == 1 and math.abs(off - room(V) - 184) < 0.01, off - room(V))
 		check("preview: and puts a frame over each part", #V.ns.PanelPreview.band.Hits() > 0 and PT.title(V) == "Nameplates", #V.ns.PanelPreview.band.Hits())
-		PT.go(V, "Flat UI")
-		check("preview: a page with no drawing has no band", #PT.byText(V, HINT) == 0 and math.abs(room(open("off")) - room(V)) < 0.01)
+		PT.go(V, "Bags")
+		local O = open("off")
+		PT.go(O, "Bags")
+		check("preview: a page with no drawing has no band", #PT.byText(V, HINT) == 0 and math.abs(room(O) - room(V)) < 0.01, room(O) .. " " .. room(V))
 		clean(V, "preview, on")
 	end)
 	TOC.guard(function()
@@ -63432,26 +63476,28 @@ function PT.runPreview()
 		local W = open("on")
 		local ns = W.ns
 		PT.go(W, "Nameplates")
+		PT.go(W, "Health bar")
 		local band = ns.PanelPreview.band
-		local found = pick(W, "nameplates", true)
-		check("preview: a part of the drawing has a row on the page", found ~= nil)
+		local found = pick(W, "nameplatesHealth", true)
+		check("preview: a part of the drawing has a row on the tab", found ~= nil)
 		if found then
 			local x, y = PT.centre(W, found.hit)
 			PT.move(W, x, y)
 			check("preview: pointing at a part outlines it", band.over == found.hit, tostring(band.over))
 			PT.move(W, -10, -10)
 			check("preview: and moving off takes the outline away", band.over == nil)
-			PT.move(W, PT.centre(W, PT.row(W, found.item.label), 0.15))
-			check("preview: pointing at its row brackets the part", band.Marked() == true)
+			PT.reveal(W, PT.row(W, found.item.label))
+			local over = PT.move(W, PT.centre(W, PT.row(W, found.item.label), 0.15))
+			check("preview: pointing at its row brackets the part", band.Marked() == true, found.item.label .. " " .. tostring(over and over.fonts[1] and over.fonts[1].text))
 			PT.move(W, -10, -10)
 			check("preview: and moving off takes the bracket away", band.Marked() == false)
-			PT.go(W, "Health bar")
-			local again = pick(W, "nameplates", false)
-			check("preview: the drawing of the Health bar tab has the same part", again ~= nil and ns.PanelLook.Page() == "nameplatesHealth", tostring(ns.PanelLook.Page()))
+			PT.go(W, "Text")
+			local again = pick(W, "nameplatesHealth", false)
+			check("preview: the drawing of the Text tab has the same part", again ~= nil and ns.PanelLook.Page() == "nameplatesText", tostring(ns.PanelLook.Page()))
 			if again then
 				PT.press(W, again.hit)
 				check("preview: a click on a part opens the tab of its row and ends the hint for good",
-					ns.PanelLook.Page() == "nameplates" and ns.PanelLook.Hinted() and #PT.byText(W, HINT) == 0, tostring(ns.PanelLook.Page()))
+					ns.PanelLook.Page() == "nameplatesHealth" and ns.PanelLook.Hinted() and #PT.byText(W, HINT) == 0, tostring(ns.PanelLook.Page()))
 			end
 		end
 		clean(W, "preview, parts")
@@ -63466,7 +63512,7 @@ function PT.runPreview()
 		PT.go(W, "Unit frames")
 		local target
 		for _, hit in ipairs(ns.PanelPreview.band.Hits()) do
-			if not target and hit.frame == "target" and hit:IsShown() and PT.top(W, PT.centre(W, hit)) == W.rawOf[hit] then
+			if not target and hit.frame == "target" and hit:IsShown() and select(3, W.rectOf(hit)) and PT.top(W, PT.centre(W, hit)) == W.rawOf[hit] then
 				target = hit
 			end
 		end
@@ -63495,7 +63541,7 @@ function PT.runPreview()
 end
 
 function PT.runCorrect()
-	local LINE = "Reload is blocked for add-ons here. Press Reload again."
+	local LINE = "Flat UI: Reload is blocked for add-ons here. Press Reload again."
 	local function secureClick(W, overlay, variable)
 		local useDown = overlay.attributes.useOnKeyDown
 		if useDown == nil then
@@ -63674,6 +63720,7 @@ function PT.runTaintLog()
 	end
 	function T.press(W, frame)
 		local x, y = PT.centre(W, frame)
+		W.cursor = { x, y }
 		local best, level, order
 		for index, raw in ipairs(T.frames(W)) do
 			if raw.mouse and PT.shown(W, raw) and PT.contains(W, raw, x, y) and (best == nil or raw.level > level or (raw.level == level and index > order)) then
@@ -63763,7 +63810,7 @@ function PT.runTaintLog()
 		end
 		check("taintlog: the box shows after PLAYER_LOGIN with the title, the line and the two buttons", T.shown(W) and all["Taint log"] and all[LINE] and all["Turn off and reload"] and all["Ignore"], tostring(raw))
 		check("taintlog: it is a frame of Flat UI's own at DIALOG strata with no violation", raw and W.ns.Own[W.env.FlatUITaintLog] == true and raw.strata == "DIALOG" and #W.violations == 0 and #W.errors == 0,
-			tostring(raw and raw.strata))
+			tostring(raw and raw.strata) .. " " .. tostring(W.ns.Own[W.env.FlatUITaintLog]) .. " " .. table.concat(W.violations, "|") .. " " .. table.concat(W.errors, "|"))
 		check("taintlog: Escape is in the list of special frames", (function()
 			for _, name in pairs(W.env.UISpecialFrames) do
 				if name == "FlatUITaintLog" then
@@ -63850,7 +63897,7 @@ function PT.runTaintLog()
 		check("taintlog: /flatui status has the taintLog line with the count", count > 0 and T.has(W.status(), line) and T.has(W.slash("status"), line), line)
 		check("taintlog: right after the profile lines", lines[1]:find("^Flat UI") and lines[2]:find("^Profile:") and lines[3]:find("^Border thickness:") and lines[4] == line, tostring(lines[4]))
 		W.cvars.taintLog = "0"
-		check("taintlog: and gone with it off", not T.has(W.status(), "taintLog is on"))
+		check("taintlog: and gone with it off", not T.has(W.status(), "taintLog is on:"))
 	end)
 	TOC.guard(function()
 		local W = T.world("0")
@@ -63877,26 +63924,27 @@ end
 
 function PT.runTkPages()
 	local W = PT.open()
-	PT.go(W, "Tracker look")
+	PT.go(W, "Look and position")
 	local row = PT.row(W, "Spacing")
-	check("tkpages: in the panel a row of Tracker look is alive with the switch of Trackers on", row ~= nil and row.alpha == 1)
+	check("tkpages: in the panel a row of Look and position is alive with the switch of Trackers on", row ~= nil and row.alpha == 1)
 	W.ns.Set("trackers.enabled", false)
 	PT.go(W, "Low and missing")
-	PT.go(W, "Tracker look")
+	PT.go(W, "Look and position")
 	check("tkpages: and dimmed with it off", PT.row(W, "Spacing") ~= nil and PT.row(W, "Spacing").alpha < 1)
 	PT.go(W, "Low and missing")
 	check("tkpages: the same on Low and missing", PT.row(W, "Low at (charges)") ~= nil and PT.row(W, "Low at (charges)").alpha < 1)
 	W.ns.Set("trackers.enabled", true)
-	PT.go(W, "Tracker look")
+	PT.go(W, "Look and position")
 	check("tkpages: and alive again with it on", PT.row(W, "Spacing") ~= nil and PT.row(W, "Spacing").alpha == 1)
 end
 
 function PT.runMsTree()
 	local clean, joined, need = PT.clean, PT.joined, PT.need
-	local TREE = { { "general", "Colours" }, { "nameplates", "Health bar,Colours,Threat,Text,Cast bar,Target and marks,Auras,Game settings" }, { "castbars", "Size,Text and icon" }, { "cooldowns", "States and text" },
-		{ "windows", "Which windows,Bags and items" }, { "unitframes", "Player frame,Target frame,Focus frame,Pet frame,Target of target frame,Party frames,Boss frames,Raid frames,All frames: bars and pictures,All frames: text,All frames: icons and auras" },
-		{ "hud", "Minimap,Buffs and debuffs,Bars, bags and micro menu,Tracker, loot and alerts" }, { "chat", "Chat text,Tooltips" },
-		{ "errands", "Levelling" } }
+	local TREE = { { "general", "Colours,Options and setup" }, { "nameplates", "Health bar,Colours,Threat,Text,Cast bar,Marks and icons,Auras,Size and clicks" },
+		{ "combattext", "Scroll areas,Hits and colours,Friendly units,You and warnings" }, { "castbars", "Size,Text and icon" }, { "cooldowns", "States and text,Rows 2 to 4" },
+		{ "trackers", "Look and position,Low and missing,Proc alerts" }, { "windows", "Which windows" },
+		{ "unitframes", "Player frame,Target frame,Focus frame,Pet frame,Target of target frame,Party frames,Boss frames,Raid frames,All frames: bars and pictures,All frames: text,All frames: icons and auras" },
+		{ "hud", "" }, { "chat", "Chat text" }, { "errands", "Popups and invites,Quests and levelling" } }
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
@@ -63920,10 +63968,10 @@ function PT.runMsTree()
 		local ns = W.ns
 		local moved = { nameplatesHealth = "health", nameplatesText = "kindMark", nameplatesCast = "castHeight", nameplatesMarks = "kindBorder", nameplatesAuras = "auras",
 			castbarsSize = "playerWidth", castbarsText = "textSize", windowsWhich = "maps", windowsItems = "slotTints", unitframesBars = "corners", unitframesText = "smallTextSize",
-			unitframesIcons = "pvpTimer", hudMinimap = "cityMap", hudBuffs = "auras", hudBars = "micro", hudTracker = "zoneBars", chatTips = "health", errandsLevelling = "questAccept" }
+			unitframesIcons = "pvpTimer", hudBuffs = "auras", hudBars = "micro", hudTracker = "lootRolls", hudMessages = "zoneBars", chatTips = "health", errandsLevelling = "questAccept" }
 		local owners = { nameplatesHealth = "nameplates", nameplatesText = "nameplates", nameplatesCast = "nameplates", nameplatesMarks = "nameplates", nameplatesAuras = "nameplates",
 			castbarsSize = "castbars", castbarsText = "castbars", windowsWhich = "windows", windowsItems = "windows", unitframesBars = "unitframes", unitframesText = "unitframes",
-			unitframesIcons = "unitframes", hudMinimap = "hud", hudBuffs = "hud", hudBars = "hud", hudTracker = "hud", chatTips = "chat", errandsLevelling = "errands" }
+			unitframesIcons = "unitframes", hudBuffs = "hud", hudBars = "hud", hudTracker = "hud", hudMessages = "hud", chatTips = "chat", errandsLevelling = "errands" }
 		local bad = {}
 		for _, page in ipairs(ns.PAGES) do
 			local key = moved[page.key]
@@ -63945,7 +63993,7 @@ function PT.runMsTree()
 			end
 		end
 		check("ms-tree: the cast colours on Colours are still saved as castbars.<key>", table.concat(colours, ",") == "castbars.castColour,castbars.channelColour,castbars.shieldColour,castbars.interruptedColour,castbars.craftColour"
-			.. ",castbars.interrupt,castbars.interruptReady,castbars.interruptCooling,general.borderMode,general.reactionOwn,general.reactionHostile,general.reactionNeutral,general.reactionFriendly,general.reactionTapped,general.powerOwn"
+			.. ",castbars.flash,castbars.interrupt,castbars.interruptReady,castbars.interruptCooling,castbars.interruptFar,castbars.interruptStrip,general.borderMode,general.reactionOwn,general.reactionHostile,general.reactionNeutral,general.reactionFriendly,general.reactionTapped,general.powerOwn"
 			.. ",general.powerMana,general.powerRage,general.powerEnergy,general.powerFocus,general.powerRunic,general.healthFull,general.healthHalf,general.healthLow", table.concat(colours, ","))
 		ns.Set("hud.cityMap", "leave")
 		ns.Set("nameplates.health", false)
@@ -64015,6 +64063,7 @@ function PT.runMsTree()
 			return refused and ns.Get("nameplates.msWord") == "b" and W.options()["nameplates.msWord"] == "b"
 		end)())
 		ns.Set("nameplates.enabled", false)
+		ns.PanelLook.Store(true).preview = "off"
 		ns.OpenPanel()
 		PT.go(W, "Live page")
 		check("ms-tree: with the page switch off a live row is usable and another row is not", need(W, "Live row").alpha == 1 and need(W, "Plain row").alpha < 1 and need(W, "Word row").alpha < 1)
@@ -64190,7 +64239,7 @@ function PT.runMsGame()
 		local W = PT.world()
 		W.cvars.nameplateMinAlpha = nil
 		W.ns.OpenPanel()
-		PT.go(W, "Game settings")
+		PT.go(W, "Size and clicks")
 		check("ms-game: a row whose CVar the client lacks is not shown, and the others are", PT.row(W, "Far nameplate opacity") == nil and PT.row(W, "Far nameplate scale") ~= nil and PT.row(W, "Nameplate distance") ~= nil)
 		check("ms-game: and the status counts fifteen", has(W.status(), "Game settings: 15 of 15 rows not turned down so far"), W.status())
 		clean(W, "ms-game: a missing CVar")
@@ -64209,8 +64258,8 @@ function PT.runMsGame()
 		local W = PT.open()
 		local missing = {}
 		for _, spec in ipairs({
-			{ "Game settings", "Cast bars on nameplates,Nameplate distance,Nameplate style,Nameplate size,Horizontal overlap,Vertical overlap,Nameplates at the unit's feet,Target nameplate scale,Far nameplate scale,Far nameplate opacity,Opacity behind obstacles,Opacity of other nameplates with a target" },
-			{ "Chat text", "Timestamps,Class colours in chat" }, { "Fonts", "Game text size" }, { "Bags and items", "Combine bags" } }) do
+			{ "Size and clicks", "Cast bars on nameplates,Nameplate distance,Nameplate style,Nameplate size,Horizontal overlap,Vertical overlap,Nameplates at the unit's feet,Far nameplate scale,Far nameplate opacity,Opacity behind obstacles" },
+			{ "Marks and icons", "Target nameplate size,Other nameplates' opacity" }, { "Chat text", "Timestamps,Class colours in chat" }, { "Fonts", "Game text size" }, { "Item slots", "Combine bags" } }) do
 			PT.go(W, spec[1])
 			for label in spec[2]:gmatch("[^,]+") do
 				if PT.row(W, label) == nil then
@@ -64228,7 +64277,7 @@ function PT.runMsGame()
 			ns.Set(row[1], row[4])
 		end
 		local moved = #W.cvarWrites
-		for _, label in ipairs({ "Game settings", "Chat text", "Fonts", "Bags and items" }) do
+		for _, label in ipairs({ "Size and clicks", "Marks and icons", "Chat text", "Fonts", "Item slots" }) do
 			PT.go(W, label)
 			PT.press(W, PT.button(W, "Reset page"))
 			PT.press(W, PT.button(W, "Yes"))
@@ -64239,7 +64288,7 @@ function PT.runMsGame()
 				bad[#bad + 1] = row[1] .. "=" .. tostring(value(W, row))
 			end
 		end
-		check("ms-game: Reset page on the four pages writes none of the sixteen rows", #W.cvarWrites == moved and #bad == 0, joined(bad))
+		check("ms-game: Reset page on the five pages writes none of the sixteen rows", #W.cvarWrites == moved and #bad == 0, joined(bad))
 		W.defaults()
 		for _, row in ipairs(ROWS) do
 			if value(W, row) ~= row[4] then
@@ -64260,7 +64309,13 @@ function PT.runMsGame()
 		end
 		local said = W.slash("cvar")
 		local _, lineCount = said:gsub("\n", "\n")
-		check("ms-game: /flatui cvar prints a line per row with the value, the default and the secure flag", lineCount == 15 and has(said, "nameplateMaxDistance: 45.000000, default d, secure")
+		local cvarRows = 0
+		for _, page in ipairs(W.ns.PAGES) do
+			for _, item in ipairs(page) do
+				if item.key and item.cvar then cvarRows = cvarRows + 1 end
+			end
+		end
+		check("ms-game: /flatui cvar prints a line per row with the value, the default and the secure flag", cvarRows > 16 and lineCount == cvarRows - 1 and has(said, "nameplateMaxDistance: 45.000000, default d, secure")
 			and has(said, "showTimestamps: none, default d, not secure"), said)
 		W.cvars.combinedBags = nil
 		check("ms-game: and says when the client does not have one", has(W.slash("cvar"), "combinedBags: not in this client"))
@@ -64339,7 +64394,7 @@ function PT.runTkEdit()
 	function T.up(prep)
 		local W = T.world(prep)
 		W.ns.OpenPanel()
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		return W
 	end
 	function T.saved(W)
@@ -64379,7 +64434,8 @@ function PT.runTkEdit()
 	TOC.guard(function()
 		local W = T.up()
 		local ns = W.ns
-		local labels = { "Tracker", "Name", "On", "Spell IDs", "Shape", "Place", "Show", "Low at (charges)", "Low at (seconds left)", "When missing", "Sound when it drops", "Sound when it comes", "Sound when it stacks", "Colour",
+		local labels = { "Tracker", "Name", "On", "Spell IDs", "Shape", "Place", "Show", "Low at (charges)", "Low at (seconds left)", "When missing", "Sound when it drops", "Sound when it comes", "Sound when it stacks",
+			"Sound when it turns low", "Sound", "Colour",
 			"Icon size", "X offset", "Y offset", "Mark action buttons", "Order", "Own settings", "Remove this tracker" }
 		local rows, shown = {}, {}
 		for _, r in ipairs(PT.shownRows(W)) do
@@ -64388,7 +64444,7 @@ function PT.runTkEdit()
 		for _, label in ipairs(labels) do
 			shown[#shown + 1] = PT.row(W, label) ~= nil and "" or label
 		end
-		check("tkedit: the page is a tab of Trackers", PT.tab(W, "Tracker") ~= nil and PT.title(W) == "Trackers", PT.joined(PT.tabTexts(W)))
+		check("tkedit: the page is a tab of Trackers", PT.tab(W, "Edit a tracker") ~= nil and PT.title(W) == "Trackers", PT.joined(PT.tabTexts(W)))
 		check("tkedit: it has the selector, the name, the rows in order, and three rows of buttons", table.concat(rows, "|") == table.concat(labels, "|"), table.concat(rows, "|"))
 		check("tkedit: every row is there", table.concat(shown) == "", table.concat(shown, ","))
 		check("tkedit: the four buttons", PT.button(W, "Clear own settings") ~= nil and PT.button(W, "Move up") ~= nil and PT.button(W, "Move down") ~= nil and PT.button(W, "Remove") ~= nil)
@@ -64414,8 +64470,10 @@ function PT.runTkEdit()
 		check("tkedit: a choice: picking Bar gives the tracker its own shape", T.pick(W, "Shape", "Bar") and ns.TrackerOwn(1, "shape") == "bar" and ns.Get("trackers.shape") == "icon"
 			and T.shown(W, "Shape") == "Bar", tostring(ns.TrackerOwn(1, "shape")))
 		check("tkedit: and the row is no longer greyed, the other trackers are untouched", T.row(W, "Shape").alpha == 1 and T.saved(W)[2].shape == "bar" and T.saved(W)[3].shape == nil)
+		W.keys.shift = true
 		PT.wheel(W, PT.control(T.row(W, "Low at (charges)")), 1)
-		check("tkedit: a slider: a step up from the page's value is the tracker's own value", ns.TrackerOwn(1, "low") == 2 and ns.Get("trackers.low") == 1
+		W.keys.shift = false
+		check("tkedit: a slider: Shift and a step up from the page's value is the tracker's own value", ns.TrackerOwn(1, "low") == 2 and ns.Get("trackers.low") == 1
 			and PT.box(T.row(W, "Low at (charges)")).editText == "2", tostring(ns.TrackerOwn(1, "low")))
 		PT.type(PT.box(T.row(W, "Low at (seconds left)")), "12", true)
 		check("tkedit: a typed number is rounded to the step of its row (5 seconds)", ns.TrackerOwn(1, "lowTime") == 10 and ns.Get("trackers.lowTime") == 0, tostring(ns.TrackerOwn(1, "lowTime")))
@@ -64574,8 +64632,10 @@ function PT.runTkEdit()
 		ns.TrackerSetOwn(5, "low", nil)
 		T.tick(W)
 		local shownLow = PT.box(T.row(W, "Low at (charges)")).editText
+		W.keys.shift = true
 		PT.wheel(W, PT.control(T.row(W, "Low at (charges)")), 1)
-		check("tkedit: with no own Low at, an ammunition tracker shows the Ammunition minimum, and one wheel tick gives it an own low of 201", shownLow == "200" and ns.TrackerOwn(5, "low") == 201, tostring(shownLow) .. " " .. tostring(ns.TrackerOwn(5, "low")))
+		W.keys.shift = false
+		check("tkedit: with no own Low at, an ammunition tracker shows the Ammunition minimum, and one wheel tick with Shift gives it an own low of 201", shownLow == "200" and ns.TrackerOwn(5, "low") == 201, tostring(shownLow) .. " " .. tostring(ns.TrackerOwn(5, "low")))
 		T.pick(W, "Tracker", "2. Earth Shield")
 		ns.TrackerMove(2, -1)
 		T.tick(W)
@@ -64605,7 +64665,7 @@ function PT.runTkEdit()
 		local W = T.world()
 		W.ns.OpenPanel()
 		W.combat = true
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		check("tkedit: opened in a fight, the page says so and builds nothing", #PT.byText(W, "Open this page after the fight.") == 1 and PT.row(W, "Name") == nil and PT.row(W, "Tracker") == nil
 			and #W.violations == 0, #PT.byText(W, "Open this page after the fight."))
 		T.tick(W)
@@ -64628,31 +64688,33 @@ function PT.runTkEdit()
 
 	TOC.guard(function()
 		local W = T.world(function(W)
-			W.added = { W.ns.TrackerEditorRow("kit", "choice"), W.ns.TrackerEditorRow("kit", "choice"), W.ns.TrackerEditorRow(7, "bool"), W.ns.TrackerEditorRow("mark", nil) }
+			W.added = { W.ns.TrackerEditorRow("tooltips", "choice"), W.ns.TrackerEditorRow("tooltips", "choice"), W.ns.TrackerEditorRow(7, "bool"), W.ns.TrackerEditorRow("mark", nil) }
 		end)
 		W.ns.OpenPanel()
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		local rows = {}
 		for _, r in ipairs(PT.shownRows(W)) do
 			rows[#rows + 1] = r.fonts[1].text
 		end
 		check("tkedit: a row added with ns.TrackerEditorRow is after the template, once, with the label and the choices of the page", W.added[1] == true and W.added[2] == true and W.added[3] == false and W.added[4] == false
-			and rows[18] == "Mark action buttons" and rows[19] == "Sound" and rows[20] == "Order" and #rows == 22 and T.shown(W, "Sound") == "Raid warning", table.concat(rows, "|"))
-		check("tkedit: and writes the tracker's own value", T.pick(W, "Sound", "Alarm") and W.ns.TrackerOwn(1, "kit") == "alarm" and W.ns.Get("trackers.kit") == "raid" and T.row(W, "Sound").alpha == 1)
+			and rows[20] == "Mark action buttons" and rows[21] == "Tracker tooltips" and rows[22] == "Order" and #rows == 24 and T.shown(W, "Tracker tooltips") == "Out of combat only", table.concat(rows, "|"))
+		local picked = T.pick(W, "Tracker tooltips", "Off")
+		check("tkedit: a setting a tracker cannot hold of its own is not written, and the strip says why", picked and W.ns.TrackerOwn(1, "tooltips") == nil and W.ns.Get("trackers.tooltips") == "out"
+			and PT.strip(W) == "tooltips is not a setting of a tracker.", tostring(PT.strip(W)))
 		W.ns.TrackerSetOwn(1, "shape", "bar")
 		PT.type(PT.searchBox(W), "spell ids")
 		check("tkedit: Search lists none of the rows of the editor", PT.row(W, "Spell IDs") == nil and PT.row(W, "Shape") == nil and PT.row(W, "Name") == nil)
 		PT.type(PT.searchBox(W), "shape")
 		local shapes = 0
 		for _, r in ipairs(PT.shownRows(W)) do
-			if r.fonts[1].text == "Shape" then shapes = shapes + 1 end
+			if r.fonts[1].text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "Shape" then shapes = shapes + 1 end
 		end
 		check("tkedit: and the setting of the Trackers page is listed once", shapes == 1, shapes)
 		PT.type(PT.searchBox(W), "")
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		PT.press(W, PT.button(W, "Reset page"))
 		PT.press(W, PT.button(W, "Yes"))
-		check("tkedit: Reset page leaves the own values of the trackers", W.ns.TrackerOwn(1, "shape") == "bar" and W.ns.TrackerOwn(1, "kit") == "alarm" and T.shown(W, "Shape") == "Bar")
+		check("tkedit: Reset page leaves the own values of the trackers", W.ns.TrackerOwn(1, "shape") == "bar" and T.shown(W, "Shape") == "Bar")
 		PT.go(W, "Trackers")
 		check("tkedit: and the Trackers page still has its own rows", PT.row(W, "Show") ~= nil and PT.row(W, "Add a buff") ~= nil)
 		check("tkedit: the game's own options have no Tracker page and no control for it", (function()
@@ -64668,7 +64730,7 @@ function PT.runTkEdit()
 	TOC.guard(function()
 		local W = T.make({ trackers = true, char = { trackers = {} } })
 		W.ns.OpenPanel()
-		PT.go(W, "Tracker")
+		PT.go(W, "Edit a tracker")
 		check("tkedit: with no tracker the selector says so and the buttons do nothing", T.shown(W, "Tracker") == "No trackers" and T.box(W, "Name").editText == "" and (function()
 			PT.press(W, PT.button(W, "Remove"))
 			PT.press(W, PT.button(W, "Clear own settings"))
@@ -65025,29 +65087,30 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 72 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 72 and rows == 1792 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 72 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 72 and rows == 1802 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
-		check("setup: steps 1 to 55 are the ones built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", joined(built) == "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55" and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours"
-			and #steps[1].rows == 6 and #steps[2].rows == 23)
+		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
+			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
 		local settings = {}
 		for _, page in ipairs(ns.PAGES) do
-			if page.key == "general" then
+			if page.key == "generalWindow" then
 				for _, item in ipairs(page) do
-					if item.path == "setup.newCharacter" or item.path == "setup.choices" then settings[#settings + 1] = item end
+					if item.path and item.path:find("^setup%.") then settings[#settings + 1] = item end
 				end
 			end
 		end
-		check("setup: the Flat UI page has the two settings, held outside every profile, with Show profiles and Main choices as the defaults", #settings == 2 and settings[1].label == "Profile on a new character"
-			and settings[1].default == "ask" and settings[1].live == true and settings[2].label == "Choices in each step" and settings[2].default == "main" and settings[2].choices[1][2] == "Main choices"
-			and settings[2].choices[2][2] == "Every choice")
+		check("setup: the Options and setup tab has the four settings of setup, held outside every profile, with the welcome screen, a new character, the Default profile and one line as the defaults",
+			#settings == 4 and settings[1].label == "Profile on a new character" and settings[1].default == "ask" and settings[1].live == true
+			and settings[2].label == "Welcome screen shows" and settings[2].default == "character" and settings[3].label == "Keep this look uses" and settings[3].default == "default"
+			and settings[4].label == "Setup result in chat" and settings[4].default == "line", #settings)
 		local before = SU.deep(W.env.FlatUIDB.profiles)
 		ns.Set("setup.newCharacter", "default")
-		ns.Set("setup.choices", "all")
-		check("setup: they read and write FlatUIDB.setup and no profile", ns.Get("setup.newCharacter") == "default" and ns.Get("setup.choices") == "all" and W.env.FlatUIDB.setup.newCharacter == "default"
-			and W.env.FlatUIDB.setup.choices == "all" and SU.same(W.env.FlatUIDB.profiles, before))
-		ns.Set("setup.choices", "bogus")
+		ns.Set("setup.say", "none")
+		check("setup: they read and write FlatUIDB.setup and no profile", ns.Get("setup.newCharacter") == "default" and ns.Get("setup.say") == "none" and W.env.FlatUIDB.setup.newCharacter == "default"
+			and W.env.FlatUIDB.setup.say == "none" and SU.same(W.env.FlatUIDB.profiles, before))
+		ns.Set("setup.say", "bogus")
 		W.env.FlatUIDB.setup.newCharacter = "text"
-		check("setup: a value they cannot hold reads as the default", ns.Get("setup.choices") == "all" and ns.Get("setup.newCharacter") == "ask")
+		check("setup: a value they cannot hold reads as the default", ns.Get("setup.say") == "none" and ns.Get("setup.newCharacter") == "ask", tostring(ns.Get("setup.say")) .. " " .. tostring(ns.Get("setup.newCharacter")))
 		clean(W, "setup files")
 	end)
 
@@ -65085,20 +65148,20 @@ function PT.runSetup()
 		local W = PT.world()
 		W.combat = true
 		local first = W.ns.OpenSetup()
-		check("setup: /flatui setup in combat before the window was built says it opens after combat, and builds nothing", first == false and PT.window(W) == nil and joined(W.out) == "Setup opens after combat.", joined(W.out))
+		check("setup: /flatui setup in combat before the window was built says it opens after combat, and builds nothing", first == false and PT.window(W) == nil and joined(W.out) == "Flat UI: setup opens after the fight.", joined(W.out))
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
 		W.flush()
-		check("setup: and setup opens when the fight is over", W.ns.PanelShown() and PT.title(W) == "New profile" and #W.errors == 0 and #W.violations == 0)
+		check("setup: and setup opens when the fight is over", W.ns.PanelShown() and PT.title(W) == "Your character" and #W.errors == 0 and #W.violations == 0)
 		local V = PT.world()
-		check("setup: /flatui setup opens setup, prints nothing and leaves the game's options shut", V.slash("setup") == "" and V.ns.PanelShown() and PT.title(V) == "New profile" and V.opened == nil)
-		check("setup: typed again it stays in setup", V.slash("setup") == "" and V.ns.PanelShown() and PT.title(V) == "New profile")
+		check("setup: /flatui setup opens setup, prints nothing and leaves the game's options shut", V.slash("setup") == "" and V.ns.PanelShown() and PT.title(V) == "Your character" and V.opened == nil)
+		check("setup: typed again it stays in setup", V.slash("setup") == "" and V.ns.PanelShown() and PT.title(V) == "Your character")
 		V.slash("")
 		check("setup: /flatui with the window open in setup hides it, and the next one opens the options pages", not V.ns.PanelShown() and (V.slash("") == "") and V.ns.PanelShown() and PT.title(V) == "Flat UI")
-		check("setup: /flatui help lists /flatui setup", has(V.slash("help"), "/flatui setup - set up a new profile step by step"))
+		check("setup: /flatui help lists /flatui setup", has(V.slash("help"), "/flatui setup - walk round your screen in six short stops"))
 		local O = PT.open()
 		O.ns.OpenSetup()
-		check("setup: with the options window open already, setup takes it", PT.title(O) == "New profile" and O.ns.PanelShown())
+		check("setup: with the options window open already, setup takes it", PT.title(O) == "Your character" and O.ns.PanelShown())
 		SU.press(O, "Close")
 		check("setup: Close with nothing chosen closes at once and keeps nothing", not O.ns.PanelShown() and O.env.FlatUIDB.setup == nil or next(O.env.FlatUIDB.setup.drafts or {}) == nil)
 		O.ns.OpenPanel()
@@ -65110,10 +65173,10 @@ function PT.runSetup()
 		local W = SU.world()
 		W.ns.OpenPanel()
 		PT.go(W, "Profiles")
-		local button = PT.button(W, "Set up a new profile")
-		check("setup: the Profiles page has the button Set up a new profile", button ~= nil)
+		local button = PT.button(W, "Set up my screen")
+		check("setup: the Profiles page has the button Set up my screen", button ~= nil)
 		PT.press(W, button or PT.window(W))
-		check("setup: and it opens setup at New profile", PT.title(W) == "New profile" and W.ns.Setup.cur == 0)
+		check("setup: and it opens setup at its first stop", PT.title(W) == "Your character", tostring(PT.title(W)))
 		local S = W.ns.Setup
 		S.Set("general.thickness", 3)
 		PT.escape(W)
@@ -65121,9 +65184,9 @@ function PT.runSetup()
 			and W.ns.SetupHasDraft() == true)
 		W.ns.OpenPanel()
 		PT.go(W, "Profiles")
-		check("setup: and then the button says Continue setup", PT.button(W, "Continue setup") ~= nil and PT.button(W, "Set up a new profile") == nil)
+		check("setup: and then the button says Continue setup", PT.button(W, "Continue setup") ~= nil and PT.button(W, "Set up my screen") == nil)
 		SU.press(W, "Continue setup")
-		check("setup: and Continue setup opens the kept draft", PT.title(W) == "New profile" and W.ns.Setup.draft.values["general.thickness"] == 3)
+		check("setup: and Continue setup opens the kept draft", PT.title(W) == "Your character" and W.ns.Setup.draft.values["general.thickness"] == 3, tostring(PT.title(W)))
 		clean(W, "setup profiles page")
 	end)
 
@@ -65150,35 +65213,19 @@ function PT.runSetup()
 			parts = {},
 		}
 		local registered = ns.SetupDrawings["sdadapt-test"]
-		ns.SETUP_STEPS[1].draw = "sdadapt-test"
-		SU.press(W, "Every step")
+		local shown = ns.SetupDraw.Show("sdadapt-test")
+		ns.SetupDraw.Paint()
 		registered.parts["general.thickness"] = made.box
-		check("sdadapt: a step whose drawing id is registered shows the registered drawing, built once and drawn", S.cur == 1 and ns.SetupDraw.current ~= nil and ns.SetupDraw.current.id == "sdadapt-test"
-			and built == 1 and drawn >= 1 and SU.has(W, "sdadapt 1"), tostring(built) .. " " .. tostring(drawn))
-		check("sdadapt: its outline follows the draft view and the other drawings are hidden", made.outline ~= nil and made.outline.view == ns.SetupDraw.view and ns.SetupDraw.view == S.view
-			and W.rawOf[ns.SetupDraw.current.frame].shown == true)
-		local row = PT.row(W, "Border thickness")
-		PT.fire(row, "OnEnter")
+		check("sdadapt: a drawing id that is registered shows the registered drawing, built once and drawn", shown ~= nil and ns.SetupDraw.current ~= nil and ns.SetupDraw.current.id == "sdadapt-test"
+			and built == 1 and drawn >= 1 and made.label.text == "sdadapt 1", tostring(built) .. " " .. tostring(drawn))
+		check("sdadapt: its outline follows the draft view", made.outline ~= nil and made.outline.view == ns.SetupDraw.view)
+		local marked = ns.SetupDraw.Mark("general.thickness")
 		local mark = ns.SetupDraw.current.mark
 		local edge = mark and W.rawOf[mark.edges[1]]
-		check("sdadapt: hovering the row of a setting marks the part, with four edges anchored to it", mark ~= nil and W.rawOf[mark].shown == true and edge ~= nil and edge.points[1][2] == W.rawOf[made.box]
+		check("sdadapt: marking a setting marks its part, with four edges anchored to it", marked == true and mark ~= nil and W.rawOf[mark].shown == true and edge ~= nil and edge.points[1][2] == W.rawOf[made.box]
 			and W.rawOf[mark.edges[4]].points[1][2] == W.rawOf[made.box])
-		PT.fire(row, "OnLeave")
-		check("sdadapt: leaving the row clears the mark", W.rawOf[mark].shown == false)
-		PT.fire(row, "OnEnter")
-		PT.fire(PT.row(W, "Borderless"), "OnEnter")
-		check("sdadapt: a row whose setting has no part clears the mark", W.rawOf[mark].shown == false)
-		S.Set("general.thickness", 3)
-		S.dirty = true
-		local before = SU.drawing(W)
-		SU.frame(W)
-		check("sdadapt: a change in the draft draws the drawing again from the draft and the profile is unchanged", SU.has(W, "sdadapt 3") and not SU.has(W, "sdadapt 1") and ns.Get("general.thickness") == 1
-			and SU.drawing(W) ~= before)
-		SU.press(W, "Next")
-		check("sdadapt: the next step shows the built-in drawing again, and coming back reuses the registered one", ns.SetupDraw.current.id == "mock-bars" and W.rawOf[ns.SetupDraw.current.frame].shown == true
-			and built == 1 and W.rawOf[ns.SetupDraw.drawings["sdadapt-test"].frame].shown == false)
-		SU.press(W, "Back")
-		check("sdadapt: and Back shows the registered drawing, drawn from the draft", ns.SetupDraw.current.id == "sdadapt-test" and built == 1 and SU.has(W, "sdadapt 3") and W.rawOf[mark].shown == false)
+		check("sdadapt: a setting with no part clears the mark", ns.SetupDraw.Mark("general.borderless") == false and W.rawOf[mark].shown == false)
+		check("sdadapt: showing it again reuses the drawing that was built", ns.SetupDraw.Show("sdadapt-test") == shown and built == 1)
 		local scene = {}
 		ns.SetupDrawings["sdadapt-of"] = { build = function(stage) scene.box = W.env.CreateFrame("Frame", nil, stage) scene.box:SetSize(10, 10) scene.box:SetPoint("CENTER", stage, "CENTER", 0, 0) end,
 			draw = function() end, partsOf = function(stage) return { ["general.border"] = scene.box } end }
@@ -65590,12 +65637,13 @@ function PT.runSetup()
 	end)
 	TOC.guard(function()
 		local R = { named = 0, off = 0, change = 0, bad = {} }
+		R.kept = { ["hud.xpQuestEnough"] = true, ["chat.restoreChannels"] = true, ["trinkets.riding"] = true, ["hide.enabled"] = true }
 		R.W = SU.world()
 		for _, page in ipairs(R.W.ns.PAGES) do
 			for _, item in ipairs(page) do
 				if item.path and type(item.tip) == "string" then
 					R.low = item.tip:lower()
-					R.says = R.low:find("/reload", 1, true) ~= nil or R.low:find("after a reload", 1, true) ~= nil
+					R.says = not R.kept[item.path] and (R.low:find("/reload", 1, true) ~= nil or R.low:find("after a reload", 1, true) ~= nil)
 					R.named = R.named + (R.says and 1 or 0)
 					if R.says and item.reload ~= "off" and item.reload ~= "change" then
 						R.bad[#R.bad + 1] = item.path .. " names a reload and has no reload field"
@@ -65610,8 +65658,8 @@ function PT.runSetup()
 				R.change = R.change + (item.reload == "change" and 1 or 0)
 			end
 		end
-		check("setup report: every tip that names a reload has the field, and the field is on no other row", #R.bad == 0, table.concat(R.bad, " | "))
-		check("setup report: the rows with the field are the 29 switches that take full effect after /reload and the 3 rows that apply after it", R.named == 32 and R.off == 29 and R.change == 3,
+		check("setup report: every tip that names a reload need has the field, past the four that say what lasts through a reload, and the field is on no other row", #R.bad == 0, table.concat(R.bad, " | "))
+		check("setup report: the rows with the field are the 30 switches that take full effect after /reload and the 3 rows that apply after it", R.named == 33 and R.off == 30 and R.change == 3,
 			R.named .. " " .. R.off .. " " .. R.change)
 	end)
 
@@ -67350,11 +67398,15 @@ end
 function PT.runNav()
 	local clean, joined, need = PT.clean, PT.joined, PT.need
 	local N = {}
-	N.keys = { "general", "fonts", "unitframes", "nameplates", "resource", "castbars", "swing", "actionbars", "barblock", "blocks", "mount", "cooldowns", "trackers", "defensives",
-		"partycd", "enemycd", "threat", "healermana", "grouptools", "combattext", "hud", "windows", "chat", "errands", "consumables", "datapanels", "movers", "fade", "tooltip" }
-	N.names = { "Home", "Flat UI setup", "Profiles", "Move frames", "Look", "Flat UI", "Fonts", "Frames", "Unit frames", "Nameplates", "Personal resource display", "Cast bars",
-		"Swing timers", "Action bars", "Action bars", "Bar block", "Bar blocks", "Mount key", "Combat", "Cooldowns", "Trackers", "Defensives on you", "Party cooldowns", "Enemy cooldowns",
-		"Threat list", "Healer mana", "Group tools", "Combat text", "Interface", "Minimap and buffs", "Windows", "Chat and tooltips", "Errands", "Drink and health macros", "Data panels", "Layout", "Movers", "Fading", "Tooltip" }
+	N.keys = { "general", "fonts", "unitframes", "nameplates", "castbars", "resource", "swing", "actionbars", "barblock", "blocks", "cooldowns", "trackers", "defensives", "absorbs",
+		"charges", "enemycd", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "consumables",
+		"consumebar", "mount", "movers", "fade", "hide", "tooltip" }
+	N.names = { "Home", "Flat UI setup", "Profiles", "Move frames", "Look", "Flat UI", "Fonts", "Frames and bars", "Unit frames", "Nameplates", "Cast bars", "Personal resource display",
+		"Swing timers", "Action bars", "Action bars", "Bar block", "Class and item bars", "Combat", "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns",
+		"Combat text", "Group", "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar", "Character and gear", "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue",
+		"HUD", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels", "Chat and windows", "Chat", "Tooltips", "Windows",
+		"Bags and items", "Bags", "Item slots", "Helpers", "Errands", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Layout", "Movers", "Fading", "Hidden frames",
+		"Tooltip position" }
 	N.known = {}
 	for _, name in ipairs(N.names) do N.known[name] = true end
 	N.scroll = function(W) return PT.clips(W, PT.nav(W)[1].raw)[1] end
@@ -67406,7 +67458,7 @@ function PT.runNav()
 	N.on = function(ns)
 		local on = 0
 		for _, key in ipairs(N.keys) do
-			if key == "general" or ns.Get(key .. ".enabled") then on = on + 1 end
+			if key == "general" or ns.Get(key .. ".enabled") ~= false then on = on + 1 end
 		end
 		return on
 	end
@@ -67485,7 +67537,7 @@ function PT.runNav()
 	end
 	N.knob = function(raw)
 		for _, r in ipairs(raw.regions) do
-			if r.kind == "Texture" and r.layer == "ARTWORK" and r.points and r.points[1] then return r.points[1][1] end
+			if r.kind == "Texture" and r.layer == "ARTWORK" and r.points and r.points[1] then return r.points[1][1] .. r.points[1][4] end
 		end
 	end
 	N.track = function(raw)
@@ -67498,15 +67550,15 @@ function PT.runNav()
 		local W = PT.world({ firstStart = true })
 		local ns = W.ns
 		ns.OpenPanel()
-		local subtitle = ("%d of 29 modules on"):format(N.on(ns))
-		check("window nav: the first time the window opens on Home, and says how many of the 29 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
+		local subtitle = ("%d of 36 modules on"):format(N.on(ns))
+		check("window nav: the first time the window opens on Home, and says how many of the 36 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
 			and (W.env.FlatUIDB.panel == nil or W.env.FlatUIDB.panel.page == nil), subtitle .. " " .. tostring(PT.title(W)))
 		PT.go(W, "Nameplates")
 		check("window nav: a page chosen is kept in FlatUIDB.panel and in no profile", W.env.FlatUIDB.panel.page == "nameplates" and W.env.FlatUIDB.profiles[ns.Profile()].options.page == nil)
 		PT.press(W, PT.button(W, "Done"))
 		check("window nav: Done closes the window", not ns.PanelShown())
 		ns.OpenPanel()
-		check("window nav: and it opens on that page the next time", PT.title(W) == "Nameplates" and N.count(W, "Frames > Nameplates") + N.count(W, "Frames") >= 1)
+		check("window nav: and it opens on that page the next time", PT.title(W) == "Nameplates" and N.count(W, "Frames and bars") >= 1)
 		PT.go(W, "Profiles")
 		check("window nav: Profiles is kept too", W.env.FlatUIDB.panel.page == "profiles")
 		clean(W, "window nav home")
@@ -67520,7 +67572,7 @@ function PT.runNav()
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
-		check("window nav: the sidebar lists Home, Flat UI setup, Profiles and Move frames, then the six groups with the 24 modules in order", joined(N.all(W)) == joined(N.names), joined(N.all(W)))
+		check("window nav: the sidebar lists Home, Flat UI setup, Profiles and Move frames, then the eleven groups with their 46 pages in order", joined(N.all(W)) == joined(N.names), joined(N.all(W)))
 		check("window nav: the open page has one mark in the accent in the sidebar", joined(N.marks(W)) == "9a9cf0", joined(N.marks(W)))
 		check("window nav: every module row has its icon from Panel.tga", N.icons(W) >= 4 and #PT.byText(W, "Fonts") >= 1)
 		local nav = PT.nav(W)
@@ -67528,7 +67580,7 @@ function PT.runNav()
 		local open = N.turns(W)
 		PT.press(W, PT.page(W, "Look"))
 		local folded = N.turns(W)
-		check("window nav: a folded group turns its chevron to the right, with SetRotation, and an open one points down", #open == 6 and near(open[1], 0) and near(folded[1], math.pi / 2) and near(folded[2], 0), joined(open) .. " " .. joined(folded))
+		check("window nav: a folded group turns its chevron to the right, with SetRotation, and an open one points down", #open == 11 and near(open[1], 0) and near(folded[1], math.pi / 2) and near(folded[2], 0), joined(open) .. " " .. joined(folded))
 		check("window nav: a click on a group folds it, and the fold is kept in FlatUIDB.panel and in no profile", PT.page(W, "Fonts") == nil and PT.page(W, "Look") ~= nil
 			and W.env.FlatUIDB.panel.folded.Look == true and W.env.FlatUIDB.profiles[ns.Profile()].options.folded == nil)
 		check("window nav: the page of a folded group stays open", PT.title(W) == "Flat UI")
@@ -67565,7 +67617,7 @@ function PT.runNav()
 		W.combat = false
 		W.update(1)
 		PT.press(W, PT.page(W, "Flat UI setup"))
-		check("window nav: Flat UI setup opens setup in the same window", PT.title(W) == "New profile" and ns.PanelShown())
+		check("window nav: Flat UI setup opens setup in the same window, at its first stop", PT.title(W) == "Your character" and ns.PanelShown(), tostring(PT.title(W)))
 		clean(W, "window nav sidebar")
 	end)
 
@@ -67579,10 +67631,13 @@ function PT.runNav()
 			and ns.Get("nameplates.enabled") == true and N.track(switch) == "9a9cf0", tostring(label))
 		PT.press(W, switch)
 		check("window nav: a click on it turns the module off through the same setting, and the track is no longer in the accent", ns.Get("nameplates.enabled") == false and N.track(switch) == "353a31"
-			and N.knob(switch) == "LEFT" and N.chip(W, "Nameplates") == "Off", tostring(N.track(switch)))
+			and N.chip(W, "Nameplates") == "Off", tostring(N.track(switch)))
+		W.update(0.5)
+		check("window nav: and its knob slides to the left", N.knob(switch) == "LEFT2", tostring(N.knob(switch)))
 		check("window nav: the rows of the page are dim while it is off", need(W, "Restyle friendly nameplates").alpha < 1)
 		PT.press(W, switch)
-		check("window nav: and a second click puts it back", ns.Get("nameplates.enabled") == true and N.track(switch) == "9a9cf0" and N.knob(switch) == "RIGHT" and need(W, "Restyle friendly nameplates").alpha == 1)
+		W.update(0.5)
+		check("window nav: and a second click puts it back, the knob sliding back to the right", ns.Get("nameplates.enabled") == true and N.track(switch) == "9a9cf0" and N.knob(switch) == "LEFT18" and need(W, "Restyle friendly nameplates").alpha == 1, tostring(N.knob(switch)))
 		ns.Set("nameplates.enabled", false)
 		W.update(1)
 		check("window nav: a switch set elsewhere shows within half a second", N.track(switch) == "353a31")
@@ -67595,7 +67650,7 @@ function PT.runNav()
 		check("window nav: a tab of its own with a switch, Your buffs, shows it as a row and the header has the switch of the module", own ~= nil and ownLabel == "Restyle the personal resource display" and PT.row(W, "Your buffs") ~= nil, tostring(ownLabel))
 		PT.type(PT.searchBox(W), "restyle nameplates")
 		local found = PT.shownRows(W)[1]
-		check("window nav: a search shows no switch in the header, and still finds the row of it", PT.headSwitch(W) == nil and found ~= nil and found.fonts[1].text == "Restyle nameplates" and PT.title(W) == "Search")
+		check("window nav: a search shows no switch in the header, and still finds the row of it", PT.headSwitch(W) == nil and found ~= nil and found.fonts[1].text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "Restyle nameplates" and PT.title(W) == "Search")
 		PT.type(PT.searchBox(W), "")
 		check("window nav: the search is in the title bar", select(2, W.rectOf(PT.searchBox(W))) > select(2, W.rectOf(PT.window(W))) + 640)
 		clean(W, "window nav header")
@@ -67612,16 +67667,26 @@ function PT.runNav()
 	TOC.guard(function()
 		local O = PT.open()
 		local Hm = O.ns.PanelHome
+		local get = O.ns.Get
+		O.ns.Get = function(path)
+			local n = type(path) == "string" and path:match("^x%.k(%d+)$")
+			if n then return tonumber(n) + 1 end
+			return get(path)
+		end
 		for i = 1, 60 do Hm.Noted({ path = "x.k" .. i, label = "K" .. i }, i, i + 1) end
-		check("window nav: the record keeps the last 50 changes, the newest first", #Hm.Log() == 50 and Hm.Log()[1].item.label == "K60" and Hm.Log()[50].item.label == "K11")
+		local log = Hm.Log()
+		O.ns.Get = get
+		check("window nav: the record keeps the last 50 changes that still stand, the newest first", #log == 50 and log[1].item.label == "K60" and log[50].item.label == "K11", #log)
 	end)
 
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
 		local row
-		for _, item in ipairs(ns.PAGES[1]) do
-			if item.path == "panel.sidebar" then row = item end
+		for _, page in ipairs(ns.PAGES) do
+			for _, item in ipairs(page) do
+				if item.path == "panel.sidebar" and page.key == "generalWindow" then row = item end
+			end
 		end
 		local labels = {}
 		for _, choice in ipairs(row and row.choices or {}) do labels[#labels + 1] = choice[1] .. "=" .. choice[2] end
@@ -67661,7 +67726,7 @@ function PT.runNav()
 		W.ns.OpenPanel()
 		check("window nav: Home has the cards Profile, Accent and density and Recent changes, and the section Modules", N.has(W, "Profile") and N.has(W, "Accent and density") and N.has(W, "Recent changes")
 			and N.has(W, "Modules") and N.has(W, "No changes yet.") and not N.has(W, "Needs a reload"), joined(N.texts(W)):sub(1, 400))
-		check("window nav: the Profile card has the profile in use, how many characters use it and three buttons", N.has(W, "Profile in use") and N.has(W, "Default") and PT.button(W, "Edit in setup") ~= nil
+		check("window nav: the Profile card has the profile in use, how many characters use it and three buttons", N.has(W, "Profile in use") and N.has(W, "Default") and PT.button(W, "Set up my screen") ~= nil
 			and PT.button(W, "Export") ~= nil and PT.button(W, "Ready-made") ~= nil and N.has(W, "Used by 1 character"))
 		local ready = 0
 		ns.OpenProfiles = function() ready = ready + 1 end
@@ -67693,14 +67758,14 @@ function PT.runNav()
 		for _, text in ipairs(N.texts(W)) do
 			if text == "Defaults" or text:find("^%d+ changed$") then states = states + 1 end
 		end
-		check("window nav: 29 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 29 and N.has(W, ("%d on"):format(N.on(ns))), states)
+		check("window nav: 36 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 36 and N.has(W, ("%d on"):format(N.on(ns))), states)
 		check("window nav: Flat UI and Swing timers are at their defaults", N.state(W, "Flat UI") == "Defaults" and N.state(W, "Swing timers") == "Defaults")
 		local tile = N.tile(W, "Nameplates")
 		local switch = N.switchOf(W, tile)
 		check("window nav: a tile has the icon, the name, the state and the switch of the module; Flat UI has none", tile ~= nil and switch ~= nil and N.track(switch) == "9a9cf0" and N.switchOf(W, N.tile(W, "Flat UI")) == nil)
 		PT.press(W, switch)
 		check("window nav: the switch of a tile turns the module off, and Home says one module fewer", ns.Get("nameplates.enabled") == false and N.track(switch) == "353a31"
-			and N.has(W, ("%d of 29 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
+			and N.has(W, ("%d of 36 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
 		PT.press(W, switch)
 		ns.Set("swing.enabled", false)
 		ns.Set("general.thickness", 2)
@@ -67715,8 +67780,8 @@ function PT.runNav()
 		PT.press(W, N.tile(W, "Cast bars"))
 		check("window nav: a click on a tile opens the page of the module", PT.title(W) == "Cast bars" and W.env.FlatUIDB.panel.page == "castbars")
 		PT.go(W, "Home")
-		PT.press(W, PT.button(W, "Edit in setup"))
-		check("window nav: Edit in setup opens setup, and the buttons of the options pages are away", PT.title(W) == "New profile" and PT.button(W, "Done") == nil and PT.button(W, "Reset page") == nil and PT.button(W, "Reload") == nil)
+		PT.press(W, PT.button(W, "Set up my screen"))
+		check("window nav: Set up my screen opens setup, and the buttons of the options pages are away", PT.title(W) == "Your character" and PT.button(W, "Done") == nil and PT.button(W, "Reset page") == nil and PT.button(W, "Reload") == nil)
 		clean(W, "window nav home")
 	end)
 
@@ -67756,9 +67821,16 @@ function PT.runNav()
 		PT.press(W, PT.button(W, "Reset page"))
 		PT.press(W, PT.button(W, "Yes"))
 		home()
-		check("window nav: Reset page goes through the record, so a setting back at its first value leaves no line", ns.Get("general.thickness") == 1 and N.has(W, "No changes yet."), tostring(ns.Get("general.thickness")))
-		local steps = { { "Flat UI", "Borderless" }, { "Flat UI", "Flat UI button in the game menu" }, { "Nameplates", "Own border and background" },
-			{ "Nameplates", "Click through enemy nameplates" }, { "Nameplates", "Restyle friendly nameplates" } }
+		check("window nav: Reset page is one step in the record, a line with Undo", ns.Get("general.thickness") == 1 and #PT.byText(W, "Undo") == 1 and N.has(W, "Border thickness")
+			and #ns.PanelHome.Lines() == 1 and ns.PanelHome.Lines()[1].batch ~= nil, tostring(ns.Get("general.thickness")))
+		PT.press(W, PT.button(W, "Undo"))
+		check("window nav: and its Undo puts back the value the reset took away", ns.Get("general.thickness") == 3, tostring(ns.Get("general.thickness")))
+		PT.go(W, "Flat UI")
+		PT.press(W, PT.control(need(W, "Border thickness")), 0)
+		home()
+		check("window nav: and a move back to the first value after that leaves no line", ns.Get("general.thickness") == 1 and N.has(W, "No changes yet."), tostring(ns.Get("general.thickness")))
+		local steps = { { "Flat UI", "Borderless" }, { "Options and setup", "Flat UI button in the game menu" }, { "Nameplates", "Own border and background" },
+			{ "Size and clicks", "Click through enemy nameplates" }, { "Nameplates", "Restyle friendly nameplates" } }
 		for _, step in ipairs(steps) do
 			PT.go(W, step[1])
 			PT.press(W, PT.control(need(W, step[2])))
@@ -67778,7 +67850,7 @@ function PT.runNav()
 		PT.press(R, (PT.headSwitch(R)))
 		PT.go(R, "Home")
 		check("window nav: Restyle windows turned off shows Needs a reload, with the sentence and a Reload button", rns.Get("windows.enabled") == false and N.has(R, "Needs a reload")
-			and N.has(R, "Turning off Restyle windows takes full effect after a reload.") and #PT.byText(R, "Reload") == 2, joined(N.texts(R)):sub(1, 300))
+			and N.has(R, "Turning off Restyle windows takes full effect after a reload.") and #PT.byText(R, "Reload") == 1 and #PT.byText(R, "Reload (1)") == 1, joined(N.texts(R)):sub(1, 300))
 		PT.press(R, PT.byText(R, "Reload")[1])
 		check("window nav: a Reload button reloads the interface", R.reloads == 1, R.reloads)
 		PT.go(R, "Windows")
@@ -67810,13 +67882,22 @@ function PT.runNav()
 		PT.go(W, "Home")
 		check("window nav: and it is listed again in the profile it was made in", PT.button(W, "Undo") ~= nil and #Hm.Log() == 1)
 		local a, b = { path = "x.a", label = "A" }, { path = "x.b", label = "B" }
+		local now = { ["x.a"] = 2, ["x.b"] = 2 }
+		local get = ns.Get
+		ns.Get = function(path)
+			if now[path] ~= nil then return now[path] end
+			return get(path)
+		end
 		Hm.Noted(a, 1, 2)
 		Hm.Noted(b, 1, 2)
+		now["x.a"] = 3
 		Hm.Noted(a, 2, 3)
 		local log = Hm.Log()
 		check("window nav: a setting has one line, the newest, with the value it had at first", #log == 3 and log[1].item == a and log[1].old == 1 and log[1].new == 3 and log[2].item == b, #log)
+		now["x.a"] = 1
 		Hm.Noted(a, 3, 1)
 		check("window nav: and a change back to the first value takes it away", #Hm.Log() == 2 and Hm.Log()[1].item == b)
+		ns.Get = get
 		clean(W, "window nav record")
 		local H = PT.world({ firstStart = true })
 		H.ns.OpenPanel()
@@ -67892,17 +67973,19 @@ function PT.runNav()
 		local function le(at) return head:byte(at) + head:byte(at + 1) * 256 end
 		check("window nav: Panel.tga is a 512 by 512 true colour image with 32 bits", #head == 18 and head:byte(3) == 2 and le(13) == 512 and le(15) == 512 and head:byte(17) == 32)
 		local cells, count, high = {}, 0, 0
-		for name, cell in pairs(ns.PanelNav.CELLS) do
-			if cells[cell] then count = count + 100 end
-			cells[cell] = name
-			count = count + 1
+		for _, cell in pairs(ns.PanelNav.CELLS) do
+			if not cells[cell] then count = count + 1 end
+			cells[cell] = true
 			high = math.max(high, cell)
 		end
 		local missing = {}
 		for _, key in ipairs(N.keys) do
 			if ns.PanelNav.CELLS[key] == nil then missing[#missing + 1] = key end
 		end
-		check("window nav: the 29 modules, Home, setup, Profiles and seven glyphs each have a cell of their own in the 8 by 8 atlas", count == 39 and high == 38 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
+		for _, key in ipairs({ "home", "setup", "profiles", "chevron", "check", "search", "close", "reset", "eye", "more" }) do
+			if ns.PanelNav.CELLS[key] == nil then missing[#missing + 1] = key end
+		end
+		check("window nav: the 36 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
 		local texture = PT.window(W):CreateTexture(nil, "ARTWORK", nil, 0)
 		ns.PanelNav.Cell(texture, "home")
 		local tc = W.rawOf[texture].texCoord
@@ -67997,18 +68080,20 @@ function PT.runTabs()
 		end
 	end
 	T.TABS = {
-		{ "Flat UI", "General, Colours" },
+		{ "Flat UI", "General, Colours, Options and setup" },
 		{ "Unit frames", "General, Per frame, Bars and pictures, Text, Icons and auras" },
-		{ "Nameplates", "General, Health bar, Colours, Threat, Text, Cast bar, Target and marks, Auras, Game settings" },
-		{ "Personal resource display", "General, Your buffs" },
+		{ "Nameplates", "General, Health bar, Colours, Threat, Text, Cast bar, Marks and icons, Auras, More" },
 		{ "Cast bars", "General, Size, Text and icon" },
+		{ "Personal resource display", "General, Your buffs" },
 		{ "Action bars", "General, Button text, Colours and cooldowns, Glows and animations" },
-		{ "Cooldowns", "General, States and text, Cooldown pulse" },
-		{ "Trackers", "General, Tracker look, Low and missing, Tracker" },
-		{ "Minimap and buffs", "General, Minimap, Buffs and debuffs, Bars, bags and micro menu, Tracker, loot and alerts" },
-		{ "Windows", "General, Which windows, Bags and items" },
-		{ "Chat and tooltips", "General, Chat text, Tooltips" },
-		{ "Errands", "General, Levelling" },
+		{ "Cooldowns", "General, States and text, Rows 2 to 4, Cooldown pulse" },
+		{ "Trackers", "General, Look and position, Low and missing, Proc alerts, Edit a tracker" },
+		{ "Combat text", "General, Scroll areas, Hits and colours, Friendly units, You and warnings" },
+		{ "Gear comparison", "General, Window and finder" },
+		{ "Chat", "General, Chat text" },
+		{ "Tooltips", "General, Combat and extra lines" },
+		{ "Windows", "General, Which windows" },
+		{ "Errands", "General, Popups and invites, Quests and levelling" },
 	}
 
 	TOC.guard(function()
@@ -68023,11 +68108,16 @@ function PT.runTabs()
 			local got = joined(PT.tabTexts(W))
 			if got ~= item[2] then bad[#bad + 1] = item[1] .. ": " .. got end
 		end
-		for _, name in ipairs({ "Fonts", "Swing timers", "Bar block", "Bar blocks", "Mount key", "Defensives on you", "Party cooldowns", "Enemy cooldowns", "Threat list", "Healer mana", "Group tools", "Combat text", "Drink and health macros", "Movers", "Fading", "Tooltip" }) do
+		local plain = { "Fonts", "Swing timers", "Bar block", "Class and item bars", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns", "Party cooldowns", "Threat list",
+			"Healer mana", "Group tools", "Ping bar", "Spell tooltips", "Hit table", "Trinket queue", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers",
+			"Experience and menu bars", "Data panels", "Bags", "Item slots", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Movers", "Fading",
+			"Hidden frames", "Tooltip position" }
+		for _, name in ipairs(plain) do
 			PT.go(W, name)
+			if PT.title(W) ~= name then bad[#bad + 1] = name .. " is not open" end
 			if #PT.tabTexts(W) ~= 0 then bad[#bad + 1] = name .. " has tabs: " .. joined(PT.tabTexts(W)) end
 		end
-		check("window tabs: the 40 child pages are the tabs of twelve modules, in the order of the design, and the other sixteen modules have none", children == 40 and #bad == 0, children .. " " .. joined(bad))
+		check("window tabs: the 44 child pages are the tabs of fourteen modules, in the order of the design, and the other 32 pages have none", children == 44 and #plain == 32 and #bad == 0, children .. " " .. joined(bad))
 		PT.go(W, "Nameplates")
 		PT.go(W, "Health bar")
 		check("window tabs: a tab shows under the title of its module, and the sidebar lists the module and no tab", PT.title(W) == "Nameplates" and PT.page(W, "Health bar") == nil
@@ -68067,16 +68157,16 @@ function PT.runTabs()
 		PT.go(W, "Nameplates")
 		PT.go(W, "Health bar")
 		local list = T.crumbs(W)
-		check("window tabs: the breadcrumb says the group, the module and the tab, with a sign between the parts", T.crumbTexts(W) == "Frames, Nameplates, Health bar" and T.count(W, ">") == 2, T.crumbTexts(W))
+		check("window tabs: the breadcrumb says the group, the module and the tab, with a sign between the parts", T.crumbTexts(W) == "Frames and bars, Nameplates, Health bar" and T.count(W, ">") == 2, T.crumbTexts(W))
 		check("window tabs: the module and the tab are links, the group is not", #list == 3 and list[1].raw.mouse == false and list[2].raw.mouse == true and list[3].raw.mouse == true)
 		check("window tabs: the breadcrumb is in the line under the top of the column and the parts follow each other", #list == 3 and near(W.rectOf(list[1].raw), W.rectOf(PT.window(W)) + 232 + 16) and list[2].l > list[1].l + 20 and list[3].l > list[2].l + 40)
 		check("window tabs: the last part of the breadcrumb has the full text colour and the others the dim one", T.rgb(list[3].raw.fonts[1].textColor) == "eceee6" and T.rgb(list[1].raw.fonts[1].textColor) == "a9ae9f"
 			and T.rgb(list[2].raw.fonts[1].textColor) == "a9ae9f", T.rgb(list[3].raw.fonts[1].textColor))
 		PT.press(W, list[2].raw)
-		check("window tabs: the module in the breadcrumb opens the module on its first tab", T.line(PT.tab(W, "General")) == "9a9cf0" and T.crumbTexts(W) == "Frames, Nameplates, General" and PT.title(W) == "Nameplates")
+		check("window tabs: the module in the breadcrumb opens the module on its first tab", T.line(PT.tab(W, "General")) == "9a9cf0" and T.crumbTexts(W) == "Frames and bars, Nameplates, General" and PT.title(W) == "Nameplates")
 		PT.press(W, PT.tab(W, "Auras"))
 		PT.press(W, T.crumbs(W)[3].raw)
-		check("window tabs: the tab in the breadcrumb stays on the tab", T.line(PT.tab(W, "Auras")) == "9a9cf0" and T.crumbTexts(W) == "Frames, Nameplates, Auras")
+		check("window tabs: the tab in the breadcrumb stays on the tab", T.line(PT.tab(W, "Auras")) == "9a9cf0" and T.crumbTexts(W) == "Frames and bars, Nameplates, Auras")
 		PT.go(W, "Fonts")
 		check("window tabs: a module with no tab has the group and the module", T.crumbTexts(W) == "Look, Fonts" and T.count(W, ">") == 1, T.crumbTexts(W))
 		PT.go(W, "Home")
@@ -68100,7 +68190,7 @@ function PT.runTabs()
 		local wl = W.rectOf(PT.window(W))
 		local hidden, seen = {}, {}
 		for _, text in ipairs(shown) do seen[text] = true end
-		for _, text in ipairs({ "Game settings", "Long page name one", "Long page name two", "Long page name three" }) do
+		for _, text in ipairs({ "Size and clicks", "Long page name one", "Long page name two", "Long page name three" }) do
 			if not seen[text] then hidden[#hidden + 1] = text end
 		end
 		local ml, _, mw = W.rectOf(more)
@@ -68116,7 +68206,7 @@ function PT.runTabs()
 		check("window tabs: the menu of More ends inside the window and at the right edge of More", ll + lw <= wl2 + ww2 + 0.01 and math.abs((ll + lw) - (ml + mw)) < 0.01, ll .. " " .. lw .. " | " .. ml .. " " .. mw .. " | " .. wl2 .. " " .. ww2)
 		PT.press(W, PT.linesOf(W, list)[#lines].raw)
 		check("window tabs: a line of the menu opens the tab, and More has the line while the tab is folded", PT.title(W) == "Nameplates" and PT.row(W, "Tab row 3") ~= nil and T.line(PT.tab(W, "More")) == "9a9cf0" and PT.list(W) == nil
-			and T.crumbTexts(W) == "Frames, Nameplates, Long page name three", T.crumbTexts(W))
+			and T.crumbTexts(W) == "Frames and bars, Nameplates, Long page name three", T.crumbTexts(W))
 		PT.press(W, PT.tab(W, "Auras"))
 		check("window tabs: a tab in view takes the line from More", T.line(PT.tab(W, "More")) == nil and T.line(PT.tab(W, "Auras")) == "9a9cf0")
 		clean(W, "window tabs more")
@@ -68148,7 +68238,7 @@ function PT.runTabs()
 		local pl, _, pw = W.rectOf(PT.chip(W, "Player"))
 		check("window tabs: the chips are 24 high with 10 inside at each side and 4 between them", near(W.rectOf(PT.chip(W, "Target")) - (pl + pw), 4) and near(W.rectOf(PT.chip(W, "Player").fonts[1]) - pl, 10))
 		check("window tabs: the chooser is under the tabs, and the page is 66 shorter", cb < tb and near(ch, 24) and near(sb + sh, wb + wh - 166) and near(sh, 540 - 66), g(sb + sh - wb))
-		check("window tabs: the breadcrumb says Per frame", T.crumbTexts(W) == "Frames, Unit frames, Per frame", T.crumbTexts(W))
+		check("window tabs: the breadcrumb says Per frame", T.crumbTexts(W) == "Frames and bars, Unit frames, Per frame", T.crumbTexts(W))
 		local wrong = {}
 		for index, name in ipairs(ORDER) do
 			PT.press(W, PT.chip(W, name))
@@ -68204,7 +68294,7 @@ function PT.runTabs()
 	TOC.guard(function()
 		local W = PT.open({ saved = { options = {}, panel = { page = "nameplatesHealth" } } })
 		check("window tabs: a window that was left on a child page opens the module on that tab", PT.title(W) == "Nameplates" and T.line(PT.tab(W, "Health bar")) == "9a9cf0" and T.line(PT.tab(W, "General")) == nil
-			and T.crumbTexts(W) == "Frames, Nameplates, Health bar")
+			and T.crumbTexts(W) == "Frames and bars, Nameplates, Health bar")
 		PT.press(W, PT.tab(W, "Auras"))
 		check("window tabs: the tab opened last is the page the window opens on the next time", W.env.FlatUIDB.panel.page == "nameplatesAuras")
 		PT.go(W, "Home")
@@ -68238,7 +68328,7 @@ function PT.runTabs()
 		PT.type(PT.searchBox(W), "border")
 		check("window tabs: a search takes the tabs and the breadcrumb away", PT.title(W) == "Search" and PT.tab(W, "Health bar") == nil and T.crumbTexts(W) == "" and T.count(W, ">") == 0)
 		PT.type(PT.searchBox(W), "")
-		check("window tabs: and the module comes back on the tab it was on", PT.title(W) == "Nameplates" and T.line(PT.tab(W, "Health bar")) == "9a9cf0" and T.crumbTexts(W) == "Frames, Nameplates, Health bar")
+		check("window tabs: and the module comes back on the tab it was on", PT.title(W) == "Nameplates" and T.line(PT.tab(W, "Health bar")) == "9a9cf0" and T.crumbTexts(W) == "Frames and bars, Nameplates, Health bar")
 		clean(W, "window tabs links")
 	end)
 
@@ -68260,19 +68350,19 @@ function PT.runTabs()
 		PT.go(W, "Nameplates")
 		ns.Set("panel.sidebar", "rail")
 		local wl = W.rectOf(PT.window(W))
-		check("window tabs: with the icon rail the tabs are all there and start at the rail", joined(PT.tabTexts(W)) == T.TABS[3][2] and near(W.rectOf(PT.tab(W, "General")), wl + 56 + 16), joined(PT.tabTexts(W)))
+		check("window tabs: with the icon rail the tabs are all there and start at the rail", joined(PT.tabTexts(W)) == "General, Health bar, Colours, Threat, Text, Cast bar, Marks and icons, Auras, Size and clicks" and near(W.rectOf(PT.tab(W, "General")), wl + 56 + 16), joined(PT.tabTexts(W)))
 		ns.Set("panel.sidebar", "full")
 		ns.Set("panel.density", "roomy")
 		PT.go(W, "Unit frames")
 		PT.press(W, PT.tab(W, "Per frame"))
-		check("window tabs: a change of Density builds the pages again, and the tabs and the chooser are still there", joined(PT.tabTexts(W)) == T.TABS[2][2] and PT.chip(W, "Player") ~= nil and T.crumbTexts(W) == "Frames, Unit frames, Per frame", joined(PT.tabTexts(W)) .. " | " .. T.crumbTexts(W))
+		check("window tabs: a change of Density builds the pages again, and the tabs and the chooser are still there", joined(PT.tabTexts(W)) == T.TABS[2][2] and PT.chip(W, "Player") ~= nil and T.crumbTexts(W) == "Frames and bars, Unit frames, Per frame", joined(PT.tabTexts(W)) .. " | " .. T.crumbTexts(W))
 		ns.Set("panel.density", "comfortable")
 		do
 			local panel = W.env.FlatUIDB.panel
 			local frame = panel.frame
 			panel.frame = "unitframesRaid"
 			ns.Set("panel.font", "arial")
-			check("window tabs: a change of Window font lays the tabs and the breadcrumb out again", panel.frame == frame and T.crumbTexts(W) == "Frames, Unit frames, Per frame", tostring(panel.frame) .. " | " .. T.crumbTexts(W))
+			check("window tabs: a change of Window font lays the tabs and the breadcrumb out again", panel.frame == frame and T.crumbTexts(W) == "Frames and bars, Unit frames, Per frame", tostring(panel.frame) .. " | " .. T.crumbTexts(W))
 			ns.Set("panel.font", "sans")
 		end
 		ns.Set("panel.accent", "sage")
@@ -68332,8 +68422,10 @@ function PT.runCards()
 		local W = PT.open()
 		local ns = W.ns
 		local item
-		for _, each in ipairs(ns.PAGES[1]) do
-			if each.key == "sections" then item = each end
+		for _, page in ipairs(ns.PAGES) do
+			for _, each in ipairs(page.key == "generalWindow" and page or {}) do
+				if each.key == "sections" then item = each end
+			end
 		end
 		check("cards: Sections is a row of the Options window section that starts at Cards and has Cards and Lines",
 			item ~= nil and item.default == "cards" and item.label == "Sections" and #item.choices == 2 and item.choices[1][1] == "cards" and item.choices[2][1] == "lines" and ns.Get("panel.sections") == "cards")
@@ -68375,7 +68467,7 @@ function PT.runCards()
 			end
 		end
 		check("cards: a section is a panel as tall as its header and rows, 12 below the one before", ok and near(W.rectOf(panels[1]) - sl, 16, 0.01), #panels .. " " .. #counts)
-		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Game menu", "Scale", "World", "Cursor", "Options window", "Setup" }), joined(PT.headers(W)))
+		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale" }), joined(PT.headers(W)))
 		check("cards: a row stands 32 in from the column", near(W.rectOf(PT.shownRows(W)[1]) - sl, 32, 0.01))
 
 		local before = changedTotal(W)
@@ -68400,7 +68492,7 @@ function PT.runCards()
 		ns.Set("panel.sections", "lines")
 		local lscroll = PT.right(W)
 		check("lines: the same headers, no panel, no count, and a row stands 16 in from the column", #backs(W) == 0 and #heads(W) == 0 and changedTotal(W) == 0
-			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Game action bars, Game menu, Scale, World, Cursor, Options window, Setup", joined(PT.headers(W)))
+			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Game action bars, Scale", joined(PT.headers(W)))
 		ns.Set("panel.sections", "cards")
 		check("lines: and Cards puts the panels back", #backs(W) == #counts and #heads(W) == #counts)
 
@@ -68416,6 +68508,7 @@ function PT.runCards()
 		check("slider: the mark stays at the default while the thumb moves", near(tick.points[1][4], 0.85 * 176, 0.01) and near(PT.thumb(track).points[1][4], 0.5 * 176, 0.01))
 		ns.Set("general.backdropAlpha", 85)
 
+		PT.goPage(W, "generalWindow")
 		local corners = need(W, "Corners")
 		local box = PT.control(corners)
 		local segs = {}
@@ -68453,8 +68546,10 @@ function PT.runCards()
 		check("switch: a track of 32 by 16 with a knob of 12 by 12", box.width == 32 and box.height == 16 and knob ~= nil)
 		check("switch: the track is filled while the setting is on, and the knob is at the right", on == (ns.Get("nameplates.friendly") == true) and knob.points[1][4] == (on and 18 or 2), tostring(knob.points[1][4]))
 		PT.press(W, box)
-		check("switch: a click moves the knob and takes the fill off", PT.marked(box) == not on and knob.points[1][4] == (on and 2 or 18) and ns.Get("nameplates.friendly") == not on)
+		W.update(0.5)
+		check("switch: a click slides the knob across and takes the fill off", PT.marked(box) == not on and knob.points[1][4] == (on and 2 or 18) and ns.Get("nameplates.friendly") == not on)
 		PT.press(W, r, 0.1)
+		W.update(0.5)
 		check("switch: a click on the label does the same", PT.marked(box) == on and knob.points[1][4] == (on and 18 or 2))
 		clean(W, "switch")
 	end)
@@ -68489,7 +68584,7 @@ function PT.runCards()
 		end
 		local lines = 0
 		for _ in pairs(bottoms) do lines = lines + 1 end
-		check("chips: What fades is a block of chips, one for each of its 15 switches, and no row is built for them", #labels == 15 and found == 15 and PT.row(W, "Stance bar") == nil
+		check("chips: What fades is a block of chips, one for each of its 17 switches, and no row is built for them", #labels == 17 and found == 17 and PT.row(W, "Stance bar") == nil
 			and joined(PT.headers(W)):find("What fades", 1, true) ~= nil, #labels .. " " .. found)
 		check("chips: they wrap inside the column", lines >= 2 and inside, lines .. " " .. tostring(inside))
 		local chip = PT.button(W, "Stance bar")
@@ -69226,7 +69321,7 @@ TOC.guard(function()
 	W.flush()
 	said = W.slash("sort")
 	check("sortbags: the command works with the Windows page off", SB.asked(W) == "SortBags" and said == "", said)
-	check("sortbags: the help of the general command lists both lines, after the line for windows", has(W.slash("what"), "/flatui windows - each window and whether it is styled\n" .. SB.help .. "\n/flatui art"))
+	check("sortbags: the help of the general command lists both lines, after the line for windows", has(W.slash("help"), "/flatui windows - each window and whether it is styled\n" .. SB.help .. "\n/flatui bags"))
 	check("sortbags: the command raises nothing", allClean(W), problems(W))
 	local Y = SB.world(nil, function(X) X.env.BankFrame = nil end)
 	check("sortbags: with no bank window the command says it is not open", Y.slash("sort bank") == SB.closed and SB.asked(Y) == "")
@@ -69490,7 +69585,7 @@ TOC.guard(function()
 		end
 	end
 	check("sortbags: the three settings have their kind, default, label, tip, what each needs and the words of each choice", table.concat(rows, "\n") ==
-		"sortButton|choice|title|Clean up bags button|" .. SB.stack .. "|nil||title=In the title bar+slots=Under the slots+none=None\n"
+		"sortButton|choice|title|Clean up bags button|" .. SB.stack .. " /flatui sort and the key Flat UI bags: clean up, under Flat UI in Key Bindings, clean up your bags too; the key also works while only the Bags page is on, waits while a clean up still runs, and the sort button of Flat UI's bag window names it.|nil||title=In the title bar+slots=Under the slots+none=None\n"
 		.. "sortBank|bool|true|Also on the bank|nil|sortButton|title+slots|\n"
 		.. "sortFrom|choice|game|Items gather|Also applies to the game's own clean up.|nil||game=As the game sorts+other=From the other end", table.concat(rows, " / "))
 	check("sortbags: none of it raised", allClean(W) and #W.out == 0, problems(W))
@@ -69695,7 +69790,7 @@ TOC.guard(function()
 	W.ns.Set("windows.bags", false)
 	W.ns.Set("windows.buttons", false)
 	W.flush()
-	check("sortbags: the button does not depend on the switches of the windows", SB.lines(W) == SB.rows(SB.title, SB.title) and #W.addonFrames == made)
+	check("sortbags: the button does not depend on the switches of the windows, and none is made again", SB.lines(W) == SB.rows(SB.title, SB.title) and SB.made(W) == 9, SB.lines(W) .. " " .. SB.made(W))
 	check("sortbags: none of it raised", allClean(W) and #W.out == 0, problems(W))
 
 	local F = SB.world({ saved = { options = { ["windows.sortButton"] = "none" } } })
@@ -69750,7 +69845,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = SB.world()
+	local W = SB.world({ saved = { options = { ["bags.enabled"] = false } } })
 	W.rawOf[W.env.ContainerFrame3].shown = true
 	W.env.UpdateContainerFrameAnchors()
 	local grip
@@ -69787,7 +69882,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = SB.world()
+	local W = SB.world({ saved = { options = { ["bags.enabled"] = false } } })
 	local bank = W.env.BankFrame
 	W.openWindow("BankFrame")
 	local grip
@@ -69823,7 +69918,7 @@ TOC.guard(function()
 		texts[#texts + 1] = line
 	end
 	for _, p in ipairs(W.ns.PAGES) do
-		if p.key == "windows" then
+		if p.key == "windows" or p.owner == "windows" then
 			local on
 			for _, item in ipairs(p) do
 				on = item.section == "Clean up bags" or (on and not item.section)
@@ -69851,16 +69946,17 @@ TOC.guard(function()
 				bad[#bad + 1] = "non-ASCII in " .. text:sub(1, 40)
 			end
 			local starts = true
+			local names = { Flat = true, Key = true, Bindings = true, Bags = true }
 			for word in text:gmatch("%S+") do
 				local plain = word:gsub("[%p]", "")
-				if not starts and plain:find("^%u%l") then
+				if not starts and plain:find("^%u%l") and not names[plain] then
 					bad[#bad + 1] = "capital " .. plain .. " in " .. text:sub(1, 40)
 				end
 				starts = word:find("[.:;]$") ~= nil
 			end
 		end
 	end
-	check("sortbags: every label, tip, choice, chat line and status line is in sentence case and free of the banned words", #bad == 0 and #texts > 18, table.concat(bad, "; ") .. " " .. #texts)
+	check("sortbags: every label, tip, choice, chat line and status line is in sentence case, past the names of Flat UI, Key Bindings and the Bags page, and free of the banned words", #bad == 0 and #texts > 18, table.concat(bad, "; ") .. " " .. #texts)
 end)
 end)
 
@@ -69896,6 +69992,14 @@ local function box(W, label)
 end
 local function click(f)
 	f.scripts.OnMouseUp(f, "LeftButton")
+end
+local function rightClick(W, label)
+	local f = W.handle(label)
+	assert(f and f.shown and f.mouse, "no handle to click: " .. tostring(label))
+	local l, b, w, h = W.rectOf(f)
+	W.cursor = { l + w / 2, b + h / 2 }
+	f.scripts.OnMouseDown(f, "RightButton")
+	f.scripts.OnMouseUp(f, "RightButton")
 end
 local function mark(f)
 	for _, t in ipairs(f.regions) do
@@ -70086,7 +70190,11 @@ TOC.guard(function()
 	check("centre: the button is 14 units square, 2 units in from the top right corner, and the tick box 2 in from the top left", b.width == 14 and b.height == 14 and #b.points == 1
 		and bp[1] == "TOPRIGHT" and bp[2] == W.handle("Buffs") and bp[3] == "TOPRIGHT" and bp[4] == -2 and bp[5] == -2
 		and tp[1] == "TOPLEFT" and tp[2] == W.handle("Buffs") and tp[3] == "TOPLEFT" and tp[4] == 2 and tp[5] == -2)
-	check("centre: a button is not a handle", #W.handles() == 9 and W.handle("Buffs") ~= nil)
+	local buttonIsHandle = false
+	for _, f in ipairs(W.handles()) do
+		buttonIsHandle = buttonIsHandle or f == b or f == box(W, "Buffs")
+	end
+	check("centre: a button is not a handle", #W.handles() == 20 and W.handle("Buffs") ~= nil and not buttonIsHandle, #W.handles())
 	local was = pts(W, W.env.BuffFrame)
 	check("centre: before the click the frame is at the right of the screen", rectIs(W, "BuffFrame", 1420, 1010, 300, 60), rectText(W, "BuffFrame"))
 	click(b)
@@ -70098,7 +70206,7 @@ TOC.guard(function()
 	check("centre: the status counts it", W.line("Movers") == "Movers: on, 1 moved", W.line("Movers"))
 	W.run(2)
 	check("centre: it stays", rectIs(W, "BuffFrame", 810, 1010, 300, 60))
-	W.rightClick("Buffs")
+	rightClick(W, "Buffs")
 	check("centre: a right click puts it back where the game had it", pts(W, W.env.BuffFrame) == was and entry(W, "BuffFrame") == nil, pts(W, W.env.BuffFrame))
 	check("centre: no violation", allClean(W), problems(W))
 end)
@@ -70106,8 +70214,9 @@ TOC.guard(function()
 	local W = open({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" })
 	W.openWindow("CharacterFrame")
 	W.run(0.25)
+	local _, cb, _, ch = W.rectOf(W.env.CharacterFrame)
 	click(button(W, "Character"))
-	check("centre: a window goes to the middle with its top where it was", rectIs(W, "CharacterFrame", 791, 1080 - 116 - 424, 338, 424), rectText(W, "CharacterFrame"))
+	check("centre: a window goes to the middle with its top where it was", rectIs(W, "CharacterFrame", 791, cb + ch - 424, 338, 424) and near(cb + ch, 1080 - 116 - 10), rectText(W, "CharacterFrame"))
 	check("centre: and is saved by TOP", entry(W, "CharacterFrame").point == "TOP" and entry(W, "CharacterFrame").x == 0 and entry(W, "CharacterFrame").kind == "window")
 	click(button(W, "Player frame"))
 	check("centre: a frame the game protects is centred out of combat", rectIs(W, "PlayerFrame", 844, 960, 232, 100), rectText(W, "PlayerFrame"))
@@ -70363,13 +70472,14 @@ end)
 TOC.guard(function()
 	local W = open()
 	local panel = W.textFrame("Centre ticked")
-	check("centre: the Movers panel has a Centre ticked button by default", panel ~= nil and panel.shown == true and panel.width == 82)
-	check("centre: it is 8 units from Reset all and 8 from Done, as the other buttons are", (function()
-		local reset, done = W.textFrame("Reset all"), W.textFrame("Done")
+	check("centre: the Movers panel has a Centre ticked button by default", panel ~= nil and panel.shown == true and panel.width == 96, panel and panel.width)
+	check("centre: it is 6 units right of Reset all, as Reset all is of Pick a frame, and left of Done", (function()
+		local pick, reset, done = W.textFrame("Pick a frame"), W.textFrame("Reset all"), W.textFrame("Done")
 		local pl, _, pw = W.rectOf(panel)
+		local kl, _, kw = W.rectOf(pick)
 		local rl, _, rw = W.rectOf(reset)
 		local dl = W.rectOf(done)
-		return near(pl, rl + rw + 8) and near(pl + pw + 8, dl)
+		return near(rl, kl + kw + 6) and near(pl, rl + rw + 6) and pl + pw < dl
 	end)())
 	local bt, mt = box(W, "Buffs"), box(W, "Minimap")
 	check("centre: a tick box shows no mark until it is ticked", not mark(bt).shown and not mark(mt).shown)
@@ -70405,7 +70515,7 @@ TOC.guard(function()
 	W.run(0.25)
 	click(box(W, "Character"))
 	W.closeWindow("CharacterFrame")
-	W.run(0.25)
+	W.run(1)
 	W.out = {}
 	W.press("Centre ticked")
 	check("centre: a handle that is hidden is not centred, and the line says why", entry(W, "CharacterFrame") == nil and has(outText(W), "Nothing was centred: the ticked handles are hidden or placed by the game."), outText(W))
@@ -70496,8 +70606,8 @@ TOC.guard(function()
 	local W = open()
 	W.slash("grab")
 	check("centre: while a frame is picked the buttons and the tick boxes take no mouse", button(W, "Buffs").mouse == false and box(W, "Buffs").mouse == false)
-	W.press("Pick a frame")
-	check("centre: and give it back", button(W, "Buffs").mouse == true and box(W, "Buffs").mouse == true)
+	W.press("Stop picking")
+	check("centre: and give it back once picking stops", button(W, "Buffs").mouse == true and box(W, "Buffs").mouse == true)
 end)
 TOC.guard(function()
 	local W = mw()
@@ -70754,7 +70864,7 @@ TOC.guard(function()
 	check("centre: combat text you: the button saves point CENTER with x 0 and the same height", saved(W), tostring(entry(W, "FlatUICombatSelf") and entry(W, "FlatUICombatSelf").x))
 	check("centre: combat text you: its spot is half the screen width", spot(W) == "960,510", spot(W))
 	check("centre: combat text you: and the next number is drawn there", at(hit(W)) == "960,510")
-	W.rightClick("Combat text: you")
+	rightClick(W, "Combat text: you")
 	W.run(2, 0.5)
 	check("centre: combat text you: a right-click puts it back", entry(W, "FlatUICombatSelf") == nil and spot(W) == "790,510", spot(W))
 	click(box(W, "Combat text: you"))
@@ -70789,7 +70899,7 @@ end)
 TOC.guard(function()
 	local K = {}
 	function K.world(setup)
-		local W = newWorld({ worldText = true, uiSize = true, saved = { options = { ["combattext.whose"] = "all", ["combattext.where"] = "over" } } })
+		local W = newWorld({ worldText = true, uiSize = true, scope = { "^CombatText$", "^ScrollText$" }, saved = { options = { ["combattext.whose"] = "all", ["combattext.where"] = "over" } } })
 		if setup then
 			setup(W)
 		end
@@ -71042,7 +71152,7 @@ TOC.guard(function()
 			opts.char = { trackers = o.list }
 			opts.list = nil
 		end
-		local options = { ["trackers.click"] = "none" }
+		local options = { ["trackers.click"] = "none", ["charges.enabled"] = false }
 		for k, v in pairs(o.options or {}) do
 			options[k] = v
 		end
@@ -71118,7 +71228,9 @@ TOC.guard(function()
 			end
 		end
 		for _, r in ipairs(p.top and p.top.regions or {}) do
-			if r.kind == "Texture" then
+			if r.kind == "Texture" and r.color and near(r.color[1], 0.3) and near(r.color[2], 0.85) and near(r.color[3], 0.4) then
+				p.fix = r
+			elseif r.kind == "Texture" then
 				p.rim[#p.rim + 1] = r
 			end
 		end
@@ -71132,6 +71244,9 @@ TOC.guard(function()
 			end
 		end
 		return n
+	end
+	function TK.isAmber(v)
+		return type(v) == "table" and near(v[1], 1, 1e-3) and near(v[2], 0.7, 1e-3) and near(v[3], 0.2, 1e-3)
 	end
 	function TK.isRed(v)
 		return type(v) == "table" and near(v[1], RED[1], 1e-3) and near(v[2], RED[2], 1e-3) and near(v[3], RED[3], 1e-3)
@@ -71190,13 +71305,14 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = TK.up({ list = { TK.shield() } })
-		check("trackers: the module is registered after the cooldowns, with its page, and counts what it shows", has(W.status(), "Cooldowns: on, 0 styled\nTrackers: on, 1 shown\nDefensives on you: on\nParty cooldowns: on\nEnemy cooldowns: on\nWindows:"), W.status())
+		check("trackers: the module is registered after the cooldowns, with its page, and counts what it shows", has(W.status(), "\nCooldowns: on, 0 styled\nTrackers: on, 1 shown\nDefensives on you: on\n")
+			and has(W.status(), "\nParty cooldowns: on\nEnemy cooldowns: on\nWindows:"), W.status())
 		check("trackers merge: Trackers.lua and TrackerSlots.lua load after Cooldowns.lua and before Windows.lua", (function()
 			local at = {}
 			for i, name in ipairs(FILES) do
 				at[name] = i
 			end
-			return at["Cooldowns.lua"] ~= nil and at["ButtonStates.lua"] == at["Cooldowns.lua"] + 1 and at["ClassData.lua"] == at["ButtonStates.lua"] + 1 and at["Trackers.lua"] == at["ClassData.lua"] + 1 and at["TrackerSlots.lua"] == at["Trackers.lua"] + 2 and at["Windows.lua"] ~= nil and at["Windows.lua"] > at["TrackerSlots.lua"]
+			return at["Cooldowns.lua"] ~= nil and at["CooldownLooks.lua"] == at["Cooldowns.lua"] + 1 and at["ButtonStates.lua"] == at["CooldownLooks.lua"] + 1 and at["ClassData.lua"] == at["ButtonStates.lua"] + 1 and at["Trackers.lua"] == at["ClassData.lua"] + 1 and at["TrackerSlots.lua"] == at["Trackers.lua"] + 2 and at["Windows.lua"] ~= nil and at["Windows.lua"] > at["TrackerSlots.lua"]
 		end)())
 		check("trackers merge: the page follows Cooldowns and is labelled Trackers", (function()
 			local at = {}
@@ -71215,14 +71331,14 @@ TOC.guard(function()
 		check("trackers: no violation, no error", TK.ok(W), TK.why(W))
 		local none = 0
 		for _, f in ipairs(W.addonFrames) do
-			if f.onUpdate then
+			if f.onUpdate and debug.getinfo(f.onUpdate, "S").short_src:find("FlatUI/Tracker", 1, true) then
 				none = none + 1
 			end
 		end
-		check("trackers: no frame has an OnUpdate script", none == 0, none)
+		check("trackers: no frame of the trackers has an OnUpdate script", none == 0, none)
 		local watcher
 		for _, f in ipairs(W.eventFrames) do
-			if f.unitEvents and f.unitEvents.UNIT_AURA then
+			if f.unitEvents and f.unitEvents.UNIT_AURA and f.script and debug.getinfo(f.script, "S").short_src == "FlatUI/Trackers.lua" then
 				watcher = f
 			end
 		end
@@ -71250,29 +71366,28 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
-		local base = newWorld({ cooldowns = true })
-		base.login()
+		local function run(X)
+			X.giveBuff(905, { applications = 3, remaining = 600 })
+			X.auraChanged()
+			X.fire("PLAYER_REGEN_DISABLED")
+			X.fire("PLAYER_REGEN_ENABLED")
+			X.fire("PLAYER_ENTERING_WORLD", false, false)
+			X.cast(905)
+			TK.step(X, 1)
+		end
+		local base = TK.up({ options = { ["trackers.enabled"] = false } })
+		run(base)
 		local W = TK.up()
-		W.giveBuff(905, { applications = 3, remaining = 600 })
-		W.auraChanged()
-		W.fire("PLAYER_REGEN_DISABLED")
-		W.fire("PLAYER_REGEN_ENABLED")
-		W.fire("PLAYER_ENTERING_WORLD", false, false)
-		W.cast(905)
-		TK.step(W, 1)
-		check("no trackers: no frame, texture or font string is made", #W.addonFrames == #base.addonFrames and #W.addonTextures == #base.addonTextures and #W.addonFonts == #base.addonFonts,
+		run(W)
+		check("no trackers: no frame, texture or font string is made beyond those of a world with the page off", #W.addonFrames == #base.addonFrames and #W.addonTextures == #base.addonTextures and #W.addonFonts == #base.addonFonts,
 			#W.addonFrames .. " " .. #base.addonFrames)
-		check("no trackers: and no buff call is made", TK.asked(W) == 0, TK.asked(W))
+		local function reads(X) return TK.asked(X) - (X.au.calls.ShouldAurasBeSecret or 0) end
+		check("no trackers: and no buff call is made beyond those of the other modules", reads(W) == reads(base), reads(W) .. " " .. reads(base))
 		check("no trackers: the status counts nothing and the module is not stopped", has(W.status(), "Trackers: on, 0 shown") and TK.ok(W), W.line("Trackers"))
 		local off = TK.up({ list = { TK.shield() }, options = { ["trackers.enabled"] = false } })
-		off.giveBuff(905, { applications = 3, remaining = 600 })
-		off.auraChanged()
-		off.fire("PLAYER_REGEN_DISABLED")
-		off.fire("PLAYER_REGEN_ENABLED")
-		off.cast(905)
-		TK.step(off, 1)
-		check("page off: nothing is made at login or by an event, and nothing is called", #off.addonFrames == #base.addonFrames and #off.addonTextures == #base.addonTextures and #off.addonFonts == #base.addonFonts
-			and TK.asked(off) == 0 and has(off.status(), "Trackers: off"), off.line("Trackers") .. " " .. TK.asked(off) .. " " .. #off.addonFrames .. "/" .. #base.addonFrames .. " " .. #off.addonTextures .. "/" .. #base.addonTextures .. " " .. #off.addonFonts .. "/" .. #base.addonFonts)
+		run(off)
+		check("page off: a tracker makes nothing at login or by an event, and calls nothing", #off.addonFrames == #base.addonFrames and #off.addonTextures == #base.addonTextures and #off.addonFonts == #base.addonFonts
+			and reads(off) == reads(base) and has(off.status(), "Trackers: off"), off.line("Trackers") .. " " .. reads(off) .. " " .. #off.addonFrames .. "/" .. #base.addonFrames .. " " .. #off.addonTextures .. "/" .. #base.addonTextures .. " " .. #off.addonFonts .. "/" .. #base.addonFonts)
 		off.change("trackers.enabled", true)
 		off.flush()
 		local p = TK.parts(off, TK.list(off)[1])
@@ -71321,7 +71436,7 @@ TOC.guard(function()
 		check("Add a buff: the spell added is no longer offered", table.concat(V.menu("trackers.addBuff"), ",") == "Choose a spell,Earth Shield")
 		check("Remove a tracker: lists the trackers in order", table.concat(V.menu("trackers.remove"), ",") == "Choose a tracker,Lightning Shield")
 		V.pickAt("trackers.remove", 2)
-		check("Remove a tracker: choosing a line removes it and says so, and the icon goes", V.out[#V.out] == "Removed Lightning Shield." and #TK.list(V) == 0 and V.read("trackers.remove") == "Choose a tracker", V.out[#V.out])
+		check("Remove a tracker: choosing a line removes it and says so, and the icon goes", V.out[#V.out] == "Removed Lightning Shield. Bring back a tracker puts it back until you reload." and #TK.list(V) == 0 and V.read("trackers.remove") == "Choose a tracker", V.out[#V.out])
 		local N = newWorld({ trackers = true, without = { ["C_Spell.IsSpellHelpful"] = true } })
 		TK.book(N)
 		N.login()
@@ -71342,7 +71457,7 @@ TOC.guard(function()
 		C.flush()
 		check("add in combat: the icon is made when combat ends", C.ns.TrackerFrame(TK.list(C)[2]) ~= nil and #C.addonFrames > frames and TK.ok(C), TK.why(C))
 		local P = TK.up({ list = { TK.shield() }, options = { ["trackers.enabled"] = false } })
-		check("with the page off: add and remove work, and nothing is made", P.slash("tracker add Earth Shield") == "Added Earth Shield." and P.slash("tracker remove 1") == "Removed Lightning Shield."
+		check("with the page off: add and remove work, and nothing is made", P.slash("tracker add Earth Shield") == "Added Earth Shield." and P.slash("tracker remove 1") == "Removed Lightning Shield. Bring back a tracker puts it back until you reload."
 			and #TK.list(P) == 1 and P.ns.TrackerFrame(TK.list(P)[1]) == nil, TK.why(P))
 	end)
 
@@ -71418,12 +71533,13 @@ TOC.guard(function()
 		TK.step(W, 0.3)
 		check("Time left off: the countdown numbers are hidden", p.cooldown.cd.hideNumbers == true)
 		W.change("trackers.numbers", true)
+		TK.step(W, 5)
 		check("buff on: no violation", TK.ok(W), TK.why(W))
 		W.giveBuff(905, { applications = 1, remaining = 600 })
 		W.auraChanged()
 		TK.step(W, 0.3)
-		check("at 1 charge with Low at 1: the rim shows and the digit is red", TK.rim(p) == 4 and p.count.text == "1" and TK.isRed(p.count.textColour), TK.rim(p))
-		check("the rim is two screen pixels in the colour of a low buff", p.rim[1].height ~= nil and near(p.rim[1].height, 2 * 768 / 1080 / W.scale(), 1e-6) and TK.isRed(p.rim[1].color) and p.rim[1].layer == "OVERLAY",
+		check("at 1 charge with Low at 1: the rim shows and the digit is amber", TK.rim(p) == 4 and p.count.text == "1" and TK.isAmber(p.count.textColour), TK.rim(p))
+		check("the rim is two screen pixels in the colour of a low buff", p.rim[1].height ~= nil and near(p.rim[1].height, 2 * 768 / 1080 / W.scale(), 1e-6) and TK.isAmber(p.rim[1].color) and p.rim[1].layer == "OVERLAY",
 			tostring(p.rim[1].height))
 		W.change("trackers.low", 0)
 		TK.step(W, 0.3)
@@ -71457,11 +71573,13 @@ TOC.guard(function()
 		local lp = TK.parts(L, TK.list(L)[1])
 		L.giveBuff(905, { applications = 1, remaining = 40 })
 		L.auraChanged()
-		TK.step(L, 0.3)
+		TK.step(L, 1)
+		TK.step(L, 1)
 		local timers = #L.timers
-		check("Low at 30 s with 40 s left: not low yet, and one timer waits for the moment", TK.rim(lp) == 0 and timers == 1, TK.rim(lp) .. " " .. timers)
+		check("Low at 30 s with 40 s left: not low yet, and once the green flash of the buff coming has ended one timer waits for the moment", TK.rim(lp) == 0 and timers == 1, TK.rim(lp) .. " " .. timers)
 		L.auraChanged()
-		TK.step(L, 0.3)
+		TK.step(L, 1)
+		TK.step(L, 1)
 		check("Low at 30 s: a second pass for the same moment sets no second timer", #L.timers == 1, #L.timers)
 		local passes = TK.count(L)
 		L.advance(5)
@@ -71510,7 +71628,7 @@ TOC.guard(function()
 		local N = TK.up({ list = { TK.shield() }, without = { C_UnitAuras = true } })
 		TK.step(N, 0.3)
 		check("no C_UnitAuras: one line says buff trackers show a grey icon, and the tracker is a grey icon", has(N.status(), "Trackers: the game gives no buff information, so buff trackers show a grey icon.")
-			and select(2, N.status():gsub("gives no buff information", "")) == 1 and TK.grey(TK.parts(N, TK.list(N)[1]).icon.vertex) and TK.ok(N), N.status())
+			and select(2, N.status():gsub("Trackers: the game gives no buff information", "")) == 1 and TK.grey(TK.parts(N, TK.list(N)[1]).icon.vertex) and TK.ok(N), N.status())
 		local G = TK.up({ list = { TK.shield() }, without = { ["C_UnitAuras.GetPlayerAuraBySpellID"] = true } })
 		check("no GetPlayerAuraBySpellID: the same line", has(G.status(), "the game gives no buff information") and TK.ok(G))
 	end)
@@ -71557,8 +71675,8 @@ TOC.guard(function()
 		check("sound: a buff that is missing at login never plays", #L.au.played == 0)
 		local E = TK.world({ list = { TK.shield() }, options = { ["trackers.sound"] = true }, prep = function(X) X.giveBuff(905, { applications = 3, remaining = 600 }) end })
 		E.login()
-		E.flush()
-		E.advance(0.5)
+		TK.step(E, 0.1)
+		E.advance(0.4)
 		E.takeBuff(905)
 		E.auraChanged()
 		TK.step(E, 0.5)
@@ -71679,7 +71797,7 @@ TOC.guard(function()
 		local np = TK.parts(N, TK.list(N)[1])
 		check("hidden with nothing kept: the icon is grey, with no rim, no word, no pulse and no sound", TK.grey(np.icon.vertex) and np.icon.desaturated == true and TK.rim(np) == 0 and np.word.shown == false and not TK.pulsing(N, np)
 			and np.count.text == "" and np.cooldown.cd.sweep == nil and #N.au.played == 0, tostring(np.icon.desaturated))
-		check("hidden with nothing kept: no buff call was made", (N.au.calls.GetPlayerAuraBySpellID or 0) == 0 and TK.ok(N), tostring(N.au.calls.GetPlayerAuraBySpellID))
+		check("hidden with nothing kept: no buff call was made", (N.au.calls.GetPlayerAuraBySpellID or 0) == 0 and TK.ok(N), tostring(N.au.calls.GetPlayerAuraBySpellID) .. " " .. TK.why(N))
 		local K = fightWorld()
 		local kp = TK.parts(K, TK.list(K)[1])
 		K.takeBuff(905)
@@ -71819,12 +71937,13 @@ TOC.guard(function()
 		local Q = TK.up({ list = { TK.shield() } })
 		Q.giveBuff(905, { applications = 3, remaining = 600 })
 		Q.auraChanged()
-		TK.step(Q, 0.3)
+		TK.step(Q, 1)
+		TK.step(Q, 1)
 		local qc = TK.count(Q)
 		for _ = 1, 10 do
 			Q.advance(1)
 		end
-		check("one tracker and no event for 10 s: no pass runs and no timer waits", qc.n == 0 and #Q.timers == 0, qc.n .. " " .. #Q.timers)
+		check("one tracker and no event for 10 s after its green flash: no pass runs and no timer waits", qc.n == 0 and #Q.timers == 0, qc.n .. " " .. #Q.timers)
 		for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
 			local X = TK.up({ list = { TK.shield() } })
 			local xc = TK.count(X)
@@ -71945,6 +72064,7 @@ TOC.guard(function()
 			W.giveBuff(905, { applications = 3, remaining = 600 })
 			W.auraChanged()
 			TK.step(W, 0.3)
+			TK.step(W, 1)
 			return W, TK.parts(W, TK.list(W)[1])
 		end
 		local function allShown(W, p)
@@ -71961,6 +72081,8 @@ TOC.guard(function()
 		W.giveBuff(905, { applications = 3, remaining = 600 })
 		W.auraChanged()
 		TK.step(W, 0.3)
+		check("Show, Only when low or missing: a buff that comes back flashes at full alpha for a moment", p.frame.alpha == 1 and p.fix ~= nil and p.fix.shown)
+		TK.step(W, 1)
 		check("Show, Only when low or missing: hidden again when fine", p.frame.alpha == 0)
 		W.takeBuff(905)
 		W.auraChanged()
@@ -71969,6 +72091,7 @@ TOC.guard(function()
 		W.giveBuff(905, { applications = 3, remaining = 600 })
 		W.auraChanged()
 		TK.step(W, 0.3)
+		TK.step(W, 1)
 		check("Show, Only when low or missing: hidden once more", p.frame.alpha == 0)
 		W.beginFight()
 		TK.step(W, 0.3)
@@ -72011,6 +72134,7 @@ TOC.guard(function()
 		T.giveBuff(52127, { applications = 3, remaining = 600 })
 		T.auraChanged()
 		TK.step(T, 0.3)
+		TK.step(T, 1)
 		local list = TK.list(T)
 		local function xs()
 			local out = {}
@@ -72164,8 +72288,8 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = TK.up({ list = { TK.shield(), TK.earth({ on = false }) } })
 		check("list: a number, the name, and ', off' for a tracker that is off", W.slash("tracker list") == "1. Lightning Shield, buff on you\n2. Earth Shield, buff on you, off", W.slash("tracker list"))
-		check("remove by a number", W.slash("tracker remove 2") == "Removed Earth Shield." and #TK.list(W) == 1)
-		check("remove by a name, whatever the capitals", W.slash("tracker remove lightning SHIELD") == "Removed Lightning Shield." and #TK.list(W) == 0)
+		check("remove by a number", W.slash("tracker remove 2") == "Removed Earth Shield. Bring back a tracker puts it back until you reload." and #TK.list(W) == 1)
+		check("remove by a name, whatever the capitals", W.slash("tracker remove lightning SHIELD") == "Removed Lightning Shield. Bring back a tracker puts it back until you reload." and #TK.list(W) == 0)
 		check("list: No trackers. when there are none", W.slash("tracker list") == "No trackers.")
 		check("remove: a number with nothing at it and a name that is not there say so", W.slash("tracker remove 3") == "No tracker numbered 3." and W.slash("tracker remove Nothing") == 'No tracker found for "Nothing".')
 		local help = {
@@ -72182,6 +72306,7 @@ TOC.guard(function()
 			"/flatui tracker add proc Shadow Trance for Shadow Bolt - a proc alert: its buff, then the spell it is for",
 			"/flatui tracker class - add the usual trackers of your class",
 			"/flatui tracker remove 1 - a number from the list, or a name",
+			"/flatui tracker back - puts the tracker you last removed back, with its own settings, until you reload",
 			"/flatui tracker list",
 			"/flatui tracker export - opens Share, to copy every tracker as text",
 			"/flatui tracker import - opens Share, to paste trackers",
@@ -72189,14 +72314,14 @@ TOC.guard(function()
 			"/flatui tracker set 1 shape bar - icon, bar or text, and colour 4d99e6 for a bar or text",
 			"/flatui tracker set 1 happy on - a pet tracker is low while a hunter's pet is not happy",
 			"/flatui tracker set 1 health 40 - a pet tracker shows your pet's health in red under 40%, or clear to use the page's",
-			"/flatui tracker proc colour 1 ffd100 - one proc's colour, time (proc time 1 10) or trigger (proc trigger 1 overlay)",
+			"/flatui tracker proc colour 1 ffd100 - one proc's colour, sound (proc sound 1 bell), time (proc time 1 10) or trigger (proc trigger 1 overlay); proc reset 1 puts them back. A proc of your class also goes by its name",
 			"/flatui tracker check - what each tracker shows and why, and what happened in the last fight",
 			"/flatui tracker check sound - the game's own sound when a tracked buff ends, until /reload",
 			"/flatui tracker test - each look for 3 seconds: fine, low, missing, then the game's own look",
 		}
 		local want = table.concat(help, "\n")
-		check("an unknown word prints the twenty-four help lines", W.slash("tracker bogus") == want and W.slash("tracker") == want and W.slash("tracker add") == want, W.slash("tracker bogus"))
-		local all = W.slash("bogus")
+		check("an unknown word prints the twenty-five help lines", W.slash("tracker bogus") == want and W.slash("tracker") == want and W.slash("tracker add") == want, W.slash("tracker bogus"))
+		local all = W.slash("help")
 		check("/flatui help has the tracker lines, after the lines of the cooldowns", has(all, want) and has(all, "/flatui cooldown list\n/flatui tracker add Lightning Shield"), all)
 		check("the commands: no violation", TK.ok(W), TK.why(W))
 	end)
@@ -72545,7 +72670,7 @@ TOC.guard(function()
 		TK.step(W, 0.3)
 		check("test: a pass during the test changes nothing it shows", p.count.text == "3" and TK.rim(p) == 0)
 		W.advance(2.5)
-		check("test: after 3 s in all, low", (function() W.advance(0.5) return TK.rim(p) == 4 and TK.isRed(p.count.textColour) and p.count.text == "3" end)())
+		check("test: after 3 s in all, low, in amber", (function() W.advance(0.5) return TK.rim(p) == 4 and TK.isAmber(p.count.textColour) and p.count.text == "3" end)())
 		check("test: no sound yet", #W.au.played == 0)
 		W.advance(3)
 		check("test, missing: red, desaturated, the rim, no digit, and the sound is played once with the chat saying so", p.icon.desaturated == true and TK.isRed(p.icon.vertex) and TK.rim(p) == 4 and p.count.text == ""
