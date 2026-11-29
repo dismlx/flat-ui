@@ -6,6 +6,10 @@ ns.ProcData = {
 			art = {
 				file = 450929,
 				location = "LeftRightOutside",
+				look = {
+					breathe = true,
+					burst = true,
+				},
 			},
 			buffs = { 16870 },
 			glow = false,
@@ -146,10 +150,14 @@ ns.ProcData = {
 	MAGE = {
 		{
 			art = {
-				file = 450921,
+				file = 450918,
 				location = "LeftRightOutside",
-				pulse = false,
-				scale = 0.8,
+				look = {
+					breathe = true,
+					burst = true,
+					tint = { 0.78, 0.55, 1 },
+				},
+				spare = 450921,
 			},
 			buffs = { 12536 },
 			glow = false,
@@ -395,6 +403,10 @@ ns.ProcData = {
 			art = {
 				file = 450927,
 				location = "Top",
+				look = {
+					add = true,
+				},
+				steps = { 1028136, 1028137, 1028138, 1028139 },
 			},
 			auto = true,
 			buffs = { 408505 },
@@ -406,14 +418,18 @@ ns.ProcData = {
 			most = 5,
 			name = "Maelstrom Weapon",
 			seconds = 30,
+			stay = true,
 			watch = "aura",
 		},
 		{
 			art = {
-				file = 450921,
-				location = "LeftRightOutside",
-				pulse = false,
-				scale = 0.8,
+				file = 1057288,
+				location = "LeftRight",
+				look = {
+					breathe = true,
+					burst = true,
+				},
+				spare = 450921,
 			},
 			buffs = { 16246 },
 			glow = false,

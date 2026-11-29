@@ -46,7 +46,7 @@ Each sample sits at its frame's saved place, scale and size, drawn with your cur
 
 ### Unit frames
 
-- **Target**, **target of target** (with the game's Target of Target on), **focus**, **focus target**, **pet** and **boss** frames 1 to 5, while there is none, and a shaman's **totems**, whose time counts down.
+- **Target**, **target of target** (with the game's Target of Target on), **focus**, **focus target**, **pet** and **boss** frames 1 to 5, while there is none, and a shaman's **totems**, whose time counts down. With **Movable totem bar** on, the bar shows sample earth, fire, water and air totems in each empty slot instead.
 - Their pictures are real ones: your own face on the target of target (which is you), a class icon on a party member and on a humanoid enemy, and a beast's icon on a beast.
 - The **pet target frame**, while its row is on: a Training Dummy at 65%, at its place.
 - A druid's **mana bar** under the player frame, at 60% in caster form, with the **Mark the cost of a shift** line.

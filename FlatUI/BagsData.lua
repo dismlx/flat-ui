@@ -1524,7 +1524,7 @@ do
 	local ok, frame = pcall(CreateFrame, "Frame")
 	if ok and type(frame) == "table" then
 		ns.Own[frame] = true
-		frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+		pcall(frame.RegisterEvent, frame, "PLAYER_ENTERING_WORLD")
 		frame:SetScript("OnEvent", function(_, _, initial)
 			local done, err = pcall(SessionStart, initial)
 			if not done then

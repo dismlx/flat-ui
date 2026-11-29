@@ -2013,6 +2013,7 @@ end
 
 function P.Common(stage, cellsOf, arrange, canvas)
 	local S = P.Build(stage)
+	S.grid:SetScale(1)
 	P.Follow(S)
 	local sets = P.Sets()
 	local cw, ch
@@ -2091,6 +2092,8 @@ function P.Cells(kind)
 				{ id = "marked", label = "Raid marker", col = 1, spec = Enemy({ marker = 8 }) },
 				{ id = "player", label = "Enemy player", col = 1, spec = Enemy({ name = names.player, player = true, leftEnd = true }) },
 				{ id = "quest", label = "Quest enemy", col = 1, spec = Enemy({ name = "Kobold Vermin", level = 3, quest = true }) },
+				{ id = "targetLow", label = "Target in Low health", col = 1, show = Get("targetMark") == true and Get("targetArrows") == true,
+					spec = Enemy({ target = true, health = 0.18 }) },
 				{ id = "friend", label = "Friendly player", col = 2, spec = { name = names.friend, level = 18, friendly = true, player = true, health = P.SHARE, marker = 4 } },
 				{ id = "elite", label = "Elite", col = 2, spec = Enemy({ name = names.elite, level = 20, kind = "elite" }) },
 				{ id = "rare", label = "Rare", col = 2, spec = Enemy({ name = "Old Blanchy", level = 20, kind = "rare" }) },
@@ -2228,8 +2231,10 @@ function P.Parts(S)
 	Set({ "targetBar", "targetBarColour", "target", "targetColour", "targetThickness", "targetFlash" }, (Live("target") or plate).bar)
 	Set({ "focusColour" }, (Live("focus") or Live("target") or plate).bar)
 	local marked = Live("target") or plate
-	Set({ "targetMark", "targetMarkColour", "targetMarkGlow", "targetArrows", "targetArrowSize", "targetArrowsLow", "targetArrowsMove" },
+	Set({ "targetMark", "targetMarkColour", "targetMarkGlow", "targetArrows", "targetArrowSize", "targetArrowsMove" },
 		type(ns.PlateMarkShown) == "function" and ns.PlateMarkShown(marked) or marked.bar)
+	local low = Live("targetLow") or marked
+	Set({ "targetArrowsLow" }, type(ns.PlateMarkShown) == "function" and ns.PlateMarkShown(low) or low.bar)
 	local focused = Live("focus") or marked
 	Set({ "focusMark" }, type(ns.PlateMarkShown) == "function" and ns.PlateMarkShown(focused, true) or focused.bar)
 	Set({ "threat", "threatRole", "threatGood", "threatTransition", "threatBad", "threatSameColours", "threatDamageGood", "threatDamageTransition",

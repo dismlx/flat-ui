@@ -14,7 +14,7 @@ Flat UI can put numbers in five places:
 - The Outgoing area: a column of your hits beside your character. It is off at first; **Where your hits show** turns it on.
 - The Incoming area: the damage and healing on you, on the other side of your character.
 - Over friendly units: the damage and healing on party and raid members, over their nameplates or their frames.
-- The middle of the screen: the alerts, such as **No target**, **Low health**, **+Combat** and **-Combat**.
+- The middle of the screen: the alerts, such as **No target**, **Low health**, **Pet missing**, **+Combat** and **-Combat**.
 
 ### Turning it on
 
@@ -201,6 +201,21 @@ While your text shows, the game's **Scrolling Combat Text for Self** is off, and
 
 A healer can set **Low mana below** to 35% and a tank **Low health below** to 30%. The lines take the size of **Size of No target** and breathe in step with it.
 
+#### Pet missing and Pet low health
+
+These two show only for a hunter or warlock; for any other class their rows are not used. They sit under the lowest of the lines above.
+
+**Pet missing warning** (on) shows **Pet missing** with the icon of your summon while you have no pet out, and gently breathes until one is. A warlock sees the highest demon they know, as Summon Felhunter; a hunter sees Call Pet, and **Pet dead** with Revive Pet once their pet has died. It waits until you know a spell that brings a pet.
+
+- It stays away while you are mounted, on a flight path, dead or a ghost, resting in a city or inn, or in a vehicle, and for a few seconds after you log in, change zone or get off your mount, while the game brings your pet back by itself. It also waits a moment after your pet goes, so a mount or flight path that takes it away is not taken for a missing pet. While a warlock's demon is sacrificed, it stays away too.
+- **Pet missing colour** (yellow) and **Size of Pet missing** (100%), which Pet low health takes too.
+- **Pet missing sound** (**None** by default) plays once as the warning starts.
+
+**Pet low health warning** (on) shows **Pet** and your pet's health, as "Pet 23%", in **Pet low health colour** (red) while your pet's health is under **Pet low below** (35%; 5% to 75%). It is read at most once a second, breathes faster the lower it goes, and goes as your pet heals over the line. If your pet dies, Pet missing takes over.
+
+- **Pet low health sound** (**None** by default) plays at most once each time your pet's health falls under the line.
+- In a fight where the game keeps your pet's health from addons, the game itself still shows the line only while your pet is under the line, with its share, as "Pet 23%". It then breathes at a steady pace and plays no sound, as Flat UI cannot tell how low it is.
+
 #### +Combat and -Combat
 
 **Entering and leaving combat** (on) shows **+Combat** as a fight starts and **-Combat** as it ends, in the middle of the screen for a moment. They pop in a little larger and settle.
@@ -230,7 +245,7 @@ Nothing is sent while you are alone, in a battleground or arena, outside a dunge
 #### Where and how often
 
 - **Send to**: **Your group's chat** (the default) uses instance chat in an instance group, else raid chat in a raid and party chat in a party. **Party chat only** reaches, in a raid, the members of your raid group. **Raid chat only** sends nothing outside a raid. **Only me** writes the lines in your own chat window and sends nothing to anyone.
-- **Only in dungeons and raids** (on): sends the lines only inside a dungeon or raid, so a party out in the world, questing with a friend, gets none. It holds for every line of this part, **Announce your interrupts** too. `/flatui announce` then says "nothing sent now, as you are not in a dungeon or raid".
+- **Only in dungeons and raids** (on): sends the lines only inside a dungeon or raid, so a party out in the world, questing with a friend, gets none. It holds for every line of this part, the interrupt, lockout and grounding lines too. `/flatui announce` then says "nothing sent now, as you are not in a dungeon or raid".
 - **How often**: **Each one** (the default) sends a line as it happens, at most one a second, counting the rest into the next line, as "Dodged x3" or "Dodged, Parried x2". **A summary every few seconds** sends "Last 5 s: 3 dodges, 2 parries, 4 blocks" after **Seconds of a summary** (5; 3 to 15). **One line when the fight ends** sends "Fight: 12 dodges, 8 parries, 15 blocks, 3 misses" as you leave combat, and waits up to 30 seconds for addon chat to open.
 
 Never more than one line a second goes out, whichever you pick.
@@ -249,7 +264,23 @@ Never more than one line a second goes out, whichever you pick.
 - It never claims another player's kick, and sends nothing while the game keeps that name secret.
 - At most one line a second goes out. Nothing is sent alone, in a battleground or arena, outside a dungeon or raid while **Only in dungeons and raids** is on, or while the game closes addon chat.
 
-Type `/flatui announce` to see where the lines go now, or why nothing is sent, whether you count as a tank, the last line sent, and where **Announce your interrupts** sends. `/flatui announce test` writes sample lines in your own chat window only; they are never sent. `/flatui status` counts the lines of each.
+#### Announce when you are interrupted
+
+**Announce when you are interrupted** (**Off** by default, with the same choices) sends "Kicked by Fizzle (Kick): Nature locked 5 s" as an enemy's interrupt stops your cast or channel and locks you out of a school. The name, the interrupt, the school and the seconds are in the line as far as the game gives them, so it can be as short as "Kicked: Nature locked 4 s". When another unit stops your cast and the game shows no lockout, as after a stun or a kick whose lockout the game keeps hidden, it sends "Interrupted by Fizzle".
+
+- It works in any role, at most one line a second.
+- It sends nothing for a cast you stop yourself by moving or pressing Escape, or while the game keeps the interrupter secret and shows no lockout.
+- The same places hold as for **Announce your interrupts**: nothing alone, in a battleground or arena, outside a dungeon or raid while **Only in dungeons and raids** is on, or while the game closes addon chat.
+
+#### Announce grounded spells
+
+**Announce grounded spells** (**Off** by default, with the same choices) is for a shaman, and greyed for other classes. It sends "Grounded Polymorph from Fizzle" as your Grounding Totem takes an enemy's spell.
+
+- The spell is named only when one harmful enemy spell that is not an area spell finished casting at the moment your totem or its effect went.
+- Nothing is sent when the game hides the spell, when two spells could have been taken, or when the totem went for another reason, such as a new air totem, its time running out or your death.
+- At most one line a second, with the same chats and limits as **Announce your interrupts**.
+
+Type `/flatui announce` to see where the lines go now, or why nothing is sent, whether you count as a tank, the last line sent, and where **Announce your interrupts**, **Announce when you are interrupted** and **Announce grounded spells** send. `/flatui announce test` writes sample lines in your own chat window only; they are never sent. `/flatui status` counts the lines of each.
 
 ## Moving and trying the numbers
 
@@ -257,7 +288,7 @@ Type `/flatui announce` to see where the lines go now, or why nothing is sent, w
 
 - **Combat text: your hits** is the Outgoing area.
 - **Combat text: you** is the Incoming area.
-- **Combat text: alerts** reaches from +Combat down to Low mana, so you can see where the low lines fall.
+- **Combat text: alerts** reaches from +Combat down to Low mana, so you can see where the low lines fall. Pet missing and Pet low health sit just under it while Low health and mana warning is on.
 
 To see your settings without a fight:
 
@@ -284,8 +315,8 @@ To see your settings without a fight:
 | `/flatui combat test` | Shows sample numbers for you, over your target and over friendly units, and one round of the combat alerts |
 | `/flatui combat reset` | Puts the game's combat number settings back to their defaults, and turns **Place combat numbers** off |
 | `/flatui combat trace` | Prints each hit report and signal of yours in chat, until you type it again |
-| `/flatui announce` | Says where **Announce blocks, dodges and parries** and **Announce your interrupts** send their lines now, or why they send nothing |
-| `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive and an interrupt line while those rows are on |
+| `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
+| `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive, an interrupt, a lockout and a grounding line while those rows are on |
 | `/flatui status` | Counts the numbers shown, your interrupts and the lines announced, and says what stops a part |
 
 See [Commands](Commands) for every command, and [Combat](Combat) for the rest of the **Combat** group.

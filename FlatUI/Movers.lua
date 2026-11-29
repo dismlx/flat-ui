@@ -113,6 +113,8 @@ local LIST = {
 		gate = "BankWindowShown", changed = "BankWindowMoved" },
 	{ name = "FlatUIPetTarget", label = "Pet target", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 120, height = 20, x = -246, y = 238,
 		gate = "PetTargetShown", changed = "PetTargetMoved", widthOf = "PetTargetWidth", start = "PetTargetStart" },
+	{ name = "FlatUITotems", label = "Your totems", point = "TOPRIGHT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "TotemBarRow",
+		changed = "TotemBarMoved" },
 	{ name = "FlatUIHitTable", label = "Hit table", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "HitTableRow",
 		changed = "HitTableMoved" },
 	{ name = "FlatUIGear", label = "Gear comparison", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 460, height = 420,
@@ -2109,6 +2111,12 @@ function centre.Toggle(name)
 	centre.Look(name)
 end
 
+function centre.Tally(name, tally)
+	if centre.Do(name) then
+		tally.done = tally.done + 1
+	end
+end
+
 function centre.Everything()
 	local names = {}
 	for name in pairs(centre.ticked) do
@@ -2119,17 +2127,16 @@ function centre.Everything()
 		win.Say("No handle is ticked. Tick the box on each handle, then press Centre ticked.")
 		return
 	end
-	local done = 0
+	local tally = { done = 0 }
 	ns.MoversMode.Group(true)
 	for _, name in ipairs(names) do
 		centre.ticked[name] = nil
-		if ns.Try(KEY, centre.Do, name) == true then
-			done = done + 1
-		end
+		ns.Try(KEY, centre.Tally, name, tally)
 		ns.Try(KEY, centre.Look, name)
 	end
 	ns.MoversMode.Group(false)
 	ns.Try(KEY, ns.MoversMode.Refresh, true)
+	local done = tally.done
 	if done == 0 then
 		win.Say("Nothing was centred: the ticked handles are hidden or placed by the game.")
 	else

@@ -2,7 +2,7 @@ Every setting of the **Chat and windows** group of the options window, 127 in al
 
 Pages: [Chat](#chat) · [Tooltips](#tooltips) · [Windows](#windows)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.52.
 
 ## Chat
 
@@ -258,7 +258,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **RestedXP's windows** | On | While that guide addon is loaded: its guide window and the steps in it, its arrow, its item and target buttons, its menus and its other windows take Flat UI's flat backdrop, thin border, bar texture and the fonts of the Fonts page, in the colours of Theme. Without it this row does nothing, and its own settings are never changed. Off gives it its own look back, in full after /reload. |
+| **RestedXP's windows** | On | While that guide addon is loaded: its guide window and the steps in it, its arrow, its item and target buttons, its menus and its other windows take Flat UI's flat backdrop, thin border, bar texture and the fonts of the Fonts page, in the colours of Theme. Without it this row does nothing, and its own settings are never changed. Off gives it its own look back, in full after /reload. Turning it off takes full effect after a reload. |
 
 ### Which windows
 

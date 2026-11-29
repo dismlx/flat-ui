@@ -627,7 +627,7 @@ TM.StandIn({ id = "totem", module = KEY, game = "TotemFrame", label = "Totem bar
 			return false
 		end
 		local _, _, class = D.Me()
-		return class == "SHAMAN"
+		return class == "SHAMAN" and not (type(ns.TotemBarShown) == "function" and ns.TotemBarShown())
 	end,
 	Build = function(holder) totem.o = ns.DrawUnits.Unit(holder, "totem") end, Paint = PaintTotem, Animate = AnimateTotem })
 

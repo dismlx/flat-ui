@@ -1,8 +1,8 @@
-Every setting of the **Frames and bars** group of the options window, 537 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Frames and bars](Frames-and-bars) and [Nameplates](Nameplates).
+Every setting of the **Frames and bars** group of the options window, 542 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Frames and bars](Frames-and-bars) and [Nameplates](Nameplates).
 
 Pages: [Unit frames](#unit-frames) · [Nameplates](#nameplates) · [Cast bars](#cast-bars) · [Personal resource display](#personal-resource-display) · [Swing timers](#swing-timers)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.52.
 
 ## Unit frames
 
@@ -25,7 +25,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
 | **Party pet frames** | On |  |
 | **Boss frames** | On |  |
 | **Raid frames** | On | Also the party frames when raid-style party frames are on. |
-| **Totem frame** | On |  |
+| **Totem frame** | On | The flat look on your totems: square icons with a thin outline, under the player frame or in the totem bar. A Shaman with Movable totem bar on sees the bar in place of the game's totems. |
 
 **Pet frame size**
 
@@ -51,7 +51,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **Portrait style** | Face | Sets every frame's Picture to As Portrait style. A frame's own Picture can then pick another. Choices: Face, 3D head, Class icon, None. |
-| **3D head framing** | Head and shoulders | How close the camera sits on a 3D head picture: Face is the closest, Head and shoulders the widest. Choices: Face, Head, Head and shoulders. |
+| **3D head framing** | Head and shoulders | How close the camera is on a 3D head picture: Face is the closest, Head and shoulders the widest. Choices: Face, Head, Head and shoulders. |
 | **Portrait size** | As tall as the frame | In One frame, As tall as the bars puts the name row over the portrait too. Choices: As tall as the frame, As tall as the bars. |
 | **Portrait border** | Thin | In One frame, the colour of the whole frame's border. Resting, combat and Elite colours still show with None. Choices: Thin, Class or reaction colour, None. |
 | **Portrait shape** | Square | Every picture but a 3D head, Game portrait too. Choices: Square, Round. |
@@ -266,8 +266,8 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
 | **Low health below** | 20% | Needs **Low health border** on. |
 | **Low health border colour** | #FF3333 | Needs **Low health border** on. |
 | **Pulse the low health border** | Off | The border beats softly while the member is below the limit and stops as they heal. Every border on screen beats in step. Needs **Low health border** on. |
-| **Also on target, focus, boss and target of target frames** | Off | For Execute and Hammer of Wrath, and the tank you watch on the target of target: the health bar border of the target, focus, boss, target of target and focus target frames too. One you can attack takes Enemies below, one you can assist Low health below. Needs **Low health border** on. |
-| **Enemies below** | 20% | The limit on a target, focus, boss or target of target you can attack. One you can assist keeps Low health below. Needs **Also on target, focus, boss and target of target frames** on. |
+| **Also on target, focus, boss and target of target** | Off | For Execute and Hammer of Wrath, and the tank you watch on the target of target: the health bar border of the target, focus, boss, target of target and focus target frames too. One you can attack takes Enemies below, one you can assist Low health below. Needs **Low health border** on. |
+| **Enemies below** | 20% | The limit on a target, focus, boss or target of target you can attack. One you can assist keeps Low health below. Needs **Also on target, focus, boss and target of target** on. |
 
 **Elite and Rare**
 
@@ -364,7 +364,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
 | **Role icon on player and party frames** | On | The tank, healer or damage icon the game puts on the player and party frames. Role icons for picks which roles keep one. |
 | **Role icons for** | Every role | On player, party and raid frames. Main Tank and Main Assist keep their icon. Choices: Every role, Tanks and healers, Healers only. |
 | **PvP icon** | On | The PvP icon on the player, target, focus and boss frames, the game's or the one PvP flag puts on the portrait. Off leaves the word in the name row. |
-| **Raid marker on target, focus, boss and pet target frames** | On |  |
+| **Raid marker on target, focus, boss, pet target** | On |  |
 | **Dead text** | On | The game's Dead across the health bar of a dead target, focus, boss or target of target. |
 | **Hit numbers on player and pet portraits** | Off | The game's big damage and healing numbers that flash over your portrait and your pet's. Off at first, so they do not cover the picture. |
 
@@ -372,8 +372,13 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Totem time left** | On | The time left under each of your totems by the player frame. |
-| **Totem cooldown swipe** | On | The dark sweep across each of your totems by the player frame as its time runs out. |
+| **Movable totem bar** | On | For a Shaman: your totems in a bar of their own, earth, fire, water and air, each with its time left under it. It starts where the game puts your totems, under the player frame, and /flatui move places it as Your totems. Right-click a totem to dismiss it, also in a fight. While it is on, the game's totems under the player frame are hidden. Other classes see nothing. |
+| **Totem icon size** | 22 px | Changed out of combat. Needs **Movable totem bar** on. |
+| **Totem icon spacing** | 9 px | Changed out of combat. Needs **Movable totem bar** on. |
+| **Totem bar layout** | Left to right | Each element keeps its own place, so a totem never shifts the others, also in a fight. Changed out of combat. Choices: Left to right, Right to left, Top to bottom, Bottom to top. Needs **Movable totem bar** on. |
+| **Show empty totem slots** | Off | A faint square where an element has no totem down. Needs **Movable totem bar** on. |
+| **Totem time left** | On | The time left under each of your totems, in the totem bar or by the player frame. |
+| **Totem cooldown swipe** | On | The dark sweep across each of your totems, in the totem bar or by the player frame, as its time runs out. |
 | **Totem time size** | 80% | Needs **Totem time left** on. |
 
 **Party and raid frames**
@@ -384,12 +389,12 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
 | **Also on your player, target and focus frames** | On | A target or focus you cannot assist shows none. Needs **Border colour of a debuff you can dispel** on. |
 | **Debuff type icon on party frames** | On | The type of a debuff you can dispel, at the right end of the health bar. The game's raid frames show their own. |
 | **Sound for a debuff you can dispel** | None | As a party or raid member gets one, also in a fight. At most once every 2 seconds. The sound plays once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. Needs **Border colour of a debuff you can dispel** on. |
-| **Blink as one lands** | On | The border and its type icon blink three times as a party or raid member gets a debuff you can dispel, also in a fight. Needs **Border colour of a debuff you can dispel** on. |
+| **Blink as one arrives** | On | The border and its type icon blink three times as a party or raid member gets a debuff you can dispel, also in a fight. Needs **Border colour of a debuff you can dispel** on. |
 | **Raid marker on raid frames** | On | The game's raid frames show none. |
 | **Raid marker on party frames** | On | The game's party frames show none. |
-| **Resurrection icon on party frames** | On | On the portrait of a dead member while someone resurrects them, also in a fight, breathing softly so two healers do not resurrect the same one. With Picture None it sits in the empty picture square, or in One frame at the left end of the health bar, clear of the Dead word. The game's party frames show a summon already, and its raid frames both. |
+| **Resurrection icon on party frames** | On | On the portrait of a dead member while someone resurrects them, also in a fight, breathing softly so two healers do not resurrect the same one. With Picture None it shows in the empty picture square, or in One frame at the left end of the health bar, clear of the Dead word. The game's party frames show a summon already, and its raid frames both. |
 | **AFK on party frames** | On | A grey AFK at the bottom of the picture of a party member who is away, also of the empty picture square with Picture None, or in One frame at the left end of the health bar, also in a fight. It fades in, counts the time away from when Flat UI first saw the flag (AFK 3m, AFK 1h) and fades out as they come back. Hidden while they are dead or offline. The game's frames show none. |
-| **AFK on raid frames** | On | A grey AFK at the bottom of a raid member's cell, where the game's status text sits, while they are away, also in a fight. It fades and counts as on party frames. Hidden while they are dead or offline. |
+| **AFK on raid frames** | On | A grey AFK at the bottom of a raid member's cell, where the game puts its status text, while they are away, also in a fight. It fades and counts as on party frames. Hidden while they are dead or offline. |
 | **Leader and assistant icons on raid frames** | On | The game's raid frames show none. |
 | **Border for your target** | As the game has it | On raid frames, the border of your target. With Own colour the game's party frames get one too. Choices: As the game has it, Own colour, Off. |
 | **Target border colour** | #FFFFFF | Needs **Border for your target** at Own colour. |
@@ -699,12 +704,12 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.51.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Overpower, Mongoose Bite or Riposte on enemy nameplates** | On | Warriors: when an enemy dodges you, Overpower shows over its nameplate for 5 seconds. Hunters: when Mongoose Bite becomes usable after you dodge, its icon shows over your target. Rogues: when Riposte becomes usable after you parry, its icon shows over your target. It glows while you can use it. |
-| **Overpower icon size** | 34 | The size of the Overpower, Mongoose Bite or Riposte icon, and of its seconds with it. Needs **Overpower, Mongoose Bite or Riposte on enemy nameplates** on. |
-| **Overpower icon horizontal offset** | 0 | Moves the icon left or right, and an Above quest mark with it. Needs **Overpower, Mongoose Bite or Riposte on enemy nameplates** on. |
-| **Overpower icon vertical offset** | 0 | Moves the icon up or down, and an Above quest mark with it. Needs **Overpower, Mongoose Bite or Riposte on enemy nameplates** on. |
-| **Time left on the Overpower icon** | On | A dark swipe drains over the icon for its 5 seconds, and starts again when a new dodge renews it. Needs **Overpower, Mongoose Bite or Riposte on enemy nameplates** on. |
-| **Seconds on the Overpower icon** | On | The seconds left of its window, counting down in the middle of the icon, turning amber at 2 and red at its last second, dimmer while the icon is grey. Needs **Overpower, Mongoose Bite or Riposte on enemy nameplates** on. |
+| **Overpower, Mongoose Bite or Riposte icon** | On | Warriors: when an enemy dodges you, Overpower shows over its nameplate for 5 seconds. Hunters: when Mongoose Bite becomes usable after you dodge, its icon shows over your target. Rogues: when Riposte becomes usable after you parry, its icon shows over your target. It glows while you can use it. |
+| **Overpower icon size** | 34 | The size of the Overpower, Mongoose Bite or Riposte icon, and of its seconds with it. Needs **Overpower, Mongoose Bite or Riposte icon** on. |
+| **Overpower icon horizontal offset** | 0 | Moves the icon left or right, and an Above quest mark with it. Needs **Overpower, Mongoose Bite or Riposte icon** on. |
+| **Overpower icon vertical offset** | 0 | Moves the icon up or down, and an Above quest mark with it. Needs **Overpower, Mongoose Bite or Riposte icon** on. |
+| **Time left on the Overpower icon** | On | A dark swipe drains over the icon for its 5 seconds, and starts again when a new dodge renews it. Needs **Overpower, Mongoose Bite or Riposte icon** on. |
+| **Seconds on the Overpower icon** | On | The seconds left of its window, counting down in the middle of the icon, turning amber at 2 and red at its last second, dimmer while the icon is grey. Needs **Overpower, Mongoose Bite or Riposte icon** on. |
 
 **Combo points**
 

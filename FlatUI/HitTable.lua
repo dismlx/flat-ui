@@ -298,6 +298,9 @@ local function Lowest(border)
 			Take(mana.holder)
 		end
 	end
+	if type(ns.TotemBarHung) == "function" then
+		Take(ns.TotemBarHung())
+	end
 	for _, row in ipairs(COOLDOWN_ROWS) do
 		local icons = ns[row[1]]
 		if type(icons) == "function" and ns.Get(row[2]) == "player" and not OwnSpot(row[3]) then
@@ -481,7 +484,13 @@ local function Settle()
 		x, y = ns.MoverSpot(MOVER, point)
 	end
 	local scale, border = Scale(frame), Border()
-	local width, height = frame:GetWidth() * scale, frame:GetHeight() * scale
+	local okSize, width, height = pcall(function()
+		return frame:GetWidth(), frame:GetHeight()
+	end)
+	if not (okSize and Finite(width) and Finite(height)) then
+		width, height = 0, 0
+	end
+	width, height = width * scale, height * scale
 	if x then
 		local share = SHARE[point] or SHARE.TOPLEFT
 		local left, top = x * scale - width * share[1], y * scale + height * (1 - share[2])

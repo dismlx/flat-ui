@@ -1294,19 +1294,21 @@ function S.Totals(result)
 end
 
 function ns.SetupStatus()
+	local own = S.OwnLookLine()
 	local character = ns.Character()
 	local result = type(character) == "table" and character.setupResult
 	if type(result) ~= "table" or not IsText(result.name) or not Number(result.settings) or not Number(result.game) or type(result.kept) ~= "table" then
-		return {}
+		return { own }
 	end
 	local found = false
 	for _, name in ipairs(ns.Profiles()) do
 		found = found or name == result.name
 	end
 	if not found then
-		return {}
+		return { own }
 	end
-	local lines = { ("Setup: %s, %s."):format(result.name, S.Totals(result)) }
+	local lines = { own }
+	lines[#lines + 1] = ("Setup: %s, %s."):format(result.name, S.Totals(result))
 	local defs = S.Defs()
 	for index, text in ipairs(result.kept) do
 		local at = type(result.keptAt) == "table" and result.keptAt[index]
@@ -1710,7 +1712,8 @@ function S.Presets()
 	local defs = S.Defs()
 	local list, dropped = {}, {}
 	for _, raw in ipairs(S.Listed()) do
-		local profile = { id = raw.id, label = raw.label, line = raw.line, values = {}, screen = type(raw.screen) == "table" and raw.screen or nil, only = raw.only }
+		local profile = { id = raw.id, label = raw.label, line = raw.line, values = {}, screen = type(raw.screen) == "table" and raw.screen or nil, only = raw.only,
+			bars = type(raw.bars) == "table" and raw.bars or nil, trackers = type(raw.trackers) == "table" and raw.trackers or nil }
 		for _, spot in ipairs(type(raw.movers) == "table" and raw.movers or {}) do
 			local copy = { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale, kind = spot.kind, label = spot.label }
 			if IsText(spot.frame) and ns.CleanSpot(copy) then
@@ -1874,6 +1877,9 @@ function S.UseReady(id)
 	if ok then
 		S.Flag()
 		print(("Flat UI: using %s."):format(found or profile.label))
+		if S.Touch then
+			S.Touch(profile)
+		end
 	end
 	return ok, why
 end
@@ -1907,22 +1913,60 @@ function S.Offerable(asked)
 		and character.setupOffered ~= true and (asked ~= true or ns.Get("setup.newCharacter") == "ask") and not S.Peek()
 end
 
-function S.OwnLook()
-	if type(ns.WelcomeWanted) ~= "function" or not ns.WelcomeWanted() then
-		return
-	end
+function S.OwnPreset()
 	for _, profile in ipairs(S.Presets()) do
 		if profile.only ~= nil then
-			local name = S.FindProfile(profile.label)
-			local picks = not name and profile.values or nil
-			local spots = not name and S.SpotsOf(profile) or nil
-			if ns.AssignProfile(name or profile.label, picks, spots) then
-				S.Flag()
-				S.line = ("Flat UI: welcome back, %s. Your look is ready; /flatui profiles has the others."):format(profile.label)
-			end
-			return
+			return profile
 		end
 	end
+	return nil
+end
+
+function S.OwnLook()
+	local profile = S.OwnPreset()
+	if not profile then
+		return
+	elseif type(ns.WelcomeWanted) ~= "function" or not ns.WelcomeWanted() then
+		S.ownWhy = (S.FindProfile(profile.label) and "applied") or (S.Offerable(true) and "account") or "settings"
+		return
+	end
+	local name = S.FindProfile(profile.label)
+	local picks = not name and profile.values or nil
+	local spots = not name and S.SpotsOf(profile) or nil
+	if ns.AssignProfile(name or profile.label, picks, spots) then
+		S.Flag()
+		S.ownWhy = "applied"
+		S.line = ("Flat UI: welcome back, %s. Your look is ready; /flatui profiles has the others."):format(profile.label)
+		if S.Touch then
+			S.Touch(profile)
+		end
+	else
+		S.ownWhy = "failed"
+	end
+end
+
+S.OWN_WHY = {
+	settings = "%s: offered in /flatui profiles, as this character had settings already.",
+	account = "%s: offered in /flatui profiles, as the welcome screen shows only on the first login of the account.",
+	mode = "%s: offered in /flatui profiles, as Profile on a new character is not Show the welcome screen.",
+	failed = "%s: not applied, as its profile could not be made; /flatui profiles has it.",
+	applied = "%s: offered in /flatui profiles; this character uses %s now.",
+}
+
+function S.OwnLookLine()
+	local ok, profile = pcall(S.OwnPreset)
+	if not ok or not profile then
+		return nil
+	end
+	local name, now = S.FindProfile(profile.label), ns.Profile()
+	if name and now == name then
+		return ("%s: in use."):format(profile.label)
+	end
+	local text = S.OWN_WHY[S.ownWhy or ""]
+	if not text then
+		return ("%s: offered in /flatui profiles."):format(profile.label)
+	end
+	return text:format(profile.label, tostring(now))
 end
 
 function ns.SetupAuto()
@@ -1931,7 +1975,9 @@ function ns.SetupAuto()
 	if mode == "ask" then
 		S.OwnLook()
 		return
-	elseif not S.Offerable() then
+	end
+	S.ownWhy = S.OwnPreset() and (S.Offerable() and "mode" or "settings") or nil
+	if not S.Offerable() then
 		return
 	elseif mode == "default" then
 		S.Flag()
@@ -1962,6 +2008,9 @@ function S.ShowOffer()
 end
 
 function ns.SetupLogin()
+	if S.Touched then
+		S.Touched()
+	end
 	if S.line then
 		print(S.line)
 		S.line = nil

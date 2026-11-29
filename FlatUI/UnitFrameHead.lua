@@ -92,7 +92,7 @@ local function Watch()
 	if watcher == nil then
 		watcher = CreateFrame("Frame")
 		ns.Own[watcher] = true
-		watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+		pcall(watcher.RegisterEvent, watcher, "PLAYER_ENTERING_WORLD")
 		pcall(watcher.RegisterEvent, watcher, "UNIT_MODEL_CHANGED")
 		pcall(watcher.RegisterEvent, watcher, "UNIT_CONNECTION")
 		watcher:SetScript("OnEvent", Repaint)

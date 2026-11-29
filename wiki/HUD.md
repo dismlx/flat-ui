@@ -82,7 +82,7 @@ The **Buffs and debuffs** page styles the game's buff and debuff icons.
 
 ### The time on a buff
 
-**Duration format**, **Duration colour** and **Red under** also cover the totem times under the player frame.
+**Duration format**, **Duration colour** and **Red under** also cover the times of your totems, in the totem bar or under the player frame.
 
 - **Duration size** (100%) and **Stack count size** (100%) size the time and the stack count.
 - **Duration format**: **No space (8m)** by default, **As the game has it (8 m)**, or **Minutes and seconds (28:41)**. With minutes and seconds, a flask or Arcane Intellect reads 28:41 or 1:05 before a pull, then plain seconds in its last minute. An hour or more reads as hours and minutes, as 1h42 or 1h05, down to 59:59.

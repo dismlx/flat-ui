@@ -496,6 +496,55 @@ end
 
 local insets = setmetatable({}, { __mode = "k" })
 
+local function StripWidth(text)
+	local strip = ui.strip
+	strip:SetText(text)
+	local ok, width = pcall(strip.GetUnboundedStringWidth or strip.GetStringWidth, strip)
+	return ok and Number(width) and width or nil
+end
+
+local function StripFits(text)
+	local strip = ui.strip
+	if not IsText(text) or text == "" or not strip then
+		return true
+	end
+	local fine, wide = pcall(strip.GetWidth, strip)
+	local natural = StripWidth(text)
+	if not (fine and Number(wide) and wide > 0 and natural) then
+		return true
+	elseif natural <= wide then
+		return true
+	elseif natural > 2 * wide then
+		return false
+	end
+	local pair, joined = StripWidth("aa"), StripWidth("a a")
+	local space = pair and joined and math.max(0, joined - pair) or 0
+	local lines, line = 1, 0
+	for word in text:gmatch("%S+") do
+		local width = StripWidth(word)
+		if not width then
+			return true
+		elseif line == 0 then
+			line = width
+		elseif line + space + width <= wide then
+			line = line + space + width
+		else
+			lines, line = lines + 1, width
+		end
+	end
+	return lines <= 2
+end
+
+local function ModeTip(target, tip)
+	ui.message = nil
+	if StripFits(tip) or not ns.PanelTrust then
+		ui.tip = tip
+	else
+		ui.tip = ""
+		ns.PanelTrust.Show(target, tip)
+	end
+end
+
 local function NewRow(parent, y, text, tip)
 	local row = { active = true, tip = tip or "" }
 	local inset = insets[parent] or PAD
@@ -540,8 +589,7 @@ local function NewRow(parent, y, text, tip)
 			end
 			hover:Show()
 			if ui.mode then
-				ui.message = nil
-				ui.tip = row.tip
+				ModeTip(target, row.tip)
 			elseif ns.PanelTrust then
 				ui.tip = ""
 				ns.PanelTrust.Show(target, row.tip, row.need)
@@ -915,7 +963,7 @@ local function AddColour(row, item)
 	row.Hover(swatch, function()
 		local tip = (IsText(row.tip) and row.tip ~= "" and row.tip .. " " or "") .. "Right-click: copy or paste."
 		if ui.mode then
-			ui.tip = tip
+			ModeTip(swatch, tip)
 			ShowStrip()
 		elseif ns.PanelTrust then
 			ns.PanelTrust.Show(swatch, tip, row.need)

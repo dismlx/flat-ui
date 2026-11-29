@@ -23,11 +23,11 @@ ns.SETUP_STOPS = {
 					values = { [U .. "portraitStyle"] = "none" } },
 			} },
 			{ id = "finish", label = "Borders and bars", note = "Also on nameplates, action bars and windows.", kind = "chips", cards = {
-				{ id = "thin", label = "Thin borders", suggest = { "else" },
+				{ id = "thin", label = "Thin borders",
 					values = { ["general.borderless"] = false, ["general.barTexture"] = "flat", [U .. "corners"] = "square", [U .. "playerHealthBy"] = "custom" } },
 				{ id = "soft", label = "Soft",
 					values = { ["general.borderless"] = true, ["general.barTexture"] = "soft", [U .. "corners"] = "soft", [U .. "playerHealthBy"] = "custom" } },
-				{ id = "class", label = "Soft in class colour",
+				{ id = "class", label = "Soft in class colour", suggest = { "else" },
 					values = { ["general.borderless"] = true, ["general.barTexture"] = "soft", [U .. "corners"] = "soft", [U .. "playerHealthBy"] = "class" } },
 			} },
 		},
