@@ -7,6 +7,7 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 local TAU = math.pi * 2
 
 L.GLOW, L.RING = MEDIA .. "Glow.tga", MEDIA .. "Ring.tga"
+L.SHIELD = { orb = MEDIA .. "LightningOrb.tga", grey = MEDIA .. "LightningOrbGrey.tga", arcs = MEDIA .. "LightningArcs.tga", sparks = MEDIA .. "LightningBurst.tga", spent = MEDIA .. "LightningSpent.tga" }
 L.FONT = MEDIA .. "Fonts\\IBMPlexSans-SemiBold.ttf"
 L.MASK_ATLAS, L.MASK_FILE = "CircleMaskScalable", "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 L.MOST = 10
@@ -439,10 +440,16 @@ function L.SetIcon(d, file)
 end
 
 local function Value(orb, value)
+	local set = true
 	for _, bar in ipairs(orb.bars) do
 		if not pcall(bar.SetValue, bar, value) then
 			bar:SetValue(orb.index - 1)
+			set = false
 		end
+	end
+	orb.on = set and not IsSecret(value) and value == orb.index
+	if orb.live then
+		orb.live:SetShown(orb.on and orb.alive == true)
 	end
 end
 L.Value = Value
@@ -662,6 +669,9 @@ function L.Tick(d, now, elapsed)
 		end
 	end
 	d.busy = animating
+	if d.alive and d.kind == "pip" and not d.secret and d.mode ~= "hidden" then
+		ns.ChargesBar.Crackle(d, now)
+	end
 	if d.pulse then
 		L.Pulse(d, now)
 		busy = true

@@ -503,7 +503,7 @@ It covers Lightning Shield, Water Shield, Earth Shield, Inner Fire, Shadowguard 
 
 Each spell has the game's resource art that suits it, in its own colour:
 
-- Lightning Shield: the blue charged combo points, electric blue.
+- Lightning Shield: Flat UI's own small orbs of blue-white lightning, with thin arcs that turn slowly and now and then flare.
 - Water Shield: the chi orbs, tinted sea green.
 - Earth Shield: the druid's combo points, tinted earthy green.
 - Maelstrom Weapon: the arcane charges, tinted electric blue white.
@@ -512,16 +512,16 @@ Each spell has the game's resource art that suits it, in its own colour:
 - Holy Shield: the holy power runes, warm gold.
 - A spell you added: the charged combo points in your class colour.
 
-Where the game lacks a piece of that art, the next set fills in for it, and then Flat UI's own soft glow and ring, so the row always draws.
+Where the game lacks a piece of that art, the next set fills in for it, and then Flat UI's own soft glow and ring, so the row always draws. Lightning Shield's orbs are Flat UI's own art, so they always draw.
 
 ### How the gems move
 
-- As a charge goes, its gem plays the game's fade of a spent resource with a quick white flash, with **Burst as a charge goes** (on).
+- As a charge goes, its gem plays the game's fade of a spent resource with a quick white flash, and a Lightning Shield orb breaks in a small burst of sparks, with **Burst as a charge goes** (on).
 - As you cast the buff again, or it gains charges or stacks, the gems light in turn, each with a short glow.
 - On the last charge, the last gem pulses.
 - There are as many gems as the most charges the buff has had since you cast it, at most 10. Maelstrom Weapon has at least 5 gems, or as many as the game says it can stack, and more once it has had more stacks, at most 10; it lights one more with each stack, and its first stack does not pulse. In a fight it shows its stacks even when it was not on you as the fight began.
 - While the **Proc alerts** art builds up Maelstrom Weapon's stacks over your character (**Art beside the character** and **Stacks build the art** on, as they are at first), its stacks show there and not here. Turn either off and they show here, as gems, or as its art with **Spell art**.
-- With **Show used charges** (on), each charge you use stays as an empty socket. Off, only the charges left show.
+- With **Show used charges** (on), each charge you use stays as an empty socket, or a faint ring for Lightning Shield. Off, only the charges left show.
 - Two buffs at once, such as a priest's Inner Fire and Shadowguard, sit one above the other, or side by side with the ring, arc or row of orbs.
 
 ### Look
@@ -529,9 +529,9 @@ Where the game lacks a piece of that art, the next set fills in for it, and then
 - **Orb style**: **Resource bar** (the default), **Spell art**, **Ring round the icon**, **Arc over the icon** or **Row under the icon**.
 - **Spell art** shows the game's own spell alert art for the buff, Maelstrom Weapon's for now, fainter on one charge and brighter with each one, with the count, time and name under it. A buff without such art, such as Lightning Shield, shows the resource bar. Maelstrom Weapon shows here only while **Art beside the character** or **Stacks build the art** of **Proc alerts** is off; with both on, its stacks build the **Proc alerts** art instead.
 - **Fill the width** (on) spreads the gems out from end to end of the bars, each keeping its shape. Off, the gems sit 3 px apart in the middle, as they do at the row's own spot. With **Spell art**, the art takes the width of the bars, at most 240 px.
-- **Gem size** (20 px) sets the size of each gem and its socket. The text grows and shrinks with it. With **Spell art**, it sets only the size of the text under the art.
+- **Gem size** (20 px) sets the size of each gem and its socket, or each orb of Lightning Shield. The text grows and shrinks with it. With **Spell art**, it sets only the size of the text under the art.
 - **Name**, **Count** and **Time left** (all on) choose the text. The time turns amber in its last 10 seconds. With **Count** off, the number shows only past 10 charges.
-- **Colour**: the **Spell's own colour** (the default, as listed above), your **Class colour**, or **One colour**, set with **Orb colour**. Class colour and One colour tint the gems.
+- **Colour**: the **Spell's own colour** (the default, as listed above), your **Class colour**, or **One colour**, set with **Orb colour**. Class colour and One colour tint the gems and orbs.
 
 The ring, arc and row of orbs round the icon stay as choices. Their orbs sit close round the middle, with the spell's name above them while **Name** is on, and **Spell icon** (off) shows the round spell icon there; without it the orbs ring the count. **Spin** (**Slow** by default, or **Still** or **Fast**) turns the ring, or sways the orbs of an arc or a row, and **Icon size** (40 px) and **Orb size** (12 px) set their sizes.
 
