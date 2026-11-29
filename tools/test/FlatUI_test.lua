@@ -97678,12 +97678,7 @@ TOC.guard(function()
 		{ "actionbars.lookBack", "ff00ff00", { "actionbars.lookOwn", "actionbars.enabled" } },
 		{ "actionbars.lookBackAlpha", 35, { "actionbars.lookOwn", "actionbars.enabled" } },
 		{ "barblock.enabled", true, {} },
-		{ "barblock.slot1", "bar5", { "barblock.enabled" } },
-		{ "barblock.slot2", "bar4", { "barblock.enabled" } },
-		{ "barblock.slot3", "bar6", { "barblock.enabled" } },
-		{ "barblock.slot4", "bar7", { "barblock.enabled" } },
-		{ "barblock.slot5", "bar8", { "barblock.enabled" } },
-		{ "barblock.slot6", "bar5", { "barblock.enabled" } },
+		{ "barblock.bars1", "main,bar2,bar5", { "barblock.enabled" } },
 		{ "barblock.direction", "down", { "barblock.enabled" } },
 		{ "barblock.align", "left", { "barblock.enabled" } },
 		{ "barblock.ownGap", true, { "barblock.enabled" } },
@@ -97815,16 +97810,17 @@ TOC.guard(function()
 		end
 		d.draw(root)
 	end
-	check("sdbars: " .. #S.CASES .. " of " .. #S.CASES .. " drawn settings change their drawing", changed == #S.CASES and #S.CASES == 59, table.concat(failed, ","))
+	check("sdbars: " .. #S.CASES .. " of " .. #S.CASES .. " drawn settings change their drawing", changed == #S.CASES and #S.CASES == 54, table.concat(failed, ","))
 	for key, id in pairs(S.DRAW) do
 		local first = S.print(stage[key])
 		drawings[id].draw(stage[key])
 		check("sdbars: " .. id .. " drawn twice from the same settings is the same drawing", S.print(stage[key]) == first)
 	end
 	local missing = {}
+	local SHOWN = { ["barblock.bars1"] = "barblock.edit1" }
 	for _, case in ipairs(S.CASES) do
 		local d = drawings[S.DRAW[case[1]:match("^(%w+)%.")]]
-		if type(d.parts[case[1]]) ~= "table" then
+		if type(d.parts[SHOWN[case[1]] or case[1]]) ~= "table" then
 			missing[#missing + 1] = case[1]
 		end
 	end
@@ -97950,37 +97946,49 @@ TOC.guard(function()
 			end
 			return table.concat(out, ",")
 		end
+		local function bar(n)
+			local k = 0
+			for _, one in ipairs(inst.pool.bar) do
+				if one.frame.shown then
+					k = k + 1
+					if k == n then
+						return one.frame
+					end
+				end
+			end
+		end
 		d.draw(stage.barblock)
 		check("sdbars block: the block off shows the three bars in the game's stack", tags() == "Main action bar,Action bar 2,Action bar 3", tags())
+		ns.Set("barblock.bars1", "main,bar2,bar3")
 		ns.Set("barblock.enabled", true)
 		d.draw(stage.barblock)
-		check("sdbars block: the block on shows the bars of the rows in order", tags() == "Main action bar,Action bar 2,Action bar 3", tags())
-		local x1, y1 = S.at(d.parts["barblock.slot1"])
-		local x2, y2 = S.at(d.parts["barblock.slot2"])
-		local x3 = S.at(d.parts["barblock.slot3"])
+		check("sdbars block: the block on shows the bars of block 1 in order", tags() == "Main action bar,Action bar 2,Action bar 3", tags())
+		local x1, y1 = S.at(bar(1))
+		local x2, y2 = S.at(bar(2))
+		local x3 = S.at(bar(3))
 		check("sdbars block: upward, the second bar is a button and the gap above the first, and Centre centres the narrower bars",
 			y2 - y1 == 45 + 2 and x2 - x1 == 1 * (45 + 2) and x3 - x1 == 2 * (45 + 2), ("%s %s %s"):format(num(y2 - y1), num(x2 - x1), num(x3 - x1)))
 		ns.Set("barblock.direction", "down")
 		d.draw(stage.barblock)
-		local _, down1 = S.at(d.parts["barblock.slot1"])
-		local _, down2 = S.at(d.parts["barblock.slot2"])
+		local _, down1 = S.at(bar(1))
+		local _, down2 = S.at(bar(2))
 		check("sdbars block: downward, the second bar is below the first", down2 < down1)
 		ns.Set("barblock.direction", "up")
 		ns.Set("barblock.align", "left")
 		d.draw(stage.barblock)
-		local lx1 = S.at(d.parts["barblock.slot1"])
-		local lx3 = S.at(d.parts["barblock.slot3"])
+		local lx1 = S.at(bar(1))
+		local lx3 = S.at(bar(3))
 		ns.Set("barblock.align", "right")
 		d.draw(stage.barblock)
-		local rx1 = S.at(d.parts["barblock.slot1"])
-		local rx3 = S.at(d.parts["barblock.slot3"])
+		local rx1 = S.at(bar(1))
+		local rx3 = S.at(bar(3))
 		check("sdbars block: Left puts the narrower bar at the left edge and Right at the right edge", lx3 == lx1 and rx3 - rx1 == 4 * (45 + 2), ("%s %s"):format(num(rx3 - rx1), num(lx3 - lx1)))
 		ns.Set("barblock.align", "center")
 		ns.Set("barblock.ownGap", true)
 		ns.Set("barblock.barGap", 12)
 		d.draw(stage.barblock)
-		local _, g1 = S.at(d.parts["barblock.slot1"])
-		local _, g2 = S.at(d.parts["barblock.slot2"])
+		local _, g1 = S.at(bar(1))
+		local _, g2 = S.at(bar(2))
 		check("sdbars block: an own gap is the number of units between the bars", g2 - g1 == 45 + 12, num(g2 - g1))
 		ns.Set("barblock.ownGap", false)
 		ns.Set("barblock.background", true)
@@ -98007,6 +98015,16 @@ TOC.guard(function()
 		check("sdbars block: with the bars above the block there is no dim column and no name for it", inst.pool.column.shown == false)
 		ns.Set("hud.xpOwn", "flat")
 		d.draw(stage.barblock)
+		local under
+		for _, xp in ipairs(inst.pool.xp) do
+			if xp.frame.shown and xp.label.text == "Status bar 1" then
+				under = xp
+			end
+		end
+		check("xpown: setup: with Flat UI's bar and Experience bar under the bar block, the status bar is as wide as the block and 8 high", under ~= nil and math.abs(under.frame.width - (12 * 45 + 11 * 2)) < 1e-6
+			and under.frame.height == 8, under and tostring(under.frame.width))
+		ns.Set("hud.xpUnder", false)
+		d.draw(stage.barblock)
 		local ownUp, ownDown
 		for _, xp in ipairs(inst.pool.xp) do
 			if xp.label.text == "Status bar 1" then
@@ -98015,10 +98033,11 @@ TOC.guard(function()
 				ownDown = xp
 			end
 		end
-		check("xpown: setup: with Flat UI's bar the two status bars of the Bar block drawing are 35% of the game's width and 8 high, with the space of the row between them",
+		check("xpown: setup: with Flat UI's bar off the bar block's foot the two status bars of the Bar block drawing are 35% of the game's width and 8 high, with the space of the row between them",
 			ownUp ~= nil and ownDown ~= nil and math.abs(ownUp.frame.width - 417.2) < 1e-6 and ownUp.frame.height == 8 and ownDown.frame.height == 8
 				and select(2, S.at(ownUp.frame)) - (select(2, S.at(ownDown.frame)) + 8) == 2, ownUp and tostring(ownUp.frame.width))
 		ns.Set("hud.xpOwn", "game")
+		ns.Set("hud.xpUnder", true)
 		d.draw(stage.barblock)
 		ns.Set("barblock.others", "game")
 		d.draw(stage.barblock)
@@ -98028,6 +98047,7 @@ TOC.guard(function()
 		ns.Set("barblock.fade", false)
 		ns.Set("barblock.background", false)
 		ns.Set("barblock.enabled", false)
+		ns.Set("barblock.bars1", "main,bar2,bar4,bar3")
 		d.draw(stage.barblock)
 	end)
 	TOC.guard(function()
@@ -98067,7 +98087,7 @@ TOC.guard(function()
 		d.draw(stage.blocks)
 		check("sdbars places: the bar the blocks hang from is the reference and is not placed again", d.parts["blocks.classBar"] == inst.box)
 		local keep = {}
-		local names = { "barblock.enabled", "barblock.slot1", "barblock.slot2", "barblock.slot3", "barblock.slot4", "barblock.slot5", "barblock.slot6", "barblock.others",
+		local names = { "barblock.enabled", "barblock.bars1", "barblock.others",
 			"blocks.enabled", "blocks.gap", "blocks.classBar", "blocks.classPlace", "blocks.buffsBar", "blocks.buffsPlace", "blocks.consumablesBar" }
 		for _, p in ipairs(names) do
 			keep[p] = ns.Get(p)
@@ -98080,11 +98100,7 @@ TOC.guard(function()
 			return n
 		end
 		ns.Set("barblock.enabled", true)
-		ns.Set("barblock.slot1", "main")
-		ns.Set("barblock.slot2", "bar3")
-		for index = 3, 6 do
-			ns.Set("barblock.slot" .. index, "none")
-		end
+		ns.Set("barblock.bars1", "main,bar3")
 		ns.Set("barblock.others", "above")
 		ns.Set("blocks.enabled", true)
 		ns.Set("blocks.gap", 6)
