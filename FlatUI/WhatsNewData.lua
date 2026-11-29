@@ -8,6 +8,7 @@ ns.WhatsNewData = {
 			"Combat text: \001Announce when you are interrupted\002 and \001Announce grounded spells\002 now start at \001Only me\002; a saved \001Off\002 stays off. With \001Only me\002 their lines show in your own chat window wherever you are: alone, in the world, in a battleground or an arena. Their group chats now also reach your arena team; a battleground still gets nothing.",
 			"Combat text: new command /flatui announce trace writes a short line in your own chat window for each step of a Grounding Totem announce, until you type it again: the totem going up or down, its effect seen, gone or hidden by the game, the enemy casts heard, and why a line was or was not sent. /flatui announce says whether it is on.",
 			"Combat text: /flatui announce test also shows \"Grounded a spell from Fizzle\", and says that \001Announce when you are interrupted\002 and \001Announce grounded spells\002 at \001Only me\002 show in your own chat window, in a group or not.",
+			"Proc alerts: while a shaman's Clearcasting is up, Chain Lightning, Earth Shock, Flame Shock and Frost Shock glow on your action buttons, with \001Glow on the action button\002 on (off at first, under \001Glow\002 on the \001Proc alerts\002 tab of \001Trackers\002). Lightning Bolt and the other spells stay dark, so the glow points at the casts that make the most of the free mana.",
 		},
 	},
 	{

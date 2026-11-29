@@ -5,6 +5,7 @@
 - Combat text: **Announce when you are interrupted** and **Announce grounded spells** now start at **Only me**; a saved **Off** stays off. With **Only me** their lines show in your own chat window wherever you are: alone, in the world, in a battleground or an arena. Their group chats now also reach your arena team; a battleground still gets nothing.
 - Combat text: new command `/flatui announce trace` writes a short line in your own chat window for each step of a Grounding Totem announce, until you type it again: the totem going up or down, its effect seen, gone or hidden by the game, the enemy casts heard, and why a line was or was not sent. `/flatui announce` says whether it is on.
 - Combat text: `/flatui announce test` also shows "Grounded a spell from Fizzle", and says that **Announce when you are interrupted** and **Announce grounded spells** at **Only me** show in your own chat window, in a group or not.
+- Proc alerts: while a shaman's Clearcasting is up, Chain Lightning, Earth Shock, Flame Shock and Frost Shock glow on your action buttons, with **Glow on the action button** on (off at first, under **Glow** on the **Proc alerts** tab of **Trackers**). Lightning Bolt and the other spells stay dark, so the glow points at the casts that make the most of the free mana.
 
 ## 0.5.52
 
