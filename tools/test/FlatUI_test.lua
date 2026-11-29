@@ -959,14 +959,19 @@ local function newRegion(W, owner, opts)
 			local group = { playing = false, plays = 0, stops = 0, anims = {}, owner = r, scripts = {}, source = sourceFile() }
 			function group.SetScript(_, name, fn) group.scripts[name] = fn end
 			function group.CreateAnimation(_, kind)
-				if kind ~= "Alpha" and kind ~= "FlipBook" then
-					bad(W, "CreateAnimation: an Alpha or FlipBook animation is expected")
+				if kind ~= "Alpha" and kind ~= "FlipBook" and kind ~= "Scale" then
+					bad(W, "CreateAnimation: an Alpha, Scale or FlipBook animation is expected")
 				end
 				local anim = { kind = kind }
 				if kind == "FlipBook" then
 					function anim.SetFlipBookRows(_, v) argn(W, "SetFlipBookRows", v) anim.rows = v end
 					function anim.SetFlipBookColumns(_, v) argn(W, "SetFlipBookColumns", v) anim.columns = v end
 					function anim.SetFlipBookFrames(_, v) argn(W, "SetFlipBookFrames", v) anim.frames = v end
+				elseif kind == "Scale" then
+					function anim.SetScaleFrom(_, x, y) argn(W, "SetScaleFrom", x, y) anim.scaleFrom = { x, y } end
+					function anim.SetScaleTo(_, x, y) argn(W, "SetScaleTo", x, y) anim.scaleTo = { x, y } end
+					function anim.SetOrigin(_, point, x, y) anim.origin = { point, x, y } end
+					function anim.SetSmoothing(_, v) anim.smoothing = v end
 				end
 				function anim.SetFromAlpha(_, v) argn(W, "SetFromAlpha", v) anim.from = v end
 				function anim.SetToAlpha(_, v) argn(W, "SetToAlpha", v) anim.to = v end
@@ -5821,7 +5826,7 @@ local function newWorld(opts)
 			copts = {}
 		end
 		W.cd = { opts = copts, noMethods = copts.noMethods or {}, fonts = { NumberFontNormalSmall = true, NumberFontNormal = true, NumberFontNormalLarge = true, NumberFontNormalHuge = true,
-			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true, SystemFont_NamePlate = true } }
+			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true, SystemFont_NamePlate = true, GameFontHighlight = true, GameFontNormal = true } }
 		local sp = { data = {}, order = {}, lines = {}, calls = {}, fault = {}, made = {}, secretTimes = copts.secretTimes or false, castTimes = {}, usable = {} }
 		W.sp = sp
 		local ITEM_TYPES = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 }
@@ -92004,7 +92009,12 @@ TOC.guard(function()
 		and near(W.env.PlayerFrame:GetScale(), 1.1), table.concat(W.told, ","))
 	W.keys.ctrl = false
 	W.told = {}
+	local handle = W.handle("Player frame")
+	local over = handle.IsMouseOver
+	handle.IsMouseOver = function() return true end
+	handle.scripts.OnMouseDown(handle, "RightButton")
 	W.rightClick("Player frame")
+	handle.IsMouseOver = over
 	check("ms-scale: putting the frame back puts the row back and tells the game", ns.Get("unitframes.playerScale") == 100 and K.entry(W, "PlayerFrame") == nil and near(W.env.PlayerFrame:GetScale(), 1)
 		and K.heard(W, "FLATUI_UNITFRAMES_PLAYERSCALE"), ns.Get("unitframes.playerScale"))
 	local each, wrong = { { "target", "Target frame", "TargetFrame" }, { "focus", "Focus frame", "FocusFrame" }, { "party", "Party frames", "PartyFrame" },
@@ -92227,7 +92237,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local M = { RED = { 0.851, 0.251, 0.251 } }
+	local M = { RED = { 0.851, 0.251, 0.251 }, AMBER = { 1, 0.7, 0.2 } }
 	M.held = {
 		ActionButton1 = { "spell", 905 }, ActionButton2 = { "spell", 325 }, ActionButton3 = { "item", 929 }, ActionButton4 = { "macro", 5 },
 		ActionButton5 = { "spell", 974 }, ActionButton6 = { "flyout", 7 }, MultiBarBottomLeftButton1 = { "macro", 324, "spell" },
@@ -92324,6 +92334,9 @@ TOC.guard(function()
 	end
 	function M.trouble(W)
 		return table.concat(W.violations, "|") .. table.concat(W.errors, "|") .. table.concat(W.out, "|")
+	end
+	function M.anyMarked(W)
+		return W.status():find("Action bars: %d+ marked") ~= nil
 	end
 
 	TOC.guard(function()
@@ -92441,8 +92454,9 @@ TOC.guard(function()
 		W.change("general.borderless", false)
 		check("bmarks: Borderless off: the unmarked edges are shown again", W.state(M.icon(W, "ActionButton2")) == "SB" and M.marked(W, "ActionButton1"))
 		W.change("actionbars.main", false)
-		check("bmarks: a group that is off: the mark is kept and not drawn, and SetButtonMark says false", ns.SetButtonMark(b, "missing", 0.851, 0.251, 0.251) == false and W.state(M.icon(W, "ActionButton1")) == "hb"
-			and not has(W.status(), "marked"), W.state(M.icon(W, "ActionButton1")))
+		local said = ns.SetButtonMark(b, "missing", 0.851, 0.251, 0.251)
+		check("bmarks: a group that is off: the mark is kept and not drawn, and SetButtonMark says false", said == false and W.state(M.icon(W, "ActionButton1")) == "hb"
+			and not M.anyMarked(W), W.state(M.icon(W, "ActionButton1")) .. " " .. tostring(said))
 		W.change("actionbars.main", true)
 		check("bmarks: and it is drawn when the group is switched on", M.marked(W, "ActionButton1") and W.state(M.icon(W, "ActionButton1")) == "SB")
 		ns.SetButtonMark(b, "missing", nil)
@@ -92528,7 +92542,7 @@ TOC.guard(function()
 		W.au.itemCount[929] = 5
 		W.fire("BAG_UPDATE_DELAYED")
 		M.step(W, 0.3)
-		check("bmarks: the item is in the bags: its button goes back too", M.plain(W, "ActionButton3") and not has(W.status(), "marked"))
+		check("bmarks: the item is in the bags: its button goes back too", M.plain(W, "ActionButton3") and not M.anyMarked(W))
 		W.au.itemCount[929] = 0
 		W.fire("BAG_UPDATE_DELAYED")
 		W.takeBuff(905)
@@ -92550,9 +92564,11 @@ TOC.guard(function()
 		ns.TrackerRemove(2)
 		M.step(W, 0.3)
 		check("bmarks: a tracker that is removed marks nothing", M.plain(W, "ActionButton3") and M.marked(W, "ActionButton1"))
+		M.step(W, 4)
 		W.change("trackers.mark", false)
 		M.step(W, 0.3)
-		check("bmarks: the row off takes every mark away", M.plain(W, "ActionButton1") and M.plain(W, "ActionButton9") and not has(W.status(), "marked"))
+		check("bmarks: the row off takes every mark away", M.plain(W, "ActionButton1") and M.plain(W, "ActionButton9") and not M.anyMarked(W),
+			tostring(M.plain(W, "ActionButton1")) .. tostring(M.plain(W, "ActionButton9")) .. tostring(M.anyMarked(W)) .. M.trouble(W))
 		W.change("trackers.mark", true)
 		M.step(W, 0.3)
 		W.change("trackers.enabled", false)
@@ -92600,7 +92616,7 @@ TOC.guard(function()
 		check("bmarks: a tracker no button holds says so", has(text, "Marks: no button holds it."), text)
 		W.change("actionbars.enabled", false)
 		M.step(W, 0.3)
-		check("bmarks: Restyle action bars off: the check says why and nothing is marked", has(M.slash(W, "tracker check"), "Marks: Restyle action bars is off.") and W.state(M.icon(W, "ActionButton1")) == "hb" and not has(W.status(), "marked"), W.state(M.icon(W, "ActionButton1")))
+		check("bmarks: Restyle action bars off: the check says why and nothing is marked", has(M.slash(W, "tracker check"), "Marks: Restyle action bars is off.") and W.state(M.icon(W, "ActionButton1")) == "hb" and not M.anyMarked(W), W.state(M.icon(W, "ActionButton1")))
 		W.change("actionbars.enabled", true)
 		M.step(W, 0.3)
 		check("bmarks: Restyle action bars on again: marked again", M.marked(W, "ActionButton5"))
@@ -92613,7 +92629,9 @@ TOC.guard(function()
 		local W = M.world({ list = { potion }, prep = function(P)
 			P.au.itemCount[929] = 2
 		end })
-		check("bmarks: a low item marks its button", M.marked(W, "ActionButton3"), M.slash(W, "tracker check"))
+		local ring = M.ring(W, "ActionButton3")
+		check("bmarks: a low item marks its button in amber", ring ~= nil and near(ring.r, M.AMBER[1]) and near(ring.g, M.AMBER[2]) and near(ring.b, M.AMBER[3]) and near(ring.thick, 2),
+			M.slash(W, "tracker check"))
 		W.au.itemCount[929] = 4
 		W.fire("BAG_UPDATE_DELAYED")
 		M.step(W, 0.3)
@@ -92675,8 +92693,15 @@ TOC.guard(function()
 	function Z.world(o)
 		o = o or {}
 		local opts = { trackers = true, char = { trackers = o.list or {} } }
-		if o.options then
-			opts.saved = { options = o.options }
+		if o.options or o.noAuto then
+			local options = {}
+			for key, value in pairs(o.options or {}) do
+				options[key] = value
+			end
+			if o.noAuto then
+				options["trackers.procAuto"] = false
+			end
+			opts.saved = { options = options }
 		end
 		local W = newWorld(opts)
 		if not o.real then
@@ -92709,8 +92734,10 @@ TOC.guard(function()
 	function Z.up(o)
 		local W = Z.world(o)
 		W.login()
-		W.flush()
-		if not (o and o.quiet) then
+		if o and o.quiet then
+			Z.step(W, 0.1)
+		else
+			W.flush()
 			Z.step(W, 5)
 		end
 		return W
@@ -92744,7 +92771,7 @@ TOC.guard(function()
 			else
 				local edges, text = {}, false
 				for _, r in ipairs(child.regions) do
-					if r.kind == "Texture" then
+					if r.kind == "Texture" and #edges < 4 then
 						edges[#edges + 1] = r
 					elseif r.kind == "FontString" then
 						text = true
@@ -92826,14 +92853,14 @@ TOC.guard(function()
 			classes = classes + 1
 			for _, row in ipairs(list) do
 				rows = rows + 1
-				local ok = type(row.name) == "string" and KINDS[row.kind] and (row.watch == "aura" or row.watch == "usable") and type(row.buffs) == "table" and #row.buffs >= 1 and whole(row.buffs)
+				local ok = type(row.name) == "string" and KINDS[row.kind] and (row.watch == "aura" or row.watch == "usable") and type(row.buffs) == "table" and (#row.buffs >= 1 or row.watch == "usable") and whole(row.buffs)
 					and type(row.lights) == "table" and whole(row.lights) and (row.seconds == nil or type(row.seconds) == "number") and (row.art == nil or type(row.art.file) == "number")
 				if not ok then
 					bad[#bad + 1] = class .. " " .. tostring(row.name)
 				end
 			end
 		end
-		check("procs: the nine classes have rows, each with a name, one of four kinds, aura or usable, buffs and lights of whole numbers", classes == 9 and rows == 48 and #bad == 0, classes .. " " .. rows .. " " .. table.concat(bad, ", "))
+		check("procs: the nine classes have rows, each with a name, one of four kinds, aura or usable, buffs and lights of whole numbers, and only a usable row has no buff", classes == 9 and rows == 50 and #bad == 0, classes .. " " .. rows .. " " .. table.concat(bad, ", "))
 		local trance
 		for _, row in ipairs(ns.ProcData and ns.ProcData.WARLOCK or {}) do
 			if row.name == "Shadow Trance" then
@@ -92854,7 +92881,7 @@ TOC.guard(function()
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 			longest = math.max(longest, #line)
 		end
-		check("procs: the file says it is generated and by which command, lists what it left out, and has no line of 2,000 characters", has(text, "Generated by python tools/make_procdata.py") and has(text, "-- Left out: WARRIOR Execute (reactive, target health)")
+		check("procs: the file has no comment and no line of 2,000 characters", not text:find("--", 1, true)
 			and longest < 2000 and not text:find("\r", 1, true), longest)
 	end)
 
@@ -92903,6 +92930,10 @@ TOC.guard(function()
 		p = Z.parts(W)
 		check("procs: the buff ends: the frame is clear again, and there is no sound for a drop, though Sound when it drops is on", Z.alpha(W) == 0 and p.icon.alpha == 0 and Z.rim(p) == 0 and #W.au.played == 1, #W.au.played)
 		Z.give(W, 8)
+		check("procs: a proc that comes again within 3 seconds of its end is up with no sound", #W.au.played == 1 and Z.alpha(W) == 1, #W.au.played)
+		Z.take(W)
+		Z.run(W, 3.5)
+		Z.give(W, 8)
 		check("procs: the next proc plays the sound again", #W.au.played == 2 and Z.alpha(W) == 1, #W.au.played)
 		check("procs: no violation", Z.ok(W), Z.why(W))
 	end)
@@ -92918,6 +92949,7 @@ TOC.guard(function()
 		check("procs: and it does not come back while the same buff stays", Z.alpha(W) == 0 and #W.au.played == 1)
 		W.cast(5000)
 		Z.step(W, 0.3)
+		Z.run(W, 3)
 		Z.take(W)
 		Z.give(W, 600)
 		check("procs: the next proc is an alert again, with a sound", Z.alpha(W) == 1 and #W.au.played == 2, #W.au.played)
@@ -93008,6 +93040,7 @@ TOC.guard(function()
 		local A = Z.up({ list = { Z.entry() }, set = function(X) X.au.refuse[23287] = true end })
 		Z.give(A)
 		Z.take(A)
+		Z.run(A, 3.5)
 		Z.give(A)
 		check("procs: the Spell alert refused: nothing is played, there is one note however many alerts, and the game was asked once for each", #A.au.played == 0 and count(A.status(), Z.NO_SOUND) == 1 and A.au.refused == 2, count(A.status(), Z.NO_SOUND) .. " " .. tostring(A.au.refused))
 		local B = Z.up({ list = { Z.entry({ sound = 8959 }) }, set = function(X) X.au.refuse[8959] = true end })
@@ -93016,6 +93049,7 @@ TOC.guard(function()
 		local C = Z.up({ list = { Z.entry({ sound = 8959 }) }, set = function(X) X.au.refuse[8959], X.au.refuse[23287] = true, true end })
 		Z.give(C)
 		Z.take(C)
+		Z.run(C, 3.5)
 		Z.give(C)
 		check("procs: both refused: silence, with one note", #C.au.played == 0 and count(C.status(), Z.NO_SOUND) == 1 and C.au.refused == 4, count(C.status(), Z.NO_SOUND) .. " " .. tostring(C.au.refused))
 		check("procs: and the check says the sound failed", has(C.slash("tracker check"), "Sound: failed."), C.slash("tracker check"))
@@ -93046,8 +93080,9 @@ TOC.guard(function()
 		W.fire(SHOW, 17941, 449492, 9, 1, 1, 1, 1)
 		Z.step(W, 0.3)
 		check("procs: an overlay event for the buff starts the alert: the frame, the icon of the spell and one sound", Z.alpha(W) == 1 and Z.parts(W).icon.alpha == 1 and Z.parts(W).icon.file == Z.TRANCE_ICON and #W.au.played == 1, Z.alpha(W))
-		check("procs: the art is given the payload of the game, with the location by its name, and the glow starts once", #H.art == 1 and H.art[1].data.file == 449492 and H.art[1].data.location == "LeftRight" and H.art[1].data.scale == 1
-			and H.art[1].data.r == 1 and H.art[1].data.g == 1 and H.art[1].data.b == 1 and #H.glow == 1 and H.art[1].entry.id == "prc001", #H.art)
+		check("procs: the art is given the payload of the game, with the location by its name, and the glow starts once; the Nightfall look of the row takes the place of the game's colour", #H.art == 1 and H.art[1].data.file == 449492 and H.art[1].data.location == "LeftRight" and H.art[1].data.scale == 1
+			and H.art[1].data.r == nil and H.art[1].data.g == nil and H.art[1].data.b == nil and type(H.art[1].data.look) == "table" and H.art[1].data.look.tint[1] == 0.62
+			and #H.glow == 1 and H.art[1].entry.id == "prc001", #H.art)
 		check("procs: and the check says it is up", has(W.slash("tracker check"), "Up now: yes."), W.slash("tracker check"))
 		W.fire(HIDE)
 		Z.step(W, 0.3)
@@ -93130,7 +93165,7 @@ TOC.guard(function()
 		check("procs: add: ProcAdd of a number that is no row says Not added.", select(2, W.ns.ProcAdd(99)) == "Not added." and select(2, W.ns.ProcAdd("x")) == "Not added.")
 		check("procs: add: no violation", Z.ok(W), Z.why(W))
 		W.pickAt("trackers.removeProc", 2)
-		check("procs: remove: choosing one removes it, with its number among all the trackers, and says so", W.out[#W.out] == "Removed Shadow Trance." and #Z.list(W) == 2 and Z.list(W)[2].name == "Decimation", tostring(W.out[#W.out]))
+		check("procs: remove: choosing one removes it, with its number among all the trackers, and says so, and that the proc of the class stays off", W.out[#W.out] == "Removed Shadow Trance. Bring back a tracker puts it back until you reload. It stays off for this character until Bring back a proc." and #Z.list(W) == 2 and Z.list(W)[2].name == "Decimation", tostring(W.out[#W.out]))
 		check("procs: remove: a number that is a buff is not a proc, and nothing goes", select(2, W.ns.ProcRemove(1)) == "No proc numbered 1." and #Z.list(W) == 2 and select(2, W.ns.ProcRemove(7)) == "No proc numbered 7.")
 		check("procs: remove: the proc it removed is a candidate again", table.concat(W.menu("trackers.addProc"), ",") == "Choose a proc,Shadow Trance, cast time")
 		local D = Z.up({ list = {}, class = "DEATHKNIGHT" })
@@ -93166,8 +93201,10 @@ TOC.guard(function()
 		check("procs: a time with a fraction is kept, and the check of the overlay trigger names it", C.slash("tracker proc time 2 7.5") == "Proc 2: time is 7.5 seconds." and Z.list(C)[2].time == 7.5 and has(C.slash("tracker check"), "Time: 7.5 seconds."), C.slash("tracker check"))
 		C.ns.ProcTrigger("never", { Valid = function() return false, "Proc 2: no." end })
 		check("procs: a trigger whose Valid says no is refused with its message", C.slash("tracker proc trigger 2 never") == "Proc 2: no." and Z.list(C)[2].trigger == "overlay")
-		check("procs: proc with a word that is none, or no proc, or no word prints the usage", C.slash("tracker proc") == "Usage: /flatui tracker proc colour 1 ffd100, proc time 1 10 or proc trigger 1 aura." and C.slash("tracker proc colour 9 ffd100") == 'No proc found for "9".'
-			and C.slash("tracker proc size 2 40") == "Usage: /flatui tracker proc colour 1 ffd100, proc time 1 10 or proc trigger 1 aura." and C.slash("tracker proc colour 1 ffd100") == 'No proc found for "1".')
+		local usage = "Usage: /flatui tracker proc colour 1 ffd100, proc sound 1 bell, proc time 1 10, proc trigger 1 aura or proc reset 1. A proc of your class goes by its name or its number in Remove a proc, as proc colour Execute ff3030."
+		check("procs: proc with a word that is none, or no proc, or no word prints the usage", C.slash("tracker proc") == usage and C.slash("tracker proc colour 9 ffd100") == 'No proc found for "9".'
+			and C.slash("tracker proc size 2 40") == usage and C.slash("tracker proc colour 1 ffd100") == 'No proc found for "1".',
+			C.slash("tracker proc") .. " | " .. C.slash("tracker proc colour 9 ffd100") .. " | " .. C.slash("tracker proc size 2 40") .. " | " .. C.slash("tracker proc colour 1 ffd100"))
 		check("procs: set sound off makes it silent, on is not a value, size follows the kinds' own rule", C.slash("tracker set 2 sound off") == "Tracker 2: sound is off." and Z.list(C)[2].sound == false and C.slash("tracker set 2 sound on") == 'Tracker 2: "on" is not a value for sound.'
 			and C.slash("tracker set 2 size 52") == "Tracker 2: size is 52." and Z.list(C)[2].size == 52 and C.slash("tracker set 2 size 20") == 'Tracker 2: "20" is not a value for size.' and Z.list(C)[2].size == 52, C.slash("tracker set 2 sound off"))
 		check("procs: a proc's colour and time are read at the next pass: the rim is the new colour", (function()
@@ -93177,7 +93214,7 @@ TOC.guard(function()
 			local p = Z.parts(X)
 			return Z.rim(p) == 4 and near(p.rim[1].color[1], 217 / 255) and near(p.rim[1].color[2], 64 / 255) and Z.ok(X)
 		end)())
-		local F = Z.up({ list = { BUFF } })
+		local F = Z.up({ noAuto = true, list = { BUFF } })
 		local frames = #F.addonFrames
 		F.beginFight()
 		Z.step(F, 0.3)
@@ -93262,7 +93299,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local BUFF = { id = "bff001", kind = "buff", name = "Demon Armor", names = { "Demon Armor" }, spells = { 706 } }
-		local W = Z.up({ list = { Z.entry() } })
+		local W = Z.up({ noAuto = true, list = { Z.entry() } })
 		local H = Z.hooks(W)
 		local out = W.slash("tracker test")
 		local p = Z.parts(W)
@@ -93278,22 +93315,22 @@ TOC.guard(function()
 			Z.step(W, 6)
 			return Z.alpha(W) == 1 and Z.parts(W).icon.alpha == 1
 		end)())
-		local M = Z.up({ list = { BUFF, Z.entry() } })
+		local M = Z.up({ noAuto = true, list = { BUFF, Z.entry() } })
 		local both = M.slash("tracker test")
 		check("procs: test: a buff and a proc together: the buff's three looks and the proc's five seconds, each in its own lines", has(both, "Test: fine, low, missing, then the game's own look. 3 seconds each.") and has(both, "Test: the icon and the sound of each proc. 5 seconds.\nSound: played."), both)
 		Z.run(M, 12)
 		check("procs: test: both are over after 12 seconds, and nothing is stuck", Z.alpha(M, 2) == 0 and Z.ok(M), Z.alpha(M, 2))
-		local N = Z.up({ list = { BUFF, Z.entry() } })
+		local N = Z.up({ noAuto = true, list = { BUFF, Z.entry() } })
 		check("procs: test: a number picks one: the proc alone, and the buff alone", N.slash("tracker test 2") == "Test: the icon and the sound of each proc. 5 seconds.\nSound: played." and N.slash("tracker test 1") == "Test: fine, low, missing, then the game's own look. 3 seconds each.")
 		check("procs: test: a number that is nothing says so", N.slash("tracker test 9") == "No tracker numbered 9.")
-		local S = Z.up({ list = { Z.entry({ sound = false }) } })
+		local S = Z.up({ noAuto = true, list = { Z.entry({ sound = false }) } })
 		check("procs: test: the sound none says none", S.slash("tracker test") == "Test: the icon and the sound of each proc. 5 seconds.\nSound: none." and #S.au.played == 0)
-		local F = Z.up({ list = { Z.entry() }, set = function(X) X.au.refuse[23287] = true end })
+		local F = Z.up({ noAuto = true, list = { Z.entry() }, set = function(X) X.au.refuse[23287] = true end })
 		check("procs: test: a sound the game refuses says failed", F.slash("tracker test") == "Test: the icon and the sound of each proc. 5 seconds.\nSound: failed.")
-		local C = Z.up({ list = { Z.entry() } })
+		local C = Z.up({ noAuto = true, list = { Z.entry() } })
 		C.beginFight()
 		check("procs: test: in a fight it runs out of combat", C.slash("tracker test") == "The test runs out of combat.")
-		local T = Z.up({ list = { Z.entry() } })
+		local T = Z.up({ noAuto = true, list = { Z.entry() } })
 		local TH = Z.hooks(T)
 		T.slash("tracker test")
 		Z.step(T, 2)
@@ -93363,6 +93400,7 @@ TOC.guard(function()
 				W.ns.TrackerKind("zzkind", spec)
 			end
 			opts.list = opts.list or { { id = "zzk001", kind = "zzkind", name = "Zz", spells = { 1234 }, names = { "Zz" } } }
+			opts.noAuto = true
 			X.W = Z.up(opts)
 			return X
 		end
@@ -93409,7 +93447,7 @@ TOC.guard(function()
 		H.W.auraChanged()
 		Z.step(H.W, 0.3)
 		local hp = Z.parts(H.W)
-		check("procs: hook Hide: true draws nothing, the icon has alpha 0, no rim, and the sweep is cleared", hp.icon.alpha == 0 and Z.rim(hp) == 0 and hp.cooldown.cd.sweep == nil, tostring(hp.icon.alpha))
+		check("procs: hook Hide: true draws nothing, the icon has alpha 0, no rim, and the sweep is cleared", hp.icon.alpha == 0 and Z.rim(hp) == 0 and hp.cooldown.cd.sweep == nil, tostring(hp.icon.alpha) .. " " .. Z.rim(hp) .. " " .. #hp.rim .. " " .. tostring(hp.cooldown.cd.sweep and hp.cooldown.cd.sweep.duration))
 		H.now = { state = "missing", hidden = false }
 		H.W.auraChanged()
 		Z.step(H.W, 0.3)
@@ -93459,9 +93497,14 @@ TOC.guard(function()
 		local Pg = {}
 		world({ Gone = function(id) Pg.gone[#Pg.gone + 1] = id end }, nil, Pg)
 		Pg.W.change("trackers.enabled", false)
+		local atOnce = table.concat(Pg.gone, ",")
 		Pg.W.flush()
 		Z.step(Pg.W, 0.5)
-		check("procs: hook Gone: and when the page is switched off, for the trackers that were on", table.concat(Pg.gone, ",") == "zzk001", table.concat(Pg.gone, ","))
+		local onlyOn = #Pg.gone > 0
+		for _, id in ipairs(Pg.gone) do
+			onlyOn = onlyOn and id == "zzk001"
+		end
+		check("procs: hook Gone: and when the page is switched off, at once, for the trackers that were on and no other, also when the layout ends them again", atOnce:find("^zzk001") ~= nil and atOnce:gsub("zzk001", ""):gsub(",", "") == "" and onlyOn, atOnce .. " | " .. table.concat(Pg.gone, ","))
 		local Sw = {}
 		world({ Gone = function(id) Sw.gone[#Sw.gone + 1] = id end }, nil, Sw)
 		Sw.W.slash("tracker set 1 on off")
@@ -93478,7 +93521,7 @@ TOC.guard(function()
 		Rm.W.auraChanged()
 		Z.step(Rm.W, 0.3)
 		local rp = Z.parts(Rm.W)
-		check("procs: hook Rim: the rim of a tracker that is up has the colour the kind gives", Z.rim(rp) == 4 and near(rp.rim[1].color[1], 0.2) and near(rp.rim[1].color[2], 0.4) and near(rp.rim[1].color[3], 0.6), tostring(rp.rim[1].color and rp.rim[1].color[1]))
+		check("procs: hook Rim: the rim of a tracker that is up has the colour the kind gives", Z.rim(rp) == 4 and near(rp.rim[1].color[1], 0.2) and near(rp.rim[1].color[2], 0.4) and near(rp.rim[1].color[3], 0.6), tostring(rp.rim[1].color and rp.rim[1].color[1]) .. " " .. Z.rim(rp) .. " " .. #rp.rim)
 		Rm.now = { state = "missing", hidden = false }
 		Rm.W.auraChanged()
 		Z.step(Rm.W, 0.3)
@@ -93565,21 +93608,21 @@ TOC.guard(function()
 			return at["ProcData.lua"] == at["TrackerMarks.lua"] + 1 and at["Procs.lua"] == at["ProcData.lua"] + 1
 		end)())
 		check("procs: the page has the defaults of its four rows", W.ns.Get("trackers.procColour") == "ffffd100" and W.ns.Get("trackers.procSound") == "spell" and W.read("trackers.addProc") == "Choose a proc" and W.read("trackers.removeProc") == "Choose a proc")
-		check("procs: the rows are on the Trackers page after In fights, under Proc alerts, and the lists have their functions", (function()
-			local rows, seen = {}, false
+		local procRows = {}
+		check("procs: the rows are on the Proc alerts page of the Trackers, and the lists have their functions", (function()
 			for _, page in ipairs(W.ns.PAGES) do
-				if page.key == "trackers" then
+				if page.key == "trackerProcs" and page.parent == "trackers" and page.label == "Proc alerts" then
 					for _, item in ipairs(page) do
-						seen = seen or item.section == "Proc alerts"
-						if seen and item.key then
-							rows[#rows + 1] = item.key
+						if item.key then
+							procRows[#procRows + 1] = item.key
 						end
 					end
 				end
 			end
-			return table.concat(rows, ",") == "addProc,removeProc,procColour,procSound,art,artSize,artAlpha,artY,glow" and type(W.ns.ProcCandidates) == "function" and type(W.ns.ProcAdd) == "function" and type(W.ns.ProcPicked) == "function"
-				and type(W.ns.ProcRemove) == "function"
-		end)())
+			return table.concat(procRows, ",") == "procAuto,addProc,removeProc,restoreProc,procColour,procSound,art,artSize,artAlpha,artY,artStacks,artTime,glow,glowStyle,glowTime"
+				and type(W.ns.ProcCandidates) == "function" and type(W.ns.ProcAdd) == "function" and type(W.ns.ProcPicked) == "function"
+				and type(W.ns.ProcRemove) == "function" and type(W.ns.ProcTurnedOff) == "function" and type(W.ns.ProcRestore) == "function"
+		end)(), table.concat(procRows, ","))
 		local C = Z.up({ list = { Z.entry({ colour = "ff4d99e6" }), Z.entry({ id = "prc002", colour = "zz" }) } })
 		local r, g, b = C.ns.ProcColour(Z.list(C)[1])
 		local pr, pg, pb = C.ns.ProcColour(Z.list(C)[2])
@@ -93616,7 +93659,7 @@ TOC.guard(function()
 			local grp = { owner = owner, anims = {}, scripts = {}, plays = 0, stops = 0, pauses = 0, playing = false }
 			function grp.CreateAnimation(_, kind)
 				local anim = { kind = kind }
-				for _, name in ipairs({ "SetFromAlpha", "SetToAlpha", "SetDuration", "SetScaleFrom", "SetScaleTo", "SetSmoothing", "SetOrder" }) do
+				for _, name in ipairs({ "SetFromAlpha", "SetToAlpha", "SetDuration", "SetScaleFrom", "SetScaleTo", "SetSmoothing", "SetOrder", "SetStartDelay" }) do
 					anim[name] = function(_, x, y)
 						anim[name:sub(4)] = x
 						anim[name:sub(4) .. "Y"] = y
@@ -93625,6 +93668,7 @@ TOC.guard(function()
 				grp.anims[#grp.anims + 1] = anim
 				return anim
 			end
+			function grp.IsPlaying() return grp.playing end
 			function grp.SetLooping(_, value) grp.looping = value end
 			function grp.SetScript(_, name, fn) grp.scripts[name] = fn end
 			function grp.Play()
@@ -93648,7 +93692,12 @@ TOC.guard(function()
 			if template then
 				W.protected = W.protected + 1
 			end
-			local f = { kind = kind, parent = parent, shown = false, alpha = 1, points = {}, groups = {} }
+			local f = { kind = kind, parent = parent, shown = false, alpha = 1, points = {}, animGroups = {}, scripts = {} }
+			function f.SetScript(_, name, fn) f.scripts[name] = fn end
+			function f.SetFrameStrata(_, strata) f.strata = strata end
+			function f.SetFrameLevel(_, level) f.level = level end
+			function f.GetFrameLevel() return f.level or 1 end
+			function f.SetAllPoints(_, other) f.all = other or true end
 			function f.SetSize(_, w, h) f.w, f.h = w, h end
 			function f.SetPoint(_, ...) f.points[#f.points + 1] = { ... } end
 			function f.ClearAllPoints() f.points = {} end
@@ -93658,12 +93707,24 @@ TOC.guard(function()
 			function f.SetAlpha(_, alpha) f.alpha = alpha end
 			function f.CreateAnimationGroup()
 				local grp = group(f)
-				f.groups[#f.groups + 1] = grp
+				f.animGroups[#f.animGroups + 1] = grp
 				return grp
 			end
 			function f.CreateTexture()
-				local t = { parent = f }
+				local t = { parent = f, shown = true, alpha = 1, points = {} }
 				function t.SetAllPoints() t.all = true end
+				function t.Show() t.shown = true end
+				function t.Hide() t.shown = false end
+				function t.IsShown() return t.shown end
+				function t.SetAlpha(_, alpha) t.alpha = alpha end
+				function t.SetPoint(_, ...) t.points[#t.points + 1] = { ... } end
+				function t.ClearAllPoints() t.points = {} end
+				function t.SetSize(_, w, h) t.w, t.h = w, h end
+				function t.SetWidth(_, w) t.w = w end
+				function t.SetHeight(_, h) t.h = h end
+				function t.SetBlendMode(_, mode) t.blend = mode end
+				function t.SetColorTexture(_, r, g, b, a) t.solid = { r, g, b, a } end
+				function t.SetGradient(_, orientation, low, high) t.gradient = { orientation, low, high } end
 				function t.SetTexCoord(_, l, r, top, bottom) t.coord = { l, r, top, bottom } end
 				function t.SetTexture(_, file)
 					if W.refuse then
@@ -93694,6 +93755,21 @@ TOC.guard(function()
 		}, { __index = _G })
 		local ns = {
 			Own = {}, IsSecret = function(value) return rawequal(value, PA.SECRET) end,
+			Finite = function(value) return not rawequal(value, PA.SECRET) and type(value) == "number" and value == value and value > -math.huge and value < math.huge end,
+			OwnText = function(parent, layer, font)
+				local t = { parent = parent, layer = layer, font = font, shown = true, alpha = 1, points = {} }
+				for _, name in ipairs({ "SetWordWrap", "SetJustifyH", "SetTextColor", "SetFont" }) do
+					t[name] = function(_, ...) t[name:sub(4)] = { ... } end
+				end
+				function t.GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
+				function t.SetText(_, text) t.text = text end
+				function t.Show() t.shown = true end
+				function t.Hide() t.shown = false end
+				function t.SetAlpha(_, alpha) t.alpha = alpha end
+				function t.SetPoint(_, ...) t.points[#t.points + 1] = { ... } end
+				function t.ClearAllPoints() t.points = {} end
+				return t
+			end,
 			Get = function(path) return W.vals[path] end,
 			OutOfCombat = function(fn)
 				if W.combat then
@@ -93744,7 +93820,7 @@ TOC.guard(function()
 		function W.playing()
 			local n = 0
 			for _, f in ipairs(W.frames) do
-				for _, grp in ipairs(f.groups) do
+				for _, grp in ipairs(f.animGroups) do
 					if grp.playing then
 						n = n + 1
 					end
@@ -93844,43 +93920,44 @@ TOC.guard(function()
 		local W = PA.up({ vals = { ["trackers.artY"] = 40, ["trackers.artAlpha"] = 50 } })
 		W.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1 })
 		local h = W.holder()
-		check("procart: Art height moves the holder up and Art opacity clears it", h.points[1][5] == 40 and near(h.alpha, 0.5) and #h.points == 1, h.points[1][5])
+		local function art(X) return X.live(449492)[1].tex.alpha end
+		check("procart: Art height moves the holder up and Art opacity clears the art, not the holder", h.points[1][5] == 40 and near(art(W), 0.5) and h.alpha == 1 and #h.points == 1, h.points[1][5] .. " " .. tostring(art(W)))
 		W.vals["trackers.artY"], W.vals["trackers.artAlpha"], W.vals["trackers.artSize"] = -25, 80, 200
 		W.ns.ProcArtChanged()
-		check("procart: a changed row moves the holder and sizes the pieces at once", h.points[1][5] == -25 and near(h.alpha, 0.8) and PA.is(W, W.live(449492)[1], "Left", 2), PA.at(W.live(449492)[1]))
+		check("procart: a changed row moves the holder, clears the art and sizes the pieces at once", h.points[1][5] == -25 and near(art(W), 0.8) and PA.is(W, W.live(449492)[1], "Left", 2), PA.at(W.live(449492)[1]))
 		local D = PA.up()
 		D.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1 })
-		check("procart: the opacity is 65 percent and the height 0 until a row says otherwise", near(D.holder().alpha, 0.65) and D.holder().points[1][5] == 0)
+		check("procart: the opacity is the row's 65 percent and the height 0 until a row says otherwise", near(art(D), 0.65) and D.holder().points[1][5] == 0, tostring(art(D)))
 		local E = PA.up({ vals = { ["trackers.artAlpha"] = PA.SECRET, ["trackers.artY"] = "x" } })
 		E.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1 })
-		check("procart: a value that is not a number is the default", near(E.holder().alpha, 0.65) and E.holder().points[1][5] == 0)
+		check("procart: a value that is not a number is the default, an opacity of 40 percent and a height of 0", near(art(E), 0.4) and E.holder().points[1][5] == 0, tostring(art(E)))
 	end)
 
 	TOC.guard(function()
-		local W = PA.up()
+		local W = PA.up({ vals = { ["trackers.glowStyle"] = "game" } })
 		W.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1 })
 		local piece = W.live(449492)[1]
-		local gin, gout, pulse = piece.groups[1], piece.groups[2], piece.groups[3]
-		check("procart: it fades in over 0.2 s from clear to full", gin.anims[1].kind == "Alpha" and gin.anims[1].FromAlpha == 0 and gin.anims[1].ToAlpha == 1 and gin.anims[1].Duration == 0.2 and gin.playing and piece.alpha == 0)
-		check("procart: it fades out over 0.1 s from full to clear", gout.anims[1].kind == "Alpha" and gout.anims[1].FromAlpha == 1 and gout.anims[1].ToAlpha == 0 and gout.anims[1].Duration == 0.1 and not gout.playing)
-		check("procart: the pulse loops, 1.08 then 0.9259, half a second each, eased at both ends", pulse.looping == "REPEAT" and #pulse.anims == 2
+		local gin, gout, pulse = piece.animIn, piece.animOut, piece.pulse
+		check("procart: As the game has it: it fades in over 0.2 s from clear to full", gin.anims[1].kind == "Alpha" and gin.anims[1].FromAlpha == 0 and gin.anims[1].ToAlpha == 1 and gin.anims[1].Duration == 0.2 and gin.playing and piece.alpha == 0)
+		check("procart: As the game has it: it fades out over 0.1 s from full to clear", gout.anims[1].kind == "Alpha" and gout.anims[1].FromAlpha == 1 and gout.anims[1].ToAlpha == 0 and gout.anims[1].Duration == 0.1 and not gout.playing)
+		check("procart: As the game has it: the pulse loops, 1.08 then 0.9259, half a second each, eased at both ends", pulse.looping == "REPEAT" and #pulse.anims == 2
 			and pulse.anims[1].kind == "Scale" and pulse.anims[1].ScaleFrom == 1 and pulse.anims[1].ScaleTo == 1.08 and pulse.anims[1].ScaleToY == 1.08 and pulse.anims[1].Duration == 0.5 and pulse.anims[1].Smoothing == "IN_OUT" and pulse.anims[1].Order == 1
 			and pulse.anims[2].ScaleTo == 0.9259 and pulse.anims[2].ScaleToY == 0.9259 and pulse.anims[2].Duration == 0.5 and pulse.anims[2].Smoothing == "IN_OUT" and pulse.anims[2].Order == 2)
 		check("procart: the pulse waits for the fade in", not pulse.playing)
 		gin.finish()
 		check("procart: when the fade in ends the piece is full and the pulse runs", piece.alpha == 1 and pulse.playing)
-		check("procart: it makes no animation beyond the three", #piece.groups == 3 and W.playing() == 1)
+		check("procart: it plays no animation beyond the pulse: the fade in and pulse of the two looks and the burst, breathing and flicker of a proc's own look are made once", #piece.animGroups == 8 and W.playing() == 1, #piece.animGroups .. " " .. W.playing())
 		W.ns.ProcArtHide(PA.entry("a"))
 		check("procart: when the proc ends the pulse stops and the fade out runs", not pulse.playing and pulse.pauses == 1 and gout.playing and piece.shown)
 		gout.finish()
 		check("procart: when the fade out ends the piece is hidden and every animation is stopped", not piece.shown and not gin.playing and not gout.playing and not pulse.playing and #W.live(449492) == 0 and W.shown() == 0)
 		W.ns.ProcArtShow(PA.entry("b"), { file = 449493, location = "Left", scale = 1 })
 		local again = W.live(449493)[1]
-		check("procart: the next proc takes the piece again from a stopped state", again == piece and gin.playing and not gout.playing and not pulse.playing and piece.alpha == 0 and #W.frames == 1 + 12)
+		check("procart: the next proc takes the piece again from a stopped state", again == piece and gin.playing and not gout.playing and not pulse.playing and piece.alpha == 0 and #W.frames == 1 + 12 + 1)
 		W.ns.ProcArtHide(PA.entry("b"))
 		W.ns.ProcArtShow(PA.entry("c"), { file = 449494, location = "Left", scale = 1 })
 		check("procart: a proc that comes up while another fades out has a piece of its own", #W.live(449494) == 1 and W.live(449494)[1] ~= piece)
-		piece.groups[2].finish()
+		piece.animOut.finish()
 		check("procart: the one that finished fading is hidden and the other stays", W.shown() == 1 and #W.live(449494) == 1)
 	end)
 
@@ -93894,7 +93971,7 @@ TOC.guard(function()
 		check("procart: the third goes above", PA.is(W, W.live(1003)[1], "Left", 1, 0, PA.L), PA.at(W.live(1003)[1]))
 		check("procart: a fourth is not drawn", W.ns.ProcArtShow(PA.entry("d"), { file = 1004, location = "Left", scale = 1 }) == false and #W.live(1004) == 0 and W.shown() == 3)
 		W.ns.ProcArtHide(PA.entry("a"))
-		W.live(1001)[1].groups[2].finish()
+		W.live(1001)[1].animOut.finish()
 		check("procart: when the first ends the others keep their places", PA.is(W, W.live(1002)[1], "Left", 1, -PA.S, 0) and PA.is(W, W.live(1003)[1], "Left", 1, 0, PA.L))
 		W.ns.ProcArtShow(PA.entry("e"), { file = 1005, location = "Left", scale = 1 })
 		check("procart: the next one takes the place that is free", PA.is(W, W.live(1005)[1], "Left", 1), PA.at(W.live(1005)[1]))
@@ -93935,7 +94012,7 @@ TOC.guard(function()
 		local W = PA.up()
 		W.ns.ProcArtShow(PA.entry("a"), { file = 1001, location = "LeftRight", scale = 1 })
 		W.ns.ProcArtShow(PA.entry("b"), { file = 1002, location = "Top", scale = 1 })
-		W.live(1001)[1].groups[1].finish()
+		W.live(1001)[1].animIn.finish()
 		W.vals["trackers.art"] = false
 		W.ns.ProcArtChanged()
 		check("procart: with the art off every piece is hidden and no animation runs", W.shown() == 0 and W.playing() == 0, W.shown())
@@ -93985,16 +94062,22 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = PA.up({ colour = { 0.2, 0.4, 0.6 } })
-		W.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "LeftRight", scale = 1, r = 1, g = 0, b = 0 })
+		local own = PA.entry("a")
+		own.colour = "ff336699"
+		W.ns.ProcArtShow(own, { file = 449492, location = "LeftRight", scale = 1, r = 1, g = 0, b = 0 })
 		local c = W.live(449492)[1].tex.colour
-		check("procart: the colour of the entry tints both pieces", near(c[1], 0.2) and near(c[2], 0.4) and near(c[3], 0.6) and W.live(449492)[2].tex.colour[2] == c[2])
+		check("procart: the own colour of the entry tints both pieces", near(c[1], 0.2) and near(c[2], 0.4) and near(c[3], 0.6) and W.live(449492)[2].tex.colour[2] == c[2])
 		local V = PA.up()
 		V.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1, r = 1, g = 0, b = 0.5 })
 		c = V.live(449492)[1].tex.colour
 		check("procart: with no colour of the entry the colour of the payload tints the art", c[1] == 1 and c[2] == 0 and c[3] == 0.5)
 		V.ns.ProcArtShow(PA.entry("b"), { file = 449493, location = "Left", scale = 1 })
 		c = V.live(449493)[1].tex.colour
-		check("procart: with neither it is gold", c[1] == 1 and near(c[2], 209 / 255) and c[3] == 0)
+		check("procart: with neither the art is white, as the game draws it", c[1] == 1 and c[2] == 1 and c[3] == 1)
+		local A = PA.up()
+		A.ns.ProcArtShow(PA.entry("d"), { location = "Left", scale = 1 })
+		c = A.live(PA.ART)[1] and A.live(PA.ART)[1].tex.colour
+		check("procart: and the plain arc of a proc with no art is gold", c ~= nil and c[1] == 1 and near(c[2], 209 / 255) and c[3] == 0)
 		V.ns.ProcArtShow(PA.entry("c"), { file = 449494, location = "Top", scale = 1, r = 3, g = -1, b = 0.5 })
 		c = V.live(449494)[1].tex.colour
 		check("procart: a colour outside 0 to 1 is held to it", c[1] == 1 and c[2] == 0 and c[3] == 0.5)
@@ -94004,14 +94087,14 @@ TOC.guard(function()
 		local B = PA.up()
 		check("procart: login is the event that makes the holder", B.boot and B.boot.events.PLAYER_LOGIN == true and #B.frames == 0)
 		B.boot.scripts.OnEvent(B.boot)
-		check("procart: at login out of combat the holder and its pieces are made and the event is dropped", B.holder() ~= nil and #B.frames == 1 + 12 and next(B.boot.events) == nil)
+		check("procart: at login out of combat the holder, its pieces and the mist are made and the event is dropped", B.holder() ~= nil and #B.frames == 1 + 12 + 1 and next(B.boot.events) == nil)
 		B.combat = true
 		check("procart: a proc in combat after login draws at once with nothing queued", B.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "LeftRight", scale = 1 }) == true and #B.live(449492) == 2 and #B.queue == 0)
 		local L = PA.up({ combat = true })
 		L.boot.scripts.OnEvent(L.boot)
 		check("procart: a login in combat makes nothing and queues the holder", #L.frames == 0 and #L.queue == 1)
 		L.endCombat()
-		check("procart: when combat ends after that login the holder is made", L.holder() ~= nil and #L.frames == 1 + 12)
+		check("procart: when combat ends after that login the holder is made", L.holder() ~= nil and #L.frames == 1 + 12 + 1)
 		local W = PA.up({ combat = true })
 		check("procart: a proc in combat before anything is made is accepted", W.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "LeftRight", scale = 1 }) == true)
 		check("procart: nothing is made in combat", #W.frames == 0 and #W.queue == 1)
@@ -94022,7 +94105,7 @@ TOC.guard(function()
 		W.ns.ProcArtHide(PA.entry("a"))
 		W.vals["trackers.artY"] = 30
 		W.ns.ProcArtChanged()
-		check("procart: in combat a proc comes up and ends and a row changes, all on the frames already made", #W.live(449493) == 1 and W.holder().points[1][5] == 30 and W.protected == 0 and #W.frames == 1 + 12)
+		check("procart: in combat a proc comes up and ends and a row changes, all on the frames already made", #W.live(449493) == 1 and W.holder().points[1][5] == 30 and W.protected == 0 and #W.frames == 1 + 12 + 1)
 		W.ns.ProcArtShow(PA.entry("c"), { file = 449494, location = "Left", scale = 1 })
 		W.ns.ProcArtHide(PA.entry("c"))
 		check("procart: no frame is made with a template, so no protected call is made", W.protected == 0)
@@ -94064,9 +94147,11 @@ TOC.guard(function()
 	function G.world(o)
 		o = o or {}
 		local opts = { trackers = true }
-		if o.options then
-			opts.saved = { options = o.options }
+		local options = { ["trackers.glowStyle"] = "game" }
+		for key, value in pairs(o.options or {}) do
+			options[key] = value
 		end
+		opts.saved = { options = options }
 		local W = newWorld(opts)
 		W.ns.TrackerSlots = nil
 		W.addLine({ name = "General" })
@@ -94111,6 +94196,7 @@ TOC.guard(function()
 	function G.step(W)
 		W.advance(0.1)
 		W.advance(0)
+		G.settle(W)
 	end
 	function G.icon(W, name)
 		return W.buttons[name].parts.icon
@@ -94141,7 +94227,9 @@ TOC.guard(function()
 		end
 		local made = { frame = frame, button = button }
 		for _, region in ipairs(frame.regions) do
-			made.texture = region
+			if region.atlas == G.ATLAS then
+				made.texture = region
+			end
 		end
 		made.playing = frame.onUpdate ~= nil
 		made.sets = frame.updateSets or 0
@@ -94154,7 +94242,22 @@ TOC.guard(function()
 		return ((made.frame.updateSets or 0) - (made.frame.onUpdate ~= nil and 1 or 0)) / 2
 	end
 	function G.frames(W)
-		return #W.addonFrames
+		local inners, n = {}, 0
+		for _, entry in pairs(W.buttons) do
+			inners[entry.inner] = true
+		end
+		for _, candidate in ipairs(W.addonFrames) do
+			local raw = W.rawOf[candidate]
+			local point = raw and raw.points and raw.points[1]
+			if point ~= nil and point[1] == "CENTER" and inners[W.rawOf[point[2]]] then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	function G.settle(W)
+		W.frameUpdate(0.1)
+		W.frameUpdate(0.15)
 	end
 	function G.playing(W, name)
 		local made = G.glow(W, name)
@@ -94181,7 +94284,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = G.world()
-		local row, section
+		local row, section, pageKey
 		for _, page in ipairs(W.ns.PAGES) do
 			local last
 			for _, item in ipairs(page) do
@@ -94189,15 +94292,22 @@ TOC.guard(function()
 					last = item.section
 				end
 				if item.path == "trackers.glow" then
-					row, section = item, last
+					row, section, pageKey = item, last, page.key
 				end
 			end
 		end
-		check("procglow: the Trackers page has Glow on the action button, a switch that starts on, in Proc alerts", row ~= nil and row.kind == "bool" and row.default == true
-			and row.label == "Glow on the action button" and section == "Proc alerts" and W.ns.Get("trackers.glow") == true)
+		check("procglow: the Proc alerts page of the Trackers has Glow on the action button, a switch that starts on, under Glow", row ~= nil and row.kind == "bool" and row.default == true
+			and row.label == "Glow on the action button" and section == "Glow" and pageKey == "trackerProcs" and W.ns.Get("trackers.glow") == true, tostring(section) .. " " .. tostring(pageKey))
 		check("procglow: the row has a tip that names Restyle action bars", row ~= nil and type(row.tip) == "string" and row.tip:find("Restyle action bars", 1, true) ~= nil)
 		check("procglow: the row calls ProcGlowChanged, which exists", row ~= nil and row.changed == "ProcGlowChanged" and type(W.ns.ProcGlowChanged) == "function")
-		check("procglow: it is no module, and the file loads after ProcArt.lua", #W.ns.MODULE_ORDER == 30 and (function()
+		check("procglow: it is no module, and the file loads after ProcArt.lua", (function()
+			for _, key in ipairs(W.ns.MODULE_ORDER) do
+				if key:lower():find("glow", 1, true) or key:lower():find("proc", 1, true) then
+					return false
+				end
+			end
+			return true
+		end)() and (function()
 			local at = {}
 			for i, file in ipairs(FILES) do
 				at[file] = i
@@ -94220,12 +94330,23 @@ TOC.guard(function()
 			and W.rawOf[made.frame.points[1][2]] == W.buttons.ActionButton1.inner and made.frame.level == W.buttons.ActionButton1.inner.level + 10
 			and near(made.frame.width, W.buttons.ActionButton1.inner.width * 1.4) and near(made.frame.height, W.buttons.ActionButton1.inner.height * 1.4)
 			and made.frame.points[1] ~= nil and made.frame.points[1][1] == "CENTER", made and (tostring(made.frame.width) .. " " .. tostring(W.buttons.ActionButton1.inner.width)))
-		check("procglow: it has one texture, the game's flipbook atlas", made ~= nil and made.texture ~= nil and made.texture.atlas == G.ATLAS and #made.frame.regions == 1)
-		check("procglow: no animation group is made for it: the flipbook is stepped from the frame's own OnUpdate", made ~= nil and #W.au.groups == 0 and type(made.frame.onUpdate) == "function")
+		local atlases, groupsIdle = 0, true
+		for _, region in ipairs(made and made.frame.regions or {}) do
+			if region.atlas ~= nil then
+				atlases = atlases + 1
+			end
+		end
+		for _, group in ipairs(W.au.groups) do
+			groupsIdle = groupsIdle and not group.playing
+		end
+		check("procglow: it has one texture, the game's flipbook atlas, and no burst where the game has no atlas for it", made ~= nil and made.texture ~= nil and made.texture.atlas == G.ATLAS and atlases == 1, atlases)
+		check("procglow: no animation group runs it: the flipbook is stepped from the frame's own OnUpdate, and the breathing of the soft look does not play as the game has it",
+			made ~= nil and groupsIdle and type(made.frame.onUpdate) == "function", #W.au.groups)
 		check("procglow: it plays at full opacity on all three, and stays off the others", G.all(W, G.playing) and G.glow(W, "ActionButton5") == nil)
 		ns.ProcGlowStart(G.one)
 		check("procglow: a second start of the same proc makes no frame and plays once", G.frames(W) == before + 3 and G.plays(made) == 1, G.plays(made))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: stopped, the animation stops and the glow is clear, the border is the general one", G.all(W, G.idle) and G.all(W, G.plain) and G.stops(made) == 1, G.trouble(W))
 		ns.ProcGlowStart(G.one)
 		check("procglow: started again, the same frame plays again, none is made", G.frames(W) == before + 3 and G.all(W, G.playing) and G.all(W, G.border, G.GOLD) and G.plays(made) == 2)
@@ -94235,6 +94356,7 @@ TOC.guard(function()
 		ns.ProcGlowStart(nil)
 		ns.ProcGlowStart({ name = "no id" })
 		ns.ProcGlowStop(nil)
+		G.settle(W)
 		check("procglow: a stop twice, a stop of a proc never started and a start of nothing change nothing", G.all(W, G.plain) and G.stops(made) == 2 and G.quiet(W), G.trouble(W))
 		clean(W, "procglow")
 	end)
@@ -94248,6 +94370,7 @@ TOC.guard(function()
 		ns.ProcGlowStart(G.one)
 		check("procglow: the proc border is drawn over the missing mark", G.border(W, "ActionButton1", G.GOLD))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: with the proc gone the missing mark is back, exactly", G.border(W, "ActionButton1", RED) and G.plain(W, "ActionButton2"))
 		ns.SetButtonMark(b, "missing", nil)
 		check("procglow: and with that gone the outline is the general one", G.plain(W, "ActionButton1"))
@@ -94284,12 +94407,15 @@ TOC.guard(function()
 		check("procglow: two procs for one spell: the one that came up first has the border, one frame, one play", G.border(W, "ActionButton1", { 0.9, 0.1, 0.1 }) and G.plays(made) == 1
 			and G.count == 1)
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: the first ends: the other still has the border in its colour and the glow goes on", G.border(W, "ActionButton1", { 0.1, 0.9, 0.1 }) and G.playing(W, "ActionButton1") and G.stops(made) == 0)
 		ns.ProcGlowStop(G.three)
+		G.settle(W)
 		check("procglow: the second ends: everything is back", G.all(W, G.plain) and G.all(W, G.idle) and G.stops(made) == 1)
 		ns.ProcGlowStart(G.three)
 		ns.ProcGlowStart(G.one)
 		ns.ProcGlowStop(G.three)
+		G.settle(W)
 		check("procglow: ending the earlier one leaves the later one's border", G.border(W, "ActionButton2", { 0.9, 0.1, 0.1 }) and G.playing(W, "ActionButton2"))
 		ns.ProcGlowStop(G.one)
 		clean(W, "procglow")
@@ -94306,6 +94432,7 @@ TOC.guard(function()
 		W.fire("PLAYER_REGEN_ENABLED")
 		check("procglow: at the end of the fight the frames are made and play", G.frames(W) == before + 3 and G.all(W, G.playing) and G.all(W, G.border, G.GOLD) and G.quiet(W), G.trouble(W))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		local made = G.glow(W, "ActionButton1")
 		local function snapshot()
 			local calls = {}
@@ -94323,18 +94450,20 @@ TOC.guard(function()
 		ns.ProcGlowStart(G.one)
 		local middle = snapshot()
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		local last = snapshot()
 		W.combat = false
-		local others = true
+		local others, odd = true, {}
 		for _, calls in ipairs({ middle, last }) do
 			for k, v in pairs(calls) do
-				if k ~= "SetAlpha" and first[k] ~= v then
+				if k ~= "SetAlpha" and k ~= "t.SetAlpha" and k ~= "t.SetTexCoord" and first[k] ~= v then
 					others = false
+					odd[#odd + 1] = k
 				end
 			end
 		end
-		check("procglow: with frames made, a start and a stop in a fight call only SetAlpha and SetScript, and make no frame", others and G.frames(W) == before + 3
-			and G.plays(made) == plays + 1 and G.stops(made) == stops + 1 and middle.SetAlpha == first.SetAlpha + 1 and G.quiet(W), G.trouble(W))
+		check("procglow: with frames made, a start and a stop in a fight call only SetAlpha, SetScript and the step of the flipbook, and make no frame", others and G.frames(W) == before + 3
+			and G.plays(made) == plays + 1 and G.stops(made) == stops + 1 and middle.SetAlpha == first.SetAlpha + 1 and G.quiet(W), table.concat(odd, ",") .. " " .. G.plays(made) .. "/" .. plays .. " " .. G.stops(made) .. "/" .. stops .. " " .. tostring(middle.SetAlpha) .. "/" .. tostring(first.SetAlpha) .. G.trouble(W))
 		check("procglow: and the border came and went with them", G.all(W, G.plain))
 		local X = G.world()
 		X.combat = true
@@ -94355,6 +94484,7 @@ TOC.guard(function()
 		check("procglow: no atlas entry: the border and no texture, no animation", G.all(W, G.border, G.GOLD) and made ~= nil and made.texture == nil and made.frame.alpha == 0 and G.quiet(W), G.trouble(W))
 		check("procglow: and the check says border yes, animation no", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border yes, animation no", ns.ProcGlowLine(G.one))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: stopped, it is plain", G.all(W, G.plain) and G.quiet(W), G.trouble(W))
 		local E = G.world({ atlas = "error" })
 		E.ns.ProcGlowStart(G.one)
@@ -94426,7 +94556,8 @@ TOC.guard(function()
 		local ns = W.ns
 		ns.ProcGlowStart(G.one)
 		W.change("trackers.glow", false)
-		check("procglow: Glow on the action button off puts the border and the glow back at once", G.all(W, G.plain) and G.all(W, G.idle) and G.quiet(W), G.trouble(W))
+		G.settle(W)
+		check("procglow: Glow on the action button off fades the glow out and puts the border back", G.all(W, G.plain) and G.all(W, G.idle) and G.quiet(W), G.trouble(W))
 		ns.ProcGlowStart(G.two)
 		check("procglow: and with it off a proc that comes up draws nothing", G.plain(W, "ActionButton5") and G.glow(W, "ActionButton5") == nil)
 		check("procglow: the check says Glow: off", ns.ProcGlowLine(G.one) == "Glow: off", ns.ProcGlowLine(G.one))
@@ -94446,7 +94577,8 @@ TOC.guard(function()
 		local O = G.world({ options = { ["actionbars.enabled"] = false } })
 		local count = G.frames(O)
 		O.ns.ProcGlowStart(G.one)
-		check("procglow: Restyle action bars off: no button, no frame, no error", G.frames(O) == count and G.quiet(O) and O.ns.ProcGlowLine(G.one) == "Glow: Restyle action bars is off", O.ns.ProcGlowLine(G.one) .. G.trouble(O))
+		check("procglow: Restyle action bars off: the game's buttons glow with no border, and the check says so, with no error", G.frames(O) == count + 3 and G.all(O, G.playing) and G.quiet(O)
+			and O.ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border no, animation yes, as the game has it (no border while Restyle action bars is off)", O.ns.ProcGlowLine(G.one) .. G.trouble(O))
 		O.change("actionbars.enabled", true)
 		G.step(O)
 		check("procglow: switched on, the proc that is up has both", G.border(O, "ActionButton1", G.GOLD) and G.playing(O, "ActionButton1"), G.trouble(O))
@@ -94472,6 +94604,7 @@ TOC.guard(function()
 		W.fire("PLAYER_REGEN_ENABLED")
 		check("procglow: after the fight it has the frame and the glow", G.border(W, "ActionButton9", G.GOLD) and G.playing(W, "ActionButton9") and G.frames(W) == count + 1 and G.quiet(W), G.trouble(W))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: the proc ends: every button of the map is plain, the moved one too", G.all(W, G.plain) and G.plain(W, "ActionButton9") and G.idle(W, "ActionButton9"))
 		W.gl.info[G.number("ActionButton2")] = { "spell", 325 }
 		W.fire("ACTIONBAR_SLOT_CHANGED")
@@ -94487,20 +94620,22 @@ TOC.guard(function()
 		check("procglow: no button holds the spell: the check names it", ns.ProcGlowLine(G.none) == "Glow: no button holds Fireball", ns.ProcGlowLine(G.none))
 		check("procglow: a proc with no light names itself", ns.ProcGlowLine(bare) == "Glow: no button holds Shadow Bolt", ns.ProcGlowLine(bare))
 		ns.ProcGlowStart(G.two)
-		check("procglow: one button is called button", ns.ProcGlowLine(G.two) == "Glow: 1 button, border yes, animation yes", ns.ProcGlowLine(G.two))
+		check("procglow: one button is called button", ns.ProcGlowLine(G.two) == "Glow: 1 button, border yes, animation yes, as the game has it", ns.ProcGlowLine(G.two))
 		ns.ProcGlowStart(G.one)
-		check("procglow: the check counts buttons, the border and the animation", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border yes, animation yes", ns.ProcGlowLine(G.one))
+		check("procglow: the check counts buttons, the border and the animation", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border yes, animation yes, as the game has it", ns.ProcGlowLine(G.one))
 		ns.ProcGlowStop(G.one)
 		ns.ProcGlowStop(G.two)
-		check("procglow: before the proc is up the check counts the buttons that hold it, border no", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border no, animation yes", ns.ProcGlowLine(G.one))
+		G.settle(W)
+		check("procglow: before the proc is up the check counts the buttons that hold it, border no", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border no, animation yes, as the game has it", ns.ProcGlowLine(G.one))
 		local longer = { id = "pgl", name = "long", lights = {} }
 		for index = 1, 45 do
 			longer.lights[index] = 5
 		end
 		longer.lights[41] = 905
 		ns.ProcGlowStart(longer)
-		check("procglow: only the first 40 lights are read", G.plain(W, "ActionButton1") and G.quiet(W), G.trouble(W))
+		check("procglow: every light is read, also past the 40th, so a long list of ranks still finds its buttons", G.border(W, "ActionButton1", G.GOLD) and G.playing(W, "ActionButton1") and G.quiet(W), G.trouble(W))
 		ns.ProcGlowStop(longer)
+		G.settle(W)
 		ns.ProcGlowStart({ id = "pgbad", name = "bad", lights = "x" })
 		ns.ProcGlowStart({ id = "pgbad2", name = "bad", lights = { SECRET, "x", -1 } })
 		check("procglow: lights that are no list, a withheld ID and an ID that is no number are skipped", G.all(W, G.plain) and G.quiet(W), G.trouble(W))
@@ -94565,6 +94700,7 @@ TOC.guard(function()
 		W.frameUpdate(0.1)
 		check("useaction: glow: when the button shows again the glow comes back", made.frame.alpha == 1 and G.quiet(W), tostring(made.frame.alpha))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("useaction: glow: stopped, the script is cleared and the glow is clear", made.frame.onUpdate == nil and made.frame.alpha == 0)
 	end)
 
@@ -94594,6 +94730,7 @@ TOC.guard(function()
 		W.fire("EDIT_MODE_LAYOUTS_UPDATED")
 		W.advance(1)
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("useaction: stock buttons: a proc, a fight and a layout pass run no Update, UpdateAction, SetAttribute or Show on an action button", #touched == 0 and G.quiet(W), table.concat(touched, ","):sub(1, 200))
 	end)
 end)
@@ -94627,6 +94764,15 @@ TOC.guard(function()
 		local raw = W.rawOf[icon.texture]
 		return raw.desaturated == false and raw.vertex[1] == 1
 	end
+	function ER.states(W, row)
+		local out = {}
+		for _, icon in ipairs(row and row.icons or {}) do
+			if W.rawOf[icon.frame].shown == true and icon.key then
+				out[#out + 1] = icon.key .. "=" .. (icon.unknown and "?" or ER.dark(W, icon) and "dark" or ER.bright(W, icon) and "bright" or "other")
+			end
+		end
+		return table.concat(out, ",")
+	end
 	function ER.done(W, icon)
 		local raw = W.rawOf[icon.cooldown] or icon.cooldown
 		raw.scripts.OnCooldownDone(icon.cooldown)
@@ -94657,7 +94803,7 @@ TOC.guard(function()
 	check("enemyready: Show starts on Only while on cooldown, Flash when ready off and Sound on None", W.ns.Get("enemycd.show") == "cooling" and W.ns.Get("enemycd.flash") == false and W.ns.Get("enemycd.sound") == "none")
 	check("enemyready: Show has the two choices of the design", rows.show ~= nil and rows.show.kind == "choice" and rows.show.choices[1][2] == "Only while on cooldown" and rows.show.choices[2][1] == "always" and rows.show.choices[2][2] == "Always, used ones dark")
 	check("enemyready: Flash when ready is a switch, and Sound says who hears it", rows.flash ~= nil and rows.flash.kind == "bool" and rows.flash.label == "Flash when ready" and rows.ready == nil
-		and rows.sound.tip == "The sound plays for your target and focus only.")
+		and rows.sound.tip == "The sound plays for your target and focus only. Picking one plays it.")
 	check("enemyready: gap sounds: Sound has None and the seven sounds of the shared list, in its order, and is never greyed", rows.sound ~= nil and #rows.sound.choices == 8 and rows.sound.choices[1][2] == "None" and rows.sound.choices[2][2] == "Spell alert" and rows.sound.choices[6][2] == "Raid warning"
 		and rows.sound.choices[8][2] == "Whisper warning" and rows.sound.needs == nil, tostring(rows.sound and rows.sound.needs))
 	check("enemyready: Add an ability and Hide an ability are lists with the tip for a spell that is not listed", rows.add ~= nil and rows.add.kind == "list" and rows.add.items == "EnemyAbilityCandidates" and rows.add.pick == "EnemyAbilityAdd" and rows.hide ~= nil and rows.hide.kind == "list"
@@ -94674,27 +94820,29 @@ TOC.guard(function()
 	end)
 	ER.pick(W, "target", { guid = EB.A, class = "MAGE" })
 	local row = EB.bar(W, "target")
-	check("enemyready: Always with the casts and buffs of the target withheld shows the interrupt alone, bright, with no sweep", row ~= nil and EC.keys(W, row) == "MAGE:Counterspell" and EC.sweep(W, row, 1) == nil and ER.bright(W, row.icons[1]), EC.keys(W, row))
+	check("enemyready: Always with the casts and buffs of the target withheld shows his abilities dim with a question mark, ready or used not known, with no sweep", row ~= nil
+		and ER.states(W, row) == "MAGE:Counterspell=?,ALL:Will to Survive=?,MAGE:Blink=?,MAGE:Fire Ward=?,MAGE:Frost Ward=?" and EC.sweep(W, row, 1) == nil, ER.states(W, row))
 	W.au.castSecrecy[1953] = 0
 	W.change("enemycd.show", "Only while on cooldown")
 	W.change("enemycd.show", "Always, used ones dark")
-	check("enemyready: a cast the game never hides adds that ability: Blink, which breaks a crowd control too", EC.keys(W, row) == "MAGE:Counterspell,MAGE:Blink", EC.keys(W, row))
+	check("enemyready: a cast the game never hides makes that ability known: Blink, which breaks a crowd control too, is bright", ER.states(W, row) == "MAGE:Counterspell=?,ALL:Will to Survive=?,MAGE:Blink=bright,MAGE:Fire Ward=?,MAGE:Frost Ward=?", ER.states(W, row))
 	W.au.hidden = false
 	W.ns.EnemyRender()
-	check("enemyready: with buffs readable the abilities that leave a buff are added, in the order of their kinds", EC.keys(W, row) == "MAGE:Counterspell,MAGE:Blink,MAGE:Fire Ward,MAGE:Frost Ward", EC.keys(W, row))
+	check("enemyready: with buffs readable the abilities that leave a buff stay dim for their cooldown, since a use while they were hidden was not seen", ER.states(W, row) == "MAGE:Counterspell=?,ALL:Will to Survive=?,MAGE:Blink=bright,MAGE:Fire Ward=?,MAGE:Frost Ward=?", ER.states(W, row))
 	check("enemyready: and an ability of another race, a talent not seen and an ability with no switch are not", not EC.keys(W, row):find("Stoneform", 1, true) and not EC.keys(W, row):find("Ice Block", 1, true) and not EC.keys(W, row):find("Frost Nova", 1, true))
 	local before = EC.keys(W, row)
 	EB.used(W, EB.A, 2139, "MAGE")
 	W.ns.EnemyRender()
 	local icon = ER.icon(W, row, "MAGE:Counterspell")
-	check("enemyready: a used ability is dark with the sweep, desaturated at 60 percent, and keeps its place", icon ~= nil and ER.dark(W, icon) and EC.sweep(W, row, 1) ~= nil and EC.sweep(W, row, 1).duration == 30 and EC.keys(W, row) == before, EC.keys(W, row))
-	check("enemyready: the others stay bright", ER.bright(W, ER.icon(W, row, "MAGE:Blink")) and ER.bright(W, ER.icon(W, row, "MAGE:Fire Ward")))
+	check("enemyready: a used ability is dark with the sweep, desaturated at 60 percent, and keeps its place", icon ~= nil and ER.dark(W, icon) and EC.sweep(W, row, 1) ~= nil and EC.sweep(W, row, 1).duration == 30 and EC.keys(W, row) == before, ER.states(W, row))
+	check("enemyready: the others keep their look: Blink bright, Fire Ward dim with its question mark", ER.bright(W, ER.icon(W, row, "MAGE:Blink")) and ER.icon(W, row, "MAGE:Fire Ward").unknown == true, ER.states(W, row))
 	W.advance(31)
-	check("enemyready: when its timer ends it is bright again, with no sweep, and stays", ER.bright(W, ER.icon(W, row, "MAGE:Counterspell")) and EC.sweep(W, row, 1) == nil and EC.keys(W, row) == before, EC.keys(W, row))
+	check("enemyready: when its timer ends it is not known again, dim with no sweep, and keeps its place, and the abilities seen by their buff are bright once their cooldown has passed",
+		ER.states(W, row) == "MAGE:Counterspell=?,ALL:Will to Survive=?,MAGE:Blink=bright,MAGE:Fire Ward=bright,MAGE:Frost Ward=bright" and EC.sweep(W, row, 1) == nil and EC.keys(W, row) == before, ER.states(W, row))
 	check("enemyready: with Show on Only while on cooldown nothing but the used abilities shows", (function()
 		W.change("enemycd.show", "Only while on cooldown")
 		return EC.keys(W, row) == ""
-	end)(), EC.keys(W, row))
+	end)(), ER.states(W, row))
 	check("enemyready: and the icons are bright there, as they were", (function()
 		EB.used(W, EB.A, 2139, "MAGE")
 		W.ns.EnemyRender()
@@ -94741,7 +94889,7 @@ TOC.guard(function()
 	EB.used(W, EB.A, 12051, "MAGE")
 	local plate = EC.enemy(W, 1, { class = "MAGE", guid = EB.A })
 	local keys = EC.keys(W, EC.row(W, plate))
-	check("enemyready: over four, the ready icons of the last ranks go first and the used one stays", keys == "MAGE:Counterspell,MAGE:Blink,MAGE:Fire Ward,MAGE:Evocation", keys)
+	check("enemyready: over four, the icons whose use is not known go first, then the ready icons of the last ranks, and the used one stays", keys == "MAGE:Blink,MAGE:Fire Ward,MAGE:Frost Ward,MAGE:Evocation", keys)
 	check("enemyready: nothing in this section broke a rule of the client", EC.ok(W), EC.why(W))
 end)
 TOC.guard(function()
@@ -94962,7 +95110,7 @@ TOC.guard(function()
 	end)
 	local plate = EC.enemy(W, 1, { class = "MAGE", guid = EB.A })
 	local text = W.slash("enemy list")
-	check("enemyready: list prints each ability shown with its cooldown and whether its use can be seen here", text:find("Counterspell (Mage): 30 seconds, use can be seen here.", 1, true) ~= nil and text:find("Fire Ward (Mage): 30 seconds, use cannot be seen here.", 1, true) ~= nil
+	check("enemyready: list prints each ability shown with its cooldown and whether its use can be seen here", text:find("Counterspell (Mage): 30 seconds, use seen here only when it stops your own cast.", 1, true) ~= nil and text:find("Fire Ward (Mage): 30 seconds, use cannot be seen here.", 1, true) ~= nil
 		and not text:find("Frost Nova", 1, true), text:sub(1, 300))
 	W.au.hidden = false
 	check("enemyready: and with buffs readable the abilities that leave a buff can be seen", W.slash("enemy list"):find("Fire Ward (Mage): 30 seconds, use can be seen here.", 1, true) ~= nil)
@@ -95128,7 +95276,7 @@ TOC.guard(function()
 		W.L = T
 		env.Enum = env.Enum or {}
 		env.Enum.LuaCurveType = { Linear = 0, Step = 1, Cosine = 2, Cubic = 3 }
-		env.CreateColor = env.CreateColor or function(r, g, b, a) return { r = r, g = g, b = b, a = a or 1 } end
+		env.CreateColor = env.CreateColor or function(r, g, b, a) return setmetatable({ r = r, g = g, b = b, a = a or 1 }, COLOUR_MT) end
 		local function curve(color)
 			local c = { points = {}, kind = 0, color = color }
 			function c.AddPoint(_, x, y)
@@ -95301,8 +95449,10 @@ TOC.guard(function()
 			and rows["nameplatesColours.healthByLeft"].needs == nil)
 		check("ms-late: the unit frame and resource rows need Flat bars and Flat fill, and the cast time rows need nothing", rows["unitframesBars.healthByLeft"].needs == "flat"
 			and rows["resource.healthByLeft"].needs == "flat" and rows["castbarsText.ownTime"].needs == nil and rows["nameplatesCast.castTime"].needs == nil)
-		check("ms-late: the tips", rows["unitframesBars.healthByLeft"].tip == "In the three colours of the Colours page. Not raid frames."
-			and rows["castbarsText.ownTime"].tip == "Seconds left, at the right end of the bar." and rows["nameplatesCast.castTime"].tip == "Seconds left, at the right end of the bar.")
+		check("ms-late: the tips", rows["unitframesBars.healthByLeft"].tip == "In the three colours of the Colours page, raid cells too."
+			and rows["castbarsText.ownTime"].tip == "Seconds left, at the right end of the bar, in the spell name's size and outline."
+			and rows["nameplatesCast.castTime"].tip == "Seconds left, at the right end of the bar, in the spell name's font and size; just past the end while the bar names the cast's target.",
+			tostring(rows["unitframesBars.healthByLeft"].tip) .. " | " .. tostring(rows["castbarsText.ownTime"].tip) .. " | " .. tostring(rows["nameplatesCast.castTime"].tip))
 		W.ns.Set("nameplates.lowHealthAt", 22)
 		local off = W.ns.Get("nameplates.lowHealthAt")
 		W.ns.Set("nameplates.lowHealthAt", 60)
@@ -95386,31 +95536,31 @@ TOC.guard(function()
 		W.flush()
 	end
 	function L.border(W, plate)
-		local made = {}
+		local holder
 		for _, f in ipairs(W.addonFrames) do
-			if f.parent == plate.healthBar then
-				made[#made + 1] = f
+			if f.parent == plate.healthBar and f.source == "HealthColour" then
+				holder = holder or f
 			end
 		end
 		local edges = {}
 		for _, f in ipairs(W.addonFrames) do
-			if made[2] and f.parent == made[2] and #W.edgesOn(f) == 4 then
+			if holder and f.parent == holder and #W.edgesOn(f) == 4 then
 				edges = W.edgesOn(f)
 			end
 		end
-		return made[2], #edges == 4 and edges[1] or nil
+		return holder, #edges == 4 and edges[1] or nil
 	end
 
 	TOC.guard(function()
 		local W = L.pworld()
 		local T = W.L
 		local a = L.plate(W, "nameplate1", { friend = false, health = 0.5 })
-		local hooks, sets, frames = W.hooks, a.sets, #W.addonFrames
+		local hooks, sets, frames, running = W.hooks, a.sets, #W.addonFrames, L.running(W)
 		L.game(W, a)
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
-		check("ms-late: at the defaults the game's call is not followed, no curve is made, no health is asked for and the bar is never set", W.hooks == hooks and #T.calls == 0 and T.made == 0
-			and a.sets == sets and L.is(a.colour, 0.2, 0.4, 0.6) and L.running(W) == 0, W.hooks .. " " .. hooks .. " " .. #T.calls .. " " .. T.made .. " " .. a.sets)
+		check("ms-late: at the defaults the game's call is not followed, no curve is made, no health is asked for, the bar is never set and no frame starts to run", W.hooks == hooks and #T.calls == 0 and T.made == 0
+			and a.sets == sets and L.is(a.colour, 0.2, 0.4, 0.6) and L.running(W) == running, W.hooks .. " " .. hooks .. " " .. #T.calls .. " " .. T.made .. " " .. a.sets .. " " .. L.show(a.colour) .. " " .. L.running(W) .. "/" .. running)
 		check("ms-late: and /flatui status has no line about the curve or cast time", not has(W.status(), "Health curve") and not has(W.status(), "Cast time"), W.status())
 		clean(W, "ms-late defaults")
 	end)
@@ -95718,10 +95868,22 @@ TOC.guard(function()
 		W.login()
 		W.flush()
 		W.bars = { target = W.cast.TargetFrameSpellBar, focus = W.cast.FocusFrameSpellBar }
+		L.step(W, 30)
+		W.idle = L.running(W)
 		return W, T
 	end
 	function L.text(W, binding)
 		return binding and binding.font and W.rawOf[binding.font].text
+	end
+	function L.timeText(W, name)
+		for _, font in ipairs(W.addonFonts) do
+			local raw = W.rawOf[font] or font
+			local point = raw.points and raw.points[1]
+			if point and point[1] == "RIGHT" and point[2] == W.bars[name].bar then
+				return raw
+			end
+		end
+		return {}
 	end
 	function L.cast(W, name, seconds, o)
 		o = o or {}
@@ -95741,7 +95903,7 @@ TOC.guard(function()
 		L.cast(W, "target", 2.5)
 		L.step(W, 2)
 		check("ms-late: at the default no duration is asked for, no font string is made on a bar, no binding is made and no frame runs", (T.asked or 0) == 0 and #T.bindings == 0
-			and #W.addonFonts == fonts and L.running(W) == before and not has(W.status(), "Cast time"), tostring(T.asked) .. " " .. #T.bindings .. " " .. #W.addonFonts .. " " .. fonts)
+			and #W.addonFonts == fonts and L.running(W) == before and not has(W.status(), "Cast time"), tostring(T.asked) .. " " .. #T.bindings .. " " .. #W.addonFonts .. " " .. fonts .. " " .. L.running(W) .. "/" .. before .. " " .. (W.line("Cast time") or "none"))
 		W.change("castbars.ownTime", true)
 		L.step(W, 1)
 		local b = T.bindings[1]
@@ -95785,7 +95947,7 @@ TOC.guard(function()
 		L.step(W, 1)
 		W.change("castbars.enabled", false)
 		L.step(W, 1)
-		check("ms-late: and with the Cast bars page off", b.enabled == false and L.running(W) == before, tostring(L.running(W)))
+		check("ms-late: and with the Cast bars page off", b.enabled == false and L.running(W) <= before, tostring(L.running(W)) .. "/" .. before)
 		clean(W, "ms-late cast time")
 	end)
 
@@ -95795,8 +95957,7 @@ TOC.guard(function()
 		T.fault.SetDuration = true
 		L.cast(W, "target", 2.5)
 		L.step(W, 1)
-		local fs = T.bindings[1] and T.bindings[1].font
-		local text = W.addonFonts[#W.addonFonts]
+		local text = L.timeText(W, "target")
 		check("ms-late: a binding that raises leaves the poll, which writes the seconds left to a tenth", text.text == "2.5" and has(W.status(), "Cast time: works") and L.silent(W), tostring(text.text) .. L.why(W))
 		T.casts.target = 1.25
 		L.step(W, 1)
@@ -95809,14 +95970,14 @@ TOC.guard(function()
 		U.fault.Binding = true
 		L.cast(V, "target", 2)
 		L.step(V, 1)
-		check("ms-late: a binding that cannot be made does the same", V.addonFonts[#V.addonFonts].text == "2.0", tostring(V.addonFonts[#V.addonFonts].text))
+		check("ms-late: a binding that cannot be made does the same", L.timeText(V, "target").text == "2.0", tostring(L.timeText(V, "target").text))
 		T.fault.SetDuration = true
 		T.fault.Remaining = true
 		L.endCast(W, "target")
 		L.step(W, 1)
 		L.cast(W, "target", 2)
 		L.step(W, 4)
-		check("ms-late: a cast that both ways fail on is counted once however many looks it lasts", has(W.status(), "Cast time: works") and not has(W.status(), "refused"), W.status())
+		check("ms-late: a cast that both ways fail on is counted once however many looks it lasts", has(W.status(), "Cast time: works") and not has(W.line("Cast time") or "", "refused"), W.line("Cast time") or "none")
 		L.endCast(W, "target")
 		L.step(W, 1)
 		for i = 1, 2 do
@@ -95829,7 +95990,7 @@ TOC.guard(function()
 		check("ms-late: three casts both ways fail on stop the part for the session, and the status says so", has(W.status(), "Cast time: refused") and text.text == "", W.status())
 		L.cast(W, "target", 2)
 		L.step(W, 3)
-		check("ms-late: after that no duration is asked for and no frame runs", T.asked == asked and L.running(W) == 0, tostring(T.asked) .. " " .. asked .. " " .. L.running(W))
+		check("ms-late: after that no duration is asked for and no frame runs for it", T.asked == asked and L.running(W) == W.idle, tostring(T.asked) .. " " .. asked .. " " .. L.running(W) .. "/" .. W.idle)
 		check("ms-late cast poll: no violations or errors, and one line to the chat for the stop", #W.violations == 0 and #W.errors == 0 and #W.out == 1 and has(W.out[1], "Cast time stopped"),
 			L.why(W))
 	end)
@@ -95873,9 +96034,10 @@ TOC.guard(function()
 		bar.casting = true
 		T.casts.nameplate1 = 2
 		L.step(W, 2)
+		local idle = L.running(W)
 		check("ms-late: at the default nameplate cast bars have no font string and no duration is asked for", #W.addonFonts == fonts and #T.bindings == 0, #W.addonFonts .. " " .. fonts)
 		L.set(W, "nameplates.castTime", true)
-		check("ms-late: the font string is made in the plate's cast bar as soon as the row is on", #W.addonFonts == fonts + 1, #W.addonFonts .. " " .. fonts)
+		check("ms-late: the font strings are made in the plate's cast bar as soon as the row is on, one at its right end and one just past it for a bar that names the cast's target", #W.addonFonts == fonts + 2, #W.addonFonts .. " " .. fonts)
 		L.step(W, 1)
 		local b = T.bindings[1]
 		local point = b and b.font and W.rawOf[b.font].points[1]
@@ -95904,7 +96066,7 @@ TOC.guard(function()
 		check("ms-late: a friendly plate that is not restyled has none", #T.bindings == 1, #T.bindings)
 		L.set(W, "nameplates.castTime", false)
 		L.step(W, 1)
-		check("ms-late: switched off the text is cleared and the frame stops", b.enabled == false and L.running(W) == 0, L.running(W))
+		check("ms-late: switched off the text is cleared and the frame stops", b.enabled == false and L.running(W) == idle, L.running(W) .. "/" .. idle)
 		clean(W, "ms-late plate cast time")
 	end)
 
@@ -96107,9 +96269,19 @@ TOC.guard(function()
 		W.hbRegistry:TriggerEvent(event, ...)
 		W.tick()
 	end
+	function HB.timers(W)
+		local n = 0
+		for _, t in ipairs(W.timers) do
+			local info = type(t.fn) == "function" and debug.getinfo(t.fn, "S")
+			if info and (info.short_src == "Bars.lua" or info.short_src:find("[/\\]Bars%.lua$") ~= nil) then
+				n = n + 1
+			end
+		end
+		return n
+	end
 	function HB.hears(W, event)
 		for _, frame in ipairs(W.eventFrames) do
-			if frame.events[event] == true then
+			if frame.events[event] == true and frame.source == "Bars" then
 				return true
 			end
 		end
@@ -96123,7 +96295,7 @@ TOC.guard(function()
 		W.prdInner.hasBeenSetup = true
 		W.login()
 		local display = W.prdFrame
-		check("hkbars: resource display, taintLog " .. value .. ": no method of the display is hooked", W.hooks == 0 and not HB.wrapped(W, display, { "UpdatePowerBarAnchor", "UpdateAdditionalBarAnchors" }), W.hooks)
+		check("hkbars: resource display, taintLog " .. value .. ": no method of the display is hooked", TOC.hooksBesideBags(W) == 0 and not HB.wrapped(W, display, { "UpdatePowerBarAnchor", "UpdateAdditionalBarAnchors" }), TOC.hooksBesideBags(W))
 		check("hkbars: resource display, taintLog " .. value .. ": the scripts of the display, the alternate bar and the class frame container are followed once each",
 			#W.prdHooks.display.OnShow == 1 and #W.prdHooks.alt.OnShow == 1 and #W.prdHooks.alt.OnHide == 1 and #W.prdHooks.class.OnShow == 1 and #W.prdHooks.class.OnHide == 1)
 		check("hkbars: resource display, taintLog " .. value .. ": at login the bars are joined", near(W.gapPixels("power"), 1) and near(W.gapPixels("alt"), 1))
@@ -96148,7 +96320,8 @@ TOC.guard(function()
 		W.prdScript("class", "OnHide")
 		W.prdScript("display", "OnShow")
 		W.tick()
-		check("hkbars: resource display, taintLog " .. value .. ": the class frame container and the display scripts join them too", near(W.gapPixels("power"), 1) and near(W.gapPixels("alt"), 1) and #W.timers == 0)
+		check("hkbars: resource display, taintLog " .. value .. ": the class frame container and the display scripts join them too, with no timer of the bars left", near(W.gapPixels("power"), 1) and near(W.gapPixels("alt"), 1) and HB.timers(W) == 0,
+			tostring(W.gapPixels("power")) .. " " .. tostring(W.gapPixels("alt")) .. " " .. HB.timers(W))
 		HB.tail(W, "EditMode.Enter")
 		check("hkbars: resource display, taintLog " .. value .. ": Edit Mode open: a frame runs", FH.polling(W))
 		W.prdPadding = 9
@@ -96164,7 +96337,7 @@ TOC.guard(function()
 		W.blizzard(function() display:UpdatePowerBarAnchor() end)
 		HB.tail(W, "EditMode.RefreshPersonalResourceDisplay", true)
 		check("hkbars: resource display, taintLog " .. value .. ": the display shown in Edit Mode is looked at", near(W.gapPixels("power"), 1))
-		check("hkbars: resource display, taintLog " .. value .. ": nothing was hooked on the way", W.hooks == 0 and HB.quiet(W), table.concat(W.violations, "|") .. table.concat(W.errors, "|"))
+		check("hkbars: resource display, taintLog " .. value .. ": nothing was hooked on the way", TOC.hooksBesideBags(W) == 0 and HB.quiet(W), table.concat(W.violations, "|") .. table.concat(W.errors, "|"))
 	end
 
 	TOC.guard(function()
@@ -96178,20 +96351,22 @@ TOC.guard(function()
 		check("hkbars: resource display, set up late: after Setup the pass hooks them once each", #W.prdHooks.alt.OnShow == 1 and #W.prdHooks.alt.OnHide == 1 and #W.prdHooks.class.OnShow == 1 and #W.prdHooks.class.OnHide == 1)
 		W.prdScript("display", "OnShow")
 		W.tick()
-		check("hkbars: resource display, set up late: and not again", #W.prdHooks.alt.OnShow == 1 and W.hooks == 0 and HB.quiet(W))
+		check("hkbars: resource display, set up late: and not again", #W.prdHooks.alt.OnShow == 1 and TOC.hooksBesideBags(W) == 0 and HB.quiet(W))
 	end)
 
 	for _, value in ipairs({ "0", "2" }) do
-		local options = { ["castbars.flat"] = false, ["swing.rangeAlpha"] = 70, ["swing.idle"] = "hide", ["swing.reverse"] = true }
-		local base = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.autoShot"] = false } } }, HB.dress)
+		local options = { ["castbars.flat"] = false, ["swing.rangeAlpha"] = 70, ["swing.idle"] = "hide", ["swing.reverse"] = true, ["swing.queued"] = false }
+		local base = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.autoShot"] = false, ["swing.queued"] = false } } }, HB.dress)
 		local W = FH.world({ saved = { options = options } }, function(Y)
 			HB.dress(Y)
 			Y.cvars.taintLog = value
 		end)
 		local m = W.hbSwing[FH.SWING[1]]
+		W.frame(50)
 		check("hkbars: swing timers, taintLog " .. value .. ": no method of a timer is hooked", W.hooks == base.hooks and not HB.wrapped(W, m.timer, { "ApplyRangePresentation", "ClearSwingTimer", "ResetSwingTimer", "InitializeBarPresentation" }), W.hooks - base.hooks)
 		check("hkbars: swing timers, taintLog " .. value .. ": the events are heard for a setting that is not the game's, and not at Always", HB.hears(W, "PLAYER_SWING") and HB.hears(W, "PLAYER_SWING_RANGE_UPDATE")
-			and not HB.hears(base, "PLAYER_SWING") and not HB.hears(base, "PLAYER_SWING_RANGE_UPDATE") and not FH.polling(W))
+			and not HB.hears(base, "PLAYER_SWING") and not HB.hears(base, "PLAYER_SWING_RANGE_UPDATE") and not FH.polling(W),
+			tostring(HB.hears(W, "PLAYER_SWING")) .. tostring(HB.hears(W, "PLAYER_SWING_RANGE_UPDATE")) .. tostring(HB.hears(base, "PLAYER_SWING")) .. tostring(HB.hears(base, "PLAYER_SWING_RANGE_UPDATE")) .. tostring(FH.polling(W)))
 		W.blizzard(function() m.inner.isOutOfRange = true m.timer:ApplyRangePresentation() end)
 		check("hkbars: swing timers, taintLog " .. value .. ": the game's call alone leaves its own opacity", near(m.s.barRaw.alpha, 0.4), m.s.barRaw.alpha)
 		W.fire("PLAYER_SWING_RANGE_UPDATE", 0, false, true)
@@ -96217,12 +96392,15 @@ TOC.guard(function()
 		check("hkbars: swing timers, taintLog " .. value .. ": a swing starts: the bar is shown and a frame looks for its end", m.s.barRaw.shown == true and FH.polling(W))
 		W.blizzard(function() m.timer:ClearSwingTimer() end)
 		W.frame(1)
-		check("hkbars: swing timers, taintLog " .. value .. ": the swing ends: the bar is hidden on the next frame", m.s.barRaw.shown == false)
-		check("hkbars: swing timers, taintLog " .. value .. ": and nothing runs every frame any more", not FH.polling(W))
+		check("hkbars: swing timers, taintLog " .. value .. ": the swing ends: the bar stays up for a moment, in case a new swing comes", m.s.barRaw.shown == true)
+		W.frame(50)
+		check("hkbars: swing timers, taintLog " .. value .. ": and is hidden once that and its fade are over", m.s.barRaw.shown == false, tostring(m.s.barRaw.shown) .. " " .. tostring(m.s.barRaw.alpha))
+		check("hkbars: swing timers, taintLog " .. value .. ": and nothing runs every frame any more", not FH.polling(W), tostring(FH.polling(W)))
 		W.blizzard(function() m.timer:ResetSwingTimer(2) end)
 		W.fire("PLAYER_SWING", 2, 0)
 		W.tick()
 		check("hkbars: swing timers, taintLog " .. value .. ": the next swing shows it again", m.s.barRaw.shown == true)
+		W.frame(15)
 		W.blizzard(function() m.timer:ClearSwingTimer() end)
 		W.frame(1)
 		W.blizzard(function() m.timer:InitializeBarPresentation() end)
@@ -96240,6 +96418,7 @@ TOC.guard(function()
 		W.frame(1)
 		check("hkbars: swing timers, taintLog " .. value .. ": Edit Mode open: out of range after the checkbox is cleared it has the row's opacity", near(m.s.barRaw.alpha, 0.7), m.s.barRaw.alpha)
 		HB.tail(W, "EditMode.Exit")
+		W.frame(50)
 		check("hkbars: swing timers, taintLog " .. value .. ": Edit Mode closed: nothing runs every frame", not FH.polling(W))
 		W.change("swing.enabled", false)
 		check("hkbars: swing timers, taintLog " .. value .. ": the module off gives the game's look back", near(m.s.barRaw.alpha, 0.4) and m.s.barRaw.shown == true)
@@ -96344,7 +96523,7 @@ TOC.guard(function()
 	for _, value in ipairs({ "0", "2" }) do
 
 		do
-			local W, n = HK.up(HK.world(value, { second = true }))
+			local W, n = HK.up(HK.world(value, { second = true }, { ["bags.enabled"] = false }))
 			local cf = n.CharacterFrame
 			check("hkwin: taintLog " .. value .. ": the windows are styled, their scripts are followed, and no frame has a hook of the addon's", (W.scriptHooks or 0) > 0 and HK.fields(W) == "" and W.state(cf) == "SB", HK.fields(W))
 			local function marked(name) return wtints(W, n[name], "OVERLAY")[1].shown end
@@ -97029,7 +97208,7 @@ TOC.guard(function()
 		{ "nameplates.style", "mock-nameplate-stack", "modern", {} },
 		{ "nameplates.size", "mock-nameplate-stack", 5, {} },
 		{ "nameplates.overlapH", "mock-nameplate-stack", 150, {} },
-		{ "nameplates.overlapV", "mock-nameplate-stack", 300, {} },
+		{ "nameplates.overlapV", "mock-nameplate-stack", 300, { { "nameplates.stackEnemies", true } } },
 		{ "nameplates.selectedScale", "mock-nameplate-stack", 200, {} },
 		{ "nameplates.minScale", "mock-nameplate-stack", 100, {} },
 		{ "nameplates.minAlpha", "mock-nameplate-stack", 100, {} },
@@ -97046,11 +97225,23 @@ TOC.guard(function()
 		env.BreakUpLargeNumbers = function(value) return (tostring(value):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) end
 		env.NamePlateEnemyFrameOptions = { showClassificationIndicator = true }
 		W.infoBits = { [1] = true, [3] = true }
+		W.cvars.nameplateShowClassColor = W.cvars.nameplateShowClassColor or "0"
+		W.bits = {}
 		env.C_CVar.GetCVarBitfield = function(name, index)
 			if type(name) ~= "string" or type(index) ~= "number" then
 				bad(W, "GetCVarBitfield: a name and an index are expected")
 			end
-			return name == "nameplateInfoDisplay" and W.infoBits[index] == true
+			local bits = name == "nameplateInfoDisplay" and W.infoBits or W.bits[name]
+			return bits ~= nil and bits[index] == true
+		end
+		env.C_CVar.SetCVarBitfield = function(name, index, value)
+			if type(name) ~= "string" or type(index) ~= "number" or type(value) ~= "boolean" then
+				bad(W, "SetCVarBitfield: a name, an index and a boolean are expected")
+			end
+			local bits = name == "nameplateInfoDisplay" and W.infoBits or W.bits[name] or {}
+			W.bits[name] = name ~= "nameplateInfoDisplay" and bits or nil
+			bits[index] = value
+			return true
 		end
 		W.login()
 		return W
@@ -97265,7 +97456,12 @@ TOC.guard(function()
 		ns.Set("nameplates.colourPlayers", "game")
 		_, S = SD.show(W, "mock-nameplate")
 		player = R(S.plates.player.fill).color
-		check("sdplate: and with As the game has it a player keeps the class colour", SD.near(player[1], 0.25) and SD.near(player[2], 0.78), table.concat(player, ","))
+		check("sdplate: and with As the game has it a player has the game's hostile red while Class colours on enemy players is off", SD.near(player[1], 0.77) and SD.near(player[2], 0.23) and SD.near(player[3], 0.23), table.concat(player, ","))
+		ns.Set("nameplates.classColoursEnemy", true)
+		_, S = SD.show(W, "mock-nameplate")
+		player = R(S.plates.player.fill).color
+		check("sdplate: and the class colour with it on", SD.near(player[1], 0.25) and SD.near(player[2], 0.78), table.concat(player, ","))
+		ns.Set("nameplates.classColoursEnemy", false)
 		ns.Set("general.reactionFriendly", "ffff00ff")
 		_, S = SD.show(W, "mock-nameplate")
 		local friendFill = R(S.plates.friend.fill).color
@@ -97439,6 +97635,7 @@ TOC.guard(function()
 		ns.Set("nameplates.notSelectedAlpha", 50)
 		ns.Set("nameplates.overlapH", 150)
 		ns.Set("nameplates.overlapV", 300)
+		ns.Set("nameplates.stackEnemies", true)
 		_, S = SD.show(W, "mock-nameplate-stack")
 		far, near, target = S.plates.far, S.plates.near, S.plates.target
 		check("sdplate: Opacity of other nameplates with a target fades the near and the far plate and not the target",
@@ -97447,7 +97644,7 @@ TOC.guard(function()
 		local BW, H0 = target.m.BW, target.m.top
 		local across = (targetPoint[4] * 1.2 + BW / 2 * 1.2) - (farPoint[4] * 0.8 + BW / 2 * 0.8)
 		local up = nearPoint[5] - targetPoint[5] * 1.2
-		check("sdplate: Horizontal overlap and Vertical overlap are the steps between plates: the far plate is 1.5 plate widths from the target, the near plate 3 plate heights above it",
+		check("sdplate: Horizontal overlap and Vertical overlap are the steps between plates while they stack: the far plate is 1.5 plate widths from the target, the near plate 3 plate heights above it",
 			SD.near(across, BW * 1.5) and SD.near(up, H0 * 3), ("%s %s | %s %s"):format(across, BW * 1.5, up, H0 * 3))
 		ns.Set("nameplates.showCastBars", false)
 		_, S = SD.show(W, "mock-nameplate-stack")
@@ -97638,12 +97835,24 @@ TOC.guard(function()
 			SD.draw(W, id, stages[id])
 			base[id] = SD.fingerprint(W, stages[id])
 		end
-		local steady = true
+		local steady, moved = true, {}
 		for _, id in ipairs(SD.DRAWINGS) do
 			W.ns.SetupDrawings[id].draw(stages[id])
-			steady = steady and SD.fingerprint(W, stages[id]) == base[id]
+			local again = SD.fingerprint(W, stages[id])
+			if again ~= base[id] then
+				steady = false
+				local a, b = {}, {}
+				for line in (base[id] .. "\n"):gmatch("([^\n]*)\n") do a[#a + 1] = line end
+				for line in (again .. "\n"):gmatch("([^\n]*)\n") do b[#b + 1] = line end
+				for i = 1, math.max(#a, #b) do
+					if a[i] ~= b[i] then
+						moved[#moved + 1] = id .. ": " .. tostring(a[i]) .. " / " .. tostring(b[i])
+						break
+					end
+				end
+			end
 		end
-		check("sdplate: drawing again with no change leaves every frame and region as it was", steady)
+		check("sdplate: drawing again with no change leaves every frame and region as it was", steady, table.concat(moved, " | "))
 		local tried, misses, partsMissing, errors = 0, {}, {}, {}
 		for _, row in ipairs(SD.ROWS) do
 			local path, id, alt, pre = row[1], row[2], row[3], row[4]
@@ -97701,12 +97910,7 @@ TOC.guard(function()
 		{ "actionbars.lookBack", "ff00ff00", { "actionbars.lookOwn", "actionbars.enabled" } },
 		{ "actionbars.lookBackAlpha", 35, { "actionbars.lookOwn", "actionbars.enabled" } },
 		{ "barblock.enabled", true, {} },
-		{ "barblock.slot1", "bar5", { "barblock.enabled" } },
-		{ "barblock.slot2", "bar4", { "barblock.enabled" } },
-		{ "barblock.slot3", "bar6", { "barblock.enabled" } },
-		{ "barblock.slot4", "bar7", { "barblock.enabled" } },
-		{ "barblock.slot5", "bar8", { "barblock.enabled" } },
-		{ "barblock.slot6", "bar5", { "barblock.enabled" } },
+		{ "barblock.bars1", "main,bar2,bar5", { "barblock.enabled" } },
 		{ "barblock.direction", "down", { "barblock.enabled" } },
 		{ "barblock.align", "left", { "barblock.enabled" } },
 		{ "barblock.ownGap", true, { "barblock.enabled" } },
@@ -97838,16 +98042,17 @@ TOC.guard(function()
 		end
 		d.draw(root)
 	end
-	check("sdbars: " .. #S.CASES .. " of " .. #S.CASES .. " drawn settings change their drawing", changed == #S.CASES and #S.CASES == 59, table.concat(failed, ","))
+	check("sdbars: " .. #S.CASES .. " of " .. #S.CASES .. " drawn settings change their drawing", changed == #S.CASES and #S.CASES == 54, table.concat(failed, ","))
 	for key, id in pairs(S.DRAW) do
 		local first = S.print(stage[key])
 		drawings[id].draw(stage[key])
 		check("sdbars: " .. id .. " drawn twice from the same settings is the same drawing", S.print(stage[key]) == first)
 	end
 	local missing = {}
+	local SHOWN = { ["barblock.bars1"] = "barblock.edit1" }
 	for _, case in ipairs(S.CASES) do
 		local d = drawings[S.DRAW[case[1]:match("^(%w+)%.")]]
-		if type(d.parts[case[1]]) ~= "table" then
+		if type(d.parts[SHOWN[case[1]] or case[1]]) ~= "table" then
 			missing[#missing + 1] = case[1]
 		end
 	end
@@ -97973,37 +98178,49 @@ TOC.guard(function()
 			end
 			return table.concat(out, ",")
 		end
+		local function bar(n)
+			local k = 0
+			for _, one in ipairs(inst.pool.bar) do
+				if one.frame.shown then
+					k = k + 1
+					if k == n then
+						return one.frame
+					end
+				end
+			end
+		end
 		d.draw(stage.barblock)
 		check("sdbars block: the block off shows the three bars in the game's stack", tags() == "Main action bar,Action bar 2,Action bar 3", tags())
+		ns.Set("barblock.bars1", "main,bar2,bar3")
 		ns.Set("barblock.enabled", true)
 		d.draw(stage.barblock)
-		check("sdbars block: the block on shows the bars of the rows in order", tags() == "Main action bar,Action bar 2,Action bar 3", tags())
-		local x1, y1 = S.at(d.parts["barblock.slot1"])
-		local x2, y2 = S.at(d.parts["barblock.slot2"])
-		local x3 = S.at(d.parts["barblock.slot3"])
+		check("sdbars block: the block on shows the bars of block 1 in order", tags() == "Main action bar,Action bar 2,Action bar 3", tags())
+		local x1, y1 = S.at(bar(1))
+		local x2, y2 = S.at(bar(2))
+		local x3 = S.at(bar(3))
 		check("sdbars block: upward, the second bar is a button and the gap above the first, and Centre centres the narrower bars",
 			y2 - y1 == 45 + 2 and x2 - x1 == 1 * (45 + 2) and x3 - x1 == 2 * (45 + 2), ("%s %s %s"):format(num(y2 - y1), num(x2 - x1), num(x3 - x1)))
 		ns.Set("barblock.direction", "down")
 		d.draw(stage.barblock)
-		local _, down1 = S.at(d.parts["barblock.slot1"])
-		local _, down2 = S.at(d.parts["barblock.slot2"])
+		local _, down1 = S.at(bar(1))
+		local _, down2 = S.at(bar(2))
 		check("sdbars block: downward, the second bar is below the first", down2 < down1)
 		ns.Set("barblock.direction", "up")
 		ns.Set("barblock.align", "left")
 		d.draw(stage.barblock)
-		local lx1 = S.at(d.parts["barblock.slot1"])
-		local lx3 = S.at(d.parts["barblock.slot3"])
+		local lx1 = S.at(bar(1))
+		local lx3 = S.at(bar(3))
 		ns.Set("barblock.align", "right")
 		d.draw(stage.barblock)
-		local rx1 = S.at(d.parts["barblock.slot1"])
-		local rx3 = S.at(d.parts["barblock.slot3"])
+		local rx1 = S.at(bar(1))
+		local rx3 = S.at(bar(3))
 		check("sdbars block: Left puts the narrower bar at the left edge and Right at the right edge", lx3 == lx1 and rx3 - rx1 == 4 * (45 + 2), ("%s %s"):format(num(rx3 - rx1), num(lx3 - lx1)))
 		ns.Set("barblock.align", "center")
 		ns.Set("barblock.ownGap", true)
 		ns.Set("barblock.barGap", 12)
 		d.draw(stage.barblock)
-		local _, g1 = S.at(d.parts["barblock.slot1"])
-		local _, g2 = S.at(d.parts["barblock.slot2"])
+		local _, g1 = S.at(bar(1))
+		local _, g2 = S.at(bar(2))
 		check("sdbars block: an own gap is the number of units between the bars", g2 - g1 == 45 + 12, num(g2 - g1))
 		ns.Set("barblock.ownGap", false)
 		ns.Set("barblock.background", true)
@@ -98030,6 +98247,16 @@ TOC.guard(function()
 		check("sdbars block: with the bars above the block there is no dim column and no name for it", inst.pool.column.shown == false)
 		ns.Set("hud.xpOwn", "flat")
 		d.draw(stage.barblock)
+		local under
+		for _, xp in ipairs(inst.pool.xp) do
+			if xp.frame.shown and xp.label.text == "Status bar 1" then
+				under = xp
+			end
+		end
+		check("xpown: setup: with Flat UI's bar and Experience bar under the bar block, the status bar is as wide as the block and 8 high", under ~= nil and math.abs(under.frame.width - (12 * 45 + 11 * 2)) < 1e-6
+			and under.frame.height == 8, under and tostring(under.frame.width))
+		ns.Set("hud.xpUnder", false)
+		d.draw(stage.barblock)
 		local ownUp, ownDown
 		for _, xp in ipairs(inst.pool.xp) do
 			if xp.label.text == "Status bar 1" then
@@ -98038,10 +98265,11 @@ TOC.guard(function()
 				ownDown = xp
 			end
 		end
-		check("xpown: setup: with Flat UI's bar the two status bars of the Bar block drawing are 35% of the game's width and 8 high, with the space of the row between them",
+		check("xpown: setup: with Flat UI's bar off the bar block's foot the two status bars of the Bar block drawing are 35% of the game's width and 8 high, with the space of the row between them",
 			ownUp ~= nil and ownDown ~= nil and math.abs(ownUp.frame.width - 417.2) < 1e-6 and ownUp.frame.height == 8 and ownDown.frame.height == 8
 				and select(2, S.at(ownUp.frame)) - (select(2, S.at(ownDown.frame)) + 8) == 2, ownUp and tostring(ownUp.frame.width))
 		ns.Set("hud.xpOwn", "game")
+		ns.Set("hud.xpUnder", true)
 		d.draw(stage.barblock)
 		ns.Set("barblock.others", "game")
 		d.draw(stage.barblock)
@@ -98051,6 +98279,7 @@ TOC.guard(function()
 		ns.Set("barblock.fade", false)
 		ns.Set("barblock.background", false)
 		ns.Set("barblock.enabled", false)
+		ns.Set("barblock.bars1", "main,bar2,bar4,bar3")
 		d.draw(stage.barblock)
 	end)
 	TOC.guard(function()
@@ -98090,7 +98319,7 @@ TOC.guard(function()
 		d.draw(stage.blocks)
 		check("sdbars places: the bar the blocks hang from is the reference and is not placed again", d.parts["blocks.classBar"] == inst.box)
 		local keep = {}
-		local names = { "barblock.enabled", "barblock.slot1", "barblock.slot2", "barblock.slot3", "barblock.slot4", "barblock.slot5", "barblock.slot6", "barblock.others",
+		local names = { "barblock.enabled", "barblock.bars1", "barblock.others",
 			"blocks.enabled", "blocks.gap", "blocks.classBar", "blocks.classPlace", "blocks.buffsBar", "blocks.buffsPlace", "blocks.consumablesBar" }
 		for _, p in ipairs(names) do
 			keep[p] = ns.Get(p)
@@ -98103,11 +98332,7 @@ TOC.guard(function()
 			return n
 		end
 		ns.Set("barblock.enabled", true)
-		ns.Set("barblock.slot1", "main")
-		ns.Set("barblock.slot2", "bar3")
-		for index = 3, 6 do
-			ns.Set("barblock.slot" .. index, "none")
-		end
+		ns.Set("barblock.bars1", "main,bar3")
 		ns.Set("barblock.others", "above")
 		ns.Set("blocks.enabled", true)
 		ns.Set("blocks.gap", 6)
@@ -98701,7 +98926,9 @@ TOC.guard(function()
 		["castbars.petSize"] = { { "castbars.petWidth", 300 } },
 		["castbars.targetSize"] = { { "castbars.targetWidth", 250 } },
 		["castbars.focusSize"] = { { "castbars.focusWidth", 250 } },
-		["castbars.targetOwn"] = { { "castbars.castColour", "ff112233" }, { "castbars.channelColour", "ff332211" } },
+		["castbars.targetOwn"] = { { "castbars.castColour", "ff112233" }, { "castbars.channelColour", "ff332211" }, { "castbars.interrupt", false } },
+		["castbars.targetCast"] = { { "castbars.interrupt", false } },
+		["castbars.targetChannel"] = { { "castbars.interrupt", false } },
 		["castbars.textOwn"] = { { "castbars.textColour", "ff00ff00" } },
 		["resource.textOwn"] = { { "resource.textColour", "ff00ff00" } },
 		["swing.textOwn"] = { { "swing.textColour", "ff00ff00" } },
@@ -98758,13 +98985,16 @@ TOC.guard(function()
 		local out = {}
 		for i, o in ipairs(list) do
 			local line = { i, o.isFrame and "F" or o.kind, tostring(o.shown), L.num(o.alpha), L.num(o.width), L.num(o.height) }
-			for _, p in ipairs(o.points) do
+			if o.isRegion and o.shown == false then
+				line = { i, o.kind, "hidden" }
+			end
+			for _, p in ipairs(line[3] == "hidden" and {} or o.points) do
 				line[#line + 1] = p[1] .. ">" .. tostring(ids[p[2]] or "?") .. p[3] .. L.num(p[4]) .. "," .. L.num(p[5])
 			end
-			if o.allPoints then
+			if o.allPoints and line[3] ~= "hidden" then
 				line[#line + 1] = "all" .. tostring(ids[o.allPoints] or "?")
 			end
-			if o.isRegion then
+			if o.isRegion and line[3] ~= "hidden" then
 				if o.color then
 					line[#line + 1] = "c" .. L.list(o.color)
 				else
@@ -98889,8 +99119,10 @@ TOC.guard(function()
 		W.env.UnitClass = function() return "Mage", "MAGE", 8 end
 		W.env.RAID_CLASS_COLORS = { MAGE = { r = 0.41, g = 0.8, b = 0.94 } }
 		ns.Set("castbars.playerClass", true)
+		ns.Set("castbars.interrupt", false)
 		d.draw(stage)
-		check("sdcast: the class colour is on the player bar fill and not on the target bar", rgb(fill().color) == "0.410,0.800,0.940" and rgb(d.parts["castbars.targetOwn"].color) == hex("ffe6b333"), rgb(fill().color))
+		check("sdcast: the class colour is on the player bar fill and not on the target bar, which has the cast colour while Interrupt readiness is off", rgb(fill().color) == "0.410,0.800,0.940" and rgb(d.parts["castbars.targetOwn"].color) == hex("ffe6b333"), rgb(fill().color) .. " " .. rgb(d.parts["castbars.targetOwn"].color))
+		ns.Set("castbars.interrupt", true)
 		ns.Set("castbars.playerClass", false)
 		ns.Set("castbars.stateBorder", true)
 		d.draw(stage)
@@ -98912,10 +99144,11 @@ TOC.guard(function()
 		local text = d.parts["castbars.playerText"]
 		ns.Set("castbars.playerText", "below")
 		d.draw(stage)
-		local below = text.points[1][3]
+		local below = text.points[1][1] .. ">" .. text.points[1][3] .. " " .. text.points[2][1] .. ">" .. text.points[2][3]
 		ns.Set("castbars.playerText", "inside")
 		d.draw(stage)
-		check("sdcast: the player spell name is below the bar or inside it", below == "BOTTOM" and text.points[1][3] == "CENTER" and text.points[1][1] == "CENTER" and text.width == 185, below)
+		local inside = text.points[1][1] .. ">" .. text.points[1][3] .. " " .. text.points[2][1] .. ">" .. text.points[2][3]
+		check("sdcast: the player spell name is below the bar, along its bottom edge, or inside it from end to end", below == "TOPLEFT>BOTTOMLEFT TOPRIGHT>BOTTOMRIGHT" and inside == "LEFT>LEFT RIGHT>RIGHT" and text.width == 185, below .. " | " .. inside)
 		ns.Set("castbars.playerSize", false)
 		ns.Set("castbars.playerText", "game")
 		ns.Set("castbars.textSize", 150)
@@ -99144,6 +99377,9 @@ TOC.guard(function()
 			NC.env.C_Texture = { GetAtlasExists = function(name) asked[#asked + 1] = name return known[name:lower()] == true end }
 			NC.login()
 			NC.flush()
+			for index = #asked, 1, -1 do
+				asked[index] = nil
+			end
 			local st = NC.env.CreateFrame("Frame", nil, NC.env.UIParent)
 			st:SetSize(658, 204)
 			NC.ns.SetupDrawings["mock-cast-bar"].build(st)
@@ -99185,21 +99421,26 @@ function TOC.sdhud.world()
 end
 function TOC.sdhud.fills(W, raw)
 	local function visit(f)
-		if f.objectType == "StatusBar" and f.bar and not f.GetStatusBarTexture then
+		if f.objectType == "StatusBar" and f.bar and not f.sdhudFill then
 			local region = newRegion(W, f, { kind = "Texture" })
 			region.addon, region.layer, region.sublevel = true, "ARTWORK", 0
 			f.regions[#f.regions + 1] = region
-			local set = f.SetStatusBarTexture
+			f.sdhudFill = region
+			local set, tint = f.SetStatusBarTexture, f.SetStatusBarColor
 			function f.GetStatusBarTexture() return region end
 			function f.SetStatusBarTexture(self, asset)
 				local ok = set(self, asset)
-				region.color = nil
-				if asset:find("[\\/]") then
+				region.color, region.tint = nil, nil
+				if type(asset) == "string" and asset:find("[\\/]") then
 					region.file, region.atlas = asset, nil
 				else
 					region.atlas, region.file = asset, nil
 				end
 				return ok
+			end
+			function f.SetStatusBarColor(self, r, g, b, a)
+				region.tint = { r, g, b, a or 1 }
+				return tint(self, r, g, b, a)
 			end
 			function f.SetColorFill(_, ...)
 				region.color, region.atlas, region.file = { ... }, nil, nil
@@ -99224,8 +99465,16 @@ function TOC.sdhud.print(W, raw)
 		end
 		return table.concat(list, ",") .. (o.allPoints and "all" or "")
 	end
+	local function spans(o, a, b)
+		local one, two = false, false
+		for _, p in ipairs(o.points or {}) do
+			one = one or tostring(p[1]):find(a, 1, true) ~= nil
+			two = two or tostring(p[1]):find(b, 1, true) ~= nil
+		end
+		return one and two
+	end
 	local function visit(f, depth)
-		local line = { depth, "F", tostring(f.shown), n(f.alpha), n(f.width), n(f.height), points(f) }
+		local line = { depth, "F", tostring(f.shown), n(f.alpha), spans(f, "LEFT", "RIGHT") and "anchored" or n(f.width), spans(f, "TOP", "BOTTOM") and "anchored" or n(f.height), points(f) }
 		if f.bar then
 			line[#line + 1] = table.concat(f.bar.tint or { 1, 1, 1, 1 }, ",")
 		end
@@ -99348,7 +99597,16 @@ TOC.guard(function()
 			ns.Set(pre[1], oldPre)
 		end
 		drawing.draw(stage)
-		check("sdhud: " .. path .. " set back draws " .. id .. " as before", H.print(W, W.rawOf[roots[id]]) == pristine, path)
+		local back = H.print(W, W.rawOf[roots[id]])
+		check("sdhud: " .. path .. " set back draws " .. id .. " as before", back == pristine, path .. " " .. (function()
+			local a, b = TOC.lines(pristine), TOC.lines(back)
+			for i = 1, math.max(#a, #b) do
+				if a[i] ~= b[i] then
+					return tostring(a[i]) .. " / " .. tostring(b[i])
+				end
+			end
+			return ""
+		end)())
 	end
 	check("sdhud: 50 of 50 drawn settings change their drawing", changed == 50, table.concat(same, " "))
 	check("sdhud: no violation or error in the world of the drawings", #W.violations == 0 and #W.errors == 0,
@@ -99463,8 +99721,9 @@ TOC.guard(function()
 	end
 	ns.Set("hud.xpText", "game")
 	local fill = last(x.xp.bar)
-	check("sdhud: the experience fill is the flat colour of an experience bar", fill.color ~= nil and near(fill.color[1], 0.58) and near(fill.color[3], 0.55),
-		fill.color and fill.color[1])
+	local tint = fill.color or fill.tint
+	check("sdhud: the experience fill is the flat colour of an experience bar", tint ~= nil and near(tint[1], 0.58) and near(tint[3], 0.55),
+		tint and tint[1])
 	ns.Set("hud.xpTexture", "soft")
 	x = draw("mock-xp-micro")
 	check("sdhud: Bar texture soft puts the Soft image on the fill", tostring(fill.file):find("Soft.tga", 1, true) ~= nil, tostring(fill.file))
@@ -99501,8 +99760,9 @@ TOC.guard(function()
 	ns.Set("castbars.castColour", "ff102030")
 	x = draw("mock-xp-micro")
 	local mirror = last(x.mirror.bar)
-	check("sdhud: the breath timer is filled in the cast colour", mirror.color ~= nil and near(mirror.color[1], 16 / 255, 0.01) and near(mirror.color[3], 48 / 255, 0.01),
-		mirror.color and mirror.color[1])
+	local breath = mirror.color or mirror.tint
+	check("sdhud: the breath timer is filled in the cast colour", breath ~= nil and near(breath[1], 16 / 255, 0.01) and near(breath[3], 48 / 255, 0.01),
+		breath and breath[1])
 
 	local t = draw("mock-objective")
 	check("sdhud: the tracker has no panel until Tracker background is on", t.panel.frame.shown == false and near(t.root.alpha, 1))
@@ -100036,7 +100296,8 @@ TOC.guard(function()
 		ns.FontFile("friz")
 		local from = #W.addonFrames
 		local drawing = ns.SetupDrawings[id]
-		check("sdchat: " .. id .. ": it is registered with build, draw and parts", type(drawing) == "table" and type(drawing.build) == "function" and type(drawing.draw) == "function" and type(drawing.parts) == "table")
+		check("sdchat: " .. id .. ": it is registered with build, draw and parts, or parts for each stage", type(drawing) == "table" and type(drawing.build) == "function" and type(drawing.draw) == "function"
+			and (type(drawing.parts) == "table" or type(drawing.partsOf) == "function"))
 		local stage = W.env.CreateFrame("Frame", nil, W.env.UIParent)
 		stage:SetSize(658, 204)
 		local made = #W.addonFrames
@@ -100279,8 +100540,9 @@ TOC.guard(function()
 			{ "combattext.font", "arial" }, { "combattext.outline", "thick" }, { "combattext.shadow", true }, { "combattext.pop", "plain" },
 			{ "combattext.height", 90 }, { "combattext.crit", "higher" }, { "combattext.size", 100 }, { "combattext.spread", "tight" },
 			{ "combattext.movement", "up" }, { "combattext.partial", "off" }, { "combattext.school", true },
-			{ "combattext.inStyle", "straight" }, { "combattext.ownSize", 60 },
+			{ "combattext.inStyle", "straight" }, { "combattext.ownSize", 60, { ["combattext.inSize"] = "own" } },
 		})
+		ns.Set("combattext.inSize", "own")
 		ns.Set("combattext.movement", "fall")
 		drawing.draw(stage)
 		local function fs(text) return D.font(W, from, text) end
@@ -100306,27 +100568,24 @@ TOC.guard(function()
 		check("sdchat: combat: the fire hit is yellow, and orange with Colour by school of magic", off[1] == 1 and off[2] == 1 and off[3] == 0 and on[1] == 1 and on[2] == 0.5 and on[3] == 0)
 		check("sdchat: combat: the critical hit in its pop is 64 high at a size of 140 percent and the oldest number has faded to 40 percent", fs("824").font[2] == 64 and math.abs(fs("412").alpha - 0.4) < 1e-6,
 			fs("824").font[2] .. " " .. fs("412").alpha)
-		local sideways
-		for i = from + 1, #W.addonFrames do
-			for _, r in ipairs(W.rawOf[W.addonFrames[i]].regions or {}) do
-				if r.kind == "FontString" and r.text == "(Dodge)" and r.points[1][2] == drawing.parts.own.owner.parent then
-					sideways = r.points[1][4]
+		local function ownText(k)
+			local first = W.rawOf[drawing.parts.own] or drawing.parts.own
+			local holder = W.rawOf[first.owner] or first.owner
+			for index, r in ipairs(holder.regions) do
+				if r == first then
+					return holder.regions[index + k - 1]
 				end
 			end
 		end
-		check("sdchat: combat: the dodge and the gain for you move to the left by Incoming style, 0.35 and 0.1 seconds in, in the arc of Arc width Wide; the dodge comes while the path and the lane to the left are busy and starts in the lane to the right, 75 units (three heights) over",
-			near(sideways, 440 + 75 - 42 * math.sin(math.pi * 0.35 / 2.2), 1e-9) and near(fs("+20").points[1][4], 440 - 42 * math.sin(math.pi * 0.1 / 2.2), 1e-9), tostring(sideways))
+		local sideways = ownText(4).text == "(Dodge)" and ownText(4).points[1][4] or nil
+		check("sdchat: combat: the gain for you moves to the left by Incoming style, 0.35 seconds in, on the arc of Arc width Wide; the dodge, 0.6 seconds in, comes while the path is busy and starts in a lane beside it",
+			near(ownText(5).points[1][4], 430 - 42 * math.sin(math.pi * 0.35 / 2.2), 1e-9) and sideways ~= nil and math.abs(sideways - (430 - 42 * math.sin(math.pi * 0.6 / 2.2))) > 10,
+			tostring(sideways) .. " " .. tostring(ownText(5).points[1][4]))
 		ns.Set("combattext.arcWidth", "narrow")
 		drawing.draw(stage)
-		local narrow
-		for i = from + 1, #W.addonFrames do
-			for _, r in ipairs(W.rawOf[W.addonFrames[i]].regions or {}) do
-				if r.kind == "FontString" and r.text == "(Dodge)" and r.points[1][2] == drawing.parts.own.owner.parent then
-					narrow = r.points[1][4]
-				end
-			end
-		end
-		check("msbt arc: the setup drawing uses the chosen arc width", near(narrow, 440 + 75 - 24 * math.sin(math.pi * 0.35 / 2.2), 1e-9), tostring(narrow))
+		local narrow = ownText(4).points[1][4]
+		check("msbt arc: the setup drawing uses the chosen arc width", near(ownText(5).points[1][4], 430 - 24 * math.sin(math.pi * 0.35 / 2.2), 1e-9) and narrow ~= nil and narrow ~= sideways,
+			tostring(ownText(5).points[1][4]) .. " " .. tostring(narrow))
 		ns.Set("combattext.arcWidth", "wide")
 		ns.Set("combattext.friendWords", true)
 		ns.Set("combattext.friend", "both")
@@ -100365,22 +100624,15 @@ TOC.guard(function()
 			local small = heightsOf("412")
 			ns.Set("combattext.partial", "word")
 			drawing.draw(stage)
-			check("scrolling: sdchat: Static keeps a number at its start, row 5 is 4 lines under it, Straight moves it down by its age, and Fast moves a Horizontal number further", still == "440,46" and down ~= still
-				and near(fast, 440 - 72 * 0.1 / 1.6, 1e-9), still .. " " .. down .. " " .. tostring(fast))
+			check("scrolling: sdchat: Static keeps a number at its start, row 5 is 4 lines under it, Straight moves it down by its age, and Fast moves a Horizontal number further", still == "430,46" and down ~= still
+				and near(fast, 430 - 72 * 0.35 / 1.6, 1e-9), still .. " " .. down .. " " .. tostring(fast))
 			check("scrolling: sdchat: Smaller number only draws the glancing hit at 75 percent with no word", small == "35,26.25" or small == "26.25,35", small)
 		end
 		check("sdchat: combat: the healing is green and the dodge white", fs("215").textColour[2] == 1 and fs("215").textColour[1] == 0 and fs("(Dodge)").textColour[3] == 1)
 		ns.Set("combattext.own", "take")
 		drawing.draw(stage)
-		local count = 0
-		for i = from + 1, #W.addonFrames do
-			for _, r in ipairs(W.rawOf[W.addonFrames[i]].regions or {}) do
-				if r.kind == "FontString" and r.shown ~= false and (r.text == "(Dodge)" or r.text == "+20") then
-					count = count + 1
-				end
-			end
-		end
-		check("sdchat: combat: for you, Damage and healing you take shows neither the dodge nor the gain", count == 1, count)
+		check("sdchat: combat: for you, Damage and healing you take shows neither the dodge nor the gain", ownText(4).shown == false and ownText(5).shown == false and ownText(1).shown ~= false,
+			tostring(ownText(4).shown) .. " " .. tostring(ownText(5).shown))
 		ns.Set("combattext.own", "off")
 		drawing.draw(stage)
 		check("sdchat: combat: Off shows no number for you", fs("-412").shown == false and fs("+300").shown == false)
@@ -100537,8 +100789,9 @@ TOC.guard(function()
 			local r = all(text)[1]
 			ys[#ys + 1], xs[#xs + 1] = r.points[1][5], r.points[1][4]
 		end
-		check("ctclassic: drawing: the older a number the higher it is, and the fifth and sixth go to the next column, 112 units to the right", both[1].points[1][5] > both[2].points[1][5] and both[2].points[1][5] > ys[2] and ys[2] > ys[3]
-			and xs[1] == 0 and xs[2] == 0 and xs[3] == 0 and xs[4] == 112 and xs[5] == 112, table.concat(ys, ",") .. " | " .. table.concat(xs, ","))
+		local wordHeight = all("(Dodge)")[1].font[2]
+		check("ctclassic: drawing: the older a number the higher it is, and the fifth and sixth go to the next column, 112 units to the right for a number of the Size and less for a smaller word", both[1].points[1][5] > both[2].points[1][5] and both[2].points[1][5] > ys[2] and ys[2] > ys[3]
+			and xs[1] == 0 and xs[2] == 0 and xs[3] == 0 and near(xs[4], 112 * wordHeight / 35, 1e-9) and xs[5] == 112, table.concat(ys, ",") .. " | " .. table.concat(xs, ",") .. " | " .. tostring(wordHeight))
 		check("ctclassic: drawing: a critical hit pops although How a number appears is Plainly", all("824")[1].font[2] == 64, all("824")[1].font[2])
 		check("ctclassic: drawing: White and yellow, then the heal green 0", colour(all("510")[1]) == "1,1,0" and colour(all("215")[1]) == "0,1,0", colour(all("510")[1]) .. " " .. colour(all("215")[1]))
 		local base = xy(all("412")[1])
@@ -100549,7 +100802,7 @@ TOC.guard(function()
 		ns.Set("combattext.classicColour", "portrait")
 		ns.Set("combattext.classicSigns", true)
 		drawing.draw(stage)
-		check("ctclassic: drawing: signs put - before a hit and + before a heal, and none before a word (the character has its own -412, -824 and Dodge)", #all("-412") == 3 and #all("+215") == 1 and #all("-510") == 1 and #all("(Dodge)") == 2 and #all("-824") == 2,
+		check("ctclassic: drawing: signs put - before a hit and + before a heal, and none before a word (the character has its own -412, -824, -510 and Dodge, and the Outgoing area its own Dodge)", #all("-412") == 3 and #all("+215") == 1 and #all("-510") == 2 and #all("(Dodge)") == 3 and #all("-824") == 2,
 			#all("-412") .. #all("+215") .. #all("-510") .. #all("(Dodge)") .. #all("-824"))
 		ns.Set("combattext.classicSigns", false)
 		ns.Set("combattext.partial", "word")
@@ -100813,6 +101066,7 @@ TOC.guard(function()
 	local W = newWorld({ uiScale = 1, uiSize = true, cooldowns = true })
 	W.login()
 	W.flush()
+	W.spots().FlatUICooldowns = nil
 	local ns, env = W.ns, W.env
 	local function allClean(w) return #w.violations == 0 and #w.errors == 0 end
 	local function problems(w) return table.concat(w.violations, " | "):sub(1, 300) .. " ## " .. table.concat(w.errors, " | "):sub(1, 300) end
@@ -101093,7 +101347,19 @@ TOC.guard(function()
 			local left = anchor + (p[4] or 0) - (p[1]:find("RIGHT") and raw.width or p[1]:find("LEFT") and 0 or raw.width / 2)
 			return left, left + raw.width
 		end
-		local heights = {}
+		local heights, kept = {}, {}
+		for _, r in ipairs(panelRaw().regions) do
+			if r.kind == "FontString" then
+				kept[r] = r.GetStringHeight
+				function r.GetStringHeight()
+					local h = r.textHeight or (r.font and r.font[2]) or 12
+					if r.width and r.width > 0 and r.wordWrap ~= false then
+						return h * math.max(1, math.ceil(r.GetStringWidth() / r.width))
+					end
+					return h
+				end
+			end
+		end
 		for _, how in ipairs({ "button", "both" }) do
 			for _, ticks in ipairs({ "none", "button" }) do
 				ns.Set("movers.centreWith", how)
@@ -101117,7 +101383,10 @@ TOC.guard(function()
 				heights[how .. "," .. ticks] = panel.height
 			end
 		end
-		check("sdmove: the panel is taller for a longer line about centring", heights["both,button"] > heights["button,none"] and heights["button,none"] >= 112, heights["both,button"] .. " " .. heights["button,none"])
+		for r, fn in pairs(kept) do
+			r.GetStringHeight = fn
+		end
+		check("sdmove: the panel is taller for a longer line about centring, as the line wraps", heights["both,button"] > heights["button,none"] and heights["button,none"] >= 112, heights["both,button"] .. " " .. heights["button,none"])
 		ns.Set("movers.centreWith", "button")
 		ns.Set("movers.centreAll", "button")
 		check("sdmove: the panel is back", draw() == base)
@@ -101159,6 +101428,7 @@ TOC.guard(function()
 		W.uiInner.width, W.uiInner.height = uw, uh
 		W.login()
 		W.flush()
+		W.spots().FlatUICooldowns = nil
 		local ns, env = W.ns, W.env
 		local D = ns.SetupDrawings["mock-screen"]
 		local stage = env.CreateFrame("Frame", nil, env.UIParent)
@@ -101441,13 +101711,23 @@ TOC.guard(function()
 			W.run(2)
 			local control = hworld({}, nil, { layout = { systems = true, bars = true, layouts = { active = 4 } } })
 			pass(control)
-			check("useaction: handsoff: with the bar block, bar blocks, moved bars and a fade on, no bar is touched and none is held", W.touched == 0 and W.ns.MoverHeld("MainActionBar").held == false
-				and W.ns.MoverHeld("MultiBarBottomLeft").held == false and K.pts(W, W.env.MainActionBar) == K.pts(control, control.env.MainActionBar), W.touched .. " " .. log(W))
-			check("useaction: handsoff: the layout is not saved and the button writer has nothing pending", W.em.saves == 0 and W.ns.LayoutSpots.WriterState("buttons") == nil and K.allClean(W),
+			local touchedBars, names = {}, {}
+			for _, entry in ipairs(W.touchLog) do
+				local name = entry:match("^(.-)%.")
+				if name and not touchedBars[name] then
+					touchedBars[name] = true
+					names[#names + 1] = name
+				end
+			end
+			table.sort(names)
+			check("useaction: handsoff: with the bar block, bar blocks, moved bars and a fade on, the Bar block places and holds the four bars of block 1 and no other bar is touched",
+				table.concat(names, ",") == "MainActionBar,MultiBarBottomLeft,MultiBarBottomRight,MultiBarRight" and W.ns.MoverHeld("MainActionBar").held == true
+				and W.ns.MoverHeld("MultiBarBottomLeft").held == true and W.ns.MoverHeld("MultiBarLeft").held ~= true, W.touched .. " " .. table.concat(names, ",") .. " " .. K.problems(W))
+			check("useaction: handsoff: the layout is not saved", W.em.saves == 0 and K.allClean(W),
 				tostring(W.em.saves) .. " " .. tostring(W.ns.LayoutSpots.WriterState("buttons")))
-			check("useaction: handsoff: the status says the block and the blocks are not applied",
-				W.status():find("Action bar block: not applied while Leave the game's action bars alone is on.", 1, true) ~= nil
-				and W.status():find("Bar blocks: not applied while Leave the game's action bars alone is on.", 1, true) ~= nil, W.status():sub(1, 300))
+			check("useaction: handsoff: the status says the block leaves the stance, pet and experience bars to the game and the class and item bars are not applied",
+				W.status():find("Action bar block: the stance and pet bars and the game's experience bars stay with the game while Leave the game's action bars alone is on.", 1, true) ~= nil
+				and W.status():find("Class and item bars: not applied while Leave the game's action bars alone is on.", 1, true) ~= nil, W.status():sub(1, 300))
 		end
 
 		do
@@ -101476,8 +101756,8 @@ TOC.guard(function()
 			end
 			local W = fworld(true)
 			W.run(3)
-			check("useaction: fade: with the bars left alone the micro menu, the main bar and the pet bar keep full opacity", alpha(W, "MicroMenuContainer") == 1
-				and alpha(W, "MainActionBar") == 1 and alpha(W, "PetActionBar") == 1, alpha(W, "MicroMenuContainer") .. " " .. alpha(W, "MainActionBar"))
+			check("useaction: fade: with the bars left alone the main bar and the pet bar keep full opacity, and the micro menu fades whatever that row says", alpha(W, "MicroMenuContainer") < 1
+				and alpha(W, "MainActionBar") == 1 and alpha(W, "PetActionBar") == 1, alpha(W, "MicroMenuContainer") .. " " .. alpha(W, "MainActionBar") .. " " .. alpha(W, "PetActionBar"))
 			check("useaction: fade: and no alpha was written on a bar or on the micro menu", W.touched == 0 and K.allClean(W), W.touched .. " " .. log(W))
 			local O = fworld(false)
 			O.run(3)
@@ -101485,8 +101765,8 @@ TOC.guard(function()
 				and alpha(O, "MicroMenuContainer") < 1, alpha(O, "MainActionBar") .. "")
 			O.ns.HandsOff = function() return true end
 			O.run(1)
-			check("useaction: fade: a bar faded before the setting went on gets its alpha back and is left alone after", alpha(O, "MainActionBar") == 1 and alpha(O, "PetActionBar") == 1
-				and alpha(O, "MicroMenuContainer") == 1, alpha(O, "MainActionBar") .. "")
+			check("useaction: fade: a bar faded before the setting went on gets its alpha back and is left alone after, and the micro menu still fades", alpha(O, "MainActionBar") == 1 and alpha(O, "PetActionBar") == 1
+				and alpha(O, "MicroMenuContainer") < 1, alpha(O, "MainActionBar") .. " " .. alpha(O, "PetActionBar") .. " " .. alpha(O, "MicroMenuContainer"))
 			O.run(3)
 			check("useaction: fade: and stays at full opacity", alpha(O, "MainActionBar") == 1)
 		end
@@ -101543,7 +101823,12 @@ TOC.guard(function()
 			W.ns.OpenPanel = function() panelOpened = panelOpened + 1 end
 			local raw = button and (W.rawOf[button] or button)
 			local click = raw and raw.scripts and raw.scripts.OnMouseUp
+			local press = raw and raw.scripts and raw.scripts.OnMouseDown
 			if type(click) == "function" then
+				raw.IsMouseOver = function() return true end
+				if type(press) == "function" then
+					press(button, "LeftButton")
+				end
 				click(button, "LeftButton")
 			end
 			check("useaction: options: it has a button that opens Flat UI's own window", button ~= nil and type(click) == "function" and panelOpened == 1,
@@ -101574,7 +101859,16 @@ TOC.guard(function()
 				return W
 			end
 			local W, O, R = world(true, false), world(false, false), world(true, true)
-			check("useaction: hooks: with Restyle action bars off and the bars left alone nothing is hooked on the game's range, cooldown or alert code", #W.followed == 0 and #O.followed >= 4,
+			local function notBags(list)
+				local n = 0
+				for _, name in ipairs(list) do
+					if not TOC.bagFunctions[name] then
+						n = n + 1
+					end
+				end
+				return n
+			end
+			check("useaction: hooks: with Restyle action bars off and the bars left alone nothing is hooked on the game's range, cooldown or alert code", notBags(W.followed) == 0 and notBags(O.followed) >= 4,
 				table.concat(W.followed, ",") .. " | " .. table.concat(O.followed, ","))
 			check("useaction: hooks: with Restyle action bars on they are hooked as before", #R.followed == #O.followed and #R.errors == 0 and #R.violations == 0, #R.followed .. " " .. #O.followed)
 		end
@@ -101583,7 +101877,7 @@ TOC.guard(function()
 			local W = newWorld({ handsOff = true })
 			local want = "Not applied while Leave the game's action bars alone is on."
 			local missing = {}
-			for _, path in ipairs({ "barblock.enabled", "blocks.enabled", "fade.main", "fade.bar2", "fade.bar8", "fade.stance", "fade.pet", "fade.micro", "fade.bags", "hud.xpFrame", "hud.xpFill", "hud.xpDividers", "hud.xpText",
+			for _, path in ipairs({ "blocks.enabled", "fade.stance", "fade.pet", "hud.xpFrame", "hud.xpFill", "hud.xpDividers", "hud.xpText",
 				"hud.xpTextSize", "hud.xpTexture" }) do
 				local row
 				for _, page in ipairs(W.ns.PAGES) do

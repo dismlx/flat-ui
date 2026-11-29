@@ -2013,6 +2013,7 @@ end
 
 function P.Common(stage, cellsOf, arrange, canvas)
 	local S = P.Build(stage)
+	S.grid:SetScale(1)
 	P.Follow(S)
 	local sets = P.Sets()
 	local cw, ch
