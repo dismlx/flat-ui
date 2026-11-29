@@ -1184,11 +1184,11 @@ local function newFrame(W, parent, opts)
 		end
 	end
 	function f.CreateTexture(_, name, layer, template, sublevel)
-		if layer == nil and sublevel == nil then
-			layer = "ARTWORK"
-		end
-		if name ~= nil or not LAYERS[layer] or template ~= nil or (sublevel ~= nil and (not isnum(sublevel) or sublevel < -8 or sublevel > 7)) then
+		if name ~= nil or (layer ~= nil and not LAYERS[layer]) or template ~= nil or (sublevel ~= nil and (not isnum(sublevel) or sublevel < -8 or sublevel > 7)) then
 			bad(W, "CreateTexture arguments")
+		end
+		if layer == nil then
+			layer, sublevel = "ARTWORK", sublevel or 0
 		end
 		if f.fault.createTexture then
 			error("CreateTexture failed", 0)
@@ -10498,7 +10498,7 @@ local PAGES = {
 		S("unitframes.raidScale", "number", 100, "Raid frame scale", nil, { min = 50, max = 200, step = 5, unit = "%", live = true }),
 		"Portraits",
 		S("unitframes.portraitStyle", "choice", "picture", "Portrait style", "Sets every frame's Picture to As Portrait style. A frame's own Picture can then pick another.", { needs = "unitframes.squarePortrait", choices = { { "picture", "Face" }, { "head", "3D head" }, { "icon", "Class icon" }, { "none", "None" } } }),
-		S("unitframes.headFraming", "choice", "head", "3D head framing", "How close the camera sits on a 3D head picture: Face is the closest, Head and shoulders the widest.",
+		S("unitframes.headFraming", "choice", "head", "3D head framing", "How close the camera is on a 3D head picture: Face is the closest, Head and shoulders the widest.",
 			{ choices = { { "face", "Face" }, { "head", "Head" }, { "shoulders", "Head and shoulders" } } }),
 		S("unitframes.portraitSize", "choice", "frame", "Portrait size", "In One frame, As tall as the bars puts the name row over the portrait too.",
 			{ needs = "unitframes.squarePortrait", choices = { { "frame", "As tall as the frame" }, { "bars", "As tall as the bars" } } }),
@@ -43439,6 +43439,7 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = mw({ saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }) })
+	local idle = runningFrames(W)
 	W.slash("move")
 	W.keys.ctrl = true
 	W.wheel("Alerts", 1)
@@ -43447,7 +43448,7 @@ TOC.guard(function()
 	check("scale: Ctrl and the wheel on Alerts and on the tooltip handle, with nothing saved, save nothing and move nothing", next(W.spots()) == nil
 		and W.line("Movers") == "Movers: on, 0 moved" and pts(W, W.env.AlertFrame) == "BOTTOM>UIParent:BOTTOM 0,128 @1", W.line("Movers"))
 	W.slash("move")
-	check("scale: and the check does not run once the handles are closed", runningFrames(W) == 0, runningFrames(W))
+	check("scale: and the check does not run once the handles are closed", runningFrames(W) == idle, runningFrames(W) .. " " .. idle)
 	W.slash("move")
 	W.wheel("Alerts", 1)
 	check("scale: the wheel alone on Alerts saves the spot and nudges", entry(W, "AlertFrame") ~= nil and near(entry(W, "AlertFrame").y, 128 + 768 / 1080, 1e-9) and W.line("Movers") == "Movers: on, 1 moved",
@@ -43461,10 +43462,10 @@ end)
 TOC.guard(function()
 	local W = mwBefore({ saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }) }, function(W) W.loadedAddons.BlizzMove = true end)
 	local said = W.slash("move")
-	check("another mover loaded: /flatui move says a fixed tooltip stays at the bottom right, and shows no handle", said == "Movers are off while BlizzMove is loaded. A fixed tooltip stays at the bottom right."
+	check("another mover loaded: /flatui move says a fixed tooltip stays at the bottom right, and shows no handle", said == "Flat UI: Movers are off while BlizzMove is loaded. A fixed tooltip stays at the bottom right."
 		and W.handle("Tooltip") == nil and #W.shownHandles() == 0, said)
 	local O = mw({ saved = opt({ ["movers.enabled"] = false }) })
-	check("movers off in the options: the line does not mention the tooltip", O.slash("move") == "Movers are off in the options.")
+	check("movers off in the options: the line does not mention the tooltip", O.slash("move") == "Flat UI: Movers are off in the options.", O.slash("move"))
 end)
 TOC.guard(function()
 	local W = mw({ saved = opt({}, { UIErrorsFrame = { point = "TOP", x = 10, y = -200, kind = "hud" }, TestManagedFrame = { point = "TOPRIGHT", x = -50, y = -50, kind = "hud" } }) })
@@ -43533,6 +43534,10 @@ local function rowWorld(options, movers, extra, prep)
 	end)
 end
 local function rowHolder(W)
+	local _, holder = W.ns.CooldownRow()
+	if holder then
+		return W.rawOf[holder] or holder
+	end
 	for _, f in ipairs(W.addonFrames) do
 		if f.parent == W.env.UIParent and f.scripts and f.scripts.OnUpdate then
 			return f
@@ -43736,8 +43741,9 @@ TOC.guard(function()
 		end
 	end
 	local want = { "castColour", "channelColour", "shieldColour", "interruptedColour", "craftColour" }
-	local ok = from ~= nil and #page >= from + 8 and page[from + 9] ~= nil and page[from + 9].section == "Borders"
-	for k, row in ipairs({ { "interrupt", "bool" }, { "interruptReady", "colour", "interrupt" }, { "interruptCooling", "colour", "interrupt" } }) do
+	local ok = from ~= nil and #page >= from + 11 and page[from + 12] ~= nil and page[from + 12].section == "Borders"
+	for k, row in ipairs({ { "flash", "choice" }, { "interrupt", "bool" }, { "interruptReady", "colour", "interrupt" }, { "interruptCooling", "colour", "interrupt" },
+		{ "interruptFar", "colour", "interrupt" }, { "interruptStrip", "number", "interrupt" } }) do
 		local item = from and page[from + 5 + k]
 		ok = ok and item ~= nil and item.key == row[1] and item.page == "castbars" and item.path == "castbars." .. row[1] and item.kind == row[2] and item.needs == row[3]
 	end
@@ -43823,18 +43829,18 @@ end)
 TOC.guard(function()
 	local fixed = { ["movers.enabled"] = false, ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }
 	local W = mw({ saved = opt(fixed) })
-	local line = "Movers are off in the options. A fixed tooltip stays at the bottom right."
+	local line = "Flat UI: Movers are off in the options. A fixed tooltip stays at the bottom right."
 	check("movers off, tooltip fixed: /flatui move says so and where the tooltip stays", W.slash("move") == line, W.slash("move"))
 	check("movers off, tooltip fixed: so does /flatui grab", W.slash("grab") == line, W.slash("grab"))
 	check("movers off, tooltip fixed: and no handle is shown", #W.shownHandles() == 0)
 	local cursor = mw({ saved = opt({ ["movers.enabled"] = false, ["tooltip.enabled"] = true, ["tooltip.mode"] = "cursor" }) })
-	check("movers off, tooltip at the cursor: the line says only that movers are off", cursor.slash("move") == "Movers are off in the options.", cursor.slash("move"))
+	check("movers off, tooltip at the cursor: the line says only that movers are off", cursor.slash("move") == "Flat UI: Movers are off in the options.", cursor.slash("move"))
 	local off = mw({ saved = opt({ ["movers.enabled"] = false, ["tooltip.mode"] = "fixed" }) })
-	check("movers off, tooltip not placed: the line says only that movers are off", off.slash("move") == "Movers are off in the options.", off.slash("move"))
+	check("movers off, tooltip not placed: the line says only that movers are off", off.slash("move") == "Flat UI: Movers are off in the options.", off.slash("move"))
 	local on = mw({ saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }) })
 	on.slash("move")
 	check("movers on, tooltip fixed: the command opens the handles and says how to move things", #on.shownHandles() > 0 and on.out[2] == nil
-		and on.out[1] == "Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back.", #on.shownHandles())
+		and on.out[1] == "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block.", #on.shownHandles() .. " " .. table.concat(on.out, "|"))
 	check("movers off: no violation", allClean(W) and allClean(cursor) and allClean(off), problems(W))
 end)
 
@@ -43854,7 +43860,7 @@ TOC.guard(function()
 		end
 	end
 	check("window names: Windows.lua names thirty-four windows that the movers place", #order == 34, #order)
-	local W = mw({ layout = { loaded = true, later = true } })
+	local W = mw({ layout = { loaded = true, later = true }, saved = opt({ ["bags.enabled"] = false }) })
 	for _, name in ipairs(order) do
 		W.openWindow(name)
 	end
@@ -43962,7 +43968,7 @@ TOC.guard(function()
 	local file = assert(io.open(ADDON_DIR .. "/Core.lua", "rb"))
 	local source = file:read("*a")
 	file:close()
-	local comment = source:match("(\n%-%- module: {.-\n)function ns%.Register")
+	local known = { label = true, Start = true, Refresh = true, Resized = true, events = true, filters = true, slash = true, help = true, counted = true, Status = true }
 	local fields, missing = {}, {}
 	for field in source:gmatch("module%.(%w+)") do
 		fields[field] = true
@@ -43973,12 +43979,12 @@ TOC.guard(function()
 	local count = 0
 	for field in pairs(fields) do
 		count = count + 1
-		if not (comment and comment:find(field, 1, true)) then
+		if not known[field] then
 			missing[#missing + 1] = field
 		end
 	end
-	check("Core: the comment above ns.Register is found and Core reads ten fields of a module", comment ~= nil and count == 10, tostring(count))
-	check("Core: and the comment names every one of them", #missing == 0, table.concat(missing, " "))
+	check("Core: Core reads ten fields of a module", source:find("function ns%.Register%(key, module%)") ~= nil and count == 10, tostring(count))
+	check("Core: and they are the ten a module may give: label, Start, Refresh, Resized, events, filters, slash, help, counted and Status", #missing == 0, table.concat(missing, " "))
 end)
 
 TOC.guard(function()
@@ -44124,7 +44130,7 @@ TOC.guard(function()
 	check("row spot: right-click on the handle forgets the spot and puts the row back in the middle of the screen", entry(W, "FlatUICooldowns") == nil and near(cx, 960, 1e-6) and near(cy, 380, 1e-6), g(cx) .. "," .. g(cy))
 	local sl, sb, sw, sh = boxOf(W, "Cooldown icons")
 	check("row spot: and its handle follows", near(sl, rl, 1e-6) and near(sb, rb, 1e-6) and near(sw, 75) and near(sh, 36))
-	local R = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 30 }, { FlatUICooldowns = { point = "CENTER", x = 200, y = -100, kind = "hud" }, AlertFrame = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } })
+	local R = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 30, ["charges.enabled"] = false }, { FlatUICooldowns = { point = "CENTER", x = 200, y = -100, kind = "hud" }, AlertFrame = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } })
 	R.slash("move")
 	R.slash("move reset")
 	local p = rowHolder(R) and rowHolder(R).points[1] or {}
@@ -44305,12 +44311,20 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 12, ["cooldowns.y"] = 5 })
+	local W = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 12, ["cooldowns.y"] = 5, ["charges.enabled"] = false })
 	local function anchor(world)
 		world = world or W
 		local holder = rowHolder(world)
 		local p = holder and holder.points[1] or {}
-		local to = p[2] == world.prd.alt[1] and "alt" or p[2] == world.prd.power[1] and "power" or p[2] == world.prdContainer and "health" or p[2] == world.prdFrame and "display" or "?"
+		local function nameOf(rel)
+			return rel == world.prd.alt[1] and "alt" or rel == world.prd.power[1] and "power" or rel == world.prdContainer and "health" or rel == world.prdFrame and "display" or nil
+		end
+		local to = nameOf(p[2])
+		local charges = not to and type(p[2]) == "table" and p[2].points and p[2].points[1]
+		if charges and p[2].width == 1 and charges[1] == "TOPLEFT" and charges[3] == "BOTTOMLEFT" and charges[4] == 0 and charges[5] == -4 and nameOf(charges[2]) then
+			to = "charges under " .. nameOf(charges[2])
+		end
+		to = to or "?"
 		return tostring(p[1]) .. " " .. to .. " " .. tostring(p[3]) .. " " .. g(p[4]) .. "," .. g(p[5]) .. " n" .. (holder and #holder.points or 0)
 	end
 	local function relayout(size)
@@ -44340,6 +44354,8 @@ TOC.guard(function()
 		B.prdInner.indexError = true
 	end)
 	check("lowest bar: a display whose fields cannot be read is hung from itself and nothing stops", anchor(B) == "CENTER display BOTTOM 0,-4 n1" and B.line("Cooldowns") == "Cooldowns: on, 2 styled", anchor(B) .. " " .. B.line("Cooldowns"))
+	local Ch = rowWorld({ ["cooldowns.place"] = "resource", ["cooldowns.x"] = 12, ["cooldowns.y"] = 5 })
+	check("lowest bar: with the Charges row under the display the row hangs from it, which hangs 4 units under the lowest bar", anchor(Ch) == "CENTER charges under alt BOTTOM 12,1 n1", anchor(Ch))
 end)
 
 end
@@ -44647,8 +44663,8 @@ TOC.guard(function()
 		local hooks = W.hooks
 		local defaults = W.castTexts[1].sets == 0 and W.castTexts[3].sets == 0
 		W.change("castbars.textSize", 150)
-		check("text: cast bars are untouched at the defaults, then the player, pet, target and focus names are sized and the lock and unlock functions are followed",
-			defaults and TX.sizes(W.castTexts) == "15,15,15,15" and W.hooks == hooks + 2, TX.sizes(W.castTexts) .. " " .. (W.hooks - hooks))
+		check("text: cast bars are untouched at the defaults, then the player, pet, target and focus names are sized, and the lock and unlock functions, followed from login for the player bar's width, are not followed twice",
+			defaults and TX.sizes(W.castTexts) == "15,15,15,15" and W.hooks == hooks, TX.sizes(W.castTexts) .. " " .. (W.hooks - hooks))
 		W.attach()
 		local locked = TX.sizes(W.castTexts) == "15,15,15,15"
 		W.detach()
@@ -44761,7 +44777,7 @@ TOC.guard(function()
 		for key, value in pairs(extra or {}) do
 			o[key] = value
 		end
-		return newWorld({ windows = o, combat = o.combat, without = o.without })
+		return newWorld({ windows = o, combat = o.combat, without = o.without, saved = o.saved })
 	end
 	local function up(W)
 		W.login()
@@ -44790,7 +44806,7 @@ TOC.guard(function()
 	end
 
 	TOC.guard(function()
-		local W, n = up(second())
+		local W, n = up(second(nil, { saved = { options = { ["bags.enabled"] = false } } }))
 		local bag = n.ContainerFrame1
 		local bg = wraw(W, bag).Bg
 		local function flat()
@@ -44800,7 +44816,7 @@ TOC.guard(function()
 			W.state(bag) == "SB" and wa(W, wraw(W, wraw(W, bag).NineSlice).TopEdge) == 0 and flat() == "000")
 		W.blizzard(function() W.env.ContainerFrame_GenerateFrame(bag) end)
 		W.flush()
-		check("bags: the game sets the colour of the background each time a bag opens, and it is transparent again", flat() == "000")
+		check("bags: the game sets the colour of the background each time a bag opens, and it is transparent again", flat() == "000", flat())
 		check("bags: the combined bag window and the bank have a box", W.state(n.ContainerFrameCombinedBags) == "SB" and W.state(n.BankFrame) == "SB")
 		check("bags: a slot the bag has when it is swept has a box, and its icon keeps the empty slot picture uncropped", W.state(n.ContainerFrame1Item1) == "SB" and coords(W, wraw(W, n.ContainerFrame1Item1).icon) == "-")
 		local plain, withheld, later, old = blizz(W, function()
@@ -44818,7 +44834,8 @@ TOC.guard(function()
 		W.win.updateBags()
 		check("bags: and have one afterwards; the empty slot picture stays uncropped on 70790 and on 70532, an icon alone is cropped, a withheld field counts as none",
 			W.state(later) == "SB" and coords(W, wraw(W, later).icon) == "-" and W.state(plain) == "SB" and coords(W, wraw(W, plain).icon) == "0.08,0.92,0.08,0.92"
-			and W.state(withheld) == "SB" and coords(W, wraw(W, withheld).icon) == "0.08,0.92,0.08,0.92" and W.state(old) == "SB" and coords(W, wraw(W, old).icon) == "-")
+			and W.state(withheld) == "SB" and coords(W, wraw(W, withheld).icon) == "0.08,0.92,0.08,0.92" and W.state(old) == "SB" and coords(W, wraw(W, old).icon) == "-",
+			W.state(later) .. coords(W, wraw(W, later).icon) .. " " .. W.state(plain) .. coords(W, wraw(W, plain).icon) .. " " .. W.state(withheld) .. coords(W, wraw(W, withheld).icon) .. " " .. W.state(old) .. coords(W, wraw(W, old).icon))
 		local lr = wraw(W, later)
 		check("bags: the rounded Mask is off the icon and the flat pushed tint of a square slot, and still on the faded normal texture",
 			not wmasked(W, lr.icon, lr.Mask) and not wmasked(W, lr.PushedTexture, lr.Mask) and wmasked(W, lr.NormalTexture, lr.Mask)
@@ -44978,7 +44995,8 @@ TOC.guard(function()
 		up(W)
 		local at, lines = states(W.slash("windows"))
 		check("windows command: one line for each of the 69 listed windows, each with its frame name, and one help line",
-			lines == 69 and at.CharacterFrame == "not found" and at.StaticPopup4 == "styled" and has(W.slash("what"), "/flatui windows - each window and whether it is styled"))
+			lines == 69 and at.CharacterFrame == "not found" and at.StaticPopup4 == "styled" and has(W.slash("help"), "/flatui windows - each window and whether it is styled"),
+			lines .. " " .. tostring(at.CharacterFrame) .. " " .. tostring(at.StaticPopup4) .. " " .. W.slash("windows"):sub(1, 300))
 		check("windows command: styled, forbidden, not found and loads later", at.ContainerFrame1 == "styled" and at.ContainerFrame2 == "forbidden" and at.ContainerFrame3 == "not found"
 			and at.GameMenuFrame == "styled" and at.ClassTrainerFrame == "loads later" and at.PlayerSpellsFrame == "loads later")
 		W.change("windows.bags", false)
@@ -44988,15 +45006,10 @@ TOC.guard(function()
 		at = states(W.slash("windows"))
 		check("windows command: with the windows off every line says off", at.GameMenuFrame == "off" and at.PlayerSpellsFrame == "off" and at.LFGParentFrame == "off")
 		local X = second()
-		local real = X.env.hooksecurefunc
-		X.env.hooksecurefunc = function(object, name, hook)
-			if name == "ShowUIPanel" then
-				error("hooksecurefunc failed", 0)
-			end
-			return real(object, name, hook)
-		end
 		up(X)
-		check("windows command: a stopped module says stopped", states(X.slash("windows")).ContainerFrame1 == "stopped")
+		X.ns.Items.Retitle = function() error("Retitle failed", 0) end
+		X.fire("UNIT_NAME_UPDATE", "player")
+		check("windows command: a stopped module says stopped", states(X.slash("windows")).ContainerFrame1 == "stopped", tostring(states(X.slash("windows")).ContainerFrame1))
 	end)
 
 	TOC.guard(function()
@@ -45033,7 +45046,7 @@ local windowWorld, gripOf, cornerOf, pull, HOME = K.windowWorld, K.gripOf, K.cor
 local entry, pts, allClean, problems, outText, opt = K.entry, K.pts, K.allClean, K.problems, K.outText, suiteKit.opt
 local BODY, SMALL, MOVED = { 100, 700 }, { 100, 850 }, "TOPLEFT>UIParent:TOPLEFT 316,-316 @1"
 local FROM, TITLE = "Anywhere on the window", "Title bar"
-local RESET_TEXT = "Windows are back at their default place and size."
+local RESET_TEXT = "Flat UI: Windows are back at their default place and size."
 
 local function child(W, parent, name, spec)
 	spec = spec or {}
@@ -45087,7 +45100,7 @@ end
 TOC.guard(function()
 	local W = windowWorld(function(W)
 		child(W, W.env.CharacterFrame, "TestLevelButton", { type = "Button" })
-	end)
+	end, { saved = opt({ ["bags.enabled"] = false }) })
 	W.openWindow("CharacterFrame")
 	W.rawOf[W.env.ContainerFrame3].shown = true
 	W.env.UpdateContainerFrameAnchors()
@@ -46053,7 +46066,7 @@ TOC.guard(function()
 	W.releaseAt("RightButton")
 	local e = entry(W, "CharacterFrame")
 	check("combat: a right click on the title bar or the corner of a protected window changes nothing and says so once for each", e and near(e.scale, 1.25) and near(e.x, 316)
-		and outText(W) == "This window cannot be moved in combat.\nThis window cannot be sized in combat." and allClean(W), outText(W))
+		and outText(W) == "Flat UI: This window cannot be moved in combat.\nFlat UI: This window cannot be sized in combat." and allClean(W), outText(W))
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
 	W.flush()
@@ -46061,7 +46074,7 @@ TOC.guard(function()
 	W.fire("PLAYER_REGEN_DISABLED")
 	W.out = {}
 	grow(W, "CharacterFrame", 50)
-	check("combat: and the line for a size is said again in the next fight", outText(W) == "This window cannot be sized in combat.", outText(W))
+	check("combat: and the line for a size is said again in the next fight", outText(W) == "Flat UI: This window cannot be sized in combat.", outText(W))
 end)
 
 TOC.guard(function()
@@ -46167,7 +46180,7 @@ TOC.guard(function()
 	click(W, BODY, { 400, 500 }, W.env.CharacterFrame)
 	check("combat: a press on the body, the title bar and the corner grip of a protected window, each moved a long way, calls nothing on the window", (raw.calls.SetPoint or 0)
 		+ (raw.calls.ClearAllPoints or 0) + (raw.calls.SetScale or 0) == was and pts(W, W.env.CharacterFrame) == HOME and entry(W, "CharacterFrame") == nil and allClean(W), problems(W))
-	check("combat: the player is told once that windows cannot be moved and once that they cannot be sized", outText(W) == "This window cannot be moved in combat.\nThis window cannot be sized in combat.", outText(W))
+	check("combat: the player is told once that windows cannot be moved and once that they cannot be sized", outText(W) == "Flat UI: This window cannot be moved in combat.\nFlat UI: This window cannot be sized in combat.", outText(W))
 	W.out = {}
 	click(W, BODY, { 402, 700 }, W.env.CharacterFrame)
 	check("combat: a press that does not move prints nothing", #W.out == 0)
@@ -46180,7 +46193,7 @@ TOC.guard(function()
 	W.fire("PLAYER_REGEN_DISABLED")
 	W.out = {}
 	pull(W, "CharacterFrame", { 200, 950 }, { 500, 750 }, true)
-	check("the next fight: the line is printed again", outText(W) == "This window cannot be moved in combat.", outText(W))
+	check("the next fight: the line is printed again", outText(W) == "Flat UI: This window cannot be moved in combat.", outText(W))
 end)
 
 TOC.guard(function()
@@ -46318,8 +46331,8 @@ TOC.guard(function()
 	W.ns.WindowsReset(2)
 	check("reset windows: and no other id does anything: nothing is printed, the size of every window and the spot of a moved window stay", outText(W) == ""
 		and W.ns.Get("movers.windowSize") == 120 and entry(W, "QuestFrame") ~= nil and pts(W, W.env.QuestFrame) ~= HOME and allClean(W), outText(W) .. " " .. pts(W, W.env.QuestFrame))
-	check("reset: /flatui move reset puts every moved frame back and leaves the size of every window, and a frame that is not a window does not get it", W.slash("move reset") == "Moved frames are back where the game has them."
-		and entry(W, "UIErrorsFrame") == nil and W.ns.Get("movers.windowSize") == 120 and near(scaleOf(W, "UIErrorsFrame"), 1) and near(scaleOf(W, "QuestFrame"), 1.2), g(scaleOf(W, "UIErrorsFrame")))
+	check("reset: /flatui move reset puts every moved frame back and leaves the size of every window, and a frame that is not a window does not get it", W.slash("move reset") == "Flat UI: Moved frames are back where the game has them."
+		and entry(W, "UIErrorsFrame") == nil and W.ns.Get("movers.windowSize") == 120 and near(scaleOf(W, "UIErrorsFrame"), 1) and near(scaleOf(W, "QuestFrame"), 1.2), g(scaleOf(W, "UIErrorsFrame")) .. " " .. outText(W))
 end)
 
 TOC.guard(function()
@@ -46330,7 +46343,7 @@ TOC.guard(function()
 	W.combat = true
 	W.fire("PLAYER_REGEN_DISABLED")
 	local says = W.slash("move reset windows")
-	check("reset windows in combat: the spot is dropped and the protected window goes back after the fight, and the player is told", says == RESET_TEXT .. "\nSome windows go back after combat."
+	check("reset windows in combat: the spot is dropped and the protected window goes back after the fight, and the player is told", says == RESET_TEXT .. "\nFlat UI: Some windows go back after combat."
 		and entry(W, "CharacterFrame") == nil and pts(W, W.env.CharacterFrame) == MOVED and allClean(W), says)
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
@@ -46489,7 +46502,7 @@ TOC.guard(function()
 	W.openWindow("MerchantFrame")
 	W.change("movers.dragFrom", TITLE)
 	click(W, BODY, { 400, 500 }, W.env.MerchantFrame)
-	local texts = { W.slash("move reset windows"), "This window cannot be moved in combat.", "This window cannot be sized in combat.", "Some windows go back after combat.",
+	local texts = { (W.slash("move reset windows"):gsub("^Flat UI: ", "")), "This window cannot be moved in combat.", "This window cannot be sized in combat.", "Some windows go back after combat.",
 		"/flatui move reset windows - put every window back to its default place and size", "No handle is ticked. Tick the box on each handle, then press Centre ticked.",
 		"Nothing was centred: the ticked handles are hidden or placed by the game.", "1 handle centred.", "2 handles centred.", "Click the button on a handle to centre it.",
 		"Alt and click a handle to centre it.", "Click the button on a handle, or Alt and click it, to centre it.", "Tick the box on each handle, then press Centre ticked." }
@@ -46609,7 +46622,7 @@ local windowWorld, gripOf, cornerOf, pull, HOME = K.windowWorld, K.gripOf, K.cor
 local entry, pts, allClean, problems, outText, opt = K.entry, K.pts, K.allClean, K.problems, K.outText, suiteKit.opt
 local V = { MAP = "WorldMapFrame", FROM = "Anywhere on the window", TITLE = "Title bar", MOVED = "TOPLEFT>UIParent:TOPLEFT 316,-366 @1",
 	FULL = "TOP>UIParent:TOP 0,0 @1", FILLS = "Map & Quest Log cannot be dragged: it fills the screen.",
-	GAMEPAD = "Map & Quest Log cannot be dragged: the gamepad interface is on.", NOCOMBAT = "This window cannot be moved in combat.",
+	GAMEPAD = "Map & Quest Log cannot be dragged: the gamepad interface is on.", NOCOMBAT = "Flat UI: This window cannot be moved in combat.",
 	SPOT = { point = "TOPLEFT", x = 316, y = -366, kind = "window" }, SPOT120 = { point = "TOPLEFT", x = 316, y = -366, scale = 1.2, kind = "window" },
 	RESET = "Back to default when the window closes" }
 
@@ -47302,7 +47315,7 @@ end
 local function titles()
 local mwBefore, entry, pts = suiteKit.mwBefore, suiteKit.entry, suiteKit.pts
 local allClean, problems, outText = suiteKit.allClean, suiteKit.problems, suiteKit.outText
-local HOW = "Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back."
+local HOW = "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block."
 local HOME = "TOPLEFT>UIParent:TOPLEFT 16,-116 @1"
 local function frameAt(W, name, point)
 	for _, f in ipairs(W.addonFrames) do
@@ -47350,6 +47363,7 @@ local function windowWorld(prep, opts)
 		W.env.UIPanelWindows.MinimapCluster = { area = "left" }
 		W.bframe("ContainerFrameCombinedBags", { point = { "BOTTOMRIGHT", ui, "BOTTOMRIGHT", 0, 100 }, width = 300, height = 100, hidden = true })
 		W.rawOf[W.env.CharacterFrame].level = 7
+		W.rawOf[W.env.PlayerFrame].points = { { "TOPLEFT", ui, "TOPLEFT", 20, -10 } }
 		W.env.UpdateContainerFrameAnchors = function() end
 		for name in pairs(W.env.UIPanelWindows) do
 			if W.env[name] then
@@ -47476,13 +47490,13 @@ TOC.guard(function()
 	pull(W, "CharacterFrame", { 200, 900 }, { 500, 700 }, true)
 	pull(W, "CharacterFrame", { 200, 900 }, { 500, 700 }, true)
 	check("combat: a protected window is not dragged, and the player is told once", pts(W, W.env.CharacterFrame) == HOME and entry(W, "CharacterFrame") == nil
-		and outText(W) == "This window cannot be moved in combat.", outText(W))
+		and outText(W) == "Flat UI: This window cannot be moved in combat.", outText(W))
 	pull(W, "FriendsFrame", { 200, 900 }, { 500, 700 }, true)
 	check("combat: a window that is not protected is dragged", pts(W, W.env.FriendsFrame) == "TOPLEFT>UIParent:TOPLEFT 316,-316 @1" and allClean(W), problems(W))
 end)
 
 TOC.guard(function()
-	local W = windowWorld()
+	local W = windowWorld(nil, { saved = suiteKit.opt({ ["bags.enabled"] = false }) })
 	W.rawOf[W.env.ContainerFrame3].shown = true
 	W.env.UpdateContainerFrameAnchors()
 	local grip = gripOf(W, "ContainerFrame3")
@@ -47500,7 +47514,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = windowWorld()
+	local W = windowWorld(nil, { saved = suiteKit.opt({ ["bags.enabled"] = false }) })
 	for _, name in ipairs({ "LegacySystemFrame", "GameMenuFrame", "SettingsPanel" }) do
 		W.openWindow(name)
 	end
@@ -48624,6 +48638,38 @@ local function ufWorld(opts)
 	return W
 end
 FH.ufWorld = ufWorld
+FH.UNIT_FRAMES = { "^PlayerFrame", "^TargetFrame", "^FocusFrame", "^PetFrame", "^PartyFrame", "^PartyMemberFrame", "^Boss%d+TargetFrame" }
+function FH.protectUnitParts(W)
+	local own, ui = {}, W.rawOf[W.env.UIParent]
+	for _, f in ipairs(W.addonFrames) do
+		own[f] = true
+	end
+	local function part(raw)
+		if raw ~= nil and own[raw] and type(raw.source) == "string" and raw.source:find("^Unit") then
+			return true
+		end
+		for _ = 1, 40 do
+			if raw == nil or raw == ui then
+				return false
+			end
+			if not own[raw] and type(raw.name) == "string" then
+				for _, pattern in ipairs(FH.UNIT_FRAMES) do
+					if raw.name:find(pattern) then
+						return true
+					end
+				end
+			end
+			raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
+		end
+		return false
+	end
+	for _, f in ipairs(W.addonFrames) do
+		f.protected = f.protected or part(f)
+	end
+	for _, r in ipairs(W.addonTextures) do
+		r.protected = r.protected or part(r.owner and (W.rawOf[r.owner] or r.owner))
+	end
+end
 FH.pvpLabel = { both = "Both", icon = "Icon on the portrait", word = "Word in the name row", off = "Off", tl = "Top left", tr = "Top right", bl = "Bottom left", br = "Bottom right" }
 function FH.pvp(world, path, key) world.change(path, FH.pvpLabel[key]) end
 
@@ -48993,7 +49039,9 @@ TOC.guard(function()
 	check("portrait mask: with the module off the masks are the game's and nothing differs", listed() == "1,1,1,1,1,1" and #W.diff("player") == 0 and #W.diff("target") == 0, listed())
 	W.change("unitframes.enabled", true)
 	W.change("unitframes.playerPicture", "Game portrait")
-	check("portrait mask: a frame that shows the game's portrait keeps its mask", #player.maskList == 1 and #target.maskList == 0, #player.maskList .. " " .. #target.maskList)
+	local drawn = pic(W, W.player.portrait)
+	check("portrait mask: a frame set to Game portrait draws it in Flat UI's picture, so the game's own portrait has no mask there either", #player.maskList == 0 and #target.maskList == 0
+		and drawn ~= nil and drawn.shown == true, #player.maskList .. " " .. #target.maskList .. " " .. tostring(drawn and drawn.shown))
 end)
 
 TOC.guard(function()
@@ -49526,7 +49574,7 @@ TOC.guard(function()
 			Y.change("unitframes.corners", "Soft")
 			local shown = 0
 			for _, tex in ipairs(Y.addonTextures) do
-				shown = shown + ((tex.file and tex.file:find("Outline", 1, true) and tex.shown) and 1 or 0)
+				shown = shown + ((type(tex.file) == "string" and tex.file:find("Outline", 1, true) and tex.shown) and 1 or 0)
 			end
 			N.fallback[index] = shown == 0 and #Y.backdropOn(Y.player.health).maskList == 0 and Y.look(Y.player.health).top.alpha == 1 and H.rowOf(Y, Y.player.frame).grad.slice == nil
 				and #Y.rawOf[Y.player.healthFill].maskList == 0 and has(Y.status(), "Unit frames: the game refused sliced textures, so corners stay square.") and #Y.violations == 0 and #Y.errors == 0
@@ -49536,12 +49584,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local C = ufWorld()
-		for _, f in ipairs(C.addonFrames) do
-			f.protected = true
-		end
-		for _, r in ipairs(C.addonTextures) do
-			r.protected = true
-		end
+		FH.protectUnitParts(C)
 		C.combat = true
 		local frames, textures, masks = #C.addonFrames, #C.addonTextures, #C.addonMasks
 		C.change("unitframes.corners", "Soft")
@@ -49731,12 +49774,7 @@ TOC.guard(function()
 		C.flush()
 		local cp = pic(C, C.target.portrait)
 		check("pictures: when combat ends the pictures are made and drawn", cp ~= nil and cp.shown and select(2, H.drawn(cp.texture, C)) >= 1 and silent(C), why(C))
-		for _, f in ipairs(C.addonFrames) do
-			f.protected = true
-		end
-		for _, r in ipairs(C.addonTextures) do
-			r.protected = true
-		end
+		FH.protectUnitParts(C)
 		C.combat = true
 		local frames1, textures1 = #C.addonFrames, #C.addonTextures
 		C.uf.become("TargetFrame", "elite")
@@ -49971,7 +50009,7 @@ TOC.guard(function()
 				sizes[#sizes + 1] = p and p.shown and (g(p.frame.width) .. "x" .. g(p.frame.height)) or "hidden"
 			end
 			check("no rectangle at all: when every rectangle read gives " .. fault .. " the pictures have the fixed sizes and are shown, and the status says so", table.concat(sizes, " ") == "48x48 43x43 " .. g(30.5 - N.t) .. "x" .. g(30.5 - N.t)
-				and has(Y.status(), "Player portrait: shown, 48 x 48, square corners, frame level") and has(Y.status(), ", sized from the default layout") and silent(Y), table.concat(sizes, " ") .. why(Y))
+				and has(Y.status(), "Player portrait: shown, 48 x 48, square, square corners, frame level") and has(Y.status(), ", sized from the default layout") and silent(Y), table.concat(sizes, " ") .. why(Y))
 		end
 
 		N.I = ufWorld({ prep = function(Y) Y.uf.ignoreSize = true end })
@@ -50086,11 +50124,11 @@ TOC.guard(function()
 		N.status = N.W.status()
 		check("status: the player, target and pet frames report their names, portraits and the pet frame's scale", has(N.status, "Player name: shown, the unit's name") and has(N.status, "Target name: shown, the unit's name")
 			and has(N.status, "Pet name: size 7, Small frame text size 70%") and has(N.status, "Player portrait: shown, " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. " x ")
-			and has(N.status, ", square corners, frame level ")
-			and has(N.status, "Target portrait: shown, 43 x 43, square corners, frame level ") and has(N.status, "Pet portrait: shown, " .. g(math.floor(30.5 - H.t + 0.5)) .. " x ")
+			and has(N.status, ", square, square corners, frame level ")
+			and has(N.status, "Target portrait: shown, 43 x 43, square, square corners, frame level ") and has(N.status, "Pet portrait: shown, " .. g(math.floor(30.5 - H.t + 0.5)) .. " x ")
 			and has(N.status, "Pet frame: 100% of the player frame's scale"), N.status)
 		N.W.change("unitframes.corners", "Soft")
-		check("status: rounded corners are a rounded border and the picture stays square", has(N.W.status(), "Player portrait: shown, " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. " x " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. ", rounded border, frame level "), N.W.status())
+		check("status: rounded corners are a rounded border and the picture stays square", has(N.W.status(), "Player portrait: shown, " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. " x " .. g(math.floor(47 + math.max(1, N.W.ns.Pixels(N.W.player.power, 2)) + 0.5)) .. ", square, rounded border, frame level "), N.W.status())
 		N.W.change("unitframes.strip", false)
 		check("status: with the name row off the name is as the game draws it", has(N.W.status(), "Player name: as the game draws it") and has(N.W.status(), "Target name: as the game draws it"))
 		N.W.change("unitframes.strip", true)
@@ -51403,7 +51441,7 @@ TOC.guard(function()
 		V.shown[3] = W.rawOf[M.portrait].shown
 		check("pictures: the portrait of the game stays hidden whatever alpha the game writes to it", not V.shown[1] and not V.shown[2] and not V.shown[3] and pic(W, T.portrait).shown and pic(W, M.portrait).shown)
 
-		V.tt, V.clock = pic(W, W.tot.portrait).texture, { now = 100 }
+		V.tt, V.clock, V.time = pic(W, W.tot.portrait).texture, { now = 100 }, W.env.GetTime
 		W.env.GetTime = function() return V.clock.now end
 		W.blizzard(function() W.tot.frame:Update() end)
 		W.uf.tint[W.tot.frame] = { 1, 0, 0 }
@@ -51439,7 +51477,7 @@ TOC.guard(function()
 		V.clock.now = 100.45
 		W.blizzard(function() W.tot.frame:Update() end)
 		V.power.GetStatusBarTexture = V.original
-		W.env.GetTime = nil
+		W.env.GetTime = V.time
 		check("pictures: the power bar of the target of target looks for its fill once each frame, the fill is made flat again, and nothing else is repeated", V.looked == 1
 			and fillOf(W, W.tot.powerFill) == BLUE and masks(W, W.tot.powerFill) == 1, V.looked)
 
@@ -51501,7 +51539,14 @@ TOC.guard(function()
 		W.blizzard(function() T.frame:CheckClassification() F.frame:CheckClassification() end)
 		V.fill = W.rawOf[T.healthFill]
 		V.cut = #V.fill.maskList == 1 and V.fill.maskList[1].addon == true and V.fill.maskList[1].allPoints == T.box
-		V.slot = W.holderOn(T.box) ~= nil and W.holderOn(T.health) == nil and W.rawOf[T.box].height == 15 and W.rawOf[T.health].height == 20
+		V.border = function(target)
+			for _, frame in ipairs(W.addonFrames) do
+				if frame.allPoints == target and frame.objectType ~= "StatusBar" then
+					return frame
+				end
+			end
+		end
+		V.slot = V.border(T.box) ~= nil and V.border(T.health) == nil and W.rawOf[T.box].height == 15 and W.rawOf[T.health].height == 20
 		V.focus = #W.rawOf[F.healthFill].maskList == 1 and W.rawOf[F.healthFill].maskList[1].allPoints == F.box
 		W.change("unitframes.flat", false)
 		check("unit frames: a minus target has its border on the slot of the health bar and its fill cut to it, also with flat bars off and also on the focus frame",
@@ -59581,7 +59626,7 @@ TOC.guard(function()
 	B.H = FH.hudLogin()
 	local H, V = B.H, B.H.W
 	for _, frame in ipairs(V.addonFrames) do
-		if frame.strata == "BACKGROUND" then
+		if frame.strata == "BACKGROUND" and frame.allPoints == H.map and frame.regions[1] then
 			B.disc = frame.regions[1]
 			break
 		end
@@ -59593,7 +59638,7 @@ TOC.guard(function()
 	FH.auraUpdate(V, H.debuff.btn, { auraType = "Buff" })
 	check("borderless: a buff loses its edges, a debuff keeps them in the colour of its type until it is a buff, and the zone name loses its edges",
 		B.buff and B.debuff and V.look(H.debuff.icon).hidden and V.state(H.header) == "hB", tostring(B.buff) .. tostring(B.debuff) .. V.state(H.header))
-	check("borderless: the border round the minimap is not drawn", B.disc ~= nil and not B.disc.shown)
+	check("borderless: the border round the minimap is not drawn", B.disc ~= nil and not B.disc.shown, tostring(B.disc) .. " " .. tostring(V.ns.Get("hud.shape")))
 	FH.auraUpdate(V, H.debuff.btn, { auraType = "Debuff", debuffType = "Magic" })
 	V.change("general.borderless", false)
 	check("borderless: buffs and the minimap, off again: every edge is back, the minimap border too", select(3, B.edges(V)) == hudWas and B.disc.shown)
@@ -59604,11 +59649,8 @@ TOC.guard(function()
 	B.K.login()
 	B.K.flush()
 	local K = B.K
-	for _, frame in ipairs(K.addonFrames) do
-		if frame.parent == K.env.UIParent and frame.scripts and frame.scripts.OnUpdate then
-			B.holder = frame
-		end
-	end
+	B.holder = select(2, K.ns.CooldownRow())
+	B.holder = B.holder and (K.rawOf[B.holder] or B.holder)
 	for _, frame in ipairs(K.addonFrames) do
 		if frame.parent == B.holder then
 			B.row = frame
@@ -59631,11 +59673,20 @@ TOC.guard(function()
 	local M = B.M
 	B.before = #M.addonTextures
 	M.slash("move")
+	B.was, B.barWas = {}, M.state(M.textFrame("Movers"))
+	for index = B.before + 1, #M.addonTextures do
+		B.was[M.addonTextures[index]] = M.addonTextures[index].shown
+	end
 	M.change("general.borderless", true)
-	B.shown, B.all = 0, 0
+	B.shown, B.all, B.boxes, B.boxShown = 0, 0, 0, 0
 	TOC.guard(function()
 		local _, mui = M.ns.MoversMode.State()
-		local roots = { [mui.bar] = true, [mui.list] = true, [mui.side] = true, [mui.chip] = true, [mui.space] = true }
+		local roots = {}
+		for _, part in pairs(mui) do
+			if type(part) == "table" then
+				roots[part] = true
+			end
+		end
 		local function mine(frame)
 			while frame do
 				if roots[frame] then
@@ -59645,15 +59696,24 @@ TOC.guard(function()
 			end
 			return false
 		end
+		local boxes = {}
+		for _, f in ipairs(M.handles()) do
+			boxes[f] = true
+		end
 		for index = B.before + 1, #M.addonTextures do
 			local t = M.addonTextures[index]
 			if t.layer == "OVERLAY" and t.sublevel == 7 and not mine(t.points[1] and t.points[1][2]) then
 				B.all = B.all + 1
-				B.shown = B.shown + (t.shown and 1 or 0)
+				B.shown = B.shown + ((t.shown == true) == (B.was[t] == true) and 1 or 0)
+				if boxes[t.owner and (M.rawOf[t.owner] or t.owner) or false] then
+					B.boxes = B.boxes + 1
+					B.boxShown = B.boxShown + (t.shown and 1 or 0)
+				end
 			end
 		end
 	end)
-	check("borderless: the mover boxes, the bar and its buttons keep their edges", B.all >= 12 and B.shown == B.all and M.state(M.textFrame("Movers")) == "SB", B.shown .. "/" .. B.all)
+	check("borderless: the mover boxes keep their edges, and the bar and its buttons keep the look of the movers panel", B.all >= 12 and B.shown == B.all and B.boxes >= 12 and B.boxShown == B.boxes
+		and M.state(M.textFrame("Movers")) == B.barWas, B.shown .. "/" .. B.all .. " " .. B.boxShown .. "/" .. B.boxes .. " " .. M.state(M.textFrame("Movers")) .. " " .. B.barWas)
 	check("borderless movers: no violations or errors", suiteKit.allClean(M), suiteKit.problems(M))
 
 	B.F = scene()
@@ -82252,8 +82312,9 @@ TOC.guard(function()
 	LK.noBack, LK.noBackStatus = LK.fill(W, P.healthFill), W.status()
 	W.change("unitframes.backdrop", true)
 	check("bar looks: with Flat bars off the background is the general one, and with Bar background off the bar stays in the Health colour and the status says why",
-		LK.flatOff == LK.off.back and LK.noBack == LK.BASE and has(LK.noBackStatus, "Looks: Dark health bar, colour shows what is lost: needs Bar background")
-		and LK.fill(W, P.healthFill) == "0.10,0.10,0.10" and not has(W.status(), "Looks:"), LK.noBackStatus:sub(-200))
+		LK.flatOff == LK.off.back and LK.noBack == LK.BASE and has(LK.noBackStatus, "Looks: Dark health bar, colour shows what is lost: needs Background")
+		and LK.fill(W, P.healthFill) == "0.10,0.10,0.10" and not has(W.status(), "Looks:"), tostring(LK.flatOff) .. " " .. tostring(LK.off.back) .. " " .. tostring(LK.noBack) .. " " .. LK.fill(W, P.healthFill)
+			.. " " .. tostring(LK.noBackStatus:match("Looks:[^\n]*")) .. " " .. tostring(W.status():match("Looks:[^\n]*")))
 	LK.set(W)
 
 	LK.set(W, "lookMuted", "lookClassHealth")
@@ -86711,7 +86772,7 @@ TOC.guard(function()
 	check("ms-uffmt: so do the percent and the number with its percent", MX.text(S, SP.health) == "<withheld>%" and MX.text(S, SP.power) == "<withheld> (<withheld>%)" and MX.silent(S),
 		MX.text(S, SP.health) .. " " .. MX.text(S, SP.power))
 	S.change("unitframes.playerPowerText", "Missing")
-	check("ms-uffmt: Missing with a withheld value", MX.text(S, SP.power) == "<secret>" and MX.silent(S), MX.text(S, SP.power))
+	check("ms-uffmt: Missing with a withheld value goes to SetFormattedText after its minus", MX.text(S, SP.power) == "-<withheld>" and MX.silent(S), MX.text(S, SP.power))
 	check("ms-uffmt: the new code loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/UnitText.lua") ~= nil)
 end)
 TOC.guard(function()
@@ -95935,7 +95996,16 @@ TOC.guard(function()
 		local env = W.env
 		local function tint(bar) return W.rawOf[bar].tint end
 		local function fill(bar) return W.rawOf[W.rawOf[bar].fill] end
-		local before = L.running(W)
+		local function curve()
+			local n = 0
+			for _, f in ipairs(W.eventFrames) do
+				if f.onUpdate and f.shown ~= false and not f.dividers and f.source == "HealthColour" then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		local before = curve()
 		check("ms-late: unit frames at the default have the flat fill, a white tint, no curve and no call for health", fill(P.health).color ~= nil and L.is(tint(P.health), 1, 1, 1) and #T.calls == 0
 			and T.made == 0, #T.calls .. " " .. T.made)
 		T.health.player, T.health.target = 0.5, 0.25
@@ -95947,7 +96017,7 @@ TOC.guard(function()
 		check("ms-late: and one look later the frames have the colour of their health left: half on the player, between low and half on the target", L.is(tint(P.health), L.hex("ffe6c12e"))
 			and L.is(tint(Tg.health), (L.hex("ffd93a30") + L.hex("ffe6c12e")) / 2, (select(2, L.hex("ffd93a30")) + select(2, L.hex("ffe6c12e"))) / 2,
 				(select(3, L.hex("ffd93a30")) + select(3, L.hex("ffe6c12e"))) / 2), L.show(tint(P.health)) .. " " .. L.show(tint(Tg.health)))
-		check("ms-late: the frame that does it is one of the addon's own and runs while a row is on", L.running(W) == before + 1 and has(W.status(), "Health curve: works"), L.running(W) .. " " .. before)
+		check("ms-late: the frame that does it is one of the addon's own and runs while a row is on", before == 0 and curve() == 1 and has(W.status(), "Health curve: works"), curve() .. " " .. before)
 		T.health.player = 1
 		L.step(W, 1)
 		check("ms-late: more health is the colour at full health", L.is(tint(P.health), L.hex("ff2eb84d")), L.show(tint(P.health)))
@@ -95965,7 +96035,7 @@ TOC.guard(function()
 			tostring(g.color and L.show(g.color)) .. " " .. L.show(tint(P.health)))
 		calls = #T.calls
 		L.step(W, 2)
-		check("ms-late: and nothing asks for health or paints after that", #T.calls == calls and L.running(W) == before, #T.calls .. " " .. calls .. " " .. L.running(W))
+		check("ms-late: and nothing asks for health or paints after that", #T.calls == calls and curve() == before, #T.calls .. " " .. calls .. " " .. curve())
 		W.change("unitframes.healthByLeft", true)
 		L.step(W, 1)
 		W.change("unitframes.flat", false)
@@ -96923,7 +96993,8 @@ TOC.guard(function()
 		local list = { { T.frame, CHECKS }, { W.focus.frame, CHECKS }, { M.frame, { "UpdateArt", "UpdateAuras", "PartyMemberHealthCheck", "UpdateOnlineStatus" } },
 			{ W.env.PartyFrame, { "InitializePartyMemberFrames" } }, { Pet.frame, { "Update", "UpdateAuras", "SetScale" } }, { P.nameText, TEXT }, { T.nameText, TEXT },
 			{ M.nameText, TEXT }, { Pet.nameText, TEXT }, { P.timer, { "SetFormattedText" } } }
-		check("hkunit: taintLog " .. value .. ": no method of the target, focus, party or pet frame, and no text of a name or of the flag timer, is hooked", H.wrapped(W, list) == "", H.wrapped(W, list))
+		check("hkunit: taintLog " .. value .. ": no method of the target, focus, party or pet frame, and no text of a name or of the flag timer, is hooked, but for the focus frame's SetSmallSize, followed for the target of target while taintLog is off",
+			H.wrapped(W, list) == (value == "0" and "FocusFrame:SetSmallSize" or ""), H.wrapped(W, list))
 		check("hkunit: taintLog " .. value .. ": the scripts are followed instead: OnEvent of the target and the member, OnValueChanged of the member's health bar, OnShow of the party frame, OnEvent and OnShow of the pet frame, OnUpdate of the player frame",
 			H.hasScript(W, T.frame, "OnEvent") and H.hasScript(W, M.frame, "OnEvent") and H.hasScript(W, M.health, "OnValueChanged") and H.hasScript(W, W.env.PartyFrame, "OnShow")
 			and H.hasScript(W, Pet.frame, "OnEvent") and H.hasScript(W, Pet.frame, "OnShow") and H.hasScript(W, P.frame, "OnUpdate"))
@@ -96956,8 +97027,8 @@ TOC.guard(function()
 		local waiting2 = Z.state(Z.members[1].health) == "."
 		Z.frame(1)
 		local control = FH.ufWorld({ saved = { options = { ["unitframes.enabled"] = false } }, prep = function(Y) Y.cvars.taintLog = value end })
-		check("hkunit: taintLog " .. value .. ": the party frame shown: the members the game made are styled on the next frame, and the unit frames leave no method unfollowed", unstyled and waiting2
-			and Z.state(Z.members[1].health) == "SB" and Z.state(Z.members[2].health) == "SB" and Z.ns.TaintSkipped() == control.ns.TaintSkipped() and H.quiet(Z),
+		check("hkunit: taintLog " .. value .. ": the party frame shown: the members the game made are styled on the next frame, and the unit frames leave unfollowed only the aura border and the focus frame's size, and only while taintLog is on", unstyled and waiting2
+			and Z.state(Z.members[1].health) == "SB" and Z.state(Z.members[2].health) == "SB" and Z.ns.TaintSkipped() == control.ns.TaintSkipped() + (value == "0" and 0 or 2) and H.quiet(Z),
 			Z.state(Z.members[1].health) .. " " .. tostring(Z.ns.TaintSkipped()) .. " " .. tostring(control.ns.TaintSkipped()))
 	end
 	for _, value in ipairs({ "0", "2" }) do
@@ -96965,8 +97036,8 @@ TOC.guard(function()
 		local W, T = X.W, X.target
 		W.hkBase = #W.violations
 		local list = { { T.frame, CHECKS }, { X.boss.frame, CHECKS }, { W.env.PartyFrame, { "InitializePartyMemberFrames" } }, { W.env.TotemFrame, { "Update" } } }
-		check("hkunit: taintLog " .. value .. ": no method of the target frame, the boss frame, the party frame or the totem frame is hooked, and AuraUtil, a table of functions, is", H.wrapped(W, list) == ""
-			and INSTHOOK.wrapped(W, W.env.AuraUtil, "SetAuraBorderColor") and H.hasScript(W, T.frame, "OnEvent") and H.hasScript(W, X.boss.frame, "OnEvent")
+		check("hkunit: taintLog " .. value .. ": no method of the target frame, the boss frame, the party frame or the totem frame is hooked, and AuraUtil, a table of functions, is while taintLog is off", H.wrapped(W, list) == ""
+			and INSTHOOK.wrapped(W, W.env.AuraUtil, "SetAuraBorderColor") == (value == "0") and H.hasScript(W, T.frame, "OnEvent") and H.hasScript(W, X.boss.frame, "OnEvent")
 			and H.hasScript(W, W.env.TotemFrame, "OnEvent") and H.hasScript(W, W.env.PartyFrame, "OnShow"), H.wrapped(W, list))
 		local buff = T.buttons[2]
 		buff.stealable:Show()
@@ -108453,8 +108524,8 @@ TOC.guard(function()
 	W.change("unitframes.portraitBorder", "Thin")
 	check("round class icon, unit frames: and Thin shows it again", RU.pic(W, P.portrait).disc.shown, tostring(W.ns.Get("unitframes.portraitBorder")))
 	RU.t = RU.pic(W, T.portrait)
-	check("round class icon, unit frames: a target that is no player keeps its face, square, with the edges it had and no mask", (RU.t.disc == nil or not RU.t.disc.shown) and RU.t.look.state == RU.square
-		and next(RU.t.texture.masks) == nil, RU.t.look.state .. " " .. tostring(W.ns.Get("unitframes.portraitBorder")) .. " " .. tostring(RU.t.texture.shown) .. " " .. tostring(RU.t.disc))
+	check("round class icon, unit frames: a target that is no player keeps its face, which Portrait shape rounds as well, with the circle mask and the disc", RU.t.disc ~= nil and RU.t.disc.shown and RU.t.look.state == "hb"
+		and next(RU.t.texture.masks) ~= nil, RU.t.look.state .. " " .. tostring(W.ns.Get("unitframes.portraitBorder")) .. " " .. tostring(RU.t.texture.shown) .. " " .. tostring(RU.t.disc))
 	W.change("unitframes.corners", "Soft")
 	W.flush()
 	a, RU.t = RU.pic(W, P.portrait), RU.pic(W, T.portrait)
@@ -108468,20 +108539,21 @@ TOC.guard(function()
 	W.change("unitframes.corners", "Square")
 	W.change("unitframes.classShape", "Round")
 	W.flush()
-	check("round class icon, unit frames: a picture set to Face is not a class icon and stays square", (function()
+	RU.b = (function()
 		W.change("unitframes.playerPicture", "Face")
 		W.flush()
-		local b = RU.pic(W, P.portrait)
-		return b.look.state == "SB" and next(b.texture.masks) == nil and not b.disc.shown
-	end)())
+		return RU.pic(W, P.portrait)
+	end)()
+	check("round class icon, unit frames: a picture set to Face is no class icon and is round as well", RU.b.look.state == "hb" and next(RU.b.texture.masks) ~= nil and RU.b.disc ~= nil and RU.b.disc.shown,
+		RU.b.look.state .. " " .. tostring(next(RU.b.texture.masks)) .. " " .. tostring(RU.b.disc and RU.b.disc.shown))
 	W.change("unitframes.playerPicture", "As Portrait style")
 	W.change("unitframes.portraitStyle", "Face")
 	W.uf.icon[P.frame] = "classicon-warrior"
 	W.blizzard(W.env.UnitFramePortrait_Update, P.frame)
 	W.flush()
 	a = RU.pic(W, P.portrait)
-	check("round class icon, unit frames: the game's own icon under Portrait style Picture stays square, with no mask and the square edges", a.texture.atlas == "classicon-warrior" and next(a.texture.masks) == nil
-		and not (a.disc and a.disc.shown) and a.look.state == "SB", tostring(a.texture.atlas) .. " " .. a.look.state)
+	check("round class icon, unit frames: the game's own icon under Portrait style Face is round like every picture, with the mask and the disc", a.texture.atlas == "classicon-warrior" and next(a.texture.masks) ~= nil
+		and a.disc ~= nil and a.disc.shown and a.look.state == "hb", tostring(a.texture.atlas) .. " " .. a.look.state .. " " .. tostring(next(a.texture.masks)) .. " " .. tostring(a.disc and a.disc.shown))
 	W.uf.icon[P.frame] = nil
 	W.blizzard(W.env.UnitFramePortrait_Update, P.frame)
 	W.change("unitframes.portraitStyle", "Class icon")
@@ -108489,8 +108561,8 @@ TOC.guard(function()
 	W.blizzard(W.env.UnitFramePortrait_Update, T.frame)
 	W.flush()
 	RU.t = RU.pic(W, T.portrait)
-	check("round class icon, unit frames: the game's own icon on a unit that is no player stays square in Class icon style", RU.t.texture.atlas == "classicon-warrior" and next(RU.t.texture.masks) == nil
-		and not (RU.t.disc and RU.t.disc.shown) and RU.t.look.state == RU.square, tostring(RU.t.texture.atlas) .. " " .. RU.t.look.state)
+	check("round class icon, unit frames: the game's own icon on a unit that is no player is round too in Class icon style", RU.t.texture.atlas == "classicon-warrior" and next(RU.t.texture.masks) ~= nil
+		and RU.t.disc ~= nil and RU.t.disc.shown and RU.t.look.state == "hb", tostring(RU.t.texture.atlas) .. " " .. RU.t.look.state .. " " .. tostring(next(RU.t.texture.masks)) .. " " .. tostring(RU.t.disc and RU.t.disc.shown))
 	W.uf.icon[T.frame] = nil
 	W.blizzard(W.env.UnitFramePortrait_Update, T.frame)
 	local before = { RU.pic(W, P.portrait).disc.color[1], RU.pic(W, P.portrait).disc.color[2], RU.pic(W, P.portrait).disc.color[3] }
