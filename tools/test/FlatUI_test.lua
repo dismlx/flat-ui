@@ -1497,13 +1497,6 @@ local function newFrame(W, parent, opts)
 		f.movable = v
 	end
 	function f.IsMovable() return f.movable == true end
-	function f.SetToplevel(_, v)
-		if type(v) ~= "boolean" then
-			bad(W, "SetToplevel: a boolean is expected")
-		end
-		f.toplevel = v
-	end
-	function f.IsToplevel() return f.toplevel == true end
 	function f.RegisterForDrag(_, ...)
 		for index = 1, select("#", ...) do
 			if type((select(index, ...))) ~= "string" then
@@ -79559,7 +79552,7 @@ TOC.guard(function()
 		check("bxblocks: page: and nothing was written to a spot", spotKeys(W) == keys and K.allClean(W), spotKeys(W))
 	end)
 end)
-TOC.df = {}
+TOC.df = { closedAtStart = TOC.closed or 0 }
 function TOC.df.alone(opts)
 	opts.saved = opts.saved or {}
 	opts.saved.options = opts.saved.options or {}
@@ -81431,7 +81424,7 @@ TOC.guard(function()
 	end)())
 	check("defensives: the page has the switch, Place with its four choices, and Caster's name, all on by default but the choice, which starts above the player frame", K.ns.Get("defensives.enabled") == true and K.ns.Get("defensives.place") == "player" and K.ns.Get("defensives.caster") == true)
 	check("defensives: the main chunks of the four new files compile, so each has at most 200 locals and 60 upvalues in each function", loadfile(ADDON_DIR .. "/Defensives.lua") ~= nil and loadfile(ADDON_DIR .. "/Tracking.lua") ~= nil and loadfile(ADDON_DIR .. "/IconRow.lua") ~= nil and loadfile(ADDON_DIR .. "/CooldownData.lua") ~= nil)
-	check("defensives: no call on a closed button was recorded in any world of this section", (TOC.closed or 0) == 0, tostring(TOC.closed))
+	check("defensives: no call on a closed button was recorded in any world of this section", (TOC.closed or 0) == TOC.df.closedAtStart, tostring((TOC.closed or 0) - TOC.df.closedAtStart))
 end)
 TOC.guard(function()
 	local DF = TOC.df
@@ -81702,7 +81695,7 @@ TOC.guard(function()
 		for _, X in ipairs(V) do
 			bad = bad + #X.violations + #X.errors
 		end
-		return bad == 0 and (TOC.closed or 0) == 0
+		return bad == 0 and (TOC.closed or 0) == TOC.df.closedAtStart
 	end)())
 end)
 TOC.guard(function()
