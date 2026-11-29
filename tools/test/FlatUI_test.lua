@@ -320,6 +320,7 @@ local function loadWithEnv(path, env)
 end
 
 local function bad(W, msg)
+	if (msg == "CreateTexture arguments" or msg:find("Script(", 1, true) or msg == "CreateFrame arguments") then DBGB = DBGB or {} if not DBGB[msg] then DBGB[msg] = true io.stderr:write("TB " .. msg .. " " .. debug.traceback() .. "\n") end end
 	W.violations[#W.violations + 1] = msg
 	error(msg, 0)
 end
@@ -3036,8 +3037,6 @@ local function newWorld(opts)
 		W.wrappers = W.wrappers or setmetatable({}, { __mode = "k" })
 		W.wrappers[wrapper] = true
 		W.hooks = W.hooks + 1
-		W.hookNames = W.hookNames or {}
-		W.hookNames[#W.hookNames + 1] = tostring(name)
 		if rawequal(object, env) then
 			W.globalHooks = W.globalHooks or {}
 			W.globalHooks[#W.globalHooks + 1] = name
@@ -8475,12 +8474,16 @@ function TOC.own.frames(W, O)
 			combatOnly(f, "RegisterForDrag")
 			f.dragRegistered = { ... }
 		end
-		function f.SetScript(_, which)
-			bad(W, "SetScript(" .. tostring(which) .. ") on a Flat UI secure frame: its scripts are the template's")
+		function f.SetScript(_, which, fn)
+			if not spec.button or spec.art or which == "OnClick" or (fn ~= nil and type(fn) ~= "function") then
+				bad(W, "SetScript(" .. tostring(which) .. ") on a Flat UI secure frame: its scripts are the template's")
+			end
+			combatOnly(f, "SetScript")
+			f.scripts[which] = fn
 		end
 		function f.GetScript(_, which) return f.scripts[which] end
 		function f.HookScript(_, which, fn)
-			local allowed = spec.button and (which == "OnEnter" or which == "OnLeave" or which == "PostClick")
+			local allowed = spec.button and (which == "OnEnter" or which == "OnLeave" or which == "PreClick" or which == "PostClick" or (not spec.art and (which == "OnMouseDown" or which == "OnMouseUp")))
 			if not allowed or type(fn) ~= "function" then
 				bad(W, "HookScript(" .. tostring(which) .. ") on a Flat UI secure frame")
 			end
@@ -8525,6 +8528,7 @@ function TOC.own.frames(W, O)
 			function f.SetChecked(_, v) f.checked = v and true or false end
 			function f.GetChecked() return f.checked == true end
 			function f.Click(_, mouseButton, down)
+				O.runScript(f, "PreClick", mouseButton or "LeftButton", down == true)
 				O.runScript(f, "OnClick", mouseButton or "LeftButton", down == true)
 				O.runScript(f, "PostClick", mouseButton or "LeftButton", down == true)
 			end
@@ -8545,6 +8549,19 @@ function TOC.own.frames(W, O)
 				function f.SetPushedAtlas(_, atlas) f.shadow.PushedTexture:SetAtlas(atlas) end
 				function f.SetHighlightAtlas(_, atlas) f.shadow.HighlightTexture:SetAtlas(atlas) end
 				O.updateFlyout(f)
+			else
+				for _, state in ipairs({ "Normal", "Pushed", "Highlight", "Disabled" }) do
+					local key = state .. "Texture"
+					f["Get" .. key] = function() return f.shadow[key] end
+					f["Set" .. state .. "Atlas"] = function(_, atlas)
+						if not f.shadow[key] then
+							local r = W.Rr(proxy, nil, { protected = true })
+							f.shadow[key] = r
+							f.regions[#f.regions + 1] = r
+						end
+						f.shadow[key]:SetAtlas(atlas)
+					end
+				end
 			end
 		end
 		return proxy
@@ -8577,6 +8594,12 @@ function TOC.own.frames(W, O)
 					bad(W, "CreateFrame: an id is not given")
 				end
 				return made
+			end
+			if only({ SecureFrameTemplate = true }) then
+				if kind ~= "Frame" then
+					bad(W, "CreateFrame arguments")
+				end
+				return O.make(kind, name, parent, template, {})
 			end
 			local handlers = { SecureHandlerBaseTemplate = "Base", SecureHandlerStateTemplate = "State", SecureHandlerAttributeTemplate = "Attribute",
 				SecureHandlerShowHideTemplate = "ShowHide" }
@@ -9302,6 +9325,7 @@ function TOC.own.input(W, O)
 				raw.buttonState = "PUSHED"
 			end
 			if down then
+				O.runScript(raw, "PreClick", mouseButton, true)
 				O.runScript(raw, "OnClick", mouseButton, true)
 				O.runScript(raw, "PostClick", mouseButton, true)
 			end
@@ -9314,6 +9338,7 @@ function TOC.own.input(W, O)
 				if raw.objectType == "CheckButton" then
 					raw.checked = not raw.checked
 				end
+				O.runScript(raw, "PreClick", mouseButton, false)
 				O.runScript(raw, "OnClick", mouseButton, false)
 				O.runScript(raw, "PostClick", mouseButton, false)
 			end
@@ -102403,13 +102428,7 @@ TOC.guard(function()
 		return #W.violations == 0 and #W.errors == 0
 	end
 	function A.hooks(W)
-		local list = {}
-		for _, name in ipairs(W.hookNames or {}) do
-			if not (name:find("Bag", 1, true) or name:find("Backpack", 1, true)) then
-				list[#list + 1] = name
-			end
-		end
-		return #list, table.concat(list, ",")
+		return TOC.hooksBesideBags(W), table.concat(W.globalHooks or {}, ",")
 	end
 
 	TOC.guard(function()
