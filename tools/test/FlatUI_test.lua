@@ -101889,8 +101889,7 @@ TOC.guard(function()
 	BU.BARS = { { "main", "MainActionBar", 1 }, { "bar2", "MultiBarBottomLeft", 2 }, { "bar3", "MultiBarBottomRight", 3 }, { "bar4", "MultiBarRight", 4 },
 		{ "bar5", "MultiBarLeft", 5 }, { "bar6", "MultiBar5", 6 }, { "bar7", "MultiBar6", 7 }, { "bar8", "MultiBar7", 8 } }
 	BU.DEFAULTS = { ["barblock.enabled"] = true, ["barblock.uniform"] = true, ["barblock.size"] = 100, ["barblock.spacing"] = 2, ["barblock.perRow"] = "12",
-		["barblock.showEmpty"] = true, ["barblock.slot1"] = "main", ["barblock.slot2"] = "bar2", ["barblock.slot3"] = "bar3", ["barblock.slot4"] = "bar4",
-		["barblock.slot5"] = "bar5", ["barblock.slot6"] = "none" }
+		["barblock.showEmpty"] = true, ["barblock.bars1"] = "main,bar2,bar3,bar4,bar5", ["barblock.bars2"] = "", ["barblock.bars3"] = "" }
 	BU.UNTOUCHED = "0=0,3=2,5=0,6=1,8=1"
 
 	function BU.layout()
@@ -102007,7 +102006,10 @@ TOC.guard(function()
 			Note = function(key, line) W.notes[#W.notes + 1] = key .. "|" .. line end,
 			BarFrames = barFrames,
 			LayoutSpots = (not opts.noLS) and LS or nil,
+			Own = {},
+			ClickPathReporter = function() end,
 		}
+		loadWithEnv(ADDON_DIR .. "/BarBlockLists.lua", env)("FlatUI", ns)
 		loadWithEnv(ADDON_DIR .. "/BarBlockButtons.lua", env)("FlatUI", ns)
 		W.ns, W.env = ns, env
 		W.writer = W.writers and W.writers.buttons
@@ -102059,12 +102061,15 @@ TOC.guard(function()
 		local wanted = W.writer.Wanted(BU.layout())
 		W.vals["general.handsOff"] = true
 		local calls = {}
-		check("useaction: bbuniform: with the bars left alone the writer wants nothing and writes nothing", wanted == true and W.writer.Wanted(BU.layout()) == false
-			and W.write(BU.layout(), calls) == false and #calls == 0, tostring(wanted))
+		local joined = ""
+		local wrote = W.write(BU.layout(), calls)
+		joined = table.concat(calls, " ")
+		check("useaction: bbuniform: with the bars left alone the writer still sizes the bars of the block, which the block takes from the game", wanted == true and W.writer.Wanted(BU.layout()) == true
+			and wrote == true and #calls > 0 and not joined:find("MultiBar5", 1, true), tostring(wanted) .. " " .. joined)
 		W.vals["barblock.uniform"] = false
 		local before = #W.unwrites
 		W.ns.BarButtonsChanged()
-		check("useaction: bbuniform: and a change of a row of the block asks for no release of an earlier write", #W.unwrites == before, #W.unwrites .. " " .. before)
+		check("useaction: bbuniform: and the row turned off releases the earlier write as it does without it", #W.unwrites == before + 1 and W.unwrites[#W.unwrites] == "buttons", #W.unwrites .. " " .. before)
 	end)
 
 	TOC.guard(function()
@@ -102153,10 +102158,10 @@ TOC.guard(function()
 		check("bbuniform: showEmpty: off is Always show buttons 0", BU.val(L, 1, 9) == 0, BU.dump(L, 1))
 		L = layoutFor({ ["barblock.showEmpty"] = true })
 		check("bbuniform: showEmpty: on is Always show buttons 1", BU.val(L, 1, 9) == 1, BU.dump(L, 1))
-		L = layoutFor({ ["barblock.slot6"] = "bar6" })
-		check("bbuniform: slots: a bar picked in the sixth row is written too", BU.val(L, 6, 3) == 5 and BU.val(L, 7, 3) == 2, BU.dump(L, 6))
-		L = layoutFor({ ["barblock.slot2"] = "main" })
-		check("bbuniform: slots: a bar picked twice is written once", BU.val(L, 1, 3) == 5 and BU.val(L, 2, 3) == 2 and BU.val(L, 3, 3) == 5, BU.dump(L, 2))
+		L = layoutFor({ ["barblock.bars2"] = "bar6" })
+		check("bbuniform: slots: a bar in another block is written too", BU.val(L, 6, 3) == 5 and BU.val(L, 7, 3) == 2, BU.dump(L, 6))
+		L = layoutFor({ ["barblock.bars1"] = "main,main,bar3,bar4,bar5", ["barblock.bars2"] = "main" })
+		check("bbuniform: slots: a bar listed twice is written once", BU.val(L, 1, 3) == 5 and BU.val(L, 2, 3) == 2 and BU.val(L, 3, 3) == 5, BU.dump(L, 2))
 	end)
 
 	TOC.guard(function()
