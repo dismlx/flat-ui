@@ -5,6 +5,7 @@ local STAGE_W, STAGE_H = 658, 204
 local SIZE, SMALL, GAP = 45, 30, 2
 local XP_H, XP_SPACER = 10, -1
 local EDGE, COLUMN_GAP, LOOSE_ALPHA, LABEL_H = 4, 36, 0.5, 16
+local COOLING_LEFT = 7.6
 local ICON = "Interface\\Icons\\"
 local ICONS = { "Ability_Warrior_Charge", "Spell_Holy_HolyBolt", "Spell_Fire_FireBolt02", "Spell_Nature_HealingTouch", "Spell_Frost_FrostBolt02",
 	"Ability_Rogue_Eviscerate", "Spell_Shadow_ShadowBolt", "INV_Potion_54", "Ability_Hunter_SniperShot", "Spell_Nature_Rejuvenation", "Ability_Stealth",
@@ -388,7 +389,7 @@ function ACTION.build(stage)
 			b.cooling = index == 1 and position == 8
 			b.use = index == 1 and USES[position] or nil
 			if b.cooling then
-				b.sweepText:SetText("8")
+				b.sweepText:SetText(tostring(math.ceil(COOLING_LEFT)))
 			end
 			local key = KEYS[row[2]]
 			b.keyLong = key and key[position] or ""
@@ -546,6 +547,12 @@ function ACTION.draw(stage)
 			b.sweep:SetShown(not (on and ns.Get(AREA .. ".sweep") ~= true))
 			Colour(b.sweep, { 0, 0, 0 }, on and sweepOwn and ns.Get(AREA .. ".sweepAlpha") / 100 or 0.64)
 			b.sweepText:SetFontObject(on and COUNT_FONTS[ns.Get(AREA .. ".cdFont")] or "NumberFontNormal")
+			local tenths = on and ns.Get(AREA .. ".cdTenths")
+			if ns.Finite(tenths) and tenths > COOLING_LEFT then
+				b.sweepText:SetText(("%.1f"):format(COOLING_LEFT))
+			else
+				b.sweepText:SetText(tostring(math.ceil(COOLING_LEFT)))
+			end
 			if on then
 				b.sweepText:SetTextColor(ns.Colour(AREA .. ".cdColour"))
 			else

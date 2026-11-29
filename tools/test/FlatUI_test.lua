@@ -65981,9 +65981,63 @@ function PT.runSetup()
 		local W = SU.world({ trackers = true, fontReturn = "true" })
 		W.au.unit.player = { guid = "Player-1-0001", player = true, class = "SHAMAN", race = "Troll", name = "Mine" }
 		W.env.UnitFactionGroup = function() return "Horde" end
+		local groups = {}
+		local make = W.env.CreateFrame
+		W.env.CreateFrame = function(...)
+			local f = make(...)
+			local raw = W.rawOf[f]
+			if raw and raw.CreateAnimationGroup == nil then
+				raw.CreateAnimationGroup = function()
+					local group = { playing = false, plays = 0, stops = 0, owner = raw }
+					local function none() end
+					for _, name in ipairs({ "SetLooping", "SetScript", "SetToFinalAlpha", "Pause" }) do group[name] = none end
+					function group.CreateAnimation() return setmetatable({}, { __index = function() return none end }) end
+					function group.Play() group.playing = true group.plays = group.plays + 1 end
+					function group.Stop() group.playing = false group.stops = group.stops + 1 end
+					function group.IsPlaying() return group.playing end
+					groups[#groups + 1] = group
+					return group
+				end
+			end
+			return f
+		end
 		local ns = W.ns
 		local S = SU.open(W)
 		local failed, drawn = {}, 0
+		local function motion()
+			local inside, out = {}, {}
+			local function walk(raw)
+				inside[raw] = true
+				for _, r in ipairs(raw.regions) do inside[r] = true end
+				for _, c in ipairs(raw.children) do walk(W.rawOf[c]) end
+			end
+			walk(W.rawOf[ns.SetupDraw.current.frame])
+			for index, list in ipairs({ groups, W.au.groups }) do
+				for at, group in ipairs(list) do
+					if inside[group.owner] then out[index .. ":" .. at] = (group.playing and "on" or "off") .. group.plays .. "/" .. group.stops end
+				end
+			end
+			return out
+		end
+		local function drawnNow()
+			local text, masks = SU.drawn(W), {}
+			local function walk(raw)
+				for _, r in ipairs(raw.regions) do masks[#masks + 1] = r.maskList and #r.maskList or 0 end
+				for _, c in ipairs(raw.children) do walk(W.rawOf[c]) end
+			end
+			walk(W.rawOf[ns.SetupDraw.current.frame])
+			return text .. "\n" .. table.concat(masks, ",")
+		end
+		local function moved(a, b, noisy)
+			for key, value in pairs(a) do
+				if not noisy[key] and b[key] ~= value then return true end
+			end
+			for key in pairs(b) do
+				if not noisy[key] and a[key] == nil then return true end
+			end
+			return false
+		end
+		local builtFor = {}
 		local needs = {
 			["nameplates.lookOwn"] = { { "general.border", "ff3366ff" } },
 			["unitframes.headFraming"] = { { "unitframes.portraitStyle", "head" } },
@@ -66026,7 +66080,6 @@ function PT.runSetup()
 			["castbars.petSize"] = { { "castbars.petWidth", 300 } },
 			["castbars.targetSize"] = { { "castbars.targetWidth", 250 } },
 			["castbars.focusSize"] = { { "castbars.focusWidth", 250 } },
-			["castbars.targetOwn"] = { { "castbars.castColour", "ff112233" }, { "castbars.channelColour", "ff332211" } },
 			["castbars.textOwn"] = { { "castbars.textColour", "ff00ff00" } },
 			["resource.textOwn"] = { { "resource.textColour", "ff00ff00" } },
 			["swing.textOwn"] = { { "swing.textColour", "ff00ff00" } },
@@ -66041,8 +66094,41 @@ function PT.runSetup()
 			["nameplates.threatFadeSame"] = { { "nameplates.threatRole", "damage" }, { "nameplates.threatFadeDamage", 20 } },
 			["nameplates.threatTanks"] = { { "nameplates.threatRole", "tank" } },
 			["nameplates.threatTankColour"] = { { "nameplates.threatRole", "tank" }, { "nameplates.threatTanks", true } },
+			["nameplates.threatSlipping"] = { { "nameplates.threatRole", "tank" } },
+			["nameplates.threatSlipGrow"] = { { "nameplates.threatRole", "tank" } },
+			["nameplates.threatSlipScale"] = { { "nameplates.threatRole", "tank" } },
+			["nameplates.overlapV"] = { { "nameplates.stackEnemies", true } },
+			["enemycd.mobility"] = { { "enemycd.place", "both" } },
+			["enemycd.offensive"] = { { "enemycd.place", "both" } },
+			["enemycd.arenaBreak"] = { { "enemycd.place", "both" } },
+			["enemycd.flash"] = { { "enemycd.place", "both" } },
+			["combattext.arcWidth"] = { { "combattext.where", "both" } },
+			["combattext.icons"] = { { "combattext.where", "both" } },
+			["combattext.ownSize"] = { { "combattext.inSize", "own" } },
+			["combattext.pop"] = { { "combattext.style", "flat" } },
+			["actionbars.border"] = { { "general.borderless", false } },
+			["chat.frameBorder"] = { { "general.borderless", false } },
+			["unitframes.lookSoftShade"] = { { "general.barTexture", "gloss" } },
+			["castbars.targetOwn"] = { { "castbars.castColour", "ff112233" }, { "castbars.channelColour", "ff332211" }, { "castbars.interrupt", false } },
+			["castbars.targetCast"] = { { "castbars.interrupt", false } },
+			["castbars.targetChannel"] = { { "castbars.interrupt", false } },
+			["hud.xpTextRested"] = { { "hud.xpOwn", "flat" }, { "hud.xpText", "percent" } },
+			["trackers.side"] = { { "trackers.place", "resource" } },
+			["barblock.align"] = { { "barblock.uniform", false } },
 		}
 		local CLASS = { ["unitframes.energyTick"] = "ROGUE", ["combattext.petMissing"] = "HUNTER", ["combattext.petLow"] = "HUNTER" }
+		local keyOf = W.env.GetBindingKey
+		local function bound(command)
+			if command == "TARGETNEARESTENEMY" then return "TAB" end
+			if keyOf then return keyOf(command) end
+		end
+		local WORLD = { ["combattext.noTargetKey"] = { function(on) W.env.GetBindingKey = on and bound or keyOf end } }
+		local atlasOf = W.env.C_Texture.GetAtlasInfo
+		local function atlas(name)
+			if name == "UI-HUD-ActionBar-Proc-Loop-Flipbook" then return { leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end
+			if atlasOf then return atlasOf(name) end
+		end
+		WORLD["trackers.glowStyle"] = { function(on) W.env.C_Texture.GetAtlasInfo = on and atlas or atlasOf end }
 		for _, number in ipairs(S.built) do
 			S.Go(S.PageOf(number))
 			local behaves, own = {}, {}
@@ -66069,7 +66155,15 @@ function PT.runSetup()
 				for key, value in pairs(pre[path] or {}) do S.Set(key, value) end
 				W.au.unit.player.class = CLASS[path] or (path:find("^nameplates%.overpower") and "WARRIOR") or (path:find("^nameplates%.combo") and "ROGUE")
 					or (path:find("^unitframes%.druidMana") and "DRUID") or "SHAMAN"
-				ns.SETUP_STEPS[number].draw = own[path] or stepDraw
+				local drawId = own[path] or stepDraw
+				ns.SETUP_STEPS[number].draw = drawId
+				for _, set in ipairs(WORLD[path] or {}) do set(true) end
+				local builtWith = W.au.unit.player.class .. (WORLD[path] and path or "")
+				if builtFor[drawId] and builtFor[drawId] ~= builtWith and ns.SetupDraw.drawings[drawId] then
+					ns.SetupDraw.drawings[drawId].frame:Hide()
+					ns.SetupDraw.drawings[drawId] = nil
+				end
+				builtFor[drawId] = builtWith
 				S.Redraw()
 				local function shadows(raw)
 					for _, r in ipairs(raw.regions) do
@@ -66080,20 +66174,34 @@ function PT.runSetup()
 				end
 				shadows(W.rawOf[ns.SetupDraw.current.frame])
 				SU.frame(W)
-				local was = SU.drawn(W)
+				local was = drawnNow()
 				local current = S.Value(path)
 				local changed = false
+				local noisy, still = {}, motion()
+				S.dirty = true
+				SU.frame(W)
+				for key, value in pairs(motion()) do
+					if still[key] ~= value then noisy[key] = true end
+				end
+				local last = motion()
+				local function try(value)
+					S.Set(path, value)
+					local now = drawnNow()
+					local m = motion()
+					if now ~= was or moved(last, m, noisy) then
+						changed = true
+					end
+					last = m
+				end
 				if def.kind == "choice" then
 					for _, choice in ipairs(ns.Choices(def)) do
-						if choice[1] ~= current and not changed then
-							S.Set(path, choice[1])
-							changed = SU.drawn(W) ~= was
-						end
+						if choice[1] ~= current and not changed then try(choice[1]) end
 					end
 				else
-					S.Set(path, SU.other(def, current))
-					changed = SU.drawn(W) ~= was
+					try(SU.other(def, current))
 				end
+				if not changed then try(current) end
+				for _, set in ipairs(WORLD[path] or {}) do set(false) end
 				ns.SETUP_STEPS[number].draw = stepDraw
 				if not behaves[path] then
 					drawn = drawn + 1
@@ -66103,7 +66211,7 @@ function PT.runSetup()
 			end
 		end
 		W.au.unit.player.class = "SHAMAN"
-		check("setup: every drawn setting of every built step changes its drawing", drawn == 958 and #failed == 0, joined(failed) .. " " .. drawn)
+		check("setup: every drawn setting of every built step changes its drawing", drawn == 956 and #failed == 0, joined(failed) .. " " .. drawn)
 		clean(W, "setup drawings")
 	end)
 

@@ -183,6 +183,7 @@ end
 local TRACKERS = {
 	{ name = "Lightning Shield", icon = ICONS .. "Spell_Nature_LightningShield", count = 2, top = 3, left = 541, length = 600 },
 	{ name = "Fortitude", icon = ICONS .. "Spell_Holy_WordFortitude", left = 1500, length = 3600 },
+	{ name = "Water Walking", icon = ICONS .. "Spell_Frost_WindWalkOn", hidden = true },
 	{ name = "Mana Potion", icon = ICONS .. "INV_Potion_76", count = 4, top = 5 },
 }
 
@@ -587,7 +588,7 @@ local function BuildTracker(stage)
 		["trackers.grow"] = s.row, ["defensives.size"] = s.defensives.row, ["defensives.spacing"] = s.defensives.row,
 		["trackers.spacing"] = s.row, ["defensives.enabled"] = s.defensives.frame, ["defensives.place"] = s.defensives.frame,
 		["defensives.caster"] = s.defensives.row, ["defensives.iconBorder"] = s.defensives.row, ["trackers.iconBorder"] = icon.frame,
-		["trackers.barTexture"] = bar.parts.bar.body,
+		["trackers.barTexture"] = bar.parts.bar.body, ["trackers.pack"] = s.row,
 	}
 	for path, region in pairs(map) do
 		s.parts[path] = region
@@ -637,20 +638,30 @@ local function DrawTracker(s, stage)
 		local cell = s.shapes[chosen or 1]
 		s.mark:SetSize(math.max(cell.width, 36), 2)
 		U.At(s.mark, "TOPLEFT", cell.frame, "BOTTOMLEFT", math.min(0, (cell.width - math.max(cell.width, 36)) / 2), -3)
-		local sizes, total, tallest = {}, spacing * (#TRACKERS - 1), 0
+		local pack = read("trackers.pack") == true
+		local sizes, total, tallest, room = {}, 0, 0, 0
 		for index, sample in ipairs(TRACKERS) do
 			local w, h = U.ApplyCell(s.cells[index], U.Spec(look, sample, "fine"))
-			sizes[index] = w
-			total, tallest = total + w, math.max(tallest, h)
+			U.Show(s.cells[index].frame, not sample.hidden)
+			if not (sample.hidden and pack) then
+				sizes[index] = w
+				total, room = total + w, room + 1
+			end
+			if not sample.hidden then
+				tallest = math.max(tallest, h)
+			end
 		end
+		total = total + spacing * math.max(room - 1, 0)
 		local at = grow == "left" and total or 0
 		for index = 1, #TRACKERS do
-			local item = s.cells[index]
-			if grow == "left" then
-				at = at - sizes[index]
+			local item, w = s.cells[index], sizes[index]
+			if w then
+				if grow == "left" then
+					at = at - w
+				end
+				U.At(item.frame, "LEFT", s.row, "LEFT", 6 + at, 0)
+				at = grow == "left" and at - spacing or at + w + spacing
 			end
-			U.At(item.frame, "LEFT", s.row, "LEFT", 6 + at, 0)
-			at = grow == "left" and at - spacing or at + sizes[index] + spacing
 		end
 		local rowTop = 16 + caption + high + 14
 		s.row:SetSize(total + 12, tallest)
