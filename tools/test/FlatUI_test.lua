@@ -82278,9 +82278,9 @@ TOC.guard(function()
 		and MU.off.thealth == MU.BASE and MU.off.shownP and MU.off.shownT and not MU.off.gamePortrait and MU.off.plate == 0 and MU.off.number == 0 and MU.off.rest == 0 and MU.silent(W), MU.why(W))
 
 	W.change("unitframes.playerPicture", "Game portrait")
-	MU.game = { pic = MU.pic(W, P.portrait).hidden, portrait = W.rawOf[P.portrait].shown, status = W.status(), other = MU.pic(W, T.portrait).shown }
-	check("ms-uf1: Game portrait hides the picture and its border and shows the game's portrait on that frame only, and the status says so", MU.game.pic and MU.game.portrait and MU.game.other
-		and has(MU.game.status, "Player portrait: off, the game's portrait shown") and MU.silent(W), MU.game.status:sub(1, 200))
+	MU.game = { pic = MU.pic(W, P.portrait).shown, portrait = W.rawOf[P.portrait].shown, status = W.status(), other = MU.pic(W, T.portrait).shown }
+	check("ms-uf1: Game portrait is drawn in Flat UI's own picture with its border, the game's own portrait stays hidden, and the status says the picture is shown", MU.game.pic and not MU.game.portrait and MU.game.other
+		and has(MU.game.status, "Player portrait: shown") and MU.silent(W), MU.game.status:sub(1, 200))
 	W.change("unitframes.playerPicture", "None")
 	check("ms-uf1: None hides the picture and the game's portrait and leaves the slot empty", MU.pic(W, P.portrait).hidden and not W.rawOf[P.portrait].shown and has(W.status(), "Player portrait: off, no portrait"), W.status():sub(1, 200))
 	W.change("unitframes.playerPicture", "As Portrait style")
@@ -82297,7 +82297,7 @@ TOC.guard(function()
 	W.change("unitframes.playerPicture", "Face")
 	W.change("unitframes.targetPicture", "As Portrait style")
 	check("ms-uf1: Square picture shows the face where Portrait style says Class icon", W.rawOf[MU.pic(W, P.portrait).texture].atlas == nil and W.rawOf[MU.pic(W, F.portrait).texture].atlas == "classicon-rogue")
-	W.change("unitframes.portraitStyle", "Picture")
+	W.change("unitframes.portraitStyle", "Face")
 	W.change("unitframes.playerPicture", "As Portrait style")
 	W.change("unitframes.partyPicture", "None")
 	W.change("unitframes.partypetPicture", "Game portrait")
@@ -82376,12 +82376,13 @@ TOC.guard(function()
 	W.change("unitframes.stripColour", "Class or reaction colour")
 	MU.row70 = MU.painted(W, 0.58 * 0.7, 0.51 * 0.7, 0.79 * 0.7)
 	W.change("unitframes.stripBrightness", 100)
-	MU.row100 = MU.painted(W, 0.58, 0.51, 0.79)
+	MU.cap = math.min(1, 0.45 / (0.30 * 0.58 + 0.59 * 0.51 + 0.11 * 0.79))
+	MU.row100 = MU.painted(W, 0.58 * MU.cap, 0.51 * MU.cap, 0.79 * MU.cap)
 	W.change("unitframes.stripBrightness", 40)
 	MU.row40 = MU.painted(W, 0.58 * 0.4, 0.51 * 0.4, 0.79 * 0.4)
 	W.change("unitframes.stripBrightness", 70)
 	W.change("unitframes.stripColour", "Class or reaction colour, fading upward")
-	check("ms-uf1: the name row has 70% of the colour by default, and the setting changes it", MU.row70 and MU.row100 and MU.row40, tostring(MU.row70) .. tostring(MU.row100) .. tostring(MU.row40))
+	check("ms-uf1: the name row has 70% of the colour in this world, the setting changes it, and a flat row stays under the lightness the name needs", MU.row70 and MU.row100 and MU.row40, tostring(MU.row70) .. tostring(MU.row100) .. tostring(MU.row40))
 
 	W.change("unitframes.healthTexture", "Soft shade")
 	MU.tex = { health = W.rawOf[P.healthFill].file, power = W.rawOf[P.powerFill].file }
