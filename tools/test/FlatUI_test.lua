@@ -89285,7 +89285,8 @@ TOC.guard(function()
 	local W = mw()
 	W.slash("move")
 	local t, f = W.handle("Enemy cooldowns: target"), W.handle("Enemy cooldowns: focus")
-	check("enemybars: each bar has a handle named for it, with no icon shown", t ~= nil and f ~= nil and t.shown and f.shown and #W.shownHandles() == 9 and next(EC.mod(W).rows) == nil, table.concat(W.shownHandles(), ","))
+	local handles = #W.shownHandles()
+	check("enemybars: each bar has a handle named for it, with no icon shown", t ~= nil and f ~= nil and t.shown and f.shown and next(EC.mod(W).rows) == nil, table.concat(W.shownHandles(), ","))
 	local _, _, w, h = W.rectOf(t)
 	local _, _, fw, fh = W.rectOf(f)
 	local tl, tb, _ = W.rectOf(t)
@@ -89295,15 +89296,15 @@ TOC.guard(function()
 	W.slash("move")
 	W.change("enemycd.place", "On enemy nameplates")
 	W.slash("move")
-	check("enemybars: On enemy nameplates offers neither", not (W.handle("Enemy cooldowns: target") or {}).shown and not (W.handle("Enemy cooldowns: focus") or {}).shown and #W.shownHandles() == 7, table.concat(W.shownHandles(), ","))
+	check("enemybars: On enemy nameplates offers neither", not (W.handle("Enemy cooldowns: target") or {}).shown and not (W.handle("Enemy cooldowns: focus") or {}).shown and #W.shownHandles() == handles - 2, table.concat(W.shownHandles(), ","))
 	W.slash("move")
 	W.change("enemycd.place", "Bars for target and focus")
 	W.slash("move")
-	check("enemybars: Bars for target and focus offers both again", (W.handle("Enemy cooldowns: target") or {}).shown and (W.handle("Enemy cooldowns: focus") or {}).shown and #W.shownHandles() == 9, table.concat(W.shownHandles(), ","))
+	check("enemybars: Bars for target and focus offers both again", (W.handle("Enemy cooldowns: target") or {}).shown and (W.handle("Enemy cooldowns: focus") or {}).shown and #W.shownHandles() == handles, table.concat(W.shownHandles(), ","))
 	W.slash("move")
 	W.change("enemycd.enabled", false)
 	W.slash("move")
-	check("enemybars: with the page off there is none", #W.shownHandles() == 7 and allClean(W), problems(W))
+	check("enemybars: with the page off there is none", #W.shownHandles() == handles - 2 and not (W.handle("Enemy cooldowns: target") or {}).shown and allClean(W), problems(W) .. " " .. #W.shownHandles() .. " " .. handles)
 	W.slash("move")
 	local R = mw({ saved = opt({}, { FlatUIEnemyTarget = { point = "TOPLEFT", x = 100, y = -200, kind = "hud" }, FlatUIEnemyFocus = { point = "TOPLEFT", x = 300, y = -200, kind = "hud" } }) })
 	local told = 0
@@ -89432,7 +89433,13 @@ TOC.guard(function()
 	function AR.world(o)
 		o = o or {}
 		local st = { calls = {}, same = 0, objects = {}, textures = {}, reads = 0 }
-		local W = EB.world({ opts = o.opts, setup = function(W)
+		local opts = o.opts or {}
+		opts.saved = opts.saved or {}
+		opts.saved.options = opts.saved.options or {}
+		if opts.saved.options["enemycd.arenaBreak"] == nil then
+			opts.saved.options["enemycd.arenaBreak"] = true
+		end
+		local W = EB.world({ opts = opts, setup = function(W)
 			W.au.arena = o.arena ~= false
 			W.env.C_PvP = { IsArena = o.isArena and function() return true end or nil }
 			if not o.noCall then
@@ -89495,7 +89502,8 @@ end)
 TOC.guard(function()
 	local EC, EB, AR = TOC.ec, TOC.eb, TOC.ar
 	local W, st = AR.world()
-	check("arena: the setting starts on, and is in the page", W.ns.Get("enemycd.arenaBreak") == true and W.control("enemycd.arenaBreak") ~= nil)
+	local D = EC.world()
+	check("arena: the setting starts off, and is in the page", D.ns.Get("enemycd.arenaBreak") == false and D.control("enemycd.arenaBreak") ~= nil and W.ns.Get("enemycd.arenaBreak") == true)
 	EB.pick(W, "target", { guid = EB.A, class = "MAGE" })
 	local shown, sweep = AR.slot(W, "target", 1)
 	check("arena: the target that is arena2 has one icon on its bar, with the sweep set from the game's duration object, passed on unread",
