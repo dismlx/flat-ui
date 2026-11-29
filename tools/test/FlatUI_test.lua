@@ -83033,7 +83033,7 @@ TOC.guard(function()
 		for k, v in pairs(o.opts or {}) do
 			opts[k] = v
 		end
-		local W = newWorld(opts)
+		local W = newWorld(TOC.df.alone(opts))
 		W.au.unit.player = { guid = "Player-1-0001", player = true, class = o.class or "SHAMAN", race = "Troll", name = "Mine" }
 		W.au.group = o.group ~= false
 		local frames = {}
@@ -83237,10 +83237,10 @@ TOC.guard(function()
 	W.au.secrecy[11958] = nil
 	W.au.hidden = true
 	W.au.secrecy[11958] = 0
-	calls = W.au.listCalls
+	calls = T.counts.auraRead
 	W.fireUnit("UNIT_AURA", "party1")
 	W.advance(0.3)
-	check("cdtrack: and a pass while the game hides buffs reads the list for it, passing on that buff alone", W.au.listCalls == calls and PC.ok(W) or W.au.listCalls == calls + 1)
+	check("cdtrack: and a pass while the game hides buffs reads the list for it, passing on that buff alone", T.counts.auraRead == calls and PC.ok(W) or T.counts.auraRead == calls + 1, T.counts.auraRead - calls)
 	check("cdtrack: nothing in this section broke a rule of the client", PC.ok(W), PC.why(W))
 end)
 TOC.guard(function()
@@ -83276,7 +83276,7 @@ TOC.guard(function()
 	W.change("partycd.iconBorder", true)
 	W.advance(1)
 	check("gap bars: partycd: and on again", R1.icons[1].outline.shown and R1.icons[1].outline.backdropOn and PC.ok(W), PC.why(W))
-	check("partycd: the status line is the module's name and its state while all is well", has(W.status(), "Defensives on you: on\nParty cooldowns: on\nEnemy cooldowns: on\nWindows") and not has(W.status(), "off in a raid group") and not has(W.status(), "hides party"), W.status())
+	check("partycd: the status line is the module's name and its state while all is well", has(W.status(), "Defensives on you: on\nAbsorb shields: off\nCharges: off\nParty cooldowns: on\nEnemy cooldowns: on\nWindows") and not has(W.status(), "off in a raid group") and not has(W.status(), "hides party"), W.status())
 	local t0 = W.now
 	PC.cast(W, "party1", 2139)
 	check("partycd: a cast of Counterspell darkens its icon at 60 percent, desaturated, and starts the sweep with the time left", (function()
