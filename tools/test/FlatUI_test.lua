@@ -60302,7 +60302,7 @@ TOC.guard(function()
 local PT = {}
 
 PT.SIDE = 232
-PT.FONT = { GameFontNormal = 12, GameFontHighlight = 12, GameFontHighlightSmall = 10, GameFontNormalLarge = 16, GameFontNormalSmall = 10, NumberFontNormalSmall = 10, NumberFontNormal = 14, NumberFontNormalLarge = 16,
+PT.FONT = { SystemFont_NamePlate = 9, GameFontNormal = 12, GameFontHighlight = 12, GameFontHighlightSmall = 10, GameFontNormalLarge = 16, GameFontNormalSmall = 10, NumberFontNormalSmall = 10, NumberFontNormal = 14, NumberFontNormalLarge = 16,
 	NumberFontNormalHuge = 30, NumberFontNormalSmallGray = 10 }
 PT.FRACTION = { TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 }, LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 },
 	BOTTOMLEFT = { 0, 0 }, BOTTOM = { 0.5, 0 }, BOTTOMRIGHT = { 1, 0 } }
@@ -63439,7 +63439,7 @@ function PT.runWindow()
 		PT.move(W, PT.centre(W, need(W, "Raid frames"), 0.15))
 		states[2] = PT.dump(W, "2")
 		PT.type(PT.searchBox(W), "border")
-		PT.move(W, PT.centre(W, need(W, "|cff9a9cf0Border|r thickness"), 0.15))
+		PT.move(W, PT.centre(W, need(W, "Border thickness"), 0.15))
 		states[3] = PT.dump(W, "3")
 		local lines = 0
 		for _, text in ipairs(states) do
@@ -64899,6 +64899,68 @@ function PT.runSetup()
 		PT.fire(raw, "OnMouseDown", "LeftButton")
 		PT.fire(raw, "OnMouseUp", "LeftButton")
 	end
+	function SU.line(W, text)
+		for _, raw in ipairs(PT.byText(W, text)) do
+			if raw.scripts.OnMouseUp and #raw.fonts > 1 then
+				return raw
+			end
+		end
+	end
+	function SU.pick(W, text)
+		local line = SU.line(W, text)
+		if line then
+			PT.press(W, line)
+		end
+		return line
+	end
+	function SU.yours(W)
+		local S = W.ns.Setup
+		if not (S.screen and S.screen.kind == "yours") then
+			S.Go({ kind = "yours" })
+		end
+		return W.ns.SetupWalk.yours
+	end
+	function SU.notes(W)
+		local list = {}
+		for _, line in ipairs(SU.yours(W).lines) do
+			local raw = W.rawOf[line]
+			if raw.shown and PT.shown(W, raw) then list[#list + 1] = raw.text end
+		end
+		return list
+	end
+	function SU.noted(W, text)
+		for _, line in ipairs(SU.notes(W)) do
+			if line == text then return true end
+		end
+		return false
+	end
+	function SU.welcomeShown(W)
+		return W.env.FlatUIWelcome ~= nil and W.env.FlatUIWelcome:IsShown() == true
+	end
+	function SU.welcomeHas(W, text)
+		if not SU.welcomeShown(W) then
+			return nil
+		end
+		for _, raw in ipairs(SU.under(W, W.env.FlatUIWelcome)) do
+			for _, fs in ipairs(raw.fonts) do
+				if PT.shown(W, raw) and fs.shown and fs.text == text then
+					return raw
+				end
+			end
+		end
+	end
+	function SU.name(W, text)
+		local view = SU.yours(W)
+		PT.type(W.rawOf[view.field], text, false)
+		return view
+	end
+	function SU.tap(W, raw)
+		if raw then
+			W.cursor = { PT.centre(W, raw) }
+			SU.click(raw)
+		end
+		return raw
+	end
 	function SU.deep(v)
 		if type(v) ~= "table" then
 			return v
@@ -65176,28 +65238,51 @@ function PT.runSetup()
 		local ns = W.ns
 		local frames0 = #W.addonFrames
 		local S = SU.open(W)
-		check("setup: opening setup builds the window and shows New profile, with the counter Start and the title of setup", ns.PanelShown() and PT.title(W) == "New profile" and SU.has(W, "Flat UI setup")
-			and SU.has(W, "Start") and S.cur == 0 and ns.PanelKit ~= nil and #W.addonFrames > frames0, tostring(PT.title(W)))
+		local stops = S.Stops()
+		check("setup: opening setup builds the window and shows its first stop, Your character, with the counter 1 of 6 and the title of setup", ns.PanelShown() and PT.title(W) == "Your character"
+			and SU.has(W, "Flat UI setup") and #stops == 6 and SU.has(W, "1 of 6") and S.screen.kind == "stop" and S.screen.id == "me" and ns.PanelKit ~= nil and #W.addonFrames > frames0, tostring(PT.title(W)))
 		check("setup: the options pages and their buttons are hidden while setup has the window", PT.byText(W, "Move frames")[1] == nil and PT.byText(W, "Reload")[1] == nil and PT.searchBox(W) ~= nil and not PT.shown(W, PT.searchBox(W)))
-		check("setup: the left column lists the areas and the steps built, with New profile first and Review last", SU.has(W, "Look") and SU.has(W, "Borders and backgrounds") and SU.has(W, "Bar texture and colours")
-			and SU.has(W, "New profile") and SU.has(W, "Review") and SU.has(W, "Start") and SU.has(W, "Finish") and SU.has(W, "Nameplate health bar") and SU.has(W, "Nameplates") and SU.has(W, "Action buttons"))
-		check("setup: New profile has the name, where to start from and the two settings of setup", PT.row(W, "Profile name") ~= nil and PT.row(W, "Start from") ~= nil and SU.has(W, "Setup")
-			and PT.row(W, "Profile on a new character") ~= nil and PT.row(W, "Choices in each step") ~= nil and not PT.row(W, "Border thickness"))
-		local name = PT.control(PT.row(W, "Profile name"))
-		check("setup: the profile name starts as the character's name", name.editText == "Tester" and S.draft.name == "Tester", tostring(name.editText))
-		check("setup: New profile has Use Standard, Every step and Review, and no Back, Skip this area or Next", PT.button(W, "Use Standard") ~= nil and PT.button(W, "Every step") ~= nil and PT.button(W, "Next") == nil and PT.button(W, "Back") == nil and PT.button(W, "Skip this area") == nil
-			and PT.button(W, "Review") ~= nil)
+		local order, tops = {}, {}
+		for _, text in ipairs({ "Your character", "Your target and party", "Your action bars", "Enemies' nameplates", "Chat", "Helpers", "Your screen", "Every setting", "Ready-made looks" }) do
+			local line = SU.line(W, text)
+			local b
+			if line then b = select(2, W.rectOf(line)) end
+			order[#order + 1] = b and text or ("no " .. text)
+			tops[#tops + 1] = b or 0
+		end
+		local down = true
+		for index = 2, #tops do down = down and tops[index] < tops[index - 1] end
+		check("setup: the left column lists the six stops in order, then Your screen, Every setting and Ready-made looks", down and not SU.has(W, "Borders and backgrounds") and stops[1].title == "Your character"
+			and stops[6].title == "Helpers", joined(order))
+		SU.pick(W, "Every setting")
+		check("setup: Every setting opens the areas and the steps built under the stops, Look first", S.everyOpen == true and SU.has(W, "Look") and SU.has(W, "Borders and backgrounds") and SU.has(W, "Bar texture and colours")
+			and SU.has(W, "Nameplates") and SU.has(W, "Nameplate health bar") and SU.has(W, "Action buttons") and SU.has(W, "Your character"))
+		local heads, shownHeads = {}, true
+		for _, part in ipairs(stops[1].parts) do
+			heads[#heads + 1] = part.label
+			shownHeads = shownHeads and SU.has(W, part.label)
+		end
+		check("setup: the first stop has its parts, Next, Skip the rest and More settings, and no Finish", shownHeads and joined(heads) == "Frame, Borders and bars" and PT.button(W, "Next") ~= nil
+			and PT.button(W, "Skip the rest") ~= nil and PT.button(W, "More settings") ~= nil and PT.button(W, "Finish") == nil, joined(heads))
+		check("setup: the profile name starts as the character's name", S.draft.name == "Tester", tostring(S.draft.name))
+		local saved = SU.deep(W.env.FlatUIDB.profiles)
+		S.Set("general.thickness", 3)
+		local view = SU.yours(W)
+		check("setup: on Default with a choice Your screen has the name of the new profile, filled with the character's name, and Finish", PT.title(W) == "Your screen" and PT.button(W, "Finish") ~= nil
+			and SU.has(W, "Profile name") and W.rawOf[view.field].shown ~= false and view.field:GetText() == "Tester" and SU.has(W, "Finish makes a profile of your own: Default stays as it is for other characters."))
 		clean(W, "setup open")
-		PT.type(name, ("x"):rep(35), false)
-		check("setup: a name of 35 letters is checked as it is typed, the line says too long, and Use Standard waits", S.start.bad:GetText() == "Use 1 to 32 characters on one line." and PT.button(W, "Use Standard").alpha < 1,
-			tostring(S.draft.name))
-		PT.type(name, "default", false)
-		check("setup: a name that is taken says so", S.start.bad:GetText() == "That name is taken." and S.cur == 0)
-		SU.press(W, "Use Standard")
-		check("setup: Use Standard on a name that is refused stays on New profile and says why in the strip", S.cur == 0 and PT.strip(W) == "That name is taken.", tostring(PT.strip(W)))
-		PT.type(name, "Quiet", false)
-		check("setup: a good name clears the line", S.start.bad:GetText() == "" and PT.button(W, "Use Standard").alpha == 1)
-		check("setup: writing a name writes nothing to the saved variables", W.env.FlatUIDB.setup == nil or next(W.env.FlatUIDB.setup.drafts or {}) == nil)
+		SU.name(W, ("x"):rep(35))
+		check("setup: the name holds 32 letters at most, as a profile name does", S.draft.name == ("x"):rep(32) and view.why:GetText() == "", tostring(S.draft.name))
+		SU.name(W, "")
+		check("setup: an empty name is checked as it is typed, the line says why, and Finish waits", view.why:GetText() == "Use 1 to 32 characters on one line." and PT.button(W, "Finish").alpha < 1,
+			tostring(view.why:GetText()))
+		SU.name(W, "default")
+		check("setup: a name that is taken says so", view.why:GetText() == "That name is taken." and S.screen.kind == "yours")
+		SU.press(W, "Finish")
+		check("setup: Finish on a name that is refused stays on Your screen and says why in the strip", S.screen.kind == "yours" and PT.strip(W) == "That name is taken." and ns.Profile() == "Default", tostring(PT.strip(W)))
+		SU.name(W, "Quiet")
+		check("setup: a good name clears the line", view.why:GetText() == "" and PT.button(W, "Finish").alpha == 1)
+		check("setup: writing a name writes no profile", SU.same(W.env.FlatUIDB.profiles, saved) and W.env.FlatUIDB.profiles.Quiet == nil)
 		clean(W, "setup name")
 	end)
 
@@ -65216,7 +65301,7 @@ function PT.runSetup()
 		V.slash("")
 		check("setup: /flatui with the window open in setup hides it, and the next one opens the options pages", not V.ns.PanelShown() and (V.slash("") == "") and V.ns.PanelShown() and PT.title(V) == "Flat UI")
 		check("setup: /flatui help lists /flatui setup", has(V.slash("help"), "/flatui setup - walk round your screen in six short stops"))
-		local O = PT.open()
+		local O = PT.open({ currentDefaults = true })
 		O.ns.OpenSetup()
 		check("setup: with the options window open already, setup takes it", PT.title(O) == "Your character" and O.ns.PanelShown())
 		SU.press(O, "Close")
@@ -65299,26 +65384,32 @@ function PT.runSetup()
 		local W = SU.world()
 		local ns = W.ns
 		local S = SU.open(W)
-		SU.press(W, "Every step")
-		check("setup: Every step opens step 1 with its drawing and the counter 1 of the built steps", S.cur == 1 and PT.title(W) == "Borders and backgrounds" and SU.has(W, "1 of " .. S.total) and ns.SetupDraw.current ~= nil
-			and ns.SetupDraw.current.id == "mock-panel", tostring(S.cur))
+		SU.pick(W, "Every setting")
+		SU.pick(W, "Borders and backgrounds")
+		SU.frame(W)
+		check("setup: a step picked under Every setting opens with its drawing, and the counter names its area", S.screen.kind == "page" and S.screen.number == 1 and PT.title(W) == "Borders and backgrounds"
+			and SU.has(W, "Look") and ns.SetupDraw.current ~= nil and ns.SetupDraw.current.id == "mock-panel", tostring(PT.title(W)))
 		local labels = { "Border thickness", "Border colour", "Borderless", "Background colour", "Background opacity", "Border colour source" }
 		local missing = {}
 		for _, label in ipairs(labels) do
 			if not PT.row(W, label) then missing[#missing + 1] = label end
 		end
-		check("setup: step 1 shows its six rows", #missing == 0 and PT.button(W, "More choices") == nil, joined(missing))
-		check("setup: Back, Skip this area and Keep the defaults for the rest are there", PT.button(W, "Back") ~= nil and PT.button(W, "Skip this area") ~= nil and PT.button(W, "Keep the defaults for the rest") ~= nil
-			and PT.button(W, "Next") ~= nil)
+		check("setup: step 1 shows its six rows", #missing == 0 and PT.button(W, "Show all (6)") == nil, joined(missing))
+		check("setup: a step has Back, Done and Next", PT.button(W, "Back") ~= nil and PT.button(W, "Done") ~= nil and PT.button(W, "Next") ~= nil and PT.button(W, "Skip the rest") == nil)
 		local tip = nil
 		PT.move(W, PT.centre(W, PT.row(W, "Border thickness"), 0.05))
 		tip = PT.strip(W)
 		check("setup: the tip of Border thickness has no sentence about the options window", tip == "Settings and frame positions belong to the profile in use.", tostring(tip))
 		local before = SU.deep(W.env.FlatUIDB)
+		local borderless = S.StartValue("general.borderless")
 		PT.press(W, PT.control(PT.row(W, "Borderless")))
+		S.Update()
+		SU.frame(W)
+		W.keys.shift = true
 		PT.wheel(W, PT.control(PT.row(W, "Border thickness")), 1)
-		check("setup: a click on a tick box and a turn of a slider write the draft", S.draft.values["general.borderless"] == true and S.draft.values["general.thickness"] == 2 and ns.Get("general.thickness") == 1
-			and ns.Get("general.borderless") == false)
+		W.keys.shift = false
+		check("setup: a click on a tick box and a turn of a slider write the draft", S.draft.values["general.borderless"] == not borderless and S.draft.values["general.thickness"] == 2 and ns.Get("general.thickness") == 1
+			and ns.Get("general.borderless") == borderless, tostring(S.draft.values["general.borderless"]) .. " " .. tostring(S.draft.values["general.thickness"]))
 		PT.press(W, PT.control(PT.row(W, "Border colour source")))
 		local lines = PT.listLines(W, { "Your class colour", "Your faction colour" })
 		PT.press(W, lines[1].raw)
@@ -65335,28 +65426,28 @@ function PT.runSetup()
 		end)())
 		check("setup: nothing of that is in the profile in use", ns.Get("general.thickness") == 1 and SU.same(W.env.FlatUIDB.profiles, before.profiles) and SU.same(W.env.FlatUIDB, before, "setup"))
 		SU.press(W, "Next")
-		check("setup: Next opens step 2, and the counter says 2 of the built steps", S.cur == 2 and PT.title(W) == "Bar texture and colours" and SU.has(W, "2 of " .. S.total) and ns.SetupDraw.current.id == "mock-bars")
+		SU.frame(W)
+		check("setup: Next opens step 2 of the list, with its drawing", S.screen.kind == "page" and S.screen.number == 2 and PT.title(W) == "Bar texture and colours" and ns.SetupDraw.current.id == "mock-bars")
 		local two = {}
 		for _, label in ipairs({ "Bar texture", "Cast colour", "Channel colour", "Custom reaction colours", "Custom power colours", "Colour at full health", "Colour at half health", "Colour at low health" }) do
 			if not PT.row(W, label) then two[#two + 1] = label end
 		end
-		check("setup: step 2 shows its eight main rows, not the rare ones, and a button for the six rare rows that are open", #two == 0 and PT.row(W, "Uninterruptible colour") == nil
-			and PT.row(W, "Hostile") == nil and PT.button(W, "More choices (6)") ~= nil, joined(two))
-		SU.press(W, "More choices (6)")
-		check("setup: More choices shows the open rare rows, and Fewer choices takes them away, and the setting follows", PT.row(W, "Uninterruptible colour") ~= nil and PT.row(W, "Crafting colour") ~= nil
-			and PT.row(W, "Hostile") == nil and PT.button(W, "Fewer choices") ~= nil and ns.Get("setup.choices") == "all")
+		check("setup: step 2 shows its eight main rows, not the rare ones, and a button for the rows that are open", #two == 0 and PT.row(W, "Uninterruptible colour") == nil
+			and PT.row(W, "Hostile") == nil and PT.button(W, "Show all (12)") ~= nil, joined(two))
+		SU.press(W, "Show all (12)")
+		check("setup: Show all shows the open rare rows, and not the rows behind a switch that is off", PT.row(W, "Uninterruptible colour") ~= nil and PT.row(W, "Crafting colour") ~= nil
+			and PT.row(W, "Hostile") == nil and PT.button(W, "Show fewer") ~= nil and S.showAll[2] == true)
 		PT.press(W, PT.control(PT.row(W, "Custom reaction colours")))
 		check("setup: a row behind a switch appears when its switch is on in the draft", PT.row(W, "Hostile") ~= nil and PT.row(W, "Tapped by another player") ~= nil and PT.row(W, "Mana") == nil)
-		SU.press(W, "Fewer choices")
-		check("setup: and the same on the main rows, closing the rare ones again", PT.row(W, "Hostile") == nil and ns.Get("setup.choices") == "main" and PT.button(W, "More choices (10)") ~= nil)
+		SU.press(W, "Show fewer")
+		check("setup: and Show fewer takes the rare rows away again, counting the rows the switch opened", PT.row(W, "Hostile") == nil and S.showAll[2] == nil and PT.button(W, "Show all (16)") ~= nil)
 		SU.press(W, "Back")
-		check("setup: Back returns to the step before", S.cur == 1 and PT.title(W) == "Borders and backgrounds" and S.draft.seen[2] == true)
-		SU.press(W, "Skip this area")
-		check("setup: Skip this area opens the first step of the next area, and the choices stay", S.cur == 5 and PT.title(W) == "Nameplate health bar" and S.draft.values["general.borderless"] == true, tostring(S.cur))
-		SU.press(W, "Back")
-		check("setup: Back after a skip returns to the step skipped from", S.cur == 1)
-		SU.press(W, "Keep the defaults for the rest")
-		check("setup: Keep the defaults for the rest opens Review", S.cur == S.REVIEW and SU.has(W, "Review") and SU.has(W, "Finish") and PT.button(W, "Skip this area") == nil)
+		check("setup: Back returns to the step before", S.screen.kind == "page" and S.screen.number == 1 and PT.title(W) == "Borders and backgrounds")
+		SU.press(W, "Done")
+		check("setup: Done returns to the stop setup was on, and the choices stay", S.screen.kind == "stop" and S.screen.id == "me" and PT.title(W) == "Your character" and S.draft.values["general.borderless"] == not borderless)
+		SU.press(W, "Skip the rest")
+		check("setup: Skip the rest opens Your screen, with Finish and Start over", S.screen.kind == "yours" and PT.title(W) == "Your screen" and PT.button(W, "Finish") ~= nil and PT.button(W, "Start over") ~= nil
+			and PT.button(W, "Skip the rest") == nil)
 		clean(W, "setup steps")
 	end)
 
@@ -65368,35 +65459,34 @@ function PT.runSetup()
 		S.Set("general.border", "ffaabbcc")
 		S.Set("general.reactionOwn", true)
 		S.Set("general.barTexture", "gloss")
-		S.Go(S.REVIEW)
-		check("setup: Review says the profile, where it starts and the number of changes", S.sub:GetText() == "|cffffffffTester|r, from |cffffffffStandard|r.\n4 changes.", tostring(S.sub:GetText()))
-		local expected = { "Borders and backgrounds", "Border thickness: 3 px", "Border colour: #AABBCC", "Bar texture and colours", "Bar texture: Gloss", "Custom reaction colours: On" }
-		local undo1 = PT.byText(W, "Undo")
-		local missing = {}
-		for _, text in ipairs(expected) do
-			if not SU.has(W, text) then missing[#missing + 1] = text end
-		end
-		check("setup: Review lists the changes grouped by step with the new value", #missing == 0 and #PT.byText(W, "Undo") == 4, joined(missing))
-		PT.press(W, PT.byText(W, "Undo")[1])
-		check("setup: Undo takes a change out of the draft and off the list", S.draft.values["general.thickness"] == nil and not SU.has(W, "Border thickness: 3 px") and #PT.byText(W, "Undo") == 3
-			and S.sub:GetText():find("3 changes", 1, true) ~= nil)
+		local view = SU.yours(W)
+		check("setup: Your screen says the choices are not on the screen yet and Finish puts them there", S.sub:GetText() == "Nothing has changed yet. Finish puts this on your screen.", tostring(S.sub:GetText()))
+		local dots = {}
+		for _, tile in ipairs(view.tiles) do dots[#dots + 1] = tile.stop.id .. (W.rawOf[tile.dot].shown and "*" or "") end
+		check("setup: Your screen draws a tile for each stop, marks the stop whose part changed and lists the other changes by name, in the order of the steps",
+			joined(dots) == "me*, group, actionbars, plates, chat, helpers" and SU.has(W, "Your character") and SU.has(W, "Helpers")
+			and SU.noted(W, "Also changed in More settings: Border thickness, Border colour and Custom reaction colours."), joined(dots) .. " | " .. joined(SU.notes(W)))
+		S.Queue("FakePick", "Spell", "Add Spell")
+		S.Update()
+		check("setup: an action that waits for Finish is listed with its Undo", SU.noted(W, "At Finish: Add Spell.") and #PT.byText(W, "Undo") == 1)
+		local undo = PT.byText(W, "Undo")[1]
+		PT.press(W, undo)
+		check("setup: Undo takes the action out of the draft and off the list", #S.draft.actions == 0 and not SU.noted(W, "At Finish: Add Spell.") and #PT.byText(W, "Undo") == 0, joined(SU.notes(W)))
 		SU.press(W, "Back")
-		check("setup: Back from Review goes to the last step", S.cur == 0)
-		S.Go(S.REVIEW)
-		local label
-		for _, raw in ipairs(PT.byText(W, "Bar texture: Gloss")) do label = raw end
-		PT.press(W, label)
-		check("setup: a click on a change opens its step", S.cur == 2 and PT.title(W) == "Bar texture and colours", tostring(S.cur))
-		S.Go(S.REVIEW)
-		for _, path in ipairs({ "general.border", "general.reactionOwn", "general.barTexture" }) do S.Undo(path) end
-		check("setup: with no changes Review says so, and Finish still makes the profile", S.sub:GetText() == "|cffffffffTester|r, from |cffffffffStandard|r.\nNo changes." and #PT.byText(W, "Undo") == 0)
+		check("setup: Back from Your screen goes to the last stop", S.screen.kind == "stop" and S.screen.id == "helpers" and PT.title(W) == "Helpers")
+		view = SU.yours(W)
+		PT.press(W, W.rawOf[view.tiles[1].frame])
+		check("setup: a click on a stop's tile opens that stop", S.screen.kind == "stop" and S.screen.id == "me" and PT.title(W) == "Your character", tostring(S.screen.id))
+		for _, path in ipairs({ "general.thickness", "general.border", "general.reactionOwn", "general.barTexture" }) do S.Set(path, S.StartValue(path)) end
+		SU.yours(W)
+		check("setup: with no choices Your screen says so, and lists nothing", S.sub:GetText() == "Nothing is chosen yet. Finish closes setup." and next(S.draft.values) == nil and #SU.notes(W) == 0, joined(SU.notes(W)))
 		check("setup: no reload line while nothing that needs a reload is turned off", #S.ReloadLines() == 0 and not SU.starts(W, "Turning off"))
 		S.Set("actionbars.main", false)
 		S.Set("windows.enabled", true)
-		S.Go(S.REVIEW)
-		local line = SU.starts(W, "Turning off")
-		check("setup: turning off a switch that needs a reload adds the line to Review, and turning on does not", line == "Turning off |cffffffffMain bar buttons|r takes full effect after /reload." and #S.ReloadLines() == 1
-			and SU.has(W, "Reload"), tostring(line) .. " " .. #S.ReloadLines())
+		SU.yours(W)
+		S.Update()
+		check("setup: turning off a switch that needs a reload adds the line to Your screen, and turning on does not", SU.noted(W, "Turning off |cffffffffMain bar buttons|r takes full effect after /reload.") and #S.ReloadLines() == 1,
+			joined(SU.notes(W)) .. " " .. #S.ReloadLines())
 		clean(W, "setup review")
 	end)
 
@@ -65417,7 +65507,7 @@ function PT.runSetup()
 		local S = SU.open(W)
 		local written = 0
 		for _, number in ipairs(S.built) do
-			S.Go(number)
+			S.Go(S.PageOf(number))
 			for _, entry in ipairs(S.StepView(number).rows) do
 				local def = SU.defOf(ns, entry.path)
 				local current = S.Value(entry.path)
@@ -65433,7 +65523,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1124 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1458 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -65452,7 +65542,7 @@ function PT.runSetup()
 		local ns = W.ns
 		local S = SU.open(W)
 		S.Set("general.thickness", 3)
-		S.Go(1)
+		S.Go({ kind = "stop", id = "group" })
 		SU.press(W, "Close")
 		local shade
 		for _, raw in ipairs(PT.frames(W)) do
@@ -65467,29 +65557,30 @@ function PT.runSetup()
 		end)())
 		SU.press(W, "Close")
 		SU.press(W, "Keep choices")
-		check("setup: Keep choices closes setup and keeps the draft at its step for Continue", not ns.PanelShown() and W.env.FlatUIDB.setup.drafts[SU.CHARACTER].values["general.thickness"] == 3
-			and W.env.FlatUIDB.setup.drafts[SU.CHARACTER].step == 1 and ns.SetupHasDraft())
+		check("setup: Keep choices closes setup and keeps the draft at its stop for Continue", not ns.PanelShown() and W.env.FlatUIDB.setup.drafts[SU.CHARACTER].values["general.thickness"] == 3
+			and W.env.FlatUIDB.setup.drafts[SU.CHARACTER].stop == "group" and ns.SetupHasDraft())
 		ns.OpenSetup()
-		check("setup: /flatui setup opens the kept draft at the same step with no question", ns.PanelShown() and PT.title(W) == "Borders and backgrounds" and ns.Setup.draft.values["general.thickness"] == 3 and ns.Setup.cur == 1
-			and not SU.has(W, "Close setup."))
+		check("setup: /flatui setup opens the kept draft at the same stop with no question", ns.PanelShown() and PT.title(W) == "Your target and party" and ns.Setup.draft.values["general.thickness"] == 3
+			and ns.Setup.screen.id == "group" and not SU.has(W, "Close setup."))
 		local saved = SU.deep(W.env.FlatUIDB)
 		local N = PT.world({ character = SU.CHARACTER, saved = saved, char = SU.deep(W.env.FlatUICharDB) })
 		check("setup: at the next login a line says setup is not finished, once, and nothing opens", joined(N.out):find("Flat UI setup is not finished. /flatui setup continues it.", 1, true) ~= nil and not N.ns.PanelShown())
 		N.ns.OpenSetup()
-		check("setup: and /flatui setup continues it at the step it was", N.ns.Setup.cur == 1 and N.ns.Setup.draft.values["general.thickness"] == 3 and PT.title(N) == "Borders and backgrounds")
+		check("setup: and /flatui setup continues it at the stop it was", N.ns.Setup.screen.id == "group" and N.ns.Setup.draft.values["general.thickness"] == 3 and PT.title(N) == "Your target and party")
 		PT.escape(N)
 		check("setup: Escape keeps a draft with a choice", N.env.FlatUIDB.setup.drafts[SU.CHARACTER].values["general.thickness"] == 3)
 		local M = SU.world()
 		SU.open(M)
-		M.ns.Setup.Go(1)
+		M.ns.Setup.Go(M.ns.Setup.PageOf(1))
 		PT.escape(M)
-		check("setup: Escape on a draft with no choice drops it, so no line at login and no hold on the offer", next(M.env.FlatUIDB.setup and M.env.FlatUIDB.setup.drafts or {}) == nil and not M.ns.SetupHasDraft())
+		check("setup: Escape on a draft with no choice drops it, so no line at login and no hold on the offer", next(M.env.FlatUIDB.setup and M.env.FlatUIDB.setup.drafts or {}) == nil and not M.ns.SetupHasDraft(),
+			(function() local d = M.env.FlatUIDB.setup and M.env.FlatUIDB.setup.drafts and M.env.FlatUIDB.setup.drafts[SU.CHARACTER] local k = {} for p, v in pairs(d and d.values or {}) do k[#k + 1] = p .. "=" .. tostring(v) end return joined(k) end)())
 		local other = SU.deep(W.env.FlatUIDB)
 		local B = PT.world({ character = "Bob - Realm", saved = other, char = {} })
 		check("setup: another character's draft is not offered, continued or counted", not B.ns.SetupHasDraft() and #B.out == 0)
 		B.ns.OpenSetup()
-		check("setup: and setup opens for that character at New profile with the draft of the first untouched", B.ns.Setup.cur == 0 and B.ns.Setup.draft.name == "Bob" and next(B.ns.Setup.draft.values) == nil
-			and other.setup.drafts[SU.CHARACTER].values["general.thickness"] == 3)
+		check("setup: and setup opens for that character at the first stop with a draft of its own, and the first character's draft untouched", B.ns.Setup.screen.id == "me" and B.ns.Setup.draft.name == "Bob"
+			and B.ns.Setup.draft.values["general.thickness"] == nil and other.setup.drafts[SU.CHARACTER].values["general.thickness"] == 3)
 		clean(N, "setup continue")
 	end)
 
@@ -65497,23 +65588,22 @@ function PT.runSetup()
 		local W = SU.world()
 		local ns = W.ns
 		local S = SU.open(W)
-		local name = PT.control(PT.row(W, "Profile name"))
-		PT.type(name, "Quiet", false)
 		S.Set("general.thickness", 3)
 		S.Set("general.border", "ff112233")
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
-		S.Go(S.REVIEW)
+		SU.name(W, "Quiet")
 		W.combat = true
 		SU.press(W, "Finish")
 		SU.frame(W)
 		W.ns.PanelKit.Refresh()
-		check("setup: Finish in combat makes nothing and the strip says to finish after combat", ns.Profile() == "Default" and W.env.FlatUIDB.profiles.Quiet == nil and S.cur == S.REVIEW and PT.strip(W) == "In a fight. Finish setup after it."
-			and #W.cvarWrites == 0, tostring(PT.strip(W)))
+		check("setup: Finish in combat makes nothing and the strip says to finish after combat", ns.Profile() == "Default" and W.env.FlatUIDB.profiles.Quiet == nil and S.screen.kind == "yours"
+			and PT.strip(W) == "In a fight. Finish setup after it." and #W.cvarWrites == 0, tostring(PT.strip(W)))
 		check("setup: the window works in combat, with the choices still in the draft", S.draft.values["general.thickness"] == 3 and PT.button(W, "Finish").alpha < 1 and #W.protectedCalls == 0 and #W.violations == 0)
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
 		W.flush()
+		S.Update()
 		W.ns.PanelKit.Refresh()
 		check("setup: and when the fight is over the line goes", PT.strip(W) ~= "In a fight. Finish setup after it." and PT.button(W, "Finish").alpha == 1)
 		local thickness = ns.Get("general.thickness")
@@ -65524,20 +65614,20 @@ function PT.runSetup()
 			and W.env.FlatUIDB.profileOf[SU.CHARACTER] == "Quiet" and ns.Get("general.thickness") == 3)
 		check("setup: the game's setting and the frame scale are written once Finish has the new profile in use", #W.cvarWrites == 1 and W.cvarWrites[1].name == "nameplateMaxDistance" and W.cvarWrites[1].value == "20"
 			and ns.Get("unitframes.playerScale") == 150 and options["nameplates.maxDistance"] == nil and options["unitframes.playerScale"] == nil, #W.cvarWrites .. " " .. tostring(ns.Get("unitframes.playerScale")))
-		check("setup: the draft is gone, the character is marked as offered, and a reload line is not shown", W.env.FlatUIDB.setup.drafts[SU.CHARACTER] == nil and W.env.FlatUICharDB.setupOffered == true and PT.button(W, "Reload") == nil
-			and not ns.SetupHasDraft())
-		check("setup: the screen names the profile and says it is in use, with Movers, Options and Close", PT.title(W) == "Quiet" and SU.has(W, "|cffffffffQuiet|r is in use.")
-			and PT.button(W, "Movers") ~= nil and PT.button(W, "Options") ~= nil and PT.button(W, "Close") ~= nil and SU.has(W, "Finished"))
-		SU.press(W, "Options")
-		check("setup: Options leaves setup for the options pages", PT.title(W) == "Flat UI" and ns.PanelShown())
+		check("setup: the draft is gone, the character is marked as offered, and no Reload is offered", W.env.FlatUIDB.setup.drafts[SU.CHARACTER] == nil and W.env.FlatUICharDB.setupOffered == true
+			and SU.welcomeHas(W, "Reload") == nil and not ns.SetupHasDraft())
+		check("setup: Finish closes the setup window and the card that follows names the profile and says it is in use, with Move frames, Options and Done", not ns.PanelShown()
+			and SU.welcomeShown(W) and SU.welcomeHas(W, "Your screen is set") ~= nil and SU.welcomeHas(W, "Quiet is your new profile, now in use.") ~= nil
+			and SU.welcomeHas(W, "Move frames") ~= nil and SU.welcomeHas(W, "Options") ~= nil and SU.welcomeHas(W, "Done") ~= nil)
+		SU.tap(W, SU.welcomeHas(W, "Options"))
+		check("setup: Options on the card opens the options pages", PT.title(W) == "Flat UI" and ns.PanelShown() and not SU.welcomeShown(W), tostring((PT.title(W))) .. " " .. tostring(ns.PanelShown()) .. " " .. tostring(SU.welcomeShown(W)))
 		clean(W, "setup finish")
 		do
-			local V = SU.world()
+			local V = SU.world({ currentDefaults = false })
 			local S2 = SU.open(V)
-			PT.type(PT.control(PT.row(V, "Profile name")), "Scaled", false)
 			S2.Set("general.scaleOn", true)
 			S2.Set("general.scale", 72)
-			S2.Go(S2.REVIEW)
+			SU.name(V, "Scaled")
 			SU.press(V, "Finish")
 			V.flush()
 			check("scaletaint: Finish with a custom scale writes the game's variables and calls no SetScale", V.ns.Profile() == "Scaled" and V.cvars.useUiScale == "1" and V.cvars.uiscale == "0.72"
@@ -65546,8 +65636,8 @@ function PT.runSetup()
 			for _, row in ipairs(V.ns.SETUP_STEPS[3].rows) do
 				rows[#rows + 1] = row[1] .. ":" .. row[2]
 			end
-			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, and the two rows under 65% as rare ones", V.ns.SETUP_STEPS[3].id == "scale"
-				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:r,general.scaleSmall:r", table.concat(rows, ","))
+			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, and the two rows under 65%", V.ns.SETUP_STEPS[3].id == "scale"
+				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:c,general.scaleSmall:c", table.concat(rows, ","))
 			local low, high
 			for _, page in ipairs(V.ns.PAGES) do
 				for _, item in ipairs(page) do
@@ -65564,10 +65654,10 @@ function PT.runSetup()
 		U.draft.name = "Raid"
 		T.ns.NewProfile("Raid")
 		T.ns.UseProfile("Default")
-		U.Go(U.REVIEW)
+		local view = SU.yours(T)
 		U.Finish()
-		check("setup: a name that was taken while setup was open sends Finish back to New profile and says so", U.cur == 0 and PT.strip(T) == "That name is taken." and PT.control(PT.row(T, "Profile name")).focus == true
-			and T.ns.Profile() == "Default" and U.draft ~= nil, tostring(PT.strip(T)))
+		check("setup: a name that was taken while setup was open keeps Finish on Your screen, says so and puts the cursor in the name", U.screen.kind == "yours" and PT.strip(T) == "That name is taken."
+			and T.rawOf[view.field].focus == true and T.ns.Profile() == "Default" and U.draft ~= nil, tostring(PT.strip(T)))
 	end)
 
 	TOC.guard(function()
@@ -65578,19 +65668,20 @@ function PT.runSetup()
 		local ran = {}
 		ns.FakePick = function(id) ran[#ran + 1] = id return false, "Not added: " .. id end
 		S.draft.actions[1] = { pick = "FakePick", id = "Spell", text = "Spell" }
-		S.Go(S.REVIEW)
+		SU.yours(W)
 		SU.press(W, "Finish")
-		check("setup: Finish with a switch turned off that needs a reload shows Reload, and a queued action runs and its sentence is on the screen", PT.button(W, "Reload") ~= nil and #ran == 1 and ran[1] == "Spell"
-			and SU.has(W, "Not added: Spell") and W.ns.Get("actionbars.main") == false)
+		check("setup: Finish with a switch turned off that needs a reload offers Reload, and a queued action runs and its sentence is on the card", SU.welcomeHas(W, "Reload") ~= nil and #ran == 1 and ran[1] == "Spell"
+			and SU.welcomeHas(W, "Not added: Spell") ~= nil and W.ns.Get("actionbars.main") == false)
 		do
-			local label = S.finished.reloadLines and S.finished.reloadLines[1] and S.finished.reloadLines[1][1]
-			check("setup: the Finish screen with a reload switch turned off says it takes full effect after /reload", type(label) == "string" and SU.has(W, "Turning off |cffffffff" .. label .. "|r takes full effect after /reload."))
-			local reloadButton = PT.button(W, "Reload")
-			reloadButton.scripts.OnEnter(reloadButton)
-			check("setup: the Reload button of Finish has its tip", SU.has(W, "Reloads the interface."))
-			reloadButton.scripts.OnLeave(reloadButton)
+			local finished = ns.Welcome.finished or {}
+			local label = finished.reloadLines and finished.reloadLines[1] and finished.reloadLines[1][1]
+			check("setup: the card after Finish with a reload switch turned off says it takes full effect after /reload", type(label) == "string" and SU.welcomeHas(W, "Turning off |cffffffff" .. label .. "|r takes full effect after /reload.") ~= nil)
+			local reload, move = SU.welcomeHas(W, "Reload"), SU.welcomeHas(W, "Move frames")
+			local rl, rb = W.rectOf(reload)
+			local ml, mb = W.rectOf(move)
+			check("setup: the Reload button of the card comes first in its row, before Move frames", rl < ml and near(rb, mb), g(rl) .. " " .. g(ml))
 		end
-		SU.press(W, "Reload")
+		SU.tap(W, SU.welcomeHas(W, "Reload"))
 		check("setup: Reload reloads the interface", W.reloads == 1 or W.reloadBlocked == true or #W.errors == 0)
 		clean(W, "setup reload")
 	end)
@@ -65600,31 +65691,31 @@ function PT.runSetup()
 		R.W = SU.world()
 		R.ns = R.W.ns
 		R.ns.NewProfile("Base", nil, { ["general.thickness"] = 2, ["general.backdropAlpha"] = 60, ["castbars.textSize"] = 90 })
-		R.ns.UseProfile("Default")
 		R.S = SU.open(R.W)
-		R.S.PickSaved("Base")
+		R.S.draft.saveNew = true
 		R.S.draft.name = "Rep"
 		for _, pick in ipairs({ { "general.thickness", 3 }, { "general.border", "ff112233" }, { "nameplates.maxDistance", 20 }, { "nameplates.notSelectedAlpha", 40 },
 			{ "unitframes.playerScale", 150 }, { "actionbars.own", "game" }, { "actionbars.main", false } }) do
 			R.S.Set(pick[1], pick[2])
 		end
 		check("setup report: Status has no Setup line before a setup is finished", not has(R.W.status(), "Setup:"))
-		R.S.Go(R.S.REVIEW)
-		check("setup report: Review names a row that applies after a reload, and one that takes full effect when turned off",
-			SU.has(R.W, "|cffffffffAction buttons|r applies after /reload.") and SU.has(R.W, "Turning off |cffffffffMain bar buttons|r takes full effect after /reload."))
+		SU.yours(R.W)
+		check("setup report: Your screen names a row that applies after a reload, and one that takes full effect when turned off",
+			SU.noted(R.W, "|cffffffffAction buttons|r applies after /reload.") and SU.noted(R.W, "Turning off |cffffffffMain bar buttons|r takes full effect after /reload."), joined(SU.notes(R.W)))
 		R.W.cvarRefuse.nameplateMaxDistance = true
 		R.W.out = {}
 		SU.press(R.W, "Finish")
-		R.r = R.S.finished and R.S.finished.result or {}
-		check("setup report: the counts are the choices of the draft and the settings of the start profile it leaves alone", R.r.chosen == 7 and R.r.settings == 9 and R.r.start == "Base",
-			tostring(R.r.chosen) .. " " .. tostring(R.r.settings) .. " " .. tostring(R.r.start))
+		R.r = R.W.env.FlatUICharDB.setupResult or {}
+		R.made = R.W.env.FlatUIDB.profiles.Rep and R.W.env.FlatUIDB.profiles.Rep.options or {}
+		check("setup report: the count is the choices of the draft, and the new profile is a copy of the profile in use with them over it", R.r.settings == 7 and R.r.saved == false and R.r.name == "Rep"
+			and R.made["general.thickness"] == 3 and R.made["general.backdropAlpha"] == 60 and R.made["castbars.textSize"] == 90 and R.ns.Profile() == "Rep", tostring(R.r.settings) .. " " .. tostring(R.r.name))
 		check("setup report: two game settings were written and the game kept one of them", R.r.game == 2 and #R.r.kept == 1 and R.r.kept[1] == "Nameplate distance at 45 yd", tostring(R.r.game) .. " " .. tostring(R.r.kept[1]))
-		check("setup report: Finished says the counts, the game settings and what the game kept", SU.has(R.W, "Rep: 9 settings. 7 chosen here, 2 from Base.") and SU.has(R.W, "Game settings: 2 set, 1 kept by the game.")
-			and SU.has(R.W, "Kept by the game: Nameplate distance at 45 yd."))
-		check("setup report: Finished says each reload need", SU.has(R.W, "|cffffffffAction buttons|r applies after /reload.") and SU.has(R.W, "Turning off |cffffffffMain bar buttons|r takes full effect after /reload.")
-			and PT.button(R.W, "Reload") ~= nil)
-		check("setup report: the chat line is one line, and the per-setting line of the game is left to the report", #R.W.out == 1 and R.W.out[1] == "Flat UI: Rep is in use. 9 settings, 2 game settings, 1 kept by the game.", table.concat(R.W.out, " | "))
-		check("setup report: Status says which profile setup made and what the game kept", has(R.W.status(), "Setup: Rep from Base. 9 settings, 2 game settings, 1 kept by the game.")
+		check("setup report: the card after Finish names the profile and says what the game kept", SU.welcomeHas(R.W, "Rep is your new profile, now in use.") ~= nil
+			and SU.welcomeHas(R.W, "The game kept Nameplate distance at 45 yd.") ~= nil)
+		check("setup report: the card says each reload need", SU.welcomeHas(R.W, "|cffffffffAction buttons|r applies after /reload.") ~= nil
+			and SU.welcomeHas(R.W, "Turning off |cffffffffMain bar buttons|r takes full effect after /reload.") ~= nil and SU.welcomeHas(R.W, "Reload") ~= nil)
+		check("setup report: the chat line is one line, and the per-setting line of the game is left to the report", #R.W.out == 1 and R.W.out[1] == "Flat UI: Rep is in use. 7 settings, 2 game settings, 1 kept by the game.", table.concat(R.W.out, " | "))
+		check("setup report: Status says which profile setup made and what the game kept", has(R.W.status(), "Setup: Rep, 7 settings, 2 game settings, 1 kept by the game.")
 			and has(R.W.status(), "Setup: the game kept Nameplate distance at 45 yd."), R.W.status())
 		check("setup report: the result is kept for the character", R.W.env.FlatUICharDB.setupResult and R.W.env.FlatUICharDB.setupResult.name == "Rep" and R.W.env.FlatUICharDB.setupResult.kept[1] == "Nameplate distance at 45 yd")
 		R.was = R.W.cvars.nameplateMaxDistance
@@ -65652,16 +65743,22 @@ function PT.runSetup()
 		local R = {}
 		R.W = SU.world()
 		R.ok = R.W.ns.NewProfile("Defaults", nil, { ["general.thickness"] = 2, ["castbars.textSize"] = 90 })
-		R.W.ns.UseProfile("Default")
 		R.S = SU.open(R.W)
-		R.S.PickSaved("Defaults")
-		R.S.draft.name = "FromDefaults"
 		R.S.Set("general.thickness", 3)
-		R.S.Go(R.S.REVIEW)
+		SU.yours(R.W)
+		check("setup report: on a profile of its own Your screen says Finish saves into it", SU.has(R.W, "Finish saves into Defaults.") and not SU.has(R.W, "Profile name"))
+		R.W.out = {}
 		SU.press(R.W, "Finish")
-		R.r = R.S.finished and R.S.finished.result or {}
-		check("setup report: a saved start named Defaults gives the result a start and the report says it", R.ok == true and R.r.start == "Defaults" and R.r.settings == 2 and SU.has(R.W, "FromDefaults: 2 settings. 1 chosen here, 1 from Defaults.")
-			and has(R.W.status(), "Setup: FromDefaults from Defaults."), tostring(R.ok) .. " " .. tostring(R.r.start) .. " " .. tostring(R.r.settings) .. " " .. R.W.status())
+		R.r = R.W.env.FlatUICharDB.setupResult or {}
+		R.options = R.W.env.FlatUIDB.profiles.Defaults.options
+		check("setup report: Finish on a profile named Defaults saves into it, keeps its other settings, and the report and Status name it", R.ok == true and R.r.saved == true and R.r.name == "Defaults" and R.r.settings == 1
+			and R.options["general.thickness"] == 3 and R.options["castbars.textSize"] == 90 and R.W.ns.Profile() == "Defaults" and SU.welcomeHas(R.W, "Defaults is saved.") ~= nil
+			and has(R.W.status(), "Setup: Defaults, 1 setting."), tostring(R.ok) .. " " .. tostring(R.r.name) .. " " .. tostring(R.r.settings) .. " " .. R.W.status())
+		check("setup report: the chat line says how to put it back, and the card has Undo setup", R.W.out[1] == "Flat UI: Defaults is saved. 1 setting. Undo setup on the card, or Profiles > Bring back, puts it back until you reload."
+			and SU.welcomeHas(R.W, "Undo setup") ~= nil, table.concat(R.W.out, " | "))
+		SU.tap(R.W, SU.welcomeHas(R.W, "Undo setup"))
+		check("setup report: Undo setup puts the profile back as it was before setup", R.W.env.FlatUIDB.profiles.Defaults.options["general.thickness"] == 2 and R.W.ns.Get("general.thickness") == 2 and not SU.welcomeShown(R.W),
+			tostring(R.W.env.FlatUIDB.profiles.Defaults.options["general.thickness"]) .. " " .. tostring(R.W.ns.Get("general.thickness")) .. " " .. tostring(SU.welcomeShown(R.W)) .. " " .. tostring(R.W.ns.Welcome.line:GetText()))
 		clean(R.W, "setup report defaults")
 	end)
 	TOC.guard(function()
@@ -65672,12 +65769,12 @@ function PT.runSetup()
 		R.W.ns.Set("setup.say", "none")
 		R.S.Set("general.thickness", 3)
 		R.S.draft.name = "Quiet"
-		R.S.Go(R.S.REVIEW)
+		SU.yours(R.W)
 		R.W.out = {}
 		SU.press(R.W, "Finish")
 		check("setup report: at None nothing is said in chat", #R.W.out == 0 and R.W.ns.Profile() == "Quiet", table.concat(R.W.out, " | "))
-		check("setup report: a start that gives nothing leaves the counts to the choices, and with no game setting there is no game line",
-			SU.has(R.W, "Quiet: 1 setting chosen here.") and SU.starts(R.W, "Game settings") == nil and SU.starts(R.W, "Kept by the game") == nil and has(R.W.status(), "Setup: Quiet. 1 setting."))
+		check("setup report: with no game setting the card has no game line, and Status counts the one setting",
+			SU.welcomeHas(R.W, "Quiet is your new profile, now in use.") ~= nil and not has(R.W.status(), "Setup: the game kept") and has(R.W.status(), "Setup: Quiet, 1 setting."), R.W.status())
 		R.W.ns.UseProfile("Default")
 		R.W.ns.DeleteProfile("Quiet")
 		check("setup report: Status leaves the Setup line out once the profile is gone", not has(R.W.status(), "Setup:"), R.W.status())
@@ -65686,11 +65783,12 @@ function PT.runSetup()
 		local R = {}
 		R.W = SU.world()
 		R.S = SU.open(R.W)
-		R.S.Go(R.S.REVIEW)
+		SU.yours(R.W)
 		R.W.out = {}
+		R.before = SU.deep(R.W.env.FlatUIDB.profiles)
 		SU.press(R.W, "Finish")
-		check("setup report: a setup with no choice says so, in the report and in chat", SU.has(R.W, "Tester: no settings chosen.") and #R.W.out == 1 and R.W.out[1] == "Flat UI: Tester is in use. 0 settings.",
-			table.concat(R.W.out, " | "))
+		check("setup report: a setup with no choice says so in chat, makes no profile and closes", #R.W.out == 1 and R.W.out[1] == "Flat UI: nothing changed." and SU.same(R.W.env.FlatUIDB.profiles, R.before)
+			and not R.W.ns.PanelShown() and not SU.welcomeShown(R.W) and R.W.env.FlatUICharDB.setupOffered == true and not R.W.ns.SetupHasDraft(), table.concat(R.W.out, " | "))
 	end)
 	TOC.guard(function()
 		local R = { named = 0, off = 0, change = 0, bad = {} }
@@ -65780,7 +65878,7 @@ function PT.runSetup()
 			["unitframes.classShape"] = { { "unitframes.portraitStyle", "icon" } },
 		}
 		for _, number in ipairs(S.built) do
-			S.Go(number)
+			S.Go(S.PageOf(number))
 			local behaves, own = {}, {}
 			local stepDraw = ns.SETUP_STEPS[number].draw
 			for _, row in ipairs(ns.SETUP_STEPS[number].rows) do
@@ -65836,7 +65934,7 @@ function PT.runSetup()
 				end
 			end
 		end
-		check("setup: every drawn setting of every built step changes its drawing", drawn == 781 and #failed == 0, joined(failed) .. " " .. drawn)
+		check("setup: every drawn setting of every built step changes its drawing", drawn == 958 and #failed == 0, joined(failed) .. " " .. drawn)
 		clean(W, "setup drawings")
 	end)
 
@@ -65844,7 +65942,7 @@ function PT.runSetup()
 		local W = SU.world()
 		local ns = W.ns
 		local S = SU.open(W)
-		S.Go(1)
+		S.Go(S.PageOf(1))
 		S.Set("general.border", "ff112233")
 		S.Set("general.thickness", 3)
 		SU.frame(W)
@@ -65894,18 +65992,23 @@ function PT.runSetup()
 		S.draft.values["unitframes.playerScale"] = nil
 		S.Set("general.thickness", 2)
 		S.Set("general.border", "ff0a0b0c")
-		PT.press(W, PT.control(PT.row(W, "Start from")))
-		check("setup: Start from lists every saved profile, the one in use marked, and no line for the defaults", #PT.listLines(W, { "Default (in use)", "Main" }) == 2 and #PT.listLines(W, { "Defaults" }) == 0)
-		PT.press(W, PT.listLines(W, { "Main" })[1].raw)
-		check("setup: choosing a profile keeps the choices made, except those the new start already has", S.draft.from == "Main" and S.draft.values["general.thickness"] == 2 and S.draft.values["general.border"] == nil)
+		check("setup: setup starts from the profile in use", S.draft.from == "Default" and S.StartValue("general.thickness") == 1)
+		SU.press(W, "Close")
+		SU.press(W, "Keep choices")
+		ns.UseProfile("Main")
+		ns.OpenSetup()
+		check("setup: with another profile in use the kept draft starts from it, keeps the choices made, except those it already has, and says so", S.draft.from == "Main" and S.draft.values["general.thickness"] == 2
+			and S.draft.values["general.border"] == nil and PT.strip(W) == "Setup now changes |cffffffffMain|r, the profile in use.", tostring(PT.strip(W)))
 		check("setup: and the drawing and the rows start from it, a frame scale included", S.Value("general.border") == "ff0a0b0c" and S.Value("general.thickness") == 2 and S.StartValue("general.thickness") == 3
-			and S.Value("unitframes.playerScale") == 150 and ns.Get("unitframes.playerScale") == 100, tostring(S.Value("unitframes.playerScale")))
-		SU.press(W, "Every step")
-		check("setup: the button says Keep the rest from Main", PT.button(W, "Keep the rest from Main") ~= nil)
-		S.Go(S.REVIEW)
-		check("setup: Review names the profile it starts from and lists only the differences", S.sub:GetText() == "|cffffffffTester|r, from |cffffffffMain|r.\n1 change." and SU.has(W, "Border thickness: 2 px"))
+			and S.Value("unitframes.playerScale") == 150, tostring(S.Value("unitframes.playerScale")))
+		SU.yours(W)
+		check("setup: Your screen names the profile Finish saves into and lists only the differences", SU.has(W, "Finish saves into Main.") and SU.noted(W, "Also changed in More settings: Border thickness."), joined(SU.notes(W)))
+		S.draft.saveNew = true
+		S.Update()
+		SU.name(W, "Tester")
 		SU.press(W, "Finish")
-		check("setup: Finish makes the profile as a copy of that one with the draft over it", ns.Profile() == "Tester" and ns.Get("general.thickness") == 2 and ns.Get("general.border") == "ff0a0b0c")
+		check("setup: Finish with Save as a new profile makes the profile as a copy of that one with the draft over it", ns.Profile() == "Tester" and ns.Get("general.thickness") == 2 and ns.Get("general.border") == "ff0a0b0c"
+			and W.env.FlatUIDB.profiles.Main.options["general.thickness"] == 3)
 		clean(W, "setup start from")
 	end)
 
@@ -65917,377 +66020,221 @@ function PT.runSetup()
 			W.env.UnitGroupRolesAssigned = function() return role end
 			return W
 		end
-		function NP.drawing(W)
-			return W.ns.SetupDraw.drawings["mock-profiles"]
+		function NP.open(W)
+			W.ns.OpenProfiles()
+			return W.ns.Welcome
 		end
 		function NP.tile(W, index)
-			return W.rawOf[NP.drawing(W).tiles[index].frame]
+			return W.rawOf[W.ns.Welcome.tiles[index].frame]
 		end
 		function NP.click(W, index)
-			SU.click(NP.tile(W, index))
+			SU.tap(W, NP.tile(W, index))
 		end
 		function NP.tags(W)
-			SU.frame(W)
 			local out = {}
-			for index, tile in ipairs(NP.drawing(W).tiles) do
-				out[index] = W.rawOf[tile.tag].shown == true and "tag" or "-"
+			for index, tile in ipairs(W.ns.Welcome.tiles) do
+				out[index] = W.rawOf[tile.tag].shown == true and tile.tagText:GetText() or "-"
 			end
 			return joined(out)
 		end
-		function NP.edges(W)
-			SU.frame(W)
-			local out = {}
-			for index, tile in ipairs(NP.drawing(W).tiles) do
-				out[index] = tile.edge.r ~= nil and tile.edge.r ~= (W.ns.SetupDraw.CARD_EDGE or {})[1] and "accent" or "-"
+		function NP.accent(W, index)
+			local r, g, b = W.ns.PanelKit.Accent()
+			local count = 0
+			for _, region in ipairs(NP.tile(W, index).regions) do
+				local c = region.color
+				if c and near(c[1], r) and near(c[2], g) and near(c[3], b) then count = count + 1 end
 			end
-			return joined(out)
-		end
-		function NP.flat(text)
-			return (tostring(text):gsub("\n", " / "))
+			return count
 		end
 		function NP.drafts(W)
 			local store = W.env.FlatUIDB.setup
 			return store and store.drafts and next(store.drafts) ~= nil
 		end
-
-		do
-			local W = NP.world("HEALER", "PRIEST")
-			local ns = W.ns
-			local S = SU.open(W)
-			local drawing = NP.drawing(W)
-			check("setup profiles: New profile shows the drawing of seven tiles in the order of the table, with Standard to Jon Default named", ns.SetupDraw.current == drawing and #drawing.tiles == 7 and #drawing.cards == 7
-				and joined({ drawing.tiles[1].id, drawing.tiles[2].id, drawing.tiles[3].id, drawing.tiles[4].id, drawing.tiles[5].id, drawing.tiles[6].id, drawing.tiles[7].id }) == "standard, minimal, damage, tank, healer, large, jon"
-				and SU.has(W, "Standard") and SU.has(W, "Large") and SU.has(W, "Jon Default"))
-			check("setup profiles: the recommended tile is selected and has the tag, and no other has either", S.SelectedPreset() == "healer" and NP.tags(W) == "-, -, -, -, tag, -, -", NP.tags(W))
-			check("setup profiles: the selected tile has the accent edge", NP.edges(W) == "-, -, -, -, accent, -, -", NP.edges(W))
-			check("setup profiles: the line of the selected tile shows under the title, and Start from shows its name", SU.has(W, "Missing health on party frames.") and PT.control(PT.row(W, "Start from")).fonts[1].text == "Healer")
-			check("setup profiles: the buttons are Every step, Review and Use Healer", PT.button(W, "Every step") ~= nil and PT.button(W, "Review") ~= nil and PT.button(W, "Use Healer") ~= nil and PT.button(W, "Back") == nil)
-			check("setup profiles: opening New profile writes no draft and no profile", S.draft.preset == nil and not NP.drafts(W) and not ns.SetupHasDraft() and ns.Profile() == "Default" and W.env.FlatUIDB.profiles.Healer == nil)
-			S.Close()
-			check("setup profiles: closing the window leaves no kept draft", not ns.PanelShown() and not NP.drafts(W) and not ns.SetupHasDraft())
-			clean(W, "setup profiles new profile")
+		function NP.want(W, id)
+			local want = {}
+			for path, value in pairs(W.ns.Setup.PresetOf(id).values) do want[path] = W.ns.Normalised(path, value) end
+			return want
 		end
 
 		do
 			local W = NP.world("HEALER", "PRIEST")
 			local ns = W.ns
-			local S = SU.open(W)
-			SU.press(W, "Every step")
-			check("setup profiles: Every step writes the selected tile into the draft and opens step 1", S.draft.preset == "healer" and S.cur == S.NextStep(0) and S.cur >= 1, tostring(S.draft.preset) .. " " .. tostring(S.cur))
-			check("setup profiles: the steps start from the tile, and the keep button names it", S.Value("unitframes.partyHealthText") == "miss" and S.StartValue("unitframes.partyHealthText") == "miss" and ns.Get("unitframes.partyHealthText") == "game"
-				and PT.button(W, "Keep the rest from Healer") ~= nil and next(S.draft.values) == nil)
-			S.Go(0)
-			check("setup profiles: New profile again shows the same tile selected", S.SelectedPreset() == "healer" and NP.tags(W) == "-, -, -, -, tag, -, -")
-			SU.press(W, "Review")
-			check("setup profiles: Review from New profile opens Review from the tile", S.cur == S.REVIEW and S.draft.preset == "healer")
-			clean(W, "setup profiles every step")
+			local V = NP.open(W)
+			local ids, names, lines = {}, true, true
+			for index, tile in ipairs(V.tiles) do
+				ids[index] = tile.profile.id
+				names = names and SU.welcomeHas(W, tile.profile.label) ~= nil
+				lines = lines and SU.welcomeHas(W, tile.profile.line) ~= nil
+			end
+			check("setup profiles: Ready-made looks shows seven tiles in the order of the table, each with its name and its line, Standard to Jon Default", SU.welcomeShown(W) and V.view == "tiles" and #V.tiles == 7
+				and joined(ids) == "standard, minimal, damage, tank, healer, large, jon" and names and lines and SU.welcomeHas(W, "Jon Default") ~= nil, joined(ids))
+			check("setup profiles: the suggested tile has the tag, and no other has one", NP.tags(W) == "-, -, -, -, Suggested, -, -", NP.tags(W))
+			local before = NP.accent(W, 5)
+			PT.fire(NP.tile(W, 5), "OnEnter")
+			local over = NP.accent(W, 5)
+			PT.fire(NP.tile(W, 5), "OnLeave")
+			check("setup profiles: pointing at a tile gives its edge the accent, and leaving it takes the accent off", before == 0 and over >= 4 and NP.accent(W, 5) == 0, before .. " " .. over .. " " .. NP.accent(W, 5))
+			check("setup profiles: the window has its title and line, the tick for new characters and Close", SU.welcomeHas(W, "Ready-made looks") ~= nil and SU.welcomeHas(W, "Click a look to use it.") ~= nil
+				and SU.welcomeHas(W, "Same profile on new characters") ~= nil and SU.welcomeHas(W, "Close") ~= nil and SU.welcomeHas(W, "Set up my screen") == nil)
+			check("setup profiles: opening Ready-made looks writes no draft and no profile", not NP.drafts(W) and not ns.SetupHasDraft() and ns.Profile() == "Default" and W.env.FlatUIDB.profiles.Healer == nil)
+			PT.escape(W)
+			check("setup profiles: closing the window leaves no kept draft and no profile", not SU.welcomeShown(W) and not NP.drafts(W) and not ns.SetupHasDraft() and W.env.FlatUIDB.profiles.Healer == nil)
+			clean(W, "setup profiles ready-made looks")
 		end
 
 		do
 			local W = NP.world("HEALER", "PRIEST")
 			local ns = W.ns
-			local S = SU.open(W)
-			SU.press(W, "Review")
-			local values = S.PresetOf("healer").values
-			local total = 0
-			for _ in pairs(values) do total = total + 1 end
-			check("setup profiles: Review says where the profile starts and counts the settings the start sets", S.sub:GetText() == "|cffffffffTester|r, from |cffffffffHealer|r.\n24 settings from Healer." and total == 24, tostring(S.sub:GetText()))
-			check("setup profiles: the first head is Set by Healer, with one line and one Undo for each value", SU.has(W, "Set by Healer") and SU.has(W, "Health text: Missing")
-				and #PT.byText(W, "Undo") == 24, tostring(#PT.byText(W, "Undo")))
-			local path = S.reviewView.items[1].path
-			PT.press(W, PT.byText(W, "Undo")[1])
-			check("setup profiles: Undo on a line of Set by writes the setting's default into the draft, and the line moves to the changes", S.draft.values[path] == S.Defs()[path].default and S.draft.values[path] ~= values[path]
-				and S.sub:GetText() == "|cffffffffTester|r, from |cffffffffHealer|r.\n23 settings from Healer, 1 change." and #PT.byText(W, "Undo") == 24, S.sub:GetText())
+			NP.open(W)
+			local before = #W.cvarWrites
+			NP.click(W, 5)
+			local made = W.env.FlatUIDB.profiles.Healer
+			check("setup profiles: a click on Healer makes a profile whose options equal the values of Healer after Normalise, and puts it in use", made ~= nil and SU.same(made.options, NP.want(W, "healer"))
+				and ns.Profile() == "Healer" and W.env.FlatUIDB.profileOf[SU.CHARACTER] == "Healer")
+			check("setup profiles: it writes no game setting, marks the character as offered and shows the card that follows, with Change it and Back to Default", #W.cvarWrites == before
+				and W.env.FlatUICharDB.setupOffered == true and SU.welcomeHas(W, "Healer is in use.") ~= nil and SU.welcomeHas(W, "Change it") ~= nil and SU.welcomeHas(W, "Back to Default") ~= nil)
+			SU.tap(W, SU.welcomeHas(W, "Change it"))
+			local S = ns.Setup
+			check("setup profiles: Change it opens setup on the look, so the walk starts from its values", ns.PanelShown() and not SU.welcomeShown(W) and PT.title(W) == "Your character" and S.draft.from == "Healer"
+				and S.StartValue("unitframes.partyHealthText") == "miss" and S.Value("unitframes.partyHealthText") == "miss" and next(S.draft.values) == nil)
+			SU.yours(W)
+			check("setup profiles: with nothing chosen over the look Your screen says so and saves into it", S.sub:GetText() == "Nothing is chosen yet. Finish closes setup." and #SU.notes(W) == 0)
 			S.Set("general.thickness", 3)
-			S.Update()
-			check("setup profiles: a change made over the tile is a change, and the count of settings stays", #S.Changes() == 2 and S.sub:GetText() == "|cffffffffTester|r, from |cffffffffHealer|r.\n23 settings from Healer, 2 changes.", NP.flat(S.sub:GetText()) .. " " .. #S.Changes())
-			S.Undo(path)
-			check("setup profiles: Undo on that change puts the line back under Set by", S.draft.values[path] == nil and S.sub:GetText() == "|cffffffffTester|r, from |cffffffffHealer|r.\n24 settings from Healer, 1 change.", S.sub:GetText())
-			local card = ns.SetupDraw.drawings["mock-profile"].card
-			check("setup profiles: Review draws the profile being made at scale 1.8", ns.SetupDraw.current.id == "mock-profile" and near(W.rawOf[card.frame].scale, 1.8)
-				and W.rawOf[card.parts.party[1].text].text == "2,640", tostring(ns.SetupDraw.current.id))
 			S.Set("unitframes.partyHealthText", "pct")
 			S.Update()
-			SU.frame(W)
-			check("setup profiles: and a change in the draft draws it again", W.rawOf[card.parts.party[1].text].text == "78%", tostring(W.rawOf[card.parts.party[1].text].text))
-			SU.press(W, "Every step")
-			check("setup profiles: Every step on Review opens the first step with the draft kept", S.cur == S.NextStep(0) and S.cur >= 1 and S.draft.preset == "healer" and S.draft.values["unitframes.partyHealthText"] == "pct", tostring(S.cur))
-			S.Go(S.REVIEW)
-			check("setup profiles: Review has Back, Every step and Finish, and no Skip this area", PT.button(W, "Back") ~= nil and PT.button(W, "Every step") ~= nil and PT.button(W, "Finish") ~= nil and PT.button(W, "Skip this area") == nil)
+			check("setup profiles: a change over the look is listed, and Finish saves into the look", SU.has(W, "Finish saves into Healer.") and SU.noted(W, "Also changed in More settings: Border thickness."), joined(SU.notes(W)))
 			SU.press(W, "Finish")
-			local options = W.env.FlatUIDB.profiles.Tester and W.env.FlatUIDB.profiles.Tester.options or {}
-			check("setup profiles: Finish makes a new profile of the tile with the draft over it", ns.Profile() == "Tester" and options["unitframes.partyHealthText"] == "pct" and options["unitframes.healthByLeft"] == true
-				and options["general.thickness"] == 3 and options["chat.combat"] == nil and W.env.FlatUIDB.profiles.Healer == nil,
-				tostring(ns.Profile()) .. " " .. tostring(options["unitframes.partyHealthText"]) .. " " .. tostring(options["unitframes.healthByLeft"]) .. " " .. tostring(options["general.thickness"]) .. " " .. tostring(options["chat.combat"]))
-			check("setup profiles: Finish leaves no draft and writes no game setting", S.draft == nil and #W.cvarWrites == 0)
-			local done = ns.SetupDraw.drawings["mock-profile"].card
-			check("setup profiles: after Finish the drawing shows the profile in use, not the tile", ns.SetupDraw.current.id == "mock-profile" and W.rawOf[done.parts.party[1].text].text == "78%" and PT.title(W) == "Tester")
-			clean(W, "setup profiles review")
+			local options = W.env.FlatUIDB.profiles.Healer.options
+			check("setup profiles: Finish keeps the look's values with the draft over it", ns.Profile() == "Healer" and options["unitframes.partyHealthText"] == "pct" and options["unitframes.healthByLeft"] == true
+				and options["general.thickness"] == 3 and options["chat.combat"] == nil and W.env.FlatUIDB.profiles.Tester == nil and SU.welcomeHas(W, "Healer is saved.") ~= nil,
+				tostring(options["unitframes.partyHealthText"]) .. " " .. tostring(options["general.thickness"]))
+			check("setup profiles: Finish leaves no draft and writes no game setting", S.draft == nil and #W.cvarWrites == before)
+			clean(W, "setup profiles use and change")
 		end
 
 		do
-			local W = NP.world("HEALER", "PRIEST")
-			local ns = W.ns
-			local S = SU.open(W)
-			SU.press(W, "Review")
-			S.Undo("unitframes.nameSize", true)
-			SU.press(W, "Finish")
-			local options = W.env.FlatUIDB.profiles.Tester.options
-			check("setup profiles: a value undone on Set by is in the profile as the default", options["unitframes.nameSize"] == 100 and options["unitframes.partyHealthText"] == "miss")
-			clean(W, "setup profiles undo default")
-		end
-
-		do
-			local W = NP.world("HEALER", "PRIEST")
-			local ns = W.ns
-			local S = SU.open(W)
-			local before = #W.cvarWrites
-			SU.press(W, "Use Healer")
-			local made = W.env.FlatUIDB.profiles.Tester
-			local want = {}
-			for path, value in pairs(S.PresetOf("healer").values) do want[path] = ns.Normalised(path, value) end
-			check("setup profiles: Use Healer makes a profile whose options equal the values of Healer after Normalise, and puts it in use", made ~= nil and SU.same(made.options, want) and ns.Profile() == "Tester")
-			check("setup profiles: it shows the finished screen and writes no game setting", S.done == true and PT.title(W) == "Tester" and #W.cvarWrites == before and W.env.FlatUICharDB.setupOffered == true)
-			check("setup profiles: the finished screen draws the profile in use", ns.SetupDraw.current.id == "mock-profile" and W.rawOf[ns.SetupDraw.drawings["mock-profile"].card.parts.party[1].text].text == "2,640")
-			clean(W, "setup profiles use")
-		end
-
-		do
-			local J = { values = { ["actionbars.empty"] = "faint", ["actionbars.emptyAlpha"] = 70, ["actionbars.rangeTint"] = true, ["actionbars.square"] = false, ["actionbars.totem"] = true, ["castbars.flat"] = false, ["castbars.ownTime"] = true, ["castbars.playerHeight"] = 18, ["castbars.playerSize"] = true, ["castbars.playerWidth"] = 266, ["chat.count"] = true, ["chat.ids"] = true, ["chat.nameClass"] = true, ["combattext.crit"] = "higher", ["combattext.friend"] = "off", ["combattext.group"] = "flat", ["combattext.height"] = 45, ["combattext.movement"] = "up", ["combattext.ownSize"] = 130, ["combattext.size"] = 200, ["combattext.spreadWidth"] = 160, ["cooldowns.dim"] = false, ["cooldowns.flash"] = true, ["cooldowns.readySound"] = "raid", ["defensives.own"] = true, ["defensives.place"] = "resource", ["enemycd.place"] = "plates", ["enemycd.flash"] = true, ["enemycd.show"] = "always", ["enemycd.sound"] = "bell", ["fade.enabled"] = true, ["fade.target"] = true, ["general.barTexture"] = "soft", ["general.borderless"] = true, ["general.scaleBelow"] = true, ["general.scaleOn"] = true, ["general.scaleSmall"] = 60, ["hud.xpFrame"] = false, ["hud.xpTextSize"] = 105, ["hud.xpTexture"] = "soft", ["nameplates.castTime"] = true, ["nameplates.classFriendly"] = true, ["nameplates.colours"] = true, ["nameplates.dim"] = true, ["nameplates.dimAmount"] = 60, ["nameplates.healthHeight"] = 125, ["nameplates.hover"] = true, ["nameplates.lowHealth"] = true, ["ownbuffs.size"] = 40, ["ownbuffs.time"] = "on", ["ownbuffs.which"] = "both", ["resource.healthOwn"] = true, ["tooltip.enabled"] = true, ["tooltip.scope"] = "all", ["tooltip.x"] = 69, ["tooltip.y"] = -48, ["trackers.gameIcon"] = false, ["trackers.low"] = 0, ["trackers.place"] = "own", ["trackers.show"] = "low", ["trackers.sound"] = true, ["unitframes.corners"] = "soft", ["unitframes.focusPicture"] = "game", ["unitframes.headFraming"] = "shoulders", ["unitframes.kindWord"] = true, ["unitframes.partyHealthBy"] = "class", ["unitframes.partyPicture"] = "class", ["unitframes.petPicture"] = "game", ["unitframes.playerHealthBy"] = "class", ["unitframes.playerPicture"] = "game", ["unitframes.stripBrightness"] = 100, ["unitframes.targetHealthText"] = "pct", ["unitframes.targetPicture"] = "game", ["unitframes.totPicture"] = "game", ["windows.countSize"] = 115, ["windows.crop"] = 9, ["windows.ilvlBags"] = true, ["windows.ilvlCharacter"] = true, ["windows.ilvlSize"] = 15, ["windows.junkDim"] = true, ["windows.sortFrom"] = "other" },
-				left = { "barblock.enabled", "barblock.slot1", "barblock.slot2", "barblock.slot3", "barblock.slot4", "nameplates.threat", "nameplates.classPosition", "castbars.latency" },
-				spots = { { "AlertFrame", "BOTTOM", 0, 765.33355712890625 }, { "BuffIconCooldownViewer", "CENTER", 253.74455261230469, -162.6778316497803 }, { "EncounterBar", "CENTER", 0, 181.1332950592041 }, { "EssentialCooldownViewer", "CENTER", -255.5220947265625, -160.0110836029053 }, { "ExternalDefensivesFrame", "CENTER", 0, -115.1332664489746 }, { "FlatUICombatSelf", "CENTER", 0, -20.666448593139648 }, { "FlatUICooldowns", "CENTER", -1.5318393707275391e-05, -128.888576567173 }, { "FlatUITrackers", "CENTER", 234.666484773159, -163.42223745584491 }, { "FlatUIXpBar", "BOTTOM", 0, 77.722312927246094 }, { "LootFrame", "TOP", 305.14493560791021, -365.92208862304688 }, { "LossOfControlFrame", "CENTER", 0, -69.699974060058594 }, { "PersonalResourceDisplayFrame", "CENTER", 0, -192.7110576629639 }, { "PlayerCastingBarFrame", "BOTTOM", 0, 378.23333740234381 }, { "PlayerFrame", "TOPLEFT", 3.5999998952213121, -12.400045676815351 }, { "SwingTimerMainHandFrame", "BOTTOM", 0, 325.44464111328131 }, { "SwingTimerRangedFrame", "BOTTOM", 0, 290.34463500976562 }, { "UtilityCooldownViewer", "BOTTOM", -256.65545654296881, 404.02227783203131 } } }
 			local W = NP.world(nil, nil)
 			local ns = W.ns
-			local S = SU.open(W)
+			NP.open(W)
+			NP.click(W, 5)
+			W.out = {}
+			SU.tap(W, SU.welcomeHas(W, "Back to Default"))
+			check("setup profiles: Back to Default on the card puts the profile used before back, says so and closes", ns.Profile() == "Default" and W.env.FlatUIDB.profileOf[SU.CHARACTER] == "Default"
+				and joined(W.out) == "Flat UI: using Default." and not SU.welcomeShown(W) and W.env.FlatUIDB.profiles.Healer ~= nil, joined(W.out))
+			NP.open(W)
+			NP.click(W, 1)
+			check("setup profiles: the Standard tile makes a profile with no values", ns.Profile() == "Standard" and next(W.env.FlatUIDB.profiles.Standard.options) == nil)
+			ns.NewProfile("Damage", nil, { ["general.thickness"] = 2 })
+			ns.UseProfile("Default")
+			NP.open(W)
+			NP.click(W, 3)
+			check("setup profiles: a tile whose name a profile has already uses that profile as it is, and makes no second one", ns.Profile() == "Damage" and W.env.FlatUIDB.profiles["Damage 2"] == nil
+				and SU.same(W.env.FlatUIDB.profiles.Damage.options, { ["general.thickness"] = 2 }))
+			clean(W, "setup profiles back")
+		end
+
+		do
+			local W = NP.world(nil, nil)
+			local ns = W.ns
+			NP.open(W)
 			NP.click(W, 7)
-			local tracker = S.Under(S.view, ns.Spots).FlatUITrackers
-			do
-				local at
-				for index, step in ipairs(ns.SETUP_STEPS) do
-					if step.id == "scale" then at = index end
-				end
-				S.Commit()
-				S.Go(at)
-				local label = ns.SetupDraw.current and ns.SetupDraw.current.id == "mock-scale" and W.rawOf[ns.SetupDrawings["mock-scale"].chosenLabel].text
-				check("menu scale: on the Jon Default tile the scale step shows Small scale 60%", label == "Small scale 60%", tostring(label))
-				S.Go(0)
-			end
-			check("jon profile: on the Jon Default tile the drawings use its positions", tracker ~= nil and tracker.x == 234.666484773159 and tracker.y == -163.42223745584491)
-			PT.type(PT.control(PT.row(W, "Profile name")), "Tester", false)
-			SU.press(W, "Use Jon Default")
-			local made = W.env.FlatUIDB.profiles.Tester
+			local made = W.env.FlatUIDB.profiles["Jon Default"]
+			local want = NP.want(W, "jon")
 			local same, wrong = made ~= nil, {}
-			for path, value in pairs(J.values) do
-				if not (made and made.options[path] == ns.Normalised(path, value)) then
+			for path, value in pairs(want) do
+				if not (made and made.options[path] == value) then
 					same = false
 					wrong[#wrong + 1] = path
 				end
 			end
-			local none = true
-			for _, path in ipairs(J.left) do
-				none = none and made ~= nil and made.options[path] == nil
-			end
-			check("jon profile: finishing on Jon Default writes every value of the export that a profile may hold, at the exported value", same and S.PresetOf("jon").label == "Jon Default", joined(wrong))
-			check("menu scale: Jon Default sets Custom UI scale on, Scale below 65% on and Small scale to 60, and Finish writes them", made ~= nil and made.options["general.scaleOn"] == true and made.options["general.scaleBelow"] == true and made.options["general.scaleSmall"] == 60 and S.PresetOf("jon").values["general.scaleSmall"] == 60)
-			check("jon profile: none of the lines left out of the export is in its values or in the new profile", none)
-			local spots, fit = made and made.movers or {}, true
-			local count = 0
+			check("jon profile: the Jon Default tile writes every value of the look that a profile may hold, at its value", same and ns.Profile() == "Jon Default" and ns.Setup.PresetOf("jon").label == "Jon Default", joined(wrong))
+			check("menu scale: Jon Default sets Custom UI scale on and Scale below 65% on, and the profile has them", made ~= nil and made.options["general.scaleOn"] == true and made.options["general.scaleBelow"] == true
+				and ns.Get("general.scaleSmall") == 60)
+			local spots, count, fit = made and made.movers or {}, 0, true
 			for _ in pairs(spots) do count = count + 1 end
-			for _, row in ipairs(J.spots) do
-				local spot = spots[row[1]]
-				fit = fit and spot ~= nil and spot.point == row[2] and spot.x == row[3] and spot.y == row[4] and spot.kind == "hud" and spot.scale == nil
+			local fitted = ns.Setup.SpotsOf(ns.Setup.PresetOf("jon"))
+			for name, spot in pairs(fitted) do
+				fit = fit and spots[name] ~= nil and spots[name].point == spot.point and near(spots[name].x, spot.x) and near(spots[name].y, spot.y) and spots[name].kind == "hud"
 			end
-			check("jon profile: finishing on Jon Default writes its 17 positions into the profile in use", count == 17 and fit and ns.Profile() == "Tester", tostring(count))
-			check("jon profile: the positions are copies, so moving a frame does not change the ready-made profile", made ~= nil and made.movers.PlayerFrame ~= S.PresetOf("jon").movers.PlayerFrame)
+			check("jon profile: the Jon Default tile writes its 16 positions, fitted to the screen, into the profile in use", count == 16 and fit, tostring(count))
+			check("jon profile: the positions are copies, so moving a frame does not change the ready-made look", made ~= nil and made.movers.FlatUICooldowns ~= ns.Setup.PresetOf("jon").movers.FlatUICooldowns)
+			SU.tap(W, SU.welcomeHas(W, "Change it"))
+			local S = ns.Setup
+			local tracker = S.Under(S.view, ns.Spots).FlatUICooldowns
+			check("jon profile: setup on Jon Default draws with its positions", tracker ~= nil and near(tracker.y, spots.FlatUICooldowns.y))
+			local at
+			for index, step in ipairs(ns.SETUP_STEPS) do
+				if step.id == "scale" then at = index end
+			end
+			S.Go(S.PageOf(at))
+			SU.frame(W)
+			local label = ns.SetupDraw.current and ns.SetupDraw.current.id == "mock-scale" and W.rawOf[ns.SetupDrawings["mock-scale"].chosenLabel].text
+			check("menu scale: on Jon Default the scale step shows Small scale 60%", label == "Small scale 60%", tostring(label))
 			clean(W, "jon profile finish")
 			local M = NP.world(nil, nil)
-			local SM = SU.open(M)
+			NP.open(M)
 			NP.click(M, 2)
-			check("jon profile: on the Minimal tile the drawings have no positions", SM.Under(SM.view, M.ns.Spots).FlatUITrackers == nil)
-			PT.type(PT.control(PT.row(M, "Profile name")), "Tester", false)
-			SU.press(M, "Use Minimal")
-			local minimal = M.env.FlatUIDB.profiles.Tester
-			check("jon profile: finishing on Minimal writes no positions", minimal ~= nil and next(minimal.movers) == nil)
-		end
-
-		do
-			local W = NP.world(nil, nil)
-			local ns = W.ns
-			local S = SU.open(W)
-			check("setup profiles: with nothing to go by the Standard tile is selected and has the tag", S.SelectedPreset() == "standard" and NP.tags(W) == "tag, -, -, -, -, -, -" and PT.button(W, "Use Standard") ~= nil)
-			PT.type(PT.control(PT.row(W, "Profile name")), "default", false)
-			SU.press(W, "Use Standard")
-			check("setup profiles: Use Standard on a taken name stays on New profile and says why", S.cur == 0 and PT.strip(W) == "That name is taken." and ns.Profile() == "Default")
-			SU.press(W, "Every step")
-			S.OnKeep()
-			check("setup profiles: Every step and Review stay on New profile while the name is refused", S.cur == 0 and S.draft.preset == nil and PT.strip(W) == "That name is taken.")
-			PT.type(PT.control(PT.row(W, "Profile name")), "Plain", false)
-			SU.press(W, "Use Standard")
-			check("setup profiles: Use Standard makes a profile with no values", ns.Profile() == "Plain" and next(W.env.FlatUIDB.profiles.Plain.options) == nil)
-			clean(W, "setup profiles standard")
-		end
-
-		do
-			local W = NP.world(nil, nil)
-			local ns = W.ns
-			local S = SU.open(W)
-			S.Set("general.thickness", 3)
-			S.Set("unitframes.partyHealthText", "miss")
-			NP.click(W, 5)
-			check("setup profiles: a click on a tile sets the draft's start, selects it and clears the saved profile", S.draft.preset == "healer" and S.draft.from == nil and S.SelectedPreset() == "healer" and NP.edges(W) == "-, -, -, -, accent, -, -", tostring(S.draft.preset))
-			check("setup profiles: the choices made are kept, except those the tile already has", S.draft.values["general.thickness"] == 3 and S.draft.values["unitframes.partyHealthText"] == nil)
-			check("setup profiles: a name the window filled becomes the tile's name", S.draft.name == "Healer" and PT.control(PT.row(W, "Profile name")).editText == "Healer", tostring(S.draft.name))
-			NP.click(W, 2)
-			check("setup profiles: and the next tile's name replaces it", S.draft.name == "Minimal" and S.draft.preset == "minimal")
-			PT.type(PT.control(PT.row(W, "Profile name")), "Mine", false)
-			NP.click(W, 6)
-			check("setup profiles: a name the player typed is kept", S.draft.name == "Mine" and S.draft.preset == "large")
-			check("setup profiles: a click on a tile is a kept draft, which comes back through Load with its tile", S.Has(S.draft) and S.Load() ~= nil and S.Load().preset == "large" and ns.SetupHasDraft())
-			ns.NewProfile("Damage")
-			ns.UseProfile("Default")
-			S.draft.name = "Tester"
-			NP.click(W, 3)
-			check("setup profiles: a tile whose name is taken fills the name with 2", S.draft.name == "Damage 2", tostring(S.draft.name))
-			S.PickSaved("Default")
-			NP.click(W, 3)
-			check("setup profiles: a tile after a saved profile makes the tile the start again", S.draft.from == nil and S.draft.preset == "damage" and S.SelectedPreset() == "damage" and NP.edges(W) == "-, -, accent, -, -, -, -")
-			NP.click(W, 1)
-			check("setup profiles: Standard is a tile too, and the buttons follow the tile", S.draft.preset == "standard" and PT.button(W, "Use Standard") ~= nil and S.draft.name == "Standard")
-			clean(W, "setup profiles click")
+			local minimal = M.env.FlatUIDB.profiles.Minimal
+			local jonFrames, baseline = {}, minimal ~= nil and next(minimal.movers) ~= nil
+			for _, spot in ipairs(M.ns.Setup.PresetOf("jon").movers) do jonFrames[spot.frame] = true end
+			for name in pairs(minimal and minimal.movers or {}) do baseline = baseline and jonFrames[name] == true end
+			check("jon profile: the Minimal tile has no positions of its own, so its profile gets the positions of the baseline, Jon Default, as every new profile does", baseline and M.ns.Profile() == "Minimal")
 		end
 
 		do
 			local W = NP.world("HEALER", "PRIEST")
 			local ns = W.ns
-			local S = SU.open(W)
+			local V = NP.open(W)
 			W.combat = true
-			S.Update()
-			check("setup profiles: Use Healer is dimmed in combat", PT.button(W, "Use Healer").alpha < 1, tostring(PT.button(W, "Use Healer").alpha))
-			SU.press(W, "Use Healer")
-			SU.frame(W)
-			check("setup profiles: Use Healer in combat makes nothing, saves no draft and says to finish after combat", ns.Profile() == "Default" and S.draft.preset == nil and not NP.drafts(W) and not ns.SetupHasDraft()
-				and S.cur == 0 and PT.strip(W) == "In a fight. Finish setup after it.", tostring(PT.strip(W)))
+			NP.click(W, 5)
+			check("setup profiles: in combat a tile makes nothing, saves no draft and the line says to pick after the fight", ns.Profile() == "Default" and W.env.FlatUIDB.profiles.Healer == nil and not NP.drafts(W)
+				and V.line:GetText() == "In a fight. Pick a look after it." and SU.welcomeShown(W), tostring(V.line:GetText()))
 			W.combat = false
 			W.fire("PLAYER_REGEN_ENABLED")
-			S.Update()
-			check("setup profiles: Use Healer is not dimmed after combat", PT.button(W, "Use Healer").alpha == 1)
-			S.Go(S.REVIEW)
-			SU.frame(W)
-			local skip, review = W.rawOf[S.skip].points[1], W.rawOf[S.skip]
-			check("setup profiles: on Review Every step sits against Finish, with the hidden slot left out", S.keep:IsShown() == false and skip[1] == "RIGHT" and skip[2] == S.next and skip[3] == "LEFT" and skip[4] == -8 and #review.points == 1,
-				tostring(skip[2]) .. " " .. tostring(skip[3]) .. " " .. tostring(skip[4]))
-			S.Go(S.NextStep(0))
-			SU.frame(W)
-			check("setup profiles: on a step Skip this area sits against the keep button", S.keep:IsShown() == true and W.rawOf[S.skip].points[1][2] == S.keep)
-			clean(W, "setup profiles combat and review buttons")
+			check("setup profiles: after the fight the line is the plain one again", V.line:GetText() == "Click a look to use it.", tostring(V.line:GetText()))
+			clean(W, "setup profiles combat")
 		end
 
-		for _, panelFirst in ipairs({ true, false }) do
+		for _, setupFirst in ipairs({ true, false }) do
 			local W = NP.world(nil, nil)
 			local S
-			if panelFirst then
-				W.ns.OpenProfiles()
+			if setupFirst then
 				S = SU.open(W)
+				SU.pick(W, "Ready-made looks")
 			else
+				NP.open(W)
 				S = SU.open(W)
-				W.ns.OpenProfiles()
 			end
-			S.Go(S.NextStep(0))
-			SU.frame(W)
-			local order = panelFirst and "panel first" or "window first"
-			check("setup profiles: Skip this area stays against the window's keep button, " .. order, S.keep ~= S.offerKeep and W.rawOf[S.skip].points[1][2] == S.keep and W.rawOf[S.keep].points[1][2] == S.next)
-			check("setup profiles: the panel's keep button stays in the panel, " .. order, W.rawOf[S.offerKeep].points[1][2] == S.open)
-		end
-
-		do
-			local W = NP.world("HEALER", "PRIEST")
-			local S = SU.open(W)
-			local function look(index)
-				SU.frame(W)
-				local out = {}
-				for _, edge in ipairs(NP.drawing(W).tiles[index].edge.edges) do
-					local raw = W.rawOf[edge]
-					out[#out + 1] = tostring(raw.shown) .. ":" .. (raw.color and ("%.2f,%.2f,%.2f"):format(raw.color[1], raw.color[2], raw.color[3]) or "-")
-				end
-				return joined(out)
-			end
-			local before = look(1)
-			NP.click(W, 2)
-			check("setup profiles: Minimal is selected and has no border", S.SelectedPreset() == "minimal" and S.Value("general.borderless") == true, tostring(S.Value("general.borderless")))
-			local after = look(5)
-			check("setup profiles: the edge of the card that was selected is not drawn, as for the others, with Borders None in the options window", after == before and not after:find("true", 1, true) and #NP.drawing(W).tiles[5].edge.edges == 4 and look(1) == before, before .. " / " .. after)
-			NP.click(W, 6)
-			check("setup profiles: and the edge of Minimal when it is not selected, on a look with a border", look(2) == before and look(5) == before, look(2))
-			clean(W, "setup profiles card edges")
-		end
-
-		do
-			local W = NP.world(nil, nil)
-			local S = SU.open(W)
-			PT.type(PT.control(PT.row(W, "Profile name")), "Tank 7", false)
-			NP.click(W, 5)
-			check("setup profiles: a typed name with a number is kept on a click", S.draft.name == "Tank 7", tostring(S.draft.name))
-			PT.type(PT.control(PT.row(W, "Profile name")), "Mine too", false)
-			NP.click(W, 2)
-			check("setup profiles: a typed name is kept on a click", S.draft.name == "Mine too" and S.draft.preset == "minimal", tostring(S.draft.name))
-			S.draft.name = S.DefaultName()
-			NP.click(W, 3)
-			check("setup profiles: the character's name is replaced by the tile's", S.draft.name == "Damage", tostring(S.draft.name))
-			NP.click(W, 4)
-			PT.type(PT.control(PT.row(W, "Profile name")), "Mine", false)
-			NP.click(W, 5)
-			check("setup profiles: a name typed over the tile's name is kept", S.draft.name == "Mine" and S.draft.preset == "healer", tostring(S.draft.name))
-			S.draft.name = S.DefaultName()
-			NP.click(W, 5)
-			check("setup profiles: a tile fills the name", S.draft.name == "Healer", tostring(S.draft.name))
-			S.Enter()
-			NP.click(W, 3)
-			check("setup profiles: after the window is entered again the name follows the next tile", S.draft.name == "Damage", tostring(S.draft.name))
-			clean(W, "setup profiles typed name")
-		end
-
-		do
-			local W = NP.world("TANK", "WARRIOR")
-			local ns = W.ns
-			ns.NewProfile("Main")
-			ns.UseProfile("Default")
-			local S = SU.open(W)
-			NP.click(W, 5)
-			check("setup profiles: a tile fills a name the window filled", S.draft.name == "Healer")
-			PT.press(W, PT.control(PT.row(W, "Start from")))
-			check("setup profiles: Start from lists saved profiles only", #PT.listLines(W, { "Default (in use)", "Main" }) == 2 and #PT.listLines(W, { "Defaults" }) == 0)
-			PT.press(W, PT.listLines(W, { "Main" })[1].raw)
-			check("setup profiles: a saved profile picked sets from, clears the tile, no tile is selected and the name goes back to the character's", S.draft.from == "Main" and S.draft.preset == nil and S.SelectedPreset() == nil
-				and NP.edges(W) == "-, -, -, -, -, -, -" and S.draft.name == "Tester", tostring(S.draft.name))
-			check("setup profiles: the button says Copy Main, the line of a tile is gone and the tag stays on the recommended tile", PT.button(W, "Copy Main") ~= nil and not SU.has(W, "Missing health on party frames.") and NP.tags(W) == "-, -, -, tag, -, -, -")
-			SU.press(W, "Copy Main")
-			check("setup profiles: Copy Main makes a copy of that profile", ns.Profile() == "Tester" and W.env.FlatUIDB.profiles.Tester ~= nil)
-			clean(W, "setup profiles start from")
+			local order = setupFirst and "setup first" or "looks first"
+			check("setup profiles: Ready-made looks opened with setup shows above the setup window, and setup keeps its own buttons, " .. order, SU.welcomeShown(W) and W.ns.Welcome.view == "tiles"
+				and W.rawOf[W.env.FlatUIWelcome].strata == "HIGH" and W.ns.PanelShown() and PT.button(W, "Next") ~= nil and S.screen ~= nil and S.screen.id == "me")
 		end
 
 		do
 			local W = NP.world(nil, nil, { setup = { drafts = { [SU.CHARACTER] = { name = "Old", step = 2, at = 2, values = { ["general.thickness"] = 3 } } } } })
 			local S = SU.open(W)
-			check("setup profiles: a draft made before the ready-made profiles starts from Standard and keeps its values", S.draft.preset == "standard" and S.draft.values["general.thickness"] == 3 and S.cur == 2 and S.Value("general.thickness") == 3)
+			check("setup profiles: a draft of an older build keeps its values and opens at the first stop", S.draft.values["general.thickness"] == 3 and S.screen.id == "me" and S.Value("general.thickness") == 3
+				and S.draft.v == 2)
 			local drafts = W.env.FlatUIDB.setup.drafts
 			drafts[SU.CHARACTER] = { name = "Gone", step = 0, values = { ["general.thickness"] = 3 }, preset = "nowhere" }
 			local again = S.Load()
-			check("setup profiles: an unknown tile id is dropped by CleanDraft", again ~= nil and again.preset ~= "nowhere" and again.values["general.thickness"] == 3)
+			check("setup profiles: a tile id of an older draft is dropped by CleanDraft", again ~= nil and again.preset == nil and again.values["general.thickness"] == 3)
 			drafts[SU.CHARACTER] = { name = "Kept", step = 0, values = {}, preset = "tank" }
-			check("setup profiles: a draft saved with a tile comes back through Load", S.Load() ~= nil and S.Load().preset == "tank" and S.Load().from == nil)
+			check("setup profiles: an older draft with a tile and no choice is not kept", S.Load() == nil)
 			drafts[SU.CHARACTER] = { name = "Older", step = 0, values = { ["cooldowns.readySound"] = true, ["enemycd.ready"] = "sound", ["enemycd.sound"] = "horn" }, preset = "tank" }
 			local older = S.Load()
 			check("setup profiles: a draft of an older build keeps its sound picks as the one list", older ~= nil and older.values["cooldowns.readySound"] == "raid" and older.values["enemycd.sound"] == "warhorn" and older.values["enemycd.flash"] == true and older.values["enemycd.ready"] == nil)
-			drafts[SU.CHARACTER] = { name = "Both", step = 0, values = {}, preset = "tank", from = "Default" }
-			check("setup profiles: a draft with a tile and a saved profile keeps the tile", S.Load().preset == "tank" and S.Load().from == nil)
+			drafts[SU.CHARACTER] = { name = "Both", step = 0, values = { ["general.thickness"] = 2 }, preset = "tank", from = "Other" }
+			check("setup profiles: an older draft starts from the profile in use, whatever it named", S.Load().from == "Default" and S.Load().values["general.thickness"] == 2)
 			drafts[SU.CHARACTER] = { name = "Ticks", step = 0, values = { ["nameplates.nameOutline"] = false, ["unitframes.lookWhiteNames"] = true }, preset = "tank" }
 			local ticks = S.Load()
 			check("gap plates: a draft of an older build holds the plate outline tick as None and White names as Name colour White", ticks.values["nameplates.nameOutline"] == "none"
 				and ticks.values["unitframes.nameColour"] == "white" and ticks.values["unitframes.lookWhiteNames"] == nil)
 			W.env.FlatUIDB.profiles.Default.options["unitframes.nameColour"] = "class"
-			drafts[SU.CHARACTER] = { name = "From", step = 0, values = { ["unitframes.lookWhiteNames"] = true }, from = "Default" }
+			drafts[SU.CHARACTER] = { name = "From", step = 0, values = { ["unitframes.lookWhiteNames"] = true, ["general.thickness"] = 2 }, from = "Default" }
 			local fromColour = S.Load()
-			check("gap plates: a draft that starts from a profile with a Name colour keeps that colour over White names", fromColour.from == "Default" and fromColour.values["unitframes.nameColour"] == nil)
+			check("gap plates: a draft that starts from a profile with a Name colour keeps that colour over White names", fromColour ~= nil and fromColour.from == "Default" and fromColour.values["unitframes.nameColour"] == nil
+				and fromColour.values["general.thickness"] == 2)
 			W.env.FlatUIDB.profiles.Default.options["unitframes.nameColour"] = nil
 			drafts[SU.CHARACTER] = { name = "From", step = 0, values = { ["unitframes.lookWhiteNames"] = true }, from = "Default" }
 			check("gap plates: and White names is White when that profile has none", S.Load().values["unitframes.nameColour"] == "white")
@@ -66299,25 +66246,10 @@ function PT.runSetup()
 				local W = SU.world({ saved = { soundsMigrated = migrated, setup = { drafts = { [SU.CHARACTER] = { name = "S", step = 0, preset = "tank", values = { ["enemycd.sound"] = "bell" } } } } } })
 				local S = SU.open(W)
 				S.Load()
-				return S.Load().values["enemycd.sound"]
+				local loaded = S.Load()
+				return loaded and loaded.values["enemycd.sound"]
 			end
 			check("gap sounds: a draft of this build keeps its Sound after two loads, a draft of an older build loses it once", sound(true) == "bell" and sound(false) == "none", tostring(sound(true)) .. " " .. tostring(sound(false)))
-		end
-
-		do
-			local W = NP.world("TANK", "WARRIOR")
-			local S = SU.open(W)
-			S.Go(2)
-			check("setup profiles: a step opened from New profile writes the selected tile into the draft", S.draft.preset == "tank" and S.StartValue("unitframes.targetHealthText") == "curpct")
-			clean(W, "setup profiles list")
-		end
-
-		do
-			local W = NP.world(nil, nil)
-			local S = SU.open(W)
-			SU.press(W, "Review")
-			check("setup profiles: Review of Standard says from Standard, with no Set by head and no Undo", S.sub:GetText() == "|cffffffffTester|r, from |cffffffffStandard|r.\nNo changes." and not SU.has(W, "Set by Standard") and #PT.byText(W, "Undo") == 0)
-			clean(W, "setup profiles standard review")
 		end
 	end)
 
@@ -66325,14 +66257,27 @@ function PT.runSetup()
 		local W = SU.world()
 		local S = SU.open(W)
 		S.Set("general.thickness", 3)
-		S.Go(2)
-		S.Go(0)
-		check("setup: New profile says where an unfinished setup is, with Continue and Start over", SU.has(W, "Unfinished setup: Tester, step 2 of " .. S.total .. ".") and PT.button(W, "Continue") ~= nil and PT.button(W, "Start over") ~= nil)
-		SU.press(W, "Continue")
-		check("setup: Continue returns to the step", S.cur == 2)
-		S.Go(0)
+		S.Go({ kind = "stop", id = "group" })
+		SU.press(W, "Close")
+		SU.press(W, "Keep choices")
+		W.ns.OpenSetup()
+		check("setup: an unfinished setup opens where it was, with the counter of its stop", S.screen.id == "group" and SU.has(W, "2 of 6") and S.draft.values["general.thickness"] == 3)
+		SU.yours(W)
+		local function asked(text)
+			local best
+			for _, raw in ipairs(PT.byText(W, text)) do
+				if raw.scripts.OnMouseUp and #raw.fonts == 1 and (best == nil or raw.level > best.level) then best = raw end
+			end
+			return best
+		end
 		SU.press(W, "Start over")
-		check("setup: Start over discards the draft and its choices", S.cur == 0 and next(S.draft.values) == nil and not W.ns.SetupHasDraft() and not SU.has(W, "Unfinished setup: Tester, step 2 of " .. S.total .. "."))
+		check("setup: Start over with choices asks first, with Start over and Keep choices", SU.has(W, "Start over. Every choice made here goes.") and asked("Keep choices") ~= nil and S.draft.values["general.thickness"] == 3)
+		PT.press(W, asked("Keep choices"))
+		check("setup: Keep choices keeps the draft on Your screen", S.screen.kind == "yours" and S.draft.values["general.thickness"] == 3 and not SU.has(W, "Start over. Every choice made here goes."))
+		SU.press(W, "Start over")
+		PT.press(W, asked("Start over"))
+		check("setup: Start over discards the draft and its choices, and the walk starts again at the first stop", S.screen.kind == "stop" and S.screen.id == "me" and next(S.draft.values) == nil and not W.ns.SetupHasDraft()
+			and SU.has(W, "1 of 6"))
 		clean(W, "setup start over")
 	end)
 
@@ -66341,29 +66286,31 @@ function PT.runSetup()
 		local ns = W.ns
 		local S = SU.open(W)
 		local states = {}
+		SU.frame(W)
 		states[1] = PT.dump(W, "setup-1-start")
-		SU.press(W, "Every step")
+		SU.pick(W, "Every setting")
+		SU.pick(W, "Borders and backgrounds")
 		SU.frame(W)
 		PT.move(W, PT.centre(W, PT.row(W, "Border thickness"), 0.15))
 		states[2] = PT.dump(W, "setup-2-step-1")
 		S.Set("general.thickness", 3)
 		S.Set("general.border", "ff4488cc")
-		S.Go(2)
+		SU.press(W, "Next")
 		S.Set("general.reactionOwn", true)
-		SU.press(W, "More choices (7)")
+		SU.press(W, "Show all (16)")
 		SU.frame(W)
 		states[3] = PT.dump(W, "setup-3-step-2")
-		S.Go(S.REVIEW)
+		SU.yours(W)
 		SU.frame(W)
-		states[4] = PT.dump(W, "setup-4-review")
-		SU.press(W, "Finish")
+		states[4] = PT.dump(W, "setup-4-your-screen")
+		SU.pick(W, "Your character")
 		SU.frame(W)
-		states[5] = PT.dump(W, "setup-5-finish")
+		states[5] = PT.dump(W, "setup-5-stop")
 		local lines = 0
 		for _, text in ipairs(states) do
 			for _ in text:gmatch("\n") do lines = lines + 1 end
 		end
-		check("setup: five screens are drawn, each with its text and its rectangles", #states == 5 and lines > 400, lines)
+		check("setup: five screens are drawn, each with its text and its rectangles", #states == 5 and lines > 400 and PT.title(W) == "Your character", lines)
 		local path = os.getenv("FLATUI_SETUP_DUMP")
 		if path and path ~= "" then
 			local file = assert(io.open(path, "w"))
@@ -66391,14 +66338,14 @@ function PT.runSetup()
 		function WS.has(W, text)
 			for _, raw in ipairs(SU.under(W, W.env.FlatUIWelcome)) do
 				for _, fs in ipairs(raw.fonts) do
-					if raw.shown ~= false and fs.shown and fs.text == text then
+					if PT.shown(W, raw) and fs.shown and fs.text == text then
 						return raw
 					end
 				end
 			end
 		end
 		function WS.press(W, text)
-			SU.click(WS.has(W, text))
+			SU.tap(W, WS.has(W, text))
 		end
 		function WS.set(opts, key, value)
 			opts = opts or {}
@@ -66421,6 +66368,9 @@ function PT.runSetup()
 			local _, _, w, h = W.rectOf(W.env.FlatUIWelcome)
 			return w, h
 		end
+		function WS.tile(W, index)
+			return W.rawOf[W.ns.Welcome.tiles[index].frame]
+		end
 		local A = WS.world()
 		local w, h = WS.size(A)
 		local l, b = A.rectOf(A.env.FlatUIWelcome)
@@ -66428,92 +66378,85 @@ function PT.runSetup()
 		for _, name in ipairs(A.env.UISpecialFrames) do if name == "FlatUIWelcome" then list[#list + 1] = name end end
 		check("welcome: a character with no profile of its own, not offered yet, with Show profiles and no draft, sees the welcome screen a second after login",
 			WS.shown(A) and #A.errors == 0 and #A.violations == 0 and A.named.FlatUISetupOffer == nil)
-		check("welcome: it is 520 wide at the top centre, in the HIGH strata above the options window and listed for Escape", #list == 1 and near(w, 520) and A.rawOf[A.env.FlatUIWelcome].strata == "HIGH"
-			and near(l + w / 2, 960) and A.rawOf[A.env.FlatUIWelcome].level == 200, g(l) .. " " .. g(w) .. " " .. g(h))
-		check("welcome: three buttons layout has the title, the line, the three buttons, the footer and the tick", WS.has(A, "Welcome to Flat UI") ~= nil and WS.has(A, "Pick how Flat UI looks on this character.") ~= nil
-			and WS.has(A, "Set up Flat UI") ~= nil and WS.has(A, "Use a ready-made profile") ~= nil and WS.has(A, "Skip") ~= nil and WS.has(A, "Open it later with /flatui setup.") ~= nil
-			and WS.has(A, "Do not show on new characters") ~= nil and WS.has(A, "Set up step by step") == nil and not A.ns.Welcome.tiles[1])
+		A.ns.OpenPanel()
+		check("welcome: it is 640 wide at the top centre, in the HIGH strata above the options window and listed for Escape", #list == 1 and near(w, 640) and A.rawOf[A.env.FlatUIWelcome].strata == "HIGH"
+			and near(l + w / 2, 960) and A.rawOf[A.env.FlatUIWelcome].level == 800 and A.rawOf[PT.window(A)].level < 800, g(l) .. " " .. g(w) .. " " .. g(h))
+		check("welcome: the start has the title, the line, a drawing of the frame, the three buttons, the footer and the tick", WS.has(A, "Welcome to Flat UI") ~= nil
+			and WS.has(A, "Flat UI is on. Walk round your screen and pick how each part looks: six short stops, about two minutes.") ~= nil and WS.has(A, "Your frame as Flat UI draws it now.") ~= nil
+			and WS.has(A, "Set up my screen") ~= nil and WS.has(A, "Ready-made looks") ~= nil and WS.has(A, "Keep this look") ~= nil and WS.has(A, "Open it again with /flatui welcome.") ~= nil
+			and WS.has(A, "Do not show on new characters") ~= nil and not A.ns.Welcome.tiles[1])
 		check("welcome: the buttons are stacked, each as wide as the window less the padding", (function()
-			local W = A.ns.Welcome
-			local _, b1, w1 = A.rectOf(W.setup)
-			local _, b2, w2 = A.rectOf(W.ready)
-			local _, b3, w3 = A.rectOf(W.skip)
-			return b1 > b2 and b2 > b3 and near(w1, 488) and near(w2, 488) and near(w3, 488)
+			local V = A.ns.Welcome
+			local _, b1, w1 = A.rectOf(V.setup)
+			local _, b2, w2 = A.rectOf(V.ready)
+			local _, b3, w3 = A.rectOf(V.keep)
+			return b1 > b2 and b2 > b3 and near(w1, 608) and near(w2, 608) and near(w3, 608)
 		end)())
 		PT.escape(A)
 		check("welcome: Escape closes it and chooses nothing, so it comes back at the next login", not WS.shown(A) and A.env.FlatUICharDB.setupOffered ~= true and A.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
 		local B = WS.world()
 		local account = SU.deep(B.env.FlatUIDB)
-		WS.press(B, "Skip")
-		check("welcome: Skip keeps the Default profile, closes the screen and writes only the character flag", not WS.shown(B) and B.env.FlatUICharDB.setupOffered == true
+		WS.press(B, "Keep this look")
+		check("welcome: Keep this look keeps the Default profile, closes the screen and writes only the character flag", not WS.shown(B) and B.env.FlatUICharDB.setupOffered == true
 			and B.env.FlatUIDB.profileOf[SU.CHARACTER] == nil and not B.ns.PanelShown() and SU.same(B.env.FlatUIDB, account, "setup"))
 		local again = suiteKit.mwBefore({ character = SU.CHARACTER, offer = true, saved = SU.deep(B.env.FlatUIDB), char = SU.deep(B.env.FlatUICharDB) }, PT.extend)
 		again.advance(1.5)
 		local nextOne = suiteKit.mwBefore({ character = "Other - Realm", offer = true, saved = SU.deep(WS.set(nil, "welcomeWhen", "account").saved) }, PT.extend)
 		nextOne.advance(1.5)
 		local skipA = WS.world(nil, WS.set(nil, "welcomeWhen", "account"))
-		WS.press(skipA, "Skip")
+		WS.press(skipA, "Keep this look")
 		local newB = suiteKit.mwBefore({ character = "Other - Realm", offer = true, saved = SU.deep(skipA.env.FlatUIDB) }, PT.extend)
 		newB.advance(1.5)
-		check("welcome: First login on the account: after Skip on one character a new character gets no screen", nextOne.named.FlatUIWelcome ~= nil and newB.named.FlatUIWelcome == nil)
+		check("welcome: First login on the account: after Keep this look on one character a new character gets no screen", nextOne.named.FlatUIWelcome ~= nil and newB.named.FlatUIWelcome == nil)
 		check("welcome: and it is not shown again to that character", again.named.FlatUIWelcome == nil)
 		local C = WS.world()
-		WS.press(C, "Set up Flat UI")
-		check("welcome: Set up Flat UI closes the screen, sets the flag and opens setup at New profile", not WS.shown(C) and C.env.FlatUICharDB.setupOffered == true and C.ns.PanelShown() and PT.title(C) == "New profile")
+		WS.press(C, "Set up my screen")
+		check("welcome: Set up my screen closes the screen and opens setup at its first stop", not WS.shown(C) and C.ns.PanelShown() and PT.title(C) == "Your character")
+		SU.press(C, "Back")
+		check("welcome: Back from the first stop leaves setup for the welcome screen again", not C.ns.PanelShown() and WS.shown(C) and WS.has(C, "Set up my screen") ~= nil)
 		local D = WS.world()
 		local DW = D.ns.Welcome
 		local _, h1 = WS.size(D)
-		WS.press(D, "Use a ready-made profile")
+		WS.press(D, "Ready-made looks")
 		local _, h2 = WS.size(D)
-		check("welcome: Use a ready-made profile shows the seven tiles, the box and Back in the same window, taller, and Set up Flat UI is gone", #DW.tiles == 7 and DW.tiles[1].frame:IsShown() and h2 > h1
-			and WS.has(D, "Back") ~= nil and WS.has(D, "Same profile on new characters") ~= nil and WS.has(D, "Set up Flat UI") == nil and WS.has(D, "Click a profile to use it.") ~= nil and #D.errors == 0)
+		check("welcome: Ready-made looks shows the seven tiles, the box and Back in the same window, taller, and Set up my screen is gone", #DW.tiles == 7 and DW.tiles[1].frame:IsShown() and h2 > h1
+			and WS.has(D, "Back") ~= nil and WS.has(D, "Same profile on new characters") ~= nil and WS.has(D, "Set up my screen") == nil and WS.has(D, "Click a look to use it.") ~= nil and #D.errors == 0)
 		WS.press(D, "Back")
-		check("welcome: Back shows the three buttons again", WS.has(D, "Set up Flat UI") ~= nil and not DW.tiles[1].frame:IsShown() and near(select(2, WS.size(D)), h1))
-		WS.press(D, "Use a ready-made profile")
+		check("welcome: Back shows the three buttons again", WS.has(D, "Set up my screen") ~= nil and not DW.tiles[1].frame:IsShown() and near(select(2, WS.size(D)), h1))
+		WS.press(D, "Ready-made looks")
 		local before = #D.cvarWrites
-		SU.click(D.rawOf[DW.tiles[5].frame])
-		check("welcome: a tile uses its profile, sets the flag, writes no game setting, makes no protected call and closes the screen", D.env.FlatUIDB.profileOf[SU.CHARACTER] == "Healer" and D.ns.Profile() == "Healer"
-			and D.env.FlatUICharDB.setupOffered == true and not WS.shown(D) and #D.cvarWrites == before and #D.errors == 0 and #D.violations == 0 and D.ns.Get("setup.newCharacter") == "ask")
+		SU.tap(D, WS.tile(D, 5))
+		check("welcome: a tile uses its profile, sets the flag, writes no game setting, makes no protected call and shows the card that follows", D.env.FlatUIDB.profileOf[SU.CHARACTER] == "Healer" and D.ns.Profile() == "Healer"
+			and D.env.FlatUICharDB.setupOffered == true and WS.shown(D) and WS.has(D, "Healer is in use.") ~= nil and #D.cvarWrites == before and #D.errors == 0 and #D.violations == 0
+			and D.ns.Get("setup.newCharacter") == "ask")
 		local E = WS.world()
-		WS.press(E, "Use a ready-made profile")
-		SU.click(E.rawOf[E.ns.Welcome.shareBox])
-		SU.click(E.rawOf[E.ns.Welcome.tiles[4].frame])
+		WS.press(E, "Ready-made looks")
+		SU.tap(E, E.rawOf[E.ns.Welcome.shareBox])
+		SU.tap(E, WS.tile(E, 4))
 		check("welcome: with the box ticked a tile also makes its profile the one every new character gets", E.ns.Get("setup.newCharacter") == "preset:tank" and E.env.FlatUIDB.profileOf[SU.CHARACTER] == "Tank")
 		local F = WS.world()
-		WS.press(F, "Use a ready-made profile")
-		SU.click(F.rawOf[F.ns.Welcome.shareBox])
+		WS.press(F, "Ready-made looks")
+		SU.tap(F, F.rawOf[F.ns.Welcome.shareBox])
 		WS.press(F, "Back")
-		WS.press(F, "Use a ready-made profile")
+		WS.press(F, "Ready-made looks")
 		check("welcome: the box is unticked again after Back", F.ns.Welcome.share == false and not F.ns.Welcome.shareMark:IsShown())
-		local G = WS.world(nil, WS.set(nil, "welcomeLayout", "tiles"))
+		local G = WS.world(nil, { char = { setupOffered = true } })
+		G.env.SlashCmdList.FLATUI("profiles")
 		local GW = G.ns.Welcome
-		check("welcome: the Profile tiles layout shows the tiles at once with Set up step by step and Skip, and no Back", WS.shown(G) and #GW.tiles == 7 and GW.tiles[1].frame:IsShown()
-			and WS.has(G, "Pick a profile, or set one up step by step.") ~= nil and WS.has(G, "Set up step by step") ~= nil and WS.has(G, "Skip") ~= nil and WS.has(G, "Back") == nil
-			and WS.has(G, "Use a ready-made profile") == nil and WS.has(G, "Set up Flat UI") == nil)
+		check("welcome: /flatui profiles shows the tiles at once, with Close and no Back", WS.shown(G) and #GW.tiles == 7 and GW.tiles[1].frame:IsShown() and WS.has(G, "Ready-made looks") ~= nil
+			and WS.has(G, "Close") ~= nil and WS.has(G, "Back") == nil and WS.has(G, "Set up my screen") == nil)
 		do
 			local ol, ob, ow, oh = G.rectOf(G.env.FlatUIWelcome)
 			local l7, b7, w7, h7 = G.rectOf(GW.tiles[7].frame)
-			local sl, sb = G.rectOf(GW.step)
-			local kl, kb = G.rectOf(GW.skip)
-			check("welcome: the seven tiles are inside the window, 156 wide at 520 wide, and the two buttons are in one row under the box", l7 >= ol and l7 + w7 <= ol + ow and b7 >= ob and b7 + h7 <= ob + oh
-				and near(w7, 156) and near(sb, kb) and sl < kl, g(w7) .. " " .. g(oh))
+			local _, sb = G.rectOf(GW.shareBox)
+			local _, kb = G.rectOf(GW.back)
+			check("welcome: the seven tiles are inside the window, 196 wide at 640 wide, with the box and then Close under them", l7 >= ol and l7 + w7 <= ol + ow and b7 >= ob and b7 + h7 <= ob + oh
+				and near(w7, 196) and near(ow, 640) and sb < b7 and kb < sb, g(w7) .. " " .. g(oh))
 		end
-		WS.press(G, "Set up step by step")
-		check("welcome: Set up step by step opens setup at New profile and sets the flag", not WS.shown(G) and G.env.FlatUICharDB.setupOffered == true and G.ns.PanelShown() and PT.title(G) == "New profile")
-		local H = WS.world(nil, WS.set(nil, "welcomeLayout", "tiles"))
-		SU.click(H.rawOf[H.ns.Welcome.tiles[1].frame])
-		check("welcome: a tile of the Profile tiles layout uses its profile", H.env.FlatUIDB.profileOf[SU.CHARACTER] == "Standard" and not WS.shown(H))
-		local big = WS.world(nil, WS.set(nil, "welcomeSize", "640"))
-		local bw = WS.size(big)
-		big.ns.Welcome.view = "tiles"
-		big.ns.Welcome.Update()
-		local tw = select(3, big.rectOf(big.ns.Welcome.tiles[1].frame))
-		local fw = WS.size(big)
-		local _, sb, _, sh = big.rectOf(big.ns.Welcome.tiles[7].frame)
-		local _, mb, _, mh = big.rectOf(big.env.FlatUIWelcome)
-		check("welcome: 640 wide makes the window 640 wide, with tiles 196 wide, and the height fits the content", near(bw, 640) and near(fw, 640) and near(tw, 196) and sb >= mb and sb + sh <= mb + mh, g(bw) .. " " .. g(tw))
+		SU.tap(G, WS.tile(G, 1))
+		check("welcome: a tile of /flatui profiles uses its profile", G.env.FlatUIDB.profileOf[SU.CHARACTER] == "Standard" and WS.has(G, "Standard is in use.") ~= nil)
 		local game = WS.world(nil, WS.set(nil, "welcomeSkip", "game"))
-		WS.press(game, "Skip")
+		WS.press(game, "Use the game's look")
 		local count, offs, bad = 0, 0, {}
 		local made = game.env.FlatUIDB.profiles["Game look"]
 		for path, def in pairs(game.ns.Setup.Defs()) do
@@ -66522,27 +66465,28 @@ function PT.runSetup()
 				if made and made.options[path] == false then offs = offs + 1 else bad[#bad + 1] = path end
 			end
 		end
-		check("welcome: Skip with the game look makes the profile Game look with every module off, uses it, sets the flag and says one line", made ~= nil and count >= 10 and offs == count
+		check("welcome: Use the game's look makes the profile Game look with every module off, uses it, sets the flag and says one line", made ~= nil and count >= 10 and offs == count
 			and game.env.FlatUIDB.profileOf[SU.CHARACTER] == "Game look" and game.ns.Profile() == "Game look" and game.env.FlatUICharDB.setupOffered == true and not WS.shown(game)
 			and WS.count(game) == 2 and #game.errors == 0 and #game.violations == 0, tostring(count) .. " " .. tostring(offs) .. " " .. joined(bad))
 		local mine = { options = { ["general.thickness"] = 2 }, movers = {} }
 		local kept = WS.world(nil, WS.set({ saved = { profiles = { Default = { options = {}, movers = {} }, ["Game look"] = mine } } }, "welcomeSkip", "game"))
 		local snapshot = SU.deep(kept.env.FlatUIDB.profiles)
-		WS.press(kept, "Skip")
+		WS.press(kept, "Use the game's look")
 		check("welcome: a profile named Game look that exists is used as it is and never written to, and no second one is made", kept.env.FlatUIDB.profileOf[SU.CHARACTER] == "Game look"
 			and SU.same(kept.env.FlatUIDB.profiles, snapshot) and WS.count(kept) == 2)
 		local other = WS.world(nil, WS.set({ saved = { profiles = WS.profiles("Mira") } }, "welcomeSkip", "game"))
 		local mira = SU.deep(other.env.FlatUIDB.profiles.Mira)
-		WS.press(other, "Skip")
-		check("welcome: Skip with the game look changes no other profile", SU.same(other.env.FlatUIDB.profiles.Mira, mira) and WS.count(other) == 3)
+		WS.press(other, "Use the game's look")
+		check("welcome: Use the game's look changes no other profile", SU.same(other.env.FlatUIDB.profiles.Mira, mira) and WS.count(other) == 3)
 		local fight = WS.world(nil, WS.set(nil, "welcomeSkip", "game"))
 		fight.combat = true
-		WS.press(fight, "Skip")
-		check("welcome: Skip with the game look in combat changes nothing and the screen stays", WS.shown(fight) and fight.env.FlatUIDB.profiles["Game look"] == nil and fight.env.FlatUICharDB.setupOffered ~= true)
+		WS.press(fight, "Use the game's look")
+		check("welcome: Use the game's look in combat changes nothing and the screen stays", WS.shown(fight) and fight.env.FlatUIDB.profiles["Game look"] == nil and fight.env.FlatUICharDB.setupOffered ~= true
+			and WS.has(fight, "In a fight. Pick a look after it.") ~= nil)
 		local T = WS.world()
 		check("welcome: the tick is shown, unticked", T.ns.Welcome.tickBox:IsShown() and not T.ns.Welcome.tickMark:IsShown())
-		SU.click(T.rawOf[T.ns.Welcome.tickBox])
-		WS.press(T, "Skip")
+		SU.tap(T, T.rawOf[T.ns.Welcome.tickBox])
+		WS.press(T, "Keep this look")
 		check("welcome: with the tick ticked a button sets Profile on a new character to Default profile, and the next character gets no screen", T.ns.Get("setup.newCharacter") == "default"
 			and (function()
 				local N = suiteKit.mwBefore({ character = "Other - Realm", offer = true, saved = SU.deep(T.env.FlatUIDB) }, PT.extend)
@@ -66550,22 +66494,23 @@ function PT.runSetup()
 				return N.named.FlatUIWelcome == nil
 			end)())
 		local U = WS.world()
-		WS.press(U, "Skip")
+		WS.press(U, "Keep this look")
 		check("welcome: with the tick unticked a button leaves Profile on a new character at Show profiles", U.ns.Get("setup.newCharacter") == "ask")
 		local V = WS.world()
-		SU.click(V.rawOf[V.ns.Welcome.tickBox])
-		WS.press(V, "Set up Flat UI")
-		check("welcome: the tick also counts when Set up Flat UI is pressed", V.ns.Get("setup.newCharacter") == "default" and V.ns.PanelShown())
+		SU.tap(V, V.rawOf[V.ns.Welcome.tickBox])
+		WS.press(V, "Set up my screen")
+		check("welcome: the tick also counts when Set up my screen is pressed", V.ns.Get("setup.newCharacter") == "default" and V.ns.PanelShown())
 		local X = WS.world()
-		WS.press(X, "Use a ready-made profile")
-		SU.click(X.rawOf[X.ns.Welcome.tickBox])
-		SU.click(X.rawOf[X.ns.Welcome.shareBox])
-		SU.click(X.rawOf[X.ns.Welcome.tiles[2].frame])
+		WS.press(X, "Ready-made looks")
+		SU.tap(X, X.rawOf[X.ns.Welcome.tickBox])
+		SU.tap(X, X.rawOf[X.ns.Welcome.shareBox])
+		SU.tap(X, WS.tile(X, 2))
 		check("welcome: with both the tick and the box ticked the profile of the box is the one new characters get", X.ns.Get("setup.newCharacter") == "preset:minimal")
-		local Y = WS.world(nil, WS.set(nil, "welcomeTick", "off"))
-		check("welcome: with the tick Hidden there is no tick on the screen", WS.shown(Y) and not Y.ns.Welcome.tickBox:IsShown() and WS.has(Y, "Do not show on new characters") == nil)
-		WS.press(Y, "Skip")
-		check("welcome: and a button then leaves Profile on a new character alone", Y.ns.Get("setup.newCharacter") == "ask")
+		local Y = WS.world()
+		WS.press(Y, "Ready-made looks")
+		check("welcome: the tick is on the tiles too, unticked", Y.ns.Welcome.tickBox:IsShown() and not Y.ns.Welcome.tickMark:IsShown() and WS.has(Y, "Do not show on new characters") ~= nil)
+		SU.tap(Y, WS.tile(Y, 1))
+		check("welcome: and a tile then leaves Profile on a new character alone", Y.ns.Get("setup.newCharacter") == "ask")
 		local others = { profiles = WS.profiles("Mira"), profileOf = { ["Other - Realm"] = "Mira" } }
 		check("welcome: New character with no profile shows it to a character when another character has a profile", WS.shown(WS.world(nil, { saved = SU.deep(others) })))
 		check("welcome: First login on the account shows it while no character has a profile", WS.shown(WS.world(nil, WS.set(nil, "welcomeWhen", "account"))))
@@ -66623,15 +66568,16 @@ function PT.runSetup()
 		end)())
 		do
 			local rows, want = {}, {
-				{ "welcomeLayout", "buttons", "Welcome screen layout", "buttons=Three buttons, tiles=Profile tiles" },
 				{ "welcomeWhen", "character", "Welcome screen shows", "character=New character with no profile, account=First login on the account" },
-				{ "welcomeSkip", "default", "Skip keeps", "default=Default profile, game=The game's look" },
-				{ "welcomeSize", "520", "Welcome screen size", "520=520 wide, 640=640 wide" },
-				{ "welcomeTick", "on", "Do not show tick", "on=Shown, off=Hidden" },
+				{ "welcomeSkip", "default", "Keep this look uses", "default=Default profile, game=The game's look" },
 			}
+			local count = 0
 			for _, page in ipairs(A.ns.PAGES) do
 				for _, item in ipairs(page) do
-					if item.page == "setup" then rows[item.key] = item end
+					if item.page == "setup" then
+						rows[item.key] = item
+						count = count + 1
+					end
 				end
 			end
 			local bad = {}
@@ -66643,7 +66589,8 @@ function PT.runSetup()
 				end
 				if A.ns.Get("setup." .. spec[1]) ~= spec[2] then bad[#bad + 1] = spec[1] .. " default" end
 			end
-			check("welcome: the five settings are on the setup page with the picked defaults, labels, choices, account-wide and live", #bad == 0, joined(bad))
+			check("welcome: the two settings of the welcome screen are on the setup page with the picked defaults, labels, choices, account-wide and live, and the page has four rows", #bad == 0 and count == 4
+				and rows.welcomeLayout == nil and rows.welcomeSize == nil and rows.welcomeTick == nil, joined(bad) .. " " .. count)
 		end
 		clean(A, "welcome")
 	end)
@@ -66668,7 +66615,7 @@ function PT.runSetup()
 			return W
 		end
 		function RP.shown(W)
-			return W.named.FlatUISetupOffer ~= nil and W.env.FlatUISetupOffer:IsShown() == true
+			return W.named.FlatUIWelcome ~= nil and W.env.FlatUIWelcome:IsShown() == true and W.ns.Welcome.view == "tiles"
 		end
 		function RP.welcomeShown(W)
 			return W.named.FlatUIWelcome ~= nil and W.env.FlatUIWelcome:IsShown() == true
@@ -66679,7 +66626,7 @@ function PT.runSetup()
 			return W
 		end
 		function RP.click(W, index)
-			SU.click(W.rawOf[W.ns.Setup.tiles[index].frame])
+			SU.tap(W, W.rawOf[W.ns.Welcome.tiles[index].frame])
 		end
 		function RP.told(W, text)
 			local count = 0
@@ -66725,20 +66672,26 @@ function PT.runSetup()
 				and joined(names) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default" and lines and named, joined(ids))
 			local checked, defs = S.Presets(), S.Defs()
 			local same, count, defaults, banned, picked, threat = #checked == 7, 0, true, true, true, true
+			local base = list[7].base == true
 			for index, profile in ipairs(list) do
 				local got = checked[index]
 				same = same and got ~= nil and got.id == profile.id and RP.same(got.values, profile.values)
 				for path, value in pairs(profile.values) do
 					count = count + 1
 					local def = defs[path]
-					defaults = defaults and def ~= nil and (def.default ~= value or (profile.id == "jon" and path == "general.scaleSmall"))
+					if profile.base then
+						base = base and def ~= nil and def.default == value
+					else
+						defaults = defaults and def ~= nil and def.default ~= value
+					end
 					banned = banned and def ~= nil and not path:find("^setup%.") and not path:find("^barblock%.") and not RP.NEVER[path] and not ns.RowUnsaved(def)
 					picked = picked and not (RP.PICKED[path] and not (profile.id == "large" and path == "combattext.size") and profile.id ~= "jon")
 					threat = threat and path ~= "nameplates.threat" and path ~= "nameplates.threatRole" and path ~= "chat.combat"
 				end
 			end
-			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 238 and #W.errors == 0, tostring(count))
-			check("setup profiles: no value equals its setting's default", defaults)
+			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 249 and #W.errors == 0, tostring(count))
+			check("setup profiles: no value equals its setting's default, outside Jon Default", defaults)
+			check("setup profiles: every value of Jon Default is its setting's default, as Jon Default is the baseline of every setting", base)
 			check("setup profiles: no profile sets Custom scale, Pixel-perfect scale, Pixels per unit, a setup row, a bar block row or a setting the game holds", banned)
 			check("setup profiles: no profile changes a setting the author picked, except the size of combat text in Large and every row in Jon Default", picked and list[6].values["combattext.size"] == 200)
 			check("setup profiles: no profile turns on threat colours or sets Tooltips in combat, and Standard has no values", threat and next(list[1].values) == nil and next(list[2].values) ~= nil)
@@ -66834,8 +66787,8 @@ function PT.runSetup()
 
 		do
 			local A = RP.panel()
-			local S = A.ns.Setup
-			check("setup profiles: a character with no profile and not offered gets the panel, with seven tiles, and nothing is wrong", RP.shown(A) and #S.tiles == 7 and #A.errors == 0 and #A.violations == 0)
+			local S = A.ns.Welcome
+			check("setup profiles: a character with no profile and not offered gets the welcome screen, and Ready-made looks has seven tiles, and nothing is wrong", RP.shown(A) and #S.tiles == 7 and #A.errors == 0 and #A.violations == 0)
 			check("setup profiles: it is not shown to a character that was offered, nor with Default profile on a new character", not RP.welcomeShown(RP.world(nil, { char = { setupOffered = true } }))
 				and not RP.welcomeShown(RP.world(nil, { saved = { setup = { newCharacter = "default" } } })))
 			local order, lines, place = {}, true, true
@@ -66844,24 +66797,24 @@ function PT.runSetup()
 				order[index] = tile.name:GetText()
 				lines = lines and tile.line:GetText() == tile.profile.line
 				local l, b, w, h = A.rectOf(tile.frame)
-				place = place and near(w, 200) and near(h, 118) and near(l - l1, ((index - 1) % 3) * 210) and near(b1 - b, math.floor((index - 1) / 3) * 128)
+				place = place and near(w, 196) and near(h, 127) and near(l - l1, ((index - 1) % 3) * 206) and near(b1 - b, math.floor((index - 1) / 3) * 137)
 			end
-			check("setup profiles: the tiles are Standard, Minimal, Damage, Tank, Healer, Large and Jon Default, three to a row, 200 by 118, 10 apart, each with its line", joined(order) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default"
-				and lines and place, joined(order))
+			check("setup profiles: the tiles are Standard, Minimal, Damage, Tank, Healer, Large and Jon Default, three to a row, 196 by 127, 10 apart, each with its line", joined(order) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default"
+				and lines and place, joined(order) .. " " .. g(w1) .. " " .. g(h1))
 			do
-				local ol, ob, ow, oh = A.rectOf(A.env.FlatUISetupOffer)
+				local ol, ob, ow, oh = A.rectOf(A.env.FlatUIWelcome)
 				local l7, b7, w7, h7 = A.rectOf(S.tiles[7].frame)
-				check("jon profile: the seventh tile is on the third row, at the left, inside the panel", near(l7 - l1, 0) and near(b1 - b7, 256) and l7 >= ol and l7 + w7 <= ol + ow and b7 >= ob and b7 + h7 <= ob + oh,
+				check("jon profile: the seventh tile is on the third row, at the left, inside the window", near(l7 - l1, 0) and near(b1 - b7, 274) and l7 >= ol and l7 + w7 <= ol + ow and b7 >= ob and b7 + h7 <= ob + oh,
 					g(l7) .. " " .. g(b7) .. " " .. g(oh))
 			end
 			local function tags(W)
 				local list = {}
-				for index, tile in ipairs(W.ns.Setup.tiles) do
+				for index, tile in ipairs(W.ns.Welcome.tiles) do
 					list[index] = tile.tag:IsShown() and tile.tagText:GetText() or "-"
 				end
 				return joined(list)
 			end
-			check("setup profiles: Recommended is on one tile, the pick for a character with nothing to go by: Standard", tags(A) == "Recommended, -, -, -, -, -, -", tags(A))
+			check("setup profiles: Suggested is on one tile, the pick for a character with nothing to go by: Standard", tags(A) == "Suggested, -, -, -, -, -, -", tags(A))
 			do
 				local above, seen = true, 0
 				for _, tile in ipairs(S.tiles) do
@@ -66869,7 +66822,7 @@ function PT.runSetup()
 					local function walk(raw)
 						floor = math.max(floor, raw.level or 0)
 						for _, child in ipairs(raw.children or {}) do
-							walk(child)
+							walk(A.rawOf[child])
 						end
 					end
 					walk(A.rawOf[tile.card.frame])
@@ -66882,18 +66835,19 @@ function PT.runSetup()
 				X.env.UnitClassBase = function() return "WARRIOR" end
 				X.env.UnitGroupRolesAssigned = function() return "TANK" end
 			end)
-			check("setup profiles: a tank gets Recommended on Tank", tags(T) == "-, -, -, Recommended, -, -, -", tags(T))
+			check("setup profiles: a tank gets Suggested on Tank", tags(T) == "-, -, -, Suggested, -, -, -", tags(T))
 			local U = RP.panel(nil, { saved = { profiles = RP.profiles({ Standard = {} }), profileOf = { [SU.CHARACTER] = "Standard" } } })
 			U.ns.OpenProfiles()
-			check("setup profiles: In use wins over Recommended, and a character with a profile of its own is not offered by itself", tags(U) == "In use, -, -, -, -, -, -" and RP.shown(U)
+			check("setup profiles: In use wins over Suggested, and a character with a profile of its own is not offered by itself", tags(U) == "In use, -, -, -, -, -, -" and RP.shown(U)
 				and not RP.welcomeShown(RP.world(nil, { saved = { profiles = RP.profiles({ Standard = {} }), profileOf = { [SU.CHARACTER] = "Standard" } } })), tags(U))
 			local db = A.env.FlatUIDB
 			local before = #A.cvarWrites
+			A.out = {}
 			RP.click(A, 5)
 			local made = db.profiles.Healer
-			check("setup profiles: a click on Healer makes the profile with the values of the tile, puts it in use, sets the flag and closes the panel",
-				made ~= nil and RP.same(made.options, S.PresetOf("healer").values) and db.profileOf[SU.CHARACTER] == "Healer" and A.ns.Profile() == "Healer"
-				and A.env.FlatUICharDB.setupOffered == true and not RP.shown(A))
+			check("setup profiles: a click on Healer makes the profile with the values of the tile, puts it in use, sets the flag and shows the card that follows",
+				made ~= nil and RP.same(made.options, S.tiles[5].profile.values) and db.profileOf[SU.CHARACTER] == "Healer" and A.ns.Profile() == "Healer"
+				and A.env.FlatUICharDB.setupOffered == true and not RP.shown(A) and RP.welcomeShown(A) and A.ns.Welcome.view == "after")
 			check("setup profiles: it says one line, writes no game setting and makes no protected call", RP.told(A, "Flat UI: using Healer.") == 1 and #A.cvarWrites == before and #A.errors == 0 and #A.violations == 0)
 			local X = RP.panel(nil, { character = "Other - Realm", saved = SU.deep(db) })
 			RP.click(X, 5)
@@ -66914,32 +66868,31 @@ function PT.runSetup()
 				check("setup profiles: each of the seven tiles uses its profile with no game setting written, no protected call and no error", #bad == 0, joined(bad))
 			end
 			local H = RP.panel(nil, { saved = { profiles = RP.profiles({ healer = { ["general.thickness"] = 2 } }), profileOf = {} } })
-			local shownValues = H.ns.Setup.tiles[5].values
+			local shownValues = H.ns.Welcome.tiles[5].values
 			RP.click(H, 5)
 			check("setup profiles: a profile named healer is used by the Healer tile as it is, and the tile shows it", H.env.FlatUIDB.profileOf[SU.CHARACTER] == "healer" and H.env.FlatUIDB.profiles.Healer == nil
 				and RP.same(H.env.FlatUIDB.profiles.healer.options, { ["general.thickness"] = 2 }) and shownValues == H.env.FlatUIDB.profiles.healer.options and RP.told(H, "Flat UI: using healer.") == 1)
 			local C = RP.panel(nil, { saved = { profiles = RP.profiles({ Mira = { ["general.thickness"] = 2 } }), profileOf = { ["Other - Realm"] = "Mira" } } })
-			local CS = C.ns.Setup
-			local sl, sb, sw, sh = C.rectOf(CS.same)
-			local ol, ob = C.rectOf(CS.open)
-			local kl, kb = C.rectOf(CS.offerKeep)
-			local fl, fb, fw, fh = C.rectOf(C.env.FlatUISetupOffer)
-			check("setup profiles: Same as Mira shows when another profile than Default is used, in the button row, and the panel keeps its size", CS.same:IsShown() and CS.sameText:GetText() == "Same as Mira"
-				and sl < ol and ol < kl and near(sb, ob) and near(ob, kb) and near(fw, 644) and near(fh, A.ns.Setup.OFFER_H) and not A.ns.Setup.same:IsShown())
-			SU.click(C.rawOf[CS.same])
+			local CS = C.ns.Welcome
+			local sl, sb, sw = C.rectOf(CS.same)
+			local bl, bb = C.rectOf(CS.shareBox)
+			local fl, fb, fw = C.rectOf(C.env.FlatUIWelcome)
+			check("setup profiles: Same as Mira shows when another profile than Default is used, in the row of the box, at the right, and the window keeps its width", CS.same:IsShown() and CS.sameText:GetText() == "Same as Mira"
+				and bl < sl and math.abs(sb - bb) < 12 and near(sl + sw, fl + fw - 16) and near(fw, 640) and not A.ns.Welcome.same:IsShown(), g(sl) .. " " .. g(sb) .. " " .. g(bb))
+			SU.tap(C, C.rawOf[CS.same])
 			check("setup profiles: Same as Mira uses Mira, sets the flag, says one line and closes", C.env.FlatUIDB.profileOf[SU.CHARACTER] == "Mira" and C.env.FlatUICharDB.setupOffered == true
-				and RP.told(C, "Flat UI: using Mira.") == 1 and not RP.shown(C) and RP.same(C.env.FlatUIDB.profiles.Mira.options, { ["general.thickness"] = 2 }))
+				and RP.told(C, "Flat UI: using Mira.") == 1 and not RP.welcomeShown(C) and RP.same(C.env.FlatUIDB.profiles.Mira.options, { ["general.thickness"] = 2 }))
 			do
 				local K = RP.panel(nil, { saved = { profiles = RP.profiles({ Mira = { ["general.thickness"] = 2 } }), profileOf = { ["Other - Realm"] = "Mira" } } })
 				K.combat = true
-				SU.click(K.rawOf[K.ns.Setup.same])
+				SU.tap(K, K.rawOf[K.ns.Welcome.same])
 				check("setup profiles: Same as in combat changes nothing and the line says so", K.env.FlatUIDB.profileOf[SU.CHARACTER] == nil and K.env.FlatUICharDB.setupOffered ~= true and RP.shown(K)
-					and K.ns.Setup.offerLine:GetText() == "In combat. Pick a profile after combat." and RP.told(K, "Flat UI: using Mira.") == 0)
+					and K.ns.Welcome.line:GetText() == "In a fight. Pick a look after it." and RP.told(K, "Flat UI: using Mira.") == 0)
 			end
 			do
 				local V = RP.panel(nil, { saved = { profiles = RP.profiles({ Standard = {} }), profileOf = { [SU.CHARACTER] = "Standard", ["Other - Realm"] = "Standard" } } })
 				V.ns.OpenProfiles()
-				check("setup profiles: Same as leaves out the profile this character uses, and the button is hidden when none is left", V.ns.Setup.MostUsed() == nil and not V.ns.Setup.same:IsShown())
+				check("setup profiles: Same as leaves out the profile this character uses, and the button is hidden when none is left", V.ns.Setup.MostUsed() == nil and not V.ns.Welcome.same:IsShown())
 			end
 			check("setup profiles: the Same as button is 200 wide, wider than its longest label", near(select(3, C.rectOf(CS.same)), 200))
 			local M = A.ns.Setup
@@ -66956,32 +66909,39 @@ function PT.runSetup()
 				Y.combat = true
 			end)
 			E.advance(1.5)
-			local none = E.named.FlatUISetupOffer == nil
+			local none = E.named.FlatUIWelcome == nil
+			E.combat = false
 			E.ns.OpenProfiles()
-			local ES = E.ns.Setup
+			E.combat = true
+			local ES = E.ns.Welcome
 			RP.click(E, 4)
 			check("setup profiles: in combat a tile changes nothing and the line says so", none and RP.shown(E) and E.env.FlatUIDB.profileOf[SU.CHARACTER] == nil and E.env.FlatUICharDB.setupOffered ~= true
-				and ES.offerLine:GetText() == "In combat. Pick a profile after combat." and RP.told(E, "Flat UI: using Tank.") == 0)
+				and ES.line:GetText() == "In a fight. Pick a look after it." and RP.told(E, "Flat UI: using Tank.") == 0, tostring(ES.line:GetText()))
 			E.combat = false
 			E.fire("PLAYER_REGEN_ENABLED")
-			local back = ES.offerLine:GetText()
+			local back = ES.line:GetText()
 			E.combat = true
 			E.fire("PLAYER_REGEN_DISABLED")
-			local hidden = not RP.shown(E)
+			local hidden = not RP.welcomeShown(E)
+			E.combat = false
+			E.fire("PLAYER_REGEN_ENABLED")
+			local returned = RP.shown(E)
+			E.ns.Welcome.frame:Hide()
 			E.env.SlashCmdList.FLATUI("profiles")
-			check("setup profiles: after combat the line is the plain one, combat hides the panel and /flatui profiles brings it back", back == "Click a profile to use it." and hidden and RP.shown(E), tostring(back) .. " " .. tostring(hidden) .. " " .. tostring(RP.shown(E)))
+			check("setup profiles: after combat the line is the plain one, combat hides the window, it comes back after the fight, and /flatui profiles brings it back", back == "Click a look to use it." and hidden and returned
+				and RP.shown(E), tostring(back) .. " " .. tostring(hidden) .. " " .. tostring(returned) .. " " .. tostring(RP.shown(E)))
 			local P = SU.world()
 			P.env.SlashCmdList.FLATUI("profiles")
-			check("setup profiles: /flatui profiles opens the panel for a character that was offered", RP.shown(P))
+			check("setup profiles: /flatui profiles opens Ready-made looks for a character that was offered", RP.shown(P))
 			P.env.SlashCmdList.FLATUI("help")
-			check("setup profiles: and /flatui has its help line", RP.told(P, "/flatui profiles - the ready-made profiles") == 1)
+			check("setup profiles: and /flatui has its help line", RP.told(P, "/flatui profiles - the ready-made looks; a click puts one in use") == 1)
 			local Q = SU.world()
 			Q.ns.OpenPanel()
 			PT.go(Q, "Profiles")
-			local button = PT.button(Q, "Ready-made profiles")
+			local button = PT.button(Q, "Ready-made looks")
 			PT.press(Q, button or PT.window(Q))
-			check("setup profiles: the Profiles page has Ready-made profiles, and it opens the panel above the options window", button ~= nil and RP.shown(Q)
-				and Q.rawOf[Q.env.FlatUISetupOffer].level > Q.rawOf[PT.window(Q)].level)
+			check("setup profiles: the Profiles page has Ready-made looks, and it opens them above the options window", button ~= nil and RP.shown(Q)
+				and Q.rawOf[Q.env.FlatUIWelcome].level > Q.rawOf[PT.window(Q)].level)
 			clean(A, "setup profiles panel")
 		end
 
