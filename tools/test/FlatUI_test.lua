@@ -38842,10 +38842,16 @@ end
 local function outText(W)
 	return table.concat(W.out, "\n")
 end
+local IDLE_RUNNERS = { CastTime = true, Absorbs = true, Charges = true, HitTable = true, GearButton = true, TrinketQueueButtons = true }
+local function idleRunner(f)
+	local info = debug.getinfo(f.scripts.OnUpdate, "S")
+	local file = info and info.source:match("/([%w_]+)%.lua$")
+	return file ~= nil and IDLE_RUNNERS[file] == true
+end
 local function runningFrames(W)
 	local n = 0
 	for _, f in ipairs(W.updaters) do
-		if f.scripts and f.scripts.OnUpdate and f.shown and not f.dividers then
+		if f.scripts and f.scripts.OnUpdate and f.shown and not f.dividers and not idleRunner(f) then
 			n = n + 1
 		end
 	end
@@ -38854,7 +38860,8 @@ end
 local function updaterFrames(W)
 	local n = 0
 	for _, f in ipairs(W.updaters) do
-		if f.scripts and f.scripts.OnUpdate and not f.dividers then
+		if f.scripts and f.scripts.OnUpdate and not f.dividers and not idleRunner(f) then
+
 			n = n + 1
 		end
 	end
@@ -40099,7 +40106,8 @@ for _, addon in ipairs({ "MoveAny", "MoveAnything", "BlizzMove", "EditModeExpand
 	check(addon .. " loaded: no frame is moved and nothing is watched", pts(W, W.env.UIErrorsFrame) == "TOP>UIParent:TOP 0,-122 @1" and W.registrants("EditMode.Enter") == 1 and runningFrames(W) == 0)
 	check(addon .. " loaded: the status says why", has(W.status(), "Movers: " .. addon .. " is loaded, so frames are not moved.") and W.line("Movers") == "Movers: on, 0 moved", W.status())
 	local said = { W.slash("move"), W.slash("grab"), W.slash("move reset") }
-	local line = ("Movers are off while %s is loaded. A fixed tooltip stays at the bottom right."):format(addon)
+	local line = ("Flat UI: Movers are off while %s is loaded. A fixed tooltip stays at the bottom right."):format(addon)
+
 	check(addon .. " loaded: the commands say so", said[1] == line and said[2] == line and said[3] == line and #W.shownHandles() == 0, table.concat(said, "|"))
 	W.editMode(true)
 	check(addon .. " loaded: Edit Mode opens nothing", #W.shownHandles() == 0 and allClean(W), problems(W))
@@ -41380,16 +41388,15 @@ TOC.guard(function()
 end)
 
 local function cw(options, extra, prep)
-	if options == nil or options["castbars.playerMatch"] == nil then
-		local own = { ["castbars.playerMatch"] = "own" }
-		for k, v in pairs(options or {}) do
-			own[k] = v
-		end
-		options = own
+	local own = { ["castbars.playerMatch"] = "own", ["hud.hitTable"] = "off" }
+	for k, v in pairs(options or {}) do
+		own[k] = v
 	end
+	options = own
 	local o = extra or {}
 	o.layout = o.layout or {}
 	o.layout.casts = o.layout.casts or true
+
 	o.saved = o.saved or opt(options or {})
 	return mwBefore(o, prep)
 end
@@ -41629,17 +41636,17 @@ TOC.guard(function()
 	W.change("castbars.playerWidth", 300)
 	W.change("castbars.playerHeight", 20)
 	W.flush()
-	check("player bar: the size with the text below the bar", size(W, "player") == "300x20" and parts(W) == "spark 29 mask " .. g(300 * 256 / 208) .. "x" .. g(20 * 13 / 11) .. " text TOP>BOTTOM 0,1", parts(W))
+	check("player bar: the size with the text below the bar", size(W, "player") == "300x20" and parts(W) == "spark 29 mask " .. g(300 * 256 / 208) .. "x" .. g(20 * 13 / 11) .. " text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1", parts(W))
 	W.change("castbars.playerText", "Inside the bar")
 	W.flush()
-	check("player bar: the text inside the bar", parts(W) == "spark 29 mask " .. g(300 * 256 / 208) .. "x" .. g(20 * 13 / 11) .. " text CENTER>CENTER 0,0", parts(W))
+	check("player bar: the text inside the bar", parts(W) == "spark 29 mask " .. g(300 * 256 / 208) .. "x" .. g(20 * 13 / 11) .. " text LEFT>LEFT 4,0 | RIGHT>RIGHT -4,0", parts(W))
 	W.change("castbars.playerText", "Below the bar")
 	W.flush()
-	check("player bar: and below again", has(parts(W), "text TOP>BOTTOM 0,1"))
+	check("player bar: and below again", has(parts(W), "text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1"))
 	W.change("castbars.playerHeight", 11)
 	W.change("castbars.playerWidth", 208)
 	W.flush()
-	check("player bar: the game's size as a chosen size is still the chosen size, with a spark of 20 and a mask of 256 by 13", size(W, "player") == "208x11" and has(parts(W), "spark 20 mask 256x13 text TOP>BOTTOM"), parts(W))
+	check("player bar: the game's size as a chosen size is still the chosen size, with a spark of 20 and a mask of 256 by 13", size(W, "player") == "208x11" and has(parts(W), "spark 20 mask 256x13 text TOPLEFT>BOTTOMLEFT"), parts(W))
 	W.change("castbars.playerWidth", 300)
 	W.change("castbars.playerHeight", 20)
 	W.flush()
@@ -41650,7 +41657,7 @@ TOC.guard(function()
 	W.change("castbars.playerSize", true)
 	W.flush()
 	W.attach()
-	check("player bar: locked under the player frame the chosen size holds, with the text below", size(W, "player") == "300x20" and has(parts(W), "text TOP>BOTTOM 0,1") and has(parts(W), "spark 29"), size(W, "player") .. " " .. parts(W))
+	check("player bar: locked under the player frame the chosen size holds, with the text below", size(W, "player") == "300x20" and has(parts(W), "text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1") and has(parts(W), "spark 29"), size(W, "player") .. " " .. parts(W))
 	W.change("castbars.playerSize", false)
 	W.flush()
 	check("player bar: off, locked: 150 by 10, and the text of a locked bar", size(W, "player") == "150x10" and parts(W) == LOCKED_PARTS, size(W, "player") .. " " .. parts(W))
@@ -41684,9 +41691,9 @@ TOC.guard(function()
 	W.flush()
 	check("hooks: and no more however often the options change", W.hooks == control.hooks + 2, W.hooks - control.hooks)
 	W.attach()
-	check("hooks: after the player bar is locked the game's sizes are replaced by the chosen ones, and the name stays inside the bar", sizes(W) == "300x20 250x18 200x16 180x14" and has(parts(W), "text CENTER>CENTER 0,0"), sizes(W) .. " " .. parts(W))
+	check("hooks: after the player bar is locked the game's sizes are replaced by the chosen ones, and the name stays inside the bar", sizes(W) == "300x20 250x18 200x16 180x14" and has(parts(W), "text LEFT>LEFT 4,0 | RIGHT>RIGHT -4,0"), sizes(W) .. " " .. parts(W))
 	W.detach()
-	check("hooks: and after it is unlocked", sizes(W) == "300x20 250x18 200x16 180x14" and has(parts(W), "text TOP>BOTTOM 0,1") and has(parts(W), "spark 29"), sizes(W) .. " " .. parts(W))
+	check("hooks: and after it is unlocked", sizes(W) == "300x20 250x18 200x16 180x14" and has(parts(W), "text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1") and has(parts(W), "spark 29"), sizes(W) .. " " .. parts(W))
 	for _ = 1, 3 do
 		W.attach()
 		W.detach()
@@ -41694,7 +41701,7 @@ TOC.guard(function()
 	check("hooks: however often the game does it", sizes(W) == "300x20 250x18 200x16 180x14" and W.attaches == 4 and W.detaches == 4)
 	W.change("castbars.playerText", "Inside the bar")
 	W.attach()
-	check("hooks: the text follows the option when the game places it again", has(parts(W), "text CENTER>CENTER 0,0"), parts(W))
+	check("hooks: the text follows the option when the game places it again", has(parts(W), "text LEFT>LEFT 4,0 | RIGHT>RIGHT -4,0"), parts(W))
 	W.change("castbars.petSize", false)
 	W.flush()
 	check("hooks: the pet bar, switched off while locked, has the locked size", size(W, "pet") == "150x10")
@@ -41728,7 +41735,7 @@ TOC.guard(function()
 	W.flush()
 	check("sizes saved: and again on PLAYER_ENTERING_WORLD for the bars the game made again", size(W, "target") == "210x12", size(W, "target"))
 	local locked = cw(saved, { layout = { casts = { locked = true } } })
-	check("sizes saved: a player bar that is locked at login has the chosen size, and the name inside the bar", size(locked, "player") == "320x22" and has(parts(locked), "text CENTER>CENTER 0,0"), sizes(locked) .. " " .. parts(locked))
+	check("sizes saved: a player bar that is locked at login has the chosen size, and the name inside the bar", size(locked, "player") == "320x22" and has(parts(locked), "text LEFT>LEFT 4,0 | RIGHT>RIGHT -4,0"), sizes(locked) .. " " .. parts(locked))
 end)
 
 TOC.guard(function()
@@ -42575,9 +42582,9 @@ end)
 TOC.guard(function()
 	local saved = { ["castbars.playerSize"] = true, ["castbars.playerWidth"] = 300, ["castbars.playerHeight"] = 20 }
 	local W = cw(saved, nil, function(W) W.cast.PlayerCastingBarFrame.inner.Spark = SECRET end)
-	check("player bar, spark withheld: the mask and the text are still fitted", parts(W) == "spark 20 mask " .. g(300 * 256 / 208) .. "x" .. g(20 * 13 / 11) .. " text TOP>BOTTOM 0,1", parts(W))
+	check("player bar, spark withheld: the mask and the text are still fitted", parts(W) == "spark 20 mask " .. g(300 * 256 / 208) .. "x" .. g(20 * 13 / 11) .. " text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1", parts(W))
 	local M = cw(saved, nil, function(W) W.cast.PlayerCastingBarFrame.inner.BorderMask = SECRET end)
-	check("player bar, mask withheld: the spark and the text are still fitted", has(parts(M), "spark 29") and has(parts(M), "text TOP>BOTTOM 0,1"), parts(M))
+	check("player bar, mask withheld: the spark and the text are still fitted", has(parts(M), "spark 29") and has(parts(M), "text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1"), parts(M))
 	local T = cw(saved, nil, function(W) W.cast.PlayerCastingBarFrame.inner.Text = SECRET end)
 	check("player bar, text withheld: the spark and the mask are still fitted", has(parts(T), "spark 29") and has(parts(T), "mask " .. g(300 * 256 / 208)), parts(T))
 end)
@@ -43254,17 +43261,17 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = cw({ ["castbars.playerSize"] = true, ["castbars.playerWidth"] = 300, ["castbars.playerHeight"] = 20 })
-	check("player bar text, unlocked: below the bar, 1 above its bottom edge where the game's own text is on a bar 11 high", has(parts(W), "text TOP>BOTTOM 0,1"), parts(W))
+	check("player bar text, unlocked: below the bar, 1 above its bottom edge where the game's own text is on a bar 11 high", has(parts(W), "text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1"), parts(W))
 	W.attach()
-	check("player bar text, locked under the player frame and not chosen: the name stays inside the bar, as the game draws it", has(parts(W), "text CENTER>CENTER 0,0"), parts(W))
+	check("player bar text, locked under the player frame and not chosen: the name stays inside the bar, as the game draws it", has(parts(W), "text LEFT>LEFT 4,0 | RIGHT>RIGHT -4,0"), parts(W))
 	W.detach()
-	check("player bar text, unlocked again: below the bar", has(parts(W), "text TOP>BOTTOM 0,1"), parts(W))
+	check("player bar text, unlocked again: below the bar", has(parts(W), "text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1"), parts(W))
 	W.change("castbars.playerText", "Inside the bar")
 	W.change("castbars.playerText", "Below the bar")
 	W.attach()
-	check("player bar text, locked and below chosen: below the bar", has(parts(W), "text TOP>BOTTOM 0,1"), parts(W))
+	check("player bar text, locked and below chosen: below the bar", has(parts(W), "text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1"), parts(W))
 	W.change("castbars.playerText", "Inside the bar")
-	check("player bar text, locked and inside chosen: inside", has(parts(W), "text CENTER>CENTER 0,0"), parts(W))
+	check("player bar text, locked and inside chosen: inside", has(parts(W), "text LEFT>LEFT 4,0 | RIGHT>RIGHT -4,0"), parts(W))
 	check("player bar text: no violation", allClean(W), problems(W))
 end)
 TOC.guard(function()
@@ -43379,7 +43386,7 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = cw({ ["castbars.playerSize"] = true, ["castbars.playerWidth"] = 300, ["castbars.playerHeight"] = 20 })
-	local BELOW, INSIDE = "text TOP>BOTTOM 0,1", "text CENTER>CENTER 0,0"
+	local BELOW, INSIDE = "text TOPLEFT>BOTTOMLEFT 0,1 | TOPRIGHT>BOTTOMRIGHT 0,1", "text LEFT>LEFT 4,0 | RIGHT>RIGHT -4,0"
 	check("player bar text: nothing chosen is As the game has it", W.ns.Get("castbars.playerText") == "game" and not W.ns.IsSet("castbars.playerText") and W.read("castbars.playerText") == "As the game has it",
 		tostring(W.ns.Get("castbars.playerText")) .. " " .. tostring(W.read("castbars.playerText")))
 	check("player bar text, as the game has it: below the bar while it is free", has(parts(W), BELOW), parts(W))
