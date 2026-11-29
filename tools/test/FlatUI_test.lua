@@ -91282,6 +91282,9 @@ TOC.guard(function()
 	function M.world(options, opts)
 		options = options or {}
 		options["castbars.playerMatch"] = options["castbars.playerMatch"] or "own"
+		if options["castbars.ticks"] == nil then
+			options["castbars.ticks"] = false
+		end
 		return FH.cast(options, opts, M.dress)
 	end
 	function M.edge(W, name)
@@ -91307,7 +91310,9 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = M.world()
-		local base = FH.cast({ ["castbars.playerMatch"] = "own" })
+		local base = FH.cast({ ["castbars.playerMatch"] = "own", ["castbars.ticks"] = false }, nil, function(X)
+			X.env.PlayerFrame_AttachCastBar = function() end
+		end)
 		local textures = #W.addonTextures
 		M.start(W, "cast")
 		local calm = true
@@ -91318,7 +91323,7 @@ TOC.guard(function()
 				and c.iconRaw.calls.SetAlpha == nil and c.sparkRaw.calls.SetAlpha == nil and c.shieldRaw.calls.SetAlpha == nil
 		end
 		check("ms-cast: at the defaults the spark, shield, spell name and icon are left as the game has them", calm)
-		check("ms-cast: nothing is made but the five covers, and no hook is added", #W.addonTextures == textures + 5 and W.hooks == base.hooks and FH.plain(W), #W.addonTextures - textures .. " " .. FH.why(W))
+		check("ms-cast: nothing is made but the five covers and the dark layer of each, and no hook is added", #W.addonTextures == textures + 10 and W.hooks == base.hooks and FH.plain(W), #W.addonTextures - textures .. " " .. FH.why(W))
 		for _, name in ipairs(FH.CASTS) do
 			W.fills.castInterrupt(name)
 		end
@@ -91549,7 +91554,7 @@ TOC.guard(function()
 			and math.abs(channelZone.width - 100 / 4000 * 208) < 0.001, channelZone and channelZone.points[1][1] or "none")
 		W.fills.castInterrupt(PLAYER)
 		W.frame(2)
-		check("ms-cast: an interrupted bar shows neither", not icon.shown and not channelZone.shown)
+		check("ms-cast: an interrupted bar keeps the icon through its Interrupted hold and has no zone", icon.shown and not channelZone.shown)
 		W.fills.castHide(PLAYER)
 		W.msInfo.player = { kind = "cast", secret = true }
 		W.fills.castStart(PLAYER, "cast")
@@ -91640,7 +91645,9 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.width"] = "game", ["castbars.playerMatch"] = "own" } } }, M.dress)
-		local base = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.width"] = "game", ["castbars.playerMatch"] = "own" } } })
+		local base = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.width"] = "game", ["castbars.playerMatch"] = "own" } } }, function(X)
+			X.env.PlayerFrame_AttachCastBar = function() end
+		end)
 		local name = FH.SWING[1]
 		local m = W.msSwing[name]
 		check("ms-cast: at Always no hook is added to a swing timer and nothing is set", W.hooks == base.hooks and m.s.barRaw.reverseCalls == nil and m.typeRaw.calls.SetTextColor == nil and FH.plain(W), FH.why(W))
@@ -91682,7 +91689,8 @@ TOC.guard(function()
 		W.change("swing.idle", "Only while swinging")
 		check("ms-cast: a timer that is swinging keeps its bar", m.s.barRaw.shown == true)
 		M.swStop(W, m)
-		check("ms-cast: the bar of a timer that stopped swinging is hidden", m.s.barRaw.shown == false)
+		W.frame(50)
+		check("ms-cast: the bar of a timer that stopped swinging is hidden once it has faded", m.s.barRaw.shown == false)
 		M.swStart(W, m, 2)
 		check("ms-cast: and shown when a swing starts", m.s.barRaw.shown == true)
 		M.swStop(W, m)
@@ -91692,6 +91700,7 @@ TOC.guard(function()
 		W.change("swing.enabled", false)
 		check("ms-cast: the module off shows it", m.s.barRaw.shown == true)
 		W.change("swing.enabled", true)
+		W.frame(50)
 		check("ms-cast: and on again hides it", m.s.barRaw.shown == false and FH.plain(W), FH.why(W))
 	end)
 	TOC.guard(function()
@@ -91789,8 +91798,9 @@ TOC.guard(function()
 		check("ms-cast: the game's colour in range is its highlight colour", FH.rgb(g.typeRaw.textColour) == "0.900,0.900,0.900", FH.rgb(g.typeRaw.textColour))
 		local O = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.outline"] = "frame", ["swing.idle"] = "hide" } } }, M.dress)
 		local o = O.msSwing[FH.SWING[1]]
+		O.frame(50)
 		local look = O.look(o.timer)
-		check("ms-cast: the outline of the whole timer is hidden while it is idle", look and not look.edges[1].shown, look and tostring(look.edges[1].shown))
+		check("ms-cast: the outline of the whole timer is hidden while it is idle, once the bar has faded", look and not look.edges[1].shown, look and tostring(look.edges[1].shown))
 		M.swStart(O, o, 2)
 		check("ms-cast: and shown while it swings", O.look(o.timer).edges[1].shown == true)
 	end)
@@ -91819,7 +91829,8 @@ TOC.guard(function()
 		M.swStop(W, m)
 		check("swing idle: in a fight the empty bar stays between swings", shown(m) == true)
 		turn(W, false)
-		check("swing idle: and goes when the fight ends", shown(m) == false)
+		W.frame(30)
+		check("swing idle: and goes when the fight ends, after its fade", shown(m) == false)
 		m.inner.isInEditMode = true
 		turn(W, false)
 		check("swing idle: Edit Mode open shows it", shown(m) == true)
@@ -91828,11 +91839,13 @@ TOC.guard(function()
 		W.change("swing.idle", "Always")
 		check("swing idle: Always shows it out of combat", shown(m) == true)
 		W.change("swing.idle", "In combat")
+		W.frame(30)
 		check("swing idle: and In combat hides it again", shown(m) == false)
 		fight.on = false
 		local H = world({ ["swing.idle"] = "hide" })
 		local h = H.msSwing[FH.SWING[1]]
 		turn(H, true)
+		H.frame(50)
 		check("swing idle: Only while swinging hides the bar in a fight when no swing runs", shown(h) == false)
 		M.swStart(H, h, 2)
 		check("swing idle: and shows it while a swing runs", shown(h) == true)
