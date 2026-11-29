@@ -76614,11 +76614,11 @@ TOC.guard(function()
 			W.fire("PLAYER_TOTEM_UPDATE", 1)
 			TK.step(W, 0.3)
 			check("tktotem: PLAYER_TOTEM_UPDATE has the slot read again", Z.red(p))
-			check("tktotem: two frames hear the event, the trackers' and the unit frames' for the totem bar, and the page off and on makes no third", Z.heard(W, "PLAYER_TOTEM_UPDATE") == 2 and (function()
+			check("tktotem: three frames hear the event, the trackers', the unit frames' for the totem bar and Announce grounded spells' at Only me, and the page off and on makes no fourth", Z.heard(W, "PLAYER_TOTEM_UPDATE") == 3 and (function()
 				W.change("trackers.enabled", false)
 				W.change("trackers.enabled", true)
 				TK.step(W, 0.3)
-				return Z.heard(W, "PLAYER_TOTEM_UPDATE") == 2
+				return Z.heard(W, "PLAYER_TOTEM_UPDATE") == 3
 			end)())
 			local list = { Z.totem("fire", { id = "zzzzzz" }), Z.totem("fire", { id = "bad001", slot = "moon" }), Z.totem("water", { id = "tot003", name = "Mana", spells = { 5001, 5001, -3, "x", 5002 } }) }
 			local C = Z.up({ list = list })
