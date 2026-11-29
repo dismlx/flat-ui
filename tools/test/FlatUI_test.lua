@@ -108818,7 +108818,7 @@ TOC.guard(function()
 	end
 
 	function EQ.world(rows, opts)
-		local options = { ["errands.enabled"] = true }
+		local options = { ["errands.enabled"] = true, ["bags.enabled"] = false }
 		for key, value in pairs(rows or {}) do
 			options["errands." .. key] = value
 		end
@@ -108895,7 +108895,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = newWorld({ beforeLoad = EQ.client })
+	local W = newWorld({ beforeLoad = EQ.client, saved = { options = { ["bags.enabled"] = false } } })
 	W.login()
 	check("errands: off by default, and every row has its default", W.ns.Get("errands.enabled") == false and W.ns.Get("errands.sell") == true and W.ns.Get("errands.repair") == "own"
 		and W.ns.Get("errands.quickLoot") == true and W.ns.Get("errands.releaseGuard") == "instances" and W.ns.Get("errands.invites") == "friends" and W.ns.Get("errands.summons") == false)
@@ -108920,11 +108920,13 @@ TOC.guard(function()
 	EQ.fill(W, { EQ.item(10, 0, 2, 25), EQ.item(11, 1, 1, 40), EQ.item(12, 0, 1, 0, { noValue = true }), EQ.item(13, 0, 1, 7, { locked = true }), EQ.item(14, 0, 3, 100) })
 	W.eq.repairCost = 12345
 	EQ.merchant(W)
-	check("sell: repairs at once with your gold and says the cost", EQ.ids(W.eq.repairs) == "own" and has(EQ.said(W), "Flat UI: Repaired for 1g 23s 45c."))
+	local repaired = EQ.said(W)
+	check("sell: repairs at once with your gold and waits to say the cost with the sale", EQ.ids(W.eq.repairs) == "own" and repaired == "", EQ.ids(W.eq.repairs) .. " " .. repaired)
 	check("sell: the first grey item goes at once, the next waits", EQ.ids(W.eq.sold) == "10")
 	EQ.wait(W, 2)
 	check("sell: grey items with a value are sold one after another; white, locked and worthless ones stay", EQ.ids(W.eq.sold) == "10,14", EQ.ids(W.eq.sold))
-	check("sell: one line says what was sold and for how much", EQ.said(W) == "Flat UI: Sold 2 items for 3s 50c.", EQ.said(W))
+	local sold = EQ.said(W)
+	check("sell: one line says what was sold and for how much, and the repair with it", sold == "Flat UI: Sold 2 items for 3s 50c and repaired for 1g 23s 45c.", sold)
 	check("sell: status has the last visit", has(W.status(), "Last visit: repaired for 1g 23s 45c, sold 2 for 3s 50c."), W.status())
 	EQ.close(W)
 	EQ.fill(W, { EQ.item(20, 0, 1, 5) })
@@ -109294,7 +109296,8 @@ TOC.guard(function()
 	check("train all: a button beside the Train button", #made == 1 and EQ.shown(W, made[1]) and W.rawOf[made[1]].points[1][2] == W.env.ClassTrainerTrainButton, #made)
 	EQ.click(W, made[1])
 	check("train all: a click learns every available skill, last first, and leaves the profession to Train", EQ.ids(W.eq.bought) == "4,1", EQ.ids(W.eq.bought))
-	check("train all: it says what it learns", EQ.said(W) == "Flat UI: Learning 2 skills for 3s 50c.")
+	local learning = EQ.said(W)
+	check("train all: it says what it learns, naming the skills", learning == "Flat UI: Learning 2 skills for 3s 50c: Spell 1 and Spell 4.", learning)
 	W.eq.bought = {}
 	EQ.click(W, made[1])
 	check("train all: a second click before the trainer answers asks nothing", #W.eq.bought == 0)
@@ -109302,7 +109305,8 @@ TOC.guard(function()
 	W.eq.money = 120
 	EQ.click(W, made[1])
 	check("train all: the money is spent in the order of the list", EQ.ids(W.eq.bought) == "1", EQ.ids(W.eq.bought))
-	check("train all: and it says what is left", EQ.said(W) == "Flat UI: Learning 1 skill for 1s. Not enough money for 1 more (2s 50c).")
+	local left = EQ.said(W)
+	check("train all: and it says what is left", left == "Flat UI: Learning 1 skill for 1s: Spell 1. Not enough money for 1 more (2s 50c).", left)
 	W.advance(1.1)
 	W.eq.bought, W.eq.money = {}, 100000
 	W.combat = true
@@ -109336,7 +109340,8 @@ TOC.guard(function()
 	check("train all: back once it is gone", EQ.shown(W, made[1]))
 	W.change("errands.chat", false)
 	W.eq.bought = {}
-	check("train all: /flatui train says what it learns even with the chat line off", has(W.slash("train"), "Flat UI: Learning 2 skills for 3s 50c.") and EQ.ids(W.eq.bought) == "4,1")
+	local trained = W.slash("train")
+	check("train all: /flatui train says what it learns even with the chat line off", has(trained, "Flat UI: Learning 2 skills for 3s 50c: Spell 1 (Rank 2) and Spell 4 (Rank 2).") and EQ.ids(W.eq.bought) == "4,1", trained)
 	W.out = {}
 	W.change("errands.chat", true)
 	W.advance(1.1)
