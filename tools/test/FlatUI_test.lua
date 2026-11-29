@@ -67702,7 +67702,7 @@ function PT.runSetup()
 				and U.env.FlatUICharDB.setupOffered == true, table.concat(U.out, " | "))
 			check("hidden look: the theme, fonts, faded experience bar, no clock or target of target, half pet and a name row kept for the target",
 				U.ns.Get("windows.theme") == "dark" and U.ns.Get("unitframes.nameFace") == "arial" and U.ns.Get("unitframes.barTextFace") == "arial"
-				and U.ns.Get("unitframes.barTextOutline") == "thin" and U.ns.Get("fade.xpBar") == true and U.ns.Get("hud.btnClock") == false and U.ns.Get("unitframes.tot") == false
+				and U.ns.Get("unitframes.barTextOutline") == "thin" and U.ns.Get("fade.xpBar") == true and U.ns.Get("fade.alpha") == 0 and U.ns.Get("hud.btnClock") == false and U.ns.Get("unitframes.tot") == false
 				and U.ns.Get("unitframes.petSizePct") == 50 and U.ns.Get("unitframes.lookNoPowerText") == true and U.ns.Get("unitframes.strip") == true
 				and U.ns.Get("unitframes.playerName") == false and U.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame ~= nil)
 			local old = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["unitframes.strip"] = false, ["unitframes.petSizePct"] = 75, ["chat.opacity"] = 40,
@@ -67760,7 +67760,7 @@ function PT.runSetup()
 			local ticked = OWN.has(L, "5 bar buttons take the order of your old bars; what is in the way goes to another bar.")
 			if overlay then PT.fire(overlay, "PreClick", "LeftButton", false) end
 			local function at(n) return slots[n] and slots[n][2] or nil end
-			local aside = at(25) == nil and at(26) == 502 and at(27) == 503 and at(28) == 504 and at(29) == 561
+			local aside = at(25) == 502 and at(26) == 503 and at(27) == 504 and at(28) == 561 and at(29) == nil
 			local kept = true
 			for n = 5, 12 do kept = kept and at(n) == 500 + n end
 			local laid = L.env.FlatUICharDB.readyBarsLaid
@@ -67768,7 +67768,7 @@ function PT.runSetup()
 			check("hidden look, Lay out my bars like my old ones: what was in the way goes to an empty button of bar 4 or 5, the look's spells take their buttons in order and the rest stays",
 				at(1) == 695 and at(2) == 348 and at(3) == 980 and at(4) == 172 and at(61) == 688 and at(30) == nil and aside and kept and at(49) == 549 and cursor == nil,
 				table.concat({ tostring(at(1)), tostring(at(2)), tostring(at(3)), tostring(at(4)), tostring(at(61)), tostring(at(25)), tostring(at(26)), tostring(at(29)) }, ","))
-			check("hidden look, the layout is told after the reload and no button is kept from it for good", type(laid) == "table" and laid.placed == 5 and laid.aside == 5 and laid.stuck == 0
+			check("hidden look, the layout is told after the reload and no button is kept from it for good", type(laid) == "table" and laid.placed == 5 and laid.aside == 4 and laid.stuck == 0
 				and L.env.FlatUICharDB.readyBars[1] == "filled" and L.env.FlatUICharDB.readyBars[61] == "filled" and L.env.FlatUICharDB.readyBars[5] ~= "filled",
 				type(laid) == "table" and (laid.placed .. "/" .. laid.aside .. "/" .. laid.stuck) or "none")
 		end

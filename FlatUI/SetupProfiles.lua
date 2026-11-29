@@ -328,6 +328,7 @@ ns.SETUP_PROFILES = {
 		["datapanels.bottom2"] = "friends",
 		["datapanels.bottomWidth"] = 200,
 		["datapanels.textSize"] = 90,
+		["fade.alpha"] = 0,
 		["fade.bagsAlpha"] = "0",
 		["fade.microAlpha"] = "0",
 		["fade.xpBar"] = true,

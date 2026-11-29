@@ -1898,7 +1898,7 @@ function S.Seen(profile)
 	end
 end
 
-function S.Fresh(profile)
+function S.SeenNow(profile)
 	local character = ns.Character()
 	local seen = type(character) == "table" and character.ownLookSeen or nil
 	return Number(seen) and seen >= (profile.version or 1)
@@ -1951,11 +1951,25 @@ function S.Freshen(profile, name)
 		end
 	end
 	if type(stored.movers) == "table" then
+		local was, added = {}, false
+		for frame, spot in pairs(stored.movers) do
+			was[frame] = spot
+		end
 		for frame, spot in pairs(S.SpotsOf(profile) or {}) do
-			if stored.movers[frame] == nil then
-				stored.movers[frame] = spot
-				count = count + 1
+			local copy = {}
+			for field, value in pairs(type(spot) == "table" and spot or {}) do
+				copy[field] = value
 			end
+			if type(frame) == "string" and stored.movers[frame] == nil and ns.CleanSpot(copy) then
+				stored.movers[frame] = copy
+				count, added = count + 1, true
+			end
+		end
+		if added and ns.Started() then
+			if type(ns.SpotsChanged) == "function" then
+				ns.SpotsChanged(was)
+			end
+			ns.RefreshModule("movers")
 		end
 	end
 	return count

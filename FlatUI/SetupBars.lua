@@ -317,23 +317,36 @@ local function Swap(targets)
 	end
 end
 
+local function Park(target, spares)
+	local to = spares[1]
+	if to and Move(target.slot, to) then
+		table.remove(spares, 1)
+		return to
+	end
+	if to and Held(to) ~= false then
+		table.remove(spares, 1)
+	end
+	B.stuck = B.stuck + 1
+	return nil
+end
+
 local function Aside(targets, look)
-	local spares = Spares(look)
+	local spares, parked = Spares(look), {}
 	for _, target in ipairs(targets) do
 		local kind, id = Held(target.slot)
-		if kind and not Own(target.ids, kind, id) then
-			local to = spares[1]
-			if to and Move(target.slot, to) then
-				table.remove(spares, 1)
-				B.aside = B.aside + 1
-			else
-				if to and Held(to) ~= false then
-					table.remove(spares, 1)
-				end
-				B.stuck = B.stuck + 1
-			end
+		if kind and not Own(target.ids, kind, id) and not Owner(targets, kind, id, target) and Park(target, spares) then
+			B.aside = B.aside + 1
 		end
 	end
+	Swap(targets)
+	for _, target in ipairs(targets) do
+		local kind, id = Held(target.slot)
+		if kind and not Own(target.ids, kind, id) and Owner(targets, kind, id, target) then
+			parked[#parked + 1] = Park(target, spares)
+			Swap(targets)
+		end
+	end
+	return parked
 end
 
 local function Layout()
@@ -346,7 +359,7 @@ local function Layout()
 		look[spot.slot] = true
 	end
 	Swap(targets)
-	Aside(targets, look)
+	local parked = Aside(targets, look)
 	for _, target in ipairs(targets) do
 		local kind, id = Held(target.slot)
 		local done = Own(target.ids, kind, id)
@@ -363,6 +376,11 @@ local function Layout()
 			record[target.slot] = "filled"
 		else
 			record[target.slot] = nil
+		end
+	end
+	for _, slot in ipairs(parked) do
+		if Held(slot) ~= false then
+			B.aside = B.aside + 1
 		end
 	end
 	if E.CursorBusy() then
@@ -716,7 +734,7 @@ end
 local function CardWanted()
 	local profile = type(S.OwnPreset) == "function" and S.OwnPreset() or nil
 	local char = ns.Character()
-	if not profile or type(char) ~= "table" or B.touch or not ns.Started() or S.Fresh(profile) then
+	if not profile or type(char) ~= "table" or B.touch or not ns.Started() or S.SeenNow(profile) then
 		return nil
 	end
 	if type(ns.WelcomeWanted) == "function" and ns.WelcomeWanted() then
