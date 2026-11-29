@@ -95039,7 +95039,7 @@ TOC.guard(function()
 		W.L = T
 		env.Enum = env.Enum or {}
 		env.Enum.LuaCurveType = { Linear = 0, Step = 1, Cosine = 2, Cubic = 3 }
-		env.CreateColor = env.CreateColor or function(r, g, b, a) return { r = r, g = g, b = b, a = a or 1 } end
+		env.CreateColor = env.CreateColor or function(r, g, b, a) return setmetatable({ r = r, g = g, b = b, a = a or 1 }, COLOUR_MT) end
 		local function curve(color)
 			local c = { points = {}, kind = 0, color = color }
 			function c.AddPoint(_, x, y)
@@ -95212,8 +95212,10 @@ TOC.guard(function()
 			and rows["nameplatesColours.healthByLeft"].needs == nil)
 		check("ms-late: the unit frame and resource rows need Flat bars and Flat fill, and the cast time rows need nothing", rows["unitframesBars.healthByLeft"].needs == "flat"
 			and rows["resource.healthByLeft"].needs == "flat" and rows["castbarsText.ownTime"].needs == nil and rows["nameplatesCast.castTime"].needs == nil)
-		check("ms-late: the tips", rows["unitframesBars.healthByLeft"].tip == "In the three colours of the Colours page. Not raid frames."
-			and rows["castbarsText.ownTime"].tip == "Seconds left, at the right end of the bar." and rows["nameplatesCast.castTime"].tip == "Seconds left, at the right end of the bar.")
+		check("ms-late: the tips", rows["unitframesBars.healthByLeft"].tip == "In the three colours of the Colours page, raid cells too."
+			and rows["castbarsText.ownTime"].tip == "Seconds left, at the right end of the bar, in the spell name's size and outline."
+			and rows["nameplatesCast.castTime"].tip == "Seconds left, at the right end of the bar, in the spell name's font and size; just past the end while the bar names the cast's target.",
+			tostring(rows["unitframesBars.healthByLeft"].tip) .. " | " .. tostring(rows["castbarsText.ownTime"].tip) .. " | " .. tostring(rows["nameplatesCast.castTime"].tip))
 		W.ns.Set("nameplates.lowHealthAt", 22)
 		local off = W.ns.Get("nameplates.lowHealthAt")
 		W.ns.Set("nameplates.lowHealthAt", 60)
@@ -95297,31 +95299,31 @@ TOC.guard(function()
 		W.flush()
 	end
 	function L.border(W, plate)
-		local made = {}
+		local holder
 		for _, f in ipairs(W.addonFrames) do
-			if f.parent == plate.healthBar then
-				made[#made + 1] = f
+			if f.parent == plate.healthBar and f.source == "HealthColour" then
+				holder = holder or f
 			end
 		end
 		local edges = {}
 		for _, f in ipairs(W.addonFrames) do
-			if made[2] and f.parent == made[2] and #W.edgesOn(f) == 4 then
+			if holder and f.parent == holder and #W.edgesOn(f) == 4 then
 				edges = W.edgesOn(f)
 			end
 		end
-		return made[2], #edges == 4 and edges[1] or nil
+		return holder, #edges == 4 and edges[1] or nil
 	end
 
 	TOC.guard(function()
 		local W = L.pworld()
 		local T = W.L
 		local a = L.plate(W, "nameplate1", { friend = false, health = 0.5 })
-		local hooks, sets, frames = W.hooks, a.sets, #W.addonFrames
+		local hooks, sets, frames, running = W.hooks, a.sets, #W.addonFrames, L.running(W)
 		L.game(W, a)
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
-		check("ms-late: at the defaults the game's call is not followed, no curve is made, no health is asked for and the bar is never set", W.hooks == hooks and #T.calls == 0 and T.made == 0
-			and a.sets == sets and L.is(a.colour, 0.2, 0.4, 0.6) and L.running(W) == 0, W.hooks .. " " .. hooks .. " " .. #T.calls .. " " .. T.made .. " " .. a.sets)
+		check("ms-late: at the defaults the game's call is not followed, no curve is made, no health is asked for, the bar is never set and no frame starts to run", W.hooks == hooks and #T.calls == 0 and T.made == 0
+			and a.sets == sets and L.is(a.colour, 0.2, 0.4, 0.6) and L.running(W) == running, W.hooks .. " " .. hooks .. " " .. #T.calls .. " " .. T.made .. " " .. a.sets .. " " .. L.show(a.colour) .. " " .. L.running(W) .. "/" .. running)
 		check("ms-late: and /flatui status has no line about the curve or cast time", not has(W.status(), "Health curve") and not has(W.status(), "Cast time"), W.status())
 		clean(W, "ms-late defaults")
 	end)
