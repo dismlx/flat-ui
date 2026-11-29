@@ -107585,7 +107585,8 @@ TOC.guard(function()
 	local function runningFrames(W)
 		local n = 0
 		for _, f in ipairs(W.updaters) do
-			if f.scripts and f.scripts.OnUpdate and f.shown and not f.dividers then
+			local source = f.scripts and type(f.scripts.OnUpdate) == "function" and debug.getinfo(f.scripts.OnUpdate, "S").short_src or ""
+			if f.shown and not f.dividers and source:find("/Movers", 1, true) then
 				n = n + 1
 			end
 		end
