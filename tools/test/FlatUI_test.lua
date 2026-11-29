@@ -106923,6 +106923,35 @@ TOC.guard(function()
 		H.W.ns.Set(path, value)
 		H.W.flush()
 	end
+	local function frames(H, n)
+		local W = H.W
+		local function visible(raw)
+			while raw do
+				if raw.shown == false then
+					return false
+				end
+				raw = raw.parent and W.rawOf[raw.parent]
+			end
+			return true
+		end
+		for _ = 1, n or 30 do
+			W.advance(0.016)
+			local due = {}
+			for _, list in ipairs({ W.eventFrames, W.addonFrames }) do
+				for _, frame in ipairs(list) do
+					local raw = W.rawOf[frame] or frame
+					if raw.onUpdate and visible(raw) then
+						due[#due + 1] = { frame, raw }
+					end
+				end
+			end
+			for _, pair in ipairs(due) do
+				if pair[2].onUpdate then
+					pair[2].onUpdate(pair[1], 0.016)
+				end
+			end
+		end
+	end
 	local function clean(H) return #H.W.violations == 0 and #H.W.errors == 0 end
 	local FACTION = { name = "Honor Hold", factionID = 946, reaction = 5, currentReactionThreshold = 3000, nextReactionThreshold = 9000, currentStanding = 4500 }
 
@@ -107071,7 +107100,8 @@ TOC.guard(function()
 		H.X.rest = 2
 		H.X.xp = 750
 		event(H, "PLAYER_XP_UPDATE", "player")
-		check("xpown: values: new experience moves the fill", fill(H, "xp").value == 0.75)
+		frames(H, 60)
+		check("xpown: values: new experience moves the fill, sliding there with Animate gains", fill(H, "xp").value == 0.75, tostring(fill(H, "xp").value))
 		local root = bars(H)
 		H.X.atMax = true
 		event(H, "PLAYER_LEVEL_UP")
@@ -107181,27 +107211,49 @@ TOC.guard(function()
 		check("xpown: text: Value and percent", line("xp") == "300 / 1000 (30%)" and line("rep") == "Honor Hold 1500 / 6000 (25%)", tostring(line("rep")))
 		setOpt(H, "hud.xpText", "togo")
 		check("xpown: text: Amount to go", line("xp") == "700 to go" and line("rep") == "Honor Hold 4500 to go", tostring(line("rep")))
+		local function settle()
+			frames(H, 25)
+		end
 		setOpt(H, "hud.xpText", "hide")
-		check("xpown: text: Hidden shows no text", words(H, "xp").shown == false and words(H, "rep").shown == false)
+		settle()
+		local seenText = {}
+		do
+			local _, xpb = bars(H)
+			for _, child in ipairs(rawOf(H, xpb).children) do
+				for _, region in ipairs(rawOf(H, child).regions) do
+					if region.kind == "FontString" then seenText[#seenText + 1] = tostring(region.text) .. ":" .. tostring(region.shown) .. ":" .. tostring(region.alpha) end
+				end
+			end
+		end
+		check("xpown: text: Hidden shows no text", words(H, "xp").shown == false and words(H, "rep").shown == false, table.concat(seenText, " | "))
 		setOpt(H, "hud.xpText", "game")
 		setOpt(H, "hud.xpTextWhen", "hover")
+		settle()
 		local _, xp = bars(H)
 		check("xpown: text: on mouse-over the text is hidden until the cursor is over the bar", words(H, "xp").shown == false)
 		rawOf(H, xp).scripts.OnEnter(rawOf(H, xp))
+		settle()
 		check("xpown: text: the cursor over the bar shows it", words(H, "xp").shown == true and words(H, "rep").shown == false)
 		rawOf(H, xp).scripts.OnLeave(rawOf(H, xp))
-		check("xpown: text: and off the bar hides it", words(H, "xp").shown == false)
+		local leaving = words(H, "xp").shown == true
+		settle()
+		check("xpown: text: and off the bar hides it, after a fade of 0.15 seconds", leaving and words(H, "xp").shown == false)
 		setOpt(H, "hud.xpTextWhen", "game")
+		settle()
 		check("xpown: text: As the game has it hides the text while the xpBarText CVar is off", words(H, "xp").shown == false)
 		W.setCVarByPlayer("xpBarText", "1")
 		W.flush()
 		check("xpown: text: and shows it when the CVar is on", words(H, "xp").shown == true)
 		W.setCVarByPlayer("xpBarText", "0")
 		W.flush()
+		settle()
 		H.X.locked = true
+		rawset(H.manager, "textLocked", true)
 		event(H, "PLAYER_XP_UPDATE", "player")
+		settle()
 		check("xpown: text: and while the game locks its text, as it does with the character window open", words(H, "xp").shown == true)
 		H.X.locked = false
+		rawset(H.manager, "textLocked", false)
 		event(H, "PLAYER_XP_UPDATE", "player")
 		setOpt(H, "hud.xpTextWhen", "always")
 		local function place() local p = words(H, "xp").points[1] return p[1] .. ">" .. p[3] end
@@ -107223,7 +107275,8 @@ TOC.guard(function()
 		H.X.xp = 500
 		W.combat = false
 		event(H, "PLAYER_REGEN_ENABLED")
-		check("xpown: withheld: and it is read again at the end of the fight", fill(H, "xp").value == 0.5)
+		frames(H, 60)
+		check("xpown: withheld: and it is read again at the end of the fight", fill(H, "xp").value == 0.5, tostring(fill(H, "xp").value))
 		W.combat = true
 		setOpt(H, "hud.xpWidth", 20)
 		setOpt(H, "hud.xpHeight", 12)
@@ -107239,7 +107292,9 @@ TOC.guard(function()
 		setOpt(H, "hud.xpTooltip", false)
 		check("xpown: mouse: with the tooltip off and the text on mouse-over they still do", rawOf(H, xp).mouse == true)
 		setOpt(H, "hud.xpTextWhen", "always")
-		check("xpown: mouse: with the tooltip off and the text always they do not", rawOf(H, xp).mouse == false and rawOf(H, rep).mouse == false)
+		check("xpown: mouse: with the tooltip off and the text always they still do while Clicks on the bar is on", rawOf(H, xp).mouse == true)
+		setOpt(H, "hud.xpClicks", false)
+		check("xpown: mouse: with the tooltip off, the text always and Clicks on the bar off they do not", rawOf(H, xp).mouse == false and rawOf(H, rep).mouse == false, tostring(rawOf(H, xp).mouse) .. " " .. tostring(rawOf(H, rep).mouse))
 		setOpt(H, "hud.xpTooltip", true)
 		rawOf(H, xp).scripts.OnEnter(rawOf(H, xp))
 		local lines = table.concat(H.X.tip.lines, "|")
@@ -107282,10 +107337,10 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = newWorld({ xpown = true })
-		local want = { { "hud.xpOwn", "Experience bar", "The game's bar stays in place and is not drawn." }, { "hud.xpWidth", "Width", "100% is the game's bar at full width." },
+		local want = { { "hud.xpOwn", "Experience bar", "The game's bar stays in place and is not drawn." }, { "hud.xpWidth", "Width", "100% is the game's bar at full width. While block 1 of the Bar block page holds the bar under it, the bar is as wide as the block." },
 			{ "hud.xpHeight", "Height" }, { "hud.xpShow", "Bars shown", "Reputation shows for the faction you watch." }, { "hud.xpRepMode", "Reputation fill" }, { "hud.xpRepColour", "Reputation colour" },
-			{ "hud.xpTooltip", "Tooltip", "Experience, rested and standing on mouse-over." }, { "general.handsOff", "Leave the game's action bars alone",
-				"Flat UI does not move, group or fade the game's micro menu, bag bar, stance and pet bars, or the game's experience bar while Experience bar is The game's, and the game's Options page has one button that opens Flat UI. Applies after a reload." } }
+			{ "hud.xpTooltip", "Tooltip", "Experience, rested and standing on mouse-over, and what is left to level or to the next standing, and a hunter's pet's experience while it is still levelling." }, { "general.handsOff", "Leave the game's action bars alone",
+				"Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload." } }
 		local missing = {}
 		for _, entry in ipairs(want) do
 			local row = W.ns.Def(entry[1])
@@ -107418,10 +107473,12 @@ TOC.guard(function()
 		W.fire("EDIT_MODE_LAYOUTS_UPDATED")
 		W.flush()
 		check("xpown: movers: a layout change leaves the saved spot", math.abs(select(3, centre(W, OWN)) - 400) < 1e-6)
+		local handle = W.handle("Experience bar")
+		handle.scripts.OnMouseDown(handle, "RightButton")
 		W.rightClick("Experience bar")
 		W.flush()
 		local rx = centre(W, OWN)
-		check("xpown: movers: putting the handle back sends the bar to its place over the main bar", K.entry(W, OWN) == nil and math.abs(rx - centre(W, "MainActionBar")) < 1e-6, tostring(rx))
+		check("xpown: movers: putting the handle back sends the bar to its place over the main bar", K.entry(W, OWN) == nil and math.abs(rx - centre(W, "MainActionBar")) < 1e-6, tostring(rx) .. " " .. tostring(centre(W, "MainActionBar")) .. " " .. tostring(K.entry(W, OWN)))
 		local G = mworld(false, "game", saved)
 		G.slash("move")
 		G.flush()
@@ -107433,7 +107490,7 @@ TOC.guard(function()
 		local T = { layout = { systems = true, bars = true }, spot = { FlatUIBarBlock = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } } }
 		local function world(handsOff)
 			local X = { xp = 300, max = 1000, rest = 2, noTip = true, calls = true }
-			local W = K.mwBefore({ xpown = true, handsOff = handsOff, layout = T.layout, saved = K.opt({ ["barblock.enabled"] = true }, T.spot) }, function(W)
+			local W = K.mwBefore({ xpown = true, handsOff = handsOff, layout = T.layout, saved = K.opt({ ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["hud.xpUnder"] = false }, T.spot) }, function(W)
 				stubs(W.env, X)
 				for name, size in pairs({ StanceBar = { 200, 30 }, PetActionBar = { 150, 40 }, PossessActionBar = { 120, 35 }, MainMenuBarVehicleLeaveButton = { 32, 32 } }) do
 					local frame = W.rawOf[W.env[name]]
@@ -107448,7 +107505,9 @@ TOC.guard(function()
 			and K.rectIs(W, "StanceBar", 679, 451, 200, 30, 1e-6) and K.rectIs(W, "PetActionBar", 1091, 451, 150, 40, 1e-6), K.rectText(W, "FlatUIXpBar") .. " | " .. K.rectText(W, "StanceBar"))
 		check("xpown: block: the game's two status bars are not held and not placed by the block", not W.ns.MoverHeld(XP).held and not W.ns.MoverHeld(XP2).held and K.allClean(W), K.problems(W))
 		local O = world(true)
-		check("xpown: block: with the bars left alone the block places nothing and the bar keeps the place the Movers rules give", O.ns.MainBlock() == nil and not K.rectIs(O, "FlatUIXpBar", 751.4, 441, 417.2, 8, 1e-6))
+		check("xpown: block: with the bars left alone the block still places its own bars, and the experience and stance bars keep the places the Movers rules and the game give", O.ns.MainBlock() ~= nil
+			and K.rectIs(O, "MainActionBar", 679, 300, 562, 45, 1e-6) and not K.rectIs(O, "FlatUIXpBar", 751.4, 441, 417.2, 8, 1e-6) and not K.rectIs(O, "StanceBar", 679, 451, 200, 30, 1e-6),
+			tostring(O.ns.MainBlock()) .. " " .. K.rectText(O, "FlatUIXpBar") .. " | " .. K.rectText(O, "StanceBar") .. " | " .. K.rectText(O, "MainActionBar"))
 		W.ns.Set("hud.xpOwn", "game")
 		W.run(0.6)
 		W.flush()
