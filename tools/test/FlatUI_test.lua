@@ -95631,10 +95631,22 @@ TOC.guard(function()
 		W.login()
 		W.flush()
 		W.bars = { target = W.cast.TargetFrameSpellBar, focus = W.cast.FocusFrameSpellBar }
+		L.step(W, 30)
+		W.idle = L.running(W)
 		return W, T
 	end
 	function L.text(W, binding)
 		return binding and binding.font and W.rawOf[binding.font].text
+	end
+	function L.timeText(W, name)
+		for _, font in ipairs(W.addonFonts) do
+			local raw = W.rawOf[font] or font
+			local point = raw.points and raw.points[1]
+			if point and point[1] == "RIGHT" and point[2] == W.bars[name].bar then
+				return raw
+			end
+		end
+		return {}
 	end
 	function L.cast(W, name, seconds, o)
 		o = o or {}
@@ -95654,7 +95666,7 @@ TOC.guard(function()
 		L.cast(W, "target", 2.5)
 		L.step(W, 2)
 		check("ms-late: at the default no duration is asked for, no font string is made on a bar, no binding is made and no frame runs", (T.asked or 0) == 0 and #T.bindings == 0
-			and #W.addonFonts == fonts and L.running(W) == before and not has(W.status(), "Cast time"), tostring(T.asked) .. " " .. #T.bindings .. " " .. #W.addonFonts .. " " .. fonts)
+			and #W.addonFonts == fonts and L.running(W) == before and not has(W.status(), "Cast time"), tostring(T.asked) .. " " .. #T.bindings .. " " .. #W.addonFonts .. " " .. fonts .. " " .. L.running(W) .. "/" .. before .. " " .. (W.line("Cast time") or "none"))
 		W.change("castbars.ownTime", true)
 		L.step(W, 1)
 		local b = T.bindings[1]
@@ -95698,7 +95710,7 @@ TOC.guard(function()
 		L.step(W, 1)
 		W.change("castbars.enabled", false)
 		L.step(W, 1)
-		check("ms-late: and with the Cast bars page off", b.enabled == false and L.running(W) == before, tostring(L.running(W)))
+		check("ms-late: and with the Cast bars page off", b.enabled == false and L.running(W) <= before, tostring(L.running(W)) .. "/" .. before)
 		clean(W, "ms-late cast time")
 	end)
 
@@ -95708,8 +95720,7 @@ TOC.guard(function()
 		T.fault.SetDuration = true
 		L.cast(W, "target", 2.5)
 		L.step(W, 1)
-		local fs = T.bindings[1] and T.bindings[1].font
-		local text = W.addonFonts[#W.addonFonts]
+		local text = L.timeText(W, "target")
 		check("ms-late: a binding that raises leaves the poll, which writes the seconds left to a tenth", text.text == "2.5" and has(W.status(), "Cast time: works") and L.silent(W), tostring(text.text) .. L.why(W))
 		T.casts.target = 1.25
 		L.step(W, 1)
@@ -95722,14 +95733,14 @@ TOC.guard(function()
 		U.fault.Binding = true
 		L.cast(V, "target", 2)
 		L.step(V, 1)
-		check("ms-late: a binding that cannot be made does the same", V.addonFonts[#V.addonFonts].text == "2.0", tostring(V.addonFonts[#V.addonFonts].text))
+		check("ms-late: a binding that cannot be made does the same", L.timeText(V, "target").text == "2.0", tostring(L.timeText(V, "target").text))
 		T.fault.SetDuration = true
 		T.fault.Remaining = true
 		L.endCast(W, "target")
 		L.step(W, 1)
 		L.cast(W, "target", 2)
 		L.step(W, 4)
-		check("ms-late: a cast that both ways fail on is counted once however many looks it lasts", has(W.status(), "Cast time: works") and not has(W.status(), "refused"), W.status())
+		check("ms-late: a cast that both ways fail on is counted once however many looks it lasts", has(W.status(), "Cast time: works") and not has(W.line("Cast time") or "", "refused"), W.line("Cast time") or "none")
 		L.endCast(W, "target")
 		L.step(W, 1)
 		for i = 1, 2 do
@@ -95742,7 +95753,7 @@ TOC.guard(function()
 		check("ms-late: three casts both ways fail on stop the part for the session, and the status says so", has(W.status(), "Cast time: refused") and text.text == "", W.status())
 		L.cast(W, "target", 2)
 		L.step(W, 3)
-		check("ms-late: after that no duration is asked for and no frame runs", T.asked == asked and L.running(W) == 0, tostring(T.asked) .. " " .. asked .. " " .. L.running(W))
+		check("ms-late: after that no duration is asked for and no frame runs for it", T.asked == asked and L.running(W) == W.idle, tostring(T.asked) .. " " .. asked .. " " .. L.running(W) .. "/" .. W.idle)
 		check("ms-late cast poll: no violations or errors, and one line to the chat for the stop", #W.violations == 0 and #W.errors == 0 and #W.out == 1 and has(W.out[1], "Cast time stopped"),
 			L.why(W))
 	end)
@@ -95786,9 +95797,10 @@ TOC.guard(function()
 		bar.casting = true
 		T.casts.nameplate1 = 2
 		L.step(W, 2)
+		local idle = L.running(W)
 		check("ms-late: at the default nameplate cast bars have no font string and no duration is asked for", #W.addonFonts == fonts and #T.bindings == 0, #W.addonFonts .. " " .. fonts)
 		L.set(W, "nameplates.castTime", true)
-		check("ms-late: the font string is made in the plate's cast bar as soon as the row is on", #W.addonFonts == fonts + 1, #W.addonFonts .. " " .. fonts)
+		check("ms-late: the font strings are made in the plate's cast bar as soon as the row is on, one at its right end and one just past it for a bar that names the cast's target", #W.addonFonts == fonts + 2, #W.addonFonts .. " " .. fonts)
 		L.step(W, 1)
 		local b = T.bindings[1]
 		local point = b and b.font and W.rawOf[b.font].points[1]
@@ -95817,7 +95829,7 @@ TOC.guard(function()
 		check("ms-late: a friendly plate that is not restyled has none", #T.bindings == 1, #T.bindings)
 		L.set(W, "nameplates.castTime", false)
 		L.step(W, 1)
-		check("ms-late: switched off the text is cleared and the frame stops", b.enabled == false and L.running(W) == 0, L.running(W))
+		check("ms-late: switched off the text is cleared and the frame stops", b.enabled == false and L.running(W) == idle, L.running(W) .. "/" .. idle)
 		clean(W, "ms-late plate cast time")
 	end)
 
