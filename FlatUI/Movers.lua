@@ -113,6 +113,8 @@ local LIST = {
 		gate = "BankWindowShown", changed = "BankWindowMoved" },
 	{ name = "FlatUIPetTarget", label = "Pet target", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 120, height = 20, x = -246, y = 238,
 		gate = "PetTargetShown", changed = "PetTargetMoved", widthOf = "PetTargetWidth", start = "PetTargetStart" },
+	{ name = "FlatUITotems", label = "Your totems", point = "TOPRIGHT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "TotemBarRow",
+		changed = "TotemBarMoved" },
 	{ name = "FlatUIHitTable", label = "Hit table", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "HitTableRow",
 		changed = "HitTableMoved" },
 	{ name = "FlatUIGear", label = "Gear comparison", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 460, height = 420,

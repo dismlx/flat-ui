@@ -1,4 +1,4 @@
-Every setting of the **Frames and bars** group of the options window, 537 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Frames and bars](Frames-and-bars) and [Nameplates](Nameplates).
+Every setting of the **Frames and bars** group of the options window, 542 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Frames and bars](Frames-and-bars) and [Nameplates](Nameplates).
 
 Pages: [Unit frames](#unit-frames) · [Nameplates](#nameplates) · [Cast bars](#cast-bars) · [Personal resource display](#personal-resource-display) · [Swing timers](#swing-timers)
 
@@ -25,7 +25,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.52.
 | **Party pet frames** | On |  |
 | **Boss frames** | On |  |
 | **Raid frames** | On | Also the party frames when raid-style party frames are on. |
-| **Totem frame** | On |  |
+| **Totem frame** | On | The flat look on your totems: square icons with a thin outline, under the player frame or in the totem bar. A Shaman with Movable totem bar on sees the bar in place of the game's totems. |
 
 **Pet frame size**
 
@@ -372,8 +372,13 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.52.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Totem time left** | On | The time left under each of your totems by the player frame. |
-| **Totem cooldown swipe** | On | The dark sweep across each of your totems by the player frame as its time runs out. |
+| **Movable totem bar** | On | For a Shaman: your totems in a bar of their own, earth, fire, water and air, each with its time left under it. It starts where the game puts your totems, under the player frame, and /flatui move places it as Your totems. Right-click a totem to dismiss it, also in a fight. While it is on, the game's totems under the player frame are hidden. Other classes see nothing. |
+| **Totem icon size** | 22 px | Changed out of combat. Needs **Movable totem bar** on. |
+| **Totem icon spacing** | 9 px | Changed out of combat. Needs **Movable totem bar** on. |
+| **Totem bar layout** | Left to right | Each element keeps its own place, so a totem never shifts the others, also in a fight. Changed out of combat. Choices: Left to right, Right to left, Top to bottom, Bottom to top. Needs **Movable totem bar** on. |
+| **Show empty totem slots** | Off | A faint square where an element has no totem down. Needs **Movable totem bar** on. |
+| **Totem time left** | On | The time left under each of your totems, in the totem bar or by the player frame. |
+| **Totem cooldown swipe** | On | The dark sweep across each of your totems, in the totem bar or by the player frame, as its time runs out. |
 | **Totem time size** | 80% | Needs **Totem time left** on. |
 
 **Party and raid frames**

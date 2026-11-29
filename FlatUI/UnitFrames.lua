@@ -2537,6 +2537,9 @@ local function OnTotems()
 	if ns.UnitFrameExtra.afterTotems ~= nil then
 		ns.UnitFrameExtra.afterTotems()
 	end
+	if ns.UnitFrameExtra.afterTotemBar ~= nil then
+		ns.UnitFrameExtra.afterTotemBar()
+	end
 end
 
 local function ColourAura(rec)

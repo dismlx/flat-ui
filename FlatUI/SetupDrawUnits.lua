@@ -1976,7 +1976,8 @@ function E.draw(o, g)
 	return k
 end
 
-local T = {}
+local T = { BAR = { { "Interface\\Icons\\Spell_Nature_EarthBindTotem", "5m" }, { "Interface\\Icons\\Spell_Fire_SearingTotem", "42s" },
+	{ "Interface\\Icons\\INV_Spear_04", "5m" } } }
 
 function T.make(stage)
 	local o = { id = "totem", draw = T.draw, cap = nil }
@@ -1987,13 +1988,20 @@ function T.make(stage)
 	o.swipe = Tex(o.root, "OVERLAY", 3)
 	o.time = Text(o.root)
 	o.time:SetJustifyH("CENTER")
+	o.bar = {}
+	for index = 1, #T.BAR do
+		local slot = { icon = ns.IconNew(o.root), swipe = Tex(o.root, "OVERLAY", 3), time = Text(o.root) }
+		slot.time:SetJustifyH("CENTER")
+		o.bar[index] = slot
+	end
+	o.empty = Frame(o.root)
+	o.emptyOutline = ns.Outline(o.empty, o.empty)
 	o.sample = { cap = "Totem" }
 	o.parts = { root = o.root, swipe = o.swipe, time = o.time, icon = icon and icon.frame }
 	return o
 end
 
-function T.draw(o, g)
-	local on = g.enabled and Get("totem") == true
+function T.single(o, g, on)
 	local size = 28
 	local pad = 3
 	o.width, o.height = size + 2 * pad, size + 2 * pad
@@ -2016,20 +2024,111 @@ function T.draw(o, g)
 	end
 	local swipe = not on or Get("totemSwipe") == true
 	o.swipe:SetShown(swipe)
+	o.swipe:ClearAllPoints()
+	o.swipe:SetPoint("TOPLEFT", o.root, "TOPLEFT", pad, -pad)
+	o.swipe:SetSize(size, size * 0.45)
 	if swipe then
-		o.swipe:ClearAllPoints()
-		o.swipe:SetPoint("TOPLEFT", o.root, "TOPLEFT", pad, -pad)
-		o.swipe:SetSize(size, size * 0.45)
 		Solid(o.swipe, 0, 0, 0, 0.6)
 	end
 	local time = not on or Get("totemTimer") == true
 	o.time:SetShown(time)
+	o.time:ClearAllPoints()
+	o.time:SetPoint("CENTER", o.root, "CENTER", 0, 0)
 	if time then
 		o.time:SetText("12")
-		o.time:ClearAllPoints()
-		o.time:SetPoint("CENTER", o.root, "CENTER", 0, 0)
 		Style(o.time, { percent = 100, flags = "OUTLINE", r = 1, g = 1, b = 1 })
 	end
+end
+
+function T.spot(index, count, size, spacing, high, grow)
+	local step = (grow == "left" or grow == "up") and count - index or index - 1
+	if grow == "down" or grow == "up" then
+		return 0, step * (size + high + spacing)
+	end
+	return step * (size + spacing), 0
+end
+
+function T.row(o, g)
+	local size = tonumber(Get("totemBarSize")) or 22
+	local spacing = tonumber(Get("totemBarSpacing")) or 9
+	local grow = Get("totemBarGrow")
+	local flat = Get("totem") == true
+	local timer, swipe = Get("totemTimer") == true, Get("totemSwipe") == true
+	local high = timer and 12 or 0
+	local count = #T.BAR + 1
+	for index, slot in ipairs(o.bar) do
+		local x, y = T.spot(index, count, size, spacing, high, grow)
+		local icon = slot.icon
+		if icon then
+			Box(icon.frame, o.root, x, y, size, size)
+			icon.frame:Show()
+			icon.texture:SetTexture(T.BAR[index][1])
+			local crop = flat and 0.08 or 0
+			icon.texture:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
+			EdgePaint(icon.outline, flat, flat and g.backdrop)
+		end
+		slot.swipe:SetShown(swipe)
+		if swipe then
+			Box(slot.swipe, o.root, x, y, size, size * 0.45)
+			Solid(slot.swipe, 0, 0, 0, 0.6)
+		end
+		slot.time:SetShown(timer)
+		if timer then
+			slot.time:SetText(T.BAR[index][2])
+			slot.time:ClearAllPoints()
+			slot.time:SetPoint("TOP", o.root, "TOPLEFT", x + size / 2, -(y + size + 2))
+			Style(slot.time, { percent = tonumber(Get("totemTimeSize")) or 100, flags = "OUTLINE", r = 1, g = 1, b = 1 })
+		end
+	end
+	local first = o.bar[1]
+	local frame = first and first.icon and first.icon.frame
+	local timeOver = timer and first and first.time or frame
+	local swipeOver = swipe and first and first.swipe or frame
+	for region, over in pairs({ [o.time] = timeOver, [o.swipe] = swipeOver }) do
+		if over then
+			region:ClearAllPoints()
+			region:SetPoint("TOPLEFT", over, "TOPLEFT", 0, 0)
+			region:SetPoint("BOTTOMRIGHT", over, "BOTTOMRIGHT", 0, 0)
+		end
+	end
+	local empty = Get("totemBarEmpty") == true
+	o.empty:SetShown(empty)
+	if empty then
+		local x, y = T.spot(count, count, size, spacing, high, grow)
+		Box(o.empty, o.root, x, y, size, size)
+		o.empty:SetAlpha(0.35)
+		EdgePaint(o.emptyOutline, true, true)
+	end
+	if grow == "down" or grow == "up" then
+		o.width, o.height = size, count * (size + high) + (count - 1) * spacing
+	else
+		o.width, o.height = count * size + (count - 1) * spacing, size + high
+	end
+	o.root:SetSize(o.width, o.height)
+end
+
+function T.draw(o, g)
+	local on = g.enabled and Get("totem") == true
+	local bar = g.enabled and not o.single and Get("totemBar") == true
+	for _, slot in ipairs(o.bar) do
+		if slot.icon then
+			slot.icon.frame:SetShown(bar)
+		end
+		slot.swipe:SetShown(bar)
+		slot.time:SetShown(bar)
+	end
+	o.empty:SetShown(false)
+	if bar then
+		if o.icon then
+			o.icon.frame:Hide()
+		end
+		o.ring:Hide()
+		o.swipe:Hide()
+		o.time:Hide()
+		T.row(o, g)
+		return
+	end
+	T.single(o, g, on)
 end
 
 local R = {}
@@ -2317,7 +2416,8 @@ local MARK = {
 	auras = { "target", "aura" }, auraCrop = { "target", "aura" }, auraTypeColours = { "target", "aura" }, auraCountSize = { "party1", "count" },
 	auraNumbers = { "party1", "time" }, pvpFlag = { "player", "plate" }, pvpCorner = { "player", "plate" }, pvpTimer = { "player", "timer" }, leaderIcon = { "player", "leader" },
 	roleIcon = { "party1", "role" }, pvpIcon = { "player", "plate" }, raidMarker = { "target", "marker" }, deadText = { "boss2", "dead" }, totemTimer = { "totem", "time" },
-	totemSwipe = { "totem", "swipe" }, combatIcon = { "player", "attack" }, statusIconSpot = { "player", "attack" }, petHappiness = { "pet", "happy" }, restAnimation = { "player", "pic" },
+	totemSwipe = { "totem", "swipe" }, totemBar = { "totem", "root" }, totemBarSize = { "totem", "root" }, totemBarSpacing = { "totem", "root" },
+	totemBarGrow = { "totem", "root" }, totemBarEmpty = { "totem", "root" }, combatIcon = { "player", "attack" }, statusIconSpot = { "player", "attack" }, petHappiness = { "pet", "happy" }, restAnimation = { "player", "pic" },
 	playerPicture = { "player", "pic" }, playerName = { "player", "name" }, playerLevel = { "player", "level" }, playerHealthBy = { "player", "health" },
 	playerHealthText = { "player", "healthText" }, playerPowerText = { "player", "powerText" }, playerPowerBar = { "player", "power" },
 	targetPicture = { "target", "pic" }, targetName = { "target", "name" }, targetLevel = { "target", "level" }, targetHealthBy = { "target", "health" },
@@ -2533,7 +2633,9 @@ ns.DrawUnits = D
 
 function D.Unit(parent, kind)
 	if kind == "totem" then
-		return T.make(parent)
+		local o = T.make(parent)
+		o.single = true
+		return o
 	end
 	local auras = {}
 	for index = 1, SLOTS[kind] or 0 do

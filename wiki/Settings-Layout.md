@@ -61,7 +61,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.52.
 | **Micro menu** | On | The micro menu's buttons fade together, the help ticket button too, and the mouse over any of them shows them all. Also while Leave the game's action bars alone is on. Micro menu faded opacity takes it down to 0%. |
 | **Bag bar** | On | The backpack, the bag slots, the reagent bag and the keyring fade together, and the mouse over any of them shows them all. Also while Leave the game's action bars alone is on. Bag bar faded opacity takes it down to 0%. |
 | **Bag windows** | Off | Your open bag and bank windows, Flat UI's or the game's, the keyring's and the reagent bag's too. A window shows in full as it opens, under the mouse, while an item is on the cursor, a stack is being split or you type in its search box. |
-| **Player frame** | Off |  |
+| **Player frame** | Off | Also Flat UI's totem bar, wherever /flatui move puts it; pointing at either brings both back. |
 | **Pet frame** | Off |  |
 | **Experience bar** | Off | Flat UI's experience and reputation bar, while it is the one in use (Experience bar on the Experience and menu bars page). A gain shows it in full while it rises. While block 1 of the Bar block page holds it with Fade the block on, it fades with the block. |
 | **Minimap buttons** | Off | The game's and other addons' minimap buttons, shown while the mouse is over the minimap. |
@@ -131,7 +131,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.52.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Player frame** | Off | Your health and power. Your cast bar goes with it while Edit Mode locks it to the player frame, and so do the pet frame, the totems and the class resource bars while Edit Mode keeps them under it. |
+| **Player frame** | Off | Your health and power. Your cast bar goes with it while Edit Mode locks it to the player frame, and so do the pet frame, the game's totems and the class resource bars while Edit Mode keeps them under it. Flat UI's totem bar stays. |
 | **Target frame** | Off | With its cast bar, combo points and target of target. You still target as before. |
 | **Focus frame** | Off | With its cast bar and target of target. |
 | **Pet frame** | Off | Your pet's health and power. It also goes with the Player frame while Edit Mode keeps it under that one. |

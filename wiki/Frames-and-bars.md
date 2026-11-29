@@ -6,7 +6,7 @@ Every page has a switch at the top. Turn it off to leave that part to the game's
 
 ## Unit frames
 
-The **Unit frames** page restyles the player, target, focus, pet, target of target, party, party pet, boss and raid frames and the totem frame. **Restyle unit frames** at the top turns all of it on or off.
+The **Unit frames** page restyles the player, target, focus, pet, target of target, party, party pet, boss and raid frames and the totem frame, and gives a Shaman a movable totem bar. **Restyle unit frames** at the top turns all of it on or off.
 
 The page has five tabs:
 
@@ -254,7 +254,19 @@ The rest of the **Icons and auras** tab:
 - **PvP flag**: **Both** (the default), **Icon on the portrait**, **Word in the name row** or **Off**, on the player, target and focus frames. **Icon corner** places the icon, and **Time until the flag drops** (on) counts down beside it on your own frame.
 - **Icons**: **Leader icon**, **Role icon on player and party frames**, **PvP icon** and the raid marker rows. **Role icons for** limits role icons to **Every role** (the default), **Tanks and healers**, or **Healers only**, on the player, party and raid frames. Main Tank and Main Assist keep theirs.
 - **Hit numbers on player and pet portraits** (off at first) brings back the game's big damage and healing numbers over your portrait and your pet's.
-- **Totems**: **Totem time left** and **Totem cooldown swipe** (on) show each totem's time under it and a dark sweep across it by the player frame. **Totem time size** is 80%.
+- **Totems**: **Totem time left** and **Totem cooldown swipe** (on) show each totem's time under it and a dark sweep across it, in the totem bar or by the player frame. **Totem time size** is 80%.
+
+**Movable totem bar** (on) gives a Shaman a bar of their own for their totems:
+
+- Four flat square icons, earth, fire, water and air, as the game orders them, each with its time left under it and the dark sweep across it as it runs out.
+- It starts exactly where the game puts your totems, under the player frame, and follows the player frame there. Its box in `/flatui move` is called **Your totems**; a reset puts it back under the player frame.
+- Each element keeps its own square, so a totem never shifts the others, also in a fight. **Show empty totem slots** (off) draws a faint square where an element has no totem down.
+- Right-click a totem to dismiss it, also in a fight. Point at it for its tooltip.
+- **Totem icon size** is 22 px and **Totem icon spacing** 9 px, as the game draws them. **Totem bar layout** is **Left to right**, **Right to left**, **Top to bottom** or **Bottom to top**.
+- While it is on, the game's totems under the portrait are hidden. Off brings them back. **Totem frame** gives the bar's icons the flat look as it does the game's.
+- It fades with **Player frame** on the **Fading** page. Other classes see nothing of it.
+
+Turning the bar on or off, and a new size, spacing or layout, wait for the end of a fight.
 
 ### Changes made in a fight
 
@@ -264,7 +276,7 @@ The game protects unit frames in a fight, so some changes wait for its end. This
 
 The **Your character** stop of `/flatui setup` picks the frame style, the picture and the borders. **Your target and party** picks the health text. Its **For healing** card writes missing health on the party, and turns on **Squares for your heals over time**, **Low health border** and **Dim members out of range**. **More settings** at both stops shows these pages with drawings that follow your choices.
 
-`/flatui test` draws sample party and raid frames, target, focus, pet, boss and totem frames, the pet target frame while its row is on, and a druid's mana bar, each while the real one is not showing. See [Test mode](Test-mode).
+`/flatui test` draws sample party and raid frames, target, focus, pet, boss and totem frames, sample totems in the totem bar, the pet target frame while its row is on, and a druid's mana bar, each while the real one is not showing. See [Test mode](Test-mode).
 
 ## Nameplates
 
