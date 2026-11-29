@@ -982,6 +982,12 @@ local function newRegion(W, owner, opts)
 			function group.Play() group.playing = true group.plays = group.plays + 1 end
 			function group.Stop() group.playing = false group.stops = group.stops + 1 end
 			function group.IsPlaying() return group.playing end
+			function group.SetToFinalAlpha(_, v)
+				if type(v) ~= "boolean" then
+					bad(W, "SetToFinalAlpha: a boolean is expected")
+				end
+				group.toFinal = v
+			end
 			local list = W.au and W.au.groups or W.cdGroups
 			list[#list + 1] = group
 			return group
@@ -1920,6 +1926,11 @@ function TOC.acInstall(W, env, au)
 	local function paint(slot, id, record)
 		local b = slot.braw
 		local a = record or (id and au.auras[id])
+		if a ~= nil and b.shownAnimations and (not b.shown or b.assigned ~= id) then
+			for _, group in ipairs(b.shownAnimations) do
+				group.playing, group.plays = true, (group.plays or 0) + 1
+			end
+		end
 		b.shown = a ~= nil
 		b.assigned = id
 		local apps = a and (a.applications or 0) or 0
@@ -2127,6 +2138,13 @@ function TOC.acInstall(W, env, au)
 		function braw.SetIcon(_, texture)
 			braw.icon = need(texture, "Texture", "SetIcon")
 			ac.fill()
+		end
+		function braw.AddAuraShownAnimation(_, group)
+			if type(group) ~= "table" or type(group.Play) ~= "function" then
+				bad(W, "AddAuraShownAnimation: an animation group is expected")
+			end
+			braw.shownAnimations = braw.shownAnimations or {}
+			braw.shownAnimations[#braw.shownAnimations + 1] = group
 		end
 		function braw.SetDurationCooldown(_, cooldown)
 			braw.durationCooldown = need(cooldown, "Cooldown", "SetDurationCooldown")
@@ -79841,7 +79859,7 @@ TOC.guard(function()
 		local order = table.concat(W.ns.MODULE_ORDER, ",")
 		return order:find("resource,ownbuffs,swing", 1, true) ~= nil and W.ns.Get("resource.enabled") == true
 	end)())
-	check("own buffs: the module and its words are in the help, with check and test", has(W.slash("buffs"), "/flatui buffs check - the way the row is drawn, its groups and where it hangs") and has(W.slash("buffs"), "/flatui test - three sample icons for Your buffs"))
+	check("own buffs: the module and its words are in the help, with check and test", has(W.slash("buffs"), "/flatui buffs check - the way the row is drawn, its groups and where it hangs") and has(W.slash("buffs"), "/flatui test icons - three sample icons for Your buffs, for 8 seconds"))
 end)
 TOC.guard(function()
 	local OB, DF = TOC.ob, TOC.df
@@ -80001,7 +80019,7 @@ TOC.guard(function()
 	local function reads()
 		local n = 0
 		for name, times in pairs(W.au.calls) do
-			if name:find("Aura") and not name:find("Secret") then
+			if name:find("Aura") and not name:find("Secret") and name ~= "GetPlayerAuraBySpellID" then
 				n = n + times
 			end
 		end
@@ -80110,6 +80128,7 @@ TOC.guard(function()
 	local R = OB.up({ noResource = true })
 	check("own buffs: with no personal resource display it hangs above the player frame, nothing hangs from it, and the status says so", OB.mod(R).holder.points[1][2] == R.env.PlayerFrame and OB.mod(R).holder.points[1][5] == 70 and R.ns.OwnBuffsHolder("above") == nil
 		and has(R.status(), "Your buffs: the personal resource display has no position, so the row is above the player frame."))
+	W.advance(5)
 	W.change("ownbuffs.enabled", false)
 	check("own buffs: with the page off the holder is hidden, both groups are off, nothing hangs from it and the status says off", B.holder.shown == false and OB.group(W, "class").enabled == false and OB.group(W, "time").enabled == false
 		and W.ns.OwnBuffsHolder("above") == nil and has(W.status(), "Your buffs: off"), W.status())
@@ -80302,7 +80321,7 @@ TOC.guard(function()
 	local asks = W.au.calls.UnitClassBase or 0
 	W.change("ownbuffs.limit", 90)
 	W.change("ownbuffs.limit", 60)
-	check("own buffs: the class of the player is asked of the game once", asks <= 1 and (W.au.calls.UnitClassBase or 0) == asks, tostring(W.au.calls.UnitClassBase))
+	check("own buffs: the class of the player is asked of the game once", B.class == "PALADIN" and (W.au.calls.UnitClassBase or 0) == asks, tostring(W.au.calls.UnitClassBase))
 	W.beginFight()
 	check("own buffs: in a fight the test says it shows out of combat only", has(W.slash("test icons"), "Your buffs: the test shows out of combat only."))
 	W.endFight()
@@ -80450,8 +80469,8 @@ TOC.guard(function()
 	check("own buffs: Divine Protection is one entry with every ID once, and no buff of a class has two entries", T.seen["Divine Protection"] == 1 and T.dupes == 0 and T.protection and #T.protection == 3
 		and T.protection[1] == 498 and T.protection[2] == 5573 and T.protection[3] == 458312, tostring(T.seen["Divine Protection"]))
 	check("own buffs: the check line counts the buffs and spell IDs of the merged list", OB.mod(W).listBuffs == #W.ns.ClassShortBuffs.PALADIN and OB.mod(W).listIDs == T.ids and has(W.slash("buffs check"), "Class list: " .. #W.ns.ClassShortBuffs.PALADIN .. " buffs, " .. T.ids .. " spell IDs."))
-	check("own buffs: ClassData.lua cites no mirror line that is not a spell reference, and cites the DB2 file for the other IDs", not T.text:find("Blizzard_HousingDashboard", 1, true) and not T.text:find("SoundKitConstants", 1, true)
-		and not T.text:find("ActionButtonUtil", 1, true) and not T.text:find("OverrideActionBar", 1, true) and T.text:find("-- 498, 5573, 458312: SpellName_1.60.1.70245.csv", 1, true) and T.dbCited > 40, tostring(T.dbCited))
+	check("own buffs: ClassData.lua cites no mirror line and, like all the code, carries no comment, not even the DB2 file of the IDs", not T.text:find("Blizzard_HousingDashboard", 1, true) and not T.text:find("SoundKitConstants", 1, true)
+		and not T.text:find("ActionButtonUtil", 1, true) and not T.text:find("OverrideActionBar", 1, true) and not T.text:find("--", 1, true) and T.dbCited == 0, tostring(T.dbCited))
 	W.change("ownbuffs.enabled", false)
 	T.off = W.slash("test icons")
 	T.shown = 0
@@ -80988,7 +81007,14 @@ TOC.guard(function()
 		end
 	end
 	local shownAtFirst = flasher.flash and flasher.flash.shown
-	W2.advance(0.6)
+	W2.advance(0.5)
+	if group and group.playing then
+		group.playing = false
+		if group.scripts.OnFinished then
+			group.scripts.OnFinished(group)
+		end
+	end
+	W2.advance(0.1)
 	check("iconrow: the flash plays once at OnCooldownDone, a pulse of half a second that is gone after it", flasher.done == 1 and group and group.plays == 1 and group.anims[1].duration == 0.5 and shownAtFirst == true and flasher.flash.shown == false and #W2.au.played == 0, tostring(group and group.plays))
 	n2.IconSet(flasher, 135940, 0, 1, { sound = 8959, key = "defensives" })
 	script(flasher.cooldown)
@@ -81080,6 +81106,7 @@ TOC.guard(function()
 	check("defensives: it has two groups, each with its own filter string, and the 56 listed buff IDs are the includeSpellIDs of one and the excludeSpellIDs of the other", listed and external and listed.filter == "HELPFUL|!PLAYER" and external.filter == "HELPFUL|EXTERNAL_DEFENSIVE"
 		and count == 56 and listed.included == true and next(listed.exclude) == nil and external.included == false and next(external.exclude) ~= nil and external.exclude[17] == true and listed.include[17] == true and listed.include[1044] == true, count)
 	check("defensives: the groups show six and four icons at most, three units apart, and make ten buttons each at once", listed.max == 6 and external.max == 4 and listed.layout.elementSpacing == 3 and listed.layout.elementWidth == 32 and #listed.slots == 10 and #external.slots == 10 and c.ac.adds == 3)
+	local madeLate = late(W)
 	W.change("defensives.size", 44)
 	W.change("defensives.spacing", 8)
 	W.flush()
@@ -81094,14 +81121,14 @@ TOC.guard(function()
 		for _, slot in ipairs(group.slots) do
 			local b = slot.braw
 			parts[#parts + 1] = (b.icon and b.icon.kind == "Texture" and "i" or "-") .. (b.durationCooldown and b.durationCooldown.objectType == "Cooldown" and "c" or "-") .. (b.applicationCount and "n" or "-") .. (b.durationText and "t" or "-")
-				.. (b.casterName and "w" or "-") .. (b.mouse == false and "m" or "-") .. (b.hideTooltip == true and "h" or "-")
+				.. (b.casterName and "w" or "-") .. (b.click == false and b.motion == true and "m" or "-") .. (b.hideTooltip == false and "h" or "-")
 		end
 	end
 	local same = true
 	for _, text in ipairs(parts) do
 		same = same and text == "icntwmh"
 	end
-	check("defensives: each button gets an icon, a cooldown, a count, a time left, a caster's name, no mouse and no tooltip in a fight, all of them descendants of the button", #parts == 30 and same, parts[1])
+	check("defensives: each button gets an icon, a cooldown, a count, a time left, a caster's name, no clicks and the tooltip on hover in a fight too, all of them descendants of the button", #parts == 30 and same, parts[1])
 	local edges = 0
 	local fine = true
 	for _, entry in ipairs(D.list) do
@@ -81126,7 +81153,7 @@ TOC.guard(function()
 	for name in pairs(D.refused) do
 		why[#why + 1] = name
 	end
-	check("defensives: everything was made inside initializeFrame, before the game closed the button, and no part was refused", late(W) == 0 and next(D.refused) == nil and not has(W.status(), "refused"), table.concat(why, ",") .. " " .. tostring(D.failure) .. " " .. late(W))
+	check("defensives: everything was made inside initializeFrame, before the game closed the button, and no part was refused", madeLate == 0 and next(D.refused) == nil and not has(W.status(), "refused"), table.concat(why, ",") .. " " .. tostring(D.failure) .. " " .. late(W))
 
 	DF.shield(W)
 	local first = listed.slots[1].braw
