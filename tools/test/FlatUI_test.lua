@@ -105545,7 +105545,11 @@ TOC.guard(function()
 	local OP = {}
 	function OP.world(opts)
 		opts = opts or {}
-		local W = newWorld({ own = true, saved = { options = { ["actionbars.own"] = "game" } } })
+		local saved = { ["actionbars.own"] = "game" }
+		for key, value in pairs(opts.options or {}) do
+			saved[key] = value
+		end
+		local W = newWorld({ own = true, saved = { options = saved } })
 		local env, ns = W.env, W.ns
 		env.GetTime = function() return W.now end
 		local header = env.CreateFrame("Frame", nil, env.UIParent, "SecureHandlerBaseTemplate")
@@ -105989,14 +105993,14 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
-		local W, list, env, ns = OP.world()
+		local W, list, env, ns = OP.world({ options = { ["actionbars.enabled"] = false } })
 		local R = function(x) return OP.raw(W, x) end
 		W.slots[4] = {}
 		W.slots[9] = {}
 		local mode = nil
 		ns.OwnPainter("empty", function(button, st) return mode end)
 		OP.login(W)
-		check("ownpaint: with no opinion an empty button is drawn normal", R(list[4]).alpha == 1 and R(list[9]).alpha == 1 and R(list[1]).alpha == 1)
+		check("ownpaint: with no opinion an empty button is drawn normal", R(list[4]).alpha == 1 and R(list[9]).alpha == 1 and R(list[1]).alpha == 1, R(list[4]).alpha .. " " .. R(list[9]).alpha .. " " .. R(list[1]).alpha)
 		mode = 0.3
 		ns.OwnRepaint()
 		check("ownpaint: faint is the painter's opacity, on the empty buttons only", R(list[4]).alpha == 0.3 and R(list[9]).alpha == 0.3 and R(list[1]).alpha == 1)
@@ -106005,8 +106009,13 @@ TOC.guard(function()
 		check("ownpaint: hidden is alpha 0", R(list[4]).alpha == 0 and R(list[9]).alpha == 0.3)
 		ns.OwnRepaint()
 		W.setCursor({ type = "spell", id = 5 })
-		check("ownpaint: while an action is on the cursor every empty button shows", R(list[4]).alpha == 1 and R(list[9]).alpha == 1 and ns.OwnState(list[4]).grid == true)
+		local rising = R(list[4]).alpha < 1
+		W.advance(0.2)
+		W.advance(0)
+		check("ownpaint: while an action is on the cursor every empty button rises to full over about 0.12 seconds", rising and R(list[4]).alpha == 1 and R(list[9]).alpha == 1 and ns.OwnState(list[4]).grid == true, R(list[4]).alpha .. " " .. R(list[9]).alpha .. " " .. tostring(ns.OwnState(list[4]).grid))
 		W.setCursor(nil)
+		W.advance(0.3)
+		W.advance(0)
 		check("ownpaint: and goes again when it is put down", R(list[4]).alpha == 0 and R(list[9]).alpha == 0 and ns.OwnState(list[4]).grid == false)
 		W.slots[4] = { texture = 31, kind = "spell", id = 31, usable = true, noMana = false, inRange = true, checksRange = true, count = 0 }
 		W.fire("ACTIONBAR_SLOT_CHANGED", 4)
@@ -106016,8 +106025,12 @@ TOC.guard(function()
 		W.slots[4] = {}
 		W.fire("ACTIONBAR_SLOT_CHANGED", 4)
 		W.setCursor({ type = "spell", id = 5 })
-		check("ownpaint: in a fight a button shows at once while an action is dragged", R(list[4]).alpha == 1)
+		W.advance(0.2)
+		W.advance(0)
+		check("ownpaint: in a fight a button rises to full while an action is dragged", R(list[4]).alpha == 1, R(list[4]).alpha)
 		W.setCursor(nil)
+		W.advance(0.3)
+		W.advance(0)
 		check("ownpaint: and an empty button takes its opacity with nothing refused", R(list[4]).alpha == 0.5 and #W.violations == 0)
 		W.setCombat(false)
 		OP.clean(W, ns, "empty buttons")
