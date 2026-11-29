@@ -107705,6 +107705,7 @@ TOC.guard(function()
 			env.GAMEMENU_OPTIONS = "Options"
 			menu = setmetatable({ shop = shop, external = external, buttons = {} }, { __newindex = function(t, k, v) M.writes = M.writes + 1 rawset(t, k, v) end })
 			rawset(menu, "InitButtons", M.build)
+			rawset(menu, "IsForbidden", function() return false end)
 			env.GameMenuFrame = menu
 			env.HideUIPanel = function(frame) M.hid = M.hid + 1 M.hidden = frame end
 			local base = env.CreateFrame
@@ -107765,7 +107766,7 @@ TOC.guard(function()
 	local rows = {}
 	for _, page in ipairs(W.ns.PAGES) do
 		for _, item in ipairs(page) do
-			if page.key == "general" and (item.key == "menuButton" or item.key == "menuOpens") then
+			if (page.key == "general" or page.owner == "general") and (item.key == "menuButton" or item.key == "menuOpens") then
 				rows[item.key] = item
 			end
 		end
