@@ -4,6 +4,24 @@
 - Combat text: new row **Pet missing warning** (on), under **Warnings** on the **You and warnings** tab: for a hunter or warlock with no pet out, **Pet missing** shows in the middle of the screen with the icon of your highest summon (Call Pet for a hunter, or **Pet dead** with Revive Pet once your pet has died), and gently breathes until a pet is out. It waits a moment after your pet goes, so a mount that takes it away is not taken for a missing pet. It stays away while you are mounted, on a flight path, dead, resting in a city or inn or in a vehicle, for a few seconds after you log in, change zone or get off your mount, and while a warlock's demon is sacrificed. New rows **Pet missing colour**, **Size of Pet missing** and **Pet missing sound** (**None**; plays once as it starts).
 - Combat text: new row **Pet low health warning** (on) with **Pet low below** (35%): for a hunter or warlock, "Pet 23%" in red in the middle of the screen while your pet's health is under the line, read at most once a second, breathing faster the lower it goes, and gone as your pet heals over the line or dies, when Pet missing takes over. In a fight where the game keeps your pet's health from addons, the game still draws the line and its share, at a steady pace and with no sound. New rows **Pet low health colour** and **Pet low health sound** (**None**; at most once each time it falls under the line).
 - Combat text: the pet warnings are greyed for classes without a pet, and setup leaves them out.
+- Setup: opening setup no longer changes your borders and bars by itself. **Your character** now suggests **Soft** in class colour, the default look, so closing setup straight away leaves no unfinished setup and no reminder at the next login.
+- Setup: a tip too long for the two lines at the bottom of the window shows in full in a tooltip over its row, as in the options window.
+- Setup: the nameplate drawings no longer shift by a fraction of a unit each time they are drawn again.
+- Setup: on the cooldowns step, the cooling action button shows tenths (7.6) once **Tenths below** is above it.
+- Setup: the trackers drawing shows a hidden tracker as a gap, and **Close up the gaps** closes it.
+- Setup: the nameplate marks drawing shows a target in low health, so **Arrows turn red in Low health** can be seen.
+- Ready-made looks: **Large** no longer makes your cast bar and the health bar of enemy nameplates smaller than the default; they keep the default size.
+- Options: three labels are shorter: **Overpower, Mongoose Bite or Riposte icon**, **Also on target, focus, boss and target of target** and **Raid marker on target, focus, boss, pet target**. Unit frame tips are plainer, and **Blink as one arrives** names the dispel flash.
+- Options: the tips of **Pet low health warning** and the two announce rows speak of interface mods instead of addons. A row for the guide addon's windows, when off, shows under **Needs a reload**.
+- Charges: logging in while the game hides your buffs no longer makes the gems touch the game's own aura icons before they can be drawn; they are drawn once your buffs show again.
+- Defensives on you: changing a look row while the game hides your buffs outside a fight, as in a battleground between fights, no longer asks the game's locked buff icons whether they show.
+- Hidden frames: looking for a frame to hide no longer reads anything from a frame the game forbids addons to touch, such as a locked minimap cluster.
+- Combat text: a cast whose spell the game keeps hidden in a fight is passed over quietly.
+- Movers: **Centre** counts only the handles it really centred, and says "Nothing was centred" when none moved.
+- Hit table: a client that withholds frame sizes no longer stops the readout.
+- Swing timers: a timer that gives an error when read no longer stops the module; /flatui status counts that one timer as failed.
+- /flatui status lists the cast bar lines under **Cast bars**, not at the very end. /flatui combat with an unknown word prints only its own four help lines again.
+- Flat UI still starts when the game does not know one of the loading or screen size events it listens for (bags, welcome screen, portraits, What's new).
 
 ## 0.5.51
 
