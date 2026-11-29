@@ -2,6 +2,10 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.53",
+		lines = {},
+	},
+	{
 		version = "0.5.52",
 		lines = {
 			"Combat text: new row \001Pet missing warning\002 (on), under \001Warnings\002 on the \001You and warnings\002 tab: for a hunter or warlock with no pet out, \001Pet missing\002 shows in the middle of the screen with the icon of your highest summon (Call Pet for a hunter, or \001Pet dead\002 with Revive Pet once your pet has died), and gently breathes until a pet is out. It waits a moment after your pet goes, so a mount that takes it away is not taken for a missing pet. It stays away while you are mounted, on a flight path, dead, resting in a city or inn or in a vehicle, for a few seconds after you log in, change zone or get off your mount, and while a warlock's demon is sacrificed. New rows \001Pet missing colour\002, \001Size of Pet missing\002 and \001Pet missing sound\002 (\001None\002; plays once as it starts).",
@@ -108,38 +112,6 @@ ns.WhatsNewData = {
 			"Charges: /flatui move places it (\001Charges\002). Test mode, a change of its look out of combat and /flatui charges show a sample: Lightning Shield with 3 charges, one used every 2 seconds, then cast again.",
 			"The welcome screen now says it opens again with /flatui welcome, the command that does, and the help for /flatui new reads /flatui new <version>, as the old example named a version What's new no longer holds.",
 			"Flat UI has a wiki: a guide to each group of the options window, and every setting with its default, at https://github.com/dismlx/flat-ui/wiki.",
-		},
-	},
-	{
-		version = "0.5.47",
-		lines = {
-			"Nameplates: the \001Target mark\002 now stands out. It is a bright outline round your target's health bar and its level box, clear of the threat ring, with a soft glow in \001Target mark colour\002 that starts at the outline and moves out past the threat ring while that shows.",
-			"Nameplates: the \001Arrows at your target\002 are about twice as tall as the health bar and edged in black. They now sit outside the quest mark, class icon, level box, raid marker, threat value and auras instead of on top of them, and still point in at the bar.",
-			"Nameplates: the target mark is Flat UI's own frame and follows your target's nameplate every frame, above every other nameplate and their level boxes, and dims with the nameplate's own fade. A nameplate first shown in a fight now gets its mark at once instead of when the fight ends.",
-			"Nameplates: new rows \001Soft glow round the mark\002 (on) and \001Arrow size\002 (100%, 50% to 200%) under \001Target and focus\002 on the \001Marks and icons\002 tab.",
-			"Setup's \001Marks and icons\002 drawing and test mode's sample nameplate show the new outline, glow and larger arrows.",
-			"The \001Target mark\002 line of /flatui status now says whether the mark is following your target's nameplate and counts the targets marked.",
-			"Hit table: in a fight it now shows the numbers the game gave out of one, in the stance or form you are in where it has them, in place of ? in every column, as the enemy tooltips already did. It reads them while it is hidden too, so with \001Show\002 at \001In combat\002 it has numbers from the first fight.",
-			"Hit table: a number the game has not given out of a fight since you logged in or reloaded, as after a reload in a fight, shows a light dash in place of ?. A dark dash still marks a part the attack cannot have, as a parry from behind.",
-			"Hit table: a druid out of Bear and Cat Form now gets a line for their swings as well as their spells while they hold a weapon. This works under the player frame, on enemy tooltips and in the hit lines of \001Explain the stats\002. Under the player frame and on enemy tooltips there is no line for special attacks out of those forms.",
-			"Hit table: the title says whose level it is, as \"Target level 6\" (before, \"Level 6\").",
-			"Hit table: new \001Tooltip when you point at it\002 (on), under \001When it shows\002. Pointing at the table says what Cap and the dashes mean, and why a number is from before the fight or not given, as /flatui status does. While the table shows, an enemy right behind it gets this tooltip in place of its own. Clicks still go through to the world.",
-			"Hit table: the tip of \001Background and border\002 explains the thin red line that can show under a number in a fight. It is the bar of an enemy's nameplate far behind the table, seen through its see-through background. \001Own border and background\002 on the \001Minimap\002 page, with a higher \001Background opacity\002, makes the background more solid.",
-			"The game's big hit numbers no longer flash over your portrait and your pet's: \001Hit numbers on player and pet portraits\002 (on the \001All frames: icons and auras\002 tab of \001Unit frames\002) is now off at first. Turn it on to have them back.",
-			"In a fight, the game's crossed swords now sit just above the top right corner of the player portrait, no longer on the picture, and its sleeping letters do the same while resting. In \001One frame\002 they sit above the whole frame. The new \001Combat and resting icons\002 row on the \001Player frame\002 tab can put them back where the game draws them. A change made in a fight applies as it ends.",
-			"The target of target frame now sits just right of the target frame with their tops in line, no longer floating below and to the right, and the focus target sits beside the focus frame, in either \001Frame style\002. It goes with the target frame wherever \001/flatui move\002 puts it. The new \001Position\002 row on the \001Target of target frame\002 tab can leave it on the game's spot. It moves out of combat.",
-			"Action bars: empty buttons are faint by default, as \001Empty buttons\002 (\001Faint\002) and \001Faint empty button opacity\002 (50%) say. Before, Edit Mode's \001Always show buttons\002, on at first, kept them at full, so a half-filled bar looked like a wall of empty boxes.",
-			"Action bars: with Edit Mode's \001Always show buttons\002 off (in Edit Mode, or with \001Show empty buttons\002 on the \001Bar block\002 page), empty buttons on Flat UI's bars now hide, as the game's do, instead of showing faint.",
-			"Action bars: an empty button no longer shows its key, so the bars are no longer covered in labels such as s-1, s-WU and WD. New \001Hotkeys on empty buttons\002 (off), under \001Hotkeys\002 on the \001Button text\002 page, shows them again.",
-			"Action bars: while a spell or item is on the cursor, every empty button is at full and shows its key, so you can see where it goes and which key it has.",
-			"Action bars: new \001Hide empty bars\002 (on), under \001Buttons\002 on the \001Action bars\002 page, for Flat UI's buttons. Bars 2 to 8 hide while none of their buttons holds anything, and show again as soon as a spell or item is on the cursor, so you can fill them. They also show in /flatui move and in Edit Mode. The main bar always shows.",
-			"Action bars: a bar hides or shows out of combat only; in a fight it waits for the end. Turning \001Hide empty bars\002 on or off in a fight with the options window open says so in chat.",
-			"Setup: the \001Flat buttons\002 card now says empty slots are faint, and the action bar drawings leave out the key of an empty button while \001Hotkeys on empty buttons\002 is off.",
-			"\001Combat text\002: your hits now show only over the enemy they hit by default. \001Where your hits show\002 on the \001Scroll areas\002 tab is now \001Over enemies\002. Before, it was \001Both\002, which also copied every hit into the Outgoing area beside your character, where the copies could land next to a different enemy. \001Both\002 and \001Scroll area\002 work as before.",
-			"\001Combat text\002, scroll areas: the lanes of the Outgoing and Incoming areas now sit about one number's width apart (at least one and a half times its height). Before, they were three times its height apart. A burst now stays in a tight column near its spot instead of spreading a third of the way across the screen at a large \001Size\002.",
-			"\001Combat text\002: new \001Size of the Incoming area\002 on the \001Scroll areas\002 tab: \001Same as numbers over enemies\002 (the default), \001Same as your text\002 or \001Smaller than numbers over enemies\002. The numbers on you now follow \001Size\002 like your own hits do, so a hit on you is as easy to read as your hit on the enemy. Before, the numbers on you were always \001Size of your text\002 (90%) next to numbers at 170%. Pick \001Same as your text\002 to keep them at \001Size of your text\002.",
-			"\001Combat text\002: \001Miss words\002 now shows Miss, Dodge, Parry and the other words as a bare word by default, as \"Dodge\". \001In parentheses\002 still gives \"(Dodge)\".",
-			"\001Combat text\002: new \001Size of miss words\002 under \001Look\002. These words are now three quarters the size of the numbers they show with by default (over enemies, over friendly units and in both scroll areas), so a Dodge no longer looks larger than the hits around it. \001Same as the numbers\002 keeps the old size. Setup's combat text picture, and the On you column of its \001Combat alerts\002 picture, follow both new rows.",
 		},
 	},
 }
