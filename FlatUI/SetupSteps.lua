@@ -1540,6 +1540,8 @@ ns.SETUP_STEPS = {
 		{ "combattext.announceAbsorb", "r", "behaviour", "Sends the attacks an absorb on you takes whole, as Absorbed; off at first." },
 		{ "combattext.announceDefensives", "o", "behaviour", "Sends your big defensives as you use them while you tank, as Shield Wall up (12 s); off at first." },
 		{ "combattext.announceKicks", "o", "behaviour", "Sends each enemy cast your interrupt stops to the chat it names, as Interrupted Shadow Bolt, in any role; off at first." },
+		{ "combattext.announceLockout", "o", "behaviour", "Sends a line as an enemy's interrupt stops your cast and locks you out, as Kicked by Fizzle (Kick): Nature locked 5 s, in any role; off at first." },
+		{ "combattext.announceGrounding", "o", "behaviour", "Sends the spell your Grounding Totem takes, as Grounded Polymorph from Fizzle, when the game lets it tie the spell to the totem; off at first." },
 	} },
 	{ id = "ab-block", area = "Bar block", title = "Bar block", draw = "mock-bar-block", built = true, rows = {
 		{ "barblock.enabled", "c", "mock-bar-block" },

@@ -245,7 +245,7 @@ Nothing is sent while you are alone, in a battleground or arena, outside a dunge
 #### Where and how often
 
 - **Send to**: **Your group's chat** (the default) uses instance chat in an instance group, else raid chat in a raid and party chat in a party. **Party chat only** reaches, in a raid, the members of your raid group. **Raid chat only** sends nothing outside a raid. **Only me** writes the lines in your own chat window and sends nothing to anyone.
-- **Only in dungeons and raids** (on): sends the lines only inside a dungeon or raid, so a party out in the world, questing with a friend, gets none. It holds for every line of this part, **Announce your interrupts** too. `/flatui announce` then says "nothing sent now, as you are not in a dungeon or raid".
+- **Only in dungeons and raids** (on): sends the lines only inside a dungeon or raid, so a party out in the world, questing with a friend, gets none. It holds for every line of this part, the interrupt, lockout and grounding lines too. `/flatui announce` then says "nothing sent now, as you are not in a dungeon or raid".
 - **How often**: **Each one** (the default) sends a line as it happens, at most one a second, counting the rest into the next line, as "Dodged x3" or "Dodged, Parried x2". **A summary every few seconds** sends "Last 5 s: 3 dodges, 2 parries, 4 blocks" after **Seconds of a summary** (5; 3 to 15). **One line when the fight ends** sends "Fight: 12 dodges, 8 parries, 15 blocks, 3 misses" as you leave combat, and waits up to 30 seconds for addon chat to open.
 
 Never more than one line a second goes out, whichever you pick.
@@ -264,7 +264,23 @@ Never more than one line a second goes out, whichever you pick.
 - It never claims another player's kick, and sends nothing while the game keeps that name secret.
 - At most one line a second goes out. Nothing is sent alone, in a battleground or arena, outside a dungeon or raid while **Only in dungeons and raids** is on, or while the game closes addon chat.
 
-Type `/flatui announce` to see where the lines go now, or why nothing is sent, whether you count as a tank, the last line sent, and where **Announce your interrupts** sends. `/flatui announce test` writes sample lines in your own chat window only; they are never sent. `/flatui status` counts the lines of each.
+#### Announce when you are interrupted
+
+**Announce when you are interrupted** (**Off** by default, with the same choices) sends "Kicked by Fizzle (Kick): Nature locked 5 s" as an enemy's interrupt stops your cast or channel and locks you out of a school. The name, the interrupt, the school and the seconds are in the line as far as the game gives them, so it can be as short as "Kicked: Nature locked 4 s". When another unit stops your cast and the game shows no lockout, as after a stun or a kick whose lockout the game keeps hidden, it sends "Interrupted by Fizzle".
+
+- It works in any role, at most one line a second.
+- It sends nothing for a cast you stop yourself by moving or pressing Escape, or while the game keeps the interrupter secret and shows no lockout.
+- The same places hold as for **Announce your interrupts**: nothing alone, in a battleground or arena, outside a dungeon or raid while **Only in dungeons and raids** is on, or while the game closes addon chat.
+
+#### Announce grounded spells
+
+**Announce grounded spells** (**Off** by default, with the same choices) is for a shaman, and greyed for other classes. It sends "Grounded Polymorph from Fizzle" as your Grounding Totem takes an enemy's spell.
+
+- The spell is named only when one harmful enemy spell that is not an area spell finished casting at the moment your totem or its effect went.
+- Nothing is sent when the game hides the spell, when two spells could have been taken, or when the totem went for another reason, such as a new air totem, its time running out or your death.
+- At most one line a second, with the same chats and limits as **Announce your interrupts**.
+
+Type `/flatui announce` to see where the lines go now, or why nothing is sent, whether you count as a tank, the last line sent, and where **Announce your interrupts**, **Announce when you are interrupted** and **Announce grounded spells** send. `/flatui announce test` writes sample lines in your own chat window only; they are never sent. `/flatui status` counts the lines of each.
 
 ## Moving and trying the numbers
 
@@ -299,8 +315,8 @@ To see your settings without a fight:
 | `/flatui combat test` | Shows sample numbers for you, over your target and over friendly units, and one round of the combat alerts |
 | `/flatui combat reset` | Puts the game's combat number settings back to their defaults, and turns **Place combat numbers** off |
 | `/flatui combat trace` | Prints each hit report and signal of yours in chat, until you type it again |
-| `/flatui announce` | Says where **Announce blocks, dodges and parries** and **Announce your interrupts** send their lines now, or why they send nothing |
-| `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive and an interrupt line while those rows are on |
+| `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
+| `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive, an interrupt, a lockout and a grounding line while those rows are on |
 | `/flatui status` | Counts the numbers shown, your interrupts and the lines announced, and says what stops a part |
 
 See [Commands](Commands) for every command, and [Combat](Combat) for the rest of the **Combat** group.

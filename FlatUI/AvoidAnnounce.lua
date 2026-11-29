@@ -21,10 +21,17 @@ local SAMPLE_BLOCK = 120
 local STALE_EVENTS = { "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "UPDATE_SHAPESHIFT_FORM",
 	"PLAYER_ENTERING_WORLD" }
 local HELP = {
-	"/flatui announce - where Announce blocks, dodges and parries and Announce your interrupts send their lines now, or why they send nothing",
+	"/flatui announce - where the announce lines of Combat text go now, or why they send nothing",
 	"/flatui announce test - sample lines in your own chat window only, never sent to the group",
 }
 local KICK_SAMPLE, DEF_SAMPLE, DEF_LEAST = "Shadow Bolt", { "Shield Wall", 12 }, 60
+local LOCK = { WAIT = 0.3, MERGE = 0.5, FRESH = 1, MOST = 8, EARLY = 0.05, LEAST = 1.5, LONGEST = 15, SAMPLE = { "Fizzle", "Kick", 8, 5 } }
+local GROUND = { CAST = 8177, AURA = 8178, SLOT = 4, SECS = 45, NEAR = 0.4, FAR = 1.6, AFTER = 0.15, KEEP = 3, MOST = 8, SETTLE = 1, END = 0.5,
+	SAMPLE = { "Polymorph", "Fizzle" } }
+local SCHOOLS = { [1] = "Physical", [2] = "Holy", [4] = "Fire", [8] = "Nature", [16] = "Frost", [32] = "Shadow", [64] = "Arcane" }
+local LABELS = { kicks = "Announce your interrupts", lockout = "Announce when you are interrupted", grounding = "Announce grounded spells" }
+local LISTEN = { { "UNIT_SPELLCAST_INTERRUPTED", "lock", "player" }, { "UNIT_SPELLCAST_CHANNEL_STOP", "lock", "player" }, { "LOSS_OF_CONTROL_ADDED", "lock" },
+	{ "LOSS_OF_CONTROL_UPDATE", "lock" }, { "UNIT_SPELLCAST_SUCCEEDED", "ground" }, { "PLAYER_TOTEM_UPDATE", "ground" }, { "UNIT_AURA", "ground", "player" } }
 
 local IsSecret, Finite = ns.IsSecret, ns.Finite
 
@@ -32,9 +39,12 @@ local function Empty()
 	return { n = 0, count = {}, amount = {}, known = {}, partial = {} }
 end
 
-local S = { tank = false, roleStale = true, sent = 0, own = 0, held = 0, refused = 0, total = {}, batch = Empty(), kicks = 0, defs = 0 }
+local S = { tank = false, roleStale = true, sent = 0, own = 0, held = 0, refused = 0, total = {}, batch = Empty(), kicks = 0, defs = 0, locks = 0, grounds = 0 }
+local H = { pending = nil, token = 0 }
+local G = { up = false, ends = nil, aura = nil, casts = {}, air = nil }
+local L = { on = {} }
 
-local Run, Flush
+local Run, Flush, Ready
 
 local function Opt(key)
 	return ns.Get(KEY .. "." .. key)
@@ -411,6 +421,7 @@ local function Apply()
 		ReadBlock()
 	end
 	Wake(false)
+	Ready()
 end
 
 local function Defensives()
@@ -465,13 +476,37 @@ local function Used(_, _, _, spell)
 	Out(DefLine(a.name, a.secs), now, nil, nil, "defAt")
 end
 
-local function KickChoice()
-	local choice = Opt("announceKicks")
+local function Choice(row)
+	local choice = Opt(row)
 	return TO[choice] and choice or nil
 end
 
+local function KickChoice()
+	return Choice("announceKicks")
+end
+
+local function LockChoice()
+	return Choice("announceLockout")
+end
+
+local function GroundChoice()
+	return Choice("announceGrounding")
+end
+
+local function Live()
+	return ns.Enabled(KEY) and not ns.PartStopped(KEY, PART)
+end
+
+local function LockOn()
+	return Live() and LockChoice() ~= nil
+end
+
+local function GroundOn()
+	return Live() and GroundChoice() ~= nil
+end
+
 function ns.AnnounceKicksOn()
-	return ns.Enabled(KEY) and not ns.PartStopped(KEY, PART) and KickChoice() ~= nil
+	return Live() and KickChoice() ~= nil
 end
 
 local function KickLine(name)
@@ -496,10 +531,467 @@ function ns.AnnounceKick(spell)
 	Run(Kicked, spell)
 end
 
-local function KickSummary()
-	local choice = KickChoice()
+local function Word(value)
+	return not IsSecret(value) and type(value) == "string" and value ~= "" and value or nil
+end
+
+local function After(secs, fn)
+	local timer = C_Timer
+	return type(timer) == "table" and not IsSecret(timer) and type(timer.After) == "function" and pcall(timer.After, secs, fn) or false
+end
+
+local function SpellName(spell)
+	if not Finite(spell) or type(C_Spell) ~= "table" then
+		return nil
+	end
+	return Word(Ask(C_Spell.GetSpellName, spell))
+end
+
+local function SpellOf(spell)
+	if type(ns.CombatSpellOf) ~= "function" then
+		return nil
+	end
+	local ok, entry = pcall(ns.CombatSpellOf, spell)
+	return ok and type(entry) == "table" and entry or nil
+end
+
+local function School(mask)
+	if not Finite(mask) then
+		return nil
+	end
+	local name = type(C_Spell) == "table" and Word(Ask(C_Spell.GetSchoolString, mask)) or nil
+	return name or SCHOOLS[mask]
+end
+
+local function Who(guid)
+	if guid == nil then
+		return nil
+	end
+	local name = nil
+	if type(GetPlayerInfoByGUID) == "function" then
+		local ok, _, _, _, _, _, found = pcall(GetPlayerInfoByGUID, guid)
+		name = ok and Word(found) or nil
+	end
+	if name == nil then
+		local token = Word(Ask(UnitTokenFromGUID, guid))
+		name = token and Word(Ask(UnitName, token)) or nil
+	end
+	return name
+end
+
+local function Whole(secs)
+	if not Finite(secs) then
+		return nil
+	end
+	local whole = math.floor(secs + 0.5)
+	return whole >= 1 and whole or nil
+end
+
+local function Loss(C, index, now)
+	local data = Ask(C.GetActiveLossOfControlDataByUnit, "player", index)
+	if data == nil then
+		data = Ask(C.GetActiveLossOfControlData, index)
+	end
+	if type(data) ~= "table" then
+		return nil
+	end
+	local ok, kind, mask, start, left, length, spell = pcall(function()
+		return data.locType, data.lockoutSchool, data.startTime, data.timeRemaining, data.duration, data.spellID
+	end)
+	if not ok or IsSecret(kind) or kind ~= "SCHOOL_INTERRUPT" or not Finite(mask) or mask <= 0 then
+		return nil
+	elseif start ~= nil and not (Finite(start) and now - start <= LOCK.FRESH) then
+		return nil
+	end
+	local found = { school = School(mask), secs = Whole(left) or Whole(length), kick = SpellName(spell), at = Finite(start) and start or now }
+	return (found.school or found.secs) and found or nil
+end
+
+local function Lock(now)
+	local C = C_LossOfControl
+	if type(C) ~= "table" or IsSecret(C) then
+		return nil
+	end
+	local count = Ask(C.GetActiveLossOfControlDataCountByUnit, "player")
+	if not Finite(count) then
+		count = Ask(C.GetActiveLossOfControlDataCount)
+	end
+	if not Finite(count) then
+		return nil
+	end
+	local best = nil
+	for index = 1, math.min(count, LOCK.MOST) do
+		local found = Loss(C, index, now)
+		if found and (best == nil or found.at >= best.at) then
+			best = found
+		end
+	end
+	return best
+end
+
+local function Cooled(spell, now)
+	if not Finite(spell) then
+		return nil
+	end
+	local start, length, gcd = nil, nil, nil
+	local info = type(C_Spell) == "table" and Ask(C_Spell.GetSpellCooldown, spell) or nil
+	if type(info) == "table" then
+		local ok, a, b, c = pcall(function()
+			return info.startTime, info.duration, info.isOnGCD
+		end)
+		if ok then
+			start, length, gcd = a, b, c
+		end
+	elseif type(GetSpellCooldown) == "function" then
+		local ok, a, b = pcall(GetSpellCooldown, spell)
+		if ok then
+			start, length = a, b
+		end
+	end
+	if not (Finite(start) and Finite(length)) or (not IsSecret(gcd) and gcd == true) then
+		return nil
+	elseif start < now - LOCK.MERGE or start > now + LOCK.EARLY or length <= LOCK.LEAST or length > LOCK.LONGEST then
+		return nil
+	end
+	local entry = SpellOf(spell)
+	local found = { school = entry and School(entry.school) or nil, secs = Whole(start + length - now) }
+	return (found.school or found.secs) and found or nil
+end
+
+local function LockLine(who, kick, school, secs)
+	local head = "Kicked" .. (who and (" by " .. who) or "") .. (kick and (" (" .. kick .. ")") or "")
+	if school and secs then
+		return ("%s: %s locked %d s"):format(head, school, secs)
+	elseif school then
+		return ("%s: %s locked"):format(head, school)
+	end
+	return ("%s: locked out %d s"):format(head, secs)
+end
+
+local function Say(p, lock, now)
+	H.pending = nil
+	local choice = LockOn() and LockChoice()
+	if not choice or now == nil or (p.guid == nil and lock == nil) then
+		return
+	end
+	local who = Who(p.guid)
+	local line = lock and LockLine(who, lock.kick, lock.school, lock.secs) or (who and ("Interrupted by " .. who)) or nil
+	if line == nil or (S.lockAt and now >= S.lockAt and now - S.lockAt < GAP) or Channel(choice) == nil then
+		return
+	end
+	S.lockAt, S.locks = now, S.locks + 1
+	Out(line, now, nil, choice, "lockAt")
+end
+
+local function Due(_, token)
+	local p, now = H.pending, Now()
+	if p and p.token == token and now then
+		Say(p, Lock(now) or Cooled(p.spell, now), now)
+	end
+end
+
+local function LockSeen()
+	local p, now = H.pending, Now()
+	local lock = p and now and Lock(now) or nil
+	if lock then
+		Say(p, lock, now)
+	end
+end
+
+local function Stopped(_, spell, by)
+	local choice, now = LockOn() and LockChoice(), Now()
+	if not choice or now == nil or Channel(choice) == nil then
+		return
+	end
+	local guid = nil
+	if not IsSecret(by) then
+		local own = Word(Ask(UnitGUID, "player"))
+		if type(by) ~= "string" or by == "" or by == own then
+			return
+		end
+		guid = by
+	end
+	local p = H.pending
+	if p and now - p.at < LOCK.MERGE then
+		p.guid = p.guid or guid
+		return
+	end
+	H.token = H.token + 1
+	p = { at = now, guid = guid, spell = Finite(spell) and spell or nil, token = H.token }
+	H.pending = p
+	local lock = Lock(now)
+	if lock then
+		Say(p, lock, now)
+	elseif not After(LOCK.WAIT, function()
+		Run(Due, p.token)
+	end) then
+		Due(nil, p.token)
+	end
+end
+
+local function AirSet()
+	if G.air then
+		return G.air
+	end
+	local set = { [GROUND.CAST] = true }
+	local lists = type(ns.ClassTrackers) == "table" and ns.ClassTrackers.SHAMAN or nil
+	for _, entry in ipairs(type(lists) == "table" and lists or {}) do
+		if type(entry) == "table" and entry.slot == "air" and type(entry.spells) == "table" then
+			for _, id in ipairs(entry.spells) do
+				set[id] = true
+			end
+		end
+	end
+	G.air = set
+	return set
+end
+
+local function SlotRead()
+	if type(GetTotemInfo) ~= "function" then
+		return nil
+	end
+	local ok, have, name, start, length, _, _, spell = pcall(GetTotemInfo, GROUND.SLOT)
+	if not ok then
+		return nil
+	elseif IsSecret(have) or IsSecret(name) or IsSecret(start) or IsSecret(length) or IsSecret(spell) then
+		return "hidden"
+	elseif have ~= true then
+		return "none"
+	end
+	local mine = (Finite(spell) and spell == GROUND.CAST) or (Word(name) ~= nil and name == SpellName(GROUND.CAST))
+	return mine and "ground" or "other", Finite(start) and Finite(length) and length > 0 and start + length or nil
+end
+
+local function Early(now)
+	return now < (G.ends or 0) - GROUND.END and not (G.airAt and now - G.airAt <= GROUND.SETTLE) and Ask(UnitIsDeadOrGhost, "player") ~= true
+end
+
+local function GroundLine(spell, who)
+	return who and ("Grounded %s from %s"):format(spell, who) or ("Grounded " .. spell)
+end
+
+local function Match(_, at)
+	if (G.droppedAt and G.droppedAt >= at - GROUND.FAR) or (G.airAt and G.airAt >= at - GROUND.SETTLE) then
+		return
+	end
+	local found, name = {}, nil
+	for _, c in ipairs(G.casts) do
+		if not c.used and c.at <= at + GROUND.AFTER and c.at >= at - (c.far and GROUND.FAR or GROUND.NEAR) then
+			if name and c.name ~= name then
+				return
+			end
+			name = c.name
+			found[#found + 1] = c
+		end
+	end
+	if name == nil then
+		return
+	end
+	local who = found[#found].who
+	for _, c in ipairs(found) do
+		c.used = true
+		if c.who ~= who then
+			who = nil
+		end
+	end
+	local choice, now = GroundOn() and GroundChoice(), Now()
+	if not choice or now == nil or (S.groundAt and now >= S.groundAt and now - S.groundAt < GAP) or Channel(choice) == nil then
+		return
+	end
+	S.groundAt, S.grounds = now, S.grounds + 1
+	Out(GroundLine(name, who), now, nil, choice, "groundAt")
+end
+
+local function Ended(now)
+	if not After(GROUND.AFTER, function()
+		Run(Match, now)
+	end) then
+		Match(nil, now)
+	end
+end
+
+local function Gone()
+	G.up, G.aura, G.auraEnds = false, nil, nil
+end
+
+local function Totem(_, slot)
+	if IsSecret(slot) or slot ~= GROUND.SLOT then
+		return
+	end
+	local now = Now()
+	local what, ends = SlotRead()
+	if what == nil or now == nil then
+		return
+	elseif what == "ground" then
+		if not G.up then
+			G.aura, G.auraEnds = nil, nil
+		end
+		G.up, G.ends = true, ends or G.ends or now + GROUND.SECS
+		return
+	elseif what == "hidden" and G.airAt and now - G.airAt <= GROUND.SETTLE then
+		return
+	elseif what == "other" or not G.up then
+		Gone()
+		return
+	end
+	Gone()
+	if Early(now) then
+		Ended(now)
+	end
+end
+
+local function Still()
+	local ok, speed = pcall(GetUnitSpeed, "player")
+	return ok and Finite(speed) and speed == 0
+end
+
+local function Aura()
+	if type(ns.UnitBuff) ~= "function" then
+		return
+	end
+	local aura, why = ns.UnitBuff("player", GROUND.AURA)
+	local now = Now()
+	if aura then
+		G.aura, G.auraEnds = true, Finite(aura.expirationTime) and aura.expirationTime or nil
+	elseif why == "none" and G.aura == true then
+		local left = G.auraEnds
+		G.aura, G.auraEnds = false, nil
+		if now and (left == nil or left == 0 or left - now > GROUND.END) and Early(now) and Still() then
+			Ended(now)
+		end
+	end
+end
+
+local function Hear(unit, cast, spell)
+	if not Finite(spell) or Ask(UnitCanAttack, "player", unit) ~= true or type(C_Spell) ~= "table" or Ask(C_Spell.IsSpellHarmful, spell) ~= true then
+		return
+	end
+	local entry = SpellOf(spell)
+	if entry and (entry.kind == "area" or entry.area == true or entry.school == 1 or entry.damage == "weapon") then
+		return
+	end
+	local aim = unit .. "target"
+	if Ask(UnitExists, aim) == true and Ask(UnitIsFriend, "player", aim) == false then
+		return
+	end
+	local name, now = SpellName(spell), Now()
+	if name == nil or now == nil then
+		return
+	end
+	local id = not IsSecret(cast) and type(cast) == "string" and cast ~= "" and cast or nil
+	local list = {}
+	for _, c in ipairs(G.casts) do
+		if id and c.id == id then
+			return
+		elseif now - c.at <= GROUND.KEEP then
+			list[#list + 1] = c
+		end
+	end
+	list[#list + 1] = { at = now, name = name, who = Word(Ask(UnitName, unit)), far = entry == nil or entry.travel == true, id = id }
+	while #list > GROUND.MOST do
+		G.droppedAt = list[1].at
+		table.remove(list, 1)
+	end
+	G.casts = list
+end
+
+local function Cast(_, unit, cast, spell)
+	if unit ~= "player" then
+		if G.up then
+			Hear(unit, cast, spell)
+		end
+		return
+	elseif not Finite(spell) or not AirSet()[spell] then
+		return
+	end
+	local now = Now()
+	G.airAt = now
+	if spell ~= GROUND.CAST then
+		Gone()
+	elseif now then
+		G.up, G.ends, G.aura, G.auraEnds = true, now + GROUND.SECS, nil, nil
+	end
+end
+
+local function Heard(_, event, unit, a, b, c)
+	local plain = not IsSecret(unit)
+	if event == "LOSS_OF_CONTROL_ADDED" or event == "LOSS_OF_CONTROL_UPDATE" then
+		if H.pending and plain and (unit == nil or unit == "player") then
+			Run(LockSeen)
+		end
+	elseif event == "PLAYER_TOTEM_UPDATE" then
+		Run(Totem, unit)
+	elseif not plain or type(unit) ~= "string" then
+		return
+	elseif event == "UNIT_AURA" then
+		if unit == "player" and G.up then
+			Run(Aura)
+		end
+	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+		if unit == "player" or G.up then
+			Run(Cast, unit, a, b)
+		end
+	elseif unit == "player" then
+		Run(Stopped, b, c)
+	end
+end
+
+local function Listen(event, on, unit)
+	local frame = L.frame
+	if on == (L.on[event] == true) then
+		return
+	elseif not on then
+		pcall(frame.UnregisterEvent, frame, event)
+		L.on[event] = nil
+		return
+	end
+	local ok = unit ~= nil and type(frame.RegisterUnitEvent) == "function" and pcall(frame.RegisterUnitEvent, frame, event, unit)
+	if not ok then
+		ok = pcall(frame.RegisterEvent, frame, event)
+	end
+	L.on[event] = ok or nil
+end
+
+local function Sync()
+	local want = { lock = LockChoice() ~= nil, ground = GroundChoice() ~= nil }
+	if not (want.lock or want.ground) and not L.frame then
+		return
+	end
+	if not L.frame then
+		local ok, frame = pcall(CreateFrame, "Frame")
+		if not ok or IsSecret(frame) or type(frame) ~= "table" or not pcall(frame.SetScript, frame, "OnEvent", Heard) then
+			return
+		end
+		ns.Own[frame] = true
+		L.frame = frame
+	end
+	for _, entry in ipairs(LISTEN) do
+		Listen(entry[1], want[entry[2]], entry[3])
+	end
+end
+
+Ready = function()
+	H.pending = nil
+	if not GroundOn() then
+		Gone()
+		G.casts = {}
+	elseif not InFight() then
+		local what, ends = SlotRead()
+		if what == "ground" then
+			if not G.up then
+				G.aura, G.auraEnds = nil, nil
+			end
+			G.up, G.ends = true, ends or G.ends
+		elseif what == "none" or what == "other" then
+			Gone()
+		end
+	end
+	Sync()
+end
+
+local function ChoiceSummary(label, choice, count)
 	if not choice then
-		return "Announce your interrupts: off."
+		return label .. ": off."
 	end
 	local to, why = nil, nil
 	if not ns.Enabled(KEY) then
@@ -509,8 +1001,11 @@ local function KickSummary()
 	else
 		to, why = Channel(choice)
 	end
-	return ("Announce your interrupts: %s; %s. %d %s."):format(TO[choice], to and ("now to " .. PLACES[to]) or ("nothing sent now, as " .. why), S.kicks,
-		S.kicks == 1 and "line" or "lines")
+	return ("%s: %s; %s. %d %s."):format(label, TO[choice], to and ("now to " .. PLACES[to]) or ("nothing sent now, as " .. why), count, count == 1 and "line" or "lines")
+end
+
+local function KickSummary()
+	return ChoiceSummary(LABELS.kicks, KickChoice(), S.kicks)
 end
 
 local function Reason()
@@ -587,6 +1082,8 @@ local function Report()
 		print("The game would not make a timer frame, so a line held back waits for your next block, dodge, parry or miss.")
 	end
 	print(KickSummary())
+	print(ChoiceSummary(LABELS.lockout, LockChoice(), S.locks))
+	print(ChoiceSummary(LABELS.grounding, GroundChoice(), S.grounds))
 	print(HELP[2])
 end
 
@@ -653,6 +1150,22 @@ local function Test()
 		local kickTo, kickWhy = Channel(choice)
 		print(kickTo and ("Now it would go to %s."):format(PLACES[kickTo]) or ("Now nothing would be sent, as %s."):format(kickWhy))
 	end
+	choice = LockChoice()
+	if choice then
+		local sample = LOCK.SAMPLE
+		print(("%s (%s), sample lines shown only to you, never sent:"):format(LABELS.lockout, TO[choice]))
+		print("  " .. LockLine(sample[1], sample[2], School(sample[3]), sample[4]))
+		print("  Interrupted by " .. sample[1])
+		local lockTo, lockWhy = Channel(choice)
+		print(lockTo and ("Now they would go to %s."):format(PLACES[lockTo]) or ("Now nothing would be sent, as %s."):format(lockWhy))
+	end
+	choice = GroundChoice()
+	if choice then
+		print(("%s (%s), a sample line shown only to you, never sent:"):format(LABELS.grounding, TO[choice]))
+		print("  " .. GroundLine(GROUND.SAMPLE[1], GROUND.SAMPLE[2]))
+		local groundTo, groundWhy = Channel(choice)
+		print(groundTo and ("Now it would go to %s."):format(PLACES[groundTo]) or ("Now nothing would be sent, as %s."):format(groundWhy))
+	end
 end
 
 function ns.AnnounceKicksChanged()
@@ -663,7 +1176,12 @@ function ns.AnnounceKicksChanged()
 end
 
 function ns.AnnounceInstanceUnused()
-	return Opt("announce") ~= true and KickChoice() == nil
+	return Opt("announce") ~= true and KickChoice() == nil and LockChoice() == nil and GroundChoice() == nil
+end
+
+function ns.AnnounceGroundingUnused()
+	local ok, _, class = pcall(UnitClass, "player")
+	return ok and not IsSecret(class) and type(class) == "string" and class ~= "SHAMAN"
 end
 
 function ns.AnnounceChanged(path)
@@ -702,6 +1220,15 @@ ns.AddEvent(KEY, "PLAYER_ENTERING_WORLD", function()
 	if ns.AnnounceKicksOn() and type(ns.CastLandSync) == "function" then
 		ns.CastLandSync()
 	end
+	if LockChoice() or GroundChoice() then
+		Run(Ready)
+	end
+end)
+
+ns.AddStart(KEY, function()
+	if LockChoice() or GroundChoice() then
+		Run(Ready)
+	end
 end)
 
 for _, event in ipairs(STALE_EVENTS) do
@@ -736,6 +1263,12 @@ ns.AddStatus(KEY, function()
 	end
 	if ns.AnnounceKicksOn() then
 		lines[#lines + 1] = KickSummary()
+	end
+	if LockOn() then
+		lines[#lines + 1] = ChoiceSummary(LABELS.lockout, LockChoice(), S.locks)
+	end
+	if GroundOn() then
+		lines[#lines + 1] = ChoiceSummary(LABELS.grounding, GroundChoice(), S.grounds)
 	end
 	return lines
 end)
