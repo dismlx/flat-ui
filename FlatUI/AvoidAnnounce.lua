@@ -771,6 +771,9 @@ local function GroundLine(spell, who)
 end
 
 local function Match(_, at)
+	if (G.droppedAt and G.droppedAt >= at - GROUND.FAR) or (G.airAt and G.airAt >= at - GROUND.SETTLE) then
+		return
+	end
 	local found, name = {}, nil
 	for _, c in ipairs(G.casts) do
 		if not c.used and c.at <= at + GROUND.AFTER and c.at >= at - (c.far and GROUND.FAR or GROUND.NEAR) then
@@ -807,6 +810,10 @@ local function Ended(now)
 	end
 end
 
+local function Gone()
+	G.up, G.aura, G.auraEnds = false, nil, nil
+end
+
 local function Totem(_, slot)
 	if IsSecret(slot) or slot ~= GROUND.SLOT then
 		return
@@ -816,13 +823,18 @@ local function Totem(_, slot)
 	if what == nil or now == nil then
 		return
 	elseif what == "ground" then
+		if not G.up then
+			G.aura, G.auraEnds = nil, nil
+		end
 		G.up, G.ends = true, ends or G.ends or now + GROUND.SECS
 		return
+	elseif what == "hidden" and G.airAt and now - G.airAt <= GROUND.SETTLE then
+		return
 	elseif what == "other" or not G.up then
-		G.up = false
+		Gone()
 		return
 	end
-	G.up = false
+	Gone()
 	if Early(now) then
 		Ended(now)
 	end
@@ -840,10 +852,11 @@ local function Aura()
 	local aura, why = ns.UnitBuff("player", GROUND.AURA)
 	local now = Now()
 	if aura then
-		G.aura = true
+		G.aura, G.auraEnds = true, Finite(aura.expirationTime) and aura.expirationTime or nil
 	elseif why == "none" and G.aura == true then
-		G.aura = false
-		if now and Early(now) and Still() then
+		local left = G.auraEnds
+		G.aura, G.auraEnds = false, nil
+		if now and (left == nil or left == 0 or left - now > GROUND.END) and Early(now) and Still() then
 			Ended(now)
 		end
 	end
@@ -854,7 +867,11 @@ local function Hear(unit, cast, spell)
 		return
 	end
 	local entry = SpellOf(spell)
-	if entry and (entry.kind == "area" or entry.school == 1 or entry.damage == "weapon") then
+	if entry and (entry.kind == "area" or entry.area == true or entry.school == 1 or entry.damage == "weapon") then
+		return
+	end
+	local aim = unit .. "target"
+	if Ask(UnitExists, aim) == true and Ask(UnitIsFriend, "player", aim) == false then
 		return
 	end
 	local name, now = SpellName(spell), Now()
@@ -872,6 +889,7 @@ local function Hear(unit, cast, spell)
 	end
 	list[#list + 1] = { at = now, name = name, who = Word(Ask(UnitName, unit)), far = entry == nil or entry.travel == true, id = id }
 	while #list > GROUND.MOST do
+		G.droppedAt = list[1].at
 		table.remove(list, 1)
 	end
 	G.casts = list
@@ -888,8 +906,10 @@ local function Cast(_, unit, cast, spell)
 	end
 	local now = Now()
 	G.airAt = now
-	if spell == GROUND.CAST and now then
-		G.up, G.ends, G.aura = true, now + GROUND.SECS, nil
+	if spell ~= GROUND.CAST then
+		Gone()
+	elseif now then
+		G.up, G.ends, G.aura, G.auraEnds = true, now + GROUND.SECS, nil, nil
 	end
 end
 
@@ -953,13 +973,17 @@ end
 Ready = function()
 	H.pending = nil
 	if not GroundOn() then
-		G.up, G.casts, G.aura = false, {}, nil
+		Gone()
+		G.casts = {}
 	elseif not InFight() then
 		local what, ends = SlotRead()
 		if what == "ground" then
+			if not G.up then
+				G.aura, G.auraEnds = nil, nil
+			end
 			G.up, G.ends = true, ends or G.ends
 		elseif what == "none" or what == "other" then
-			G.up = false
+			Gone()
 		end
 	end
 	Sync()

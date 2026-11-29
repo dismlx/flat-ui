@@ -266,7 +266,7 @@ Never more than one line a second goes out, whichever you pick.
 
 #### Announce when you are interrupted
 
-**Announce when you are interrupted** (**Off** by default, with the same choices) sends "Kicked by Fizzle (Kick): Nature locked 5 s" as an enemy's interrupt stops your cast or channel and locks you out of a school. The name, the interrupt, the school and the seconds are in the line as far as the game gives them, so it can be as short as "Kicked: Nature locked 4 s". When another unit stops your cast without a lockout, as a stun does, it sends "Interrupted by Fizzle".
+**Announce when you are interrupted** (**Off** by default, with the same choices) sends "Kicked by Fizzle (Kick): Nature locked 5 s" as an enemy's interrupt stops your cast or channel and locks you out of a school. The name, the interrupt, the school and the seconds are in the line as far as the game gives them, so it can be as short as "Kicked: Nature locked 4 s". When another unit stops your cast and the game shows no lockout, as after a stun or a kick whose lockout the game keeps hidden, it sends "Interrupted by Fizzle".
 
 - It works in any role, at most one line a second.
 - It sends nothing for a cast you stop yourself by moving or pressing Escape, or while the game keeps the interrupter secret and shows no lockout.
