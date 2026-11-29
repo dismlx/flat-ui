@@ -277,12 +277,13 @@ Never more than one line a second goes out, whichever you pick.
 
 **Announce grounded spells** (**Only me** by default, with the same choices) is for a shaman, and greyed for other classes. It sends "Grounded Polymorph from Fizzle" as your Grounding Totem takes an enemy's spell.
 
-- The totem takes one harmful spell cast at you or a party member near it every 10 seconds, and stays up unless that spell does damage. Its effect, which the game also calls Grounding Totem, sits on you and the party near the totem and goes as a spell is taken, then comes back with the next 10 seconds.
-- A line is sent as that effect leaves you early, or the totem goes early, while a harmful enemy spell that is not an area spell finished casting at your side at that moment. It works while you move.
+- The totem takes one harmful spell cast at you or a party member near it every 10 seconds, and stays up unless that spell does damage. Its effect, the Grounding Totem Effect buff (8178), sits on you and the party near the totem and goes as a spell is taken, then comes back with the next 10 seconds.
+- A line is sent as that effect leaves you or a party member early, or the totem goes early, while a harmful enemy spell that is not an area spell finished casting at that moment. When several enemy casts finished then, the one aimed at the player who lost the effect is taken. It works while you move.
+- An enemy's cast is seen only while that enemy is your target or focus or shows a nameplate, so turn on enemy nameplates. An enemy mage you have not targeted, with enemy nameplates hidden, is never heard, and nothing is sent for the spell it casts.
 - When the game hides the spell in a fight, or two spells could have been taken, the line is "Grounded a spell from Fizzle", or "Grounded a spell" when the caster's name is hidden too.
-- Nothing is sent when no enemy cast was seen at that moment, or when the totem went for another reason, such as a new air totem, its time running out or your death. Walking out of the totem's reach also takes its effect away, so a line comes then only if an enemy spell finished at that moment.
+- Nothing is sent when no enemy cast was seen at that moment, or when the totem went for another reason, such as a new air totem, its time running out or your death. Walking out of the totem's reach also takes its effect away, from you or a party member, so a line comes then only if an enemy spell finished at that moment. A party member who dies or goes offline sends nothing.
 - At most one line a second, with the same chats and places as **Announce when you are interrupted**.
-- `/flatui announce trace` writes a short line in your own chat window for each step, until you type it again: "Grounding trace: totem up", "8178 seen on you", "enemy cast heard: Polymorph from Fizzle", "8178 gone early", then the line matched and where it went, or why it was not sent. 8178 is the number of the totem's effect. Use it to see why a spell was or was not announced.
+- `/flatui announce trace` writes a short line in your own chat window for each step, until you type it again: "Grounding trace: totem up", "8178 seen on you", "enemy cast heard: Polymorph from Fizzle", "8178 gone early from you", then the line matched and where it went, or why it was not sent, the game refusing the line too. 8178 is the number of the totem's effect. Use it to see why a spell was or was not announced.
 
 Type `/flatui announce` to see where the lines go now, or why nothing is sent, whether you count as a tank, the last line sent, where **Announce your interrupts**, **Announce when you are interrupted** and **Announce grounded spells** send, and whether the grounding trace is on. `/flatui announce test` writes sample lines in your own chat window only; they are never sent. `/flatui status` counts the lines of each.
 
@@ -321,7 +322,7 @@ To see your settings without a fight:
 | `/flatui combat trace` | Prints each hit report and signal of yours in chat, until you type it again |
 | `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
 | `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive, an interrupt, a lockout and a grounding line while those rows are on |
-| `/flatui announce trace` | Writes a short line in your own chat window for each step of a Grounding Totem announce, and why a line was or was not sent, until you type it again |
+| `/flatui announce trace` | Writes a short line in your own chat window for each step of a Grounding Totem announce, its effect on you and your party too, and why a line was or was not sent, until you type it again |
 | `/flatui status` | Counts the numbers shown, your interrupts and the lines announced, and says what stops a part |
 
 See [Commands](Commands) for every command, and [Combat](Combat) for the rest of the **Combat** group.

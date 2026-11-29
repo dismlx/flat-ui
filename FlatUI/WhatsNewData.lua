@@ -4,10 +4,10 @@ ns.WhatsNewData = {
 	{
 		version = "0.5.53",
 		lines = {
-			"Combat text: \001Announce grounded spells\002 now catches the spells your Grounding Totem takes. The totem takes one harmful spell cast at you or a party member near it every 10 seconds and stays up unless that spell does damage, so the line now comes as the totem's effect leaves you early, also while you move, and not only as the totem dies. When the game hides the spell in a fight, or two spells could have been taken, it says \"Grounded a spell from Fizzle\"; nothing is sent when no enemy cast at your side was seen at that moment.",
+			"Combat text: \001Announce grounded spells\002 now catches the spells your Grounding Totem takes. The totem takes one harmful spell cast at you or a party member near it every 10 seconds and stays up unless that spell does damage, so the line now comes as the totem's effect, the Grounding Totem Effect buff, leaves you or a party member early, also while you move, and not only as the totem dies. When the game hides the spell in a fight, or two spells could have been taken, it says \"Grounded a spell from Fizzle\"; nothing is sent when no enemy cast at your side was seen at that moment. An enemy's cast is seen only while that enemy is your target or focus or shows a nameplate, so turn on enemy nameplates for it.",
 			"Combat text: \001Announce when you are interrupted\002 and \001Announce grounded spells\002 now start at \001Only me\002; a saved \001Off\002 stays off. With \001Only me\002 their lines show in your own chat window wherever you are: alone, in the world, in a battleground or an arena. Their group chats now also reach your arena team; a battleground still gets nothing.",
 			"Combat text: new command /flatui announce trace writes a short line in your own chat window for each step of a Grounding Totem announce, until you type it again: the totem going up or down, its effect seen, gone or hidden by the game, the enemy casts heard, and why a line was or was not sent. /flatui announce says whether it is on.",
-			"Combat text: /flatui announce test also shows \"Grounded a spell from Fizzle\", and says each line of \001Only me\002 shows in your own chat window, in a group or not.",
+			"Combat text: /flatui announce test also shows \"Grounded a spell from Fizzle\", and says that \001Announce when you are interrupted\002 and \001Announce grounded spells\002 at \001Only me\002 show in your own chat window, in a group or not.",
 		},
 	},
 	{
