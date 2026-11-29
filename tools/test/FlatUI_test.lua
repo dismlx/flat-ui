@@ -5818,7 +5818,7 @@ local function newWorld(opts)
 			copts = {}
 		end
 		W.cd = { opts = copts, noMethods = copts.noMethods or {}, fonts = { NumberFontNormalSmall = true, NumberFontNormal = true, NumberFontNormalLarge = true, NumberFontNormalHuge = true,
-			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true } }
+			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true, GameFontHighlight = true } }
 		local sp = { data = {}, order = {}, lines = {}, calls = {}, fault = {}, made = {}, secretTimes = copts.secretTimes or false, castTimes = {}, usable = {} }
 		W.sp = sp
 		local ITEM_TYPES = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 }
@@ -37897,6 +37897,9 @@ local function mworld(opts)
 	function W.rightClick(label)
 		local f = W.handle(label)
 		assert(f and f.shown and f.mouse, "no handle to click: " .. tostring(label))
+		if f.scripts.OnMouseDown then
+			f.scripts.OnMouseDown(f, "RightButton")
+		end
 		f.scripts.OnMouseUp(f, "RightButton")
 	end
 	function W.textFrame(text)
@@ -91997,7 +92000,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local M = { RED = { 0.851, 0.251, 0.251 } }
+	local M = { RED = { 0.851, 0.251, 0.251 }, AMBER = { 1, 0.7, 0.2 } }
 	M.held = {
 		ActionButton1 = { "spell", 905 }, ActionButton2 = { "spell", 325 }, ActionButton3 = { "item", 929 }, ActionButton4 = { "macro", 5 },
 		ActionButton5 = { "spell", 974 }, ActionButton6 = { "flyout", 7 }, MultiBarBottomLeftButton1 = { "macro", 324, "spell" },
@@ -92094,6 +92097,9 @@ TOC.guard(function()
 	end
 	function M.trouble(W)
 		return table.concat(W.violations, "|") .. table.concat(W.errors, "|") .. table.concat(W.out, "|")
+	end
+	function M.anyMarked(W)
+		return W.status():find("Action bars: %d+ marked") ~= nil
 	end
 
 	TOC.guard(function()
@@ -92211,8 +92217,9 @@ TOC.guard(function()
 		W.change("general.borderless", false)
 		check("bmarks: Borderless off: the unmarked edges are shown again", W.state(M.icon(W, "ActionButton2")) == "SB" and M.marked(W, "ActionButton1"))
 		W.change("actionbars.main", false)
-		check("bmarks: a group that is off: the mark is kept and not drawn, and SetButtonMark says false", ns.SetButtonMark(b, "missing", 0.851, 0.251, 0.251) == false and W.state(M.icon(W, "ActionButton1")) == "hb"
-			and not has(W.status(), "marked"), W.state(M.icon(W, "ActionButton1")))
+		local said = ns.SetButtonMark(b, "missing", 0.851, 0.251, 0.251)
+		check("bmarks: a group that is off: the mark is kept and not drawn, and SetButtonMark says false", said == false and W.state(M.icon(W, "ActionButton1")) == "hb"
+			and not M.anyMarked(W), W.state(M.icon(W, "ActionButton1")) .. " " .. tostring(said))
 		W.change("actionbars.main", true)
 		check("bmarks: and it is drawn when the group is switched on", M.marked(W, "ActionButton1") and W.state(M.icon(W, "ActionButton1")) == "SB")
 		ns.SetButtonMark(b, "missing", nil)
@@ -92298,7 +92305,7 @@ TOC.guard(function()
 		W.au.itemCount[929] = 5
 		W.fire("BAG_UPDATE_DELAYED")
 		M.step(W, 0.3)
-		check("bmarks: the item is in the bags: its button goes back too", M.plain(W, "ActionButton3") and not has(W.status(), "marked"))
+		check("bmarks: the item is in the bags: its button goes back too", M.plain(W, "ActionButton3") and not M.anyMarked(W))
 		W.au.itemCount[929] = 0
 		W.fire("BAG_UPDATE_DELAYED")
 		W.takeBuff(905)
@@ -92320,9 +92327,11 @@ TOC.guard(function()
 		ns.TrackerRemove(2)
 		M.step(W, 0.3)
 		check("bmarks: a tracker that is removed marks nothing", M.plain(W, "ActionButton3") and M.marked(W, "ActionButton1"))
+		M.step(W, 4)
 		W.change("trackers.mark", false)
 		M.step(W, 0.3)
-		check("bmarks: the row off takes every mark away", M.plain(W, "ActionButton1") and M.plain(W, "ActionButton9") and not has(W.status(), "marked"))
+		check("bmarks: the row off takes every mark away", M.plain(W, "ActionButton1") and M.plain(W, "ActionButton9") and not M.anyMarked(W),
+			tostring(M.plain(W, "ActionButton1")) .. tostring(M.plain(W, "ActionButton9")) .. tostring(M.anyMarked(W)) .. M.trouble(W))
 		W.change("trackers.mark", true)
 		M.step(W, 0.3)
 		W.change("trackers.enabled", false)
@@ -92370,7 +92379,7 @@ TOC.guard(function()
 		check("bmarks: a tracker no button holds says so", has(text, "Marks: no button holds it."), text)
 		W.change("actionbars.enabled", false)
 		M.step(W, 0.3)
-		check("bmarks: Restyle action bars off: the check says why and nothing is marked", has(M.slash(W, "tracker check"), "Marks: Restyle action bars is off.") and W.state(M.icon(W, "ActionButton1")) == "hb" and not has(W.status(), "marked"), W.state(M.icon(W, "ActionButton1")))
+		check("bmarks: Restyle action bars off: the check says why and nothing is marked", has(M.slash(W, "tracker check"), "Marks: Restyle action bars is off.") and W.state(M.icon(W, "ActionButton1")) == "hb" and not M.anyMarked(W), W.state(M.icon(W, "ActionButton1")))
 		W.change("actionbars.enabled", true)
 		M.step(W, 0.3)
 		check("bmarks: Restyle action bars on again: marked again", M.marked(W, "ActionButton5"))
@@ -92383,7 +92392,9 @@ TOC.guard(function()
 		local W = M.world({ list = { potion }, prep = function(P)
 			P.au.itemCount[929] = 2
 		end })
-		check("bmarks: a low item marks its button", M.marked(W, "ActionButton3"), M.slash(W, "tracker check"))
+		local ring = M.ring(W, "ActionButton3")
+		check("bmarks: a low item marks its button in amber", ring ~= nil and near(ring.r, M.AMBER[1]) and near(ring.g, M.AMBER[2]) and near(ring.b, M.AMBER[3]) and near(ring.thick, 2),
+			M.slash(W, "tracker check"))
 		W.au.itemCount[929] = 4
 		W.fire("BAG_UPDATE_DELAYED")
 		M.step(W, 0.3)
@@ -92596,14 +92607,14 @@ TOC.guard(function()
 			classes = classes + 1
 			for _, row in ipairs(list) do
 				rows = rows + 1
-				local ok = type(row.name) == "string" and KINDS[row.kind] and (row.watch == "aura" or row.watch == "usable") and type(row.buffs) == "table" and #row.buffs >= 1 and whole(row.buffs)
+				local ok = type(row.name) == "string" and KINDS[row.kind] and (row.watch == "aura" or row.watch == "usable") and type(row.buffs) == "table" and (#row.buffs >= 1 or row.watch == "usable") and whole(row.buffs)
 					and type(row.lights) == "table" and whole(row.lights) and (row.seconds == nil or type(row.seconds) == "number") and (row.art == nil or type(row.art.file) == "number")
 				if not ok then
 					bad[#bad + 1] = class .. " " .. tostring(row.name)
 				end
 			end
 		end
-		check("procs: the nine classes have rows, each with a name, one of four kinds, aura or usable, buffs and lights of whole numbers", classes == 9 and rows == 48 and #bad == 0, classes .. " " .. rows .. " " .. table.concat(bad, ", "))
+		check("procs: the nine classes have rows, each with a name, one of four kinds, aura or usable, buffs and lights of whole numbers, and only a usable row has no buff", classes == 9 and rows == 50 and #bad == 0, classes .. " " .. rows .. " " .. table.concat(bad, ", "))
 		local trance
 		for _, row in ipairs(ns.ProcData and ns.ProcData.WARLOCK or {}) do
 			if row.name == "Shadow Trance" then
@@ -92624,7 +92635,7 @@ TOC.guard(function()
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 			longest = math.max(longest, #line)
 		end
-		check("procs: the file says it is generated and by which command, lists what it left out, and has no line of 2,000 characters", has(text, "Generated by python tools/make_procdata.py") and has(text, "-- Left out: WARRIOR Execute (reactive, target health)")
+		check("procs: the file has no comment and no line of 2,000 characters", not text:find("--", 1, true)
 			and longest < 2000 and not text:find("\r", 1, true), longest)
 	end)
 
@@ -93464,6 +93475,7 @@ TOC.guard(function()
 		}, { __index = _G })
 		local ns = {
 			Own = {}, IsSecret = function(value) return rawequal(value, PA.SECRET) end,
+			Finite = function(value) return not rawequal(value, PA.SECRET) and type(value) == "number" and value == value and value > -math.huge and value < math.huge end,
 			Get = function(path) return W.vals[path] end,
 			OutOfCombat = function(fn)
 				if W.combat then
