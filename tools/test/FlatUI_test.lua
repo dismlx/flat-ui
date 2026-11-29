@@ -37346,7 +37346,9 @@ local function extendFrame(W, f, self)
 	flag("EnableMouseWheel", "wheel")
 	flag("SetMovable", "movable")
 	flag("SetClampedToScreen", "clamped")
+	flag("SetToplevel", "toplevel")
 	flag("EnableKeyboard", "keyboard")
+
 	function f.SetPropagateKeyboardInput(_, v) f.propagate = v end
 	if f.objectType == "EditBox" then
 		f.editText, f.focus = "", false
@@ -39924,12 +39926,15 @@ TOC.guard(function()
 		and sameAs(W, W.env.QuestFrame, was[3]) and calls(W, "CharacterFrame", "ClearAllPoints") == 0 and calls(W, "MailFrame", "SetPoint") == 1 and calls(W, "QuestFrame", "SetScale") == 0)
 	check("combat at login: no violation", allClean(W), problems(W))
 	check("combat at login: each of the three waits once", queued() - controlQueued() == 3, queued() - controlQueued())
-	local base = queued()
-	W.fire("PLAYER_ENTERING_WORLD", false, false)
-	W.openWindow("CharacterFrame")
-	W.tick()
-	W.run(2)
-	check("combat: events, a window opening and the check queue nothing more", queued() == base and allClean(W), queued() - base)
+	local base, controlBase = queued(), controlQueued()
+	for _, X in ipairs({ W, control }) do
+		X.fire("PLAYER_ENTERING_WORLD", false, false)
+		X.openWindow("CharacterFrame")
+		X.tick()
+		X.run(2)
+	end
+	check("combat: events, a window opening and the check queue nothing more than in a world with nothing saved", queued() - base == controlQueued() - controlBase and allClean(W), queued() - base)
+
 	check("combat: and the window the panel manager placed is not moved in combat", pts(W, W.env.CharacterFrame) == "TOPLEFT>UIParent:TOPLEFT 16,-116 @1", pts(W, W.env.CharacterFrame))
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
@@ -39945,21 +39950,23 @@ TOC.guard(function()
 	W.drag("Error text", 400, 700)
 	W.combat = true
 	W.fire("PLAYER_REGEN_DISABLED")
-	check("combat starts: the handles and the bar are closed, and the player is told", #W.shownHandles() == 0 and not W.textFrame("Movers").shown and outText(W) == "Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back.\nMovers pause for combat.", outText(W))
+	check("combat starts: the handles and the bar are closed, and the player is told", #W.shownHandles() == 0 and not W.textFrame("Movers").shown and outText(W) == "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block.\nFlat UI: Movers pause for combat.", outText(W))
 	check("combat starts: the position that was saved stays", pts(W, W.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1")
 	W.out = {}
 	W.slash("move")
-	check("combat: /flatui move does not open them", #W.shownHandles() == 0 and outText(W) == "Movers open out of combat.", outText(W))
+	check("combat: /flatui move does not open them, and keeps them closed after the fight", #W.shownHandles() == 0 and outText(W) == "Flat UI: /flatui move stays closed after the fight.", outText(W))
 	W.out = {}
 	W.slash("grab")
-	check("combat: /flatui grab does not open them either, and says so once", #W.shownHandles() == 0 and outText(W) == "Movers open out of combat.", outText(W))
+	check("combat: /flatui grab does not open them either, and says it starts when the fight ends", #W.shownHandles() == 0 and outText(W) == "Flat UI: /flatui grab starts when the fight ends.", outText(W))
 	W.out = {}
 	W.editMode(true)
-	check("combat: nor does Edit Mode", #W.shownHandles() == 0 and outText(W) == "Movers open out of combat.", outText(W))
+	check("combat: nor does Edit Mode", #W.shownHandles() == 0 and outText(W) == "Flat UI: /flatui move opens when the fight ends.", outText(W))
 	W.editMode(false)
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
-	check("combat ends: they open again by themselves", #W.shownHandles() == 9 + OWN_BOXES)
+	check("combat ends: they open by themselves, picking as /flatui grab asked", #W.shownHandles() == 9 + OWN_BOXES and W.textFrame("Stop picking") ~= nil)
+
+
 	W.fire("PLAYER_REGEN_DISABLED")
 	W.out = {}
 	W.fire("PLAYER_REGEN_DISABLED")
@@ -40002,8 +40009,9 @@ end)
 TOC.guard(function()
 	local nan, inf = 0 / 0, math.huge
 	local good = { point = "TOP", x = -304, y = -320, kind = "hud" }
-	local saved = opt({}, {
+	local saved = opt({ ["bags.bank"] = "game" }, {
 		UIErrorsFrame = good,
+
 		AlertFrame = "text", ZoneTextFrame = 5, SubZoneTextFrame = true,
 		EventToastManagerFrame = { point = "MIDDLE", x = 1, y = 1 },
 		UIWidgetTopCenterContainerFrame = { point = "TOP", x = nan, y = 1 },
@@ -40180,7 +40188,7 @@ TOC.guard(function()
 		and #W.addonFrames == #off.addonFrames and runningFrames(W) == 0 and W.hooks == off.hooks, #W.addonFrames .. " " .. #off.addonFrames)
 	check("switch off at login: the status says off", W.line("Movers") == "Movers: off", W.line("Movers"))
 	local said = { W.slash("move"), W.slash("grab"), W.slash("move reset") }
-	check("switch off at login: the commands say so", said[1] == "Movers are off in the options." and said[2] == said[1] and said[3] == said[1], table.concat(said, "|"))
+	check("switch off at login: the commands say so", said[1] == "Flat UI: Movers are off in the options." and said[2] == said[1] and said[3] == said[1], table.concat(said, "|"))
 	W.editMode(true)
 	check("switch off at login: Edit Mode opens nothing", #W.shownHandles() == 0 and W.registrants("EditMode.Enter") == 1)
 	W.run(2)
@@ -40424,7 +40432,8 @@ TOC.guard(function()
 	check("five frames fail: the handles and the bar are closed and the check has stopped", #W.shownHandles() == 0 and not W.textFrame("Movers").shown and runningFrames(W) == 0)
 	check("five frames fail: the other modules are not affected", W.line("Cast bars") == control.line("Cast bars") and W.line("Windows") == control.line("Windows") and W.line("Tooltip") == control.line("Tooltip"))
 	local said = W.slash("move")
-	check("five frames fail: the commands say so", said == "Movers stopped. /flatui status shows why.", said)
+	check("five frames fail: the commands say so", said == "Flat UI: Movers stopped. /flatui status shows why.", said)
+
 	W.editMode(true)
 	W.openWindow("CharacterFrame")
 	W.run(2)
@@ -40437,7 +40446,8 @@ TOC.guard(function()
 	for line in (W.status() .. "\n"):gmatch("([^\n]*)\n") do
 		lines[#lines + 1] = line
 	end
-	check("status: one line for Movers and one for Tooltip, in the order of the areas", TOC.inOrder(lines, { "Movers: on, 1 moved", "Bar block: off", "Bar blocks: on", "Tooltip: off", "Fonts: off", "Fading: off", "Game settings: 16 of 16 rows not turned down so far" })
+	check("status: one line for Movers and one for Tooltip, in the order of the areas", TOC.inOrder(lines, { "Movers: on, 1 moved", "Bar block: off", "Class and item bars: on", "Tooltip: off",
+ "Fonts: off", "Fading: off", "Game settings: 16 of 16 rows not turned down so far" })
 		and lines[#lines] == "Game settings: 16 of 16 rows not turned down so far", table.concat(lines, "|"))
 	check("status: /flatui status prints the same lines", W.slash("status") == W.status(), W.slash("status"))
 	local help = W.slash("help")
@@ -40471,9 +40481,18 @@ TOC.guard(function()
 		return W
 	end
 	local function stopped(W)
-		return has(W.status(), "Movers: stopped") or #W.errors > 0
+		if has(W.status(), "Movers: stopped") then
+			return true
+		end
+		for _, err in ipairs(W.errors) do
+			if err:find("FlatUI/Movers", 1, true) then
+				return true
+			end
+		end
+		return false
 	end
 	local W = without("GetTime", function(W)
+
 		for _ = 1, 14 do
 			W.gamePlaces("UIErrorsFrame", "TOP", 0, -122)
 			W.run(0.5)
