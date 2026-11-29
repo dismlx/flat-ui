@@ -89957,7 +89957,9 @@ TOC.guard(function()
 		a.update()
 		W.change("nameplates.raidMarker", false)
 		W.change("nameplates.raidMarker", true)
-		check("ms-plates: and from then on nothing is called on the marker", a.mine("marker") == before, a.mine("marker") - before)
+		local last = a.calls[#a.calls] or {}
+		check("ms-plates: and from then on only Raid marker off and on touch the marker, shrinking it to 1 and giving it its size back", a.mine("marker") == before + 2 and last.part == "marker"
+			and last.call == "SetSize" and last[1] == 22 and a.marker.width == 22, a.mine("marker") - before)
 		local C = M.world({ ["nameplates.raidMarkerSize"] = 30, ["nameplates.raidMarkerX"] = 5 })
 		C.combat = true
 		local c = M.shown(C, "nameplate1", { friend = false })
@@ -90086,12 +90088,14 @@ TOC.guard(function()
 		W.units.target = a
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		check("ms-plates: and the plate that becomes the target shows its auras", a.aurasInner.alpha == 1 and two.aurasInner.alpha == 0, a.aurasInner.alpha)
 		a.inner.isTarget = false
 		two.inner.isTarget = true
 		W.units.target = two
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		check("ms-plates: and loses them when the target moves on", a.aurasInner.alpha == 0 and two.aurasInner.alpha == 1, a.aurasInner.alpha)
 		W.change("nameplates.auraOpacity", 60)
 		W.flush()
