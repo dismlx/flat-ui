@@ -21335,7 +21335,7 @@ do local PROBES = {
 		"combattext.lowManaColour", "combattext.lowShare", "combattext.lowEdge", "combattext.petMissing", "combattext.petMissingColour", "combattext.petMissingSize", "combattext.petMissingSound", "combattext.petLow",
 		"combattext.petLowAt", "combattext.petLowColour", "combattext.petLowSound", "combattext.combatLength", "combattext.combatEnterSound", "combattext.combatLeaveSound", "combattext.announce", "combattext.announceTo",
 		"combattext.announceInstance", "combattext.announceEvery", "combattext.announceSeconds", "combattext.announceBlock", "combattext.announceDodge", "combattext.announceParry", "combattext.announceMiss", "combattext.announceResist",
-		"combattext.announceImmune", "combattext.announceAbsorb", "combattext.announceDefensives", "combattext.announceKicks", "actionbars.pageArrows", "actionbars.emptyBars", "actionbars.hotkeyEmpty", "actionbars.nameColour",
+		"combattext.announceImmune", "combattext.announceAbsorb", "combattext.announceDefensives", "combattext.announceKicks", "combattext.announceLockout", "combattext.announceGrounding", "actionbars.pageArrows", "actionbars.emptyBars", "actionbars.hotkeyEmpty", "actionbars.nameColour",
 		"actionbars.namePoint", "actionbars.countColour", "actionbars.countPoint", "resource.barrier", "resource.barrierColour", "resource.barrierAlpha", "resource.barrierSheen", "resource.barrierOutline",
 		"resource.barrierText", "ownbuffs.spacing", "ownbuffs.flash", "ownbuffs.endSound", "actionbars.sweepColour", "actionbars.sweepGcd", "actionbars.sweepEdge", "actionbars.sweepEdgeColour",
 		"actionbars.cdColour", "actionbars.cdTenths", "actionbars.readyFlash", "actionbars.readyColour", "actionbars.readyMinimum", "actionbars.readySound", "swing.queued", "swing.queuedColour",
@@ -65260,7 +65260,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 72 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 72 and rows == 1802 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 72 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 72 and rows == 1804 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)

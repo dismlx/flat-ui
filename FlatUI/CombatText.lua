@@ -1634,6 +1634,7 @@ function MINE.SpellOf(id)
 	end
 	return MINE.SpellNames()[name], name
 end
+ns.CombatSpellOf = MINE.SpellOf
 
 function MINE.Harmful(id)
 	if not Plain(id, "number") or type(C_Spell) ~= "table" or type(C_Spell.IsSpellHarmful) ~= "function" then
