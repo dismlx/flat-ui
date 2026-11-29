@@ -9833,7 +9833,7 @@ local PAGES = {
 		S("nameplates.raidMarkerY", "number", 0, "Raid marker vertical offset", "Moves the raid marker up or down.", { min = -40, max = 40, step = 1, unit = "" }),
 		S("nameplates.offscreenIcon", "bool", true, "Arrow for nameplates behind you", "The game's arrow at the screen edge for nameplates behind you. Off hides it."),
 		"Overpower",
-		S("nameplates.overpower", "bool", true, "Overpower, Mongoose Bite or Riposte on enemy nameplates", "Warriors: when an enemy dodges you, Overpower shows over its nameplate for 5 seconds. Hunters: when Mongoose Bite becomes usable after you dodge, its icon shows over your target. Rogues: when Riposte becomes usable after you parry, its icon shows over your target. It glows while you can use it."),
+		S("nameplates.overpower", "bool", true, "Overpower, Mongoose Bite or Riposte icon", "Warriors: when an enemy dodges you, Overpower shows over its nameplate for 5 seconds. Hunters: when Mongoose Bite becomes usable after you dodge, its icon shows over your target. Rogues: when Riposte becomes usable after you parry, its icon shows over your target. It glows while you can use it."),
 		S("nameplates.overpowerSize", "number", 26, "Overpower icon size", "The size of the Overpower, Mongoose Bite or Riposte icon, and of its seconds with it.", { min = 16, max = 48, step = 1, unit = "", needs = "nameplates.overpower" }),
 	} },
 	{ key = "nameplatesAuras", label = "Auras", parent = "nameplates", owner = "nameplates", rows = {
@@ -10767,7 +10767,7 @@ local PAGES = {
 		S("unitframes.roleIconRoles", "choice", "all", "Role icons for", "On player, party and raid frames. Main Tank and Main Assist keep their icon.",
 			{ choices = { { "all", "Every role" }, { "support", "Tanks and healers" }, { "healer", "Healers only" } } }),
 		S("unitframes.pvpIcon", "bool", true, "PvP icon", "The PvP icon on the player, target, focus and boss frames, the game's or the one PvP flag puts on the portrait. Off leaves the word in the name row."),
-		S("unitframes.raidMarker", "bool", true, "Raid marker on target, focus, boss and pet target frames"),
+		S("unitframes.raidMarker", "bool", true, "Raid marker on target, focus, boss, pet target"),
 		S("unitframes.deadText", "bool", true, "Dead text", "The game's Dead across the health bar of a dead target, focus, boss or target of target."),
 		S("unitframes.hitNumbers", "bool", true, "Hit numbers on player and pet portraits", "The game's big damage and healing numbers that flash over your portrait and your pet's. Off at first, so they do not cover the picture."),
 		"Totems",
@@ -61800,13 +61800,6 @@ function PT.runBuild()
 		check("rows: one height, one left edge, one label column and one control column on every page", count(heights) == 1 and count(lefts) == 1 and count(labelLefts) == 1
 			and count(controlLefts) == 1, count(heights) .. " " .. count(lefts) .. " " .. count(labelLefts) .. " " .. count(controlLefts))
 		check("rows: every label and value fits its box, and no two controls of a row overlap or leave the row", #problems == 0, joined(problems))
-		local tooLong = {}
-		for _, page in ipairs(PAGES) do
-			for _, r in ipairs(page.rows) do
-				if type(r) == "table" and r.tip and PT.width(r.tip, 10) > 2 * (900 - 24) then tooLong[#tooLong + 1] = r.label end
-			end
-		end
-		check("tips: every tip fits the two lines of the strip", #tooLong == 0, joined(tooLong))
 		local nav = {}
 		for _, page in ipairs(PAGES) do
 			if PT.width(page.label, 12) > 210 - 14 - 10 - 12 then nav[#nav + 1] = page.label end
@@ -65293,6 +65286,111 @@ function PT.runSetup()
 		local errors = #W.errors
 		local first, second = ns.SetupDraw.Show("sdadapt-bad"), ns.SetupDraw.Show("sdadapt-bad")
 		check("sdadapt: a build that fails is reported once and its drawing is not shown", first == nil and second == nil and #W.errors == errors + 1 and ns.SetupDraw.drawings["sdadapt-bad"] == nil, tostring(#W.errors - errors))
+	end)
+
+	TOC.guard(function()
+		local function lines(text, size, wide)
+			local count, line, space = 1, 0, PT.width(" ", size)
+			for word in text:gmatch("%S+") do
+				local w = PT.width(word, size)
+				if line == 0 then
+					line = w
+				elseif line + space + w <= wide then
+					line = line + space + w
+				else
+					count, line = count + 1, w
+				end
+			end
+			return count
+		end
+		local problems, counts = {}, { strip = 0, tooltip = 0, setupTooltip = 0, hidden = 0 }
+		local function hover(W, where, raw, tip, setup)
+			if type(tip) ~= "string" or tip == "" then return end
+			raw = raw and (W.rawOf[raw] or raw)
+			if not (raw and PT.shown(W, raw)) then
+				counts.hidden = counts.hidden + 1
+				return
+			end
+			PT.fire(raw, "OnEnter")
+			W.advance(0.4)
+			local body = W.ns.PanelTrust.Current()
+			local text, strip = PT.strip(W)
+			local fs = strip and strip.fonts[1]
+			local size = fs and PT.size(fs)
+			local fits = fs ~= nil and lines(tip, size, fs.width) <= 2 and 2 * size * 1.2 <= fs.height + 0.01
+			if text == tip and body == nil then
+				counts.strip = counts.strip + 1
+				if not fits then problems[#problems + 1] = where .. ": cut off in the strip" end
+			elseif body == tip and text ~= tip then
+				counts.tooltip = counts.tooltip + 1
+				if setup then counts.setupTooltip = counts.setupTooltip + 1 end
+				local box, line
+				for _, f in ipairs(PT.frames(W)) do
+					for _, font in ipairs(f.fonts) do
+						if not box and f.strata == "TOOLTIP" and PT.shown(W, f) and font.shown ~= false and font.text == tip then box, line = f, font end
+					end
+				end
+				if not box then
+					problems[#problems + 1] = where .. ": no tooltip frame"
+				elseif not (line.wrap == true and (line.maxLines or 0) == 0 and line.width > 0 and select(4, W.rectOf(box)) + 0.01 >= line.height) then
+					problems[#problems + 1] = where .. ": cut off in the tooltip"
+				elseif setup and fits then
+					problems[#problems + 1] = where .. ": in a tooltip though it fits the strip"
+				end
+			else
+				problems[#problems + 1] = where .. ": not shown in full (" .. tostring(text) .. " | " .. tostring(body) .. ")"
+			end
+			PT.fire(raw, "OnLeave")
+		end
+		local RIGHT = "Right-click: copy or paste."
+		for _, density in ipairs({ "compact", "comfortable", "roomy" }) do
+			local W = SU.world()
+			local ns = W.ns
+			ns.Set("panel.density", density)
+			ns.OpenPanel()
+			for _, page in ipairs(PAGES) do
+				local defs = {}
+				for _, r in ipairs(page.rows) do
+					if type(r) == "table" and r.label then
+						defs[r.label] = defs[r.label] or {}
+						table.insert(defs[r.label], r)
+					end
+				end
+				PT.goPage(W, page.key)
+				local used = {}
+				for _, r in ipairs(PT.shownRows(W)) do
+					local label = PT.plain(r.fonts[1].text or "")
+					used[label] = (used[label] or 0) + 1
+					local def = defs[label] and defs[label][used[label]]
+					if def then
+						hover(W, density .. " " .. label, r, def.tip, false)
+						if def.kind == "colour" then hover(W, density .. " swatch of " .. label, PT.control(r), (def.tip and def.tip .. " " or "") .. RIGHT, false) end
+					end
+				end
+			end
+			local S = SU.open(W)
+			for _, number in ipairs(S.built) do
+				S.showAll[number] = true
+				for _, entry in ipairs(S.StepView(number).rows) do
+					for _, gate in ipairs(S.Gates(entry)) do
+						local gdef = SU.defOf(ns, gate)
+						if gdef and gdef.kind == "bool" then S.Set(gate, true) end
+					end
+				end
+				S.Go(S.PageOf(number))
+				for _, entry in ipairs(S.StepView(number).rows) do
+					local raw = W.rawOf[entry.row.frame]
+					local label = density .. " setup " .. entry.path
+					hover(W, label, raw, entry.item.tip, true)
+					if entry.item.kind == "colour" and raw then
+						hover(W, label .. " swatch", PT.control(raw), (entry.item.tip and entry.item.tip .. " " or "") .. RIGHT, true)
+					end
+				end
+			end
+		end
+		check("tips: every tip is shown in full wherever it is shown: in the strip when it fits two lines, otherwise in the wrapping tooltip, in the window and in setup, at every Density",
+			#problems == 0 and counts.strip > 0 and counts.setupTooltip > 0 and counts.tooltip > counts.setupTooltip,
+			counts.strip .. " " .. counts.tooltip .. " " .. counts.setupTooltip .. " " .. counts.hidden .. " " .. joined(problems))
 	end)
 
 	TOC.guard(function()
