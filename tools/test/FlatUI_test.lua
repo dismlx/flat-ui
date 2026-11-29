@@ -93910,7 +93910,7 @@ TOC.guard(function()
 	function G.world(o)
 		o = o or {}
 		local opts = { trackers = true }
-		local options = { ["trackers.glow"] = true }
+		local options = { ["trackers.glowStyle"] = "game" }
 		for key, value in pairs(o.options or {}) do
 			options[key] = value
 		end
@@ -93959,6 +93959,7 @@ TOC.guard(function()
 	function G.step(W)
 		W.advance(0.1)
 		W.advance(0)
+		G.settle(W)
 	end
 	function G.icon(W, name)
 		return W.buttons[name].parts.icon
@@ -93989,7 +93990,9 @@ TOC.guard(function()
 		end
 		local made = { frame = frame, button = button }
 		for _, region in ipairs(frame.regions) do
-			made.texture = region
+			if region.atlas == G.ATLAS then
+				made.texture = region
+			end
 		end
 		made.playing = frame.onUpdate ~= nil
 		made.sets = frame.updateSets or 0
@@ -94002,7 +94005,22 @@ TOC.guard(function()
 		return ((made.frame.updateSets or 0) - (made.frame.onUpdate ~= nil and 1 or 0)) / 2
 	end
 	function G.frames(W)
-		return #W.addonFrames
+		local inners, n = {}, 0
+		for _, entry in pairs(W.buttons) do
+			inners[entry.inner] = true
+		end
+		for _, candidate in ipairs(W.addonFrames) do
+			local raw = W.rawOf[candidate]
+			local point = raw and raw.points and raw.points[1]
+			if point ~= nil and point[1] == "CENTER" and inners[W.rawOf[point[2]]] then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	function G.settle(W)
+		W.frameUpdate(0.1)
+		W.frameUpdate(0.15)
 	end
 	function G.playing(W, name)
 		local made = G.glow(W, name)
@@ -94041,7 +94059,7 @@ TOC.guard(function()
 				end
 			end
 		end
-		check("procglow: the Proc alerts page of the Trackers has Glow on the action button, a switch that starts off, under Glow", row ~= nil and row.kind == "bool" and row.default == false
+		check("procglow: the Proc alerts page of the Trackers has Glow on the action button, a switch that starts on, under Glow", row ~= nil and row.kind == "bool" and row.default == true
 			and row.label == "Glow on the action button" and section == "Glow" and pageKey == "trackerProcs" and W.ns.Get("trackers.glow") == true, tostring(section) .. " " .. tostring(pageKey))
 		check("procglow: the row has a tip that names Restyle action bars", row ~= nil and type(row.tip) == "string" and row.tip:find("Restyle action bars", 1, true) ~= nil)
 		check("procglow: the row calls ProcGlowChanged, which exists", row ~= nil and row.changed == "ProcGlowChanged" and type(W.ns.ProcGlowChanged) == "function")
@@ -94075,12 +94093,23 @@ TOC.guard(function()
 			and W.rawOf[made.frame.points[1][2]] == W.buttons.ActionButton1.inner and made.frame.level == W.buttons.ActionButton1.inner.level + 10
 			and near(made.frame.width, W.buttons.ActionButton1.inner.width * 1.4) and near(made.frame.height, W.buttons.ActionButton1.inner.height * 1.4)
 			and made.frame.points[1] ~= nil and made.frame.points[1][1] == "CENTER", made and (tostring(made.frame.width) .. " " .. tostring(W.buttons.ActionButton1.inner.width)))
-		check("procglow: it has one texture, the game's flipbook atlas", made ~= nil and made.texture ~= nil and made.texture.atlas == G.ATLAS and #made.frame.regions == 1)
-		check("procglow: no animation group is made for it: the flipbook is stepped from the frame's own OnUpdate", made ~= nil and #W.au.groups == 0 and type(made.frame.onUpdate) == "function")
+		local atlases, groupsIdle = 0, true
+		for _, region in ipairs(made and made.frame.regions or {}) do
+			if region.atlas ~= nil then
+				atlases = atlases + 1
+			end
+		end
+		for _, group in ipairs(W.au.groups) do
+			groupsIdle = groupsIdle and not group.playing
+		end
+		check("procglow: it has one texture, the game's flipbook atlas, and no burst where the game has no atlas for it", made ~= nil and made.texture ~= nil and made.texture.atlas == G.ATLAS and atlases == 1, atlases)
+		check("procglow: no animation group runs it: the flipbook is stepped from the frame's own OnUpdate, and the breathing of the soft look does not play as the game has it",
+			made ~= nil and groupsIdle and type(made.frame.onUpdate) == "function", #W.au.groups)
 		check("procglow: it plays at full opacity on all three, and stays off the others", G.all(W, G.playing) and G.glow(W, "ActionButton5") == nil)
 		ns.ProcGlowStart(G.one)
 		check("procglow: a second start of the same proc makes no frame and plays once", G.frames(W) == before + 3 and G.plays(made) == 1, G.plays(made))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: stopped, the animation stops and the glow is clear, the border is the general one", G.all(W, G.idle) and G.all(W, G.plain) and G.stops(made) == 1, G.trouble(W))
 		ns.ProcGlowStart(G.one)
 		check("procglow: started again, the same frame plays again, none is made", G.frames(W) == before + 3 and G.all(W, G.playing) and G.all(W, G.border, G.GOLD) and G.plays(made) == 2)
@@ -94090,6 +94119,7 @@ TOC.guard(function()
 		ns.ProcGlowStart(nil)
 		ns.ProcGlowStart({ name = "no id" })
 		ns.ProcGlowStop(nil)
+		G.settle(W)
 		check("procglow: a stop twice, a stop of a proc never started and a start of nothing change nothing", G.all(W, G.plain) and G.stops(made) == 2 and G.quiet(W), G.trouble(W))
 		clean(W, "procglow")
 	end)
@@ -94103,6 +94133,7 @@ TOC.guard(function()
 		ns.ProcGlowStart(G.one)
 		check("procglow: the proc border is drawn over the missing mark", G.border(W, "ActionButton1", G.GOLD))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: with the proc gone the missing mark is back, exactly", G.border(W, "ActionButton1", RED) and G.plain(W, "ActionButton2"))
 		ns.SetButtonMark(b, "missing", nil)
 		check("procglow: and with that gone the outline is the general one", G.plain(W, "ActionButton1"))
@@ -94139,12 +94170,15 @@ TOC.guard(function()
 		check("procglow: two procs for one spell: the one that came up first has the border, one frame, one play", G.border(W, "ActionButton1", { 0.9, 0.1, 0.1 }) and G.plays(made) == 1
 			and G.count == 1)
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: the first ends: the other still has the border in its colour and the glow goes on", G.border(W, "ActionButton1", { 0.1, 0.9, 0.1 }) and G.playing(W, "ActionButton1") and G.stops(made) == 0)
 		ns.ProcGlowStop(G.three)
+		G.settle(W)
 		check("procglow: the second ends: everything is back", G.all(W, G.plain) and G.all(W, G.idle) and G.stops(made) == 1)
 		ns.ProcGlowStart(G.three)
 		ns.ProcGlowStart(G.one)
 		ns.ProcGlowStop(G.three)
+		G.settle(W)
 		check("procglow: ending the earlier one leaves the later one's border", G.border(W, "ActionButton2", { 0.9, 0.1, 0.1 }) and G.playing(W, "ActionButton2"))
 		ns.ProcGlowStop(G.one)
 		clean(W, "procglow")
@@ -94161,6 +94195,7 @@ TOC.guard(function()
 		W.fire("PLAYER_REGEN_ENABLED")
 		check("procglow: at the end of the fight the frames are made and play", G.frames(W) == before + 3 and G.all(W, G.playing) and G.all(W, G.border, G.GOLD) and G.quiet(W), G.trouble(W))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		local made = G.glow(W, "ActionButton1")
 		local function snapshot()
 			local calls = {}
@@ -94178,18 +94213,20 @@ TOC.guard(function()
 		ns.ProcGlowStart(G.one)
 		local middle = snapshot()
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		local last = snapshot()
 		W.combat = false
-		local others = true
+		local others, odd = true, {}
 		for _, calls in ipairs({ middle, last }) do
 			for k, v in pairs(calls) do
-				if k ~= "SetAlpha" and first[k] ~= v then
+				if k ~= "SetAlpha" and k ~= "t.SetAlpha" and k ~= "t.SetTexCoord" and first[k] ~= v then
 					others = false
+					odd[#odd + 1] = k
 				end
 			end
 		end
-		check("procglow: with frames made, a start and a stop in a fight call only SetAlpha and SetScript, and make no frame", others and G.frames(W) == before + 3
-			and G.plays(made) == plays + 1 and G.stops(made) == stops + 1 and middle.SetAlpha == first.SetAlpha + 1 and G.quiet(W), G.trouble(W))
+		check("procglow: with frames made, a start and a stop in a fight call only SetAlpha, SetScript and the step of the flipbook, and make no frame", others and G.frames(W) == before + 3
+			and G.plays(made) == plays + 1 and G.stops(made) == stops + 1 and middle.SetAlpha == first.SetAlpha + 1 and G.quiet(W), table.concat(odd, ",") .. " " .. G.plays(made) .. "/" .. plays .. " " .. G.stops(made) .. "/" .. stops .. " " .. tostring(middle.SetAlpha) .. "/" .. tostring(first.SetAlpha) .. G.trouble(W))
 		check("procglow: and the border came and went with them", G.all(W, G.plain))
 		local X = G.world()
 		X.combat = true
@@ -94210,6 +94247,7 @@ TOC.guard(function()
 		check("procglow: no atlas entry: the border and no texture, no animation", G.all(W, G.border, G.GOLD) and made ~= nil and made.texture == nil and made.frame.alpha == 0 and G.quiet(W), G.trouble(W))
 		check("procglow: and the check says border yes, animation no", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border yes, animation no", ns.ProcGlowLine(G.one))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: stopped, it is plain", G.all(W, G.plain) and G.quiet(W), G.trouble(W))
 		local E = G.world({ atlas = "error" })
 		E.ns.ProcGlowStart(G.one)
@@ -94281,7 +94319,8 @@ TOC.guard(function()
 		local ns = W.ns
 		ns.ProcGlowStart(G.one)
 		W.change("trackers.glow", false)
-		check("procglow: Glow on the action button off puts the border and the glow back at once", G.all(W, G.plain) and G.all(W, G.idle) and G.quiet(W), G.trouble(W))
+		G.settle(W)
+		check("procglow: Glow on the action button off fades the glow out and puts the border back", G.all(W, G.plain) and G.all(W, G.idle) and G.quiet(W), G.trouble(W))
 		ns.ProcGlowStart(G.two)
 		check("procglow: and with it off a proc that comes up draws nothing", G.plain(W, "ActionButton5") and G.glow(W, "ActionButton5") == nil)
 		check("procglow: the check says Glow: off", ns.ProcGlowLine(G.one) == "Glow: off", ns.ProcGlowLine(G.one))
@@ -94301,7 +94340,8 @@ TOC.guard(function()
 		local O = G.world({ options = { ["actionbars.enabled"] = false } })
 		local count = G.frames(O)
 		O.ns.ProcGlowStart(G.one)
-		check("procglow: Restyle action bars off: no button, no frame, no error", G.frames(O) == count and G.quiet(O) and O.ns.ProcGlowLine(G.one) == "Glow: Restyle action bars is off", O.ns.ProcGlowLine(G.one) .. G.trouble(O))
+		check("procglow: Restyle action bars off: the game's buttons glow with no border, and the check says so, with no error", G.frames(O) == count + 3 and G.all(O, G.playing) and G.quiet(O)
+			and O.ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border no, animation yes, as the game has it (no border while Restyle action bars is off)", O.ns.ProcGlowLine(G.one) .. G.trouble(O))
 		O.change("actionbars.enabled", true)
 		G.step(O)
 		check("procglow: switched on, the proc that is up has both", G.border(O, "ActionButton1", G.GOLD) and G.playing(O, "ActionButton1"), G.trouble(O))
@@ -94327,6 +94367,7 @@ TOC.guard(function()
 		W.fire("PLAYER_REGEN_ENABLED")
 		check("procglow: after the fight it has the frame and the glow", G.border(W, "ActionButton9", G.GOLD) and G.playing(W, "ActionButton9") and G.frames(W) == count + 1 and G.quiet(W), G.trouble(W))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("procglow: the proc ends: every button of the map is plain, the moved one too", G.all(W, G.plain) and G.plain(W, "ActionButton9") and G.idle(W, "ActionButton9"))
 		W.gl.info[G.number("ActionButton2")] = { "spell", 325 }
 		W.fire("ACTIONBAR_SLOT_CHANGED")
@@ -94342,20 +94383,22 @@ TOC.guard(function()
 		check("procglow: no button holds the spell: the check names it", ns.ProcGlowLine(G.none) == "Glow: no button holds Fireball", ns.ProcGlowLine(G.none))
 		check("procglow: a proc with no light names itself", ns.ProcGlowLine(bare) == "Glow: no button holds Shadow Bolt", ns.ProcGlowLine(bare))
 		ns.ProcGlowStart(G.two)
-		check("procglow: one button is called button", ns.ProcGlowLine(G.two) == "Glow: 1 button, border yes, animation yes", ns.ProcGlowLine(G.two))
+		check("procglow: one button is called button", ns.ProcGlowLine(G.two) == "Glow: 1 button, border yes, animation yes, as the game has it", ns.ProcGlowLine(G.two))
 		ns.ProcGlowStart(G.one)
-		check("procglow: the check counts buttons, the border and the animation", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border yes, animation yes", ns.ProcGlowLine(G.one))
+		check("procglow: the check counts buttons, the border and the animation", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border yes, animation yes, as the game has it", ns.ProcGlowLine(G.one))
 		ns.ProcGlowStop(G.one)
 		ns.ProcGlowStop(G.two)
-		check("procglow: before the proc is up the check counts the buttons that hold it, border no", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border no, animation yes", ns.ProcGlowLine(G.one))
+		G.settle(W)
+		check("procglow: before the proc is up the check counts the buttons that hold it, border no", ns.ProcGlowLine(G.one) == "Glow: 3 buttons, border no, animation yes, as the game has it", ns.ProcGlowLine(G.one))
 		local longer = { id = "pgl", name = "long", lights = {} }
 		for index = 1, 45 do
 			longer.lights[index] = 5
 		end
 		longer.lights[41] = 905
 		ns.ProcGlowStart(longer)
-		check("procglow: only the first 40 lights are read", G.plain(W, "ActionButton1") and G.quiet(W), G.trouble(W))
+		check("procglow: every light is read, also past the 40th, so a long list of ranks still finds its buttons", G.border(W, "ActionButton1", G.GOLD) and G.playing(W, "ActionButton1") and G.quiet(W), G.trouble(W))
 		ns.ProcGlowStop(longer)
+		G.settle(W)
 		ns.ProcGlowStart({ id = "pgbad", name = "bad", lights = "x" })
 		ns.ProcGlowStart({ id = "pgbad2", name = "bad", lights = { SECRET, "x", -1 } })
 		check("procglow: lights that are no list, a withheld ID and an ID that is no number are skipped", G.all(W, G.plain) and G.quiet(W), G.trouble(W))
@@ -94420,6 +94463,7 @@ TOC.guard(function()
 		W.frameUpdate(0.1)
 		check("useaction: glow: when the button shows again the glow comes back", made.frame.alpha == 1 and G.quiet(W), tostring(made.frame.alpha))
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("useaction: glow: stopped, the script is cleared and the glow is clear", made.frame.onUpdate == nil and made.frame.alpha == 0)
 	end)
 
@@ -94449,6 +94493,7 @@ TOC.guard(function()
 		W.fire("EDIT_MODE_LAYOUTS_UPDATED")
 		W.advance(1)
 		ns.ProcGlowStop(G.one)
+		G.settle(W)
 		check("useaction: stock buttons: a proc, a fight and a layout pass run no Update, UpdateAction, SetAttribute or Show on an action button", #touched == 0 and G.quiet(W), table.concat(touched, ","):sub(1, 200))
 	end)
 end)
