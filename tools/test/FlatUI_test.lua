@@ -67524,6 +67524,22 @@ function PT.runSetup()
 			end
 			return count
 		end
+		function OWN.find(W, text)
+			for _, frame in ipairs(W.addonFrames) do
+				local raw = W.rawOf[frame]
+				if raw and PT.shown(W, raw) then
+					for _, fs in ipairs(raw.fonts or {}) do
+						if fs.shown and fs.text == text then
+							return raw, frame
+						end
+					end
+				end
+			end
+			return nil
+		end
+		function OWN.has(W, text)
+			return OWN.find(W, text) ~= nil
+		end
 		function OWN.welcomeShown(W)
 			return W.named.FlatUIWelcome ~= nil and W.env.FlatUIWelcome:IsShown() == true
 		end
@@ -67617,7 +67633,7 @@ function PT.runSetup()
 			end
 			check("hidden look, first login of Xx Nikkibreanne with no settings: the welcome screen is not shown", not OWN.welcomeShown(W))
 			check("hidden look, first login: the profile Starcaller is in use with the look's values", W.ns.Profile() == "Starcaller" and db.profileOf["Xx Nikkibreanne - Realm"] == "Starcaller" and same)
-			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 29, tostring(count))
+			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 30, tostring(count))
 			check("hidden look, first login: chat has exactly the welcome back line, once", OWN.told(W, OWN.LINE) == 1 and #W.out == 1, table.concat(W.out, " | "))
 			check("hidden look, first login: /flatui status says it is in use", OWN.statusLine(W) == "Starcaller: in use.", OWN.statusLine(W))
 			local again = OWN.world("Xx Nikkibreanne - Realm", { saved = SU.deep(db), char = SU.deep(W.env.FlatUICharDB) })
@@ -67643,6 +67659,118 @@ function PT.runSetup()
 			local M = OWN.world(key, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = {}, setup = { newCharacter = "default" } } })
 			check("hidden look, Profile on a new character set to the Default profile: nothing is applied and /flatui status says why",
 				M.ns.Profile() ~= "Starcaller" and OWN.statusLine(M) == "Starcaller: offered in /flatui profiles, as Profile on a new character is not Show the welcome screen.", OWN.statusLine(M))
+		end
+
+		do
+			local key, CARD = "Xx Nikkibreanne - Realm", "Your own look is ready."
+			local function tap(W, text, look)
+				local raw, frame = OWN.find(W, text)
+				if raw and not look then
+					PT.move(W, PT.centre(W, frame))
+					SU.click(raw)
+				end
+				return raw
+			end
+			local function had(name)
+				return { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [name] = "Default" } } }
+			end
+			local W = OWN.world(key, had(key))
+			W.advance(3)
+			check("hidden look, a character with a profile already: after login, out of a fight, a card says the own look is ready, with no chat line",
+				OWN.has(W, CARD) and tap(W, "Use it", true) ~= nil and tap(W, "Not now", true) ~= nil and #W.out == 0 and W.ns.Profile() == "Default", table.concat(W.out, " | "))
+			tap(W, "Not now")
+			check("hidden look, Not now: the card goes, the character is marked, chat points at /flatui profiles and the tile stays there",
+				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 3 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
+				and W.ns.Profile() == "Default" and OWN.lists(W):find("profiles", 1, true) ~= nil, tostring(W.env.FlatUICharDB.ownLookSeen))
+			local again = OWN.world(key, { saved = SU.deep(W.env.FlatUIDB), char = SU.deep(W.env.FlatUICharDB) })
+			again.advance(3)
+			check("hidden look, a later login after Not now: no card", not OWN.has(again, CARD) and #again.out == 0, table.concat(again.out, " | "))
+			local M = OWN.world("Mara - Realm", had("Mara - Realm"))
+			M.advance(3)
+			check("hidden look, Mara with a profile: never a card", not OWN.has(M, CARD) and M.env.FlatUICharDB.ownLookSeen == nil)
+			local U = OWN.world(key, had(key))
+			U.advance(3)
+			tap(U, "Use it")
+			U.advance(1)
+			local profile = U.ns.Setup.PresetOf("starcaller")
+			local same = profile ~= nil
+			for path, value in pairs(profile and profile.values or {}) do
+				same = same and U.ns.Get(path) == value
+			end
+			check("hidden look, Use it: the card goes and Starcaller is made and in use with the look's values, as from its tile",
+				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 3 and OWN.told(U, "Flat UI: using Starcaller.") == 1
+				and U.env.FlatUICharDB.setupOffered == true, table.concat(U.out, " | "))
+			check("hidden look: the theme, fonts, faded experience bar, no clock or target of target, half pet and a name row kept for the target",
+				U.ns.Get("windows.theme") == "dark" and U.ns.Get("unitframes.nameFace") == "arial" and U.ns.Get("unitframes.barTextFace") == "arial"
+				and U.ns.Get("unitframes.barTextOutline") == "thin" and U.ns.Get("fade.xpBar") == true and U.ns.Get("hud.btnClock") == false and U.ns.Get("unitframes.tot") == false
+				and U.ns.Get("unitframes.petSizePct") == 50 and U.ns.Get("unitframes.lookNoPowerText") == true and U.ns.Get("unitframes.strip") == true
+				and U.ns.Get("unitframes.playerName") == false and U.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame ~= nil)
+			local old = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["unitframes.strip"] = false, ["unitframes.petSizePct"] = 75, ["chat.opacity"] = 40,
+				["general.handsOff"] = false }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
+			local O = OWN.world(key, { saved = old, char = { profile = "Starcaller", setupOffered = true } })
+			O.advance(3)
+			local shown = OWN.has(O, CARD)
+			tap(O, "Use it")
+			O.advance(1)
+			local stored = O.env.FlatUIDB.profiles.Starcaller
+			check("hidden look, a Starcaller profile from an older version: the card shows and Use it brings the look's new values and positions, keeping a value of its own",
+				shown and not OWN.has(O, CARD) and O.ns.Profile() == "Starcaller" and #O.ns.Profiles() == 2 and O.ns.Get("unitframes.strip") == true and O.ns.Get("unitframes.petSizePct") == 50
+				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 3,
+				tostring(shown) .. " " .. tostring(O.ns.Get("unitframes.strip")) .. " " .. tostring(O.ns.Get("chat.opacity")))
+		end
+
+		do
+			local key = "Xx Nikkibreanne - Realm"
+			local L = OWN.world(key, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [key] = "Default" } } })
+			local env, slots, cursor = L.env, {}, nil
+			local known = { [686] = true, [695] = true, [348] = true, [980] = true, [172] = true, [688] = true }
+			for n = 1, 72 do
+				slots[n] = (n < 25 or n > 48) and { "spell", 500 + n } or false
+			end
+			slots[1], slots[30] = { "spell", 172 }, { "spell", 695 }
+			env.GetActionInfo = function(n) local s = slots[n] if s then return s[1], s[2] end end
+			env.HasAction = function(n) return slots[n] and true or false end
+			env.GetCursorInfo = function() if cursor then return cursor[1], cursor[2] end end
+			env.ClearCursor = function() cursor = nil end
+			env.PickupAction = function(n) local held = slots[n] or false slots[n] = cursor or false cursor = held or nil end
+			env.PlaceAction = env.PickupAction
+			env.PickupSpell = function(id) cursor = { "spell", id } end
+			if type(env.C_Spell) == "table" then env.C_Spell.PickupSpell = env.PickupSpell end
+			env.IsPlayerSpell = function(id) return known[id] == true end
+			if type(env.C_SpellBook) == "table" then env.C_SpellBook.IsSpellKnown = env.IsPlayerSpell end
+			for _, name in ipairs({ "MultiBarRight", "MultiBarLeft", "MultiBarBottomRight" }) do
+				env[name] = { IsForbidden = function() return false end, IsShown = function() return true end }
+			end
+			L.advance(3)
+			local raw, use = OWN.find(L, "Use it")
+			if use then
+				PT.move(L, PT.centre(L, use))
+				SU.click(raw)
+			end
+			L.advance(1)
+			local LABEL = "Lay out my bars like my old ones"
+			local offered = OWN.has(L, LABEL) and OWN.has(L, "Your bars can take the order of your old ones.")
+			local hit, overlay
+			for _, f in ipairs(L.addonFrames) do
+				local raw = L.rawOf[f]
+				if raw.scripts.PreClick then overlay = raw end
+				if raw.scripts.OnMouseUp and #raw.fonts == 0 and raw.width == 240 then hit = raw end
+			end
+			if hit then SU.click(hit) end
+			local ticked = OWN.has(L, "5 bar buttons take the order of your old bars; what is in the way goes to another bar.")
+			if overlay then PT.fire(overlay, "PreClick", "LeftButton", false) end
+			local function at(n) return slots[n] and slots[n][2] or nil end
+			local aside = at(25) == nil and at(26) == 502 and at(27) == 503 and at(28) == 504 and at(29) == 561
+			local kept = true
+			for n = 5, 12 do kept = kept and at(n) == 500 + n end
+			local laid = L.env.FlatUICharDB.readyBarsLaid
+			check("hidden look, the bar offer: with every button taken it offers the old layout, off at first, and the tick says how many buttons change", offered and hit ~= nil and ticked)
+			check("hidden look, Lay out my bars like my old ones: what was in the way goes to an empty button of bar 4 or 5, the look's spells take their buttons in order and the rest stays",
+				at(1) == 695 and at(2) == 348 and at(3) == 980 and at(4) == 172 and at(61) == 688 and at(30) == nil and aside and kept and at(49) == 549 and cursor == nil,
+				table.concat({ tostring(at(1)), tostring(at(2)), tostring(at(3)), tostring(at(4)), tostring(at(61)), tostring(at(25)), tostring(at(26)), tostring(at(29)) }, ","))
+			check("hidden look, the layout is told after the reload and no button is kept from it for good", type(laid) == "table" and laid.placed == 5 and laid.aside == 5 and laid.stuck == 0
+				and L.env.FlatUICharDB.readyBars[1] == "filled" and L.env.FlatUICharDB.readyBars[61] == "filled" and L.env.FlatUICharDB.readyBars[5] ~= "filled",
+				type(laid) == "table" and (laid.placed .. "/" .. laid.aside .. "/" .. laid.stuck) or "none")
 		end
 
 		do
