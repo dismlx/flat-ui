@@ -100557,8 +100557,9 @@ TOC.guard(function()
 			local r = all(text)[1]
 			ys[#ys + 1], xs[#xs + 1] = r.points[1][5], r.points[1][4]
 		end
-		check("ctclassic: drawing: the older a number the higher it is, and the fifth and sixth go to the next column, 112 units to the right", both[1].points[1][5] > both[2].points[1][5] and both[2].points[1][5] > ys[2] and ys[2] > ys[3]
-			and xs[1] == 0 and xs[2] == 0 and xs[3] == 0 and xs[4] == 112 and xs[5] == 112, table.concat(ys, ",") .. " | " .. table.concat(xs, ","))
+		local wordHeight = all("(Dodge)")[1].font[2]
+		check("ctclassic: drawing: the older a number the higher it is, and the fifth and sixth go to the next column, 112 units to the right for a number of the Size and less for a smaller word", both[1].points[1][5] > both[2].points[1][5] and both[2].points[1][5] > ys[2] and ys[2] > ys[3]
+			and xs[1] == 0 and xs[2] == 0 and xs[3] == 0 and near(xs[4], 112 * wordHeight / 35, 1e-9) and xs[5] == 112, table.concat(ys, ",") .. " | " .. table.concat(xs, ",") .. " | " .. tostring(wordHeight))
 		check("ctclassic: drawing: a critical hit pops although How a number appears is Plainly", all("824")[1].font[2] == 64, all("824")[1].font[2])
 		check("ctclassic: drawing: White and yellow, then the heal green 0", colour(all("510")[1]) == "1,1,0" and colour(all("215")[1]) == "0,1,0", colour(all("510")[1]) .. " " .. colour(all("215")[1]))
 		local base = xy(all("412")[1])
@@ -100569,7 +100570,7 @@ TOC.guard(function()
 		ns.Set("combattext.classicColour", "portrait")
 		ns.Set("combattext.classicSigns", true)
 		drawing.draw(stage)
-		check("ctclassic: drawing: signs put - before a hit and + before a heal, and none before a word (the character has its own -412, -824 and Dodge)", #all("-412") == 3 and #all("+215") == 1 and #all("-510") == 1 and #all("(Dodge)") == 2 and #all("-824") == 2,
+		check("ctclassic: drawing: signs put - before a hit and + before a heal, and none before a word (the character has its own -412, -824, -510 and Dodge, and the Outgoing area its own Dodge)", #all("-412") == 3 and #all("+215") == 1 and #all("-510") == 2 and #all("(Dodge)") == 3 and #all("-824") == 2,
 			#all("-412") .. #all("+215") .. #all("-510") .. #all("(Dodge)") .. #all("-824"))
 		ns.Set("combattext.classicSigns", false)
 		ns.Set("combattext.partial", "word")
@@ -100833,6 +100834,7 @@ TOC.guard(function()
 	local W = newWorld({ uiScale = 1, uiSize = true, cooldowns = true })
 	W.login()
 	W.flush()
+	W.spots().FlatUICooldowns = nil
 	local ns, env = W.ns, W.env
 	local function allClean(w) return #w.violations == 0 and #w.errors == 0 end
 	local function problems(w) return table.concat(w.violations, " | "):sub(1, 300) .. " ## " .. table.concat(w.errors, " | "):sub(1, 300) end
@@ -101113,7 +101115,19 @@ TOC.guard(function()
 			local left = anchor + (p[4] or 0) - (p[1]:find("RIGHT") and raw.width or p[1]:find("LEFT") and 0 or raw.width / 2)
 			return left, left + raw.width
 		end
-		local heights = {}
+		local heights, kept = {}, {}
+		for _, r in ipairs(panelRaw().regions) do
+			if r.kind == "FontString" then
+				kept[r] = r.GetStringHeight
+				function r.GetStringHeight()
+					local h = r.textHeight or (r.font and r.font[2]) or 12
+					if r.width and r.width > 0 and r.wordWrap ~= false then
+						return h * math.max(1, math.ceil(r.GetStringWidth() / r.width))
+					end
+					return h
+				end
+			end
+		end
 		for _, how in ipairs({ "button", "both" }) do
 			for _, ticks in ipairs({ "none", "button" }) do
 				ns.Set("movers.centreWith", how)
@@ -101137,7 +101151,10 @@ TOC.guard(function()
 				heights[how .. "," .. ticks] = panel.height
 			end
 		end
-		check("sdmove: the panel is taller for a longer line about centring", heights["both,button"] > heights["button,none"] and heights["button,none"] >= 112, heights["both,button"] .. " " .. heights["button,none"])
+		for r, fn in pairs(kept) do
+			r.GetStringHeight = fn
+		end
+		check("sdmove: the panel is taller for a longer line about centring, as the line wraps", heights["both,button"] > heights["button,none"] and heights["button,none"] >= 112, heights["both,button"] .. " " .. heights["button,none"])
 		ns.Set("movers.centreWith", "button")
 		ns.Set("movers.centreAll", "button")
 		check("sdmove: the panel is back", draw() == base)
