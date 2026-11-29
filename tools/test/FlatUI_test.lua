@@ -37348,7 +37348,6 @@ local function extendFrame(W, f, self)
 	flag("SetClampedToScreen", "clamped")
 	flag("SetToplevel", "toplevel")
 	flag("EnableKeyboard", "keyboard")
-
 	function f.SetPropagateKeyboardInput(_, v) f.propagate = v end
 	if f.objectType == "EditBox" then
 		f.editText, f.focus = "", false
@@ -38127,7 +38126,6 @@ local function mworld(opts)
 				return base(...)
 			end
 		end
-
 		local hide = traw.Hide
 		traw.Hide = function(...)
 			if W.inBlizzard == 0 then
@@ -38872,7 +38870,6 @@ local function updaterFrames(W)
 	local n = 0
 	for _, f in ipairs(W.updaters) do
 		if f.scripts and f.scripts.OnUpdate and not f.dividers and not idleRunner(f) then
-
 			n = n + 1
 		end
 	end
@@ -38922,7 +38919,6 @@ TOC.guard(function()
 	end)())
 	local cl, cb, cw, ch = W.rectOf(W.handle("Character"))
 	check("handles: and it covers the window, which opened 6 under the player frame", near(cl, 16) and near(cb + ch, 1080 - 126) and near(cw, 338) and near(ch, 424), g(cl) .. "," .. g(cb))
-
 	W.closeWindow("CharacterFrame")
 	W.run(0.25)
 	check("handles: and loses it when the window closes", not W.handle("Character").shown)
@@ -38933,7 +38929,6 @@ TOC.guard(function()
 	W.slash("move")
 	check("handles: the slash command opens them again, without a second set of frames", #W.handles() == 21 and
  #W.shownHandles() == 19, #W.handles() .. " " .. #W.shownHandles())
-
 	W.slash("move")
 	check("handles: and closes them", #W.shownHandles() == 0)
 	check("handles: no violation", allClean(W), problems(W))
@@ -39130,7 +39125,6 @@ TOC.guard(function()
 	local afterRight = pts(W, W.env.UIErrorsFrame)
 	check("movers mode: an arrow moves the chosen frame 1 unit and takes the key", near(l1, l0 + 1) and keys.propagate == false, g(l1))
 	W.now = W.now + 1.5
-
 	W.keys.shift = true
 	M.key(W, "UP")
 	local _, b1 = W.rectOf(f)
@@ -39209,7 +39203,6 @@ TOC.guard(function()
 	check("movers mode: and the changes of before the fight are still the ones it asks about",
  cui.askText:GetText() == "1 frame moved." and C.rawOf[cui.ask].shown)
 	M.click(M.find(C, nil, "Keep"), C)
-
 	check("movers mode: the options window returns once, at the end", PC.opened == 1 and PC.shown and #C.shownHandles() == 0)
 	check("movers mode: after a fight with nothing open, the end of it opens nothing", (function()
 		C.combat = true
@@ -39226,7 +39219,6 @@ TOC.guard(function()
 	C.combat = false
 	C.fire("PLAYER_REGEN_ENABLED")
 	check("movers mode: and the end of that fight opens nothing", #C.shownHandles() == 0 and not C.rawOf[cui.bar].shown)
-
 
 	local N = mwBefore({}, function(world)
 		world.rawOf[world.env.UIErrorsFrame].fault.rect = "secret"
@@ -39364,7 +39356,6 @@ TOC.guard(function()
 	W.slash("move")
 	local S, mui = W.ns.MoversMode.State()
 	local zui = Z.State()
-
 	local function lit(texture) return texture ~= nil and W.rawOf[texture].shown == true end
 	for name in pairs(W.ns.MoverKit.handles) do
 		if name ~= "UIErrorsFrame" and name ~= "AlertFrame" then
@@ -39422,7 +39413,6 @@ TOC.guard(function()
 		end
 	end)())
 
-
 	S.hidden = {}
 	W.ns.Set("panel.snapFrames", "off")
 	W.drag("Alerts", 100, 500)
@@ -39450,7 +39440,6 @@ TOC.guard(function()
 	check("snap: Distribute across leaves the outer two and makes the two gaps the same", near(boxes[1][1], 100) and near(boxes[3][1], 1400) and math.abs(gapA - gapB) < 1, tostring(gapA) .. " " .. tostring(gapB))
 	W.ns.MoversMode.Select(nil)
 	check("snap: letting go of them hides the group actions", next(S.chosen) == nil and not W.rawOf[mui.groupBody].shown)
-
 	check("snap: no violation", allClean(W), problems(W))
 end)
 
@@ -39879,7 +39868,6 @@ TOC.guard(function()
 	W.keys.alt = false
 	local e = entry(W, "CharacterFrame")
 	check("picker: it is saved as a window, where it opened clear of the player frame", e and e.kind == "window" and e.point == "TOPLEFT" and near(e.x, 16) and near(e.y, -126), e and (e.point .. " " .. g(e.x) .. "," .. g(e.y)))
-
 	W.drag("Character", 500, 300)
 	check("picker: dragged", pts(W, W.env.CharacterFrame) == "TOPLEFT>UIParent:TOPLEFT 500,-356 @1", pts(W, W.env.CharacterFrame))
 	W.closeWindow("CharacterFrame")
@@ -39934,7 +39922,6 @@ TOC.guard(function()
 		X.run(2)
 	end
 	check("combat: events, a window opening and the check queue nothing more than in a world with nothing saved", queued() - base == controlQueued() - controlBase and allClean(W), queued() - base)
-
 	check("combat: and the window the panel manager placed is not moved in combat", pts(W, W.env.CharacterFrame) == "TOPLEFT>UIParent:TOPLEFT 16,-116 @1", pts(W, W.env.CharacterFrame))
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
@@ -39965,8 +39952,6 @@ TOC.guard(function()
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
 	check("combat ends: they open by themselves, picking as /flatui grab asked", #W.shownHandles() == 9 + OWN_BOXES and W.textFrame("Stop picking") ~= nil)
-
-
 	W.fire("PLAYER_REGEN_DISABLED")
 	W.out = {}
 	W.fire("PLAYER_REGEN_DISABLED")
@@ -40011,7 +39996,6 @@ TOC.guard(function()
 	local good = { point = "TOP", x = -304, y = -320, kind = "hud" }
 	local saved = opt({ ["bags.bank"] = "game" }, {
 		UIErrorsFrame = good,
-
 		AlertFrame = "text", ZoneTextFrame = 5, SubZoneTextFrame = true,
 		EventToastManagerFrame = { point = "MIDDLE", x = 1, y = 1 },
 		UIWidgetTopCenterContainerFrame = { point = "TOP", x = nan, y = 1 },
@@ -40160,7 +40144,6 @@ for _, addon in ipairs({ "MoveAny", "MoveAnything", "BlizzMove", "EditModeExpand
 	check(addon .. " loaded: the status says why", has(W.status(), "Movers: " .. addon .. " is loaded, so frames are not moved.") and W.line("Movers") == "Movers: on, 0 moved", W.status())
 	local said = { W.slash("move"), W.slash("grab"), W.slash("move reset") }
 	local line = ("Flat UI: Movers are off while %s is loaded. A fixed tooltip stays at the bottom right."):format(addon)
-
 	check(addon .. " loaded: the commands say so", said[1] == line and said[2] == line and said[3] == line and #W.shownHandles() == 0, table.concat(said, "|"))
 	W.editMode(true)
 	check(addon .. " loaded: Edit Mode opens nothing", #W.shownHandles() == 0 and allClean(W), problems(W))
@@ -40433,7 +40416,6 @@ TOC.guard(function()
 	check("five frames fail: the other modules are not affected", W.line("Cast bars") == control.line("Cast bars") and W.line("Windows") == control.line("Windows") and W.line("Tooltip") == control.line("Tooltip"))
 	local said = W.slash("move")
 	check("five frames fail: the commands say so", said == "Flat UI: Movers stopped. /flatui status shows why.", said)
-
 	W.editMode(true)
 	W.openWindow("CharacterFrame")
 	W.run(2)
@@ -40492,7 +40474,6 @@ TOC.guard(function()
 		return false
 	end
 	local W = without("GetTime", function(W)
-
 		for _ = 1, 14 do
 			W.gamePlaces("UIErrorsFrame", "TOP", 0, -122)
 			W.run(0.5)
@@ -40641,7 +40622,6 @@ TOC.guard(function()
 		and W.tipCalls("GetWidth") > 0 and W.tipCalls("GetHeight") > 0, tipPts(W))
 	W.leave()
 	check("tooltip at the cursor: no violation", allClean(W), problems(W))
-
 end)
 TOC.guard(function()
 	local failures = {}
@@ -40669,9 +40649,13 @@ TOC.guard(function()
 	end
 	check("tooltip at the cursor: all nine points, offsets, UI scales and tooltip scales put the point where the cursor and offsets say", #failures == 0, table.concat(failures, "; "):sub(1, 400))
 	local W = tw({ ["tooltip.mode"] = "cursor", ["tooltip.x"] = -200, ["tooltip.y"] = 200 })
+	W.cursor = { 500, 100 }
+	W.hover(W.panel)
+	check("tooltip at the cursor: negative and positive offsets", atSpot(W, "BOTTOMLEFT", 300, 300), spot(W, "BOTTOMLEFT"))
+	W.leave()
 	W.cursor = { 100, 100 }
 	W.hover(W.panel)
-	check("tooltip at the cursor: negative and positive offsets", atSpot(W, "BOTTOMLEFT", -100, 300), spot(W, "BOTTOMLEFT"))
+	check("tooltip at the cursor: an offset that would put it past the left edge puts it on the cursor's other side, mirrored", atSpot(W, "BOTTOMRIGHT", 300, 300), spot(W, "BOTTOMRIGHT"))
 end)
 
 TOC.guard(function()
@@ -41466,7 +41450,6 @@ local function cw(options, extra, prep)
 	local o = extra or {}
 	o.layout = o.layout or {}
 	o.layout.casts = o.layout.casts or true
-
 	o.saved = o.saved or opt(options or {})
 	return mwBefore(o, prep)
 end
@@ -42093,8 +42076,9 @@ TOC.guard(function()
 	W.slash("move")
 	W.press("Pick a frame")
 	check("picker button: starts the picker", W.pickTag() and W.pickTag().shown and has(outText(W), "Point at a frame and press Alt to take it."), outText(W))
-	W.press("Pick a frame")
-	check("picker button: pressed again it stops it", not W.pickTag().shown and not W.pickBox().shown)
+	check("picker button: while it picks it reads Stop picking", W.textFrame("Stop picking") ~= nil and W.textFrame("Pick a frame") == nil)
+	W.press("Stop picking")
+	check("picker button: pressed again it stops it", not W.pickTag().shown and not W.pickBox().shown and W.textFrame("Pick a frame") ~= nil)
 	W.press("Pick a frame")
 	W.press("Done")
 	check("picker button: Done stops it and closes the handles", not W.pickTag().shown and #W.shownHandles() == 0 and not W.textFrame("Movers").shown)
@@ -42185,7 +42169,8 @@ TOC.guard(function()
 	local was = snap(W, W.env.CharacterFrame)
 	W.slash("move")
 	local hl, hb, hw, hh = W.rectOf(W.handle("Character"))
-	check("scaled window: the handle covers the window in the units of UIParent", near(hl, 16, 1e-6) and near(hb, 1189.9, 1e-6) and near(hw, 304.2, 1e-6) and near(hh, 381.6, 1e-6), g(hl) .. "," .. g(hb) .. " " .. g(hw) .. "x" .. g(hh))
+	check("scaled window: the handle covers the window in the units of UIParent, opened 10 lower to clear the player frame", near(hl, 16, 1e-6) and near(hb, 1179.9, 1e-6)
+ and near(hw, 304.2, 1e-6) and near(hh, 381.6, 1e-6), g(hl) .. "," .. g(hb) .. " " .. g(hw) .. "x" .. g(hh))
 	W.drag("Character", 500, 300)
 	local e = entry(W, "CharacterFrame")
 	check("scaled window: the entry is in the units of UIParent", e and e.point == "TOPLEFT" and near(e.x, 500, 1e-6) and near(e.y, -1005.9, 1e-6) and e.scale == nil, e and (g(e.x) .. "," .. g(e.y)))
@@ -42283,12 +42268,13 @@ TOC.guard(function()
 		and near(o.top.color[4], 0.6) and near(W.backdropOn(f).color[1], 0x17 / 255, 1e-3) and near(W.backdropOn(f).color[4], 0.45), o and g(o.thick))
 	local bar = W.textFrame("Movers")
 	check("the bar: above the handles, 440 by 156, near the bottom of the screen", bar.strata == "FULLSCREEN_DIALOG" and bar.width == 440 and bar.height == 156 and pts(W, bar) == "BOTTOM>UIParent:BOTTOM 0,220 @1" and bar.mouse == true, pts(W, bar))
-	check("the bar: the hint and the line about every frame", W.textFrame("Drag to move. Scroll or Shift and scroll to nudge. Ctrl and scroll to scale. Right-click to reset.") ~= nil
+	check("the bar: the hint and the line about every frame", W.textFrame("Drag to move. Scroll or Shift and scroll to nudge. Ctrl and scroll to scale. Right-click to reset, Shift and right-click to hide a HUD frame.") ~= nil
 		and W.textFrame("Every frame can be moved here. A grey box moves with the frame it hangs from. A hidden frame the game has not placed yet has no box.") ~= nil)
 	local button = W.barButton("Reset all")
-	button.scripts.OnMouseUp(button, "RightButton")
-	button.scripts.OnMouseUp(button, "RightButton")
-	check("the bar: a button answers the left button only", next(W.spots()) == nil and not has(outText(W), "Moved frames are back"))
+	W.clickOn(button, "RightButton")
+	W.clickOn(button, "RightButton")
+	check("the bar: a button answers the left button only",
+ next(W.spots()) == nil and not has(outText(W), "Moved frames are back"))
 	check("handle size: no violation", allClean(W), problems(W))
 end)
 TOC.guard(function()
@@ -42344,14 +42330,14 @@ TOC.guard(function()
 		{ "CommunitiesFrame", "Guild" }, { "DressUpFrame", "Dressing room" }, { "TaxiFrame", "Flight paths" }, { "TradeFrame", "Trade" }, { "ProfessionsFrame", "Professions" },
 		{ "LFGParentFrame", "Looking For Group" }, { "SocialUIFrame", "Social" }, { "ChannelFrame", "Channels" }, { "RaidParentFrame", "Raid" },
 		{ "OpenMailFrame", "Open Mail" }, { "QuestLogPopupDetailFrame", "Quest Log" }, { "ItemTextFrame", "Book" } }
-	local W = mw({ layout = { loaded = true }, saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }) })
+	local W = mw({ layout = { loaded = true }, saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed", ["bags.bank"] = "game" }) })
 	for _, w in ipairs(WINDOWS) do
 		W.openWindow(w[1])
 	end
 	W.openWindow("AddonList")
 	W.slash("move")
 	local wrong = {}
-	check("listed frames: a handle for each of the 4 and the 3 of Edit Mode and the tooltip and the 22 windows and the 2 enemy cooldown bars, and none for the Addons window", #W.shownHandles() == 4 + 3 + 1 + 22 + 2
+	check("listed frames: a handle for each of the 4 and the 3 of Edit Mode and the tooltip and the 22 windows and the 2 enemy cooldown bars, Flat UI's own and the Compare gear button, and none for the Addons window", #W.shownHandles() == 4 + 3 + 1 + 22 + 2 + OWN_BOXES + 1
 		and W.handle("Addons") == nil, #W.shownHandles())
 	for i, h in ipairs(HUD) do
 		pcall(W.drag, h[2], 100 + i * 20, 300)
@@ -42599,11 +42585,11 @@ TOC.guard(function()
 	check("picker: the box is an accent border of two pixels with no fill", o and near(o.r, accR) and near(o.g, accG) and near(o.b, accB) and near(o.thick, 2 * 768 / 1080, 1e-6) and not o.backShown, o and tostring(o.backShown))
 	check("picker: the tag is a frame of 1 by 1 and the box is above the game's frames", W.pickTag().width == 1 and W.pickTag().height == 1 and box.strata == "HIGH" and W.pickTag().strata == "TOOLTIP")
 	local bar = {}
-	for _, label in ipairs({ "Pick a frame", "Reset all", "Done" }) do
+	for _, label in ipairs({ "Stop picking", "Reset all", "Centre ticked", "Done" }) do
 		local b = W.barButton(label)
-		bar[#bar + 1] = ("%s %sx%s"):format(label, g(b.width), g(b.height))
+		bar[#bar + 1] = b and ("%s %sx%s"):format(label, g(b.width), g(b.height)) or (label .. " missing")
 	end
-	check("the bar: three buttons of 22 high and 110, 130 and 70 wide", table.concat(bar, ", ") == "Pick a frame 110x22, Reset all 130x22, Done 70x22", table.concat(bar, ", "))
+	check("the bar: four buttons of 28 high and 100, 132, 96 and 70 wide, the first reading Stop picking while it picks", table.concat(bar, ", ") == "Stop picking 100x28, Reset all 132x28, Centre ticked 96x28, Done 70x28", table.concat(bar, ", "))
 end)
 
 TOC.guard(function()
@@ -42886,7 +42872,7 @@ TOC.guard(function()
 	local W = mw()
 	W.slash("move")
 	check("list: the frames behind Subzone text and Event toasts exist and have no handle, since what they show is placed by other frames", W.env.SubZoneTextFrame ~= nil and W.env.EventToastManagerFrame ~= nil
-		and W.handle("Subzone text") == nil and W.handle("Event toasts") == nil and table.concat(W.shownHandles(), ",") == "Alerts,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Minimap,Player frame,Top widgets,Zone text", table.concat(W.shownHandles(), ","))
+		and W.handle("Subzone text") == nil and W.handle("Event toasts") == nil and table.concat(W.shownHandles(), ",") == "Absorb shields,Alerts,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Minimap,Ping bar,Player frame,Proc art,Reload notice,Top widgets,Trinket queue,Zone text", table.concat(W.shownHandles(), ","))
 	W.drag("Alerts", 1000, 500)
 	W.keys.ctrl = true
 	W.wheel("Alerts", 1)
@@ -42911,7 +42897,7 @@ end)
 TOC.guard(function()
 	local W = tw({ ["tooltip.mode"] = "cursor" })
 	W.slash("move")
-	check("tooltip handle: none while the tooltip follows the cursor", W.handle("Tooltip") == nil and table.concat(W.shownHandles(), ",") == "Alerts,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Minimap,Player frame,Top widgets,Zone text", table.concat(W.shownHandles(), ","))
+	check("tooltip handle: none while the tooltip follows the cursor", W.handle("Tooltip") == nil and table.concat(W.shownHandles(), ",") == "Absorb shields,Alerts,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Minimap,Ping bar,Player frame,Proc art,Reload notice,Top widgets,Trinket queue,Zone text", table.concat(W.shownHandles(), ","))
 	W.change("tooltip.mode", "Fixed")
 	W.run(0.25)
 	check("tooltip handle: it appears within a quarter of a second of choosing Fixed, over the box of Edit Mode", W.handle("Tooltip") ~= nil and W.handle("Tooltip").shown
@@ -42928,7 +42914,7 @@ end)
 TOC.guard(function()
 	local W = mw({ layout = { tooltip = true }, saved = opt({}, { FlatUITooltip = { point = "BOTTOMRIGHT", x = -500, y = 100, kind = "hud" } }) })
 	W.editMode(true)
-	check("tooltip handle: with the module off Edit Mode opens six handles (four and the two enemy cooldown bars) and none for the tooltip, and the saved spot is kept", W.handle("Tooltip") == nil and #W.shownHandles() == 6 and entry(W, "FlatUITooltip") ~= nil, #W.shownHandles())
+	check("tooltip handle: with the module off Edit Mode opens six handles (four and the two enemy cooldown bars) and Flat UI's own, and none for the tooltip, and the saved spot is kept", W.handle("Tooltip") == nil and #W.shownHandles() == 6 + OWN_BOXES and entry(W, "FlatUITooltip") ~= nil, #W.shownHandles())
 end)
 
 TOC.guard(function()
@@ -42965,8 +42951,8 @@ TOC.guard(function()
 	if handle then
 		l, b, w, h = W.rectOf(handle)
 	end
-	check("ctlook: handle: Combat text: you shows with the others, a box 160 by 40 centred 170 left of and 30 below the middle of the screen", handle ~= nil and handle.shown and near(l, 710) and near(b, 490) and near(w, 160)
-		and near(h, 40) and #W.shownHandles() == #off.shownHandles() + 1 and off.handle("Combat text: you") == nil, tostring(l) .. "," .. tostring(b))
+	check("ctlook: handle: Combat text: you shows with the others and Combat text: alerts, a box 160 by 40 centred 170 left of and 30 below the middle of the screen", handle ~= nil and handle.shown and near(l, 710) and near(b, 490) and near(w, 160)
+		and near(h, 40) and #W.shownHandles() == #off.shownHandles() + 2 and W.handle("Combat text: alerts") ~= nil and off.handle("Combat text: you") == nil, tostring(l) .. "," .. tostring(b))
 	check("ctlook: handle: the middle of the box is where the first number starts", spot(W) == "790,510" and at(hit(W, "HEAL")) == "790,510", spot(W))
 	W.run(2, 0.5)
 	W.change("combattext.own", "Off")
@@ -43018,10 +43004,10 @@ TOC.guard(function()
 	local back = spot(W)
 	W.ns.NewProfile("Third")
 	local imported = W.ns.ImportProfile(text)
-	check("ctlook: handle: the spot comes through an export and an import, and a new profile starts at the default", imported and spot(W) == "180,320" and fresh == "790,510" and back == "180,320", fresh .. " " .. back .. " " .. spot(W))
+	check("ctlook: handle: the spot comes through an export and an import, and a new profile starts at the spot of the base layout", imported and spot(W) == "180,320" and fresh == "710.25,599.063" and back == "180,320", fresh .. " " .. back .. " " .. spot(W))
 	W.ns.UseProfile("Other")
 	W.run(2, 0.5)
-	check("ctlook: handle: after a change of profile a number starts at the spot of the profile in use", at(hit(W, "HEAL")) == "790,510", at(nil))
+	check("ctlook: handle: after a change of profile a number starts at the spot of the profile in use", at(hit(W, "HEAL")) == fresh, at(hit(W, "HEAL")))
 	check("ctlook: handle: no violations or errors", allClean(W), problems(W))
 	local O = mw({ worldText = true, combatText = true, saved = opt({ ["movers.enabled"] = false, ["combattext.where"] = "over" }, { FlatUICombatSelf = { point = "CENTER", x = -300, y = 100, kind = "hud" } }) })
 	O.slash("move")
@@ -43039,7 +43025,7 @@ TOC.guard(function()
 	check("ctlook: handle: when the function the gate names is missing there is no handle", N.handle("Combat text: you") == nil and allClean(N), problems(N))
 	local D = mw({ worldText = true, combatText = true })
 	D.slash("move")
-	check("ctlook: handle: the list of handles of a world with the page on has Combat text: you and Combat text: your hits between Buffs and Enemy cooldowns", table.concat(D.shownHandles(), ","):find("Buffs,Combat text: you,Combat text: your hits,Enemy cooldowns: focus,Enemy cooldowns: target,Error text", 1, true) ~= nil, table.concat(D.shownHandles(), ","))
+	check("ctlook: handle: the list of handles of a world with the page on has Combat text: alerts, Combat text: you and Combat text: your hits between Buffs and Enemy cooldowns", table.concat(D.shownHandles(), ","):find("Buffs,Combat text: alerts,Combat text: you,Combat text: your hits,Enemy cooldowns: focus,Enemy cooldowns: target,Error text", 1, true) ~= nil, table.concat(D.shownHandles(), ","))
 	local out = D.handle("Combat text: your hits")
 	local ol, ob, ow, oh
 	if out then
@@ -43235,9 +43221,10 @@ TOC.guard(function()
 	W.change("tooltip.x", 120)
 	W.update(1 / 60)
 	check("tooltip fixed: and a change of an offset moves nothing", atSpot(W, "BOTTOMLEFT", 1661, 85))
+	W.cursor = { 500, 500 }
 	W.change("tooltip.mode", "At the cursor")
 	W.update(1 / 60)
-	check("tooltip fixed: at the cursor they apply", atSpot(W, "BOTTOMLEFT", 130, -50), spot(W, "BOTTOMLEFT"))
+	check("tooltip fixed: at the cursor they apply", atSpot(W, "BOTTOMLEFT", 620, 440), spot(W, "BOTTOMLEFT"))
 end)
 TOC.guard(function()
 	local W = tw({ ["tooltip.mode"] = "cursor" }, nil, function(W) W.rawOf[W.inner].forbidden = true end)
