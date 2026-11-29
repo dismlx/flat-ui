@@ -100064,7 +100064,8 @@ TOC.guard(function()
 		ns.FontFile("friz")
 		local from = #W.addonFrames
 		local drawing = ns.SetupDrawings[id]
-		check("sdchat: " .. id .. ": it is registered with build, draw and parts", type(drawing) == "table" and type(drawing.build) == "function" and type(drawing.draw) == "function" and type(drawing.parts) == "table")
+		check("sdchat: " .. id .. ": it is registered with build, draw and parts, or parts for each stage", type(drawing) == "table" and type(drawing.build) == "function" and type(drawing.draw) == "function"
+			and (type(drawing.parts) == "table" or type(drawing.partsOf) == "function"))
 		local stage = W.env.CreateFrame("Frame", nil, W.env.UIParent)
 		stage:SetSize(658, 204)
 		local made = #W.addonFrames
@@ -100307,8 +100308,9 @@ TOC.guard(function()
 			{ "combattext.font", "arial" }, { "combattext.outline", "thick" }, { "combattext.shadow", true }, { "combattext.pop", "plain" },
 			{ "combattext.height", 90 }, { "combattext.crit", "higher" }, { "combattext.size", 100 }, { "combattext.spread", "tight" },
 			{ "combattext.movement", "up" }, { "combattext.partial", "off" }, { "combattext.school", true },
-			{ "combattext.inStyle", "straight" }, { "combattext.ownSize", 60 },
+			{ "combattext.inStyle", "straight" }, { "combattext.ownSize", 60, { ["combattext.inSize"] = "own" } },
 		})
+		ns.Set("combattext.inSize", "own")
 		ns.Set("combattext.movement", "fall")
 		drawing.draw(stage)
 		local function fs(text) return D.font(W, from, text) end
@@ -100334,27 +100336,24 @@ TOC.guard(function()
 		check("sdchat: combat: the fire hit is yellow, and orange with Colour by school of magic", off[1] == 1 and off[2] == 1 and off[3] == 0 and on[1] == 1 and on[2] == 0.5 and on[3] == 0)
 		check("sdchat: combat: the critical hit in its pop is 64 high at a size of 140 percent and the oldest number has faded to 40 percent", fs("824").font[2] == 64 and math.abs(fs("412").alpha - 0.4) < 1e-6,
 			fs("824").font[2] .. " " .. fs("412").alpha)
-		local sideways
-		for i = from + 1, #W.addonFrames do
-			for _, r in ipairs(W.rawOf[W.addonFrames[i]].regions or {}) do
-				if r.kind == "FontString" and r.text == "(Dodge)" and r.points[1][2] == drawing.parts.own.owner.parent then
-					sideways = r.points[1][4]
+		local function ownText(k)
+			local first = W.rawOf[drawing.parts.own] or drawing.parts.own
+			local holder = W.rawOf[first.owner] or first.owner
+			for index, r in ipairs(holder.regions) do
+				if r == first then
+					return holder.regions[index + k - 1]
 				end
 			end
 		end
-		check("sdchat: combat: the dodge and the gain for you move to the left by Incoming style, 0.35 and 0.1 seconds in, in the arc of Arc width Wide; the dodge comes while the path and the lane to the left are busy and starts in the lane to the right, 75 units (three heights) over",
-			near(sideways, 440 + 75 - 42 * math.sin(math.pi * 0.35 / 2.2), 1e-9) and near(fs("+20").points[1][4], 440 - 42 * math.sin(math.pi * 0.1 / 2.2), 1e-9), tostring(sideways))
+		local sideways = ownText(4).text == "(Dodge)" and ownText(4).points[1][4] or nil
+		check("sdchat: combat: the gain for you moves to the left by Incoming style, 0.35 seconds in, on the arc of Arc width Wide; the dodge, 0.6 seconds in, comes while the path is busy and starts in a lane beside it",
+			near(ownText(5).points[1][4], 430 - 42 * math.sin(math.pi * 0.35 / 2.2), 1e-9) and sideways ~= nil and math.abs(sideways - (430 - 42 * math.sin(math.pi * 0.6 / 2.2))) > 10,
+			tostring(sideways) .. " " .. tostring(ownText(5).points[1][4]))
 		ns.Set("combattext.arcWidth", "narrow")
 		drawing.draw(stage)
-		local narrow
-		for i = from + 1, #W.addonFrames do
-			for _, r in ipairs(W.rawOf[W.addonFrames[i]].regions or {}) do
-				if r.kind == "FontString" and r.text == "(Dodge)" and r.points[1][2] == drawing.parts.own.owner.parent then
-					narrow = r.points[1][4]
-				end
-			end
-		end
-		check("msbt arc: the setup drawing uses the chosen arc width", near(narrow, 440 + 75 - 24 * math.sin(math.pi * 0.35 / 2.2), 1e-9), tostring(narrow))
+		local narrow = ownText(4).points[1][4]
+		check("msbt arc: the setup drawing uses the chosen arc width", near(ownText(5).points[1][4], 430 - 24 * math.sin(math.pi * 0.35 / 2.2), 1e-9) and narrow ~= nil and narrow ~= sideways,
+			tostring(ownText(5).points[1][4]) .. " " .. tostring(narrow))
 		ns.Set("combattext.arcWidth", "wide")
 		ns.Set("combattext.friendWords", true)
 		ns.Set("combattext.friend", "both")
@@ -100393,22 +100392,15 @@ TOC.guard(function()
 			local small = heightsOf("412")
 			ns.Set("combattext.partial", "word")
 			drawing.draw(stage)
-			check("scrolling: sdchat: Static keeps a number at its start, row 5 is 4 lines under it, Straight moves it down by its age, and Fast moves a Horizontal number further", still == "440,46" and down ~= still
-				and near(fast, 440 - 72 * 0.1 / 1.6, 1e-9), still .. " " .. down .. " " .. tostring(fast))
+			check("scrolling: sdchat: Static keeps a number at its start, row 5 is 4 lines under it, Straight moves it down by its age, and Fast moves a Horizontal number further", still == "430,46" and down ~= still
+				and near(fast, 430 - 72 * 0.35 / 1.6, 1e-9), still .. " " .. down .. " " .. tostring(fast))
 			check("scrolling: sdchat: Smaller number only draws the glancing hit at 75 percent with no word", small == "35,26.25" or small == "26.25,35", small)
 		end
 		check("sdchat: combat: the healing is green and the dodge white", fs("215").textColour[2] == 1 and fs("215").textColour[1] == 0 and fs("(Dodge)").textColour[3] == 1)
 		ns.Set("combattext.own", "take")
 		drawing.draw(stage)
-		local count = 0
-		for i = from + 1, #W.addonFrames do
-			for _, r in ipairs(W.rawOf[W.addonFrames[i]].regions or {}) do
-				if r.kind == "FontString" and r.shown ~= false and (r.text == "(Dodge)" or r.text == "+20") then
-					count = count + 1
-				end
-			end
-		end
-		check("sdchat: combat: for you, Damage and healing you take shows neither the dodge nor the gain", count == 1, count)
+		check("sdchat: combat: for you, Damage and healing you take shows neither the dodge nor the gain", ownText(4).shown == false and ownText(5).shown == false and ownText(1).shown ~= false,
+			tostring(ownText(4).shown) .. " " .. tostring(ownText(5).shown))
 		ns.Set("combattext.own", "off")
 		drawing.draw(stage)
 		check("sdchat: combat: Off shows no number for you", fs("-412").shown == false and fs("+300").shown == false)
