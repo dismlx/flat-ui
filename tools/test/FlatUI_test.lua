@@ -1178,7 +1178,7 @@ local function newFrame(W, parent, opts)
 		end
 	end
 	function f.CreateTexture(_, name, layer, template, sublevel)
-		if name ~= nil or not LAYERS[layer] or template ~= nil or (sublevel ~= nil and (not isnum(sublevel) or sublevel < -8 or sublevel > 7)) then
+		if name ~= nil or (layer ~= nil and not LAYERS[layer]) or template ~= nil or (sublevel ~= nil and (not isnum(sublevel) or sublevel < -8 or sublevel > 7)) then
 			bad(W, "CreateTexture arguments")
 		end
 		if f.fault.createTexture then
@@ -1194,7 +1194,7 @@ local function newFrame(W, parent, opts)
 			f.fault.createTextureAfter = f.fault.createTextureAfter - 1
 		end
 		local t = newRegion(W, self, { protected = f.protected })
-		t.layer, t.sublevel, t.addon = layer, sublevel, true
+		t.layer, t.sublevel, t.addon = layer or "ARTWORK", sublevel, true
 		for level = 2, 6 do
 			local info = debug.getinfo(level, "S")
 			if not info then
@@ -1491,6 +1491,13 @@ local function newFrame(W, parent, opts)
 		f.movable = v
 	end
 	function f.IsMovable() return f.movable == true end
+	function f.SetToplevel(_, v)
+		if type(v) ~= "boolean" then
+			bad(W, "SetToplevel: a boolean is expected")
+		end
+		f.toplevel = v
+	end
+	function f.IsToplevel() return f.toplevel == true end
 	function f.RegisterForDrag(_, ...)
 		for index = 1, select("#", ...) do
 			if type((select(index, ...))) ~= "string" then
@@ -79254,14 +79261,14 @@ TOC.guard(function()
 		local control = K.mw({ layout = T.layout })
 		check("bxblocks: defaults: no bar is named, held or told about, and the game is not asked which bars are on", W.ns.BlockLabel(T.bar6) == nil and W.ns.BlockOf("MultiBar5Button1") == nil
 			and not held(W, T.bar6) and not held(W, T.pet) and W.toggleCalls == 0 and W.line("Movers") == "Movers: on, 0 moved" and K.allClean(W), W.toggleCalls .. W.line("Movers"))
-		check("bxblocks: defaults: the page is on with no line under it, no frame is made and no spot is saved", W.line("Bar blocks") == "Bar blocks: on" and #W.addonFrames == #control.addonFrames
-			and spotKeys(W) == spotKeys(control) and lines(W, "Bar blocks: on") == 1, #W.addonFrames .. " " .. #control.addonFrames)
+		check("bxblocks: defaults: the page is on with no line under it, no frame is made and no spot is saved", W.line("Class and item bars") == "Class and item bars: on" and #W.addonFrames == #control.addonFrames
+			and spotKeys(W) == spotKeys(control) and lines(W, "Class and item bars: on") == 1, #W.addonFrames .. " " .. #control.addonFrames)
 		W.slash("move")
 		check("bxblocks: defaults: /flatui move has the game's names for the bars", W.handle("Action bar 6") ~= nil and W.handle("Class spells") == nil, table.concat(W.shownHandles(), ","))
 		local out = W.slash("blocks")
 		check("bxblocks: defaults: /flatui blocks lists the three blocks and the pet bar", out == "Class spells: no bar\nBuffs to apply: no bar\nConsumables: no bar\nPet bar: where the game puts it", out)
 		local off = world({ ["blocks.enabled"] = false, ["blocks.classBar"] = "bar6", ["blocks.classPlace"] = "aboveLeft" })
-		check("bxblocks: defaults: with the page off the labels are the game's and nothing is held", off.line("Bar blocks") == "Bar blocks: off" and off.ns.BlockLabel(T.bar6) == nil and not held(off, T.bar6)
+		check("bxblocks: defaults: with the page off the labels are the game's and nothing is held", off.line("Class and item bars") == "Class and item bars: off" and off.ns.BlockLabel(T.bar6) == nil and not held(off, T.bar6)
 			and off.status():find("Class spells", 1, true) == nil, off.status())
 	end)
 	TOC.guard(function()
@@ -79484,23 +79491,23 @@ TOC.guard(function()
 		local M = world(options, flag(true))
 		M.change("movers.systems", false)
 		M.flush()
-		check("bxblocks: status: with the game's own frames off the bars are not placed and the status says so", M.status():find("Bar blocks: Move the game's own frames is off, so the bars are not placed.", 1, true) ~= nil
+		check("bxblocks: status: with the game's own frames off the bars are not placed and the status says so", M.status():find("Class and item bars: Move the game's own frames is off, so the bars are not placed.", 1, true) ~= nil
 			and M.status():find("still stacks", 1, true) == nil, (M.status():gsub(string.char(10), " | ")))
 		local V = world(options, flag(true))
 		V.change("movers.keep", false)
 		V.flush()
-		check("bxblocks: status: with Keep moved frames in place off the game puts them back", V.status():find("Bar blocks: Keep moved frames in place is off, so the game puts the bars back.", 1, true) ~= nil, V.status())
+		check("bxblocks: status: with Keep moved frames in place off the game puts them back", V.status():find("Class and item bars: Keep moved frames in place is off, so the game puts the bars back.", 1, true) ~= nil, V.status())
 		local E = world(options, flag(true))
 		E.change("movers.enabled", false)
 		E.flush()
-		check("bxblocks: status: with Movers off the bars are not placed and the status says so", E.status():find("Bar blocks: Movers are off, so the bars are not placed.", 1, true) ~= nil
+		check("bxblocks: status: with Movers off the bars are not placed and the status says so", E.status():find("Class and item bars: Movers are off, so the bars are not placed.", 1, true) ~= nil
 			and E.status():find("still stacks", 1, true) == nil, (E.status():gsub(string.char(10), " | ")))
 		local Q = world(options, flag(true))
 		Q.change("blocks.petPlace", "Where the game puts it")
 		Q.change("blocks.classPlace", "Where its handle is")
 		Q.change("blocks.buffsPlace", "Where its handle is")
 		Q.flush()
-		check("bxblocks: status: with nothing to place there is no gate line", Q.status():find("Bar blocks: Move", 1, true) == nil and Q.status():find("still stacks", 1, true) == nil, Q.status())
+		check("bxblocks: status: with nothing to place there is no gate line", Q.status():find("Class and item bars: Move", 1, true) == nil and Q.status():find("still stacks", 1, true) == nil, Q.status())
 	end)
 	TOC.guard(function()
 		local off = { true, true, true, true, false, true, true }
@@ -80226,7 +80233,7 @@ TOC.guard(function()
 		and has(lines, "Class list: 16 buffs, ") and has(lines, "Time limit: 60 s. Hangs above the bars."), lines)
 	W.change("ownbuffs.which", "Both")
 	check("own buffs: and both groups when Both", has(W.slash("buffs check"), "Groups on: class, time."))
-	local test = W.slash("test")
+	local test = W.slash("test icons")
 	local B = OB.mod(W)
 	local on = 0
 	for _, icon in ipairs(B.sample or {}) do
@@ -80287,10 +80294,10 @@ TOC.guard(function()
 	W.change("ownbuffs.limit", 60)
 	check("own buffs: the class of the player is asked of the game once", asks <= 1 and (W.au.calls.UnitClassBase or 0) == asks, tostring(W.au.calls.UnitClassBase))
 	W.beginFight()
-	check("own buffs: in a fight the test says it shows out of combat only", has(W.slash("test"), "Your buffs: the test shows out of combat only."))
+	check("own buffs: in a fight the test says it shows out of combat only", has(W.slash("test icons"), "Your buffs: the test shows out of combat only."))
 	W.endFight()
 	W.flush()
-	W.slash("test")
+	W.slash("test icons")
 	W.advance(6)
 	local still = 0
 	for _, icon in ipairs(B.sample or {}) do
@@ -80389,13 +80396,13 @@ TOC.guard(function()
 	pass()
 	check("own buffs: and shows them when it does", #shown() == 3)
 	R.change("ownbuffs.iconBorder", false)
-	R.slash("test")
+	R.slash("test icons")
 	pass()
 	check("gap bars: own buffs: Icon border off takes the border and the dark background off the sample icons", B.sample[1] ~= nil and B.sample[1].outline.shown == false and B.sample[1].outline.backdropOn == false)
 	R.advance(9)
 	R.change("ownbuffs.iconBorder", true)
 	pass()
-	R.slash("test")
+	R.slash("test icons")
 	pass()
 	check("own buffs: while the test shows, the reading path leaves its icons hidden, and they come back after it", #shown() == 0 and (function()
 		R.advance(9)
@@ -80404,7 +80411,7 @@ TOC.guard(function()
 	end)())
 	local C = OB.up()
 	OB.buff(C, 20154, 30)
-	C.slash("test")
+	C.slash("test icons")
 	C.advance(9)
 	local icons = 0
 	for _, icon in ipairs(OB.mod(C).icons) do
@@ -80436,7 +80443,7 @@ TOC.guard(function()
 	check("own buffs: ClassData.lua cites no mirror line that is not a spell reference, and cites the DB2 file for the other IDs", not T.text:find("Blizzard_HousingDashboard", 1, true) and not T.text:find("SoundKitConstants", 1, true)
 		and not T.text:find("ActionButtonUtil", 1, true) and not T.text:find("OverrideActionBar", 1, true) and T.text:find("-- 498, 5573, 458312: SpellName_1.60.1.70245.csv", 1, true) and T.dbCited > 40, tostring(T.dbCited))
 	W.change("ownbuffs.enabled", false)
-	T.off = W.slash("test")
+	T.off = W.slash("test icons")
 	T.shown = 0
 	for _, icon in ipairs(OB.mod(W).sample or {}) do
 		T.shown = T.shown + (icon.frame.shown and 1 or 0)
@@ -81044,11 +81051,11 @@ TOC.guard(function()
 	local off = DF.up({ saved = { options = { ["defensives.enabled"] = false } } })
 	check("defensives: with the page off no frame is made and no call is made to the game", #off.addonFrames == #base.addonFrames and #off.ac.containers == 0 and asked(off) == asked(base) and DF.mod(off).holder == nil
 		and has(off.status(), "Defensives on you: off") and DF.ok(off), DF.why(off))
-	check("defensives: and its words check and test still work", has(off.slash("check"), "Place: open world.") and has(off.slash("test"), "three sample icons for 8 seconds.") and #off.ac.containers == 0 and DF.ok(off), off.slash("test"))
+	check("defensives: and its words check and test still work", has(off.slash("check"), "Place: open world.") and has(off.slash("test icons"), "three sample icons for 8 seconds.") and #off.ac.containers == 0 and DF.ok(off), off.slash("test icons"))
 	local plain = newWorld()
 	plain.login()
 	plain.flush()
-	check("defensives: a client with no information about buffs makes nothing and the module goes on", #plain.violations == 0 and #plain.errors == 0 and has(plain.status(), "Defensives on you: on") and plain.slash("test"):match("^[^\n]*") == "Defensives on you: the game gives no buff information." and plain.ns.DefensivesModule.holder == nil, plain.status())
+	check("defensives: a client with no information about buffs makes nothing and the module goes on", #plain.violations == 0 and #plain.errors == 0 and has(plain.status(), "Defensives on you: on") and plain.slash("test icons"):match("^[^\n]*") == "Defensives on you: the game gives no buff information." and plain.ns.DefensivesModule.holder == nil, plain.status())
 
 	local W = DF.up()
 	local D = DF.mod(W)
@@ -81311,7 +81318,7 @@ TOC.guard(function()
 
 	local S = DF.up()
 	local Sm = DF.mod(S)
-	local out = S.slash("test")
+	local out = S.slash("test icons")
 	local samples = Sm.sample
 	local shown = 0
 	for _, s in ipairs(samples or {}) do
@@ -81331,11 +81338,11 @@ TOC.guard(function()
 	check("defensives: and hidden after them, and the test says on how many icons the sweep ended and whether the sound played", not samples[1].frame.shown and not samples[3].frame.shown and S.out[#S.out] == "Test: the sweep ended on 3 of 3 icons. Sound: played." and #S.au.played == 3, table.concat(S.out, "|"))
 	local C = DF.up()
 	C.combat = true
-	local refused = C.slash("test")
+	local refused = C.slash("test icons")
 	check("defensives: /flatui test in combat shows nothing and says so in one line", refused:match("^[^\n]*") == "Defensives on you: the test shows out of combat only." and DF.mod(C).sample == nil and DF.ok(C), refused)
 	local Q = DF.up()
 	Q.au.fault.PlaySound = "false"
-	Q.slash("test")
+	Q.slash("test icons")
 	for _, s in ipairs(DF.mod(Q).sample) do
 		s.cooldown.scripts.OnCooldownDone(s.cooldown)
 	end
@@ -81343,7 +81350,7 @@ TOC.guard(function()
 	Q.advance(8.1)
 	check("defensives: a test where the game plays no sound says so, and the module notes it once", Q.out[#Q.out] == "Test: the sweep ended on 3 of 3 icons. Sound: the game played no sound." and count(Q.status(), "the game plays no sound") == 1, table.concat(Q.out, "|"))
 	local Z = DF.up({ without = { PlaySound = true } })
-	Z.slash("test")
+	Z.slash("test icons")
 	Z.advance(8.1)
 	check("defensives: and a test without any sweep ending says it was not tried", Z.out[#Z.out] == "Test: the sweep ended on 0 of 3 icons. Sound: not tried." and DF.ok(Z), table.concat(Z.out, "|"))
 
@@ -82236,14 +82243,14 @@ TOC.guard(function()
 	check("ms-uf1: As Square portraits is the picture again", MU.pic(W, P.portrait).shown and not W.rawOf[P.portrait].shown and MU.silent(W), MU.why(W))
 	W.change("unitframes.portraitStyle", "None")
 	check("ms-uf1: with Portrait style None the frames have no picture", MU.pic(W, P.portrait).hidden and MU.pic(W, T.portrait).hidden)
-	W.change("unitframes.targetPicture", "Square picture")
+	W.change("unitframes.targetPicture", "Face")
 	W.change("unitframes.playerPicture", "Class icon")
 	check("ms-uf1: Square picture and Class icon draw the picture of their own frame whatever Portrait style says", MU.pic(W, T.portrait).shown and MU.pic(W, P.portrait).shown and MU.pic(W, F.portrait).hidden
 		and W.rawOf[MU.pic(W, P.portrait).texture].atlas == "classicon-warlock", tostring(W.rawOf[MU.pic(W, P.portrait).texture].atlas))
 	W.change("unitframes.portraitStyle", "Class icon")
 	W.change("unitframes.targetPicture", "Class icon")
 	check("ms-uf1: Class icon on a target that is no player keeps the face", MU.pic(W, T.portrait).shown and W.rawOf[MU.pic(W, T.portrait).texture].atlas == nil, tostring(W.rawOf[MU.pic(W, T.portrait).texture].atlas))
-	W.change("unitframes.playerPicture", "Square picture")
+	W.change("unitframes.playerPicture", "Face")
 	W.change("unitframes.targetPicture", "As Portrait style")
 	check("ms-uf1: Square picture shows the face where Portrait style says Class icon", W.rawOf[MU.pic(W, P.portrait).texture].atlas == nil and W.rawOf[MU.pic(W, F.portrait).texture].atlas == "classicon-rogue")
 	W.change("unitframes.portraitStyle", "Picture")
@@ -82257,7 +82264,7 @@ TOC.guard(function()
 	check("ms-uf1: the pet picture row hides the pet's picture", MU.pic(W, Pet.portrait).hidden and MU.pic(W, P.portrait).shown)
 	W.change("unitframes.petPicture", "As Portrait style")
 	W.change("unitframes.squarePortrait", false)
-	W.change("unitframes.playerPicture", "Square picture")
+	W.change("unitframes.playerPicture", "Face")
 	check("ms-uf1: with Square portraits off the game's portraits stay whatever the rows say", W.rawOf[P.portrait].shown and MU.pic(W, P.portrait).hidden)
 	W.change("unitframes.squarePortrait", true)
 	W.change("unitframes.playerPicture", "As Portrait style")
@@ -84650,7 +84657,7 @@ TOC.guard(function()
 	check("enemycd: /flatui test draws the samples of Enemy cooldowns beside the others", (function()
 		local S = EC.world(ONLY)
 		EC.enemy(S, 1, { class = "MAGE" })
-		S.slash("test")
+		S.slash("test icons")
 		return has(table.concat(S.out, "\n"), "Enemy cooldowns: sample icons on each plate for 8 seconds.")
 	end)())
 	check("enemycd: nothing in this section broke a rule of the client", EC.ok(W) and EC.ok(C) and EC.ok(N), EC.why(W))
@@ -90693,21 +90700,21 @@ TOC.guard(function()
 		check("ms-ptext: the rows are on the pages the spec names", rows["nameplatesText.nameShow"] and rows["nameplatesText.nameColour"] and rows["nameplatesText.nameCustomColour"]
 			and rows["nameplatesText.healthTextColour"] and rows["nameplatesText.healthTextWhen"] and rows["nameplatesText.healthFormat"] and rows["nameplatesCast.castTextSize"]
 			and rows["nameplatesCast.castTextOutline"] and rows["nameplatesCast.castTextColour"] and rows["nameplatesCast.castIconSize"] and rows["nameplatesCast.castSpark"]
-			and rows["nameplatesCast.castShield"] and rows["nameplates.clickThroughFriendly"] and rows["nameplates.clickThroughEnemy"] and rows["nameplates.clickExtraX"]
-			and rows["nameplates.clickExtraY"])
+			and rows["nameplatesCast.castShield"] and rows["nameplatesGame.clickThroughFriendly"] and rows["nameplatesGame.clickThroughEnemy"] and rows["nameplatesGame.clickExtraX"]
+			and rows["nameplatesGame.clickExtraY"])
 		check("ms-ptext: the health rows need Health text, the custom colour needs Custom", rows["nameplatesText.healthTextColour"].needs == "healthText"
 			and rows["nameplatesText.healthTextWhen"].needs == "healthText" and rows["nameplatesText.healthFormat"].needs == "healthText"
 			and rows["nameplatesText.nameCustomColour"].needs == "nameColour" and rows["nameplatesText.nameCustomColour"].needsIn[1] == "custom"
 			and rows["nameplatesText.nameShow"].needs == nil and rows["nameplatesCast.castIconSize"].needs == nil)
 		check("ms-ptext: the ranges", rows["nameplatesCast.castTextSize"].min == 50 and rows["nameplatesCast.castTextSize"].max == 200 and rows["nameplatesCast.castTextSize"].step == 5
 			and rows["nameplatesCast.castIconSize"].min == 50 and rows["nameplatesCast.castIconSize"].max == 200 and rows["nameplatesCast.castIconSize"].step == 5
-			and rows["nameplates.clickExtraX"].min == -10 and rows["nameplates.clickExtraX"].max == 30 and rows["nameplates.clickExtraX"].step == 1
-			and rows["nameplates.clickExtraY"].min == -10 and rows["nameplates.clickExtraY"].max == 20 and rows["nameplates.clickExtraY"].step == 1)
+			and rows["nameplatesGame.clickExtraX"].min == -10 and rows["nameplatesGame.clickExtraX"].max == 30 and rows["nameplatesGame.clickExtraX"].step == 1
+			and rows["nameplatesGame.clickExtraY"].min == -10 and rows["nameplatesGame.clickExtraY"].max == 20 and rows["nameplatesGame.clickExtraY"].step == 1)
 		check("ms-ptext: the choices", ids(rows["nameplatesText.nameColour"]) == "game,white,class,reaction,custom" and ids(rows["nameplatesText.healthTextWhen"]) == "always,target"
 			and ids(rows["nameplatesText.healthFormat"]) == "game,value,curmax,percent,both,missing"
 			and ids(rows["nameplatesText.nameOutline"]) == "game,none,thin,thick" and ids(rows["nameplatesText.level"]) == "box,text,default,hidden"
 			and rows["nameplatesText.textFace"].default == "default")
-		check("ms-ptext: the enemy click row has its tip", rows["nameplates.clickThroughEnemy"].tip == "Target with Tab or a key binding.")
+		check("ms-ptext: the enemy click row has its tip", rows["nameplatesGame.clickThroughEnemy"].tip == "Target with Tab or a key binding.")
 		clean(W, "ms-ptext rows")
 	end)
 
