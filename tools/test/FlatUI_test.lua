@@ -60511,7 +60511,7 @@ function PT.extend(W)
 			if kind ~= "AuraContainer" then recordDrawn(W.rawOf[made]) end
 			return made
 		end
-		if (kind ~= "Frame" and kind ~= "ScrollFrame" and kind ~= "EditBox" and not secure and not cooldown and not (kind == "StatusBar" and template == nil)) or (name ~= nil and type(name) ~= "string") or (template ~= nil and not secure and not cooldown) then
+		if (kind ~= "Frame" and kind ~= "ScrollFrame" and kind ~= "EditBox" and kind ~= "Button" and not secure and not cooldown and not (kind == "StatusBar" and template == nil)) or (name ~= nil and type(name) ~= "string") or (template ~= nil and not secure and not cooldown) then
 			bad(W, "CreateFrame arguments")
 		end
 		if secure and W.combat then
