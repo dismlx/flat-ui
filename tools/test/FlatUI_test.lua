@@ -84471,7 +84471,7 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local EC = TOC.ec
-	local W = EC.world()
+	local W = EC.world({ opts = { saved = { options = { ["enemycd.platePlace"] = "below" } } } })
 	local T = W.ns.Tracking
 	local party = T.counts.castRead
 	local mage = EC.enemy(W, 1, { class = "MAGE" })
@@ -84483,7 +84483,7 @@ TOC.guard(function()
 	check("enemycd: a plain cast starts an icon: the sweep is SetCooldown(start, seconds) with the numbers of the table", sweep ~= nil and sweep.kind == "numbers" and sweep.start == t0 and sweep.duration == 30 and EC.keys(W, row) == "MAGE:Counterspell"
 		and W.rawOf[row.icons[1].cooldown].cd.calls.SetCooldown == 1, tostring(sweep and sweep.duration))
 	local point = W.rawOf[row.holder].points[1]
-	check("enemycd: the row is a frame of the addon's under the unit frame of the plate, hung from the bottom of its cast bars", W.rawOf[row.holder].parent == mage.UnitFrame and point[1] == "TOP" and point[2] == mage.UnitFrame.CastBarsContainer
+	check("enemycd: the row is a frame of the addon's under the unit frame of the plate, hung from the bottom of its cast bars with Below the health bar", W.rawOf[row.holder].parent == mage.UnitFrame and point[1] == "TOP" and point[2] == mage.UnitFrame.CastBarsContainer
 		and point[3] == "BOTTOM", tostring(point and point[2]))
 	local before = T.enemyCounts.castHidden
 	W.unitEvent("UNIT_SPELLCAST_SUCCEEDED", "nameplate2", "nameplate2", "Cast-1", SECRET)
@@ -84751,12 +84751,12 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local EC = TOC.ec
-	local W = EC.world()
+	local W = EC.world({ opts = { saved = { options = { ["enemycd.platePlace"] = "below" } } } })
 	local T = W.ns.Tracking
 	local wide = EC.enemy(W, 1, { class = "MAGE" }, { widget = true })
 	EC.cast(W, "nameplate1", 2139)
 	local point = W.rawOf[EC.row(W, wide).holder].points[1]
-	check("enemycd: a plate with a widget container gets its row under the container, which the game hangs under the cast bar", point ~= nil and point[2] == wide.UnitFrame.WidgetContainer and point[1] == "TOP" and point[3] == "BOTTOM" and point[5] == -1,
+	check("enemycd: with Below the health bar a plate with a widget container gets its row under the container, which the game hangs under the cast bar", point ~= nil and point[2] == wide.UnitFrame.WidgetContainer and point[1] == "TOP" and point[3] == "BOTTOM" and point[5] == -1,
 		tostring(point and point[2]))
 	W.au.unitAuras.nameplate2 = { [5277] = { duration = 15, expires = W.now + 10 } }
 	W.au.unit.nameplate2 = { guid = EC.guid[2], player = true, attack = true, class = "ROGUE", race = "Human", name = "Enemy2" }
@@ -85152,8 +85152,9 @@ TOC.guard(function()
 		and S.env.FlatUIDB.abilities.party.hidden["WARRIOR:Intimidating Shout"] == true and S.slash("party hide Intimidating Shout") == "Intimidating Shout (Warrior) is already hidden.")
 	PC.cast(S, "party2", 555002)
 	check("partyraid: hiding a spell added by ID removes it", S.slash("party hide 555001") == "Removed Hand of Test." and S.env.FlatUIDB.abilities.party.custom[555001] == nil and not PC.keys(S, sw):find("custom:555001", 1, true) and PC.keys(S, sw):find("custom:555002", 1, true) ~= nil and S.slash("party add 555001 45") == "Added Hand of Test, 45 seconds." and PC.keys(S, sw):find("custom:555001", 1, true) ~= nil, PC.keys(S, sw))
-	check("partyraid: add with nothing after it, hide with nothing after it and a word that is none print the three lines", (function()
+	check("partyraid: add with nothing after it, hide with nothing after it and a word that is none print the four lines", (function()
 		local help = "/flatui party add Pummel 12 - an ability, a spell ID or a shift-clicked spell, and its cooldown in seconds\n/flatui party hide 6552 - an ability or a spell ID\n/flatui party list - the abilities shown and who shares cooldowns"
+			.. "\n/flatui party reset - puts the abilities back as Flat UI ships them"
 		return S.slash("party") == help and S.slash("party add") == help and S.slash("party hide") == help and S.slash("party frobnicate") == help
 	end)(), S.slash("party"))
 	check("partyraid: the three lines are in the general help after the lines of the defensives", (function()
