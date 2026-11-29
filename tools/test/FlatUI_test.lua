@@ -92684,6 +92684,10 @@ TOC.guard(function()
 		p = Z.parts(W)
 		check("procs: the buff ends: the frame is clear again, and there is no sound for a drop, though Sound when it drops is on", Z.alpha(W) == 0 and p.icon.alpha == 0 and Z.rim(p) == 0 and #W.au.played == 1, #W.au.played)
 		Z.give(W, 8)
+		check("procs: a proc that comes again within 3 seconds of its end is up with no sound", #W.au.played == 1 and Z.alpha(W) == 1, #W.au.played)
+		Z.take(W)
+		Z.run(W, 3.5)
+		Z.give(W, 8)
 		check("procs: the next proc plays the sound again", #W.au.played == 2 and Z.alpha(W) == 1, #W.au.played)
 		check("procs: no violation", Z.ok(W), Z.why(W))
 	end)
@@ -92699,6 +92703,7 @@ TOC.guard(function()
 		check("procs: and it does not come back while the same buff stays", Z.alpha(W) == 0 and #W.au.played == 1)
 		W.cast(5000)
 		Z.step(W, 0.3)
+		Z.run(W, 3)
 		Z.take(W)
 		Z.give(W, 600)
 		check("procs: the next proc is an alert again, with a sound", Z.alpha(W) == 1 and #W.au.played == 2, #W.au.played)
@@ -92789,6 +92794,7 @@ TOC.guard(function()
 		local A = Z.up({ list = { Z.entry() }, set = function(X) X.au.refuse[23287] = true end })
 		Z.give(A)
 		Z.take(A)
+		Z.run(A, 3.5)
 		Z.give(A)
 		check("procs: the Spell alert refused: nothing is played, there is one note however many alerts, and the game was asked once for each", #A.au.played == 0 and count(A.status(), Z.NO_SOUND) == 1 and A.au.refused == 2, count(A.status(), Z.NO_SOUND) .. " " .. tostring(A.au.refused))
 		local B = Z.up({ list = { Z.entry({ sound = 8959 }) }, set = function(X) X.au.refuse[8959] = true end })
@@ -92797,6 +92803,7 @@ TOC.guard(function()
 		local C = Z.up({ list = { Z.entry({ sound = 8959 }) }, set = function(X) X.au.refuse[8959], X.au.refuse[23287] = true, true end })
 		Z.give(C)
 		Z.take(C)
+		Z.run(C, 3.5)
 		Z.give(C)
 		check("procs: both refused: silence, with one note", #C.au.played == 0 and count(C.status(), Z.NO_SOUND) == 1 and C.au.refused == 4, count(C.status(), Z.NO_SOUND) .. " " .. tostring(C.au.refused))
 		check("procs: and the check says the sound failed", has(C.slash("tracker check"), "Sound: failed."), C.slash("tracker check"))
@@ -92911,7 +92918,7 @@ TOC.guard(function()
 		check("procs: add: ProcAdd of a number that is no row says Not added.", select(2, W.ns.ProcAdd(99)) == "Not added." and select(2, W.ns.ProcAdd("x")) == "Not added.")
 		check("procs: add: no violation", Z.ok(W), Z.why(W))
 		W.pickAt("trackers.removeProc", 2)
-		check("procs: remove: choosing one removes it, with its number among all the trackers, and says so", W.out[#W.out] == "Removed Shadow Trance." and #Z.list(W) == 2 and Z.list(W)[2].name == "Decimation", tostring(W.out[#W.out]))
+		check("procs: remove: choosing one removes it, with its number among all the trackers, and says so, and that the proc of the class stays off", W.out[#W.out] == "Removed Shadow Trance. Bring back a tracker puts it back until you reload. It stays off for this character until Bring back a proc." and #Z.list(W) == 2 and Z.list(W)[2].name == "Decimation", tostring(W.out[#W.out]))
 		check("procs: remove: a number that is a buff is not a proc, and nothing goes", select(2, W.ns.ProcRemove(1)) == "No proc numbered 1." and #Z.list(W) == 2 and select(2, W.ns.ProcRemove(7)) == "No proc numbered 7.")
 		check("procs: remove: the proc it removed is a candidate again", table.concat(W.menu("trackers.addProc"), ",") == "Choose a proc,Shadow Trance, cast time")
 		local D = Z.up({ list = {}, class = "DEATHKNIGHT" })
@@ -92947,8 +92954,10 @@ TOC.guard(function()
 		check("procs: a time with a fraction is kept, and the check of the overlay trigger names it", C.slash("tracker proc time 2 7.5") == "Proc 2: time is 7.5 seconds." and Z.list(C)[2].time == 7.5 and has(C.slash("tracker check"), "Time: 7.5 seconds."), C.slash("tracker check"))
 		C.ns.ProcTrigger("never", { Valid = function() return false, "Proc 2: no." end })
 		check("procs: a trigger whose Valid says no is refused with its message", C.slash("tracker proc trigger 2 never") == "Proc 2: no." and Z.list(C)[2].trigger == "overlay")
-		check("procs: proc with a word that is none, or no proc, or no word prints the usage", C.slash("tracker proc") == "Usage: /flatui tracker proc colour 1 ffd100, proc time 1 10 or proc trigger 1 aura." and C.slash("tracker proc colour 9 ffd100") == 'No proc found for "9".'
-			and C.slash("tracker proc size 2 40") == "Usage: /flatui tracker proc colour 1 ffd100, proc time 1 10 or proc trigger 1 aura." and C.slash("tracker proc colour 1 ffd100") == 'No proc found for "1".')
+		local usage = "Usage: /flatui tracker proc colour 1 ffd100, proc sound 1 bell, proc time 1 10, proc trigger 1 aura or proc reset 1. A proc of your class goes by its name or its number in Remove a proc, as proc colour Execute ff3030."
+		check("procs: proc with a word that is none, or no proc, or no word prints the usage", C.slash("tracker proc") == usage and C.slash("tracker proc colour 9 ffd100") == 'No proc found for "9".'
+			and C.slash("tracker proc size 2 40") == usage and C.slash("tracker proc colour 1 ffd100") == 'No proc found for "1".',
+			C.slash("tracker proc") .. " | " .. C.slash("tracker proc colour 9 ffd100") .. " | " .. C.slash("tracker proc size 2 40") .. " | " .. C.slash("tracker proc colour 1 ffd100"))
 		check("procs: set sound off makes it silent, on is not a value, size follows the kinds' own rule", C.slash("tracker set 2 sound off") == "Tracker 2: sound is off." and Z.list(C)[2].sound == false and C.slash("tracker set 2 sound on") == 'Tracker 2: "on" is not a value for sound.'
 			and C.slash("tracker set 2 size 52") == "Tracker 2: size is 52." and Z.list(C)[2].size == 52 and C.slash("tracker set 2 size 20") == 'Tracker 2: "20" is not a value for size.' and Z.list(C)[2].size == 52, C.slash("tracker set 2 sound off"))
 		check("procs: a proc's colour and time are read at the next pass: the rim is the new colour", (function()
@@ -93346,21 +93355,21 @@ TOC.guard(function()
 			return at["ProcData.lua"] == at["TrackerMarks.lua"] + 1 and at["Procs.lua"] == at["ProcData.lua"] + 1
 		end)())
 		check("procs: the page has the defaults of its four rows", W.ns.Get("trackers.procColour") == "ffffd100" and W.ns.Get("trackers.procSound") == "spell" and W.read("trackers.addProc") == "Choose a proc" and W.read("trackers.removeProc") == "Choose a proc")
-		check("procs: the rows are on the Trackers page after In fights, under Proc alerts, and the lists have their functions", (function()
-			local rows, seen = {}, false
+		local procRows = {}
+		check("procs: the rows are on the Proc alerts page of the Trackers, and the lists have their functions", (function()
 			for _, page in ipairs(W.ns.PAGES) do
-				if page.key == "trackers" then
+				if page.key == "trackerProcs" and page.parent == "trackers" and page.label == "Proc alerts" then
 					for _, item in ipairs(page) do
-						seen = seen or item.section == "Proc alerts"
-						if seen and item.key then
-							rows[#rows + 1] = item.key
+						if item.key then
+							procRows[#procRows + 1] = item.key
 						end
 					end
 				end
 			end
-			return table.concat(rows, ",") == "addProc,removeProc,procColour,procSound,art,artSize,artAlpha,artY,glow" and type(W.ns.ProcCandidates) == "function" and type(W.ns.ProcAdd) == "function" and type(W.ns.ProcPicked) == "function"
-				and type(W.ns.ProcRemove) == "function"
-		end)())
+			return table.concat(procRows, ",") == "procAuto,addProc,removeProc,restoreProc,procColour,procSound,art,artSize,artAlpha,artY,artStacks,artTime,glow,glowStyle,glowTime"
+				and type(W.ns.ProcCandidates) == "function" and type(W.ns.ProcAdd) == "function" and type(W.ns.ProcPicked) == "function"
+				and type(W.ns.ProcRemove) == "function" and type(W.ns.ProcTurnedOff) == "function" and type(W.ns.ProcRestore) == "function"
+		end)(), table.concat(procRows, ","))
 		local C = Z.up({ list = { Z.entry({ colour = "ff4d99e6" }), Z.entry({ id = "prc002", colour = "zz" }) } })
 		local r, g, b = C.ns.ProcColour(Z.list(C)[1])
 		local pr, pg, pb = C.ns.ProcColour(Z.list(C)[2])
@@ -93397,7 +93406,7 @@ TOC.guard(function()
 			local grp = { owner = owner, anims = {}, scripts = {}, plays = 0, stops = 0, pauses = 0, playing = false }
 			function grp.CreateAnimation(_, kind)
 				local anim = { kind = kind }
-				for _, name in ipairs({ "SetFromAlpha", "SetToAlpha", "SetDuration", "SetScaleFrom", "SetScaleTo", "SetSmoothing", "SetOrder" }) do
+				for _, name in ipairs({ "SetFromAlpha", "SetToAlpha", "SetDuration", "SetScaleFrom", "SetScaleTo", "SetSmoothing", "SetOrder", "SetStartDelay" }) do
 					anim[name] = function(_, x, y)
 						anim[name:sub(4)] = x
 						anim[name:sub(4) .. "Y"] = y
@@ -93406,6 +93415,7 @@ TOC.guard(function()
 				grp.anims[#grp.anims + 1] = anim
 				return anim
 			end
+			function grp.IsPlaying() return grp.playing end
 			function grp.SetLooping(_, value) grp.looping = value end
 			function grp.SetScript(_, name, fn) grp.scripts[name] = fn end
 			function grp.Play()
@@ -93429,7 +93439,12 @@ TOC.guard(function()
 			if template then
 				W.protected = W.protected + 1
 			end
-			local f = { kind = kind, parent = parent, shown = false, alpha = 1, points = {}, groups = {} }
+			local f = { kind = kind, parent = parent, shown = false, alpha = 1, points = {}, animGroups = {}, scripts = {} }
+			function f.SetScript(_, name, fn) f.scripts[name] = fn end
+			function f.SetFrameStrata(_, strata) f.strata = strata end
+			function f.SetFrameLevel(_, level) f.level = level end
+			function f.GetFrameLevel() return f.level or 1 end
+			function f.SetAllPoints(_, other) f.all = other or true end
 			function f.SetSize(_, w, h) f.w, f.h = w, h end
 			function f.SetPoint(_, ...) f.points[#f.points + 1] = { ... } end
 			function f.ClearAllPoints() f.points = {} end
@@ -93439,12 +93454,24 @@ TOC.guard(function()
 			function f.SetAlpha(_, alpha) f.alpha = alpha end
 			function f.CreateAnimationGroup()
 				local grp = group(f)
-				f.groups[#f.groups + 1] = grp
+				f.animGroups[#f.animGroups + 1] = grp
 				return grp
 			end
 			function f.CreateTexture()
-				local t = { parent = f }
+				local t = { parent = f, shown = true, alpha = 1, points = {} }
 				function t.SetAllPoints() t.all = true end
+				function t.Show() t.shown = true end
+				function t.Hide() t.shown = false end
+				function t.IsShown() return t.shown end
+				function t.SetAlpha(_, alpha) t.alpha = alpha end
+				function t.SetPoint(_, ...) t.points[#t.points + 1] = { ... } end
+				function t.ClearAllPoints() t.points = {} end
+				function t.SetSize(_, w, h) t.w, t.h = w, h end
+				function t.SetWidth(_, w) t.w = w end
+				function t.SetHeight(_, h) t.h = h end
+				function t.SetBlendMode(_, mode) t.blend = mode end
+				function t.SetColorTexture(_, r, g, b, a) t.solid = { r, g, b, a } end
+				function t.SetGradient(_, orientation, low, high) t.gradient = { orientation, low, high } end
 				function t.SetTexCoord(_, l, r, top, bottom) t.coord = { l, r, top, bottom } end
 				function t.SetTexture(_, file)
 					if W.refuse then
@@ -93476,6 +93503,20 @@ TOC.guard(function()
 		local ns = {
 			Own = {}, IsSecret = function(value) return rawequal(value, PA.SECRET) end,
 			Finite = function(value) return not rawequal(value, PA.SECRET) and type(value) == "number" and value == value and value > -math.huge and value < math.huge end,
+			OwnText = function(parent, layer, font)
+				local t = { parent = parent, layer = layer, font = font, shown = true, alpha = 1, points = {} }
+				for _, name in ipairs({ "SetWordWrap", "SetJustifyH", "SetTextColor", "SetFont" }) do
+					t[name] = function(_, ...) t[name:sub(4)] = { ... } end
+				end
+				function t.GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
+				function t.SetText(_, text) t.text = text end
+				function t.Show() t.shown = true end
+				function t.Hide() t.shown = false end
+				function t.SetAlpha(_, alpha) t.alpha = alpha end
+				function t.SetPoint(_, ...) t.points[#t.points + 1] = { ... } end
+				function t.ClearAllPoints() t.points = {} end
+				return t
+			end,
 			Get = function(path) return W.vals[path] end,
 			OutOfCombat = function(fn)
 				if W.combat then
@@ -93526,7 +93567,7 @@ TOC.guard(function()
 		function W.playing()
 			local n = 0
 			for _, f in ipairs(W.frames) do
-				for _, grp in ipairs(f.groups) do
+				for _, grp in ipairs(f.animGroups) do
 					if grp.playing then
 						n = n + 1
 					end
@@ -93626,43 +93667,44 @@ TOC.guard(function()
 		local W = PA.up({ vals = { ["trackers.artY"] = 40, ["trackers.artAlpha"] = 50 } })
 		W.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1 })
 		local h = W.holder()
-		check("procart: Art height moves the holder up and Art opacity clears it", h.points[1][5] == 40 and near(h.alpha, 0.5) and #h.points == 1, h.points[1][5])
+		local function art(X) return X.live(449492)[1].tex.alpha end
+		check("procart: Art height moves the holder up and Art opacity clears the art, not the holder", h.points[1][5] == 40 and near(art(W), 0.5) and h.alpha == 1 and #h.points == 1, h.points[1][5] .. " " .. tostring(art(W)))
 		W.vals["trackers.artY"], W.vals["trackers.artAlpha"], W.vals["trackers.artSize"] = -25, 80, 200
 		W.ns.ProcArtChanged()
-		check("procart: a changed row moves the holder and sizes the pieces at once", h.points[1][5] == -25 and near(h.alpha, 0.8) and PA.is(W, W.live(449492)[1], "Left", 2), PA.at(W.live(449492)[1]))
+		check("procart: a changed row moves the holder, clears the art and sizes the pieces at once", h.points[1][5] == -25 and near(art(W), 0.8) and PA.is(W, W.live(449492)[1], "Left", 2), PA.at(W.live(449492)[1]))
 		local D = PA.up()
 		D.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1 })
-		check("procart: the opacity is 65 percent and the height 0 until a row says otherwise", near(D.holder().alpha, 0.65) and D.holder().points[1][5] == 0)
+		check("procart: the opacity is the row's 65 percent and the height 0 until a row says otherwise", near(art(D), 0.65) and D.holder().points[1][5] == 0, tostring(art(D)))
 		local E = PA.up({ vals = { ["trackers.artAlpha"] = PA.SECRET, ["trackers.artY"] = "x" } })
 		E.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1 })
-		check("procart: a value that is not a number is the default", near(E.holder().alpha, 0.65) and E.holder().points[1][5] == 0)
+		check("procart: a value that is not a number is the default, an opacity of 40 percent and a height of 0", near(art(E), 0.4) and E.holder().points[1][5] == 0, tostring(art(E)))
 	end)
 
 	TOC.guard(function()
-		local W = PA.up()
+		local W = PA.up({ vals = { ["trackers.glowStyle"] = "game" } })
 		W.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1 })
 		local piece = W.live(449492)[1]
-		local gin, gout, pulse = piece.groups[1], piece.groups[2], piece.groups[3]
-		check("procart: it fades in over 0.2 s from clear to full", gin.anims[1].kind == "Alpha" and gin.anims[1].FromAlpha == 0 and gin.anims[1].ToAlpha == 1 and gin.anims[1].Duration == 0.2 and gin.playing and piece.alpha == 0)
-		check("procart: it fades out over 0.1 s from full to clear", gout.anims[1].kind == "Alpha" and gout.anims[1].FromAlpha == 1 and gout.anims[1].ToAlpha == 0 and gout.anims[1].Duration == 0.1 and not gout.playing)
-		check("procart: the pulse loops, 1.08 then 0.9259, half a second each, eased at both ends", pulse.looping == "REPEAT" and #pulse.anims == 2
+		local gin, gout, pulse = piece.animIn, piece.animOut, piece.pulse
+		check("procart: As the game has it: it fades in over 0.2 s from clear to full", gin.anims[1].kind == "Alpha" and gin.anims[1].FromAlpha == 0 and gin.anims[1].ToAlpha == 1 and gin.anims[1].Duration == 0.2 and gin.playing and piece.alpha == 0)
+		check("procart: As the game has it: it fades out over 0.1 s from full to clear", gout.anims[1].kind == "Alpha" and gout.anims[1].FromAlpha == 1 and gout.anims[1].ToAlpha == 0 and gout.anims[1].Duration == 0.1 and not gout.playing)
+		check("procart: As the game has it: the pulse loops, 1.08 then 0.9259, half a second each, eased at both ends", pulse.looping == "REPEAT" and #pulse.anims == 2
 			and pulse.anims[1].kind == "Scale" and pulse.anims[1].ScaleFrom == 1 and pulse.anims[1].ScaleTo == 1.08 and pulse.anims[1].ScaleToY == 1.08 and pulse.anims[1].Duration == 0.5 and pulse.anims[1].Smoothing == "IN_OUT" and pulse.anims[1].Order == 1
 			and pulse.anims[2].ScaleTo == 0.9259 and pulse.anims[2].ScaleToY == 0.9259 and pulse.anims[2].Duration == 0.5 and pulse.anims[2].Smoothing == "IN_OUT" and pulse.anims[2].Order == 2)
 		check("procart: the pulse waits for the fade in", not pulse.playing)
 		gin.finish()
 		check("procart: when the fade in ends the piece is full and the pulse runs", piece.alpha == 1 and pulse.playing)
-		check("procart: it makes no animation beyond the three", #piece.groups == 3 and W.playing() == 1)
+		check("procart: it plays no animation beyond the pulse: the fade in and pulse of the two looks and the burst, breathing and flicker of a proc's own look are made once", #piece.animGroups == 8 and W.playing() == 1, #piece.animGroups .. " " .. W.playing())
 		W.ns.ProcArtHide(PA.entry("a"))
 		check("procart: when the proc ends the pulse stops and the fade out runs", not pulse.playing and pulse.pauses == 1 and gout.playing and piece.shown)
 		gout.finish()
 		check("procart: when the fade out ends the piece is hidden and every animation is stopped", not piece.shown and not gin.playing and not gout.playing and not pulse.playing and #W.live(449492) == 0 and W.shown() == 0)
 		W.ns.ProcArtShow(PA.entry("b"), { file = 449493, location = "Left", scale = 1 })
 		local again = W.live(449493)[1]
-		check("procart: the next proc takes the piece again from a stopped state", again == piece and gin.playing and not gout.playing and not pulse.playing and piece.alpha == 0 and #W.frames == 1 + 12)
+		check("procart: the next proc takes the piece again from a stopped state", again == piece and gin.playing and not gout.playing and not pulse.playing and piece.alpha == 0 and #W.frames == 1 + 12 + 1)
 		W.ns.ProcArtHide(PA.entry("b"))
 		W.ns.ProcArtShow(PA.entry("c"), { file = 449494, location = "Left", scale = 1 })
 		check("procart: a proc that comes up while another fades out has a piece of its own", #W.live(449494) == 1 and W.live(449494)[1] ~= piece)
-		piece.groups[2].finish()
+		piece.animOut.finish()
 		check("procart: the one that finished fading is hidden and the other stays", W.shown() == 1 and #W.live(449494) == 1)
 	end)
 
@@ -93676,7 +93718,7 @@ TOC.guard(function()
 		check("procart: the third goes above", PA.is(W, W.live(1003)[1], "Left", 1, 0, PA.L), PA.at(W.live(1003)[1]))
 		check("procart: a fourth is not drawn", W.ns.ProcArtShow(PA.entry("d"), { file = 1004, location = "Left", scale = 1 }) == false and #W.live(1004) == 0 and W.shown() == 3)
 		W.ns.ProcArtHide(PA.entry("a"))
-		W.live(1001)[1].groups[2].finish()
+		W.live(1001)[1].animOut.finish()
 		check("procart: when the first ends the others keep their places", PA.is(W, W.live(1002)[1], "Left", 1, -PA.S, 0) and PA.is(W, W.live(1003)[1], "Left", 1, 0, PA.L))
 		W.ns.ProcArtShow(PA.entry("e"), { file = 1005, location = "Left", scale = 1 })
 		check("procart: the next one takes the place that is free", PA.is(W, W.live(1005)[1], "Left", 1), PA.at(W.live(1005)[1]))
@@ -93717,7 +93759,7 @@ TOC.guard(function()
 		local W = PA.up()
 		W.ns.ProcArtShow(PA.entry("a"), { file = 1001, location = "LeftRight", scale = 1 })
 		W.ns.ProcArtShow(PA.entry("b"), { file = 1002, location = "Top", scale = 1 })
-		W.live(1001)[1].groups[1].finish()
+		W.live(1001)[1].animIn.finish()
 		W.vals["trackers.art"] = false
 		W.ns.ProcArtChanged()
 		check("procart: with the art off every piece is hidden and no animation runs", W.shown() == 0 and W.playing() == 0, W.shown())
@@ -93767,16 +93809,22 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = PA.up({ colour = { 0.2, 0.4, 0.6 } })
-		W.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "LeftRight", scale = 1, r = 1, g = 0, b = 0 })
+		local own = PA.entry("a")
+		own.colour = "ff336699"
+		W.ns.ProcArtShow(own, { file = 449492, location = "LeftRight", scale = 1, r = 1, g = 0, b = 0 })
 		local c = W.live(449492)[1].tex.colour
-		check("procart: the colour of the entry tints both pieces", near(c[1], 0.2) and near(c[2], 0.4) and near(c[3], 0.6) and W.live(449492)[2].tex.colour[2] == c[2])
+		check("procart: the own colour of the entry tints both pieces", near(c[1], 0.2) and near(c[2], 0.4) and near(c[3], 0.6) and W.live(449492)[2].tex.colour[2] == c[2])
 		local V = PA.up()
 		V.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1, r = 1, g = 0, b = 0.5 })
 		c = V.live(449492)[1].tex.colour
 		check("procart: with no colour of the entry the colour of the payload tints the art", c[1] == 1 and c[2] == 0 and c[3] == 0.5)
 		V.ns.ProcArtShow(PA.entry("b"), { file = 449493, location = "Left", scale = 1 })
 		c = V.live(449493)[1].tex.colour
-		check("procart: with neither it is gold", c[1] == 1 and near(c[2], 209 / 255) and c[3] == 0)
+		check("procart: with neither the art is white, as the game draws it", c[1] == 1 and c[2] == 1 and c[3] == 1)
+		local A = PA.up()
+		A.ns.ProcArtShow(PA.entry("d"), { location = "Left", scale = 1 })
+		c = A.live(PA.ART)[1] and A.live(PA.ART)[1].tex.colour
+		check("procart: and the plain arc of a proc with no art is gold", c ~= nil and c[1] == 1 and near(c[2], 209 / 255) and c[3] == 0)
 		V.ns.ProcArtShow(PA.entry("c"), { file = 449494, location = "Top", scale = 1, r = 3, g = -1, b = 0.5 })
 		c = V.live(449494)[1].tex.colour
 		check("procart: a colour outside 0 to 1 is held to it", c[1] == 1 and c[2] == 0 and c[3] == 0.5)
@@ -93786,14 +93834,14 @@ TOC.guard(function()
 		local B = PA.up()
 		check("procart: login is the event that makes the holder", B.boot and B.boot.events.PLAYER_LOGIN == true and #B.frames == 0)
 		B.boot.scripts.OnEvent(B.boot)
-		check("procart: at login out of combat the holder and its pieces are made and the event is dropped", B.holder() ~= nil and #B.frames == 1 + 12 and next(B.boot.events) == nil)
+		check("procart: at login out of combat the holder, its pieces and the mist are made and the event is dropped", B.holder() ~= nil and #B.frames == 1 + 12 + 1 and next(B.boot.events) == nil)
 		B.combat = true
 		check("procart: a proc in combat after login draws at once with nothing queued", B.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "LeftRight", scale = 1 }) == true and #B.live(449492) == 2 and #B.queue == 0)
 		local L = PA.up({ combat = true })
 		L.boot.scripts.OnEvent(L.boot)
 		check("procart: a login in combat makes nothing and queues the holder", #L.frames == 0 and #L.queue == 1)
 		L.endCombat()
-		check("procart: when combat ends after that login the holder is made", L.holder() ~= nil and #L.frames == 1 + 12)
+		check("procart: when combat ends after that login the holder is made", L.holder() ~= nil and #L.frames == 1 + 12 + 1)
 		local W = PA.up({ combat = true })
 		check("procart: a proc in combat before anything is made is accepted", W.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "LeftRight", scale = 1 }) == true)
 		check("procart: nothing is made in combat", #W.frames == 0 and #W.queue == 1)
@@ -93804,7 +93852,7 @@ TOC.guard(function()
 		W.ns.ProcArtHide(PA.entry("a"))
 		W.vals["trackers.artY"] = 30
 		W.ns.ProcArtChanged()
-		check("procart: in combat a proc comes up and ends and a row changes, all on the frames already made", #W.live(449493) == 1 and W.holder().points[1][5] == 30 and W.protected == 0 and #W.frames == 1 + 12)
+		check("procart: in combat a proc comes up and ends and a row changes, all on the frames already made", #W.live(449493) == 1 and W.holder().points[1][5] == 30 and W.protected == 0 and #W.frames == 1 + 12 + 1)
 		W.ns.ProcArtShow(PA.entry("c"), { file = 449494, location = "Left", scale = 1 })
 		W.ns.ProcArtHide(PA.entry("c"))
 		check("procart: no frame is made with a template, so no protected call is made", W.protected == 0)
@@ -93846,9 +93894,11 @@ TOC.guard(function()
 	function G.world(o)
 		o = o or {}
 		local opts = { trackers = true }
-		if o.options then
-			opts.saved = { options = o.options }
+		local options = { ["trackers.glow"] = true }
+		for key, value in pairs(o.options or {}) do
+			options[key] = value
 		end
+		opts.saved = { options = options }
 		local W = newWorld(opts)
 		W.ns.TrackerSlots = nil
 		W.addLine({ name = "General" })
@@ -93963,7 +94013,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = G.world()
-		local row, section
+		local row, section, pageKey
 		for _, page in ipairs(W.ns.PAGES) do
 			local last
 			for _, item in ipairs(page) do
@@ -93971,15 +94021,22 @@ TOC.guard(function()
 					last = item.section
 				end
 				if item.path == "trackers.glow" then
-					row, section = item, last
+					row, section, pageKey = item, last, page.key
 				end
 			end
 		end
-		check("procglow: the Trackers page has Glow on the action button, a switch that starts on, in Proc alerts", row ~= nil and row.kind == "bool" and row.default == true
-			and row.label == "Glow on the action button" and section == "Proc alerts" and W.ns.Get("trackers.glow") == true)
+		check("procglow: the Proc alerts page of the Trackers has Glow on the action button, a switch that starts off, under Glow", row ~= nil and row.kind == "bool" and row.default == false
+			and row.label == "Glow on the action button" and section == "Glow" and pageKey == "trackerProcs" and W.ns.Get("trackers.glow") == true, tostring(section) .. " " .. tostring(pageKey))
 		check("procglow: the row has a tip that names Restyle action bars", row ~= nil and type(row.tip) == "string" and row.tip:find("Restyle action bars", 1, true) ~= nil)
 		check("procglow: the row calls ProcGlowChanged, which exists", row ~= nil and row.changed == "ProcGlowChanged" and type(W.ns.ProcGlowChanged) == "function")
-		check("procglow: it is no module, and the file loads after ProcArt.lua", #W.ns.MODULE_ORDER == 30 and (function()
+		check("procglow: it is no module, and the file loads after ProcArt.lua", (function()
+			for _, key in ipairs(W.ns.MODULE_ORDER) do
+				if key:lower():find("glow", 1, true) or key:lower():find("proc", 1, true) then
+					return false
+				end
+			end
+			return true
+		end)() and (function()
 			local at = {}
 			for i, file in ipairs(FILES) do
 				at[file] = i
@@ -95905,7 +95962,7 @@ TOC.guard(function()
 		W.prdInner.hasBeenSetup = true
 		W.login()
 		local display = W.prdFrame
-		check("hkbars: resource display, taintLog " .. value .. ": no method of the display is hooked", W.hooks == 0 and not HB.wrapped(W, display, { "UpdatePowerBarAnchor", "UpdateAdditionalBarAnchors" }), W.hooks)
+		check("hkbars: resource display, taintLog " .. value .. ": no method of the display is hooked", TOC.hooksBesideBags(W) == 0 and not HB.wrapped(W, display, { "UpdatePowerBarAnchor", "UpdateAdditionalBarAnchors" }), TOC.hooksBesideBags(W))
 		check("hkbars: resource display, taintLog " .. value .. ": the scripts of the display, the alternate bar and the class frame container are followed once each",
 			#W.prdHooks.display.OnShow == 1 and #W.prdHooks.alt.OnShow == 1 and #W.prdHooks.alt.OnHide == 1 and #W.prdHooks.class.OnShow == 1 and #W.prdHooks.class.OnHide == 1)
 		check("hkbars: resource display, taintLog " .. value .. ": at login the bars are joined", near(W.gapPixels("power"), 1) and near(W.gapPixels("alt"), 1))
@@ -95946,7 +96003,7 @@ TOC.guard(function()
 		W.blizzard(function() display:UpdatePowerBarAnchor() end)
 		HB.tail(W, "EditMode.RefreshPersonalResourceDisplay", true)
 		check("hkbars: resource display, taintLog " .. value .. ": the display shown in Edit Mode is looked at", near(W.gapPixels("power"), 1))
-		check("hkbars: resource display, taintLog " .. value .. ": nothing was hooked on the way", W.hooks == 0 and HB.quiet(W), table.concat(W.violations, "|") .. table.concat(W.errors, "|"))
+		check("hkbars: resource display, taintLog " .. value .. ": nothing was hooked on the way", TOC.hooksBesideBags(W) == 0 and HB.quiet(W), table.concat(W.violations, "|") .. table.concat(W.errors, "|"))
 	end
 
 	TOC.guard(function()
@@ -95960,7 +96017,7 @@ TOC.guard(function()
 		check("hkbars: resource display, set up late: after Setup the pass hooks them once each", #W.prdHooks.alt.OnShow == 1 and #W.prdHooks.alt.OnHide == 1 and #W.prdHooks.class.OnShow == 1 and #W.prdHooks.class.OnHide == 1)
 		W.prdScript("display", "OnShow")
 		W.tick()
-		check("hkbars: resource display, set up late: and not again", #W.prdHooks.alt.OnShow == 1 and W.hooks == 0 and HB.quiet(W))
+		check("hkbars: resource display, set up late: and not again", #W.prdHooks.alt.OnShow == 1 and TOC.hooksBesideBags(W) == 0 and HB.quiet(W))
 	end)
 
 	for _, value in ipairs({ "0", "2" }) do
@@ -96126,7 +96183,7 @@ TOC.guard(function()
 	for _, value in ipairs({ "0", "2" }) do
 
 		do
-			local W, n = HK.up(HK.world(value, { second = true }))
+			local W, n = HK.up(HK.world(value, { second = true }, { ["bags.enabled"] = false }))
 			local cf = n.CharacterFrame
 			check("hkwin: taintLog " .. value .. ": the windows are styled, their scripts are followed, and no frame has a hook of the addon's", (W.scriptHooks or 0) > 0 and HK.fields(W) == "" and W.state(cf) == "SB", HK.fields(W))
 			local function marked(name) return wtints(W, n[name], "OVERLAY")[1].shown end
