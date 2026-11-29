@@ -1192,7 +1192,7 @@ ns.SETUP_STEPS = {
 		{ "trackers.artSize", "o", "mock-proc" },
 		{ "trackers.artAlpha", "r", "mock-proc" },
 		{ "trackers.artY", "r", "mock-proc" },
-		{ "trackers.artStacks", "o", "behaviour", "Fills the art of Maelstrom Weapon a fifth per stack, with the count on it, and shows the proc at 5 stacks." },
+		{ "trackers.artStacks", "o", "behaviour", "Builds the art of Maelstrom Weapon up a bolt per stack as the game draws it, with the count on it, and swells and pulses it at 5 stacks." },
 		{ "trackers.artTime", "o", "behaviour", "Counts down the seconds left of a proc as a large number on its art." },
 		{ "trackers.glow", "c", "mock-proc" },
 		{ "trackers.glowStyle", "o", "mock-proc" },

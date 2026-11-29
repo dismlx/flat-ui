@@ -206,8 +206,9 @@ end
 local function ArtData(entry)
 	local signal = P.signalled[entry.id]
 	local row = RowOf(entry)
-	local own = row and type(row.art) == "table" and row.art.look or nil
-	if signal then
+	local rowArt = row and type(row.art) == "table" and row.art or nil
+	local own = rowArt and rowArt.look or nil
+	if signal and not (rowArt and (rowArt.steps ~= nil or rowArt.spare ~= nil)) then
 		local tinted = type(own) == "table" and type(own.tint) == "table"
 		return { file = signal.file, location = signal.location, scale = signal.scale or 1, r = not tinted and signal.r or nil,
 			g = not tinted and signal.g or nil, b = not tinted and signal.b or nil, most = Most(row), look = own }
@@ -218,7 +219,7 @@ local function ArtData(entry)
 	local art = row and row.art
 	if type(art) == "table" then
 		return { file = art.file, location = art.location, scale = art.scale or 1, alpha = art.alpha, r = art.r, g = art.g, b = art.b,
-			turn = art.turn, pulse = art.pulse, seconds = art.seconds, most = Most(row), look = own }
+			turn = art.turn, pulse = art.pulse, seconds = art.seconds, most = Most(row), look = own, steps = art.steps, spare = art.spare }
 	end
 	return nil
 end

@@ -351,7 +351,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.52.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Procs of your class** | On | Shows every proc of your class whose spell you know, such as Overpower after a dodge, Revenge and Execute, without adding it: the art beside your character and the glow on the button, as the game shows them in later expansions. Remove a proc turns one off. |
+| **Procs of your class** | On | Shows every proc of your class whose spell you know, such as Overpower after a dodge, Revenge and Execute, without adding it: the art beside your character and the glow on the button, as the game shows them in later expansions. Remove a proc turns one off. Clearcasting shows its class's own art at full size: a shaman's arc of fire, lightning, water and stone right beside the character, a mage's runed arc in arcane violet and a druid's green vines. It swells in as it procs, breathes while it is up and flickers for its last 2 seconds. |
 | **Add a proc** |  | For another spell, type /flatui tracker add proc and its name. A proc you add keeps its own colour, time and sound. |
 | **Remove a proc** |  | Also lists the procs of your class. One you remove stays off for this character. |
 | **Bring back a proc** |  | A proc of your class you removed shows again without being added. Needs **Procs of your class** on. |
@@ -366,7 +366,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.52.
 | **Art size** | 150% | 100% is the game's size. Needs **Art beside the character** on. |
 | **Art opacity** | 40% | 65% is the game's. The game's Spell Alert Opacity has no effect here. Needs **Art beside the character** on. |
 | **Art height** | 0 | Positive moves the art up from its Proc art box in /flatui move. Needs **Art beside the character** on. |
-| **Stacks build the art** | On | Maelstrom Weapon fills its art a fifth per stack from a faint outline, with the count on it. At 5 stacks it is full and pulses, the proc sound plays and, with Glow on the action button, Lightning Bolt glows. In a fight the game draws the fill and the number. Off, the art shows at 5 stacks alone and the stacks show on Charges. Needs **Art beside the character** on. |
+| **Stacks build the art** | On | Maelstrom Weapon builds up as the game draws it in later expansions: one more bolt of lightning with each stack, with the count on it and a small pop as each stack lands. At 5 stacks the crown appears and the art swells in brighter, then glows and pulses; the proc sound plays and, with Glow on the action button, Lightning Bolt, Chain Lightning, Lava Burst and the heals it speeds up glow. In a fight where the game hides the stacks, the game puts up the art for each stack and the number, with no sound or glow. Where the game lacks the art for a stack, the art fills a fifth per stack as before. Off, the art shows at 5 stacks alone and swells in, and the stacks show on Charges. Needs **Art beside the character** on. |
 | **Seconds left on the art** | On | The seconds a proc with a time has left, such as Overpower or Revenge, as a large number on its art in its colour, white and a little larger for the last 2 seconds. It fades out with the art. Execute and other procs with no time show none. Needs **Art beside the character** on. |
 
 **Glow**
