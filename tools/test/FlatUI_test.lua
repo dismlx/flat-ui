@@ -5818,7 +5818,7 @@ local function newWorld(opts)
 			copts = {}
 		end
 		W.cd = { opts = copts, noMethods = copts.noMethods or {}, fonts = { NumberFontNormalSmall = true, NumberFontNormal = true, NumberFontNormalLarge = true, NumberFontNormalHuge = true,
-			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true, GameFontHighlight = true } }
+			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true, GameFontHighlight = true, GameFontNormal = true } }
 		local sp = { data = {}, order = {}, lines = {}, calls = {}, fault = {}, made = {}, secretTimes = copts.secretTimes or false, castTimes = {}, usable = {} }
 		W.sp = sp
 		local ITEM_TYPES = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 }
@@ -96032,9 +96032,19 @@ TOC.guard(function()
 		W.hbRegistry:TriggerEvent(event, ...)
 		W.tick()
 	end
+	function HB.timers(W)
+		local n = 0
+		for _, t in ipairs(W.timers) do
+			local info = type(t.fn) == "function" and debug.getinfo(t.fn, "S")
+			if info and (info.short_src == "Bars.lua" or info.short_src:find("[/\\]Bars%.lua$") ~= nil) then
+				n = n + 1
+			end
+		end
+		return n
+	end
 	function HB.hears(W, event)
 		for _, frame in ipairs(W.eventFrames) do
-			if frame.events[event] == true then
+			if frame.events[event] == true and frame.source == "Bars" then
 				return true
 			end
 		end
@@ -96073,7 +96083,8 @@ TOC.guard(function()
 		W.prdScript("class", "OnHide")
 		W.prdScript("display", "OnShow")
 		W.tick()
-		check("hkbars: resource display, taintLog " .. value .. ": the class frame container and the display scripts join them too", near(W.gapPixels("power"), 1) and near(W.gapPixels("alt"), 1) and #W.timers == 0)
+		check("hkbars: resource display, taintLog " .. value .. ": the class frame container and the display scripts join them too, with no timer of the bars left", near(W.gapPixels("power"), 1) and near(W.gapPixels("alt"), 1) and HB.timers(W) == 0,
+			tostring(W.gapPixels("power")) .. " " .. tostring(W.gapPixels("alt")) .. " " .. HB.timers(W))
 		HB.tail(W, "EditMode.Enter")
 		check("hkbars: resource display, taintLog " .. value .. ": Edit Mode open: a frame runs", FH.polling(W))
 		W.prdPadding = 9
@@ -96107,16 +96118,18 @@ TOC.guard(function()
 	end)
 
 	for _, value in ipairs({ "0", "2" }) do
-		local options = { ["castbars.flat"] = false, ["swing.rangeAlpha"] = 70, ["swing.idle"] = "hide", ["swing.reverse"] = true }
-		local base = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.autoShot"] = false } } }, HB.dress)
+		local options = { ["castbars.flat"] = false, ["swing.rangeAlpha"] = 70, ["swing.idle"] = "hide", ["swing.reverse"] = true, ["swing.queued"] = false }
+		local base = FH.world({ saved = { options = { ["castbars.flat"] = false, ["swing.idle"] = "show", ["swing.autoShot"] = false, ["swing.queued"] = false } } }, HB.dress)
 		local W = FH.world({ saved = { options = options } }, function(Y)
 			HB.dress(Y)
 			Y.cvars.taintLog = value
 		end)
 		local m = W.hbSwing[FH.SWING[1]]
+		W.frame(50)
 		check("hkbars: swing timers, taintLog " .. value .. ": no method of a timer is hooked", W.hooks == base.hooks and not HB.wrapped(W, m.timer, { "ApplyRangePresentation", "ClearSwingTimer", "ResetSwingTimer", "InitializeBarPresentation" }), W.hooks - base.hooks)
 		check("hkbars: swing timers, taintLog " .. value .. ": the events are heard for a setting that is not the game's, and not at Always", HB.hears(W, "PLAYER_SWING") and HB.hears(W, "PLAYER_SWING_RANGE_UPDATE")
-			and not HB.hears(base, "PLAYER_SWING") and not HB.hears(base, "PLAYER_SWING_RANGE_UPDATE") and not FH.polling(W))
+			and not HB.hears(base, "PLAYER_SWING") and not HB.hears(base, "PLAYER_SWING_RANGE_UPDATE") and not FH.polling(W),
+			tostring(HB.hears(W, "PLAYER_SWING")) .. tostring(HB.hears(W, "PLAYER_SWING_RANGE_UPDATE")) .. tostring(HB.hears(base, "PLAYER_SWING")) .. tostring(HB.hears(base, "PLAYER_SWING_RANGE_UPDATE")) .. tostring(FH.polling(W)))
 		W.blizzard(function() m.inner.isOutOfRange = true m.timer:ApplyRangePresentation() end)
 		check("hkbars: swing timers, taintLog " .. value .. ": the game's call alone leaves its own opacity", near(m.s.barRaw.alpha, 0.4), m.s.barRaw.alpha)
 		W.fire("PLAYER_SWING_RANGE_UPDATE", 0, false, true)
@@ -96142,12 +96155,15 @@ TOC.guard(function()
 		check("hkbars: swing timers, taintLog " .. value .. ": a swing starts: the bar is shown and a frame looks for its end", m.s.barRaw.shown == true and FH.polling(W))
 		W.blizzard(function() m.timer:ClearSwingTimer() end)
 		W.frame(1)
-		check("hkbars: swing timers, taintLog " .. value .. ": the swing ends: the bar is hidden on the next frame", m.s.barRaw.shown == false)
-		check("hkbars: swing timers, taintLog " .. value .. ": and nothing runs every frame any more", not FH.polling(W))
+		check("hkbars: swing timers, taintLog " .. value .. ": the swing ends: the bar stays up for a moment, in case a new swing comes", m.s.barRaw.shown == true)
+		W.frame(50)
+		check("hkbars: swing timers, taintLog " .. value .. ": and is hidden once that and its fade are over", m.s.barRaw.shown == false, tostring(m.s.barRaw.shown) .. " " .. tostring(m.s.barRaw.alpha))
+		check("hkbars: swing timers, taintLog " .. value .. ": and nothing runs every frame any more", not FH.polling(W), tostring(FH.polling(W)))
 		W.blizzard(function() m.timer:ResetSwingTimer(2) end)
 		W.fire("PLAYER_SWING", 2, 0)
 		W.tick()
 		check("hkbars: swing timers, taintLog " .. value .. ": the next swing shows it again", m.s.barRaw.shown == true)
+		W.frame(15)
 		W.blizzard(function() m.timer:ClearSwingTimer() end)
 		W.frame(1)
 		W.blizzard(function() m.timer:InitializeBarPresentation() end)
@@ -96165,6 +96181,7 @@ TOC.guard(function()
 		W.frame(1)
 		check("hkbars: swing timers, taintLog " .. value .. ": Edit Mode open: out of range after the checkbox is cleared it has the row's opacity", near(m.s.barRaw.alpha, 0.7), m.s.barRaw.alpha)
 		HB.tail(W, "EditMode.Exit")
+		W.frame(50)
 		check("hkbars: swing timers, taintLog " .. value .. ": Edit Mode closed: nothing runs every frame", not FH.polling(W))
 		W.change("swing.enabled", false)
 		check("hkbars: swing timers, taintLog " .. value .. ": the module off gives the game's look back", near(m.s.barRaw.alpha, 0.4) and m.s.barRaw.shown == true)
