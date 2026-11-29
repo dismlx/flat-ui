@@ -351,7 +351,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.53.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Procs of your class** | On | Shows every proc of your class whose spell you know, such as Overpower after a dodge, Revenge and Execute, without adding it: the art beside your character and the glow on the button, as the game shows them in later expansions. Remove a proc turns one off. Clearcasting shows its class's own art at full size: a shaman's arc of fire, lightning, water and stone right beside the character, a mage's runed arc in arcane violet and a druid's green vines. It swells in as it procs, breathes while it is up and flickers for its last 2 seconds. |
+| **Procs of your class** | On | Shows every proc of your class whose spell you know, such as Overpower after a dodge, Revenge and Execute, without adding it: the art beside your character and the glow on the button, as the game shows them in later expansions. Remove a proc turns one off. Clearcasting shows its class's own art at full size: a shaman's arc of fire, lightning, water and stone right beside the character, a mage's runed arc in arcane violet and a druid's green vines. It swells in as it procs, breathes while it is up and flickers for its last 2 seconds; with Glow on the action button, a shaman's Chain Lightning and shocks glow while it is up. |
 | **Add a proc** |  | For another spell, type /flatui tracker add proc and its name. A proc you add keeps its own colour, time and sound. |
 | **Remove a proc** |  | Also lists the procs of your class. One you remove stays off for this character. |
 | **Bring back a proc** |  | A proc of your class you removed shows again without being added. Needs **Procs of your class** on. |

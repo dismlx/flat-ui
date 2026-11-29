@@ -3,7 +3,9 @@ local _, ns = ...
 ns.WhatsNewData = {
 	{
 		version = "0.5.53",
-		lines = {},
+		lines = {
+			"Proc alerts: while a shaman's Clearcasting is up, Chain Lightning, Earth Shock, Flame Shock and Frost Shock glow on your action buttons, with \001Glow on the action button\002 on (off at first, under \001Glow\002 on the \001Proc alerts\002 tab of \001Trackers\002). Lightning Bolt and the other spells stay dark, so the glow points at the casts that make the most of the free mana.",
+		},
 	},
 	{
 		version = "0.5.52",

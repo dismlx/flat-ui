@@ -1,6 +1,7 @@
 ## 0.5.53
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Proc alerts: while a shaman's Clearcasting is up, Chain Lightning, Earth Shock, Flame Shock and Frost Shock glow on your action buttons, with **Glow on the action button** on (off at first, under **Glow** on the **Proc alerts** tab of **Trackers**). Lightning Bolt and the other spells stay dark, so the glow points at the casts that make the most of the free mana.
 
 ## 0.5.52
 
