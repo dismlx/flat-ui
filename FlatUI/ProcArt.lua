@@ -25,6 +25,7 @@ local K = {
 	GHOST = 0.25, STEP = 0.6, LOOP = 3, TICK = 0.1, COUNT = 28, TIME = 26, TIME_LAST = 2, TIME_GROW = 1.15,
 	FONT = "NumberFontNormal", FULL_LOW = 0.35,
 	BURST_FROM = 1.35, BURST_TIME = 0.25, BURST_FADE = 0.1, BURST_BRIGHT = 2,
+	POP_FROM = 1.06, POP_TIME = 0.15, POP_BRIGHT = 1.5,
 	BREATHE_UP = 1.03, BREATHE_LOW = 0.6, BREATHE_TIME = 1, FLICKER_LOW = 0.35, FLICKER_TIME = 0.12, FLICKER_AT = 2,
 	MIST_DEEP = 180, MIST_ALPHA = 0.5, MIST_IN = 0.4, MIST_OUT = 0.25, MIST_BLEND = "BLEND",
 }
@@ -48,6 +49,26 @@ local GAME = { recs = {} }
 
 local function Plain(value, kind)
 	return not IsSecret(value) and type(value) == kind
+end
+
+local refused = {}
+
+local function Set(texture, file)
+	local ok, said = pcall(texture.SetTexture, texture, file)
+	return ok and not (not IsSecret(said) and said == false)
+end
+
+local function Draw(texture, file, spare)
+	if spare == nil then
+		return Set(texture, file) and file or nil
+	end
+	if not refused[file] then
+		if Set(texture, file) then
+			return file
+		end
+		refused[file] = true
+	end
+	return Set(texture, spare) and spare or nil
 end
 
 local function Setting(name, default)
@@ -167,8 +188,22 @@ local function Normalise(data)
 	end
 	local most = data.most
 	most = Plain(most, "number") and most >= 2 and math.min(math.floor(most), K.MAX_MOST) or nil
+	local steps
+	if most and not arc and type(data.steps) == "table" and data.steps[most] == nil then
+		steps = {}
+		for k = 1, most - 1 do
+			local step = data.steps[k]
+			if not (Plain(step, "number") and step > 0) then
+				steps = nil
+				break
+			end
+			steps[k] = step
+		end
+	end
+	local spare = data.spare
+	spare = not arc and Plain(spare, "number") and spare > 0 and spare or nil
 	return { file = file, location = location, scale = scale, colour = colour, arc = arc, alpha = alpha, turn = turn, pulse = data.pulse ~= false,
-		seconds = seconds, most = most, look = OwnLook(data.look) }
+		seconds = seconds, most = most, look = OwnLook(data.look), steps = steps, spare = spare }
 end
 
 local function ProcRgb(entry)
@@ -287,6 +322,16 @@ local function FadeIn(piece, seconds)
 	return group
 end
 
+local function Aim(piece, from, time, alpha, fade, bright)
+	from, time = from or K.BURST_FROM, time or K.BURST_TIME
+	alpha, fade, bright = alpha or 0, fade or K.BURST_FADE, bright or K.BURST_BRIGHT
+	piece.burstGrow:SetScaleFrom(from, from)
+	piece.burstGrow:SetDuration(time)
+	piece.burstShow:SetFromAlpha(alpha)
+	piece.burstShow:SetDuration(fade)
+	piece.burstFrom, piece.burstTime, piece.burstBright = alpha, time, bright
+end
+
 local function Burst(piece)
 	local group = piece:CreateAnimationGroup()
 	local grow = group:CreateAnimation("Scale")
@@ -298,17 +343,19 @@ local function Burst(piece)
 	show:SetFromAlpha(0)
 	show:SetToAlpha(1)
 	show:SetDuration(K.BURST_FADE)
+	piece.burstGrow, piece.burstShow = grow, show
 	group:SetScript("OnPlay", function()
 		piece.spent = 0
-		piece:SetAlpha(0)
+		piece:SetAlpha(piece.burstFrom or 0)
 	end)
 	group:SetScript("OnUpdate", function(_, elapsed)
 		piece.spent = (piece.spent or 0) + (Plain(elapsed, "number") and elapsed or 0)
-		local left = math.max(0, 1 - piece.spent / K.BURST_TIME)
-		piece.tex:SetAlpha(math.min(1, (piece.base or 0) * (1 + (K.BURST_BRIGHT - 1) * left)))
+		local left = math.max(0, 1 - piece.spent / (piece.burstTime or K.BURST_TIME))
+		piece.tex:SetAlpha(math.min(1, (piece.base or 0) * (1 + ((piece.burstBright or K.BURST_BRIGHT) - 1) * left)))
 	end)
 	group:SetScript("OnStop", function()
 		piece.tex:SetAlpha(piece.base or 0)
+		Aim(piece)
 	end)
 	group:SetScript("OnFinished", function()
 		piece:SetAlpha(1)
@@ -316,8 +363,26 @@ local function Burst(piece)
 		if piece.live and piece.pulses then
 			piece.pulse:Play()
 		end
+		Aim(piece)
 	end)
 	return group
+end
+
+local function Kick(piece, kind)
+	piece.pulse:Stop()
+	if piece.animIn ~= piece.own.burst and piece.animIn:IsPlaying() then
+		piece.animIn:Stop()
+		piece:SetAlpha(1)
+	end
+	piece.own.burst:Stop()
+	if kind == "pop" then
+		Aim(piece, K.POP_FROM, K.POP_TIME, 1, K.POP_TIME, K.POP_BRIGHT)
+	elseif kind == "crest" then
+		Aim(piece, K.BURST_FROM, K.BURST_TIME, 1, K.BURST_FADE, K.BURST_BRIGHT)
+	else
+		Aim(piece)
+	end
+	piece.own.burst:Play()
 end
 
 local function Breathe(piece)
@@ -400,6 +465,7 @@ local function MakePiece()
 		piece.looks[look] = { pulse = pulse, fadeIn = FadeIn(piece, steps[1]) }
 	end
 	piece.own = { burst = Burst(piece), breathe = Breathe(piece), flicker = Flicker(piece) }
+	Aim(piece)
 	piece.groups = {}
 	for _, set in pairs(piece.looks) do
 		piece.groups[#piece.groups + 1] = set.fadeIn
@@ -496,6 +562,30 @@ local function Building(rec)
 	return most ~= nil and rec.stacks ~= nil and rec.stacks < most
 end
 
+local function StepOf(rec)
+	local steps = rec.art.steps
+	if not (steps and not rec.art.turn and Building(rec)) then
+		return nil
+	end
+	return steps[math.max(1, math.min(#steps, math.floor(rec.stacks)))]
+end
+
+local function FileFor(rec)
+	return StepOf(rec) or rec.art.file
+end
+
+local function Fallback(rec)
+	if StepOf(rec) then
+		return rec.art.file
+	end
+	return rec.art.spare
+end
+
+local function Stepped(rec)
+	local step = StepOf(rec)
+	return step ~= nil and not refused[step]
+end
+
 local function Scale()
 	return Setting("artSize", K.SIZE) / K.SIZE
 end
@@ -505,7 +595,11 @@ local function Dress(rec, piece, first)
 	local base = art.alpha * Opacity()
 	local n = most and (rec.stacks or most) or nil
 	local building = n ~= nil and n < most
-	if building and not art.turn then
+	if building and Stepped(rec) then
+		piece.fill:Hide()
+		piece.base = base
+		piece.tex:SetAlpha(base)
+	elseif building and not art.turn then
 		piece.base = base * K.GHOST
 		piece.tex:SetAlpha(base * K.GHOST)
 		piece.fill:SetTexture(art.file)
@@ -672,7 +766,15 @@ local function Layout(rec, again)
 	local building = Building(rec)
 	local own = rec.art.look
 	local moves = not building and own or nil
-	local blend = own and own.add and "ADD" or "BLEND"
+	local blend = (own and own.add and not building) and "ADD" or "BLEND"
+	local most = Most(rec)
+	local n = most and (rec.stacks or most) or nil
+	local kick
+	if most and rec.drawn ~= nil and rec.drawn < most and n >= most then
+		kick = "crest"
+	elseif most and rec.drawn ~= nil and n > rec.drawn then
+		kick = "pop"
+	end
 	for name, piece in pairs(rec.pieces) do
 		if name ~= wanted[1] and name ~= wanted[2] then
 			rec.pieces[name] = nil
@@ -691,6 +793,7 @@ local function Layout(rec, again)
 				piece.animIn:Stop()
 				piece.animOut:Stop()
 				piece.pulse:Stop()
+				Aim(piece)
 				piece:SetAlpha(1)
 				fading[piece] = nil
 				piece.fresh = true
@@ -698,8 +801,11 @@ local function Layout(rec, again)
 		end
 		if piece then
 			Place(piece, name, rec.art, rec.slot)
-			local ok = pcall(piece.tex.SetTexture, piece.tex, rec.art.file)
-			rec.drew = rec.drew and ok
+			local drawn = Draw(piece.tex, FileFor(rec), Fallback(rec))
+			rec.drew = rec.drew and drawn ~= nil
+			if name == wanted[1] then
+				rec.spared = rec.art.spare ~= nil and drawn == rec.art.spare
+			end
 			piece.tex:SetVertexColor(r, g, b)
 			pcall(piece.tex.SetBlendMode, piece.tex, blend)
 			pcall(piece.fill.SetBlendMode, piece.fill, blend)
@@ -716,9 +822,13 @@ local function Layout(rec, again)
 					end
 				end
 			end
+			if kick and not piece.fresh and piece:IsShown() and not piece.byGame then
+				Kick(piece, kick)
+			end
 			if not piece.pulses and piece.pulse:IsPlaying() then
 				piece.pulse:Stop()
-			elseif piece.pulses and not piece.fresh and piece:IsShown() and not piece.animIn:IsPlaying() and not piece.pulse:IsPlaying() then
+			elseif piece.pulses and not piece.fresh and piece:IsShown() and not piece.animIn:IsPlaying() and not piece.own.burst:IsPlaying()
+				and not piece.pulse:IsPlaying() then
 				piece.pulse:Play()
 			end
 			if piece.fresh then
@@ -729,6 +839,8 @@ local function Layout(rec, again)
 					if piece.pulses then
 						piece.pulse:Play()
 					end
+				elseif rec.art.most and not StacksOn() then
+					Kick(piece, "in")
 				else
 					piece.animIn:Play()
 				end
@@ -743,6 +855,7 @@ local function Layout(rec, again)
 		end
 	end
 	rec.first = rec.pieces[wanted[1]]
+	rec.drawn = n
 	Mist(rec, r, g, b, moves ~= nil and moves.mist and next(rec.pieces) ~= nil, again)
 	Wake()
 end
@@ -972,12 +1085,14 @@ function ns.ProcArtShow(entry, data, again)
 	if holder then
 		Layout(rec, again == true)
 		last[rec.id or entry].drew = rec.drew
+		last[rec.id or entry].spare = rec.spared and art.spare or nil
 	else
 		ns.OutOfCombat(function()
 			Flush()
 			local seen = last[rec.id or entry]
 			if seen then
 				seen.drew = rec.drew
+				seen.spare = rec.spared and art.spare or nil
 			end
 		end)
 	end
@@ -1164,6 +1279,75 @@ function GAME.Formatter(r, g, b, most)
 	return ok and formatter or nil
 end
 
+function GAME.Stepped(art)
+	if not art.steps then
+		return false
+	end
+	for _, step in ipairs(art.steps) do
+		if refused[step] then
+			return false
+		end
+	end
+	return true
+end
+
+function GAME.Refused(art)
+	for k, step in ipairs(art.steps or {}) do
+		if refused[step] then
+			return k
+		end
+	end
+	return nil
+end
+
+function GAME.Pictures(steps, w, h, r, g, b)
+	local call = type(C_StringUtil) == "table" and C_StringUtil.CreateNumericRuleFormatter or nil
+	local ok, formatter = pcall(call)
+	if not ok or formatter == nil or IsSecret(formatter) then
+		return nil
+	end
+	local tall, wide = math.floor(h + 0.5), math.floor(w + 0.5)
+	local red, green, blue = math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)
+	ok = pcall(formatter.AddBreakpoint, formatter, { threshold = 0, format = " " })
+	for k, step in ipairs(steps) do
+		ok = ok and pcall(formatter.AddBreakpoint, formatter, { threshold = k,
+			format = ("|T%d:%d:%d:0:0:256:128:0:256:0:128:%d:%d:%d|t"):format(step, tall, wide, red, green, blue) })
+	end
+	ok = ok and pcall(formatter.AddBreakpoint, formatter, { threshold = #steps + 1, format = " " })
+	return ok and formatter or nil
+end
+
+function GAME.Picture(made, button, bar)
+	local pic = CreateFrame("Frame", nil, button)
+	ns.Own[pic] = true
+	pic:SetFrameLevel(bar:GetFrameLevel() + 1)
+	local pictures = ns.OwnText(pic, "ARTWORK", K.FONT)
+	if not pictures then
+		return
+	end
+	pictures:SetAllPoints(pic)
+	pictures:SetJustifyH("CENTER")
+	pictures:SetJustifyV("MIDDLE")
+	pictures:SetWordWrap(false)
+	local pop = pic:CreateAnimationGroup()
+	local grow = pop:CreateAnimation("Scale")
+	grow:SetScaleFrom(K.POP_FROM, K.POP_FROM)
+	grow:SetScaleTo(1, 1)
+	grow:SetDuration(K.POP_TIME)
+	grow:SetSmoothing("OUT")
+	local crest = bar:CreateAnimationGroup()
+	local swell = crest:CreateAnimation("Scale")
+	swell:SetScaleFrom(K.BURST_FROM, K.BURST_FROM)
+	swell:SetScaleTo(1, 1)
+	swell:SetDuration(K.BURST_TIME)
+	swell:SetSmoothing("OUT")
+	bar:SetScript("OnValueChanged", function()
+		crest:Stop()
+		crest:Play()
+	end)
+	made.pic, made.pictures, made.pop, made.crest = pic, pictures, pop, crest
+end
+
 function GAME.Init(rec, index, kind, button)
 	local most = rec.art.most
 	pcall(button.SetAllPoints, button)
@@ -1181,6 +1365,13 @@ function GAME.Init(rec, index, kind, button)
 	if kind == "fill" then
 		made.ghost = button:CreateTexture(nil, "BACKGROUND", nil, 0)
 		ns.Own[made.ghost] = true
+		bar:SetScript("OnValueChanged", function()
+			local full = part.full
+			if full and full.pop and full.counted then
+				full.pop:Stop()
+				full.pop:Play()
+			end
+		end)
 		if index == 1 then
 			local top = CreateFrame("Frame", nil, button)
 			ns.Own[top] = true
@@ -1205,6 +1396,7 @@ function GAME.Init(rec, index, kind, button)
 			group:Play()
 		end)
 		group:Play()
+		pcall(GAME.Picture, made, button, bar)
 	end
 	made.ok = pcall(button.SetApplicationBar, button, bar, { minApplications = low, maxApplications = most })
 end
@@ -1282,7 +1474,7 @@ function GAME.Key(rec)
 	local r, g, b = TextColour(rec.entry, rec.art)
 	local tr, tg, tb = ColourOf(rec.entry, rec.art)
 	return table.concat({ Setting("artSize", K.SIZE), Setting("artAlpha", K.ALPHA), Setting("artY", 0), r, g, b, tr, tg, tb,
-		FixedSlot(rec.entry, rec.art) }, "|")
+		FixedSlot(rec.entry, rec.art), GAME.Stepped(rec.art) and "steps" or "crop" }, "|")
 end
 
 function GAME.Paint(rec)
@@ -1300,6 +1492,21 @@ function GAME.Paint(rec)
 		local geometry, w, h, x, y = Spot(name, art, slot)
 		local flat = not (geometry.flipH or geometry.flipV or art.turn)
 		local fill, full = part and part.fill, part and part.full
+		if full and full.pictures then
+			full.counted = false
+			if flat and GAME.Stepped(art) then
+				full.pic:ClearAllPoints()
+				full.pic:SetPoint(geometry.point, holder, geometry.rel, x, y)
+				full.pic:SetSize(w, h)
+				full.pictures:SetAlpha(base)
+				local pictures = GAME.Pictures(art.steps, w, h, r, g, b)
+				full.counted = pictures ~= nil and pcall(full.button.SetApplicationCount, full.button, full.pictures, { formatter = pictures })
+			end
+			if not full.counted then
+				full.pictures:SetAlpha(0)
+			end
+		end
+		local pictured = full ~= nil and full.counted == true
 		if fill then
 			local ghost = fill.ghost
 			ghost:ClearAllPoints()
@@ -1307,10 +1514,15 @@ function GAME.Paint(rec)
 			ghost:SetSize(w, h)
 			ghost:SetTexture(art.file)
 			Corners(ghost, geometry, art.turn)
-			ghost:SetVertexColor(r, g, b, flat and base * K.GHOST or base)
 			GAME.Bar(fill.bar, geometry, w, h, x, y, art.file)
 			fill.bar:SetStatusBarColor(r, g, b, base)
-			fill.bar:SetAlpha(flat and 1 or 0)
+			if pictured then
+				ghost:SetVertexColor(r, g, b, 0)
+				fill.bar:SetAlpha(0)
+			else
+				ghost:SetVertexColor(r, g, b, flat and base * K.GHOST or base)
+				fill.bar:SetAlpha(flat and 1 or 0)
+			end
 		end
 		if full then
 			GAME.Bar(full.bar, geometry, w, h, x, y, art.file)
@@ -1488,6 +1700,22 @@ function ns.ProcArtParts(rec, button, entry)
 		ns.Own[texture] = true
 		pieces[name] = texture
 	end
+	local swells = {}
+	if art.look and art.look.breathe then
+		for name, texture in pairs(pieces) do
+			local ok, group = pcall(texture.CreateAnimationGroup, texture)
+			if ok and type(group) == "table" and pcall(function()
+				local swell = group:CreateAnimation("Scale")
+				swell:SetScaleFrom(1, 1)
+				swell:SetScaleTo(K.BREATHE_UP, K.BREATHE_UP)
+				swell:SetDuration(K.BREATHE_TIME)
+				swell:SetSmoothing("IN_OUT")
+				group:SetLooping("BOUNCE")
+			end) then
+				swells[name] = group
+			end
+		end
+	end
 	local handle = {}
 	local function Put()
 		local slot = FixedSlot(entry, art)
@@ -1502,11 +1730,18 @@ function ns.ProcArtParts(rec, button, entry)
 			texture:ClearAllPoints()
 			texture:SetPoint(geometry.point, UIParent, "CENTER", (x + step[1] * K.LONG / 2) / ratio, (y + step[2] * K.LONG / 2 + height) / ratio)
 			texture:SetSize(w / ratio, h / ratio)
-			texture:SetTexture(art.file)
+			Draw(texture, art.file, art.spare)
 			Corners(texture, geometry, art.turn)
 			texture:SetVertexColor(r, g, b)
 			pcall(texture.SetBlendMode, texture, art.look and art.look.add and "ADD" or "BLEND")
 			texture:SetAlpha(alpha * art.alpha)
+		end
+		for _, group in pairs(swells) do
+			if alpha * art.alpha <= 0 then
+				pcall(group.Stop, group)
+			elseif not group:IsPlaying() then
+				pcall(group.Play, group)
+			end
 		end
 		handle.key = key
 	end
@@ -1543,15 +1778,36 @@ function ns.ProcArtLine(entry)
 	local most = type(data) == "table" and Normalise(data).most
 	if most and StacksOn() then
 		local rec = GAME.recs[entry.id]
-		stacks = (" Stacks: builds to %d; in fights the game draws them: %s."):format(most,
-			rec == nil and "not made yet" or (rec and rec.on and (rec.parts[1].fill.counted and "fill and number" or "fill")) or "refused")
+		local art = Normalise(data)
+		local how = "with a fill"
+		if GAME.Stepped(art) then
+			how = "with the game's art for each stack"
+		elseif GAME.Refused(art) then
+			how = ("with a fill, as the game's art for %d stacks did not load"):format(GAME.Refused(art))
+		end
+		local drawn = "refused"
+		if rec == nil then
+			drawn = "not made yet"
+		elseif rec and rec.on then
+			local full = rec.parts[1].full
+			if full and full.counted then
+				drawn = "art and number"
+			else
+				drawn = rec.parts[1].fill.counted and "fill and number" or "fill"
+			end
+		end
+		stacks = (" Stacks: builds to %d %s; in fights the game draws them: %s."):format(most, how, drawn)
 	end
 	local seen = type(entry) == "table" and (last[entry.id or entry] or last[entry])
 	if not seen then
 		return stacks == "" and "Art: not drawn yet" or ("Art: not drawn yet." .. stacks)
 	end
+	local file = tostring(seen.arc and "arc" or seen.file)
+	if seen.spare then
+		file = ("%s in place of %s"):format(tostring(seen.spare), file)
+	end
 	return ("Art: file %s, %s, drew %s. A file that does not draw is a green block: look at /flatui tracker test.%s"):format(
-		tostring(seen.arc and "arc" or seen.file), K.NAMES[seen.location] or seen.location, seen.drew and "yes" or "no", stacks)
+		file, K.NAMES[seen.location] or seen.location, seen.drew and "yes" or "no", stacks)
 end
 
 local boot = CreateFrame("Frame")
