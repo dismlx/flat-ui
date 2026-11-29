@@ -59491,11 +59491,20 @@ TOC.guard(function()
 	local M = B.M
 	B.before = #M.addonTextures
 	M.slash("move")
+	B.was, B.barWas = {}, M.state(M.textFrame("Movers"))
+	for index = B.before + 1, #M.addonTextures do
+		B.was[M.addonTextures[index]] = M.addonTextures[index].shown
+	end
 	M.change("general.borderless", true)
-	B.shown, B.all = 0, 0
+	B.shown, B.all, B.boxes, B.boxShown = 0, 0, 0, 0
 	TOC.guard(function()
 		local _, mui = M.ns.MoversMode.State()
-		local roots = { [mui.bar] = true, [mui.list] = true, [mui.side] = true, [mui.chip] = true, [mui.space] = true }
+		local roots = {}
+		for _, part in pairs(mui) do
+			if type(part) == "table" then
+				roots[part] = true
+			end
+		end
 		local function mine(frame)
 			while frame do
 				if roots[frame] then
@@ -59505,15 +59514,24 @@ TOC.guard(function()
 			end
 			return false
 		end
+		local boxes = {}
+		for _, f in ipairs(M.handles()) do
+			boxes[f] = true
+		end
 		for index = B.before + 1, #M.addonTextures do
 			local t = M.addonTextures[index]
 			if t.layer == "OVERLAY" and t.sublevel == 7 and not mine(t.points[1] and t.points[1][2]) then
 				B.all = B.all + 1
-				B.shown = B.shown + (t.shown and 1 or 0)
+				B.shown = B.shown + ((t.shown == true) == (B.was[t] == true) and 1 or 0)
+				if boxes[t.owner and (M.rawOf[t.owner] or t.owner) or false] then
+					B.boxes = B.boxes + 1
+					B.boxShown = B.boxShown + (t.shown and 1 or 0)
+				end
 			end
 		end
 	end)
-	check("borderless: the mover boxes, the bar and its buttons keep their edges", B.all >= 12 and B.shown == B.all and M.state(M.textFrame("Movers")) == "SB", B.shown .. "/" .. B.all)
+	check("borderless: the mover boxes keep their edges, and the bar and its buttons keep the look of the movers panel", B.all >= 12 and B.shown == B.all and B.boxes >= 12 and B.boxShown == B.boxes
+		and M.state(M.textFrame("Movers")) == B.barWas, B.shown .. "/" .. B.all .. " " .. B.boxShown .. "/" .. B.boxes .. " " .. M.state(M.textFrame("Movers")) .. " " .. B.barWas)
 	check("borderless movers: no violations or errors", suiteKit.allClean(M), suiteKit.problems(M))
 
 	B.F = scene()
