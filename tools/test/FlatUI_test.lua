@@ -98694,7 +98694,9 @@ TOC.guard(function()
 		["castbars.petSize"] = { { "castbars.petWidth", 300 } },
 		["castbars.targetSize"] = { { "castbars.targetWidth", 250 } },
 		["castbars.focusSize"] = { { "castbars.focusWidth", 250 } },
-		["castbars.targetOwn"] = { { "castbars.castColour", "ff112233" }, { "castbars.channelColour", "ff332211" } },
+		["castbars.targetOwn"] = { { "castbars.castColour", "ff112233" }, { "castbars.channelColour", "ff332211" }, { "castbars.interrupt", false } },
+		["castbars.targetCast"] = { { "castbars.interrupt", false } },
+		["castbars.targetChannel"] = { { "castbars.interrupt", false } },
 		["castbars.textOwn"] = { { "castbars.textColour", "ff00ff00" } },
 		["resource.textOwn"] = { { "resource.textColour", "ff00ff00" } },
 		["swing.textOwn"] = { { "swing.textColour", "ff00ff00" } },
@@ -98751,13 +98753,16 @@ TOC.guard(function()
 		local out = {}
 		for i, o in ipairs(list) do
 			local line = { i, o.isFrame and "F" or o.kind, tostring(o.shown), L.num(o.alpha), L.num(o.width), L.num(o.height) }
-			for _, p in ipairs(o.points) do
+			if o.isRegion and o.shown == false then
+				line = { i, o.kind, "hidden" }
+			end
+			for _, p in ipairs(line[3] == "hidden" and {} or o.points) do
 				line[#line + 1] = p[1] .. ">" .. tostring(ids[p[2]] or "?") .. p[3] .. L.num(p[4]) .. "," .. L.num(p[5])
 			end
-			if o.allPoints then
+			if o.allPoints and line[3] ~= "hidden" then
 				line[#line + 1] = "all" .. tostring(ids[o.allPoints] or "?")
 			end
-			if o.isRegion then
+			if o.isRegion and line[3] ~= "hidden" then
 				if o.color then
 					line[#line + 1] = "c" .. L.list(o.color)
 				else
@@ -98882,8 +98887,10 @@ TOC.guard(function()
 		W.env.UnitClass = function() return "Mage", "MAGE", 8 end
 		W.env.RAID_CLASS_COLORS = { MAGE = { r = 0.41, g = 0.8, b = 0.94 } }
 		ns.Set("castbars.playerClass", true)
+		ns.Set("castbars.interrupt", false)
 		d.draw(stage)
-		check("sdcast: the class colour is on the player bar fill and not on the target bar", rgb(fill().color) == "0.410,0.800,0.940" and rgb(d.parts["castbars.targetOwn"].color) == hex("ffe6b333"), rgb(fill().color))
+		check("sdcast: the class colour is on the player bar fill and not on the target bar, which has the cast colour while Interrupt readiness is off", rgb(fill().color) == "0.410,0.800,0.940" and rgb(d.parts["castbars.targetOwn"].color) == hex("ffe6b333"), rgb(fill().color) .. " " .. rgb(d.parts["castbars.targetOwn"].color))
+		ns.Set("castbars.interrupt", true)
 		ns.Set("castbars.playerClass", false)
 		ns.Set("castbars.stateBorder", true)
 		d.draw(stage)
@@ -98905,10 +98912,11 @@ TOC.guard(function()
 		local text = d.parts["castbars.playerText"]
 		ns.Set("castbars.playerText", "below")
 		d.draw(stage)
-		local below = text.points[1][3]
+		local below = text.points[1][1] .. ">" .. text.points[1][3] .. " " .. text.points[2][1] .. ">" .. text.points[2][3]
 		ns.Set("castbars.playerText", "inside")
 		d.draw(stage)
-		check("sdcast: the player spell name is below the bar or inside it", below == "BOTTOM" and text.points[1][3] == "CENTER" and text.points[1][1] == "CENTER" and text.width == 185, below)
+		local inside = text.points[1][1] .. ">" .. text.points[1][3] .. " " .. text.points[2][1] .. ">" .. text.points[2][3]
+		check("sdcast: the player spell name is below the bar, along its bottom edge, or inside it from end to end", below == "TOPLEFT>BOTTOMLEFT TOPRIGHT>BOTTOMRIGHT" and inside == "LEFT>LEFT RIGHT>RIGHT" and text.width == 185, below .. " | " .. inside)
 		ns.Set("castbars.playerSize", false)
 		ns.Set("castbars.playerText", "game")
 		ns.Set("castbars.textSize", 150)
@@ -99137,6 +99145,9 @@ TOC.guard(function()
 			NC.env.C_Texture = { GetAtlasExists = function(name) asked[#asked + 1] = name return known[name:lower()] == true end }
 			NC.login()
 			NC.flush()
+			for index = #asked, 1, -1 do
+				asked[index] = nil
+			end
 			local st = NC.env.CreateFrame("Frame", nil, NC.env.UIParent)
 			st:SetSize(658, 204)
 			NC.ns.SetupDrawings["mock-cast-bar"].build(st)
