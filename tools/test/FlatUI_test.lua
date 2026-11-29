@@ -320,7 +320,6 @@ local function loadWithEnv(path, env)
 end
 
 local function bad(W, msg)
-	if (msg == "CreateTexture arguments" or msg:find("Script(", 1, true) or msg == "CreateFrame arguments" or msg == "CreateFontString arguments") then DBGB = DBGB or {} if not DBGB[msg] then DBGB[msg] = true io.stderr:write("TB " .. msg .. " " .. debug.traceback() .. "\n") end end
 	W.violations[#W.violations + 1] = msg
 	error(msg, 0)
 end
