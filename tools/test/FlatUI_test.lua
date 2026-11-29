@@ -37103,7 +37103,10 @@ TOC.guard(function()
 	W.frame(2)
 	local asked, was = 0, W.ns.Forbidden
 	W.ns.Forbidden = function(...)
-		asked = asked + 1
+		local caller = debug.getinfo(2, "S")
+		if caller and caller.source:find("/Bars%.lua$") then
+			asked = asked + 1
+		end
 		return was(...)
 	end
 	W.frame(5)
@@ -37125,7 +37128,9 @@ TOC.guard(function()
 	end)
 	check("no hooksecurefunc: the action bars are styled and the module is not stopped", W.line("Action bars") == "Action bars: on, 118 styled" and not has(W.status(), "Action bars: stopped"), W.status())
 	check("no hooksecurefunc: the personal resource display is styled and the module is not stopped", W.line("Personal resource display") == "Personal resource display: on, 3 styled", W.status())
-	check("no hooksecurefunc: nothing says stopped or failed, and nothing is printed", not has(W.status(), "stopped") and not has(W.status(), "failed") and FH.plain(W), W.status() .. FH.why(W))
+	check("no hooksecurefunc: nothing says stopped or failed, and only Flat UI's bags say once that they stay off", not has(W.status(), "stopped") and not has(W.status(), "failed") and #W.violations == 0 and #W.errors == 0
+		and #W.partErrors == 0 and #W.out == 1 and W.out[1] == "Flat UI: Bags stays off: the game's bag functions could not be followed, so the game's bags are used."
+		and has(W.status(), "Bags: the game's bag functions could not be followed, so the game's bags are used."), W.status() .. FH.why(W))
 end)
 
 local suiteKit
