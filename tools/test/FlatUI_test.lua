@@ -320,7 +320,7 @@ local function loadWithEnv(path, env)
 end
 
 local function bad(W, msg)
-	if (msg == "CreateTexture arguments" or msg:find("Script(", 1, true) or msg == "CreateFrame arguments") then DBGB = DBGB or {} if not DBGB[msg] then DBGB[msg] = true io.stderr:write("TB " .. msg .. " " .. debug.traceback() .. "\n") end end
+	if (msg == "CreateTexture arguments" or msg:find("Script(", 1, true) or msg == "CreateFrame arguments" or msg == "CreateFontString arguments") then DBGB = DBGB or {} if not DBGB[msg] then DBGB[msg] = true io.stderr:write("TB " .. msg .. " " .. debug.traceback() .. "\n") end end
 	W.violations[#W.violations + 1] = msg
 	error(msg, 0)
 end
@@ -5821,7 +5821,7 @@ local function newWorld(opts)
 			copts = {}
 		end
 		W.cd = { opts = copts, noMethods = copts.noMethods or {}, fonts = { NumberFontNormalSmall = true, NumberFontNormal = true, NumberFontNormalLarge = true, NumberFontNormalHuge = true,
-			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true } }
+			NumberFontNormalSmallGray = true, GameFontHighlightSmall = true, GameFontNormalSmall = true, GameFontNormal = true, GameFontHighlight = true } }
 		local sp = { data = {}, order = {}, lines = {}, calls = {}, fault = {}, made = {}, secretTimes = copts.secretTimes or false, castTimes = {}, usable = {} }
 		W.sp = sp
 		local ITEM_TYPES = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 }
@@ -8536,8 +8536,8 @@ function TOC.own.frames(W, O)
 			if name then
 				W.own[name] = proxy
 			end
-			W.own[#W.own + 1] = proxy
 			if spec.art then
+				W.own[#W.own + 1] = proxy
 				f.onAttribute = function() O.updateFlyout(f) end
 				f.shadow.HasPopup = true
 				buttonParts(f, proxy)
@@ -8779,6 +8779,12 @@ function TOC.own.game(W, O)
 			end
 		end
 		record(raw)
+	end
+	for name, b in pairs(W.buttons) do
+		local craw = b.parts and b.parts.cooldown and W.rawOf[b.parts.cooldown]
+		if craw and craw.SetSwipeColor == nil and (name:find("^PetActionButton") or name:find("^StanceButton") or name:find("^PossessButton")) then
+			O.cooldown(craw)
+		end
 	end
 	local main = W.gameBars.MainActionBar
 	local pager, praw = W.B(main.frame, {}, { protected = false })
@@ -106214,14 +106220,15 @@ TOC.guard(function()
 		local b = L.button(W, 1, 1)
 		local paint = W.S.painters.empty
 		check("ownlook: the empty painter is given to OwnPaint", type(paint) == "function" and W.S.painterCalls >= 1)
+		W.env.ActionButton1:Show()
 		local r, g, bl, a = paint(b, { empty = true })
 		check("ownlook: faint gives an empty button the opacity as the fourth value", r == 1 and g == 1 and bl == 1 and near(a, 0.4), tostring(a))
 		check("ownlook: a button with a spell is left as it is", paint(b, { empty = false }) == nil)
 		check("ownlook: and while an action is dragged", paint(b, { empty = true, grid = true }) == nil)
-		W.env.ActionButton1:Show()
-		check("ownlook: and while the game shows the twin of an empty slot (Always show buttons)", paint(b, { empty = true }) == nil)
 		W.env.ActionButton1:Hide()
-		check("ownlook: and the twin hidden again gives the faint look", near(select(4, paint(b, { empty = true })), 0.4))
+		check("ownlook: and while the game hides the twin of an empty slot (Always show buttons off) the button hides as the game's does", select(4, paint(b, { empty = true })) == 0)
+		W.env.ActionButton1:Show()
+		check("ownlook: and the twin shown again gives the faint look", near(select(4, paint(b, { empty = true })), 0.4))
 		W.ns.Set("actionbars.empty", "hidden")
 		check("ownlook: hidden gives alpha 0", select(4, paint(b, { empty = true })) == 0)
 		W.ns.Set("actionbars.empty", "show")
@@ -106295,7 +106302,7 @@ TOC.guard(function()
 		W.advance(0)
 		W.advance(0)
 		check("ownlook: Own sweep opacity off gives the cooldown of a button of Flat UI's own the template's black at 0.64", cd.swipeColour ~= nil and cd.swipeColour[1] == 0
-			and near(cd.swipeColour[4], 0.64), cd.swipeColour and tostring(cd.swipeColour[4]))
+			and near(cd.swipeColour[4], 0.64), cd.swipeColour and (tostring(cd.swipeColour[4]) .. " " .. tostring(cd.calls.SetSwipeColor) .. " " .. tostring(W.S.repaints)))
 		W.ns.Set("actionbars.sweepOwn", true)
 		W.advance(0)
 		W.advance(0)
@@ -106360,10 +106367,13 @@ TOC.guard(function()
 		W.advance(0)
 		local n, frame = glowFrames(W, b)
 		check("ownlook: Game glow draws the game's flipbook on a frame of the add-on, next to the button", n == 1 and frame ~= nil and frame.onUpdate ~= nil, n)
-		check("ownlook: the frame hangs from the bar, not from the button", frame ~= nil and W.rawOf[frame.parent] == W.rawOf[W.env.FlatUIBar1])
+		check("ownlook: the frame hangs from Flat UI's own button, so it shows and hides with it", frame ~= nil and W.rawOf[frame.parent] == W.rawOf[b])
 		W.S.proc(b, false)
 		W.advance(0)
-		check("ownlook: and stops when the glow ends", frame ~= nil and frame.onUpdate == nil)
+		local fading = frame ~= nil and frame.onUpdate ~= nil
+		W.advance(0.3)
+		W.advance(0)
+		check("ownlook: and stops when the glow ends, after its fade of 0.2 seconds", fading and frame.onUpdate == nil)
 		local entry = { id = "ol0002", name = "Lightning Shield proc", lights = { 905 } }
 		W.S.proc(b, true)
 		W.advance(0.1)
@@ -106378,7 +106388,7 @@ TOC.guard(function()
 		W.advance(0)
 		check("ownlook: the glow stays while the proc row still wants it", frame.onUpdate ~= nil)
 		W.S.proc(b, false)
-		W.advance(0.1)
+		W.advance(0.3)
 		W.advance(0)
 		check("ownlook: and goes when both are done", frame.onUpdate == nil)
 		check("ownlook: no violation from any of it", L.quiet(W), table.concat(W.violations, "|") .. table.concat(W.errors, "|"))
