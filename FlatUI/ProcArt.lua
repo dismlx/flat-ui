@@ -1487,6 +1487,14 @@ function GAME.Paint(rec)
 	local slot = FixedSlot(entry, art)
 	local base = art.alpha * Opacity()
 	local r, g, b = ColourOf(entry, art)
+	local probe = rec.parts[1] and rec.parts[1].fill and rec.parts[1].fill.ghost
+	if probe then
+		for _, step in ipairs(art.steps or {}) do
+			if not refused[step] and not Set(probe, step) then
+				refused[step] = true
+			end
+		end
+	end
 	for index, name in ipairs(Locations(art.location)) do
 		local part = rec.parts[index]
 		local geometry, w, h, x, y = Spot(name, art, slot)
