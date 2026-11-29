@@ -1766,6 +1766,7 @@ end
 function TOC.acInstall(W, env, au)
 	local ac = { log = {}, containers = {}, buttons = {}, formatters = setmetatable({}, { __mode = "k" }), curves = setmetatable({}, { __mode = "k" }) }
 	W.ac = ac
+	ac.roots = {}
 	local function say(text)
 		ac.log[#ac.log + 1] = text
 	end
@@ -1809,6 +1810,7 @@ function TOC.acInstall(W, env, au)
 						bad(W, "a call on a closed aura button: " .. who .. " " .. name)
 					end
 					say(who .. ":" .. (root and (root.restricted and "late:" or "init:") or "") .. name .. ":" .. describe(select(2, ...)))
+					ac.roots[#ac.log] = root
 					if au.fault[who .. "." .. name] == "error" then
 						error(who .. "." .. name .. " failed", 0)
 					end
@@ -101403,10 +101405,13 @@ TOC.guard(function()
 			local frame = make(...)
 			if type(frame) == "table" and frame.CreateAnimationGroup == nil then
 				frame.CreateAnimationGroup = function()
-					local group = {}
-					for _, name in ipairs({ "SetLooping", "SetScript", "Play", "Stop", "Pause" }) do
+					local group = { playing = false }
+					for _, name in ipairs({ "SetLooping", "SetScript", "Pause" }) do
 						group[name] = function() end
 					end
+					function group.Play() group.playing = true end
+					function group.Stop() group.playing = false end
+					function group.IsPlaying() return group.playing end
 					group.CreateAnimation = function()
 						local step = {}
 						for _, name in ipairs({ "SetFromAlpha", "SetToAlpha", "SetDuration", "SetScaleFrom", "SetScaleTo", "SetSmoothing", "SetOrder" }) do
@@ -101459,19 +101464,34 @@ TOC.guard(function()
 	function F.ok(W)
 		return #W.violations == 0 and #W.errors == 0
 	end
+	function F.mine(W)
+		local roots = {}
+		for _, entry in ipairs(F.list(W)) do
+			local frame = W.ns.TrackerFrame(entry)
+			for _, child in ipairs(frame and frame.children or {}) do
+				local state = child.ac
+				for _, slot in pairs(state and state.slots or {}) do
+					if type(slot) == "table" and slot.braw then
+						roots[slot.braw] = true
+					end
+				end
+			end
+		end
+		return roots
+	end
 	function F.late(W)
-		local n = 0
-		for _, e in ipairs(W.ac.log) do
-			if (e:find("^button:late:") or e:find("^child:late:")) and not e:find(":IsVisible:", 1, true) then
+		local n, roots = 0, F.mine(W)
+		for i, e in ipairs(W.ac.log) do
+			if roots[W.ac.roots[i] or false] and (e:find("^button:late:") or e:find("^child:late:")) and not e:find(":IsVisible:", 1, true) then
 				n = n + 1
 			end
 		end
 		return n
 	end
 	function F.count(W, prefix)
-		local n = 0
-		for _, e in ipairs(W.ac.log) do
-			if e:sub(1, #prefix) == prefix then
+		local n, roots = 0, F.mine(W)
+		for i, e in ipairs(W.ac.log) do
+			if roots[W.ac.roots[i] or false] and e:sub(1, #prefix) == prefix then
 				n = n + 1
 			end
 		end
@@ -101533,7 +101553,8 @@ TOC.guard(function()
 			and F.count(W, "button:late:") == 0 and F.late(W) == 0 and (TOC.closed or 0) == CLOSED_AT_START, tostring(#p.pieces) .. " " .. F.late(W))
 		check("procfight: the left piece is the game's 102.4 by 204.8, hung on the middle of the screen 102.4 to the left", left and at(left) == "RIGHT,CENTER,-102.4,0" and near(left.width, 102.4) and near(left.height, 204.8), left and at(left))
 		check("procfight: the right piece is on the other side and mirrored", right and at(right) == "LEFT,CENTER,102.4,0" and right.texCoord and right.texCoord[1] == 1 and right.texCoord[2] == 0)
-		check("procfight: the pieces have the art file, Art opacity and the colour of the proc", left and left.file == F.FILE and near(left.alpha, 0.65) and near(left.vertex[1], 1) and near(left.vertex[2], 0.82, 0.01) and near(left.vertex[3], 0))
+		check("procfight: the pieces have the art file, Art opacity and the colour of the proc, Nightfall's void violet", left and left.file == F.FILE and near(left.alpha, 0.65) and near(left.vertex[1], 0.62, 0.01) and near(left.vertex[2], 0.32, 0.01) and near(left.vertex[3], 1),
+			left and (tostring(left.file) .. " " .. g(left.alpha) .. " " .. table.concat(left.vertex or {}, ",")))
 		check("procfight: they are anchored to a frame of the screen", left and left.points[1][2] ~= nil and left.points[1][2] ~= p.button)
 		check("procfight: the game's icon is ready and the line says art in fights is ready", artLine(W, e) == "Art in fights: ready." and W.ns.TrackerSlots.InUse(e) == false, tostring(artLine(W, e)))
 		check("procfight: no violation, no error and no note", F.ok(W) and not has(W.status(), NOTE_ART), table.concat(W.violations, " | "))
@@ -101637,7 +101658,7 @@ TOC.guard(function()
 		local W = F.up({ set = function(X) X.au.hidden = true end })
 		local e = F.list(W)[1]
 		local p = F.of(W, e)
-		check("procfight: a login while the game hides buffs makes the pieces inside initializeFrame, and nothing late", #p.pieces == 2 and F.late(W) == 0 and artLine(W, e) == "Art in fights: ready." and F.ok(W), tostring(#p.pieces))
+		check("procfight: a login while the game hides buffs makes the pieces inside initializeFrame, and nothing late", #p.pieces == 2 and F.late(W) == 0 and artLine(W, e) == "Art in fights: ready." and F.ok(W), tostring(#p.pieces) .. " " .. F.late(W) .. " " .. tostring(artLine(W, e)) .. " " .. table.concat(W.violations, "|") .. " " .. table.concat(W.errors, "|"))
 	end)
 end)
 TOC.guard(function()

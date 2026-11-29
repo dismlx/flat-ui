@@ -219,7 +219,7 @@ function G.Build(d)
 	end
 	G.recs[family.key] = rec
 	d.game = rec
-	G.Paint(d)
+	G.Repaint(d)
 	G.Show(d, d.mode == "hidden")
 end
 
