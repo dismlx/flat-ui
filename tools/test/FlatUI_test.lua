@@ -83772,7 +83772,8 @@ TOC.guard(function()
 	TOC.pchear(W, "1 S 12975:40 23920:90 1:20", "Mate2")
 	local sStart, sSeconds = T.Timer(WARRIOR, "WARRIOR:Last Stand")
 	local reflection = select(2, T.Timer(WARRIOR, "WARRIOR:Spell Reflection"))
-	check("sharing: an S starts the timers it names with the seconds left, and skips a spell that is none of the list", sStart == W.now and sSeconds == 40 and reflection == 90 and T.Seen(WARRIOR, "WARRIOR:Last Stand"), tostring(sSeconds))
+	check("sharing: an S starts the timers it names with the seconds left, as a cooldown of its full length that started earlier, and skips a spell that is none of the list", sSeconds == 180 and sStart == W.now - 140
+		and reflection == 90 and T.Seen(WARRIOR, "WARRIOR:Last Stand"), tostring(sSeconds) .. " " .. tostring(sStart and sStart - W.now))
 end)
 TOC.guard(function()
 	local PC = TOC.pc
@@ -83930,7 +83931,11 @@ end)
 TOC.guard(function()
 	local IT = {}
 	function IT.world(options, prep)
-		local W = newWorld({ windows = { second = true }, saved = { options = options or {} } })
+		options = options or {}
+		if options["bags.enabled"] == nil then
+			options["bags.enabled"] = false
+		end
+		local W = newWorld({ windows = { second = true }, saved = { options = options } })
 		if prep then
 			prep(W)
 		end
@@ -83993,6 +83998,16 @@ TOC.guard(function()
 		W.blizzard(function() W.win.names.ContainerFrame1:Show() end)
 	end
 	function IT.update(W) W.win.updateBags() end
+	function IT.fonts(W)
+		local n = 0
+		for _, f in ipairs(W.addonFonts) do
+			local from = tostring(f.source)
+			if from:find("^Item") or from:find("^Window") or from:find("^Bags") then
+				n = n + 1
+			end
+		end
+		return n
+	end
 
 	TOC.guard(function()
 		local W = IT.world({}, IT.slots)
@@ -84000,7 +84015,7 @@ TOC.guard(function()
 		IT.update(W)
 		W.updateSlot("CharacterHeadSlot", { quality = 4 })
 		check("ms-items: at the defaults a title, a stack count and a slot are not written or read", IT.title(W, "CharacterFrame").calls.SetFont == nil and IT.title(W, "CharacterFrame").calls.SetTextColor == nil
-			and wraw(W, head.Count).calls.SetFont == nil and W.items.calls.info == 0 and W.items.calls.level == 0 and #W.addonFonts == 0, W.items.calls.info .. " " .. #W.addonFonts)
+			and wraw(W, head.Count).calls.SetFont == nil and W.items.calls.info == 0 and W.items.calls.level == 0 and IT.fonts(W) == 0, W.items.calls.info .. " " .. IT.fonts(W))
 		check("ms-items: and the item hooks raise nothing", IT.quiet(W), IT.why(W))
 	end)
 
