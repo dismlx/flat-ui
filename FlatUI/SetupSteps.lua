@@ -1539,8 +1539,8 @@ ns.SETUP_STEPS = {
 	{ id = "ab-block", area = "Bar block", title = "Bar block", draw = "mock-bar-block", built = true, rows = {
 		{ "barblock.enabled", "c", "mock-bar-block" },
 		{ "barblock.bars1", "r", "behaviour", "Holds the bars of block 1, first bar first: the main bar and action bars 2, 4 and 3 at first, so 3, 4, 2, main top to bottom." },
-		{ "barblock.edit1", "c", "mock-bar-block" },
-		{ "barblock.add1", "c", "mock-bar-block" },
+		{ "barblock.edit1", "c", "behaviour", "Moves a bar of block 1 up or down, or takes it out of the block." },
+		{ "barblock.add1", "c", "behaviour", "Adds a bar to block 1; a bar in another block leaves that one." },
 		{ "barblock.direction", "c", "mock-bar-block" },
 		{ "barblock.align", "o", "mock-bar-block" },
 		{ "barblock.ownGap", "r", "mock-bar-block" },
