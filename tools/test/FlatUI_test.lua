@@ -44786,7 +44786,7 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
-		local W = TX.castWorld({})
+		local W = TX.castWorld({ ["castbars.playerSize"] = true })
 		local hooks = W.hooks
 		local defaults = W.castTexts[1].sets == 0 and W.castTexts[3].sets == 0
 		W.change("castbars.textSize", 150)
