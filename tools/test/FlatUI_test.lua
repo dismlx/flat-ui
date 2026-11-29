@@ -90769,7 +90769,7 @@ TOC.guard(function()
 	end
 	function M.own(W)
 		for _, fontString in ipairs(W.addonFonts) do
-			if fontString.template == "SystemFont_NamePlate" then
+			if fontString.template == "SystemFont_NamePlate" and fontString.source == "PlateText" then
 				return fontString
 			end
 		end
@@ -90816,7 +90816,7 @@ TOC.guard(function()
 			and rows["nameplatesCast.castIconSize"].min == 50 and rows["nameplatesCast.castIconSize"].max == 200 and rows["nameplatesCast.castIconSize"].step == 5
 			and rows["nameplatesGame.clickExtraX"].min == -10 and rows["nameplatesGame.clickExtraX"].max == 30 and rows["nameplatesGame.clickExtraX"].step == 1
 			and rows["nameplatesGame.clickExtraY"].min == -10 and rows["nameplatesGame.clickExtraY"].max == 20 and rows["nameplatesGame.clickExtraY"].step == 1)
-		check("ms-ptext: the choices", ids(rows["nameplatesText.nameColour"]) == "game,white,class,reaction,custom" and ids(rows["nameplatesText.healthTextWhen"]) == "always,target"
+		check("ms-ptext: the choices", ids(rows["nameplatesText.nameColour"]) == "game,white,class,reaction,custom" and ids(rows["nameplatesText.healthTextWhen"]) == "always,target,focus"
 			and ids(rows["nameplatesText.healthFormat"]) == "game,value,curmax,percent,both,missing"
 			and ids(rows["nameplatesText.nameOutline"]) == "game,none,thin,thick" and ids(rows["nameplatesText.level"]) == "box,text,default,hidden"
 			and rows["nameplatesText.textFace"].default == "default")
@@ -90938,16 +90938,22 @@ TOC.guard(function()
 		W.change("nameplates.healthTextWhen", "Only on the target")
 		check("ms-ptext: Only on the target fades the strings of a plate that is not the target", M.alphas(a) == "0,0,0", M.alphas(a))
 		a.inner.isTarget = true
+		W.units.target = a
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		check("ms-ptext: and shows them when the plate becomes the target", M.alphas(a) == "1,1,1", M.alphas(a))
 		a.inner.isTarget = nil
+		W.units.target = nil
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		check("ms-ptext: and fades them again when it stops being the target", M.alphas(a) == "0,0,0", M.alphas(a))
 		a.inner.isTarget = true
+		W.units.target = a
 		W.fire("PLAYER_TARGET_CHANGED")
 		W.flush()
+		W.frame(15)
 		W.change("nameplates.healthText", false)
 		check("ms-ptext: Health text off keeps them faded on the target", M.alphas(a) == "0,0,0", M.alphas(a))
 		W.change("nameplates.healthText", true)
@@ -91127,7 +91133,7 @@ TOC.guard(function()
 		W.change("nameplates.clickThroughFriendly", true)
 		check("ms-ptext: Click through friendly nameplates leaves nothing to click on friendly plates", insets(0) == "10000,10000,10000,10000" and insets(1) == "10000,10000,10000,10000", insets(0))
 		W.change("nameplates.friendly", false)
-		check("ms-ptext: with friendly plates left to the game it does nothing to them", insets(0) == "0,0,0,0" and insets(1) == "10000,10000,10000,10000", insets(0))
+		check("ms-ptext: with friendly plates left to the game they are still clicked through", insets(0) == "10000,10000,10000,10000" and insets(1) == "10000,10000,10000,10000", insets(0))
 		W.change("nameplates.friendly", true)
 		W.change("nameplates.clickThroughEnemy", false)
 		W.change("nameplates.clickThroughFriendly", false)
