@@ -108444,7 +108444,11 @@ TOC.guard(function()
 	check("gap icons: the countdown rows are all named Time left", table.concat(labels, ",") == "Time left,Time left,Time left,Time left,Time left,Time left", table.concat(labels, ","))
 end)
 TOC.guard(function()
-	local T = { key = "Tester - Realm", rules = { dungeon = "Healer", raid = "Tank", pvp = "Arena", other = "Default" }, line = "Flat UI: Switched to %s." }
+	local T = { key = "Tester - Realm", rules = { dungeon = "Healer", raid = "Tank", pvp = "Arena", other = "Default" },
+		line = "Flat UI: switched to %s, the profile for %s (Profiles > Switch automatically).", why = { Healer = "dungeons", Tank = "raids", Arena = "battlegrounds and arenas", Default = "everywhere else" } }
+	function T.say(name)
+		return T.line:format(name, T.why[name])
+	end
 	function T.saved(rules)
 		local db = { profiles = {}, profileOf = { [T.key] = "Default" } }
 		for _, name in ipairs({ "Default", "Healer", "Tank", "Arena" }) do
@@ -108496,7 +108500,7 @@ TOC.guard(function()
 	check("auto switch: entering a dungeon, a raid, a battleground, an arena, the open world and a scenario puts the profile of the rule in use", table.concat(seen, ",") == "Healer,Healer,Tank,Arena,Arena,Default,Default",
 		table.concat(seen, ","))
 	check("auto switch: a switch prints one plain line naming the new profile, and a loading screen inside the same kind of place prints none",
-		table.concat(lines, "|") == table.concat({ T.line:format("Healer"), "0", T.line:format("Tank"), T.line:format("Arena"), "0", T.line:format("Default"), "0" }, "|"), table.concat(lines, "|"))
+		table.concat(lines, "|") == table.concat({ T.say("Healer"), "0", T.say("Tank"), T.say("Arena"), "0", T.say("Default"), "0" }, "|"), table.concat(lines, "|"))
 	local F = T.world(copy(T.rules))
 	T.enter(F, "party")
 	check("auto switch: the profile choice of the character follows the switch, as it does when picked by hand", F.env.FlatUIDB.profileOf[T.key] == "Healer" and #W.errors == 0 and #W.violations == 0)
@@ -108507,13 +108511,15 @@ TOC.guard(function()
 	check("auto switch: a switch asked in combat waits", C.ns.Profile() == "Default" and #C.out == 0)
 	C.combat = false
 	C.fire("PLAYER_REGEN_ENABLED")
-	check("auto switch: and runs when combat ends, with its line", C.ns.Profile() == "Healer" and #C.out == 1 and C.out[1] == T.line:format("Healer"), table.concat(C.out, "|"))
+	C.flush()
+	check("auto switch: and runs when combat ends, with its line", C.ns.Profile() == "Healer" and #C.out == 1 and C.out[1] == T.say("Healer"), table.concat(C.out, "|"))
 	C.ns.ProfileSwitch.Set("raid", "Healer")
 	C.out = {}
 	T.enter(C, "raid")
 	check("auto switch: a place whose rule is the profile in use changes nothing and prints nothing", C.ns.Profile() == "Healer" and #C.out == 0)
 	C.out = {}
 	C.fire("PLAYER_REGEN_ENABLED")
+	C.flush()
 	check("auto switch: and runs once", C.ns.Profile() == "Healer" and #C.out == 0)
 	local L = T.world(copy(T.rules))
 	L.combat = true
@@ -108521,13 +108527,15 @@ TOC.guard(function()
 	T.enter(L, "raid")
 	L.combat = false
 	L.fire("PLAYER_REGEN_ENABLED")
-	check("auto switch: leaving the place before combat ends asks for the rule of the place the character is in then", L.ns.Profile() == "Tank" and #L.out == 1 and L.out[1] == T.line:format("Tank"), L.ns.Profile())
+	L.flush()
+	check("auto switch: leaving the place before combat ends asks for the rule of the place the character is in then", L.ns.Profile() == "Tank" and #L.out == 1 and L.out[1] == T.say("Tank"), L.ns.Profile())
 	local M = T.world(copy(T.rules))
 	M.combat = true
 	T.enter(M, "party")
 	T.enter(M, nil)
 	M.combat = false
 	M.fire("PLAYER_REGEN_ENABLED")
+	M.flush()
 	check("auto switch: a switch asked in combat is dropped when the character is back where the profile in use is the rule", M.ns.Profile() == "Default" and #M.out == 0, M.ns.Profile())
 	local U = T.world(copy(T.rules))
 	U.ns.UseProfile("Tank")
