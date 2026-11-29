@@ -958,14 +958,19 @@ local function newRegion(W, owner, opts)
 			local group = { playing = false, plays = 0, stops = 0, anims = {}, owner = r, scripts = {}, source = sourceFile() }
 			function group.SetScript(_, name, fn) group.scripts[name] = fn end
 			function group.CreateAnimation(_, kind)
-				if kind ~= "Alpha" and kind ~= "FlipBook" then
-					bad(W, "CreateAnimation: an Alpha or FlipBook animation is expected")
+				if kind ~= "Alpha" and kind ~= "FlipBook" and kind ~= "Scale" then
+					bad(W, "CreateAnimation: an Alpha, Scale or FlipBook animation is expected")
 				end
 				local anim = { kind = kind }
 				if kind == "FlipBook" then
 					function anim.SetFlipBookRows(_, v) argn(W, "SetFlipBookRows", v) anim.rows = v end
 					function anim.SetFlipBookColumns(_, v) argn(W, "SetFlipBookColumns", v) anim.columns = v end
 					function anim.SetFlipBookFrames(_, v) argn(W, "SetFlipBookFrames", v) anim.frames = v end
+				elseif kind == "Scale" then
+					function anim.SetScaleFrom(_, x, y) argn(W, "SetScaleFrom", x, y) anim.scaleFrom = { x, y } end
+					function anim.SetScaleTo(_, x, y) argn(W, "SetScaleTo", x, y) anim.scaleTo = { x, y } end
+					function anim.SetOrigin(_, point, x, y) anim.origin = { point, x, y } end
+					function anim.SetSmoothing(_, v) anim.smoothing = v end
 				end
 				function anim.SetFromAlpha(_, v) argn(W, "SetFromAlpha", v) anim.from = v end
 				function anim.SetToAlpha(_, v) argn(W, "SetToAlpha", v) anim.to = v end
@@ -96971,7 +96976,7 @@ TOC.guard(function()
 		{ "nameplates.style", "mock-nameplate-stack", "modern", {} },
 		{ "nameplates.size", "mock-nameplate-stack", 5, {} },
 		{ "nameplates.overlapH", "mock-nameplate-stack", 150, {} },
-		{ "nameplates.overlapV", "mock-nameplate-stack", 300, {} },
+		{ "nameplates.overlapV", "mock-nameplate-stack", 300, { { "nameplates.stackEnemies", true } } },
 		{ "nameplates.selectedScale", "mock-nameplate-stack", 200, {} },
 		{ "nameplates.minScale", "mock-nameplate-stack", 100, {} },
 		{ "nameplates.minAlpha", "mock-nameplate-stack", 100, {} },
@@ -96988,11 +96993,23 @@ TOC.guard(function()
 		env.BreakUpLargeNumbers = function(value) return (tostring(value):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) end
 		env.NamePlateEnemyFrameOptions = { showClassificationIndicator = true }
 		W.infoBits = { [1] = true, [3] = true }
+		W.cvars.nameplateShowClassColor = W.cvars.nameplateShowClassColor or "0"
+		W.bits = {}
 		env.C_CVar.GetCVarBitfield = function(name, index)
 			if type(name) ~= "string" or type(index) ~= "number" then
 				bad(W, "GetCVarBitfield: a name and an index are expected")
 			end
-			return name == "nameplateInfoDisplay" and W.infoBits[index] == true
+			local bits = name == "nameplateInfoDisplay" and W.infoBits or W.bits[name]
+			return bits ~= nil and bits[index] == true
+		end
+		env.C_CVar.SetCVarBitfield = function(name, index, value)
+			if type(name) ~= "string" or type(index) ~= "number" or type(value) ~= "boolean" then
+				bad(W, "SetCVarBitfield: a name, an index and a boolean are expected")
+			end
+			local bits = name == "nameplateInfoDisplay" and W.infoBits or W.bits[name] or {}
+			W.bits[name] = name ~= "nameplateInfoDisplay" and bits or nil
+			bits[index] = value
+			return true
 		end
 		W.login()
 		return W
@@ -97207,7 +97224,12 @@ TOC.guard(function()
 		ns.Set("nameplates.colourPlayers", "game")
 		_, S = SD.show(W, "mock-nameplate")
 		player = R(S.plates.player.fill).color
-		check("sdplate: and with As the game has it a player keeps the class colour", SD.near(player[1], 0.25) and SD.near(player[2], 0.78), table.concat(player, ","))
+		check("sdplate: and with As the game has it a player has the game's hostile red while Class colours on enemy players is off", SD.near(player[1], 0.77) and SD.near(player[2], 0.23) and SD.near(player[3], 0.23), table.concat(player, ","))
+		ns.Set("nameplates.classColoursEnemy", true)
+		_, S = SD.show(W, "mock-nameplate")
+		player = R(S.plates.player.fill).color
+		check("sdplate: and the class colour with it on", SD.near(player[1], 0.25) and SD.near(player[2], 0.78), table.concat(player, ","))
+		ns.Set("nameplates.classColoursEnemy", false)
 		ns.Set("general.reactionFriendly", "ffff00ff")
 		_, S = SD.show(W, "mock-nameplate")
 		local friendFill = R(S.plates.friend.fill).color
@@ -97381,6 +97403,7 @@ TOC.guard(function()
 		ns.Set("nameplates.notSelectedAlpha", 50)
 		ns.Set("nameplates.overlapH", 150)
 		ns.Set("nameplates.overlapV", 300)
+		ns.Set("nameplates.stackEnemies", true)
 		_, S = SD.show(W, "mock-nameplate-stack")
 		far, near, target = S.plates.far, S.plates.near, S.plates.target
 		check("sdplate: Opacity of other nameplates with a target fades the near and the far plate and not the target",
@@ -97389,7 +97412,7 @@ TOC.guard(function()
 		local BW, H0 = target.m.BW, target.m.top
 		local across = (targetPoint[4] * 1.2 + BW / 2 * 1.2) - (farPoint[4] * 0.8 + BW / 2 * 0.8)
 		local up = nearPoint[5] - targetPoint[5] * 1.2
-		check("sdplate: Horizontal overlap and Vertical overlap are the steps between plates: the far plate is 1.5 plate widths from the target, the near plate 3 plate heights above it",
+		check("sdplate: Horizontal overlap and Vertical overlap are the steps between plates while they stack: the far plate is 1.5 plate widths from the target, the near plate 3 plate heights above it",
 			SD.near(across, BW * 1.5) and SD.near(up, H0 * 3), ("%s %s | %s %s"):format(across, BW * 1.5, up, H0 * 3))
 		ns.Set("nameplates.showCastBars", false)
 		_, S = SD.show(W, "mock-nameplate-stack")
@@ -97580,12 +97603,24 @@ TOC.guard(function()
 			SD.draw(W, id, stages[id])
 			base[id] = SD.fingerprint(W, stages[id])
 		end
-		local steady = true
+		local steady, moved = true, {}
 		for _, id in ipairs(SD.DRAWINGS) do
 			W.ns.SetupDrawings[id].draw(stages[id])
-			steady = steady and SD.fingerprint(W, stages[id]) == base[id]
+			local again = SD.fingerprint(W, stages[id])
+			if again ~= base[id] then
+				steady = false
+				local a, b = {}, {}
+				for line in (base[id] .. "\n"):gmatch("([^\n]*)\n") do a[#a + 1] = line end
+				for line in (again .. "\n"):gmatch("([^\n]*)\n") do b[#b + 1] = line end
+				for i = 1, math.max(#a, #b) do
+					if a[i] ~= b[i] then
+						moved[#moved + 1] = id .. ": " .. tostring(a[i]) .. " / " .. tostring(b[i])
+						break
+					end
+				end
+			end
 		end
-		check("sdplate: drawing again with no change leaves every frame and region as it was", steady)
+		check("sdplate: drawing again with no change leaves every frame and region as it was", steady, table.concat(moved, " | "))
 		local tried, misses, partsMissing, errors = 0, {}, {}, {}
 		for _, row in ipairs(SD.ROWS) do
 			local path, id, alt, pre = row[1], row[2], row[3], row[4]
