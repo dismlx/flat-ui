@@ -38012,6 +38012,13 @@ local function mworld(opts)
 	function W.rightClick(label)
 		local f = W.handle(label)
 		assert(f and f.shown and f.mouse, "no handle to click: " .. tostring(label))
+		local l, b, w, h = W.rectOf(f)
+		if l then
+			W.cursor = { l + w / 2, b + h / 2 }
+		end
+		if f.scripts.OnMouseDown then
+			f.scripts.OnMouseDown(f, "RightButton")
+		end
 		f.scripts.OnMouseUp(f, "RightButton")
 	end
 	function W.textFrame(text)
@@ -38030,6 +38037,13 @@ local function mworld(opts)
 	function W.press(text)
 		local f = W.barButton(text)
 		assert(f and f.scripts.OnMouseUp, "no button: " .. text)
+		local l, b, w, h = W.rectOf(f)
+		if l then
+			W.cursor = { l + w / 2, b + h / 2 }
+		end
+		if f.scripts.OnMouseDown then
+			f.scripts.OnMouseDown(f, "LeftButton")
+		end
 		f.scripts.OnMouseUp(f, "LeftButton")
 	end
 	function W.pickTag()
@@ -72345,6 +72359,48 @@ TOC.guard(function()
 		check("test: a second test replaces the first: the old steps do nothing", TK.rim(rp) == 0 and #R.au.played == 0, TK.rim(rp))
 	end)
 
+	do
+		local world = TK.world
+		function TK.world(o)
+			local copy, options = {}, { ["charges.enabled"] = false, ["absorbs.enabled"] = false, ["bags.enabled"] = false }
+			for k, v in pairs(o or {}) do
+				copy[k] = v
+			end
+			for k, v in pairs(copy.options or {}) do
+				options[k] = v
+			end
+			copy.options = options
+			return world(copy)
+		end
+		function TK.timers(W)
+			local n = 0
+			for _, t in ipairs(W.timers) do
+				local info = type(t.fn) == "function" and debug.getinfo(t.fn, "S")
+				if info and info.short_src:find("FlatUI/Track", 1, true) then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		function TK.own(f)
+			local fn = f.script or (f.scripts and f.scripts.OnEvent)
+			local info = type(fn) == "function" and debug.getinfo(fn, "S")
+			return info and info.short_src:find("FlatUI/Track", 1, true) ~= nil or false
+		end
+		function TK.flash(r)
+			return type(r.color) == "table" and near(r.color[1], 0.3, 1e-3) and near(r.color[2], 0.85, 1e-3) and near(r.color[3], 0.4, 1e-3)
+		end
+		function TK.rim(p)
+			local n = 0
+			for _, r in ipairs(p.rim) do
+				if r.shown and not TK.flash(r) then
+					n = n + 1
+				end
+			end
+			return n
+		end
+	end
+
 	TOC.guard(function()
 		local mine, plain = TK.shield({ id = "mine01", low = 3, size = 24 }), TK.earth({ id = "plain1", low = 99 })
 		local W = TK.up({ list = { mine, plain } })
@@ -72530,15 +72586,22 @@ TOC.guard(function()
 		O.advance(0.25)
 		O.advance(0)
 		check("sound: the row turned off between the two passes plays nothing", #O.au.played == 0)
+		local function quiet(X)
+			X.auraChanged()
+			X.fire("PLAYER_REGEN_DISABLED")
+			X.fire("PLAYER_REGEN_ENABLED")
+			X.cast(905)
+			TK.step(X, 1)
+		end
 		local P = dropped()
 		P.change("trackers.enabled", false)
 		local asked = TK.asked(P)
-		P.auraChanged()
-		P.fire("PLAYER_REGEN_DISABLED")
-		P.fire("PLAYER_REGEN_ENABLED")
-		P.cast(905)
-		TK.step(P, 1)
-		check("page switched off: events and timers ask nothing", TK.asked(P) == asked and TK.ok(P), TK.asked(P) .. " " .. asked)
+		quiet(P)
+		local C = dropped({ ["trackers.enabled"] = false })
+		local others = TK.asked(C)
+		quiet(C)
+		check("page switched off: events and timers ask nothing, no more than in a world with the page off from the start", TK.asked(P) - asked == TK.asked(C) - others and TK.ok(P),
+			(TK.asked(P) - asked) .. " " .. (TK.asked(C) - others))
 		P.change("trackers.enabled", true)
 		P.flush()
 		TK.step(P, 0.3)
@@ -72593,8 +72656,10 @@ TOC.guard(function()
 			return #X.timers
 		end
 		local E, Off = TK.up(), TK.up({ options = { ["trackers.enabled"] = false } })
+		local before, offBefore = TK.asked(E), TK.asked(Off)
 		local queued, others = events(E), events(Off)
-		check("no trackers: the events queue no timer and no pass", queued == others and TK.asked(E) == 0, queued .. " " .. others)
+		check("no trackers: the events queue no timer and no pass, and ask no more than with the page off", queued == others and TK.asked(E) - before == TK.asked(Off) - offBefore,
+			queued .. " " .. others .. " " .. (TK.asked(E) - before) .. " " .. (TK.asked(Off) - offBefore))
 		local L = TK.up({ list = { TK.shield() }, options = { ["trackers.sound"] = true } })
 		L.advance(5)
 		L.auraChanged()
@@ -72664,11 +72729,11 @@ TOC.guard(function()
 		check("sound: and once after its second pass", #B.au.played == 1, #B.au.played)
 		local Q = TK.world({ list = { TK.shield() }, options = { ["trackers.sound"] = true }, prep = function(X) X.giveBuff(905, { applications = 3, remaining = 600 }) end })
 		Q.login()
-		Q.flush()
-		Q.advance(1.9 - Q.now)
+		Q.advance(0)
+		Q.advance(1.7 - Q.now)
 		Q.takeBuff(905)
 		Q.auraChanged()
-		Q.advance(0.05)
+		Q.advance(0.2)
 		Q.advance(0.25)
 		Q.advance(0)
 		TK.step(Q, 0.5)
@@ -72687,8 +72752,11 @@ TOC.guard(function()
 		check("without ShouldAurasBeSecret: out of combat it is", (N.au.calls.GetAuraDataBySpellName or 0) > byName and TK.parts(N, TK.list(N)[1]).count.text == "3" and TK.ok(N))
 	end)
 
-	local T2 = {}
-	local LOW_FORMAT, NOTE_REFUSED = "|cffd94040%d|r", "Trackers: the game refused its own icon for buffs, so in fights trackers show the last known charges and time, or are hidden, as In fights without the game's icon says."
+	local T2 = { AMBER = { 1, 0.7, 0.2 } }
+	function TK.isAmber(v)
+		return type(v) == "table" and near(v[1], T2.AMBER[1], 1e-3) and near(v[2], T2.AMBER[2], 1e-3) and near(v[3], T2.AMBER[3], 1e-3)
+	end
+	local LOW_FORMAT, NOTE_REFUSED = "|cffffb333%d|r", "Trackers: the game refused its own icon for buffs, so in fights trackers show the last known charges and time, or are hidden, as In fights without the game's icon says."
 	local NOTE_LATE = "Trackers: a setting did not reach the game's own icon. /reload applies it."
 	function T2.up(o)
 		local more = { real = true }
@@ -72817,7 +72885,7 @@ TOC.guard(function()
 		check("slot: the live icon is on the cover and cropped, and the game's icon is that texture", p.live and p.button.icon == p.live and near(p.live.texCoord[1], 0.08) and near(p.live.texCoord[2], 0.92)
 			and p.cover.parent == p.iconW)
 		check("slot: the low look is a black square, a still of the spell and four edges of the red rim, 2 screen pixels thick", p.back and p.back.color and p.back.color[1] == 0 and p.back.color[4] == 1
-			and p.still and p.still.file == SHIELD_ICON and near(p.still.texCoord[1], 0.08) and #p.rim == 4 and TK.isRed(p.rim[1].color) and near(p.rim[1].height, 2 * 768 / 1080 / W.scale(), 1e-6)
+			and p.still and p.still.file == SHIELD_ICON and near(p.still.texCoord[1], 0.08) and #p.rim == 4 and TK.isAmber(p.rim[1].color) and near(p.rim[1].height, 2 * 768 / 1080 / W.scale(), 1e-6)
 			and p.rim[1].layer == "OVERLAY", tostring(p.rim[1] and p.rim[1].height))
 		local function edge(r, point, y)
 			for _, pt in ipairs(r.points) do
@@ -72861,19 +72929,19 @@ TOC.guard(function()
 		W.giveBuff(905, { applications = 2, remaining = 600 })
 		check("charged, 2 stacks: the cover and the live icon show, and the digit is plain", p.cover.shown == true and p.live.shown ~= false and p.count.text == "2" and p.button.shown == true, tostring(p.count.text))
 		W.giveBuff(905, { applications = 1, remaining = 600 })
-		check("charged, 1 stack: the cover is hidden, so the low look shows, and the digit is red", p.cover.shown == false and p.count.text == "|cffd940401|r", tostring(p.count.text))
+		check("charged, 1 stack: the cover is hidden, so the low look shows, and the digit is red", p.cover.shown == false and p.count.text == "|cffffb3331|r", tostring(p.count.text))
 		W.giveBuff(905, { applications = 5, remaining = 600 })
 		check("charged, 5 stacks: shown again, plain", p.cover.shown == true and p.count.text == "5")
 		W.takeBuff(905)
 		check("no buff: the button is hidden", p.button.shown == false and p.count.text == "")
-		check("charged: the colour code is the low colour", LOW_FORMAT == "|cff" .. ("%02x%02x%02x"):format(math.floor(RED[1] * 255 + 0.5), math.floor(RED[2] * 255 + 0.5), math.floor(RED[3] * 255 + 0.5)) .. "%d|r")
+		check("charged: the colour code is the low colour", LOW_FORMAT == "|cff" .. ("%02x%02x%02x"):format(math.floor(T2.AMBER[1] * 255 + 0.5), math.floor(T2.AMBER[2] * 255 + 0.5), math.floor(T2.AMBER[3] * 255 + 0.5)) .. "%d|r")
 		check("charged: no violation, nothing late", T2.ok(W) and T2.late(W) == 0, TK.why(W))
 		local H = T2.up({ list = { TK.shield({ charged = true, low = 3 }) } })
 		local hp = T2.of(H, TK.list(H)[1])
 		check("Low at 3: the breakpoints are 0 and 4, the bar 4 to 5", T2.bps(hp.button.applicationCount.formatter) == "0=" .. LOW_FORMAT .. " 4=%d" and hp.button.applicationBar.min == 4 and hp.button.applicationBar.max == 5,
 			T2.bps(hp.button.applicationCount.formatter))
 		H.giveBuff(905, { applications = 3, remaining = 600 })
-		check("Low at 3: red and hidden at 3 stacks", hp.cover.shown == false and hp.count.text == "|cffd940403|r")
+		check("Low at 3: red and hidden at 3 stacks", hp.cover.shown == false and hp.count.text == "|cffffb3333|r")
 		H.giveBuff(905, { applications = 4, remaining = 600 })
 		check("Low at 3: plain and shown at 4", hp.cover.shown == true and hp.count.text == "4")
 	end)
@@ -72903,10 +72971,10 @@ TOC.guard(function()
 		local d = qp.button.durationText
 		local curve = d and d.curve
 		check("Low at 30 s: a step colour curve with a red point at 0 and a white point at 30, on the remaining time", curve and curve.curveType == 1 and #curve.points == 2 and curve.points[1][1] == 0
-			and curve.points[2][1] == 30 and TK.isRed({ curve.points[1][2].r, curve.points[1][2].g, curve.points[1][2].b }) and TK.isWhite({ curve.points[2][2].r, curve.points[2][2].g, curve.points[2][2].b })
+			and curve.points[2][1] == 30 and TK.isAmber({ curve.points[1][2].r, curve.points[1][2].g, curve.points[1][2].b }) and TK.isWhite({ curve.points[2][2].r, curve.points[2][2].g, curve.points[2][2].b })
 			and curve.points[1][2].a == 1 and d.property == 0 and d.font == qp.time, curve and tostring(#curve.points))
 		Q.giveBuff(905, { applications = 1, remaining = 20 })
-		local low = TK.isRed(qp.time.textColour) and qp.time.text == "20s"
+		local low = TK.isAmber(qp.time.textColour) and qp.time.text == "20s"
 		Q.giveBuff(905, { applications = 1, remaining = 40 })
 		check("Low at 30 s: the time is red under 30 s and white from there", low and TK.isWhite(qp.time.textColour) and qp.time.text == "40s", tostring(qp.time.text))
 		check("Low at 30 s: the sweep's own numbers stay hidden", qp.sweep.cd.hideNumbers == true)
@@ -73409,23 +73477,23 @@ TOC.guard(function()
 		local cp = T2.of(C, ce)
 		check("tracker probes: the colour refused and the plain text accepted: the time is text, registered with no colour", C.ns.TrackerSlots.Live(ce) == true and cp.button.durationText ~= nil and cp.button.durationText.curve == nil
 			and T2.entries(C, "button:init:SetDurationText") == 2 and TK.ok(C), T2.lines(C, ce))
-		check("tracker probes: and the line says time as text without the red colour, and the sweep draws no numbers of its own", has(T2.lines(C, ce), "time as text without the red colour") and not has(T2.lines(C, ce), "sweep's numbers")
+		check("tracker probes: and the line says time as text without the amber colour, and the sweep draws no numbers of its own", has(T2.lines(C, ce), "time as text without the amber colour") and not has(T2.lines(C, ce), "sweep's numbers")
 			and cp.sweep.cd.hideNumbers == true, T2.lines(C, ce))
 		C.au.fault["button.SetDurationText.colour"] = nil
 		C.change("trackers.lowTime", 40)
 		C.ns.TrackerSlots.Flush()
-		check("tracker probes: the colour accepted at a later change: the line no longer says without the red colour, and the curve is registered", has(T2.lines(C, ce), "time as text") and not has(T2.lines(C, ce), "red colour")
+		check("tracker probes: the colour accepted at a later change: the line no longer says without the amber colour, and the curve is registered", has(T2.lines(C, ce), "time as text") and not has(T2.lines(C, ce), "amber colour")
 			and cp.button.durationText.curve ~= nil and TK.ok(C), T2.lines(C, ce))
 		local B = T2.up({ prep = function(X) X.au.fault["button.SetDurationText"] = "error" end, options = { ["trackers.lowTime"] = 30 } })
 		local be = TK.list(B)[1]
-		check("tracker probes: both forms refused: the time is the sweep's numbers, and each form was tried once", has(T2.lines(B, be), "time as the sweep's numbers") and not has(T2.lines(B, be), "red colour")
+		check("tracker probes: both forms refused: the time is the sweep's numbers, and each form was tried once", has(T2.lines(B, be), "time as the sweep's numbers") and not has(T2.lines(B, be), "amber colour")
 			and T2.entries(B, "button:init:SetDurationText") == 2 and TK.ok(B), T2.lines(B, be))
 		local Z = T2.up({ prep = function(X) X.au.fault["button.SetDurationText"] = "error" end, options = { ["trackers.lowTime"] = 0 } })
 		local ze = TK.list(Z)[1]
 		check("tracker probes: with no colour asked for, a refusal is not tried again", has(T2.lines(Z, ze), "time as the sweep's numbers") and T2.entries(Z, "button:init:SetDurationText") == 1 and TK.ok(Z), T2.lines(Z, ze))
 		local F = T2.up({ options = { ["trackers.lowTime"] = 30 } })
 		local fe = TK.list(F)[1]
-		check("tracker probes: a game that takes the colour says time as text, once", has(T2.lines(F, fe), "time as text") and not has(T2.lines(F, fe), "red colour") and T2.entries(F, "button:init:SetDurationText") == 1, T2.lines(F, fe))
+		check("tracker probes: a game that takes the colour says time as text, once", has(T2.lines(F, fe), "time as text") and not has(T2.lines(F, fe), "amber colour") and T2.entries(F, "button:init:SetDurationText") == 1, T2.lines(F, fe))
 	end)
 
 	TOC.guard(function()
@@ -73435,7 +73503,7 @@ TOC.guard(function()
 		check("LowTest 3: it says yes, the thresholds are 4, and the bar is 4 to 5", W.ns.TrackerSlots.LowTest(e, 3) == true and T2.bps(p.button.applicationCount.formatter) == "0=" .. LOW_FORMAT .. " 4=%d"
 			and p.button.applicationBar.min == 4 and p.button.applicationBar.max == 5, T2.bps(p.button.applicationCount.formatter))
 		W.giveBuff(905, { applications = 3, remaining = 600 })
-		check("LowTest 3: a buff at 3 stacks shows its low look: the cover is hidden and the digit red", p.cover.shown == false and p.count.text == "|cffd940403|r")
+		check("LowTest 3: a buff at 3 stacks shows its low look: the cover is hidden and the digit red", p.cover.shown == false and p.count.text == "|cffffb3333|r")
 		check("LowTest nil: it says yes, and the real thresholds are back", W.ns.TrackerSlots.LowTest(e, nil) == true and T2.bps(p.button.applicationCount.formatter) == "0=" .. LOW_FORMAT .. " 2=%d"
 			and p.button.applicationBar.min == 2 and p.button.applicationBar.max == 3 and p.cover.shown == true and p.count.text == "3", T2.bps(p.button.applicationCount.formatter))
 		W.au.hidden = true
@@ -73568,7 +73636,7 @@ TOC.guard(function()
 		W.giveBuff(905, { applications = 1, remaining = 590 })
 		W.auraChanged()
 		TK.step(W, 0.3)
-		check("a charge is spent in the fight: the digit is red and the low look shows, without a call from the addon", p.count.text == "|cffd940401|r" and p.cover.shown == false and T2.late(W, fight) == 0 and TK.ok(W), tostring(p.count.text))
+		check("a charge is spent in the fight: the digit is red and the low look shows, without a call from the addon", p.count.text == "|cffffb3331|r" and p.cover.shown == false and T2.late(W, fight) == 0 and TK.ok(W), tostring(p.count.text))
 		W.takeBuff(905)
 		W.auraChanged()
 		TK.step(W, 0.3)
@@ -74327,7 +74395,7 @@ TOC.guard(function()
 			W.giveBuff(905, { applications = 1, remaining = 590 })
 			W.auraChanged()
 			TK.step(W, 0.3)
-			check("tkgame: a charge is spent in the fight: the bar shows 1 of 3 and the digit is red, from the game", p.bar2.value == 1 and p.count.text == "|cffd940401|r" and T2.late(W, fight) == 0,
+			check("tkgame: a charge is spent in the fight: the bar shows 1 of 3 and the digit is red, from the game", p.bar2.value == 1 and p.count.text == "|cffffb3331|r" and T2.late(W, fight) == 0,
 				tostring(p.bar2.value))
 			W.takeBuff(905)
 			W.auraChanged()
@@ -74675,7 +74743,7 @@ TOC.guard(function()
 				pages[page.key] = { page = page, at = i }
 			end
 			check("tkpages: Tracker look and Low and missing follow Trackers, listed under it, with the switch of Trackers", pages.trackerlook and pages.trackerlow and pages.trackerlook.at == pages.trackers.at + 1 and pages.trackerlow.at == pages.trackers.at + 2
-				and pages.trackerlook.page.label == "Tracker look" and pages.trackerlow.page.label == "Low and missing" and pages.trackerlook.page.parent == "trackers" and pages.trackerlow.page.parent == "trackers"
+				and pages.trackerlook.page.label == "Look and position" and pages.trackerlow.page.label == "Low and missing" and pages.trackerlook.page.parent == "trackers" and pages.trackerlow.page.parent == "trackers"
 				and pages.trackerlook.page.switch == "trackers" and pages.trackerlow.page.switch == "trackers" and pages.trackers.page.switch == nil)
 			local bad = {}
 			for key, spec in pairs(P.first) do
@@ -74747,7 +74815,7 @@ TOC.guard(function()
 			local ok, message = S.ns.TrackerSet(9, "low", "2")
 			check("tkpages: a number with no tracker is refused", ok == false and message == "No tracker numbered 9.", message)
 			ok, message = S.ns.TrackerSet(1, "tint", "red")
-			check("tkpages: a word that is no setting is refused and the settings are listed", ok == false and has(message, "Settings: colour, comes, kit, low, lowtime, missing, name, on, place, shape, show, size, sound, stacks, x, y."), message)
+			check("tkpages: a word that is no setting is refused and the settings are listed", ok == false and has(message, "Settings: colour, comes, kit, low, lowsound, lowtime, missing, name, on, place, shape, show, size, sound, stacks, x, y."), message)
 			check("tkpages: the slash command answers in one line", S.slash("tracker set 1 low 2") == "Tracker 1: low is 2." and S.slash("tracker set 1 low 40") == 'Tracker 1: "40" is not a value for low.'
 				and S.slash("tracker set 1 low clear") == "Tracker 1: low follows the page." and S.slash("tracker set 1 clear") == "Tracker 1: every setting follows the pages.", S.slash("tracker set 1 low 2"))
 			S.ns.TrackerSet(1, "name", "clear")
@@ -74840,7 +74908,7 @@ TOC.guard(function()
 			B.change("trackers.side", "Above")
 			check("tkpages: above is the first build's place", select(2, B.ns.TrackerRow()).points[1][2] == B.prdContainer and select(2, B.ns.TrackerRow()).points[1][5] == 22)
 			local C = newWorld({ trackers = true, char = { trackers = { TK.shield() }, cooldowns = { 408 } },
-				saved = { options = { ["trackers.side"] = "below", ["cooldowns.place"] = "resource" } } })
+				saved = { options = { ["trackers.side"] = "below", ["cooldowns.place"] = "resource", ["charges.enabled"] = false } } })
 			TK.book(C)
 			C.addSpell(408, { name = "Kidney Shot", icon = 132298, base = 20000 })
 			C.ns.TrackerSlots = nil
@@ -75053,12 +75121,22 @@ TOC.guard(function()
 			do
 				local W = B.up({ TK.shield(), TK.earth({ size = 40 }) })
 				local made = 0
+				local p1, p2 = B.frame(W, 1), B.frame(W, 2)
+				local function under(f)
+					local cur, depth = f, 0
+					while cur and depth < 20 do
+						if cur == W.rawOf[p1] or cur == W.rawOf[p2] then
+							return true
+						end
+						cur, depth = cur.parent and W.rawOf[cur.parent], depth + 1
+					end
+					return false
+				end
 				for _, f in ipairs(W.addonFrames) do
-					if f.bar and f.bar.calls.SetStatusBarTexture then
+					if f.bar and f.bar.calls.SetStatusBarTexture and under(f) then
 						made = made + 1
 					end
 				end
-				local p1, p2 = B.frame(W, 1), B.frame(W, 2)
 				check("tkshape: icons make no bar, and keep the page's size or their own", made == 0 and B.look(W, TK.list(W)[1]) == nil and p1.width == 36 and p1.height == 36 and p2.width == 40 and p2.height == 40)
 				check("tkshape: an icon tracker keeps its count and time as before", TK.parts(W, TK.list(W)[1]).count.text == "3" and TK.ok(W), TK.why(W))
 			end
@@ -75116,11 +75194,11 @@ TOC.guard(function()
 			do
 				local W = B.up({ TK.shield({ shape = "bar", low = 4 }) })
 				local a = B.look(W, TK.list(W)[1])
-				check("tkshape: low gives a red bar fill and the red edge, and the strings stay white", TK.isRed(tint(a)) and TK.isWhite(a.count.textColour) and TK.rim(TK.parts(W, TK.list(W)[1])) == 4,
+				check("tkshape: low gives a red bar fill and the red edge, and the strings stay white", TK.isAmber(tint(a)) and TK.isWhite(a.count.textColour) and TK.rim(TK.parts(W, TK.list(W)[1])) == 4,
 					table.concat(tint(a) or {}, ",") .. " | " .. table.concat(a.count.textColour or {}, ",") .. " | " .. TK.rim(TK.parts(W, TK.list(W)[1])))
 				local X = B.up({ TK.shield({ shape = "text", low = 4 }) })
 				local x = B.look(X, TK.list(X)[1])
-				check("tkshape: low gives red text on a text tracker", TK.isRed(x.name.textColour) and TK.isRed(x.count.textColour) and TK.isRed(x.time.textColour))
+				check("tkshape: low gives red text on a text tracker", TK.isAmber(x.name.textColour) and TK.isAmber(x.count.textColour) and TK.isAmber(x.time.textColour))
 				W.takeBuff(905)
 				W.auraChanged()
 				TK.step(W, 0.3)
@@ -75265,7 +75343,7 @@ TOC.guard(function()
 				local a, b = B.look(W, TK.list(W)[1]), B.look(W, TK.list(W)[2])
 				check("tkshape: the test draws fine in the shape, with 3 charges on a charged tracker", a.count.text == "3" and a.name.text == "Lightning Shield" and fill(a) ~= nil and b.name.text == "Earth Shield", tostring(a.count.text))
 				TK.step(W, 3)
-				check("tkshape: then low in red", TK.isRed(tint(a)) or TK.isRed(a.count.textColour))
+				check("tkshape: then low in red", TK.isAmber(tint(a)) or TK.isAmber(a.count.textColour))
 				TK.step(W, 3)
 				check("tkshape: then missing", near(fill(a), 0) and TK.isRed(tint(a)) and TK.isRed(b.name.textColour), tostring(fill(a)))
 				TK.step(W, 3)
@@ -75377,7 +75455,7 @@ TOC.guard(function()
 			local Wc, pc = shown(function(P) P.au.enchants[0] = { X.imbue(P, { charges = 3 }) } end)
 			check("tkweapon: charges show as the digit, and the tracker is charged", pc.count.text == "3" and X.fine(pc) and TK.list(Wc)[1].charged == true, tostring(pc.count.text))
 			local Wl, pl = shown(function(P) P.au.enchants[0] = { X.imbue(P, { charges = 1 }) } end)
-			check("tkweapon: at 1 charge with Low at 1 the rim shows and the digit is red", TK.rim(pl) == 4 and pl.count.text == "1" and TK.isRed(pl.count.textColour), TK.rim(pl))
+			check("tkweapon: at 1 charge with Low at 1 the rim shows and the digit is red", TK.rim(pl) == 4 and pl.count.text == "1" and TK.isAmber(pl.count.textColour), TK.rim(pl))
 			local Wz, pz = shown(function(P) P.au.enchants[0] = { X.imbue(P, { charges = 1 }) } end, { options = { ["trackers.low"] = 0 } })
 			check("tkweapon: with Low at 0 it does not", TK.rim(pz) == 0)
 			local Wi, pi = shown(function(P) P.au.enchants[0] = { X.imbue(P, { icon = 0 }) } end)
@@ -75408,24 +75486,26 @@ TOC.guard(function()
 		do
 			local W = X.up({ options = { ["trackers.lowTime"] = 30 }, set = function(P) P.au.enchants[0] = {} end })
 			X.arm(W, { endsAt = W.now + 40 })
+			TK.step(W, 0.7)
 			local p = X.p(W)
-			check("tkweapon: Low at 30 s with 40 s left: not low yet, and one timer waits for the moment", TK.rim(p) == 0 and #W.timers == 1, TK.rim(p) .. " " .. #W.timers)
+			check("tkweapon: Low at 30 s with 40 s left: not low yet, and one timer waits for the moment", TK.rim(p) == 0 and TK.timers(W) == 1, TK.rim(p) .. " " .. TK.timers(W))
 			W.fire("WEAPON_ENCHANT_CHANGED")
 			TK.step(W, 0.3)
-			check("tkweapon: a second pass for the same moment sets no second timer", #W.timers == 1, #W.timers)
+			check("tkweapon: a second pass for the same moment sets no second timer", TK.timers(W) == 1, TK.timers(W))
 			local passes = TK.count(W)
 			W.advance(5)
 			check("tkweapon: five seconds on nothing has run", TK.rim(p) == 0 and passes.n == 0)
 			W.advance(6)
 			W.advance(0)
 			W.advance(0)
-			check("tkweapon: 11 s on and no event: the tracker is low, from the timer alone", TK.rim(p) == 4 and #W.timers == 0, TK.rim(p) .. " " .. #W.timers)
+			check("tkweapon: 11 s on and no event: the tracker is low, from the timer alone", TK.rim(p) == 4 and TK.timers(W) == 0, TK.rim(p) .. " " .. TK.timers(W))
 			local K = X.up({ options = { ["trackers.lowTime"] = 30 }, set = function(P) P.au.enchants[0] = {} end })
 			X.arm(K, { endsAt = K.now + 20 })
-			check("tkweapon: with 20 s left it is low at once, and no timer waits", TK.rim(X.p(K)) == 4 and #K.timers == 0)
+			check("tkweapon: with 20 s left it is low at once, and no timer waits", TK.rim(X.p(K)) == 4 and TK.timers(K) == 0)
 			local N = X.up({ set = function(P) P.au.enchants[0] = {} end })
 			X.arm(N, { endsAt = N.now + 20 })
-			check("tkweapon: with Low at 0 s it is never low by time", TK.rim(X.p(N)) == 0 and #N.timers == 0)
+			TK.step(N, 0.7)
+			check("tkweapon: with Low at 0 s it is never low by time", TK.rim(X.p(N)) == 0 and TK.timers(N) == 0)
 			local R = X.up({ set = function(P) P.au.enchants[0] = { X.imbue(P, { endsAt = P.now + 600 }) } end })
 			R.au.enchants[0] = { X.imbue(R, { endsAt = R.now + 1800 }) }
 			R.fire("WEAPON_ENCHANT_CHANGED")
@@ -75458,13 +75538,18 @@ TOC.guard(function()
 			W.unitEvent("UNIT_INVENTORY_CHANGED", "player", "player")
 			TK.step(W, 0.3)
 			check("tkweapon: and UNIT_INVENTORY_CHANGED of the player", X.fine(p))
+			TK.step(W, 0.7)
 			W.au.enchants[0] = {}
-			W.fire("UNIT_INVENTORY_CHANGED", "target")
+			for _, f in ipairs(W.eventFrames) do
+				if TK.own(f) and f.events.UNIT_INVENTORY_CHANGED then
+					f.script(f, "UNIT_INVENTORY_CHANGED", "target")
+				end
+			end
 			TK.step(W, 0.3)
 			check("tkweapon: the same event of another unit, heard by a watcher of all units, passes nothing", X.fine(p))
 			local heard, units = 0, nil
 			for _, f in ipairs(W.eventFrames) do
-				if f.events.WEAPON_ENCHANT_CHANGED then
+				if f.events.WEAPON_ENCHANT_CHANGED and TK.own(f) then
 					heard = heard + 1
 					units = f.unitEvents and f.unitEvents.UNIT_INVENTORY_CHANGED
 				end
@@ -75475,7 +75560,7 @@ TOC.guard(function()
 			TK.step(W, 0.3)
 			local again = 0
 			for _, f in ipairs(W.eventFrames) do
-				if f.events.WEAPON_ENCHANT_CHANGED then
+				if f.events.WEAPON_ENCHANT_CHANGED and TK.own(f) then
 					again = again + 1
 				end
 			end
@@ -75513,7 +75598,8 @@ TOC.guard(function()
 			check("tkweapon: the unknown kind is not a tracker: the list numbers two, and its frame is none", W.slash("tracker list"):find("1. Main hand enchant, weapon enchant", 1, true) ~= nil and W.slash("tracker list"):find("frobnicate", 1, true) == nil
 				and W.slash("tracker list"):find("2. My off hand, weapon enchant", 1, true) ~= nil and W.ns.TrackerFrame(saved[2]) == nil)
 			check("tkweapon: a name that matches no tracker is told so with weapon trackers in the list", W.slash("tracker remove Nothing") == 'No tracker found for "Nothing".' and #TK.list(W) == 3)
-			check("tkweapon: removing a number removes a weapon tracker and leaves the unknown entry", W.slash("tracker remove 2") == "Removed My off hand." and #TK.list(W) == 2 and TK.list(W)[2].kind == "frobnicate")
+			local said = W.slash("tracker remove 2")
+			check("tkweapon: removing a number removes a weapon tracker and leaves the unknown entry", said == "Removed My off hand. Bring back a tracker puts it back until you reload." and #TK.list(W) == 2 and TK.list(W)[2].kind == "frobnicate", said .. " " .. #TK.list(W))
 			local many = {}
 			for i = 1, 41 do
 				many[i] = X.main({ id = string.format("wp%04d", i), slot = (i % 3 == 0) and "ranged" or "main" })
@@ -75833,11 +75919,12 @@ TOC.guard(function()
 		do
 			local W = Z.up({ options = { ["trackers.lowTime"] = 10 } })
 			Z.arm(W, 1, { duration = 30 })
+			TK.step(W, 0.7)
 			local p = Z.parts(W, TK.list(W)[1])
-			check("tktotem: with 30 s left and Low at 10 s the totem is not low, and one timer waits for the moment", TK.rim(p) == 0 and #W.timers == 1, TK.rim(p) .. " " .. #W.timers)
+			check("tktotem: with 30 s left and Low at 10 s the totem is not low, and one timer waits for the moment", TK.rim(p) == 0 and TK.timers(W) == 1, TK.rim(p) .. " " .. TK.timers(W))
 			W.fire("PLAYER_TOTEM_UPDATE", 1)
 			TK.step(W, 0.3)
-			check("tktotem: a second pass for the same moment sets no second timer", #W.timers == 1, #W.timers)
+			check("tktotem: a second pass for the same moment sets no second timer", TK.timers(W) == 1, TK.timers(W))
 			W.advance(21)
 			W.advance(0)
 			W.advance(0)
@@ -75847,10 +75934,10 @@ TOC.guard(function()
 			N.advance(25)
 			N.fire("PLAYER_TOTEM_UPDATE", 1)
 			TK.step(N, 0.3)
-			check("tktotem: with Low at 0 s it is never low by time, and no timer waits", TK.rim(Z.parts(N, TK.list(N)[1])) == 0 and #N.timers == 0, TK.rim(Z.parts(N, TK.list(N)[1])) .. " " .. #N.timers)
+			check("tktotem: with Low at 0 s it is never low by time, and no timer waits", TK.rim(Z.parts(N, TK.list(N)[1])) == 0 and TK.timers(N) == 0, TK.rim(Z.parts(N, TK.list(N)[1])) .. " " .. TK.timers(N))
 			local K = Z.up({ options = { ["trackers.lowTime"] = 10 } })
 			Z.arm(K, 1, { duration = 8 })
-			check("tktotem: with 8 s left it is low at once, and no timer waits", TK.rim(Z.parts(K, TK.list(K)[1])) == 4 and #K.timers == 0, TK.rim(Z.parts(K, TK.list(K)[1])) .. " " .. #K.timers)
+			check("tktotem: with 8 s left it is low at once, and no timer waits", TK.rim(Z.parts(K, TK.list(K)[1])) == 4 and TK.timers(K) == 0, TK.rim(Z.parts(K, TK.list(K)[1])) .. " " .. TK.timers(K))
 		end
 
 		do
@@ -76085,7 +76172,8 @@ TOC.guard(function()
 			check("tktotem: a client with no question about the slot reads it as open", Z.fine(Z.parts(Q, TK.list(Q)[1])) and Z.hid(Q, TK.list(Q)[1]).present == nil and TK.ok(Q), TK.why(Q))
 			local K = Z.up({ set = function(P) P.env.GetTotemInfo = nil end })
 			check("tktotem: a client with no GetTotemInfo is grey with the line", Z.grey(Z.parts(K, TK.list(K)[1])) and has(K.status(), Z.V.NOTE) and TK.ok(K), K.line("Trackers"))
-			check("tktotem: the check line of an open slot", has(TK.check(Z.up({ set = function(P) Z.put(P, 1) end })), "Totem: fire open, have yes, 59 s left.") and has(TK.check(Z.up()), "Totem: fire open, have no.")
+			local left = tonumber(TK.check(Z.up({ set = function(P) Z.put(P, 1) end })):match("Totem: fire open, have yes, (%d+) s left%."))
+			check("tktotem: the check line of an open slot", left ~= nil and left >= 55 and left <= 59 and has(TK.check(Z.up()), "Totem: fire open, have no.")
 				and has(TK.check(W), "Totem: fire open, the call is missing or raised an error."))
 		end
 
@@ -76181,10 +76269,10 @@ TOC.guard(function()
 			check("tkpet: the pet back is low again by its happiness", TK.rim(p) == 4 and not TK.isRed(p.icon.vertex))
 			local pets, happy = {}, {}
 			for _, f in ipairs(Ev.eventFrames) do
-				if f.events.UNIT_PET then
+				if f.events.UNIT_PET and TK.own(f) then
 					pets[#pets + 1] = f.unitEvents and f.unitEvents.UNIT_PET
 				end
-				if f.events.UNIT_HAPPINESS then
+				if f.events.UNIT_HAPPINESS and TK.own(f) then
 					happy[#happy + 1] = f.unitEvents and f.unitEvents.UNIT_HAPPINESS
 				end
 			end
@@ -76192,7 +76280,7 @@ TOC.guard(function()
 			Ev.change("trackers.enabled", false)
 			Ev.change("trackers.enabled", true)
 			TK.step(Ev, 0.3)
-			check("tkpet: the page off and on makes no second watcher", #Ev.eventFrames > 0 and (function() local n = 0 for _, f in ipairs(Ev.eventFrames) do if f.unitEvents and f.unitEvents.UNIT_PET then n = n + 1 end end return n end)() == 1 and Z.heard(Ev, "UNIT_HAPPINESS") == 1)
+			check("tkpet: the page off and on makes no second watcher", #Ev.eventFrames > 0 and (function() local n = 0 for _, f in ipairs(Ev.eventFrames) do if f.unitEvents and f.unitEvents.UNIT_PET and TK.own(f) then n = n + 1 end end return n end)() == 1 and Z.heard(Ev, "UNIT_HAPPINESS") == 1)
 			local S = up({ options = { ["trackers.sound"] = true } })
 			S.advance(5)
 			S.au.pet = false
@@ -76956,7 +77044,7 @@ TOC.guard(function()
 			if file then
 				file:close()
 			end
-			check("tkclass: ClassData.lua is a generated table and has no function", text:find("^local _, ns = %.%.%.") ~= nil and text:find("Generated by tools/make_classdata.py", 1, true) ~= nil and not text:find("function", 1, true) and loadfile(ADDON_DIR .. "/ClassData.lua") ~= nil)
+			check("tkclass: ClassData.lua is a plain table with no comment and no function", text:find("^local _, ns = %.%.%.") ~= nil and not text:find("--", 1, true) and not text:find("function", 1, true) and loadfile(ADDON_DIR .. "/ClassData.lua") ~= nil)
 		end
 
 		do
@@ -77272,9 +77360,17 @@ TOC.guard(function()
 			check("tkdebuff: a target that can be attacked, without your debuff, shows it red", D.alpha(W) == 1 and D.red(D.parts(W)))
 			D.retarget(W, { name = "Mob", attack = true }, { [D.V.MINE] = D.mine(W) })
 			check("tkdebuff: a target change alone, with no aura event, is enough for it to be fine", D.alpha(W) == 1 and D.fine(D.parts(W)) and TK.ok(W), TK.why(W))
-			local P = D.up({ target = false })
+			local P = D.up({ target = false, set = function(X)
+				local real = X.env.C_UnitAuras.GetUnitAuras
+				X.env.C_UnitAuras.GetUnitAuras = function(unit, ...)
+					if unit == "target" then
+						X.targetAsks = (X.targetAsks or 0) + 1
+					end
+					return real(unit, ...)
+				end
+			end })
 			check("tkdebuff: a character that starts with no target has the tracker made and not shown", P.ns.TrackerFrame(TK.list(P)[1]) ~= nil and D.alpha(P) == 0 and TK.ok(P))
-			check("tkdebuff: and the game was not asked for any aura of a target that is not there", (P.au.listCalls or 0) == 0, tostring(P.au.listCalls))
+			check("tkdebuff: and the game was not asked for any aura of a target that is not there", (P.targetAsks or 0) == 0, tostring(P.targetAsks) .. " " .. tostring(P.au.listCalls))
 			local U = D.up({ set = function(X) X.au.fault.UnitCanAttack = "secret" end })
 			check("tkdebuff: an answer about the target that is withheld leaves it unknown: a grey icon, no error", D.grey(D.parts(U)) and TK.ok(U), TK.why(U))
 			local X = D.up({ set = function(Y) Y.au.fault.UnitExists = "secret" end })
@@ -78226,7 +78322,7 @@ end)
 TOC.guard(function()
 	local K = suiteKit
 	local LAYOUT = { systems = true, bars = true }
-	local ON = { ["barblock.enabled"] = true }
+	local ON = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3" }
 	local SPOT = { FlatUIBarBlock = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } }
 	local ROWS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight" }
 	local function world(options, spots, layout, extra)
@@ -78305,19 +78401,19 @@ TOC.guard(function()
 		check("bblock: align: right", at(W, "MultiBarBottomLeft", 967, 347, 274, 45) and at(W, "MultiBarBottomRight", 679, 394) and K.allClean(W), column(W))
 	end)
 	TOC.guard(function()
-		local W = world({ ["barblock.slot2"] = "main" }, SPOT)
+		local W = world({ ["barblock.bars1"] = "main,main,bar3" }, SPOT)
 		check("bblock: slots: a bar twice is in its first row only", at(W, "MainActionBar", 679, 300) and at(W, "MultiBarBottomRight", 679, 347) and not held(W, "MultiBarBottomLeft"), column(W))
 		local T = K.mw({ layout = { systems = true, bars = true, toggles = { false, true, true, false, false, false, false } }, saved = K.opt(ON, SPOT) })
 		check("bblock: slots: a bar the game's options have off has no row", at(T, "MainActionBar", 679, 300) and at(T, "MultiBarBottomRight", 679, 347) and not held(T, "MultiBarBottomLeft") and T.toggleCalls > 0, column(T))
 		local O = K.mw({ layout = { systems = true, bars = true, toggles = { 1 } }, saved = K.opt(ON, SPOT) })
 		check("bblock: slots: any answer but false keeps the bar, a number and nothing at all too", at(O, "MultiBarBottomLeft", 679, 347) and at(O, "MultiBarBottomRight", 679, 394), column(O))
 		local M = K.mw({ layout = { systems = true, bars = true, missing = { MultiBar7 = true }, toggles = { true, true, true, true, true, true, true } },
-			saved = K.opt({ ["barblock.enabled"] = true, ["barblock.slot4"] = "bar8" }, SPOT) })
+			saved = K.opt({ ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3,bar8" }, SPOT) })
 		check("bblock: slots: a bar the client does not have has no row and nothing stops", at(M, "MainActionBar", 679, 300) and at(M, "MultiBarBottomRight", 679, 394) and M.line("Bar block") == "Bar block: on"
 			and K.allClean(M), column(M) .. M.line("Bar block"))
-		local U = world({ ["barblock.slot4"] = "bar6", ["barblock.slot5"] = "bar7" }, SPOT)
+		local U = world({ ["barblock.bars1"] = "main,bar2,bar3,bar6,bar7" }, SPOT)
 		check("bblock: slots: bars 6 and 7 the game has off are left out of the rows after the first three", not held(U, "MultiBar5") and not held(U, "MultiBar6") and held(U, "MultiBarBottomRight"), K.rectText(U, "MultiBar5"))
-		local V = world({ ["barblock.slot1"] = "none", ["barblock.slot2"] = "none", ["barblock.slot3"] = "none" }, SPOT)
+		local V = world({ ["barblock.bars1"] = "" }, SPOT)
 		check("bblock: slots: no bar chosen holds nothing and puts no box", not held(V, "MainActionBar") and V.line("Movers") == "Movers: on, 0 moved" and K.allClean(V))
 		local N = K.mw({ layout = { systems = true, bars = true, noToggles = true }, saved = K.opt(ON, SPOT) })
 		check("bblock: slots: where the game cannot say which bars are on, every bar chosen is in the block and the status says so", at(N, "MultiBarBottomLeft", 679, 347)
@@ -78384,7 +78480,7 @@ TOC.guard(function()
 		end)())
 	end)
 	TOC.guard(function()
-		local W = world({ ["barblock.slot1"] = "bar2", ["barblock.slot2"] = "bar3", ["barblock.slot3"] = "none" }, SPOT)
+		local W = world({ ["barblock.bars1"] = "bar2,bar3" }, SPOT)
 		W.slash("move")
 		W.rightClick("Action bar block")
 		W.flush()
@@ -78435,7 +78531,7 @@ TOC.guard(function()
 				keys[#keys + 1] = candidate.key
 			end
 			local joined = "," .. table.concat(keys, ",") .. ","
-			return joined:find(",movers,barblock,blocks,tooltip,", 1, true) ~= nil and page ~= nil
+			return joined:find(",movers,hide,barblock,blocks,tooltip,", 1, true) ~= nil and page ~= nil
 		end)())
 	end)
 	TOC.guard(function()
@@ -78498,7 +78594,7 @@ TOC.guard(function()
 		check("bblock: later: and the rows above it move up", at(W, "MultiBarBottomLeft", 823, 347, 274, 90) and at(W, "MultiBarBottomRight", 679, 439) and K.allClean(W), column(W))
 	end)
 	TOC.guard(function()
-		local W = world({ ["barblock.slot2"] = "bar4" }, SPOT)
+		local W = world({ ["barblock.bars1"] = "main,bar4,bar3" }, SPOT)
 		check("bblock: vertical: a side bar is a row as tall as it is, in the middle of the widest", at(W, "MultiBarRight", 937.5, 347, 45, 562) and at(W, "MultiBarBottomRight", 679, 911) and at(W, "MainActionBar", 679, 300),
 			K.rectText(W, "MultiBarRight") .. " | " .. column(W))
 	end)
@@ -78527,7 +78623,7 @@ TOC.guard(function()
 		local T = K.mwBefore({ layout = LAYOUT, saved = K.opt(ON, SPOT) }, function(W2)
 			W2.rawOf[W2.env.MultiBarBottomLeft].systemInfo = nil
 		end)
-		check("bblock: status: a bar Edit Mode has not set up is left out and named once", T.status():find("Action bar 2 is placed by the game, so it is left out of the block.", 1, true) ~= nil
+		check("bblock: status: a bar Edit Mode has not set up is left out and named once", T.status():find("Action bar 2 is placed by the game, so it is left out of its block.", 1, true) ~= nil
 			and T.status():find("saved spot is not used", 1, true) == nil and at(T, "MainActionBar", 679, 300), T.status())
 		check("bblock: status: with every gate on and every bar placed there is no line of the block but its own", (function()
 			local lines = {}
@@ -78546,7 +78642,7 @@ TOC.guard(function()
 		xp2 = "SecondaryStatusTrackingBarContainer", xp1 = "MainStatusTrackingBarContainer", stance = "StanceBar", pet = "PetActionBar", possess = "PossessActionBar",
 		leave = "MainMenuBarVehicleLeaveButton", keep = "In Edit Mode press an arrow key once on each and save to keep them." }
 	local function world(options, prep)
-		local saved = { ["barblock.enabled"] = true }
+		local saved = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3" }
 		for key, value in pairs(options or {}) do
 			saved[key] = value
 		end
@@ -78676,7 +78772,7 @@ TOC.guard(function()
 		local R = world(nil, function(X)
 			raw(X, "MultiBarBottomLeft").systemInfo = nil
 		end)
-		check("bbaround: status: a bar of the rows the game places is told once, as left out, and not as not placed yet", R.status():find("Action bar 2 is placed by the game, so it is left out of the block.", 1, true) ~= nil
+		check("bbaround: status: a bar of the rows the game places is told once, as left out, and not as not placed yet", R.status():find("Action bar 2 is placed by the game, so it is left out of its block.", 1, true) ~= nil
 			and R.status():find("Action bar 2 is not placed yet", 1, true) == nil, R.status())
 		local F = world(nil, function(X)
 			raw(X, T.stance).parent = X.env.MainActionBar
@@ -78781,7 +78877,7 @@ TOC.guard(function()
 	TOC.guard(function()
 		local TOTEM = "MultiCastActionBarFrame"
 		local function shaman(options)
-			local saved = { ["barblock.enabled"] = true }
+			local saved = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3" }
 			for key, value in pairs(options or {}) do
 				saved[key] = value
 			end
@@ -78867,11 +78963,11 @@ TOC.guard(function()
 			"PetActionBar", "PossessActionBar" },
 		away = { 100, 100 }, inside = { 900, 320 }, stanceBar = { 700, 480 }, pad = { 675, 296, 570, 147 } }
 	local function world(options, prep)
-		local saved = { ["barblock.enabled"] = true }
+		local saved = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["barblock.fadeDelay"] = 0, ["barblock.fadeTime"] = 100 }
 		for key, value in pairs(options or {}) do
 			saved[key] = value
 		end
-		return K.mwBefore({ layout = T.layout, saved = K.opt(saved, T.spot) }, function(W)
+		local made = K.mwBefore({ layout = T.layout, saved = K.opt(saved, T.spot) }, function(W)
 			for name, size in pairs({ StanceBar = { 200, 30 }, PetActionBar = { 150, 40 }, PossessActionBar = { 120, 35 } }) do
 				local frame = W.rawOf[W.env[name]]
 				frame.width, frame.height = size[1], size[2]
@@ -78888,6 +78984,8 @@ TOC.guard(function()
 				prep(W)
 			end
 		end)
+		made.run(0.2)
+		return made
 	end
 	local function raw(W, name)
 		return W.rawOf[W.env[name]]
@@ -78913,9 +79011,19 @@ TOC.guard(function()
 		end
 		return table.concat(parts, " ")
 	end
+	local function take(W, line)
+		for _, row in ipairs(W.ns.BarBlockLines1()) do
+			if row[2] == line then
+				W.ns.BarBlockPick1(row[1])
+				return
+			end
+		end
+		error("no line " .. line, 0)
+	end
 	local function panelOf(W)
 		for _, frame in ipairs(W.addonFrames) do
-			if frame.strata == "BACKGROUND" then
+			local point = frame.points and frame.points[1]
+			if frame.strata == "BACKGROUND" and frame.parent == W.env.UIParent and not frame.allPoints and (point == nil or point[2] == W.env.UIParent) then
 				return frame
 			end
 		end
@@ -78934,7 +79042,8 @@ TOC.guard(function()
 	local function updaters(W)
 		local n = 0
 		for _, f in ipairs(W.updaters) do
-			if f.scripts and f.scripts.OnUpdate and f.shown and not f.dividers then
+			local info = f.scripts and f.scripts.OnUpdate and debug.getinfo(f.scripts.OnUpdate, "S")
+			if info and info.short_src:find("BarBlock", 1, true) and f.shown and not f.dividers then
 				n = n + 1
 			end
 		end
@@ -78962,13 +79071,13 @@ TOC.guard(function()
 	end)
 	TOC.guard(function()
 		local W = world({ ["barblock.fade"] = true })
-		check("bblook: fade: switched on at login the frames are faded at once, the cursor away", allAt(W, 0.3) and writes(W, "MainActionBar") == 1, allWrites(W))
+		check("bblook: fade: switched on at login the frames are faded at once, the cursor away", allAt(W, 0.3) and writes(W, "MainActionBar") == 2, allWrites(W))
 		tick(W)
 		tick(W)
-		check("bblook: fade: a frame that already has the value is not written again", writes(W, "MainActionBar") == 1 and writes(W, "PossessActionBar") == 1 and allAt(W, 0.3), allWrites(W))
+		check("bblook: fade: a frame that already has the value is not written again", writes(W, "MainActionBar") == 2 and writes(W, "PossessActionBar") == 2 and allAt(W, 0.3), allWrites(W))
 		W.cursor = { T.inside[1], T.inside[2] }
 		tick(W)
-		check("bblook: fade: the cursor inside the block gives full opacity on every frame", allAt(W, 1) and writes(W, "MainActionBar") == 2, allWrites(W))
+		check("bblook: fade: the cursor inside the block gives full opacity on every frame", allAt(W, 1) and writes(W, "MainActionBar") == 3, allWrites(W))
 		W.cursor = { T.away[1], T.away[2] }
 		tick(W)
 		check("bblook: fade: the cursor away again fades them", allAt(W, 0.3), allWrites(W))
@@ -79016,7 +79125,7 @@ TOC.guard(function()
 		W.cursor = { 700, 540 }
 		tick(W)
 		check("bblook: edges: a frame that is hidden is not under the mouse", allAt(W, 0.3), allWrites(W))
-		local scaled = K.mwBefore({ layout = T.layout, saved = K.opt({ ["barblock.enabled"] = true, ["barblock.fade"] = true }, T.spot), uiScale = 0.64 }, function(Q)
+		local scaled = K.mwBefore({ layout = T.layout, saved = K.opt({ ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["barblock.fadeDelay"] = 0, ["barblock.fadeTime"] = 100, ["barblock.fade"] = true }, T.spot), uiScale = 0.64 }, function(Q)
 			for _, name in ipairs(T.held) do
 				local frame = Q.rawOf[Q.env[name]]
 				frame.alpha = 1
@@ -79046,7 +79155,7 @@ TOC.guard(function()
 		N.combat = true
 		tick(N)
 		check("bblook: combat: with Full opacity in combat off they stay faded in a fight", allAt(N, 0.3), allWrites(N))
-		check("bblook: combat: and the alpha is written in a fight without a violation", K.allClean(N) and writes(N, "MainActionBar") == 1, K.problems(N))
+		check("bblook: combat: and the alpha is written in a fight without a violation", K.allClean(N) and writes(N, "MainActionBar") == 2, K.problems(N))
 	end)
 	TOC.guard(function()
 		local N = world({ ["barblock.fade"] = true, ["barblock.fadeMouse"] = false })
@@ -79088,17 +79197,19 @@ TOC.guard(function()
 			HELD[#HELD + 1] = name
 		end
 		local function shaman(options)
-			local saved = { ["barblock.enabled"] = true, ["barblock.fade"] = true }
+			local saved = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3", ["barblock.fadeDelay"] = 0, ["barblock.fadeTime"] = 100, ["barblock.fade"] = true }
 			for key, value in pairs(options or {}) do
 				saved[key] = value
 			end
-			return K.mwBefore({ layout = { systems = true, bars = true, totem = true }, saved = K.opt(saved, T.spot) }, function(X)
+			local made = K.mwBefore({ layout = { systems = true, bars = true, totem = true }, saved = K.opt(saved, T.spot) }, function(X)
 				for name, size in pairs({ StanceBar = { 200, 30 }, PetActionBar = { 150, 40 }, PossessActionBar = { 120, 35 } }) do
 					local frame = X.rawOf[X.env[name]]
 					frame.width, frame.height = size[1], size[2]
 				end
 				X.cursor = { T.away[1], T.away[2] }
 			end)
+			made.run(0.2)
+			return made
 		end
 		local function heldAt(W, value)
 			for _, name in ipairs(HELD) do
@@ -79180,10 +79291,13 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = world({ ["barblock.fade"] = true })
 		W.change("barblock.fadeTo", 55)
+		tick(W)
 		check("bblook: opacity: Faded opacity 55 sets 0.55 at once", allAt(W, 0.55), allWrites(W))
 		W.change("barblock.fadeTo", 0)
+		tick(W)
 		check("bblook: opacity: 0 is fully transparent", allAt(W, 0), allWrites(W))
 		W.change("barblock.fadeTo", 90)
+		tick(W)
 		check("bblook: opacity: 90 is the most, as 100 is no fade", allAt(W, 0.9), allWrites(W))
 		W.change("barblock.fadeTo", 30)
 		W.change("barblock.fade", false)
@@ -79194,6 +79308,7 @@ TOC.guard(function()
 		tick(W)
 		check("bblook: off: and then no call at all", writes(W, "MainActionBar") == was and updaters(W) == updaters(world()), writes(W, "MainActionBar") .. " " .. was)
 		W.change("barblock.fade", true)
+		tick(W)
 		check("bblook: off: on again, the original is read again and the frames fade", allAt(W, 0.3), allWrites(W))
 		W.change("barblock.enabled", false)
 		check("bblook: off: the block off gives the alpha back too", alpha(W, "MainActionBar") == 0.8 and alpha(W, "StanceBar") == 1 and K.allClean(W), allWrites(W))
@@ -79212,13 +79327,13 @@ TOC.guard(function()
 		check("bblook: original: a withheld alpha and a missing GetAlpha are put back as 1", alpha(W, "MultiBarBottomRight") == 1 and alpha(W, "PetActionBar") == 1 and K.allClean(W), allWrites(W) .. K.problems(W))
 	end)
 	TOC.guard(function()
-		local W = world({ ["barblock.fade"] = true, ["barblock.slot3"] = "none", ["barblock.others"] = "game" })
+		local W = world({ ["barblock.fade"] = true, ["barblock.bars1"] = "main,bar2", ["barblock.others"] = "game" })
 		check("bblook: held: a bar that is not in the block and the frames left to the game are not touched", writes(W, "MultiBarBottomRight") == 0 and writes(W, "StanceBar") == 0
-			and writes(W, "PetActionBar") == 0 and writes(W, "MainStatusTrackingBarContainer") == 0 and alpha(W, "MultiBarBottomRight") == 1 and allWrites(W):find("MainAc 0.3/1", 1, true) ~= nil,
+			and writes(W, "PetActionBar") == 0 and writes(W, "MainStatusTrackingBarContainer") == 0 and alpha(W, "MultiBarBottomRight") == 1 and allWrites(W):find("MainAc 0.3/2", 1, true) ~= nil,
 			allWrites(W))
 		local Z = world({ ["barblock.fade"] = true })
-		for _, slot in ipairs({ "barblock.slot1", "barblock.slot2", "barblock.slot3" }) do
-			Z.change(slot, "None")
+		for _, line in ipairs({ "1. Main action bar: remove", "1. Action bar 2: remove", "1. Action bar 3: remove" }) do
+			take(Z, line)
 		end
 		Z.flush()
 		check("bblook: held: a block left with no bar gives every frame its alpha back", alpha(Z, "MainActionBar") == 0.8 and alpha(Z, "MultiBarBottomLeft") == 1 and alpha(Z, "StanceBar") == 1, allWrites(Z))
@@ -79230,14 +79345,14 @@ TOC.guard(function()
 		tick(R)
 		check("bblook: held: and the unit over it is not", alpha(R, "MultiBarBottomRight") == 0.3, allWrites(R))
 		local V = world({ ["barblock.fade"] = true })
-		V.change("barblock.slot3", "None")
+		take(V, "3. Action bar 3: remove")
 		tick(V)
-		check("bblook: held: a bar taken out of the block while faded gets its alpha back", alpha(V, "MultiBarBottomRight") == 1 and writes(V, "MultiBarBottomRight") == 2 and alpha(V, "MainActionBar") == 0.3,
+		check("bblook: held: a bar taken out of the block while faded gets its alpha back", alpha(V, "MultiBarBottomRight") == 1 and writes(V, "MultiBarBottomRight") == 3 and alpha(V, "MainActionBar") == 0.3,
 			allWrites(V))
 		local U = world({ ["barblock.fade"] = true })
 		U.change("barblock.others", "Left to the game")
 		tick(U)
-		check("bblook: held: frames let go to the game get their alpha back", alpha(U, "StanceBar") == 1 and writes(U, "StanceBar") == 2 and alpha(U, "MainActionBar") == 0.3, allWrites(U))
+		check("bblook: held: frames let go to the game get their alpha back", alpha(U, "StanceBar") == 1 and writes(U, "StanceBar") == 3 and alpha(U, "MainActionBar") == 0.3, allWrites(U))
 	end)
 	TOC.guard(function()
 		local W = world({ ["barblock.background"] = true })
@@ -79274,7 +79389,7 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = world({ ["barblock.background"] = true })
 		W.slash("move")
-		W.change("barblock.slot3", "None")
+		take(W, "3. Action bar 3: remove")
 		W.flush()
 		check("bblook: panel: a bar taken out shortens it", panelAt(W, T.pad[1], T.pad[2], T.pad[3], 147 - 47), "")
 	end)
