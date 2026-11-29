@@ -5,6 +5,7 @@ local TENTHS_AT = "hud.durationTenths"
 local FRAMES = { "BuffFrame", "DebuffFrame", "ExternalDefensivesFrame" }
 local NOTE = "Unit frames: Duration format: the game withholds totem times in fights, and they keep the game's format."
 local WARN, RED, CLOCK_TO, DAY = 10, { 1, 0.3, 0.3 }, 3600, 86400
+local GOLD, GAME_WHITE = { 1, 0.82, 0 }, 90
 local weak = { __mode = "k" }
 local sized = setmetatable({}, weak)
 local tight = nil
@@ -48,29 +49,7 @@ local function IsTotem(button)
 	return ok and parent ~= nil and not ns.IsSecret(parent) and parent == _G.TotemFrame
 end
 
-local function After(button, timeLeft)
-	if ns.Forbidden(button) or button.isExample then
-		return
-	end
-	local text = button.Duration
-	if type(text) ~= "table" or ns.IsSecret(text) then
-		return
-	end
-	local ok, shown = pcall(text.IsShown, text)
-	if not ok or ns.IsSecret(shown) or shown ~= true then
-		return
-	end
-	local totem = IsTotem(button)
-	local on = ns.Enabled(totem and "unitframes" or "hud")
-	if totem then
-		local want = on and ns.Get(TOTEM_SIZE) or 100
-		if type(want) == "number" and (sized[button] or 100) ~= want and ns.TextSize(text, want) then
-			sized[button] = want ~= 100 and want or nil
-		end
-	end
-	if not on then
-		return
-	end
+local function Style(text, timeLeft, totem)
 	local format = ns.Get(FORMAT)
 	local clock = format == "clock"
 	if (clock or (format == "tight" and Tight())) and type(_G.SecondsToTimeAbbrev) == "function" then
@@ -105,6 +84,63 @@ local function After(button, timeLeft)
 			text:SetVertexColor(1, 1, 1)
 		end
 	end
+end
+
+local function After(button, timeLeft)
+	if ns.Forbidden(button) or button.isExample then
+		return
+	end
+	local text = button.Duration
+	if type(text) ~= "table" or ns.IsSecret(text) then
+		return
+	end
+	local ok, shown = pcall(text.IsShown, text)
+	if not ok or ns.IsSecret(shown) or shown ~= true then
+		return
+	end
+	local totem = IsTotem(button)
+	local on = ns.Enabled(totem and "unitframes" or "hud")
+	if totem then
+		local want = on and ns.Get(TOTEM_SIZE) or 100
+		if type(want) == "number" and (sized[button] or 100) ~= want and ns.TextSize(text, want) then
+			sized[button] = want ~= 100 and want or nil
+		end
+	end
+	if not on then
+		return
+	end
+	Style(text, timeLeft, totem)
+end
+
+function ns.TotemTimeText(text, seconds)
+	if type(text) ~= "table" or not ns.Finite(seconds) then
+		return
+	end
+	seconds = math.max(0, math.ceil(seconds))
+	local wrote = false
+	if type(_G.SecondsToTimeAbbrev) == "function" then
+		local ok, game, number = pcall(_G.SecondsToTimeAbbrev, seconds)
+		if ok and type(game) == "string" and not ns.IsSecret(game) then
+			wrote = pcall(text.SetFormattedText, text, game, number)
+		end
+	end
+	if not wrote then
+		text:SetFormattedText("%d", seconds)
+	end
+	local white = _G.BUFF_DURATION_WARNING_TIME
+	if not ns.Finite(white) then
+		white = GAME_WHITE
+	end
+	if seconds < white then
+		text:SetVertexColor(1, 1, 1)
+	else
+		text:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+	end
+	Style(text, seconds, true)
+end
+
+function ns.TotemTimeNote()
+	ns.Note("unitframes", NOTE)
 end
 
 local function Follow()

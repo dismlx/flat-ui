@@ -298,6 +298,9 @@ local function Lowest(border)
 			Take(mana.holder)
 		end
 	end
+	if type(ns.TotemBarHung) == "function" then
+		Take(ns.TotemBarHung())
+	end
 	for _, row in ipairs(COOLDOWN_ROWS) do
 		local icons = ns[row[1]]
 		if type(icons) == "function" and ns.Get(row[2]) == "player" and not OwnSpot(row[3]) then

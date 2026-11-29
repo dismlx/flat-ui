@@ -10549,7 +10549,7 @@ local PAGES = {
 		S("unitframes.partypet", "bool", true, "Party pet frames"),
 		S("unitframes.boss", "bool", true, "Boss frames"),
 		S("unitframes.raid", "bool", true, "Raid frames", "Also the party frames when raid-style party frames are on."),
-		S("unitframes.totem", "bool", true, "Totem frame"),
+		S("unitframes.totem", "bool", true, "Totem frame", "The flat look on your totems: square icons with a thin outline, under the player frame or in the totem bar. A Shaman with Movable totem bar on sees the bar in place of the game's totems."),
 		"Pet frame size",
 		S("unitframes.petSize", "bool", false, "Custom pet frame size", "Set the size of the pet frame yourself. Edit Mode's pet Frame Size is used while this is off."),
 		S("unitframes.petSizeBasis", "choice", "player", "Pet frame size is measured against", "Player frame size: 100% is as large as the player frame. Normal size: 100% is the pet frame at Edit Mode's Frame Size of 100%.",
@@ -10771,8 +10771,14 @@ local PAGES = {
 		S("unitframes.deadText", "bool", true, "Dead text", "The game's Dead across the health bar of a dead target, focus, boss or target of target."),
 		S("unitframes.hitNumbers", "bool", true, "Hit numbers on player and pet portraits", "The game's big damage and healing numbers that flash over your portrait and your pet's. Off at first, so they do not cover the picture."),
 		"Totems",
-		S("unitframes.totemTimer", "bool", true, "Totem time left", "The time left under each of your totems by the player frame."),
-		S("unitframes.totemSwipe", "bool", true, "Totem cooldown swipe", "The dark sweep across each of your totems by the player frame as its time runs out."),
+		S("unitframes.totemBar", "bool", true, "Movable totem bar", "For a Shaman: your totems in a bar of their own, earth, fire, water and air, each with its time left under it. It starts where the game puts your totems, under the player frame, and /flatui move places it as Your totems. Right-click a totem to dismiss it, also in a fight. While it is on, the game's totems under the player frame are hidden. Other classes see nothing."),
+		S("unitframes.totemBarSize", "number", 22, "Totem icon size", "Changed out of combat.", { min = 16, max = 48, step = 1, unit = " px", needs = "unitframes.totemBar" }),
+		S("unitframes.totemBarSpacing", "number", 9, "Totem icon spacing", "Changed out of combat.", { min = 0, max = 20, step = 1, unit = " px", needs = "unitframes.totemBar" }),
+		S("unitframes.totemBarGrow", "choice", "right", "Totem bar layout", "Each element keeps its own place, so a totem never shifts the others, also in a fight. Changed out of combat.",
+			{ needs = "unitframes.totemBar", choices = { { "right", "Left to right" }, { "left", "Right to left" }, { "down", "Top to bottom" }, { "up", "Bottom to top" } } }),
+		S("unitframes.totemBarEmpty", "bool", false, "Show empty totem slots", "A faint square where an element has no totem down.", { needs = "unitframes.totemBar" }),
+		S("unitframes.totemTimer", "bool", true, "Totem time left", "The time left under each of your totems, in the totem bar or by the player frame."),
+		S("unitframes.totemSwipe", "bool", true, "Totem cooldown swipe", "The dark sweep across each of your totems, in the totem bar or by the player frame, as its time runs out."),
 		S("unitframes.totemTimeSize", "number", 80, "Totem time size", nil, { min = 50, max = 200, step = 5, unit = "%", needs = "unitframes.totemTimer" }),
 		"Party and raid frames",
 		S("unitframes.dispelBorder", "bool", true, "Border colour of a debuff you can dispel", "The border of the health bar takes the colour of Magic, Curse, Disease or Poison while the member has a debuff of that type you can dispel."),
@@ -10842,8 +10848,8 @@ local PAGES = {
 		S("hud.colourOther", "colour", "ffcc0000", "Other debuffs", "Bleeds and debuffs with no type.", { needs = "hud.auras" }),
 		"Text",
 		S("hud.durationSize", "number", 100, "Duration size", nil, { min = 50, max = 200, step = 5, unit = "%" }),
-		S("hud.durationFormat", "choice", "tight", "Duration format", "Also the totem times under the player frame. Minutes and seconds shows 28:41 under an hour and plain seconds in the last minute; an hour or more reads as hours and minutes, as 1h42, and a day or more keeps the short form.", { choices = { { "game", "As the game has it (8 m)" }, { "tight", "No space (8m)" }, { "clock", "Minutes and seconds (28:41)" } } }),
-		S("hud.durationColour", "choice", "white", "Duration colour", "Also the totem times under the player frame.", { choices = { { "game", "As the game has it (gold, white under 90 s)" }, { "white", "White" }, { "warn", "White, red near the end" } } }),
+		S("hud.durationFormat", "choice", "tight", "Duration format", "Also the times of your totems. Minutes and seconds shows 28:41 under an hour and plain seconds in the last minute; an hour or more reads as hours and minutes, as 1h42, and a day or more keeps the short form.", { choices = { { "game", "As the game has it (8 m)" }, { "tight", "No space (8m)" }, { "clock", "Minutes and seconds (28:41)" } } }),
+		S("hud.durationColour", "choice", "white", "Duration colour", "Also the times of your totems.", { choices = { { "game", "As the game has it (gold, white under 90 s)" }, { "white", "White" }, { "warn", "White, red near the end" } } }),
 		S("hud.countSize", "number", 100, "Stack count size", nil, { min = 50, max = 250, step = 5, unit = "%" }),
 	} },
 	{ key = "hudBars", label = "Bars, bags and micro menu", parent = "hud", owner = "hud", rows = {
@@ -11242,7 +11248,7 @@ local PAGES = {
 		S("fade.pet", "bool", false, "Pet bar", "Not applied while Leave the game's action bars alone is on."),
 		S("fade.micro", "bool", false, "Micro menu", "The micro menu's buttons fade together, the help ticket button too, and the mouse over any of them shows them all. Also while Leave the game's action bars alone is on. Micro menu faded opacity takes it down to 0%."),
 		S("fade.bags", "bool", false, "Bag bar", "The backpack, the bag slots, the reagent bag and the keyring fade together, and the mouse over any of them shows them all. Also while Leave the game's action bars alone is on. Bag bar faded opacity takes it down to 0%."),
-		S("fade.playerFrame", "bool", false, "Player frame"),
+		S("fade.playerFrame", "bool", false, "Player frame", "Also Flat UI's totem bar, wherever /flatui move puts it; pointing at either brings both back."),
 		S("fade.petFrame", "bool", false, "Pet frame"),
 		S("fade.minimapButtons", "bool", false, "Minimap buttons", "The game's and other addons' minimap buttons, shown while the mouse is over the minimap."),
 		"When shown",
@@ -21548,7 +21554,8 @@ end
 for _, path in ipairs({ "hud.mapPerfShow", "hud.mapLatency", "hud.mapPerfColour", "hud.xpRepStats",
 	"datapanels.topWidth", "datapanels.bottomWidth", "datapanels.outline", "datapanels.shadow", "datapanels.textColour", "datapanels.textCustom",
 	"datapanels.perfColour", "datapanels.combatAlpha", "datapanels.idleAlpha", "datapanels.strata",
-	"unitframes.druidMana", "unitframes.petTarget", "unitframes.petTargetWidth", "mount.falling",
+	"unitframes.druidMana", "unitframes.petTarget", "unitframes.petTargetWidth", "unitframes.totemBar", "unitframes.totemBarSize", "unitframes.totemBarSpacing",
+	"unitframes.totemBarGrow", "unitframes.totemBarEmpty", "mount.falling",
 	"fade.damageMeter", "hud.addonButtonsKeep", "hud.meterClear", "hud.meterClearBoss",
 	"general.cursorRingCast", "general.cursorRingCastColour", "general.cursorRingGcd", "general.cursorRingGcdColour",
 	"errands.sellTwelve", "errands.sellList", "errands.keepList", "errands.guildWhere", "errands.bulkBuy", "errands.confirmTokens", "errands.confirmTradeable",
@@ -65260,7 +65267,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 72 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 72 and rows == 1802 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 72 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 72 and rows == 1807 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -65682,7 +65689,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1458 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1463 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -66103,7 +66110,7 @@ function PT.runSetup()
 			end
 		end
 		W.au.unit.player.class = "SHAMAN"
-		check("setup: every drawn setting of every built step changes its drawing", drawn == 958 and #failed == 0, joined(failed) .. " " .. drawn)
+		check("setup: every drawn setting of every built step changes its drawing", drawn == 963 and #failed == 0, joined(failed) .. " " .. drawn)
 		clean(W, "setup drawings")
 	end)
 
@@ -76499,11 +76506,11 @@ TOC.guard(function()
 			W.fire("PLAYER_TOTEM_UPDATE", 1)
 			TK.step(W, 0.3)
 			check("tktotem: PLAYER_TOTEM_UPDATE has the slot read again", Z.red(p))
-			check("tktotem: one frame hears the event, and the page off and on makes no second", Z.heard(W, "PLAYER_TOTEM_UPDATE") == 1 and (function()
+			check("tktotem: two frames hear the event, the trackers' and the unit frames' for the totem bar, and the page off and on makes no third", Z.heard(W, "PLAYER_TOTEM_UPDATE") == 2 and (function()
 				W.change("trackers.enabled", false)
 				W.change("trackers.enabled", true)
 				TK.step(W, 0.3)
-				return Z.heard(W, "PLAYER_TOTEM_UPDATE") == 1
+				return Z.heard(W, "PLAYER_TOTEM_UPDATE") == 2
 			end)())
 			local list = { Z.totem("fire", { id = "zzzzzz" }), Z.totem("fire", { id = "bad001", slot = "moon" }), Z.totem("water", { id = "tot003", name = "Mana", spells = { 5001, 5001, -3, "x", 5002 } }) }
 			local C = Z.up({ list = list })
@@ -83297,7 +83304,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local want = { leaderIcon = { true, "unitframesIcons" }, roleIcon = { true, "unitframesIcons" }, pvpIcon = { true, "unitframesIcons" }, raidMarker = { true, "unitframesIcons" },
-			deadText = { true, "unitframesIcons" }, totemTimer = { true, "unitframesIcons" }, totemSwipe = { true, "unitframesIcons" }, combatIcon = { true, "unitframesPlayer" },
+			deadText = { true, "unitframesIcons" }, totemBar = { true, "unitframesIcons" }, totemBarSize = { 22, "unitframesIcons" }, totemBarSpacing = { 9, "unitframesIcons" }, totemBarGrow = { "right", "unitframesIcons" }, totemBarEmpty = { false, "unitframesIcons" }, totemTimer = { true, "unitframesIcons" }, totemSwipe = { true, "unitframesIcons" }, combatIcon = { true, "unitframesPlayer" },
 			petHappiness = { true, "unitframesPet" }, playerPowerBar = { true, "unitframesPlayer" }, targetPowerBar = { true, "unitframesTarget" }, focusPowerBar = { true, "unitframesFocus" },
 			petPowerBar = { true, "unitframesPet" }, totPowerBar = { true, "unitframesTot" }, partyPowerBar = { true, "unitframesParty" }, bossPowerBar = { true, "unitframesBoss" },
 			partyRangeDim = { false, "unitframesParty" }, partyRangeOpacity = { 50, "unitframesParty" }, raidRangeAlpha = { 50, "unitframesRaid" }, raidRoleIcon = { true, "unitframesRaid" },
@@ -83310,7 +83317,7 @@ TOC.guard(function()
 				wrong[#wrong + 1] = key .. "@" .. tostring(MP.page(W, key))
 			end
 		end
-		check("ms-ufpart: the 25 rows are on their pages with their defaults", #wrong == 0 and count == 25, table.concat(wrong, " ") .. count)
+		check("ms-ufpart: the 30 rows are on their pages with their defaults", #wrong == 0 and count == 30, table.concat(wrong, " ") .. count)
 		check("ms-ufpart: Out of range opacity needs the dimming row and Out of range opacity needs nothing", not W.enabled("unitframes.partyRangeOpacity") and W.enabled("unitframes.raidRangeAlpha"))
 		local raid = {}
 		for _, page in ipairs(W.ns.PAGES) do
@@ -99104,9 +99111,9 @@ TOC.guard(function()
 	local SU = {}
 	local SD = {
 		["mock-unit-frames"] = { "enabled", "player", "target", "focus", "pet", "tot", "party", "partypet", "boss", "raid", "totem", "petSize", "petSizeBasis", "petSizePct", "playerScale", "targetScale", "focusScale", "partyScale", "bossScale", "raidScale" },
-		["mock-unit-frame"] = { "portraitStyle", "portraitSize", "portraitBorder", "portraitFade", "portraitPlayer", "portraitTarget", "portraitFocus", "portraitPet", "portraitTot", "portraitParty", "portraitPartypet", "squarePortrait", "corners", "elite", "backdrop", "flat", "healthColour", "healthTexture", "powerTexture", "healthByLeft", "status", "threat", "healPrediction", "absorbShield", "healAbsorb", "lookOwn", "lookBorder", "lookBack", "lookBackAlpha", "smallRow", "levelPosition", "levelColour", "levelSize", "strip", "stripColour", "stripFade", "stripBrightness", "kindMark", "kindWord", "kindLine", "nameFace", "nameSize", "nameOutline", "nameColour", "nameCustom", "healthTextSize", "powerTextSize", "smallTextSize", "barTextFace", "barTextOutline", "barTextColourOwn", "barTextColour", "lookClassHealth", "lookLostColour", "lookMuted", "lookWhiteNames", "lookLightText", "lookNoPowerText", "lookSoftShade", "lookShadow", "numberStyle", "ownTextWhen", "healthTextPos", "powerTextPos", "auras", "auraCrop", "auraTypeColours", "auraCountSize", "auraNumbers", "pvpFlag", "pvpCorner", "pvpTimer", "leaderIcon", "roleIcon", "pvpIcon", "raidMarker", "deadText", "totemTimer", "totemSwipe", "playerPicture", "playerName", "playerLevel", "restAnimation", "playerHealthBy", "playerHealthText", "playerPowerText", "combatIcon", "playerPowerBar", "targetPicture", "targetName", "targetLevel", "targetHealthBy", "targetHealthText", "targetPowerText", "targetPowerBar", "focusPicture", "focusName", "focusLevel", "focusHealthBy", "focusHealthText", "focusPowerText", "focusPowerBar", "petPicture", "petName", "petHealthBy", "petHealthText", "petPowerText", "petHappiness", "petPowerBar", "totPicture", "totName", "totHealthBy", "totPowerBar", "bossName", "bossLevel", "bossHealthBy", "bossHealthText", "bossPowerText", "bossPowerBar" },
+		["mock-unit-frame"] = { "portraitStyle", "portraitSize", "portraitBorder", "portraitFade", "portraitPlayer", "portraitTarget", "portraitFocus", "portraitPet", "portraitTot", "portraitParty", "portraitPartypet", "squarePortrait", "corners", "elite", "backdrop", "flat", "healthColour", "healthTexture", "powerTexture", "healthByLeft", "status", "threat", "healPrediction", "absorbShield", "healAbsorb", "lookOwn", "lookBorder", "lookBack", "lookBackAlpha", "smallRow", "levelPosition", "levelColour", "levelSize", "strip", "stripColour", "stripFade", "stripBrightness", "kindMark", "kindWord", "kindLine", "nameFace", "nameSize", "nameOutline", "nameColour", "nameCustom", "healthTextSize", "powerTextSize", "smallTextSize", "barTextFace", "barTextOutline", "barTextColourOwn", "barTextColour", "lookClassHealth", "lookLostColour", "lookMuted", "lookWhiteNames", "lookLightText", "lookNoPowerText", "lookSoftShade", "lookShadow", "numberStyle", "ownTextWhen", "healthTextPos", "powerTextPos", "auras", "auraCrop", "auraTypeColours", "auraCountSize", "auraNumbers", "pvpFlag", "pvpCorner", "pvpTimer", "leaderIcon", "roleIcon", "pvpIcon", "raidMarker", "deadText", "totemBar", "totemBarSize", "totemBarSpacing", "totemBarGrow", "totemBarEmpty", "totemTimer", "totemSwipe", "playerPicture", "playerName", "playerLevel", "restAnimation", "playerHealthBy", "playerHealthText", "playerPowerText", "combatIcon", "playerPowerBar", "targetPicture", "targetName", "targetLevel", "targetHealthBy", "targetHealthText", "targetPowerText", "targetPowerBar", "focusPicture", "focusName", "focusLevel", "focusHealthBy", "focusHealthText", "focusPowerText", "focusPowerBar", "petPicture", "petName", "petHealthBy", "petHealthText", "petPowerText", "petHappiness", "petPowerBar", "totPicture", "totName", "totHealthBy", "totPowerBar", "bossName", "bossLevel", "bossHealthBy", "bossHealthText", "bossPowerText", "bossPowerBar" },
 
-		["mock-unit-frame"] = { "portraitStyle", "portraitSize", "portraitBorder", "portraitFade", "portraitPlayer", "portraitTarget", "portraitFocus", "portraitPet", "portraitTot", "portraitParty", "portraitPartypet", "squarePortrait", "corners", "elite", "backdrop", "flat", "healthColour", "healthTexture", "powerTexture", "healthByLeft", "status", "threat", "healPrediction", "absorbShield", "healAbsorb", "lookOwn", "lookBorder", "lookBack", "lookBackAlpha", "smallRow", "levelPosition", "levelColour", "levelSize", "strip", "stripColour", "stripFade", "stripBrightness", "kindMark", "kindWord", "kindLine", "nameFace", "nameSize", "nameOutline", "nameColour", "nameCustom", "healthTextSize", "powerTextSize", "smallTextSize", "barTextFace", "barTextOutline", "barTextColourOwn", "barTextColour", "lookClassHealth", "lookLostColour", "lookMuted", "lookLightText", "lookNoPowerText", "lookSoftShade", "lookShadow", "numberStyle", "ownTextWhen", "healthTextPos", "powerTextPos", "auras", "auraCrop", "auraTypeColours", "auraCountSize", "auraNumbers", "pvpFlag", "pvpCorner", "pvpTimer", "leaderIcon", "roleIcon", "pvpIcon", "raidMarker", "deadText", "totemTimer", "totemSwipe", "playerPicture", "playerName", "playerLevel", "restAnimation", "playerHealthBy", "playerHealthText", "playerPowerText", "combatIcon", "playerPowerBar", "targetPicture", "targetName", "targetLevel", "targetHealthBy", "targetHealthText", "targetPowerText", "targetPowerBar", "focusPicture", "focusName", "focusLevel", "focusHealthBy", "focusHealthText", "focusPowerText", "focusPowerBar", "petPicture", "petName", "petHealthBy", "petHealthText", "petPowerText", "petHappiness", "petPowerBar", "totPicture", "totName", "totHealthBy", "totPowerBar", "bossName", "bossLevel", "bossHealthBy", "bossHealthText", "bossPowerBar" },
+		["mock-unit-frame"] = { "portraitStyle", "portraitSize", "portraitBorder", "portraitFade", "portraitPlayer", "portraitTarget", "portraitFocus", "portraitPet", "portraitTot", "portraitParty", "portraitPartypet", "squarePortrait", "corners", "elite", "backdrop", "flat", "healthColour", "healthTexture", "powerTexture", "healthByLeft", "status", "threat", "healPrediction", "absorbShield", "healAbsorb", "lookOwn", "lookBorder", "lookBack", "lookBackAlpha", "smallRow", "levelPosition", "levelColour", "levelSize", "strip", "stripColour", "stripFade", "stripBrightness", "kindMark", "kindWord", "kindLine", "nameFace", "nameSize", "nameOutline", "nameColour", "nameCustom", "healthTextSize", "powerTextSize", "smallTextSize", "barTextFace", "barTextOutline", "barTextColourOwn", "barTextColour", "lookClassHealth", "lookLostColour", "lookMuted", "lookLightText", "lookNoPowerText", "lookSoftShade", "lookShadow", "numberStyle", "ownTextWhen", "healthTextPos", "powerTextPos", "auras", "auraCrop", "auraTypeColours", "auraCountSize", "auraNumbers", "pvpFlag", "pvpCorner", "pvpTimer", "leaderIcon", "roleIcon", "pvpIcon", "raidMarker", "deadText", "totemBar", "totemBarSize", "totemBarSpacing", "totemBarGrow", "totemBarEmpty", "totemTimer", "totemSwipe", "playerPicture", "playerName", "playerLevel", "restAnimation", "playerHealthBy", "playerHealthText", "playerPowerText", "combatIcon", "playerPowerBar", "targetPicture", "targetName", "targetLevel", "targetHealthBy", "targetHealthText", "targetPowerText", "targetPowerBar", "focusPicture", "focusName", "focusLevel", "focusHealthBy", "focusHealthText", "focusPowerText", "focusPowerBar", "petPicture", "petName", "petHealthBy", "petHealthText", "petPowerText", "petHappiness", "petPowerBar", "totPicture", "totName", "totHealthBy", "totPowerBar", "bossName", "bossLevel", "bossHealthBy", "bossHealthText", "bossPowerBar" },
 		["mock-raid-cells"] = { "raidCells", "raidRangeAlpha", "raidRoleIcon", "raidName", "raidStatusText" },
 		["mock-party-frames"] = { "partyPicture", "partypetPicture", "partyName", "partyHealthBy", "partyHealthText", "partyPowerText", "partyPowerBar", "partyRangeDim", "partyRangeOpacity" },
 	}

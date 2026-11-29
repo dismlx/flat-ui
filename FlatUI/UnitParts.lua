@@ -10,6 +10,7 @@ end
 
 local kept = { [MARKS] = setmetatable({}, { __mode = "k" }), [POWER] = setmetatable({}, { __mode = "k" }) }
 local refused = {}
+local mice = {}
 
 local function Off(part)
 	return refused[part] == true or ns.PartStopped(KEY, part)
@@ -17,12 +18,16 @@ end
 
 local function Release(part)
 	local list = kept[part]
-	if list == nil then
-		return
-	end
-	for region, alpha in pairs(list) do
+	for region, alpha in pairs(list or {}) do
 		list[region] = nil
 		pcall(region.SetAlpha, region, alpha)
+	end
+	local held = mice[part]
+	if held ~= nil then
+		for frame, on in pairs(held) do
+			held[frame] = nil
+			pcall(frame.EnableMouse, frame, on)
+		end
 	end
 end
 
@@ -58,6 +63,40 @@ function X.fade(part, region, hide)
 		pcall(region.SetAlpha, region, alpha)
 	end
 end
+
+local function Locked(frame)
+	if not InCombatLockdown() then
+		return false
+	end
+	local ok, protected = pcall(frame.IsProtected, frame)
+	return not ok or ns.IsSecret(protected) or protected == true
+end
+
+function X.mouse(part, frame, off)
+	if frame == nil or ns.IsSecret(frame) or ns.Forbidden(frame) or type(frame.EnableMouse) ~= "function" or Locked(frame) then
+		return
+	end
+	local list = mice[part]
+	if list == nil then
+		list = setmetatable({}, { __mode = "k" })
+		mice[part] = list
+	end
+	if off then
+		if list[frame] == nil then
+			local ok, on = false, nil
+			if type(frame.IsMouseEnabled) == "function" then
+				ok, on = pcall(frame.IsMouseEnabled, frame)
+			end
+			list[frame] = not (ok and not ns.IsSecret(on) and on == false)
+		end
+		pcall(frame.EnableMouse, frame, false)
+	elseif list[frame] ~= nil then
+		local on = list[frame]
+		list[frame] = nil
+		pcall(frame.EnableMouse, frame, on)
+	end
+end
+
 X.off = Off
 X.release = Release
 

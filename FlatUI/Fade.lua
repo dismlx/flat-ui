@@ -13,10 +13,18 @@ for index = 1, 3 do
 end
 local function PlayerPieces()
 	local extra = ns.UnitFrameExtra
+	local list = nil
 	if type(extra) == "table" and type(extra.pieces) == "function" then
-		return extra.pieces("player")
+		list = extra.pieces("player")
 	end
-	return nil
+	local bar = type(ns.TotemBarFrames) == "function" and ns.TotemBarFrames() or nil
+	if type(bar) == "table" and #bar > 0 then
+		list = type(list) == "table" and list or {}
+		for _, each in ipairs(bar) do
+			list[#list + 1] = each
+		end
+	end
+	return list
 end
 local MICRO_BUTTONS = { "CharacterMicroButton", "ProfessionMicroButton", "SpellbookMicroButton", "TalentMicroButton", "LegacyMicroButton",
 	"QuestLogMicroButton", "HousingMicroButton", "GuildMicroButton", "LFDMicroButton", "CollectionsMicroButton", "EJMicroButton", "HelpMicroButton",

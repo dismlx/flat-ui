@@ -420,6 +420,9 @@ local function TotemInfo(slot)
 	return info
 end
 
+ns.TotemSlotHidden = SlotHidden
+ns.TotemInfo = TotemInfo
+
 local function TotemRead(entry)
 	local id, slot = entry.id, T.NUMBERS[entry.slot]
 	local hidden = SlotHidden(slot)
