@@ -79538,6 +79538,16 @@ TOC.guard(function()
 	end)
 end)
 TOC.df = {}
+function TOC.df.alone(opts)
+	opts.saved = opts.saved or {}
+	opts.saved.options = opts.saved.options or {}
+	for _, path in ipairs({ "absorbs.enabled", "charges.enabled" }) do
+		if opts.saved.options[path] == nil then
+			opts.saved.options[path] = false
+		end
+	end
+	return opts
+end
 function TOC.df.world(o)
 	o = o or {}
 	local opts = { trackers = { defensives = true, noAuraContainer = o.noContainer or nil } }
@@ -79546,7 +79556,7 @@ function TOC.df.world(o)
 			opts[k] = v
 		end
 	end
-	local W = newWorld(opts)
+	local W = newWorld(TOC.df.alone(opts))
 	if not o.noPlayer then
 		W.env.PlayerFrame = (W.B(nil, {}))
 	end
@@ -79747,7 +79757,7 @@ function TOC.ob.world(o)
 			opts[k] = v
 		end
 	end
-	local W = newWorld(opts)
+	local W = newWorld(TOC.df.alone(opts))
 	W.env.PlayerFrame = (W.B(nil, {}))
 	if o.noResource then
 		W.env.PersonalResourceDisplayFrame = nil
@@ -89665,8 +89675,9 @@ TOC.guard(function()
 			and rows["nameplatesMarks.raidMarkerSize"].min == 8 and rows["nameplatesMarks.raidMarkerSize"].max == 48 and rows["nameplatesMarks.raidMarkerX"].min == -40
 			and rows["nameplatesMarks.raidMarkerY"].max == 40 and rows["nameplatesAuras.auraCrop"].min == 0 and rows["nameplatesAuras.auraCrop"].max == 15
 			and rows["nameplatesAuras.auraOpacity"].min == 10 and rows["nameplatesAuras.auraOpacity"].step == 5)
-		check("ms-plates: the texture rows offer the Flat UI page's texture first, and Show auras two choices", W.ns.Choices(rows["nameplatesHealth.healthTexture"])[1][1] == "default"
-			and #W.ns.Choices(rows["nameplatesCast.castTexture"]) == 11 and #rows["nameplatesAuras.aurasWhen"].choices == 2 and rows["nameplatesAuras.aurasWhen"].choices[2][1] == "target")
+		check("ms-plates: the texture rows offer the Flat UI page's texture first, and Show auras three choices", W.ns.Choices(rows["nameplatesHealth.healthTexture"])[1][1] == "default"
+			and #W.ns.Choices(rows["nameplatesCast.castTexture"]) == 11 and #rows["nameplatesAuras.aurasWhen"].choices == 3 and rows["nameplatesAuras.aurasWhen"].choices[2][1] == "target"
+			and rows["nameplatesAuras.aurasWhen"].choices[3][1] == "focus")
 		check("ms-plates: the cast bar texture row reaches the same texture function as the Flat UI page", W.ns.BarTexture(W.ns.Get("nameplates.castTexture")) == W.ns.BarTexture()
 			and W.ns.BarTexture("soft") == W.ns.BarFile("soft"))
 		clean(W, "ms-plates rows")
@@ -90215,7 +90226,7 @@ TOC.guard(function()
 				end
 			end
 			check("ms-pcol: the page Colours holds ten rows in order",
-				table.concat(order, ",") == "colours,colourPlayers,targetBar,targetBarColour,hover,hoverColour,healthByLeft,lowHealth,lowHealthAt,lowHealthColour", table.concat(order, ","))
+				table.concat(order, ",") == "colours,colourPlayers,classColoursEnemy,classColoursFriendly,targetBar,targetBarColour,hover,hoverColour,healthByLeft,lowHealth,lowHealthAt,lowHealthColour,lowHealthLine", table.concat(order, ","))
 			check("ms-pcol: the rows that need another name it", rows["nameplatesColours.colourPlayers"].needs == "colours" and rows["nameplatesColours.targetBarColour"].needs == "targetBar"
 				and rows["nameplatesThreat.threatRole"].needs == "threat" and rows["nameplatesThreat.threatBad"].needs == "threat" and rows["nameplatesColours.hoverColour"].needs == "hover"
 				and rows["nameplatesMarks.eliteColour"].needs == "kindBorder" and rows["nameplatesMarks.rareColour"].needs == "kindBorder" and rows["nameplatesMarks.bossColour"].needs == "kindBorder"
