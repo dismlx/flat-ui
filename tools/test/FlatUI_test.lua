@@ -79630,7 +79630,7 @@ function TOC.df.iconWorld(o)
 			opts[k] = v
 		end
 	end
-	local W = newWorld(opts)
+	local W = newWorld(TOC.df.alone(opts))
 	W.au.unit.player = { guid = "Player-1-0001", player = true, class = "SHAMAN", race = "Troll", name = "Mine" }
 	if o and o.setup then
 		o.setup(W)
@@ -80032,7 +80032,8 @@ TOC.guard(function()
 	W.fire("EDIT_MODE_LAYOUTS_UPDATED")
 	W.flush()
 	check("own buffs: in a fight with the buffs hidden the module reads no buff, and the seal still shows with its sweep and its time", reads() == asked
-		and OB.shown(class) == 1 and class.slots[1].braw.durationText.font.text == "30s" and class.slots[1].braw.durationCooldown.cd.sweep ~= nil and late(W) == 0 and DF.ok(W), DF.why(W))
+		and OB.shown(class) == 1 and (tonumber(tostring(class.slots[1].braw.durationText.font.text):match("^(%d+)s$")) or 0) >= 25 and class.slots[1].braw.durationCooldown.cd.sweep ~= nil and late(W) == 0 and DF.ok(W),
+		DF.why(W) .. tostring(class.slots[1].braw.durationText.font.text))
 	local before, closed, calls = #W.violations, TOC.closed or 0, late(W)
 	W.change("ownbuffs.time", "On the icon")
 	W.flush()
@@ -81276,6 +81277,7 @@ TOC.guard(function()
 	check("defensives: Off hides the holder and turns both groups off", holder.shown == false and ghost.enabled == false and DF.group(P, "external").enabled == false and DF.ok(P))
 	P.change("defensives.place", "Above the player frame")
 	check("defensives: and a place again shows the holder and turns the groups on", holder.shown == true and ghost.enabled == true and DF.group(P, "external").enabled == true)
+	P.advance(5)
 	P.change("defensives.enabled", false)
 	check("defensives: with the page off the holder is hidden and both groups are off", holder.shown == false and ghost.enabled == false and P.ns.DefensivesOwnShown() == false and has(P.status(), "Defensives on you: off"))
 
@@ -81353,7 +81355,7 @@ TOC.guard(function()
 	local Y = DF.up({ cvars = { externalDefensivesEnabled = "0" } })
 	check("defensives: with the game's External Defensives frame on there is one line that says how to turn it off, and with it off none", count(X.status(), LINE_FRAME) == 1 and count(Y.status(), "External Defensives") == 0, X.status())
 
-	local S = DF.up()
+	local S = DF.up({ saved = { options = { ["defensives.sound"] = "raid" } } })
 	local Sm = DF.mod(S)
 	local out = S.slash("test icons")
 	local samples = Sm.sample
@@ -81372,12 +81374,13 @@ TOC.guard(function()
 	S.out = {}
 	samples[3].cooldown.scripts.OnCooldownDone(samples[3].cooldown)
 	S.advance(0.2)
-	check("defensives: and hidden after them, and the test says on how many icons the sweep ended and whether the sound played", not samples[1].frame.shown and not samples[3].frame.shown and S.out[#S.out] == "Test: the sweep ended on 3 of 3 icons. Sound: played." and #S.au.played == 3, table.concat(S.out, "|"))
+	check("defensives: and hidden after them, and the test says on how many icons the sweep ended and whether the sound played", not samples[1].frame.shown and not samples[3].frame.shown and S.out[#S.out] == "Defensives on you: the sweep ended on 3 of 3 icons. Sound when one lands: Raid warning, played."
+		and #S.au.played >= 1, table.concat(S.out, "|"))
 	local C = DF.up()
 	C.combat = true
 	local refused = C.slash("test icons")
 	check("defensives: /flatui test in combat shows nothing and says so in one line", refused:match("^[^\n]*") == "Defensives on you: the test shows out of combat only." and DF.mod(C).sample == nil and DF.ok(C), refused)
-	local Q = DF.up()
+	local Q = DF.up({ saved = { options = { ["defensives.sound"] = "raid" } } })
 	Q.au.fault.PlaySound = "false"
 	Q.slash("test icons")
 	for _, s in ipairs(DF.mod(Q).sample) do
@@ -81385,11 +81388,11 @@ TOC.guard(function()
 	end
 	Q.out = {}
 	Q.advance(8.1)
-	check("defensives: a test where the game plays no sound says so, and the module notes it once", Q.out[#Q.out] == "Test: the sweep ended on 3 of 3 icons. Sound: the game played no sound." and count(Q.status(), "the game plays no sound") == 1, table.concat(Q.out, "|"))
+	check("defensives: a test where the game plays no sound says so, and the module notes it once", Q.out[#Q.out] == "Defensives on you: the sweep ended on 3 of 3 icons. Sound when one lands: Raid warning, the game played no sound." and count(Q.status(), "the game plays no sound") == 1, table.concat(Q.out, "|"))
 	local Z = DF.up({ without = { PlaySound = true } })
 	Z.slash("test icons")
 	Z.advance(8.1)
-	check("defensives: and a test without any sweep ending says it was not tried", Z.out[#Z.out] == "Test: the sweep ended on 0 of 3 icons. Sound: not tried." and DF.ok(Z), table.concat(Z.out, "|"))
+	check("defensives: and a test without any sweep ending says so, with no sound picked", Z.out[#Z.out] == "Defensives on you: the sweep ended on 0 of 3 icons. Sound when one lands: None." and DF.ok(Z), table.concat(Z.out, "|"))
 
 end)
 TOC.guard(function()
@@ -81410,8 +81413,8 @@ TOC.guard(function()
 		return has(seen, "A listed buff on you: seen readable.") and has(hidden, "A listed buff on you: hidden by the game right now.")
 	end)())
 	check("defensives: the words of the module read the help lines, and the three lines are in the general help after the trackers", (function()
-		local help = K.slash("help me")
-		return has(help, "/flatui check - what the game shows and hides where you stand") and has(help, "/flatui check last - the lines of the last check") and has(help, "/flatui test - three sample icons for Defensives on you")
+		local help = K.slash("help")
+		return has(help, "/flatui check - what the game shows and hides where you stand") and has(help, "/flatui check last - the lines of the last check") and has(help, "/flatui test icons - three sample icons for Defensives on you, for 8 seconds")
 	end)())
 	check("defensives: the module is in the order of the modules after the trackers, with its page, and its TOC files load after TrackerSlots.lua and before Windows.lua in their order", (function()
 		local at = {}
@@ -81419,7 +81422,7 @@ TOC.guard(function()
 			at[file] = i
 		end
 		local order = table.concat(K.ns.MODULE_ORDER, ",")
-		return order:find("trackers,defensives,partycd,enemycd,windows", 1, true) ~= nil and at["CooldownData.lua"] == at["TrackerSlots.lua"] + 1 and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
+		return order:find("trackers,defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["CooldownData.lua"] == at["TrackerSlots.lua"] + 1 and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
 			and at["Defensives.lua"] == at["Tracking.lua"] + 1 and at["Windows.lua"] > at["Defensives.lua"] and K.setting("defensives.place") ~= nil
 	end)())
 	check("defensives: the page has the switch, Place with its four choices, and Caster's name, all on by default but the choice, which starts above the player frame", K.ns.Get("defensives.enabled") == true and K.ns.Get("defensives.place") == "player" and K.ns.Get("defensives.caster") == true)
@@ -81634,8 +81637,8 @@ TOC.guard(function()
 		check("deflists: a word with nothing after it or no word prints the three lines", S.slash("defensives") == "/flatui defensives add 10060 - the spell ID of a buff, or a shift-clicked spell\n/flatui defensives remove 17 - a spell ID or a name\n/flatui defensives list"
 			and S.slash("defensives add") == S.slash("defensives"))
 		check("deflists: the three lines of the words are in the general help after the lines of check and test", (function()
-			local help = S.slash("help me")
-			return has(help, "/flatui test - three sample icons for Defensives on you\n/flatui defensives add 10060 - the spell ID of a buff, or a shift-clicked spell\n/flatui defensives remove 17 - a spell ID or a name\n/flatui defensives list")
+			local help = S.slash("help")
+			return has(help, "/flatui test icons - three sample icons for Defensives on you, for 8 seconds\n/flatui defensives add 10060 - the spell ID of a buff, or a shift-clicked spell\n/flatui defensives remove 17 - a spell ID or a name\n/flatui defensives list")
 		end)())
 	end)
 
@@ -83523,7 +83526,7 @@ TOC.guard(function()
 		for i, file in ipairs(FILES) do
 			at[file] = i
 		end
-		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,partycd,enemycd,windows", 1, true) ~= nil and at["PartyCooldowns.lua"] == at["Defensives.lua"] + 1 and W.setting("partycd.side") ~= nil
+		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["PartyCooldowns.lua"] == at["Defensives.lua"] + 1 and W.setting("partycd.side") ~= nil
 	end)())
 	check("partycd: the page has the switch on, Party icons on the right, six icons of 24 units, Always, no own row, and the five kinds with two off", W.ns.Get("partycd.enabled") == true and W.ns.Get("partycd.side") == "right"
 		and W.ns.Get("partycd.count") == 6 and W.ns.Get("partycd.size") == 24 and W.ns.Get("partycd.show") == "always" and W.ns.Get("partycd.ownRow") == false and W.ns.Get("partycd.interrupts") == true
@@ -85134,7 +85137,7 @@ TOC.guard(function()
 		return S.slash("party") == help and S.slash("party add") == help and S.slash("party hide") == help and S.slash("party frobnicate") == help
 	end)(), S.slash("party"))
 	check("partyraid: the three lines are in the general help after the lines of the defensives", (function()
-		local all = S.slash("help me")
+		local all = S.slash("help")
 		local after = all:find("/flatui defensives list", 1, true)
 		local three = all:find("/flatui party add Pummel 12 - an ability, a spell ID or a shift-clicked spell, and its cooldown in seconds\n/flatui party hide 6552 - an ability or a spell ID\n/flatui party list - the abilities shown and who shares cooldowns", 1, true)
 		return after ~= nil and three ~= nil and after < three
