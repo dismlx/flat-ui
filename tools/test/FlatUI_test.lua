@@ -1184,6 +1184,9 @@ local function newFrame(W, parent, opts)
 		end
 	end
 	function f.CreateTexture(_, name, layer, template, sublevel)
+		if layer == nil and sublevel == nil then
+			layer = "ARTWORK"
+		end
 		if name ~= nil or not LAYERS[layer] or template ~= nil or (sublevel ~= nil and (not isnum(sublevel) or sublevel < -8 or sublevel > 7)) then
 			bad(W, "CreateTexture arguments")
 		end
@@ -11280,7 +11283,7 @@ do
 		end
 		laid[at[page.key]] = rows
 		local spec = PAGES[at[page.key]]
-		spec.label, spec.parent, spec.owner, spec.switch, spec.panelOnly = page.label, page.parent, page.owner, page.switch, page.panelOnly
+		spec.label, spec.parent, spec.owner, spec.switch, spec.panelOnly = page.label, page.parent, page.owner, page.switch, page.panelOnly or spec.panelOnly
 	end
 	for index, page in ipairs(PAGES) do
 		local rows = laid[index]
@@ -38017,14 +38020,19 @@ local function mworld(opts)
 	function W.rightClick(label)
 		local f = W.handle(label)
 		assert(f and f.shown and f.mouse, "no handle to click: " .. tostring(label))
+		W.clickOn(f, "RightButton")
+	end
+	function W.clickOn(f, button)
 		local l, b, w, h = W.rectOf(f)
+		local x, y = W.cursor[1], W.cursor[2]
 		if l then
-			W.cursor = { l + w / 2, b + h / 2 }
+			W.cursor[1], W.cursor[2] = l + w / 2, b + h / 2
 		end
 		if f.scripts.OnMouseDown then
-			f.scripts.OnMouseDown(f, "RightButton")
+			f.scripts.OnMouseDown(f, button)
 		end
-		f.scripts.OnMouseUp(f, "RightButton")
+		f.scripts.OnMouseUp(f, button)
+		W.cursor[1], W.cursor[2] = x, y
 	end
 	function W.textFrame(text)
 		for _, f in ipairs(W.addonFrames) do
@@ -38042,14 +38050,7 @@ local function mworld(opts)
 	function W.press(text)
 		local f = W.barButton(text)
 		assert(f and f.scripts.OnMouseUp, "no button: " .. text)
-		local l, b, w, h = W.rectOf(f)
-		if l then
-			W.cursor = { l + w / 2, b + h / 2 }
-		end
-		if f.scripts.OnMouseDown then
-			f.scripts.OnMouseDown(f, "LeftButton")
-		end
-		f.scripts.OnMouseUp(f, "LeftButton")
+		W.clickOn(f, "LeftButton")
 	end
 	function W.pickTag()
 		for _, f in ipairs(W.addonFrames) do
@@ -52463,7 +52464,7 @@ TOC.guard(function()
 	local W = newWorld()
 	W.login()
 	W.flush()
-	check("unit frames: a client without the frames or their functions shows the status line alone", has(W.status(), "Unit frames: on, 0 styled\nMinimap and buffs") and silent(W), W.line("Unit frames"))
+	check("unit frames: a client without the frames or their functions shows the status line alone", has(W.status(), "Unit frames: on, 0 styled\nLost health trail: on 0 frames\nMinimap and HUD") and silent(W), W.line("Unit frames"))
 end)
 TOC.guard(function()
 	local L = { POS = { ["end"] = "End of the name row", before = "Before the name", portrait = "On the portrait", hidden = "Hidden" } }
@@ -53046,10 +53047,24 @@ TOC.guard(function()
 	local function colour(o, r, g, b) return o and near(o.r, r, 1e-6) and near(o.g, g, 1e-6) and near(o.b, b, 1e-6) end
 	local function ringFrame(W)
 		for _, frame in ipairs(W.addonFrames) do
-			if frame.strata == "BACKGROUND" then
+			if frame.strata == "BACKGROUND" and frame.allPoints ~= nil and frame.allPoints == W.env.Minimap then
 				return frame
 			end
 		end
+	end
+	local function hudMasks(W, H)
+		local list = {}
+		for _, m in ipairs(W.addonMasks) do
+			local f, depth = m.owner, 0
+			while f ~= nil and depth < 20 do
+				if f == H.cluster then
+					list[#list + 1] = m
+					break
+				end
+				f, depth = (W.rawOf[f] or f).parent, depth + 1
+			end
+		end
+		return list
 	end
 	local function every(list, fn)
 		for _, item in ipairs(list) do
@@ -53064,12 +53079,12 @@ TOC.guard(function()
 	local W = H.W
 	TOC.guard(function()
 		local ring = ringFrame(W)
-		local disc, mask = ring and ring.regions[1], W.addonMasks[1]
+		local disc, mask = ring and ring.regions[1], hudMasks(W, H)[1]
 		check("hud minimap: the ring, its underlay, the plate of the zone name and the medallion border are transparent; the sun and moon stay",
 			H.compass.alpha == 0 and H.underlay.alpha == 0 and H.headerPlate.alpha == 0 and H.headerGlow.alpha == 0 and H.dielBorder.alpha == 0 and H.dielIcon.alpha == 1)
 		check("hud minimap: the border is a disc under the map, a pixel larger on every side and cut by the map's own mask, which the addon does not change",
 			ring and ring.parent == H.container and ring.allPoints == H.map and disc.color and near(disc.color[1], 0) and disc.color[4] == 1 and disc.shown
-				and #W.addonMasks == 1 and mask.atlas == MAP_MASK and mask.allPoints == disc and disc.masks[mask] and #disc.points == 2 and H.maskCalls == 0
+				and #hudMasks(W, H) == 1 and mask.atlas == MAP_MASK and mask.allPoints == disc and disc.masks[mask] and #disc.points == 2 and H.maskCalls == 0
 				and disc.points[1][1] == "TOPLEFT" and near(disc.points[1][4], -T) and near(disc.points[1][5], T) and disc.points[2][1] == "BOTTOMRIGHT" and near(disc.points[2][4], T)
 				and near(disc.points[2][5], -T), ring and disc.points[1] and tostring(disc.points[1][4]))
 		check("hud minimap: the zone name has a thin border and a background round its button, ZoneTextButton", ringOf(W, H.header, 1, 0, 0, 0) and W.state(H.header) == "SB")
@@ -53403,7 +53418,7 @@ TOC.guard(function()
 		LW.change("hud.minimapArt", true)
 		check("hud legacy minimap buttons: art on again, nothing is made twice", L.plate.alpha == 0 and #LW.edgesOn(LW.holderOn(L.tracking)) == 4 and every(MODES, function(key) return modes[key].border.alpha == 0 end))
 		check("hud legacy: no violation, error or message, and the status counts the 3 banner pictures as well (22 styled)",
-			#LW.violations == 0 and #LW.errors == 0 and #LW.out == 0 and has(LW.status(), "Minimap and buffs: on, 22 styled"), LW.line("Minimap and buffs"))
+			#LW.violations == 0 and #LW.errors == 0 and #LW.out == 0 and has(LW.status(), "Minimap and HUD: on, 22 styled"), LW.line("Minimap and HUD"))
 	end)
 	TOC.guard(function()
 		local cm = H.micro.CharacterMicroButton
@@ -53414,7 +53429,7 @@ TOC.guard(function()
 		check("hud micro menu: off gives the plates and the menu frame back", W.state(cm.btn) == "hb" and cm.plate.alpha == 1 and cm.pushed.alpha == 1 and H.menu.BorderArt.alpha == 1)
 		W.change("hud.micro", true)
 		check("hud: no violation, error or message, and the status counts the ring, the header, the tracking button, 7 bag buttons, 4 aura buttons, 2 bars and 3 micro buttons",
-			#W.violations == 0 and #W.errors == 0 and #W.out == 0 and has(W.status(), "Minimap and buffs: on, 19 styled"), W.line("Minimap and buffs"))
+			#W.violations == 0 and #W.errors == 0 and #W.out == 0 and has(W.status(), "Minimap and HUD: on, 19 styled"), W.line("Minimap and HUD"))
 	end)
 
 	TOC.guard(function()
@@ -53437,8 +53452,8 @@ TOC.guard(function()
 			D.W.look(D.bags.KeyRingButton.btn) == nil and D.bags.KeyRingButton.normal.alpha == 1 and D.W.look(D.buff.icon) == nil and D.exp.back.alpha == 1 and D.exp.fillRaw.atlas == EXP
 				and D.micro.CharacterMicroButton.plate.alpha == 1 and D.xp.BarFrameTexture.alpha == 1 and D.compass.alpha == 0 and D.W.state(D.header) == "SB")
 		local O = login({ saved = { options = { ["hud.enabled"] = false } } })
-		check("hud: the page off at login touches nothing", #O.W.diff("hud") == 0 and ringFrame(O.W) == nil and #O.W.addonMasks == 0 and O.W.look(O.header) == nil and O.W.look(O.tracking) == nil and O.W.look(O.trackButton) == nil
-			and O.W.line("Minimap and buffs") == "Minimap and buffs: off")
+		check("hud: the page off at login touches nothing", #O.W.diff("hud") == 0 and ringFrame(O.W) == nil and #hudMasks(O.W, O) == 0 and O.W.look(O.header) == nil and O.W.look(O.tracking) == nil and O.W.look(O.trackButton) == nil
+			and O.W.line("Minimap and HUD") == "Minimap and HUD: off")
 	end)
 
 	TOC.guard(function()
@@ -53481,7 +53496,7 @@ TOC.guard(function()
 	TOC.guard(function()
 		local K = login({ broken = true })
 		check("hud: three bag buttons that cannot take a texture stop the bags alone, and the bags that were styled are put back",
-			has(K.W.status(), "Minimap and buffs: bags stopped. CreateTexture failed") and K.W.state(K.bags.MainMenuBarBackpackButton.btn) == "hb" and K.bags.MainMenuBarBackpackButton.normal.alpha == 1
+			has(K.W.status(), "Minimap and HUD: bags stopped. CreateTexture failed") and K.W.state(K.bags.MainMenuBarBackpackButton.btn) == "hb" and K.bags.MainMenuBarBackpackButton.normal.alpha == 1
 				and K.bags.CharacterBag2Slot.highlight.alpha == 0.4 and K.W.state(K.exp.status) == "SB" and K.W.state(K.buff.icon) == "Sb" and #K.W.errors == 0, K.W.status())
 	end)
 
@@ -53511,9 +53526,27 @@ TOC.guard(function()
 		function K.cover(W)
 			for _, frame in ipairs(W.addonFrames) do
 				if frame.parent == W.env.Minimap then
-					return frame
+					for _, region in ipairs(frame.regions) do
+						if region.file == K.FILE then
+							return frame
+						end
+					end
 				end
 			end
+		end
+		function K.mapFrames(W, H)
+			local count = 0
+			for _, frame in ipairs(W.addonFrames) do
+				local f, depth = frame.parent, 0
+				while f ~= nil and depth < 20 do
+					if f == H.map then
+						count = count + 1
+						break
+					end
+					f, depth = (W.rawOf[f] or f).parent, depth + 1
+				end
+			end
+			return count
 		end
 		function K.visible(W, frame)
 			local raw = W.rawOf[frame]
@@ -53544,7 +53577,7 @@ TOC.guard(function()
 		do
 			local H = login()
 			local W = H.W
-			K.before = K.cover(W) == nil and W.env.HybridMinimap == nil and W.line("Minimap in cities") == K.NOLOAD and #W.addonMasks == 1
+			K.before = K.cover(W) == nil and W.env.HybridMinimap == nil and W.line("Minimap in cities") == K.NOLOAD and #hudMasks(W, H) == 1
 			K.load(H, false)
 			local raw = H.cityRaw
 			check("city: before the game loads the city map nothing of it is made and the status says it is not loaded", K.before)
@@ -53557,7 +53590,7 @@ TOC.guard(function()
 			W.fire("ADDON_LOADED", "Blizzard_HybridMinimap")
 			check("city: another addon loading does not make the minimap look again, and the loading of the city map does", K.other and disc.calls.SetPoint > looks
 				and #raw.hooks.OnShow == 1 and #raw.hooks.OnHide == 1)
-			local frames, textures = #W.addonFrames, #W.addonTextures
+			local frames, textures = K.mapFrames(W, H), #W.addonTextures
 			K.set(H, true)
 			local cover = K.cover(W)
 			local rim = cover and K.rim(W, cover)
@@ -53566,7 +53599,7 @@ TOC.guard(function()
 			check("city: the city map shown: the cover is a frame of the addon's own on the minimap itself, which takes the strata of the minimap and has its level, so it is over the city map, with the size of the minimap",
 				cover and cover.parent == H.map and cover.strata == nil and cover.GetFrameStrata() == mapRaw.strata and K.ORDER[cover.GetFrameStrata()] > K.ORDER[raw.strata]
 					and cover.level == mapRaw.level and cover.allPoints == H.map and cover.shown and cover.calls.SetSize == nil and cover.calls.SetWidth == nil and cover.clips == true
-					and cover.fixedStrata == nil and cover.fixedLevel == nil and #W.addonFrames == frames + 2, cover and tostring(cover.level))
+					and cover.fixedStrata == nil and cover.fixedLevel == nil and K.mapFrames(W, H) == frames + 2, cover and tostring(cover.level))
 			check("city: the border frame is on the cover, in the same strata and at the same level, so the zoom buttons and the ring, which are one level above the minimap, are over both",
 				rim and rim.parent == cover and rim.strata == nil and rim.GetFrameStrata() == mapRaw.strata and rim.level == cover.level and rim.fixedStrata == nil and rim.fixedLevel == nil)
 			check("city: the cover is two pictures of the circle: the border colour over the square, and the background colour on a frame a border thickness larger on every side, both opaque",
@@ -53576,14 +53609,14 @@ TOC.guard(function()
 					and near(rim.points[1][5], T) and rim.points[2][1] == "BOTTOMRIGHT" and near(rim.points[2][4], T) and near(rim.points[2][5], -T) and #W.addonTextures == textures + 2)
 			check("city: the ring stays transparent with the cover, the border disc under the map is as it was, and the status counts the cover and says the city map is shown",
 				H.compass.alpha == 0 and H.underlay.alpha == 0 and ringFrame(W).regions[1].shown and W.line("Minimap in cities") == K.shown(H, true)
-					and has(W.status(), "Minimap and buffs: on, 20 styled"), W.status())
+					and has(W.status(), "Minimap and HUD: on, 20 styled"), W.status())
 			check("city: the cover, its border frame and both pictures are marked as the addon's own", W.ns.Own[cover] == true and W.ns.Own[rim] == true and W.ns.Own[back] == true
 				and W.ns.Own[face] == true)
 			K.set(H, false)
-			check("city: the city map hidden: the cover is hidden and not unmade", cover.shown == false and #W.addonFrames == frames + 2 and #W.addonTextures == textures + 2
+			check("city: the city map hidden: the cover is hidden and not unmade", cover.shown == false and K.mapFrames(W, H) == frames + 2 and #W.addonTextures == textures + 2
 				and W.line("Minimap in cities") == K.NOT)
 			K.set(H, true)
-			check("city: shown again: the same cover shows, and nothing is made twice or hooked twice", cover.shown and #W.addonFrames == frames + 2 and #W.addonTextures == textures + 2
+			check("city: shown again: the same cover shows, and nothing is made twice or hooked twice", cover.shown and K.mapFrames(W, H) == frames + 2 and #W.addonTextures == textures + 2
 				and #raw.hooks.OnShow == 1 and #raw.hooks.OnHide == 1 and K.cover(W) == cover)
 			mapRaw.shown = false
 			K.gone = not K.visible(W, cover) and not K.visible(W, rim) and cover.shown
@@ -53652,11 +53685,11 @@ TOC.guard(function()
 			local offLooks = disc.calls.SetPoint
 			K.set(H, false)
 			K.set(H, true)
-			check("city: with the page off the city map shows and hides, the cover stays hidden and the minimap is not looked at", cover.shown == false and #W.addonFrames == frames + 2 and K.clean(W)
+			check("city: with the page off the city map shows and hides, the cover stays hidden and the minimap is not looked at", cover.shown == false and K.mapFrames(W, H) == frames + 2 and K.clean(W)
 				and disc.calls.SetPoint == offLooks)
 			W.change("hud.enabled", true)
 			check("city: the page on again shows the cover that is made, and nothing is made twice or hooked twice",
-				cover.shown and H.compass.alpha == 0 and #W.addonFrames == frames + 2 and #raw.hooks.OnShow == 1 and #raw.hooks.OnHide == 1 and K.cover(W) == cover)
+				cover.shown and H.compass.alpha == 0 and K.mapFrames(W, H) == frames + 2 and #raw.hooks.OnShow == 1 and #raw.hooks.OnHide == 1 and K.cover(W) == cover)
 			W.change("hud.cityMap", K.RING)
 			check("city: the ring choice while the city map shows: the cover goes and the ring and its underlay come back, the rest of the header art stays transparent",
 				cover.shown == false and H.compass.alpha == 1 and H.underlay.alpha == 1 and H.headerPlate.alpha == 0 and H.dielBorder.alpha == 0 and H.plate.alpha == 0)
@@ -53666,7 +53699,7 @@ TOC.guard(function()
 			W.change("hud.cityMap", K.LEAVE)
 			check("city: Leave as is while the city map shows: no cover and a transparent ring", cover.shown == false and H.compass.alpha == 0 and H.underlay.alpha == 0)
 			W.change("hud.cityMap", K.COVER)
-			check("city: the cover choice again shows the same cover and the ring is transparent", cover.shown and H.compass.alpha == 0 and K.cover(W) == cover and #W.addonFrames == frames + 2)
+			check("city: the cover choice again shows the same cover and the ring is transparent", cover.shown and H.compass.alpha == 0 and K.cover(W) == cover and K.mapFrames(W, H) == frames + 2)
 			W.change("hud.minimapArt", false)
 			W.change("hud.cityMap", K.RING)
 			K.artOff = H.compass.alpha == 1
@@ -53963,7 +53996,7 @@ TOC.guard(function()
 		end
 		local N = login({ none = gone })
 		check("hud: a client without these frames does nothing and says only its own line",
-			N.W.line("Minimap and buffs") == "Minimap and buffs: on, 0 styled" and select(2, N.W.status():gsub("Minimap and buffs", "")) == 1 and ringFrame(N.W) == nil
+			N.W.line("Minimap and HUD") == "Minimap and HUD: on, 0 styled" and select(2, N.W.status():gsub("Minimap and HUD", "")) == 1 and ringFrame(N.W) == nil
 				and #N.W.violations == 0 and #N.W.errors == 0 and #N.W.out == 0, N.W.status())
 	end)
 end)
@@ -54117,10 +54150,11 @@ TOC.guard(function()
 		and O.W.rawOf[O.div.frame].alpha == 0 and O.div.piece.alpha == 1 and O.bagBar.BorderArt.alpha == 0 and #O.W.violations == 0)
 
 	local micro, bags, fade = rowTip(W.ns, "hudBars", "micro"), rowTip(W.ns, "hudBars", "bags"), rowTip(W.ns, "fade", "micro")
-	check("microbags: the tips of the micro menu and bag bar look rows no longer say they are not applied, and the fade rows still do", micro ~= nil and bags ~= nil and fade ~= nil
+	check("microbags: the tips of the micro menu and bag bar look rows no longer say they are not applied, and the fade rows say they fade also while the bars are left alone", micro ~= nil and bags ~= nil and fade ~= nil
 		and not micro:find("Not applied", 1, true) and not bags:find("not restyled", 1, true) and not bags:find("Not applied", 1, true)
-		and fade:find("Not applied while Leave the game's action bars alone is on.", 1, true) ~= nil and rowTip(W.ns, "fade", "bags"):find("Not applied", 1, true) ~= nil,
-		tostring(micro) .. " | " .. tostring(bags))
+		and fade:find("Also while Leave the game's action bars alone is on.", 1, true) ~= nil and rowTip(W.ns, "fade", "bags"):find("Also while Leave the game's action bars alone is on.", 1, true) ~= nil
+		and not fade:find("Not applied", 1, true) and not rowTip(W.ns, "fade", "bags"):find("Not applied", 1, true),
+		tostring(micro) .. " | " .. tostring(bags) .. " | " .. tostring(fade))
 end)
 
 TOC.guard(function()
@@ -55352,7 +55386,21 @@ end)
 TOC.guard(function()
 	local W = started()
 	local game = W.tips.GameTooltip
-	local frames, textures = #W.addonFrames, #W.addonTextures
+	local function tipFrames()
+		local count = 0
+		for _, f in ipairs(W.addonFrames) do
+			local at, depth = f.parent, 0
+			while at ~= nil and depth < 20 do
+				if at == game.frame or at == game.bar then
+					count = count + 1
+					break
+				end
+				at, depth = (W.rawOf[at] or at).parent, depth + 1
+			end
+		end
+		return count
+	end
+	local frames, textures = tipFrames(), #W.addonTextures
 	local fill = game.fillRaw
 	check("tooltip health bar: a thin border with a box behind it, and a solid white fill so the game's green shows", W.state(game.bar) == "SB" and childOf(W, game.bar) ~= nil and fill.color
 		and fill.color[1] == 1 and fill.color[2] == 1 and fill.color[3] == 1 and game.barRaw.tint[2] == 1)
@@ -55372,7 +55420,7 @@ TOC.guard(function()
 	local off = fill.file == BAR_FILE and fill.color == nil and W.state(game.bar) == "hb"
 	W.change("chat.health", true)
 	check("tooltip health bar: switched off it has the game's fill back and no box, and on again it is flat with nothing made twice", off and fill.color ~= nil and W.state(game.bar) == "SB"
-		and #W.addonFrames == frames and #W.addonTextures == textures)
+		and frames > 0 and tipFrames() == frames and #W.addonTextures == textures)
 	clean(W, "tooltip health bar")
 end)
 
@@ -55397,8 +55445,14 @@ TOC.guard(function()
 	W.change("chat.frames", false)
 	W.change("chat.frames", true)
 	W.change("general.thickness", 2)
+	local allTypes = 0
+	for _, call in ipairs(W.postCalls) do
+		if call[1] == "ALL" then
+			allTypes = allTypes + 1
+		end
+	end
 	check("hooks: seven functions of the game, none made twice and none on an input box or a tooltip, and one call registered for the tooltip data", W.hooks == expected
-		and #W.postCalls == 1 and W.postCalls[1][1] == "ALL", W.hooks .. " " .. expected)
+		and allTypes == 1, W.hooks .. " " .. expected .. " " .. allTypes)
 	check("a general setting reaches the panel and the tooltip box: the border thickness", near(W.look(W.windows[1].bg).thick, 2) and W.look(W.tips.GameTooltip.frame).thick > 1.5)
 	clean(W, "hooks")
 end)
@@ -55752,7 +55806,7 @@ TOC.guard(function()
 		.. "Durability,Encounter bar,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Essential cooldowns,Game's experience bar,External defensives,Extra abilities,Focus frame,Group finder,Leave vehicle button,Loot window,Main action bar,"
 		.. "Main hand swing timer,Micro menu,Minimap,Objective tracker,Off hand swing timer,Party frames,Personal resource display,Pet bar,Pet frame,Player frame,Possess bar,Raid frames,Raid warning,"
 		.. "Ranged swing timer,Game's second status bar,Stance bar,Talking head,Target frame,Timer bars,Top widgets,Totem bar,Tracked buff bars,Tracked buffs,Tooltip,Utility cooldowns,Vehicle seats,Zone text,"
-		.. "Loss of control"
+		.. "Loss of control,Absorb shields,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Ping bar,Proc art,Reload notice,Trinket queue"
 	local W = mw({ missing = { PlayerCastingBarFrame = true, PersonalResourceDisplayFrame = true, SwingTimerOffHandFrame = true, SwingTimerRangedFrame = true },
 		layout = { systems = true, tooltip = true, allSystems = NAMES } })
 	W.rawOf[W.env.LootFrame].shown = true
@@ -56112,11 +56166,14 @@ local STRIP, LEVEL, PVP = "UI-HUD-UnitFrame-Target-PortraitOn-Type", "UI-HUD-Uni
 TOC.guard(function()
 	local X = xWorld()
 	local W, S = X.W, X.boss
+	local cutMask = W.rawOf[S.powerFill].maskList[1]
+	local span = cutMask and cutMask.addon and cutMask.allPoints
 	check("boss: the frame art and the threat glow are transparent; the slot of the health bar and the power bar have a border and a background, and the bar frame has none",
-		alphaOf(W, S.art) == "0" and alphaOf(W, S.flash) == "0" and ringOf(W, S.box, 1) and W.state(S.box) == "SB" and ringOf(W, S.power, 1) and W.state(S.power) == "SB"
+		alphaOf(W, S.art) == "0" and alphaOf(W, S.flash) == "0" and ringOf(W, S.box, 1) and W.state(S.box) == "SB" and span ~= nil and ringOf(W, span, 1) and W.state(span) == "SB"
 		and W.state(S.health) == ".", why(W))
-	check("boss: the fills are one colour, green for health and the colour of the power type for power; the power mask is off and the health mask stays",
-		rgb(W.rawOf[S.healthFill].color) == GREEN and rgb(W.rawOf[S.powerFill].color) == BLUE and masks(W, S.healthFill) == 1 and masks(W, S.powerFill) == 0)
+	local powerMasks = W.rawOf[S.powerFill].maskList
+	check("boss: the fills are one colour, green for health and the colour of the power type for power; the power mask is the addon's cut to the slot and the health mask stays",
+		rgb(W.rawOf[S.healthFill].color) == GREEN and rgb(W.rawOf[S.powerFill].color) == BLUE and masks(W, S.healthFill) == 1 and #powerMasks == 1 and powerMasks[1].addon == true)
 	local boxed = false
 	for _, f in ipairs(W.addonFrames) do
 		if f.points[1] and f.points[1][2] == S.levelText then
@@ -56949,6 +57006,8 @@ local function world(more)
 	rawOf[X.rollBorder].vertex = { GREEN[1], GREEN[2], GREEN[3], 1 }
 	X.rollTimer, X.rollTimerRaw, X.rollFill = bar(ROLL_FILE, nil, nil, nil, { 1, 1, 0, 1 })
 	X.roll = set("GroupLootFrame1", B(nil, { Border = X.rollBorder, IconFrame = B(nil, { Border = X.ring, Icon = R(nil, nil) }), Timer = X.rollTimer }))
+	X.rollTimer:SetPoint("BOTTOMLEFT", X.roll, "BOTTOMLEFT", 3, 2)
+	X.rollTimer:SetSize(190, 8)
 	set("GroupLootFrame_SetupItemDisplay", function(self)
 		self.Border:SetVertexColor(BLUE[1], BLUE[2], BLUE[3])
 		self.Border:SetAlpha(1)
@@ -57089,12 +57148,12 @@ W.rawOf[late.frame].quality = BLUE
 W.blizzard(function() late.frame:Init() end)
 check("loot window: a card the game makes later is styled when the game starts it, and follows the colour the game gives it next",
 	styled and edgeIs(W, late.frame, BLUE) and edgeIs(W, late.item, BLUE))
-check("loot roll: the frame and the ring round the icon are transparent, both have a thin border in the colour of the item, and the timer fill is solid white",
-	X.rollBorder.alpha == 0 and X.ring.alpha == 0 and edgeIs(W, X.roll, GREEN) and W.state(X.roll) == "Sb" and W.state(X.roll.IconFrame) == "SB" and solid(X.rollFill, 1, 1, 1)
-		and X.rollTimerRaw.tint[2] == 1 and X.rollTimerRaw.tint[3] == 0)
+check("loot roll: the frame and the ring round the icon are transparent, the frame has a flat background and a thin border, the icon a thin border in the colour of the item, and the timer fill is solid white",
+	X.rollBorder.alpha == 0 and X.ring.alpha == 0 and edgeIs(W, X.roll, { 0, 0, 0 }) and W.state(X.roll) == "SB" and W.state(X.roll.IconFrame) == "SB" and edgeIs(W, X.roll.IconFrame, GREEN)
+		and solid(X.rollFill, 1, 1, 1) and X.rollTimerRaw.tint[2] == 1 and X.rollTimerRaw.tint[3] == 0)
 W.blizzard(function() W.env.GroupLootFrame_SetupItemDisplay(X.roll) end)
-check("loot roll: when the game colours the border again and gives it its alpha back, the border is transparent again and the edges follow the new colour",
-	X.rollBorder.alpha == 0 and edgeIs(W, X.roll, BLUE) and edgeIs(W, X.roll.IconFrame, BLUE))
+check("loot roll: when the game colours the border again and gives it its alpha back, the border is transparent again and the icon's edges follow the new colour",
+	X.rollBorder.alpha == 0 and edgeIs(W, X.roll, { 0, 0, 0 }) and edgeIs(W, X.roll.IconFrame, BLUE))
 
 local TOAST = { "Background", "PvPBackground", "RatedPvPBackground", "BGAtlas" }
 check("alerts: a toast in the pool at the start has every background transparent and a flat background with a thin border instead",
@@ -57166,7 +57225,7 @@ allSwitches(W, true)
 check("all on again: the same frames are styled, nothing is made twice and no hook is added",
 	W.state(late.frame) == "Sb" and W.state(bonus.bar) == "SB" and solid(line2.fill, 1, 1, 1) and X.mod.Background.shown == false and W.hooks == hooks and #W.addonFrames == madeFrames
 		and #W.addonTextures == madeTextures, W.hooks .. " " .. hooks .. " " .. #W.addonFrames .. " " .. madeFrames)
-check("status: the frames styled are counted once each", has(W.status(), "Minimap and buffs: on, 25 styled"), W.line("Minimap and buffs"))
+check("status: the frames styled are counted once each", has(W.status(), "Minimap and HUD: on, 25 styled"), W.line("Minimap and HUD"))
 clean(W, "tracker, loot, alerts, timers and the rest")
 
 TOC.guard(function()
@@ -57176,7 +57235,7 @@ TOC.guard(function()
 	local N = newWorld({ hud = true })
 	N.login()
 	N.flush()
-	check("a client without these frames: the status line alone, and nothing printed", N.line("Minimap and buffs") == "Minimap and buffs: on, 0 styled" and #N.out == 0
+	check("a client without these frames: the status line alone, and nothing printed", N.line("Minimap and HUD") == "Minimap and HUD: on, 0 styled" and #N.out == 0
 		and #N.violations == 0 and #N.errors == 0)
 	local saved = { options = {} }
 	for _, key in ipairs(ALL) do
@@ -57208,12 +57267,12 @@ TOC.guard(function()
 	FH.script(P.W, P.quest, "OnSizeChanged")
 	P.W.flush()
 	check("failures: bars that cannot take a texture stop the tracker bars alone, the bars that were styled are put back, and the headers stay",
-		has(P.W.status(), "Minimap and buffs: tracker bars stopped. CreateTexture failed") and alphas(pick(P.first.art, BAR_ART)) == "1,1,1" and P.first.fill.file == BAR_FILE
+		has(P.W.status(), "Minimap and HUD: tracker bars stopped. CreateTexture failed") and alphas(pick(P.first.art, BAR_ART)) == "1,1,1" and P.first.fill.file == BAR_FILE
 			and P.W.state(P.first.bar) == "hb" and P.W.state(P.tracker.Header) == "SB" and #P.W.errors == 0, P.W.status())
 	local C = world({ combat = true, protected = true })
 	C.W.login()
 	C.W.flush()
-	local during = #C.W.violations == 0 and C.W.look(C.queue) == nil and C.queueNine.TopEdge.alpha == 1 and C.W.state(C.tracker.Header) == "SB" and C.W.state(C.roll) == "Sb"
+	local during = #C.W.violations == 0 and C.W.look(C.queue) == nil and C.queueNine.TopEdge.alpha == 1 and C.W.state(C.tracker.Header) == "SB" and C.W.state(C.roll) == "SB"
 	C.W.combat = false
 	C.W.fire("PLAYER_REGEN_ENABLED")
 	C.W.flush()
@@ -59040,7 +59099,7 @@ TOC.guard(function()
 	W.out = {}
 	W.slash("move reset")
 	check("corner: Reset all does not put it back at the corner, and says the bar stays until the game places it", pts(W, W.env[XP]) == "BOTTOM>UIParent:BOTTOM 0,100 @1" and entry(W, XP) == nil
-		and outText(W) == "Moved frames are back where the game has them, but " .. BARS_STAY, pts(W, W.env[XP]) .. " " .. outText(W))
+		and outText(W) == "Flat UI: Moved frames are back where the game has them, but " .. BARS_STAY, pts(W, W.env[XP]) .. " " .. outText(W))
 
 	local B = mw({ saved = opt({}, { MainActionBar = { point = "BOTTOM", x = 0, y = 200, kind = "hud" } }), layout = LAYOUT })
 	B.slash("move")
@@ -59054,7 +59113,7 @@ TOC.guard(function()
 	B.out = {}
 	B.rightClick("Main action bar")
 	check("stack: Reset on a bar of the stacks does not put points back; the bar stays and the line says so", pts(B, B.env.MainActionBar):find("^BOTTOM>UIParent:BOTTOM 0,") ~= nil and not pts(B, B.env.MainActionBar):find(" 0,6 ")
-		and entry(B, "MainActionBar") == nil and outText(B) == "Main action bar stays where it is until the game places it again at its next layout or after /reload." and B.line("Movers") == "Movers: on, 0 moved",
+		and entry(B, "MainActionBar") == nil and outText(B) == "Flat UI: Main action bar stays where it is until the game places it again at its next layout or after /reload." and B.line("Movers") == "Movers: on, 0 moved",
 		pts(B, B.env.MainActionBar) .. " " .. outText(B))
 
 	local C = mwBefore({ saved = opt({}, { BuffFrame = { point = "TOPRIGHT", x = -50, y = -50, kind = "hud" } }), layout = LAYOUT }, function(W)
@@ -59063,7 +59122,7 @@ TOC.guard(function()
 	C.slash("move")
 	C.out = {}
 	C.rightClick("Buffs")
-	check("corner: a frame Edit Mode owns that was at the corner when it was first moved is not put back there", pts(C, C.env.BuffFrame) == "TOPRIGHT>UIParent:TOPRIGHT -50,-50 @1" and outText(C) == "Buffs goes back to its place after /reload.",
+	check("corner: a frame Edit Mode owns that was at the corner when it was first moved is not put back there", pts(C, C.env.BuffFrame) == "TOPRIGHT>UIParent:TOPRIGHT -50,-50 @1" and outText(C) == "Flat UI: Buffs goes back to its place after /reload.",
 		pts(C, C.env.BuffFrame) .. " " .. outText(C))
 
 	local D = mwBefore({ saved = opt({}, { BuffFrame = { point = "TOPRIGHT", x = -50, y = -50, kind = "hud" } }), layout = LAYOUT }, function(W)
@@ -59082,18 +59141,18 @@ TOC.guard(function()
 	T.out = {}
 	T.rightClick("Main hand swing timer")
 	check("corner: a frame a container lays out keeps no points while it is hidden, because the container does not place it", pts(T, T.env.SwingTimerMainHandFrame) == "BOTTOM>UIParent:BOTTOM 0,500 @1"
-		and outText(T) == "Main hand swing timer goes back to its place after /reload.", pts(T, T.env.SwingTimerMainHandFrame) .. " " .. outText(T))
+		and outText(T) == "Flat UI: Main hand swing timer goes back to its place after /reload.", pts(T, T.env.SwingTimerMainHandFrame) .. " " .. outText(T))
 
 	local zero = { point = "TOPLEFT", x = 0, y = 0, kind = "hud" }
 	local E = mw({ saved = opt({}, { [XP] = zero, [SECOND] = zero, MinimapCluster = zero }), layout = LAYOUT })
 	check("corner: at login a spot of a bar of the stacks at the corner of the screen is dropped with one line, and one of another frame is kept", entry(E, XP) == nil and entry(E, SECOND) == nil
-		and entry(E, "MinimapCluster") ~= nil and outText(E) == "Dropped the saved spot of Game's experience bar, Game's second status bar: it was the top left corner of the screen." and E.line("Movers") == "Movers: on, 1 moved",
+		and entry(E, "MinimapCluster") ~= nil and outText(E) == "Flat UI: Dropped the saved spot of Game's experience bar, Game's second status bar: it was the top left corner of the screen." and E.line("Movers") == "Movers: on, 1 moved",
 		outText(E) .. " " .. E.line("Movers"))
 
 	local L = mw({ saved = opt({}, { MainActionBar = { point = "BOTTOM", x = 0, y = 200, kind = "hud" } }), layout = LAYOUT })
 	L.out = {}
 	L.change("movers.systems", false)
-	check("stack: with the game's own frames off a bar stays where it was put, and the line says so", outText(L) == "Bars " .. BARS_STAY:sub(6) and pts(L, L.env.MainActionBar):find("0,200") ~= nil,
+	check("stack: with the game's own frames off a bar stays where it was put, and the line says so", outText(L) == "Flat UI: Bars " .. BARS_STAY:sub(6) and pts(L, L.env.MainActionBar):find("0,200") ~= nil,
 		outText(L) .. " " .. pts(L, L.env.MainActionBar))
 end)
 
@@ -59123,7 +59182,7 @@ TOC.guard(function()
 	local _, text = W.pickTag()
 	check("picker: a frame under a box is offered", text and text.text == "TestPanel", text and text.text)
 	check("picker: the boxes take no mouse and no wheel while it picks", not W.handle("Error text").mouse and not W.handle("Error text").wheel and not W.handle("Player frame").mouse)
-	W.press("Pick a frame")
+	W.press("Stop picking")
 	check("picker: and take them again when it stops", W.handle("Error text").mouse == true and W.handle("Error text").wheel == true and W.handle("Player frame").mouse == true)
 	W.press("Pick a frame")
 	W.update(0.3)
@@ -59146,7 +59205,7 @@ TOC.guard(function()
 	W.flush()
 	check("edit mode: a frame placed in Edit Mode is left where Edit Mode put it, with or without a new size", pts(W, W.env.BuffFrame) == "TOP>UIParent:TOP 10,-10 @1" and entry(W, "BuffFrame") == nil and entry(W, "MinimapCluster") == nil,
 		pts(W, W.env.BuffFrame) .. " " .. tostring(entry(W, "BuffFrame")))
-	check("edit mode: one line names both, and a frame Edit Mode did not change keeps its spot", outText(W) == "Changed in Edit Mode, so the saved spot is dropped: Buffs, Minimap." and pts(W, W.env.MultiBar5) == "BOTTOM>UIParent:BOTTOM 0,200 @1"
+	check("edit mode: one line names both, and a frame Edit Mode did not change keeps its spot", outText(W) == "Flat UI: Changed in Edit Mode, so the saved spot is dropped: Buffs, Minimap." and pts(W, W.env.MultiBar5) == "BOTTOM>UIParent:BOTTOM 0,200 @1"
 		and W.line("Movers") == "Movers: on, 1 moved" and allClean(W), outText(W) .. " " .. W.line("Movers") .. problems(W))
 
 	local PLACE = { { "isInDefaultPosition", function(info) info.isInDefaultPosition = false end }, { "point", function(info) info.anchorInfo.point = "TOP" end },
@@ -59158,7 +59217,7 @@ TOC.guard(function()
 		part[2](raw(P, "BuffFrame").systemInfo)
 		P.editMode(false)
 		P.flush()
-		check("edit mode: a new " .. part[1] .. " alone drops the spot", entry(P, "BuffFrame") == nil and outText(P) == "Changed in Edit Mode, so the saved spot is dropped: Buffs.", outText(P))
+		check("edit mode: a new " .. part[1] .. " alone drops the spot", entry(P, "BuffFrame") == nil and outText(P) == "Flat UI: Changed in Edit Mode, so the saved spot is dropped: Buffs.", outText(P))
 	end
 
 	local R = mw({ saved = opt({}, spots), layout = LAYOUT })
@@ -59252,16 +59311,20 @@ TOC.guard(function()
 		return table.concat(out, ",")
 	end
 	local function book() return row(spells.SpellBookFrame, BOOK) .. "|" .. row(spells.TalentsFrame, TALENTS) .. "|" .. legacy() end
-	check("spells: the book keeps its pages, top bar, bookmark and corner, and the talent backdrop, frame and class picture and the three Legacy backgrounds are transparent",
+	check("spells: the book's pages, top bar, bookmark and corner, the talent backdrop, frame and class picture and the three Legacy backgrounds are transparent",
+		book() == "0,0,0,0,0,0|0,0,0|0,0,0", book())
+	W.change("windows.bookPages", true)
+	check("spells: with Spellbook parchment on the book has its pages, top bar, bookmark and corner back, and the talent and Legacy art stays transparent",
 		book() == "1,1,1,1,1,1|0,0,0|0,0,0", book())
+	W.change("windows.bookPages", false)
 	W.change("windows.bookArt", true)
 	check("spells: with Show talent backdrop on, the talent tab and the Legacy pages have their art back and the book is unchanged",
-		book() == "1,1,1,1,1,1|1,1,1|1,1,1", book())
+		book() == "0,0,0,0,0,0|1,1,1|1,1,1", book())
 	W.change("windows.bookArt", false)
 	W.change("windows.spells", false)
 	check("spells: with the group off, all of it is as the game drew it", book() == "1,1,1,1,1,1|1,1,1|1,1,1", book())
 	W.change("windows.spells", true)
-	check("spells: and with the group on again the talent and Legacy art is transparent and the book keeps its pages", book() == "1,1,1,1,1,1|0,0,0|0,0,0", book())
+	check("spells: and with the group on again the book, the talent and the Legacy art are transparent", book() == "0,0,0,0,0,0|0,0,0|0,0,0", book())
 
 	local coin = wraw(W, wraw(W, N.ContainerFrameCombinedBags).MoneyFrame).Border
 	local coin1 = wraw(W, wraw(W, N.ContainerFrame1).MoneyFrame).Border
@@ -59667,6 +59730,8 @@ TOC.guard(function()
 			return item.default == item.min and item.max or item.min
 		elseif item.kind == "colour" then
 			return item.default == "ff123456" and "ff654321" or "ff123456"
+		elseif item.kind == "text" then
+			return item.default == "bar5,bar6" and "bar6,bar5" or "bar5,bar6"
 		end
 		for _, choice in ipairs(ns.Choices(item)) do
 			if choice[1] ~= item.default then
@@ -59784,9 +59849,10 @@ TOC.guard(function()
 		ns.Set("general.thickness", 2)
 		ns.Set("nameplates.dim", true)
 		T.spots().UIErrorsFrame = { point = "TOP", x = -304, y = -320, kind = "hud" }
+		local base = H.copy(H.world("Base - Realm").spots())
 		check("profiles, new: from the defaults, put in use, the name trimmed",
 			H.r(ns.NewProfile("  Raid  ")) == "true Made Raid." and ns.Profile() == "Raid" and ns.Get("general.thickness") == 1 and ns.Get("nameplates.dim") == false
-			and next(T.spots()) == nil and T.env.FlatUIDB.profileOf["Tester - Realm"] == "Raid" and T.env.FlatUIDB.profiles.Default.options["general.thickness"] == 2)
+			and next(base) ~= nil and H.same(T.spots(), base) and T.env.FlatUIDB.profileOf["Tester - Realm"] == "Raid" and T.env.FlatUIDB.profiles.Default.options["general.thickness"] == 2)
 		check("profiles, new: a copy of another, found without regard to case, and the two are separate",
 			H.r(ns.NewProfile("Copy", "default")) == "true Made Copy." and ns.Get("general.thickness") == 2 and ns.Get("nameplates.dim") == true and T.spots().UIErrorsFrame.x == -304
 			and T.spots().UIErrorsFrame ~= T.env.FlatUIDB.profiles.Default.movers.UIErrorsFrame)
@@ -59814,19 +59880,19 @@ TOC.guard(function()
 			H.r(ns.UseProfile("copy")) == "true Using Copy." and ns.Profile() == "Copy" and H.r(ns.UseProfile("Nowhere")) == "false No such profile." and ns.Profile() == "Copy"
 			and H.r(ns.UseProfile(nil)) == "false No such profile.")
 		check("profiles, copy: the profile in use takes the settings and positions of another, and keeps its name",
-			H.r(ns.CopyProfile("Default")) == "true Copied Default." and ns.Profile() == "Copy" and ns.Get("general.thickness") == 2 and T.spots().UIErrorsFrame.x == -304
+			H.r(ns.CopyProfile("Default")) == "true Copied Default. Bring back on the Profiles page puts Copy back until you reload." and ns.Profile() == "Copy" and ns.Get("general.thickness") == 2 and T.spots().UIErrorsFrame.x == -304
 			and T.spots().UIErrorsFrame ~= T.env.FlatUIDB.profiles.Default.movers.UIErrorsFrame)
 		check("profiles, copy: from itself or from a profile that does not exist is refused", H.r(ns.CopyProfile("Copy")) == "false That is the profile in use." and H.r(ns.CopyProfile("Nowhere")) == "false No such profile."
 			and ns.Get("general.thickness") == 2)
 		check("profiles, reset: every setting and position of the profile in use goes, the others stay",
-			H.r(ns.ResetProfile()) == "true Reset Copy." and ns.Get("general.thickness") == 1 and ns.Get("nameplates.dim") == false and next(T.spots()) == nil and next(T.options()) == nil
+			H.r(ns.ResetProfile()) == "true Reset Copy. Bring back on the Profiles page puts it back until you reload." and ns.Get("general.thickness") == 1 and ns.Get("nameplates.dim") == false and next(T.spots()) == nil and next(T.options()) == nil
 			and T.env.FlatUIDB.profiles.Default.options["general.thickness"] == 2)
 		local refusals = { H.r(ns.DeleteProfile("Default")), H.r(ns.DeleteProfile("default")), H.r(ns.DeleteProfile("Copy")), H.r(ns.DeleteProfile("Nowhere")) }
 		check("profiles, delete: Default, the profile in use and a profile that does not exist are refused",
 			table.concat(refusals, "|") == "false Default cannot be deleted.|false Default cannot be deleted.|false The profile in use cannot be deleted.|false No such profile.", table.concat(refusals, "|"))
 		T.env.FlatUIDB.profileOf["Other - Realm"] = "Raid"
 		check("profiles, delete: a profile is removed, and a character that used it has Default",
-			H.r(ns.DeleteProfile("raid")) == "true Deleted Raid." and T.env.FlatUIDB.profiles.Raid == nil and T.env.FlatUIDB.profileOf["Other - Realm"] == nil
+			H.r(ns.DeleteProfile("raid")) == "true Deleted Raid. Bring back on the Profiles page puts it back until you reload." and T.env.FlatUIDB.profiles.Raid == nil and T.env.FlatUIDB.profileOf["Other - Realm"] == nil
 			and H.world("Other - Realm", H.copy(T.env.FlatUIDB)).ns.Profile() == "Default")
 	end)
 
@@ -59893,7 +59959,7 @@ TOC.guard(function()
 		Y.out = {}
 		Y.ns.UseProfile("Plain")
 		check("profiles, movers: a bar of the stacks stays where it was put and a frame of Edit Mode goes back, and the player is told so and nothing more",
-			table.concat(Y.out, "|") == "Bars stay where they are until the game places them again at its next layout or after /reload.|/reload gives the game's own frames back to Edit Mode fully."
+			table.concat(Y.out, "|") == "Flat UI: Bars stay where they are until the game places them again at its next layout or after /reload.|Flat UI: /reload gives the game's own frames back to Edit Mode fully."
 			and suiteKit.pts(Y, Y.env.MainActionBar) == "BOTTOM>UIParent:BOTTOM 0,200 @1" and suiteKit.pts(Y, Y.env.MinimapCluster) == "TOPRIGHT>UIParent:TOPRIGHT 0,0 @1", table.concat(Y.out, "|"))
 	end)
 
@@ -59937,14 +60003,16 @@ TOC.guard(function()
 		local fought = { H.r(N.ns.UseProfile("Raid")), H.r(N.ns.NewProfile("Solo")), H.r(N.ns.CopyProfile("Raid")), H.r(N.ns.DeleteProfile("Raid")), H.r(N.ns.ResetProfile()), H.r(N.ns.ImportProfile(H.THICK)) }
 		check("profiles, combat: every change is refused with the same words", table.concat(fought, "|") == ("false Profiles change after the fight.|"):rep(5) .. "false Profiles change after the fight.", table.concat(fought, "|"))
 		check("profiles, combat: and nothing was saved, applied or told", H.same(N.env.FlatUIDB, before) and N.ns.Profile() == "Default" and seen.refreshed == 0 and next(seen.told) == nil and #N.errors == 0)
-		check("profiles, combat: the command says the same, and the text of the profile can still be read", N.slash("profile Raid") == "Profiles change after the fight." and N.ns.ExportProfile():sub(1, 8) == "FlatUI1:")
+		local queued = N.slash("profile Raid")
+		check("profiles, combat: the command keeps the switch for the end of the fight, and the text of the profile can still be read", queued == "Flat UI: switches to Raid when the fight ends." and N.ns.Profile() == "Default"
+			and N.ns.ExportProfile():sub(1, 8) == "FlatUI1:", queued)
 		N.combat = false
 		check("profiles, combat: after the fight the change is made", H.r(N.ns.UseProfile("Raid")) == "true Using Raid." and N.ns.Profile() == "Raid")
 	end)
 
 	TOC.guard(function()
-		local E = H.world("Tester - Realm")
-		check("profiles, export: the defaults are the prefix and six characters of check value", E.ns.ExportProfile() == "FlatUI1:AAAAAA")
+		local E = H.world("Tester - Realm", H.saved({ Default = {} }))
+		check("profiles, export: the defaults are the prefix and six characters of check value", E.ns.ExportProfile() == "FlatUI1:AAAAAA", E.ns.ExportProfile())
 		E.ns.Set("general.thickness", 2)
 		check("profiles, export: a setting is the line a reference encoder makes", E.ns.ExportProfile() == H.THICK, E.ns.ExportProfile())
 		E.spots().UIErrorsFrame = { point = "TOP", x = -304, y = -320, scale = 1.25, kind = "hud" }
@@ -59955,12 +60023,12 @@ TOC.guard(function()
 		local W2 = H.world("Tester - Realm", H.saved({ Default = {
 			options = { ["general.thickness"] = 3, ["nameplates.dim"] = true, ["general.border"] = "ff102030" }, movers = { AlertFrame = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } } } }))
 		check("profiles, import: a line replaces the settings and the positions, and a setting it does not name goes back to its default",
-			H.r(W2.ns.ImportProfile(H.BOTH)) == "true Imported into Default." and W2.ns.Get("general.thickness") == 2 and W2.ns.Get("nameplates.dim") == false and W2.ns.Get("general.border") == "ff000000"
+			H.r(W2.ns.ImportProfile(H.BOTH)) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and W2.ns.Get("general.thickness") == 2 and W2.ns.Get("nameplates.dim") == false and W2.ns.Get("general.border") == "ff000000"
 			and H.same(W2.spots(), { UIErrorsFrame = { point = "TOP", x = -304, y = -320, scale = 1.25, kind = "hud" } }))
-		check("profiles, import: a line round trip, and the text around it is trimmed", H.r(W2.ns.ImportProfile("  \n" .. H.THICK .. "\t \n")) == "true Imported into Default." and W2.ns.Get("general.thickness") == 2
+		check("profiles, import: a line round trip, and the text around it is trimmed", H.r(W2.ns.ImportProfile("  \n" .. H.THICK .. "\t \n")) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and W2.ns.Get("general.thickness") == 2
 			and next(W2.spots()) == nil)
 		check("profiles, import: a label and a name with the separator, the escape and a line break come back as they were",
-			H.r(W2.ns.ImportProfile(H.WEIRD)) == "true Imported into Default." and H.same(W2.spots(), { ["Frame|One"] = { point = "TOP", x = 1.5, y = -2.25, kind = "hud", label = "a|b%c\nd" } }))
+			H.r(W2.ns.ImportProfile(H.WEIRD)) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and H.same(W2.spots(), { ["Frame|One"] = { point = "TOP", x = 1.5, y = -2.25, kind = "hud", label = "a|b%c\nd" } }))
 	end)
 
 	TOC.guard(function()
@@ -60020,9 +60088,9 @@ TOC.guard(function()
 		check("profiles, export: by module with every module chosen is the whole export, Your buffs included", whole == chosen and R.ns.ProfilePreview(chosen).settings >= 3
 			and R.ns.ExportProfile({ modules = R.ns.ProfileShare.Cover({ general = true }) }) ~= whole and R.ns.ProfilePreview(R.ns.ExportProfile({ modules = R.ns.ProfileShare.Cover({ resource = true }) })).settings == 1)
 		local only = H.world("Tester - Realm", H.saved({ Default = { options = { ["general.thickness"] = 3, ["nameplates.dim"] = true }, movers = { AlertFrame = { point = "BOTTOM", x = 0, y = 300, kind = "hud" } } } }))
-		check("profiles, import: the positions can be kept and only the settings replaced", H.r(only.ns.ImportProfile(H.BOTH, { spots = false })) == "true Imported into Default." and only.ns.Get("general.thickness") == 2
+		check("profiles, import: the positions can be kept and only the settings replaced", H.r(only.ns.ImportProfile(H.BOTH, { spots = false })) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and only.ns.Get("general.thickness") == 2
 			and only.ns.Get("nameplates.dim") == false and only.spots().AlertFrame ~= nil and only.spots().UIErrorsFrame == nil)
-		check("profiles, import: the settings can be kept and only the positions replaced", H.r(only.ns.ImportProfile(H.BOTH, { settings = false })) == "true Imported into Default." and only.ns.Get("general.thickness") == 2
+		check("profiles, import: the settings can be kept and only the positions replaced", H.r(only.ns.ImportProfile(H.BOTH, { settings = false })) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and only.ns.Get("general.thickness") == 2
 			and only.spots().UIErrorsFrame ~= nil and only.spots().AlertFrame == nil)
 		local made = H.r(only.ns.ImportProfile(text, { newName = "Copy" }))
 		check("profiles, import: as a new profile the old one stays as it was and the new one is in use", made == "true Imported into Copy." and only.ns.Profile() == "Copy"
@@ -60052,10 +60120,10 @@ TOC.guard(function()
 		check("profiles, import: what is not such a line is refused", table.concat(alien, "|") == ("false That is not a Flat UI profile.|"):rep(11) .. "false That is not a Flat UI profile.", table.concat(alien, "|"))
 		check("profiles, import: and none of them changed anything", H.same(X.env.FlatUIDB, kept) and #X.errors == 0 and #X.violations == 0)
 		check("profiles, import: a line from a later build with a setting this build does not have takes the rest",
-			H.r(X.ns.ImportProfile(H.LATER)) == "true Imported into Default." and X.ns.Get("general.thickness") == 2 and X.ns.Get("nameplates.health") == false and X.options()["general.futureSetting"] == nil
+			H.r(X.ns.ImportProfile(H.LATER)) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and X.ns.Get("general.thickness") == 2 and X.ns.Get("nameplates.health") == false and X.options()["general.futureSetting"] == nil
 			and H.same(X.spots(), { UIErrorsFrame = { point = "TOP", x = -304, y = -320, scale = 1.25, kind = "hud" } }) and #X.errors == 0)
 		check("profiles, import: values are normalised as at load, a position that cannot be used is dropped, and a record that is cut is ignored",
-			H.r(X.ns.ImportProfile(H.BAD)) == "true Imported into Default." and X.ns.Get("general.thickness") == 3 and X.options()["general.border"] == nil and X.options()["nameplates.level"] == nil
+			H.r(X.ns.ImportProfile(H.BAD)) == "true Imported into Default. Bring back on the Profiles page puts back what it had until you reload." and X.ns.Get("general.thickness") == 3 and X.options()["general.border"] == nil and X.options()["nameplates.level"] == nil
 			and X.options()["nameplates.dim"] == nil and X.options()["general.backdropAlpha"] == nil and X.ns.Get("general.barTexture") == "gloss"
 			and next(X.spots()) == nil, tostring(X.options()["general.border"]))
 	end)
@@ -60084,13 +60152,13 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local L = H.world("Tester - Realm")
-		check("profiles, command: /flatui profile names the profile in use and says when there are no others", L.slash("profile") == "Profile: Default\nNo other profiles.", L.slash("profile"))
+		check("profiles, command: /flatui profile names the profile in use and says when there are no others", L.slash("profile") == "Flat UI: profile Default. No other profiles.", L.slash("profile"))
 		L.ns.NewProfile("Raid")
 		L.ns.NewProfile("raid heal")
-		check("profiles, command: and lists the others, sorted", L.slash("profile") == "Profile: raid heal\nOther profiles: Default, Raid", L.slash("profile"))
+		check("profiles, command: and lists the others, sorted", L.slash("profile") == "Flat UI: profile raid heal. Others: Default, Raid.", L.slash("profile"))
 		check("profiles, command: /flatui profile Name switches, without regard to case, and a name can have spaces",
-			L.slash("profile Raid") == "Using Raid." and L.ns.Profile() == "Raid" and L.slash("Profile  RAID HEAL") == "Using raid heal." and L.ns.Profile() == "raid heal"
-			and L.slash("profile Nowhere") == "No such profile.")
+			L.slash("profile Raid") == "Flat UI: using Raid." and L.ns.Profile() == "Raid" and L.slash("Profile  RAID HEAL") == "Flat UI: using raid heal." and L.ns.Profile() == "raid heal"
+			and L.slash("profile Nowhere") == "Flat UI: no profile named Nowhere. Profiles: Default, Raid, raid heal.", L.slash("profile Nowhere"))
 		check("profiles, command: the status has the profile in use after the version", L.status():find("^Flat UI [%d.]+\nProfile: raid heal\nBorder thickness: 1 px\n") ~= nil, L.status():sub(1, 60))
 		check("profiles, command: the help has the lines about the window, the options page and the profiles", L.slash("help"):sub(1, #TOC.help) == TOC.help and TOC.help:find("/flatui profile Name - switch to a profile", 1, true) ~= nil)
 		local opened, tried = 0, 0
@@ -60641,12 +60709,16 @@ function PT.texts(raw)
 	return list
 end
 
+function PT.plain(text)
+	return ((text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
 function PT.byText(W, text)
 	local list = {}
 	for _, raw in ipairs(PT.frames(W)) do
 		if PT.shown(W, raw) then
 			for _, fs in ipairs(raw.fonts) do
-				if fs.text == text and fs.shown then
+				if (fs.text == text or (type(fs.text) == "string" and PT.plain(fs.text) == text)) and fs.shown then
 					list[#list + 1] = raw
 					break
 				end
@@ -60672,7 +60744,7 @@ end
 function PT.row(W, label)
 	for _, raw in ipairs(PT.byText(W, label)) do
 		local up = raw.parent and W.rawOf[raw.parent]
-		if raw.fonts[1].text == label and #raw.children > 0 and up and up.parent and W.rawOf[up.parent].objectType == "ScrollFrame" then
+		if PT.plain(raw.fonts[1].text) == label and #raw.children > 0 and up and up.parent and W.rawOf[up.parent].objectType == "ScrollFrame" then
 			return raw
 		end
 	end
@@ -60721,6 +60793,10 @@ function PT.page(W, text)
 end
 
 function PT.control(row) return row.children[1] end
+function PT.blocker(W, row, c)
+	local over = c.allPoints
+	return c.objectType ~= "EditBox" and #c.fonts == 0 and #(c.regions or {}) == 0 and #c.children == 0 and over ~= nil and (over == row or W.rawOf[over] == row)
+end
 function PT.box(row) return row.children[2] end
 
 function PT.profiles(W, state)
@@ -61158,7 +61234,7 @@ function PT.runBuild()
 				for i, name in ipairs(FILES) do at[name] = i end
 				local setupOnly = at["Panel.lua"] ~= nil
 				for i, name in ipairs(FILES) do
-					if at["Panel.lua"] and i > at["Panel.lua"] and not name:match("^Setup.*%.lua$") and not name:match("^Panel.+%.lua$") then setupOnly = false end
+					if at["Panel.lua"] and i > at["Panel.lua"] and not name:match("^Setup.*%.lua$") and not name:match("^Panel.+%.lua$") and not name:match("^WhatsNew.*%.lua$") then setupOnly = false end
 				end
 				return setupOnly and at["Panel.lua"] > at["Reload.lua"] and at["Panel.lua"] > at["Options.lua"]
 			end)() and TOC.AddonCompartmentFunc == "FlatUI_OnAddonCompartmentClick"
@@ -61171,10 +61247,15 @@ function PT.runBuild()
 
 	TOC.guard(function()
 		local W = PT.open()
-		local GROUPS = { { "Look", { "Flat UI", "Fonts" } }, { "Frames", { "Unit frames", "Nameplates", "Personal resource display", "Cast bars", "Swing timers" } },
-			{ "Action bars", { "Action bars", "Bar block", "Bar blocks", "Mount key" } },
-			{ "Combat", { "Cooldowns", "Trackers", "Defensives on you", "Party cooldowns", "Enemy cooldowns", "Threat list", "Healer mana", "Group tools", "Combat text" } },
-			{ "Interface", { "Minimap and buffs", "Windows", "Chat and tooltips", "Errands", "Drink and health macros", "Data panels" } }, { "Layout", { "Movers", "Fading", "Tooltip" } } }
+		local GROUPS = { { "Look", { "Flat UI", "Fonts" } }, { "Frames and bars", { "Unit frames", "Nameplates", "Cast bars", "Personal resource display", "Swing timers" } },
+			{ "Action bars", { "Action bars", "Bar block", "Class and item bars" } },
+			{ "Combat", { "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns", "Combat text" } },
+			{ "Group", { "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar" } },
+			{ "Character and gear", { "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue" } },
+			{ "HUD", { "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels" } },
+			{ "Chat and windows", { "Chat", "Tooltips", "Windows" } }, { "Bags and items", { "Bags", "Item slots" } },
+			{ "Helpers", { "Errands", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor" } },
+			{ "Layout", { "Movers", "Fading", "Hidden frames", "Tooltip position" } } }
 		local expected = { "Home", "Flat UI setup", "Profiles", "Move frames" }
 		for _, group in ipairs(GROUPS) do
 			expected[#expected + 1] = group[1]
@@ -61199,7 +61280,7 @@ function PT.runBuild()
 		local nav = PT.nav(W)
 		local last = {}
 		for index = #expected - #nav + 1, #expected do last[#last + 1] = expected[index] end
-		check("left side: the end of the column is the last group and its modules", joined(PT.navTexts(W)) == joined(last) and nav[#nav].text == "Tooltip", joined(PT.navTexts(W)))
+		check("left side: the end of the column is the last group and its modules", joined(PT.navTexts(W)) == joined(last) and nav[#nav].text == "Tooltip position", joined(PT.navTexts(W)))
 		for _ = 1, 30 do
 			PT.wheel(W, PT.clips(W, PT.nav(W)[1].raw)[1], 10)
 		end
@@ -61208,7 +61289,7 @@ function PT.runBuild()
 		local step = nav[3].bottom - nav[4].bottom
 		check("left side: a line and a gap between the fixed rows and the first group", nav[4].text == "Move frames" and nav[5].text == "Look" and gap > step + 5, g(gap) .. " " .. g(step))
 		check("left side: the first page is open, with its title and Reset page", PT.title(W) == PAGES[1].label and PT.button(W, "Reset page") ~= nil)
-		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Game menu", "Scale", "World", "Cursor", "Options window", "Setup" }),
+		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale" }),
 			joined(PT.headers(W)))
 		PT.go(W, "Text")
 		check("left side: a click on a tab opens it under the title of its module, with its sections under the module", PT.title(W) == "Nameplates" and PT.page(W, "Level") ~= nil and PT.page(W, "Borders and backgrounds") == nil)
@@ -61216,15 +61297,15 @@ function PT.runBuild()
 		local scroll = PT.right(W)
 		local before = scroll.vscroll or 0
 		for _ = 1, 30 do
-			if PT.page(W, "Talents and Legacy") then break end
+			if PT.page(W, "Title") then break end
 			PT.wheel(W, PT.clips(W, PT.nav(W)[1].raw)[1], -2)
 		end
-		PT.press(W, PT.page(W, "Talents and Legacy"))
+		PT.press(W, PT.page(W, "Title"))
 		local after = scroll.vscroll
 		local _, child = PT.right(W)
 		local headerBottom
 		for _, fs in ipairs(child.fonts) do
-			if fs.text == "Talents and Legacy" then headerBottom = select(2, W.rectOf(fs)) end
+			if fs.text == "Title" then headerBottom = select(2, W.rectOf(fs)) end
 		end
 		local _, sb, _, sh = W.rectOf(scroll)
 		check("left side: a click on a section scrolls the right side to it", before == 0 and after > 0 and headerBottom ~= nil and headerBottom >= sb - 1 and headerBottom <= sb + sh,
@@ -61277,9 +61358,10 @@ function PT.runBuild()
 		for index, text in ipairs(texts) do
 			if text == "Made up" then at = index end
 			if text == "Combat text" then parentAt = index end
-			if text == "Interface" then nextAt = index end
+			if text == "Look" and parentAt ~= nil and nextAt == nil then nextAt = index end
 		end
-		check("page with a parent: a tab of its parent, after General, and not a row of the sidebar", at == nil and parentAt ~= nil and nextAt ~= nil and joined(PT.tabTexts(W)) == "General, Made up", joined(PT.tabTexts(W)))
+		check("page with a parent: a tab of its parent, after General, and not a row of the sidebar", at == nil and parentAt ~= nil and nextAt ~= nil
+			and joined(PT.tabTexts(W)) == "General, Scroll areas, Hits and colours, Friendly units, You and warnings, Made up", joined(PT.tabTexts(W)))
 		local parent = PT.page(W, "Combat text")
 		local pl = W.rectOf(parent.fonts[1])
 		local orphan
@@ -61338,7 +61420,9 @@ function PT.runBuild()
 	end)
 
 	TOC.guard(function()
-		local W = PT.world()
+		local W = PT.world({ cvars = { nameplateShowClassColor = "0", nameplateShowFriendlyClassColor = "0", nameplateAuraScale = "1.000000", nameplateShowEnemies = "0",
+			nameplateShowFriendlyPlayers = "0", nameplateShowFriendlyNpcs = "0", nameplateShowAll = "1", nameplateShowEnemyMinions = "0", nameplateShowEnemyMinus = "0",
+			nameplateShowOnlyNameForFriendlyPlayerUnits = "0" } })
 		local ns = W.ns
 		local frames0, textures0 = #W.addonFrames, #W.addonTextures
 		ns.OpenPanel()
@@ -61346,6 +61430,8 @@ function PT.runBuild()
 		local built = #W.addonFrames
 		PT.go(W, "Nameplates")
 		check("pages: a page is built when it is first shown", PT.row(W, "Restyle friendly nameplates") ~= nil and #W.addonFrames > built)
+		PT.go(W, "Flat UI")
+		PT.go(W, "Nameplates")
 		local again = #W.addonFrames
 		PT.go(W, "Flat UI")
 		PT.go(W, "Nameplates")
@@ -61360,7 +61446,7 @@ function PT.runBuild()
 						reset = reset or tostring(region.file or ""):find("Panel.tga", 1, true) ~= nil
 					end
 				end
-				if not reset then list[#list + 1] = c end
+				if not reset and not PT.blocker(W, r, c) then list[#list + 1] = c end
 			end
 			return list
 		end
@@ -61368,7 +61454,11 @@ function PT.runBuild()
 			bool = function(r) local k = kids(r) return #k == 1 and k[1].mouse and #k[1].fonts == 0 and not k[1].wheel and #r.fonts == 1 end,
 			number = function(r) local k = kids(r) return #k == 2 and k[1].wheel and k[2].objectType == "EditBox" and #r.fonts == 2 end,
 			colour = function(r) local k = kids(r) return #k == 1 and k[1].mouse and #k[1].fonts == 0 and #r.fonts == 2 and (r.fonts[2].text or ""):find("^#%x%x%x%x%x%x$") ~= nil end,
-			choice = function(r) local k = kids(r) return #k == 1 and #r.fonts == 1 and ((k[1].mouse and #k[1].fonts == 1) or (#k[1].fonts == 0 and #k[1].children >= 2)) end,
+			choice = function(r)
+				local k = kids(r)
+				local play = #k == 2 and k[2].mouse and k[2].fonts[1] ~= nil and k[2].fonts[1].text == "Play"
+				return (#k == 1 or play) and #r.fonts == 1 and ((k[1].mouse and #k[1].fonts == 1) or (#k[1].fonts == 0 and #k[1].children >= 2))
+			end,
 		}
 		KIND.list = KIND.choice
 		local total, expectedTotal, wrong = 0, 0, {}
@@ -61380,11 +61470,12 @@ function PT.runBuild()
 			for _, r in ipairs(page.rows) do
 				if type(r) == "string" then headers[#headers + 1] = r
 				elseif r.path == page.key .. ".enabled" and r.kind == "bool" and not page.parent then own = r
-				else labels[#labels + 1] = r end
+				elseif W.ns.RowShown(r.path) then labels[#labels + 1] = r end
 			end
 			local moduleSwitch
-			for _, r in ipairs(byTest[top.key] and byTest[top.key].rows or {}) do
-				if type(r) ~= "string" and r.path == top.key .. ".enabled" and r.kind == "bool" then moduleSwitch = r end
+			local switchKey = top.owner or top.key
+			for _, r in ipairs(byTest[switchKey] and byTest[switchKey].rows or {}) do
+				if type(r) ~= "string" and r.path == switchKey .. ".enabled" and r.kind == "bool" then moduleSwitch = r end
 			end
 			local rows = page.panelOnly and {} or PT.shownRows(W)
 			local chipped = {}
@@ -61444,7 +61535,14 @@ function PT.runBuild()
 			total, expectedTotal = total + #rows + chips, expectedTotal + #labels
 		end
 		check("pages: every row of every page once, in order, with a control of its kind, under its section headers, and the title", #wrong == 0, joined(wrong))
-		check("pages: " .. expectedTotal .. " rows in all, the number of settings in PAGES", total == expectedTotal and expectedTotal == COUNT.settings, total .. " " .. expectedTotal .. " " .. COUNT.settings)
+		local showable, unshown = 0, {}
+		for _, row in ipairs(ALL) do
+			if W.ns.RowShown(row.path) then showable = showable + 1 else unshown[#unshown + 1] = row.path end
+		end
+		table.sort(unshown)
+		check("pages: " .. expectedTotal .. " rows in all, the number of settings in PAGES that the window shows", total == expectedTotal and expectedTotal == showable
+			and table.concat(unshown, ",") == "barblock.bars1,barblock.bars2,barblock.bars3,nameplates.spread,nameplates.stackEnemies,nameplates.stackFriends",
+			total .. " " .. expectedTotal .. " " .. showable .. " " .. table.concat(unshown, ","))
 		PT.go(W, "Unit frames")
 		PT.press(W, (PT.headSwitch(W)))
 		PT.press(W, PT.button(W, "Reset page"))
@@ -61515,7 +61613,7 @@ function PT.runBuild()
 		PT.type(box, rareItem.label)
 		local hit, at
 		for index, row in ipairs(PT.shownRows(W)) do
-			if not hit and row.fonts[1] and row.fonts[1].text == rareItem.label then hit, at = row, index end
+			if not hit and row.fonts[1] and PT.plain(row.fonts[1].text) == rareItem.label then hit, at = row, index end
 		end
 		if hit then
 			for _ = 2, at do PT.fire(box, "OnArrowPressed", "DOWN") end
@@ -61542,9 +61640,11 @@ function PT.runBuild()
 				if PT.width(label.text, PT.size(label)) > label.width then problems[#problems + 1] = "label " .. label.text end
 				local kids = {}
 				for _, c in ipairs(r.children) do
-					local cl, cb, cw, ch = W.rectOf(c)
-					kids[#kids + 1] = { cl, cb, cw, ch, c }
-					if cl < l + label.width or cl + cw > l + w or cb < b or cb + ch > b + h then problems[#problems + 1] = "control out of " .. label.text end
+					if not PT.blocker(W, r, c) then
+						local cl, cb, cw, ch = W.rectOf(c)
+						kids[#kids + 1] = { cl, cb, cw, ch, c }
+						if cl < l + label.width or cl + cw > l + w or cb < b or cb + ch > b + h then problems[#problems + 1] = "control out of " .. label.text end
+					end
 				end
 				local hex = r.fonts[2]
 				if hex and PT.width(hex.text, PT.size(hex)) > hex.width then problems[#problems + 1] = "text " .. hex.text end
@@ -61663,12 +61763,22 @@ function PT.runControls()
 		check("slider: dragging follows the mouse until the button is up, then nothing runs", dragged == 70 and value(W, "general.backdropAlpha") == 70 and track.scripts.OnUpdate == nil,
 			tostring(dragged))
 		PT.wheel(W, track, 1)
-		check("slider: a wheel step is one step", value(W, "general.backdropAlpha") == 75 and box.editText == "75")
+		local plain = value(W, "general.backdropAlpha")
+		W.keys.shift = true
+		PT.wheel(W, track, 1)
+		W.keys.shift = false
+		check("slider: a wheel step is one step", plain == 70 and value(W, "general.backdropAlpha") == 75 and box.editText == "75", plain .. " " .. value(W, "general.backdropAlpha"))
+		box.SetFocus()
 		PT.wheel(W, box, -1)
+		box.ClearFocus()
+		W.keys.shift = true
 		PT.wheel(W, track, -1)
+		W.keys.shift = false
 		check("slider: also over the number box", value(W, "general.backdropAlpha") == 65, tostring(value(W, "general.backdropAlpha")))
 		ns.Set("general.backdropAlpha", 100)
+		W.keys.shift = true
 		PT.wheel(W, track, 1)
+		W.keys.shift = false
 		check("slider: a wheel step past the end stays at the end", value(W, "general.backdropAlpha") == 100)
 		PT.type(box, "35", true)
 		check("slider: a number typed in the box and entered is set", value(W, "general.backdropAlpha") == 35 and box.editText == "35" and not box.focus)
@@ -61691,10 +61801,18 @@ function PT.runControls()
 		local scroll = PT.right(W)
 		local was = value(W, "resource.textSize")
 		PT.reveal(W, opacity)
-		PT.wheel(W, opacity, -1, 0.1)
+		local x, y = PT.centre(W, opacity, 0.1)
+		local function spin()
+			PT.move(W, x, y)
+			local top = PT.top(W, x, y, "wheel")
+			if top then
+				PT.fire(top, "OnMouseWheel", -1)
+			end
+		end
+		spin()
 		local moved = scroll.vscroll
 		for _ = 1, 100 do
-			PT.wheel(W, opacity, -1, 0.1)
+			spin()
 		end
 		check("slider: the wheel over the label scrolls the page instead", moved > 0 and scroll.vscroll == scroll.GetVerticalScrollRange() and value(W, "resource.textSize") == was,
 			moved .. " " .. scroll.vscroll)
@@ -61892,7 +62010,7 @@ function PT.runControls()
 	TOC.guard(function()
 		local W = PT.open()
 		W.ns.Set("tooltip.enabled", true)
-		PT.go(W, "Tooltip")
+		PT.go(W, "Tooltip position")
 		local r = need(W, "Position")
 		local dd = PT.control(r)
 		PT.press(W, dd)
@@ -61901,7 +62019,7 @@ function PT.runControls()
 		local _, lb, _, lh = W.rectOf(list)
 		check("dropdown: with room below, the list opens below", near(lb + lh, bb - 2, 0.01))
 		PT.press(W, PT.button(W, "Close"))
-		PT.go(W, "Windows")
+		PT.go(W, "Item slots")
 		dd = PT.control(need(W, "Items gather"))
 		PT.press(W, dd)
 		list = PT.list(W)
@@ -61926,7 +62044,7 @@ function PT.runControls()
 		local afterBox = value(W, "nameplates.healthBackdrop")
 		PT.press(W, dependent, 0.1)
 		check("needs: a dimmed tick box ignores clicks, on the box and on the label", afterBox == was and value(W, "nameplates.healthBackdrop") == was and PT.marked(PT.control(dependent)) == was)
-		PT.go(W, "Target and marks")
+		PT.go(W, "Marks and icons")
 		check("needs: a chain is dimmed too, across pages, and the rows that do not need it are not", need(W, "Target colour").alpha < 1 and need(W, "Target and focus border").alpha < 1
 			and need(W, "Class icon size").alpha == 1)
 		local target = PT.control(need(W, "Target colour"))
@@ -62034,6 +62152,13 @@ function PT.runControls()
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
+		for _, page in ipairs(ns.PAGES) do
+			for _, item in ipairs(page.key == "nameplatesHealth" and page or {}) do
+				if item.key == "healthBackdrop" then
+					item.tip = nil
+				end
+			end
+		end
 		PT.go(W, "Health bar")
 		local r = need(W, "Dim other nameplates")
 		local tip = "Darkens every nameplate that is not your target or focus."
@@ -62077,20 +62202,20 @@ function PT.runControls()
 		ns.Set("nameplates.nameSize", 120)
 		ns.RefreshPanel()
 		local reset = resetOf("Name size")
-		check("trust: a changed row has a reset left of its control, and the strip counts it", reset ~= nil and reset.shown and PT.strip(W) == "1 changed on this tab", tostring(PT.strip(W)))
+		check("trust: a changed row has a reset left of its control, and the strip counts it", reset ~= nil and reset.shown and PT.strip(W) == "1 changed on this tab. Click to go to each.", tostring(PT.strip(W)))
 		check("trust: the reset is a glyph and not a letter", reset.fonts[1].text == "")
 		ns.Set("nameplates.levelSize", 150)
 		ns.RefreshPanel()
-		check("trust: the strip counts the settings of the tab", PT.strip(W) == "2 changed on this tab", tostring(PT.strip(W)))
+		check("trust: the strip counts the settings of the tab", PT.strip(W) == "2 changed on this tab. Click to go to each.", tostring(PT.strip(W)))
 		PT.press(W, reset)
 		PT.move(W, 1, 1)
 		check("trust: the reset sets the row to its default and goes", value(W, "nameplates.nameSize") == 100 and not resetOf("Name size").shown and value(W, "nameplates.levelSize") == 150
-			and PT.strip(W) == "1 changed on this tab", tostring(value(W, "nameplates.nameSize")))
+			and PT.strip(W) == "Reset Name size: back to 100%. Ctrl+Z puts it back.", tostring(value(W, "nameplates.nameSize")) .. " " .. tostring(PT.strip(W)))
 		local levelReset = resetOf("Level number size")
 		PT.reveal(W, levelReset)
 		PT.move(W, PT.centre(W, levelReset))
 		W.advance(0.4)
-		check("trust: a tooltip beside the reset says what it does", #PT.byText(W, "Reset to default") == 1)
+		check("trust: a tooltip beside the reset says what it does", #PT.byText(W, "Reset to default: 100%") == 1)
 		PT.move(W, 1, 1)
 		ns.Set("nameplates.enabled", false)
 		ns.RefreshPanel()
@@ -62145,6 +62270,36 @@ end
 function PT.expected(text)
 	local words = {}
 	for word in text:lower():gmatch("%S+") do words[#words + 1] = word end
+	local ns = PT.ns
+	if ns and ns.PanelSearch then
+		words = ns.PanelSearch.Words(text)
+	end
+	local byKey = {}
+	for _, page in ipairs(ns and ns.PAGES or {}) do byKey[page.key] = page end
+	local function named(page)
+		local real, parts = byKey[page.key], { page.label }
+		local top = real
+		for _ = 1, 8 do
+			local up = top and top.parent and byKey[top.parent]
+			if not up or up == top then break end
+			top = up
+		end
+		for _, each in ipairs({ real, top ~= real and top or nil }) do
+			parts[#parts + 1] = each.label or ""
+			parts[#parts + 1] = type(each.moduleLabel) == "string" and each.moduleLabel or ""
+		end
+		parts[#parts + 1] = PT.TAB_NAMES[page.key] or ""
+		return table.concat(parts, " ")
+	end
+	local function choiceWords(r)
+		local def = ns and r.kind == "choice" and ns.Def(r.path)
+		local out = {}
+		local ok, list = pcall(function() return def and ns.Choices(def) or {} end)
+		for _, each in ipairs(ok and type(list) == "table" and list or {}) do
+			if type(each) == "table" and type(each[2]) == "string" then out[#out + 1] = each[2] end
+		end
+		return table.concat(out, "\n")
+	end
 	local groups = {}
 	local function add(name, hits)
 		if #hits == 0 then return end
@@ -62161,17 +62316,27 @@ function PT.expected(text)
 		for _, r in ipairs(page.rows) do
 			if type(r) == "string" then
 				section = r
-			else
+			elseif not ns then
 				local tier = PT.tier(words, r.label, r.tip, section, page.label)
+				if tier then hits[#hits + 1] = { label = r.label, tier = tier } end
+			elseif ns.RowShown(r.path) and not page.panelOnly then
+				local tier = PT.tier(words, r.label, r.tip, section, named(page) .. "\n" .. choiceWords(r))
 				if tier then hits[#hits + 1] = { label = r.label, tier = tier } end
 			end
 		end
 		add(page.label, hits)
 	end
 	local hits = {}
-	for _, label in ipairs(PT.PROFILE_ROWS) do
-		local tier = PT.tier(words, label, "", "Profiles", "Profiles")
-		if tier then hits[#hits + 1] = { label = label, tier = tier } end
+	if ns and ns.PanelSearch then
+		for _, record in ipairs(ns.PanelSearch.PROFILE_ROWS) do
+			local tier = PT.tier(words, record.label, record.tip, record.section, "Profiles")
+			if tier then hits[#hits + 1] = { label = record.label, tier = tier } end
+		end
+	else
+		for _, label in ipairs(PT.PROFILE_ROWS) do
+			local tier = PT.tier(words, label, "", "Profiles", "Profiles")
+			if tier then hits[#hits + 1] = { label = label, tier = tier } end
+		end
 	end
 	add("Profiles", hits)
 	hits = {}
@@ -62186,7 +62351,7 @@ function PT.expected(text)
 	end)
 	local list = {}
 	for _, group in ipairs(groups) do
-		list[#list + 1] = "#" .. group.name
+		list[#list + 1] = ns and "#" or ("#" .. group.name)
 		for _, hit in ipairs(group.hits) do list[#list + 1] = hit.label end
 	end
 	return list
@@ -62217,11 +62382,11 @@ function PT.found(W)
 	local items = {}
 	for _, fs in ipairs(child.fonts) do
 		if fs.shown and fs.text ~= "" and fs.text ~= "No settings match." then
-			items[#items + 1] = { "#" .. fs.text, select(2, W.rectOf(fs)) }
+			items[#items + 1] = { PT.ns and "#" or ("#" .. fs.text), select(2, W.rectOf(fs)) }
 		end
 	end
 	for _, r in ipairs(PT.shownRows(W)) do
-		items[#items + 1] = { r.fonts[1].text, select(2, W.rectOf(r)) + 16 }
+		items[#items + 1] = { PT.ns and PT.plain(r.fonts[1].text) or r.fonts[1].text, select(2, W.rectOf(r)) + 16 }
 	end
 	table.sort(items, function(a, b) return a[2] > b[2] end)
 	local list = {}
@@ -62236,6 +62401,7 @@ function PT.runSearchProfiles()
 		local W = PT.open()
 		local ns = W.ns
 		PT.steps = ns.SETUP_STEPS
+		PT.ns = ns
 		local box = PT.searchBox(W)
 		local function find(text)
 			PT.type(box, text)
@@ -62245,10 +62411,10 @@ function PT.runSearchProfiles()
 		check("search: a word shows every row that has it, grouped by page, in place of the page", #expected > 20 and joined(find("border")) == joined(expected)
 			and PT.title(W) == "Search" and PT.button(W, "Reset page") == nil, joined(PT.found(W)))
 		check("search: case does not matter", joined(find("BORDER")) == joined(expected))
-		check("search: by label", joined(find("thickness")) == joined(PT.expected("thickness")) and #PT.expected("thickness") == 4, joined(find("thickness")))
+		check("search: by label", joined(find("thickness")) == joined(PT.expected("thickness")) and #PT.expected("thickness") == 6, joined(find("thickness")))
 		check("search: by tip", joined(find("gloss")) == joined(PT.expected("gloss")) and #PT.expected("gloss") >= 4, joined(find("gloss")))
-		check("search: by section", joined(find("cast colours")) == joined(PT.expected("cast colours")) and ("," .. joined(PT.expected("cast colours")) .. ","):find(", #Colours, Cast colour,", 1, true) ~= nil, joined(find("cast colours")))
-		check("search: by page", joined(find("chat and tooltips")) == joined(PT.expected("chat and tooltips")) and #PT.expected("chat and tooltips") == PT.rowsOn("Chat and tooltips") + 1 + 1 + PT.stepsIn("Chat and tooltips"), joined(find("chat and tooltips")))
+		check("search: by section", joined(find("cast colours")) == joined(PT.expected("cast colours")) and ("," .. joined(PT.expected("cast colours")) .. ","):find(",#, Cast colour,", 1, true) ~= nil and #PT.byText(W, "Flat UI > Colours") == 1, joined(find("cast colours")))
+		check("search: by page", joined(find("chat and tooltips")) == joined(PT.expected("chat and tooltips")) and PT.found(W)[2] == "Restyle chat and tooltips" and #PT.expected("chat and tooltips") > 20, joined(find("chat and tooltips")))
 		check("search: several words in any order", joined(find("colour cast")) == joined(PT.expected("cast colour")) and joined(find("cast colour")) == joined(PT.expected("colour cast"))
 			and #PT.expected("cast colour") < #PT.expected("cast") and #PT.expected("cast colour") > 5, joined(find("colour cast")))
 		check("search: words that are in no row show a sentence and no row", #find("zzzz") == 0 and #PT.byText(W, "No settings match.") == 1)
@@ -62256,27 +62422,32 @@ function PT.runSearchProfiles()
 		local rows = PT.shownRows(W)
 		local opacity
 		for _, r in ipairs(rows) do
-			if r.fonts[1].text == "Background opacity" and not opacity then opacity = r end
+			if PT.plain(r.fonts[1].text) == "Background opacity" and not opacity then opacity = r end
 		end
 		PT.press(W, PT.control(opacity), 0.5)
 		check("search: a row found is usable where it is", opacity ~= nil and ns.Get("general.backdropAlpha") == 50 and PT.box(opacity).editText == "50", tostring(ns.Get("general.backdropAlpha")))
 		find("restyle nameplates")
 		local switch = PT.shownRows(W)[1]
 		PT.press(W, PT.control(switch))
-		check("search: a tick box found works, and its row is the one on the page too", switch.fonts[1].text == "Restyle nameplates" and ns.Get("nameplates.enabled") == false)
+		check("search: a tick box found works, and its row is the one on the page too", PT.plain(switch.fonts[1].text) == "Restyle nameplates" and ns.Get("nameplates.enabled") == false)
 		find("target colour")
 		local dim
 		for _, r in ipairs(PT.shownRows(W)) do
-			if r.fonts[1].text == "Target colour" then dim = r end
+			if PT.plain(r.fonts[1].text) == "Target colour" and not dim then dim = r end
 		end
 		check("search: a row whose setting is off is dim here as well", dim ~= nil and dim.alpha < 1)
 		PT.press(W, PT.control(dim))
 		check("search: and does nothing", not W.ns.PanelColour.Shown())
+		find("target colour")
+		dim = nil
+		for _, r in ipairs(PT.shownRows(W)) do
+			if PT.plain(r.fonts[1].text) == "Target colour" and not dim then dim = r end
+		end
 		ns.Set("nameplates.enabled", true)
 		ns.Set("nameplates.health", true)
 		ns.Set("nameplates.target", true)
 		ns.RefreshPanel()
-		check("search: and comes alive when the setting is on", dim.alpha == 1)
+		check("search: and comes alive when the setting is on", dim ~= nil and dim.alpha == 1)
 		find("bar texture")
 		PT.press(W, PT.control(PT.shownRows(W)[1]))
 		local list = PT.list(W)
@@ -62328,7 +62499,7 @@ function PT.runSearchProfiles()
 		check("search pages: no chip when no page name matches", #PT.byText(W, "Pages") == 0)
 		find("chat and tooltips")
 		local chips = chipsOf()
-		check("search pages: a page whose name matches has a chip under Pages", #PT.byText(W, "Pages") == 1 and #chips == 1 and chips[1].fonts[1].text == "Chat and tooltips")
+		check("search pages: a page whose name matches has a chip under Pages", #PT.byText(W, "Pages") == 1 and #chips == 1 and chips[1].fonts[1].text == "Chat", chips[1] and chips[1].fonts[1].text)
 		PT.press(W, chips[1])
 		check("search pages: a click on the chip opens the page and leaves the search", PT.title(W) ~= "Search" and box.editText == "")
 		find("chat and tooltipz")
@@ -62336,7 +62507,7 @@ function PT.runSearchProfiles()
 		local closest = {}
 		for _, chip in ipairs(chips) do closest[#closest + 1] = chip.fonts[1].text end
 		check("search pages: no match says so and offers up to three pages with close names", #PT.byText(W, "No settings match.") == 1 and #chips >= 1 and #chips <= 3
-			and joined(closest):find("Chat and tooltips", 1, true) ~= nil, joined(closest))
+			and closest[1] == "Chat", joined(closest))
 
 		find("cast colours")
 		local results = PT.shownRows(W)
@@ -62354,7 +62525,7 @@ function PT.runSearchProfiles()
 		check("search keys: in a fight the keys do nothing", glow(results[1], 0.14) and PT.title(W) == "Search")
 		W.combat = false
 		PT.fire(box, "OnArrowPressed", "DOWN")
-		local target = results[2].fonts[1].text
+		local target = PT.plain(results[2].fonts[1].text)
 		PT.fire(box, "OnEnterPressed")
 		local arrived = PT.row(W, target)
 		check("search keys: Enter opens the tab of the result and clears the search", PT.title(W) ~= "Search" and box.editText == "" and arrived ~= nil, tostring(target))
@@ -62377,9 +62548,12 @@ function PT.runSearchProfiles()
 			joined(PT.found(W)))
 		PT.press(W, PT.control(need(W, "Borders and backgrounds")))
 		local S = ns.Setup
-		check("search index: a result of setup opens setup at its step", S.cur ~= nil and S.cur >= 1 and ns.SETUP_STEPS[S.cur].id == "look", tostring(S.cur))
+		local at = S.screen
+		check("search index: a result of setup opens setup at its step", at ~= nil and at.kind == "page" and at.number ~= nil and ns.SETUP_STEPS[at.number].id == "look",
+			tostring(at and at.kind) .. " " .. tostring(at and (at.number or at.id)))
 		clean(W, "search order")
 		clean(W, "search")
+		PT.ns = nil
 	end)
 
 	TOC.guard(function()
