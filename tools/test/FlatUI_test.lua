@@ -37902,13 +37902,7 @@ local function mworld(opts)
 	function W.rightClick(label)
 		local f = W.handle(label)
 		assert(f and f.shown and f.mouse, "no handle to click: " .. tostring(label))
-		local over = f.IsMouseOver
-		f.IsMouseOver = function() return true end
-		if f.scripts.OnMouseDown then
-			f.scripts.OnMouseDown(f, "RightButton")
-		end
 		f.scripts.OnMouseUp(f, "RightButton")
-		f.IsMouseOver = over
 	end
 	function W.textFrame(text)
 		for _, f in ipairs(W.addonFrames) do
@@ -91785,7 +91779,12 @@ TOC.guard(function()
 		and near(W.env.PlayerFrame:GetScale(), 1.1), table.concat(W.told, ","))
 	W.keys.ctrl = false
 	W.told = {}
+	local handle = W.handle("Player frame")
+	local over = handle.IsMouseOver
+	handle.IsMouseOver = function() return true end
+	handle.scripts.OnMouseDown(handle, "RightButton")
 	W.rightClick("Player frame")
+	handle.IsMouseOver = over
 	check("ms-scale: putting the frame back puts the row back and tells the game", ns.Get("unitframes.playerScale") == 100 and K.entry(W, "PlayerFrame") == nil and near(W.env.PlayerFrame:GetScale(), 1)
 		and K.heard(W, "FLATUI_UNITFRAMES_PLAYERSCALE"), ns.Get("unitframes.playerScale"))
 	local each, wrong = { { "target", "Target frame", "TargetFrame" }, { "focus", "Focus frame", "FocusFrame" }, { "party", "Party frames", "PartyFrame" },
