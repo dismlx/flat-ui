@@ -88532,6 +88532,11 @@ TOC.guard(function()
 	function M.login(more)
 		more = more or {}
 		local saved = more.saved
+		saved = saved or {}
+		saved.options = saved.options or {}
+		if saved.options["charges.enabled"] == nil then
+			saved.options["charges.enabled"] = false
+		end
 		return FH.hudLogin({ saved = saved, combat = more.combat, city = more.city, extra = function(H, set, W) M.extra(H, set, W, more) end })
 	end
 	function M.tick(W, dt)
@@ -88540,6 +88545,23 @@ TOC.guard(function()
 			if f.onUpdate and f.shown then
 				f.onUpdate(f, dt)
 			end
+		end
+	end
+	function M.zoomers(W)
+		local n = 0
+		for _, f in ipairs(W.eventFrames) do
+			if f.onUpdate and f.shown and debug.getinfo(f.onUpdate, "S").source:find("Hud%.lua$") then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	function M.frames(W, dt)
+		local done = 0
+		while done < dt - 1e-9 do
+			local step = math.min(0.05, dt - done)
+			M.tick(W, step)
+			done = done + step
 		end
 	end
 	function M.updaters(W)
@@ -88553,7 +88575,7 @@ TOC.guard(function()
 	end
 	function M.outline(W, H)
 		for _, frame in ipairs(W.addonFrames) do
-			if frame.parent == H.map and frame.allPoints == H.map then
+			if frame.parent == H.map and frame.allPoints == H.map and frame.source == "Hud" then
 				local edges, shown = W.edgesOn(frame), 0
 				for _, e in ipairs(edges) do
 					shown = shown + (e.shown and 1 or 0)
@@ -88686,53 +88708,66 @@ TOC.guard(function()
 	TOC.guard(function()
 		local H = M.login()
 		local W = H.W
-		local base = M.updaters(W)
+		local base = M.zoomers(W)
 		W.change("hud.zoomReset", 10)
-		check("ms-hud: zoom: a map at its widest zoom starts no count", M.updaters(W) == base and H.zoomSets == 0)
+		check("ms-hud: zoom: a map at its widest zoom starts no count", M.zoomers(W) == base and H.zoomSets == 0)
 		H.zoom = 3
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 5)
-		check("ms-hud: zoom: five seconds after the zoom changed nothing happens", M.updaters(W) == base + 1 and H.zoomSets == 0 and H.zoom == 3)
-		M.tick(W, 5)
-		check("ms-hud: zoom: after ten seconds the map zooms out once and the counting stops", H.zoomSets == 1 and H.zoom == 0 and M.updaters(W) == base)
-		M.tick(W, 20)
-		check("ms-hud: zoom: and no more calls follow", H.zoomSets == 1)
+		M.frames(W, 5)
+		check("ms-hud: zoom: five seconds after the zoom changed nothing happens", M.zoomers(W) == base + 1 and H.zoomSets == 0 and H.zoom == 3, M.zoomers(W) .. " " .. base .. " " .. H.zoomSets)
+		M.frames(W, 6)
+		check("ms-hud: zoom: after ten seconds the map zooms out a step at a time to its widest and the counting stops", H.zoomSets == 3 and H.zoom == 0 and M.zoomers(W) == base, H.zoomSets .. " " .. H.zoom)
+		M.frames(W, 20)
+		check("ms-hud: zoom: and no more calls follow", H.zoomSets == 3)
 		H.zoom = 2
 		H.over = true
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 12)
-		local held = H.zoomSets == 1
+		M.frames(W, 12)
+		local held = H.zoomSets == 3
 		H.over = false
-		M.tick(W, 0.5)
-		check("ms-hud: zoom: with the mouse over the map nothing is done, and the map zooms out when the mouse leaves", held and H.zoomSets == 2 and H.zoom == 0)
+		M.frames(W, 1)
+		check("ms-hud: zoom: with the mouse over the map nothing is done, and the map zooms out when the mouse leaves", held and H.zoomSets == 5 and H.zoom == 0, H.zoomSets)
 		H.zoom = 3
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 6)
+		M.frames(W, 6)
 		H.zoom = 4
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 6)
-		local again = H.zoomSets == 2
-		M.tick(W, 5)
-		check("ms-hud: zoom: a change of the zoom starts the count again", again and H.zoomSets == 3 and H.zoom == 0)
+		M.frames(W, 6)
+		local again = H.zoomSets == 5
+		M.frames(W, 5)
+		check("ms-hud: zoom: a change of the zoom starts the count again", again and H.zoomSets == 9 and H.zoom == 0, H.zoomSets)
 		H.zoom = 3
 		W.fire("MINIMAP_UPDATE_ZOOM")
 		W.change("hud.zoomReset", 0)
-		M.tick(W, 100)
-		check("ms-hud: zoom: 0 is off, and a count that was running stops", H.zoomSets == 3 and M.updaters(W) == base)
+		M.frames(W, 100)
+		check("ms-hud: zoom: 0 is off, and a count that was running stops", H.zoomSets == 9 and M.zoomers(W) == base)
 		W.change("hud.zoomReset", 5)
-		M.tick(W, 5)
-		check("ms-hud: zoom: a row turned on while the map is zoomed starts the count", H.zoomSets == 4 and H.zoom == 0)
+		M.frames(W, 6)
+		check("ms-hud: zoom: a row turned on while the map is zoomed starts the count", H.zoomSets == 12 and H.zoom == 0, H.zoomSets)
+		local setZoom = W.rawOf[H.map].SetZoom
+		W.rawOf[H.map].SetZoom = function(...)
+			setZoom(...)
+			H.over = true
+		end
+		H.zoom = 2
+		W.fire("MINIMAP_UPDATE_ZOOM")
+		M.frames(W, 6)
+		check("ms-hud: zoom: the mouse coming over the map stops the steps where they are", H.zoomSets == 13 and H.zoom == 1, H.zoomSets .. " " .. H.zoom)
+		W.rawOf[H.map].SetZoom = setZoom
+		H.over = false
+		M.frames(W, 6)
+		check("ms-hud: zoom: and the wait starts again as it leaves", H.zoomSets == 14 and H.zoom == 0, H.zoomSets .. " " .. H.zoom)
 		H.zoomRead = "secret"
 		H.zoom = 3
 		W.fire("MINIMAP_UPDATE_ZOOM")
-		M.tick(W, 100)
+		M.frames(W, 100)
 		check("ms-hud: zoom: a zoom the game does not say is never reset, and the status says so",
-			H.zoomSets == 4 and has(W.status(), "Minimap zoom out: off, the game does not say the zoom level."), W.status())
+			H.zoomSets == 14 and has(W.status(), "Minimap zoom out: off, the game does not say the zoom level."), W.status())
 		H.zoomRead = nil
 		W.fire("MINIMAP_UPDATE_ZOOM")
 		W.change("hud.enabled", false)
-		M.tick(W, 100)
-		check("ms-hud: zoom: with the page off nothing counts and the status line is gone", H.zoomSets == 4 and not has(W.status(), "Minimap zoom out") and M.clean(W))
+		M.frames(W, 100)
+		check("ms-hud: zoom: with the page off nothing counts and the status line is gone", H.zoomSets == 14 and not has(W.status(), "Minimap zoom out") and M.clean(W))
 		local R = M.login()
 		R.W.rawOf[R.map].SetZoom = function() error("refused", 0) end
 		R.W.change("hud.zoomReset", 5)
@@ -89059,18 +89094,22 @@ TOC.guard(function()
 		check("ms-hud: tracker: Opacity in combat changes nothing out of combat", raw[H.tracker].calls.SetAlpha == nil and raw[H.tracker].alpha == 0.7)
 		W.combat = true
 		W.fire("PLAYER_REGEN_DISABLED")
+		M.frames(W, 0.5)
 		local low = near(raw[H.tracker].alpha, 0.4)
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("ms-hud: tracker: the tracker has the lower opacity while the fight lasts and what the game had after it", low and raw[H.tracker].alpha == 0.7 and M.clean(W), tostring(raw[H.tracker].alpha))
+		M.frames(W, 0.5)
+		check("ms-hud: tracker: the tracker eases to the lower opacity while the fight lasts and back to what the game had after it", low and near(raw[H.tracker].alpha, 0.7) and M.clean(W), tostring(raw[H.tracker].alpha))
 		W.combat = true
 		W.change("hud.trackerCombat", 100)
 		check("ms-hud: tracker: a change in a fight reaches the tracker at once", raw[H.tracker].alpha == 0.7)
 		W.change("hud.trackerCombat", 20)
+		M.frames(W, 0.5)
 		local fight = near(raw[H.tracker].alpha, 0.2)
 		W.change("hud.enabled", false)
 		W.combat = false
-		check("ms-hud: tracker: the page off gives the opacity back", fight and raw[H.tracker].alpha == 0.7)
+		M.frames(W, 0.5)
+		check("ms-hud: tracker: the page off gives the opacity back", fight and near(raw[H.tracker].alpha, 0.7), tostring(fight) .. " " .. tostring(raw[H.tracker].alpha))
 		W.fire("PLAYER_REGEN_DISABLED")
 		check("ms-hud: tracker: with the page off a fight changes nothing", raw[H.tracker].alpha == 0.7)
 	end)
