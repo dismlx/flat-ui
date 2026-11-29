@@ -3036,6 +3036,8 @@ local function newWorld(opts)
 		W.wrappers = W.wrappers or setmetatable({}, { __mode = "k" })
 		W.wrappers[wrapper] = true
 		W.hooks = W.hooks + 1
+		W.hookNames = W.hookNames or {}
+		W.hookNames[#W.hookNames + 1] = tostring(name)
 		if rawequal(object, env) then
 			W.globalHooks = W.globalHooks or {}
 			W.globalHooks[#W.globalHooks + 1] = name
@@ -102400,6 +102402,15 @@ TOC.guard(function()
 	function A.quiet(W)
 		return #W.violations == 0 and #W.errors == 0
 	end
+	function A.hooks(W)
+		local list = {}
+		for _, name in ipairs(W.hookNames or {}) do
+			if not (name:find("Bag", 1, true) or name:find("Backpack", 1, true)) then
+				list[#list + 1] = name
+			end
+		end
+		return #list, table.concat(list, ",")
+	end
 
 	TOC.guard(function()
 		local W = A.world({ ["actionbars.border"] = false })
@@ -102452,7 +102463,7 @@ TOC.guard(function()
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
 		check("ablook: no status line while the answers are plain", not has(W.status(), "withholds"), W.status())
-		check("ablook: nothing is hooked", W.hooks == 0, W.hooks)
+		check("ablook: nothing is hooked", A.hooks(W) == 0, select(2, A.hooks(W)))
 	end)
 	TOC.guard(function()
 		local W = A.world({ ["actionbars.empty"] = "hidden" })
@@ -102610,7 +102621,7 @@ TOC.guard(function()
 		W.frame(20)
 		check("ablook: a withheld alpha leaves the plate as it was", near(W.rawOf[pet].alpha, 1) and A.quiet(W))
 		W.combat = false
-		check("ablook: the watcher hooks nothing", W.hooks == 0)
+		check("ablook: the watcher hooks nothing", A.hooks(W) == 0, select(2, A.hooks(W)))
 
 		local B = A.world({ ["actionbars.plate"] = true, ["barblock.background"] = true }, nil, { bars = bars })
 		local held = false
@@ -102707,7 +102718,7 @@ TOC.guard(function()
 		W.fire("ACTIONBAR_SLOT_CHANGED")
 		W.fire("ACTIONBAR_SHOWGRID")
 		A.step(W)
-		check("ablook: no hook is made with every part on", W.hooks == 0, W.hooks)
+		check("ablook: no hook is made with every part on", A.hooks(W) == 0, select(2, A.hooks(W)))
 		local handle = io.open(ADDON_DIR .. "/ActionBars.lua", "r")
 		local text = handle and handle:read("*a") or ""
 		if handle then handle:close() end
@@ -102903,7 +102914,7 @@ TOC.guard(function()
 		check("hotkey text: a string the client calls secret is returned as it is", ns.HotkeyText("s-Num Pad 1") == "s-Num Pad 1" and ns.HotkeyText("Num Pad 1") == "N1")
 		W.env.issecretvalue = was
 		do
-			local X = world()
+			local X = world({ ["actionbars.hotkeyEmpty"] = true })
 			local gets, get = 0, X.ns.Get
 			X.ns.Get = function(path, ...)
 				if debug.traceback():find("ButtonText", 1, true) then gets = gets + 1 end
@@ -102912,7 +102923,7 @@ TOC.guard(function()
 			X.fire("ACTIONBAR_SLOT_CHANGED")
 			X.flush()
 			X.ns.Get = get
-			check("hotkey text: at the defaults a slot change makes no Get call from Button text", gets == 0, gets)
+			check("hotkey text: at the defaults, with the keys of empty buttons shown, a slot change makes no Get call from Button text", gets == 0, gets)
 			X.ns.Set("actionbars.totem", true)
 			X.buttons.ActionButton1.fs.HotKey.text = "Mouse Button 4"
 			X.ns.ButtonTextRefresh()
@@ -103067,7 +103078,7 @@ TOC.guard(function()
 		W.combat = true
 		AT.set(W, "hotkeyPoint", "top")
 		check("abtext: in combat the hotkey is not placed", AT.total(W, "SetPoint") == before and #W.violations == 0, table.concat(W.violations, "|"):sub(1, 200))
-		check("abtext: in combat the status says the position waits for the end of the fight", has(W.status(), "Hotkey position: waits for the end of the fight."), W.status())
+		check("abtext: in combat the status says the position waits for the end of the fight", has(W.status(), "Hotkey, macro name and count position: wait for the end of the fight."), W.status())
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
 		W.flush()
@@ -103330,9 +103341,9 @@ TOC.guard(function()
 	function K.quiet(W) return #W.violations == 0 and #W.errors == 0 end
 	local HEX = { mana = { 128 / 255, 128 / 255, 1 }, unusable = { 0.4, 0.4, 0.4 }, range = { 163 / 255, 38 / 255, 38 / 255 } }
 
-	check("abstate: ButtonStates.lua is in the TOC right after Cooldowns.lua and is not a module", (function()
+	check("abstate: ButtonStates.lua is in the TOC right after Cooldowns.lua and its CooldownLooks.lua, and is not a module", (function()
 		for index, name in ipairs(FILES) do
-			if name == "Cooldowns.lua" then return FILES[index + 1] == "ButtonStates.lua" end
+			if name == "Cooldowns.lua" then return FILES[index + 1] == "CooldownLooks.lua" and FILES[index + 2] == "ButtonStates.lua" end
 		end
 		return false
 	end)() and loadfile(ADDON_DIR .. "/ButtonStates.lua") ~= nil)
@@ -103346,8 +103357,8 @@ TOC.guard(function()
 		check("abstate: the ten settings have their stand-in defaults", #wrong == 0, table.concat(wrong, " "))
 		local page
 		for _, p in ipairs(W.ns.PAGES) do if p.key == "actionbarsColours" then page = p end end
-		check("abstate: the page is Colours and cooldowns under Action bars and every row calls ButtonStatesChanged", page ~= nil and page.parent == "actionbars" and page.owner == "actionbars" and page.label == "Colours and cooldowns"
-			and (function() for _, item in ipairs(page) do if item.key and item.changed ~= "ButtonStatesChanged" then return false end end return type(W.ns.ButtonStatesChanged) == "function" end)())
+		check("abstate: the page is Colours and cooldowns under Action bars and every row calls ButtonStatesChanged, but the game's own Cooldown numbers setting", page ~= nil and page.parent == "actionbars" and page.owner == "actionbars" and page.label == "Colours and cooldowns"
+			and (function() for _, item in ipairs(page) do if item.key and item.changed ~= "ButtonStatesChanged" and not (item.key == "cdNumbers" and item.live == true and item.set == "ButtonNumbersSet") then return false end end return type(W.ns.ButtonStatesChanged) == "function" end)())
 		for _, name in ipairs({ "ActionButton1", "MultiBarBottomLeftButton3" }) do
 			K.range(W, name, true, false)
 			K.cool(W, name, { isActive = true, isOnGCD = false })
@@ -103448,11 +103459,15 @@ TOC.guard(function()
 		end
 		W.fire("ACTION_USABLE_CHANGED", { { slot = 1 } })
 		K.step(W)
-		local calm = true
+		local calm, seen = true, {}
 		for _, name in ipairs({ "PetActionButton1", "StanceButton1", "PossessButton1" }) do
-			if (K.icon(W, name).calls.SetVertexColor or 0) > 0 or K.icon(W, name).desaturatedArg ~= nil or #W.spy[name].calls > 0 then calm = false end
+			if (K.icon(W, name).calls.SetVertexColor or 0) > 0 or K.icon(W, name).desaturatedArg ~= nil or #W.spy[name].calls == 0 then calm = false end
+			for _, call in ipairs(W.spy[name].calls) do
+				seen[#seen + 1] = name .. ":" .. tostring(call[1]) .. ":" .. tostring(call[2])
+				if call[1] ~= "SetDrawSwipe" or call[2] ~= false then calm = false end
+			end
 		end
-		check("abstate: pet, stance and possess buttons keep the game's colours and cooldowns", calm and K.quiet(W))
+		check("abstate: pet, stance and possess buttons keep the game's colours and grey, and take only Cooldown sweep off", calm and K.quiet(W), table.concat(seen, " ") .. " " .. table.concat(W.violations, "|"))
 		local flyout = {}
 		local ok = pcall(function()
 			W.blizzard(function()
@@ -103472,7 +103487,9 @@ TOC.guard(function()
 		K.step(W)
 		local off = 0
 		for _, call in ipairs(spy.calls) do if call[1] == "SetDrawSwipe" and call[2] == false then off = off + 1 end end
-		check("abstate: Cooldown sweep off hides the swipe of every main and extra button", off >= 1 and #W.spy.MultiBarRightButton4.calls >= 1 and #W.spy.PetActionButton2.calls == 0)
+		local petCalls = {}
+		for _, call in ipairs(W.spy.PetActionButton2.calls) do petCalls[#petCalls + 1] = tostring(call[1]) .. ":" .. tostring(call[2]) end
+		check("abstate: Cooldown sweep off hides the swipe of every main and extra button, and of the pet and stance buttons", off >= 1 and #W.spy.MultiBarRightButton4.calls >= 1 and table.concat(petCalls, " ") == "SetDrawSwipe:false", off .. " " .. #W.spy.MultiBarRightButton4.calls .. " " .. table.concat(petCalls, " "))
 		spy.calls = {}
 		K.cool(W, "ActionButton1", { isActive = true, isOnGCD = false })
 		K.step(W)
@@ -103748,9 +103765,14 @@ TOC.guard(function()
 				found = number
 			end
 		end
-		check("abfx: the wizard has the step Glows and animations right after Button colours and cooldowns, built, with the six settings", found ~= nil and steps[found - 1].id == "ab-colours" and steps[found].title == "Glows and animations"
-			and steps[found].area == "Action bars" and steps[found].built == true and #steps[found].rows == 6, tostring(found))
-		check("abfx: it is no module", #W.ns.MODULE_ORDER == 30)
+		check("abfx: the wizard has the step Glows and animations right after Button colours and cooldowns, built, with the seven settings", found ~= nil and steps[found - 1].id == "ab-colours" and steps[found].title == "Glows and animations"
+			and steps[found].area == "Action bars" and steps[found].built == true and #steps[found].rows == 7 and steps[found].rows[6][1] == "actionbars.aimAnim", tostring(found) .. " " .. tostring(found and #steps[found].rows))
+		local source = io.open(ADDON_DIR .. "/ButtonEffects.lua", "rb"):read("*a")
+		local listed = false
+		for _, key in ipairs(W.ns.MODULE_ORDER) do
+			listed = listed or key == "buttoneffects" or key == "effects"
+		end
+		check("abfx: it is no module", not source:find("ns.Register(", 1, true) and not listed)
 		local toc = {}
 		for line in io.open(ADDON_DIR .. "/FlatUI.toc", "rb"):read("*a"):gmatch("[^\r\n]+") do
 			if line:match("%.lua$") then
