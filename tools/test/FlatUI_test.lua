@@ -87964,7 +87964,7 @@ TOC.guard(function()
 	end
 	function X.world(o)
 		o = o or {}
-		local W = newWorld({ trackers = true, char = { trackers = o.list or {} } })
+		local W = newWorld({ trackers = true, char = { trackers = o.list or {} }, saved = { options = { ["trackers.procAuto"] = false } } })
 		W.ns.TrackerSlots = nil
 		W.addLine({ name = "General" })
 		W.addSpell(686, { name = "Shadow Bolt", icon = X.ICON, base = 0, lowRank = true })
@@ -88030,10 +88030,20 @@ TOC.guard(function()
 		W.fire("SPELL_UPDATE_USABLE")
 		X.step(W, 0.3)
 	end
+	function X.mine(W, zero)
+		local n = 0
+		for _, tm in ipairs(W.timers) do
+			local info = type(tm) == "table" and type(tm.fn) == "function" and debug.getinfo(tm.fn, "S")
+			if info and info.source:find("ProcTriggers%.lua$") and (zero or tm.delay ~= 0) then
+				n = n + 1
+			end
+		end
+		return n
+	end
 	function X.hearing(W, event)
 		local n = 0
 		for _, frame in ipairs(W.eventFrames) do
-			if frame.events[event] and frame.events.SPELLS_CHANGED and not frame.events.ADDON_LOADED then
+			if frame.events[event] and frame.events.SPELLS_CHANGED and not frame.events.ADDON_LOADED and frame.source == "ProcTriggers" then
 				n = n + 1
 			end
 		end
@@ -88063,6 +88073,7 @@ TOC.guard(function()
 		check("proctrig: casttime: another ping while it is instant plays nothing more", X.alpha(W) == 1 and #W.au.played == 1)
 		X.cast_time(W, 686, 2500)
 		check("proctrig: casttime: the cast time at rest again ends the alert", X.alpha(W) == 0 and #W.au.played == 1 and X.ok(W), X.alpha(W))
+		X.run(W, 3.5)
 		X.cast_time(W, 686, 0)
 		X.run(W, 10.5)
 		check("proctrig: casttime: the time of the proc ends the alert while the cast time is still 0", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
@@ -88089,6 +88100,7 @@ TOC.guard(function()
 		check("proctrig: casttime shorter: 60 percent of the cast time at rest starts the alert", X.alpha(W) == 1 and #W.au.played == 1, X.alpha(W))
 		X.cast_time(W, 6353, 1900)
 		check("proctrig: casttime shorter: back above 60 percent ends it", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
+		X.run(W, 3.5)
 		X.cast_time(W, 6353, 0)
 		check("proctrig: casttime shorter: an instant cast is shorter too", X.alpha(W) == 1 and #W.au.played == 2, X.alpha(W))
 		local I = X.up({ list = { X.decimation({ kind2 = false }) } }, true)
@@ -88157,15 +88169,16 @@ TOC.guard(function()
 		check("proctrig: usable: not usable again ends it", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
 		X.usable(W, 1495, false, true)
 		X.usable(W, 1495, true, false)
-		check("proctrig: usable: power that comes back alone starts nothing", X.alpha(W) == 0 and #W.au.played == 1, X.alpha(W))
+		check("proctrig: usable: one that came while short of power starts once the power is there, with no second sound within 3 seconds of its end", X.alpha(W) == 1 and #W.au.played == 1, X.alpha(W))
 		X.usable(W, 1495, false, false)
+		X.run(W, 3.5)
 		X.usable(W, 1495, true, false)
 		check("proctrig: usable: the next time it becomes usable it starts again", X.alpha(W) == 1 and #W.au.played == 2, #W.au.played)
 		X.usable(W, 1495, false, true)
 		check("proctrig: usable: power gone while it is up does not end it", X.alpha(W) == 1)
 		X.run(W, 5.5)
 		check("proctrig: usable: the time of 5 seconds ends it", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
-		check("proctrig: usable: the check names the trigger and says whether the spell is usable", has(W.slash("tracker check"), "Trigger: usable.") and has(W.slash("tracker check"), "Spell it is for: Mongoose Bite, usable now: no, not enough power."), W.slash("tracker check"))
+		check("proctrig: usable: the check names the trigger and says whether the spell is usable", has(W.slash("tracker check"), "Trigger: usable.") and has(W.slash("tracker check"), "Spell it is for: Mongoose Bite, rank asked 1495, usable now: no, not enough power."), W.slash("tracker check"))
 		local N = X.up({ class = "HUNTER", list = { X.mongoose() }, set = function(Q) Q.sp.usable[1495] = { true, false } end }, true)
 		N.fire("SPELL_UPDATE_USABLE")
 		X.step(N, 0.3)
@@ -88189,11 +88202,13 @@ TOC.guard(function()
 		W.cast(688)
 		X.step(W, 0.3)
 		check("proctrig: cast: a cast of a spell it is for ends it", X.alpha(W) == 0 and X.ok(W), X.alpha(W))
+		X.run(W, 3.5)
 		W.cast(18708)
 		X.step(W, 0.3)
 		W.cast(99001)
 		X.step(W, 0.3)
 		check("proctrig: cast: so does a cast of a spell with the name of one of them, by another ID", X.alpha(W) == 0 and #W.au.played == 2, X.alpha(W))
+		X.run(W, 3.5)
 		W.cast(18708)
 		X.step(W, 0.3)
 		X.run(W, 14)
@@ -88267,13 +88282,7 @@ TOC.guard(function()
 		E.fire("SPELL_UPDATE_USABLE")
 		E.auraChanged()
 		E.cast(18708)
-		local waits = 0
-		for _, tm in ipairs(E.timers) do
-			if tm.delay ~= 0 then
-				waits = waits + 1
-			end
-		end
-		check("proctrig: and the events start no timer", waits == 0, #E.timers)
+		check("proctrig: and the events start no timer", X.mine(E, false) == 0, X.mine(E, true))
 		local A = X.up({ list = { X.entry("aura") } })
 		check("proctrig: a proc on the aura trigger needs no frame", X.hearing(A, "SPELL_UPDATE_USABLE") == 0 and X.ok(A))
 		local O = X.up({ list = { X.entry("overlay") } })
@@ -88292,7 +88301,7 @@ TOC.guard(function()
 			W.fire("SPELL_UPDATE_USABLE")
 			W.auraChanged()
 		end
-		check("proctrig: events that come together ask for two looks, not for one each", #W.timers <= 4, #W.timers)
+		check("proctrig: events that come together ask for two looks, not for one each", X.mine(W, true) <= 2, X.mine(W, true) .. " of " .. #W.timers)
 	end)
 
 	TOC.guard(function()
@@ -88561,8 +88570,9 @@ TOC.guard(function()
 	end
 	function M.disc(W)
 		for _, frame in ipairs(W.addonFrames) do
-			if frame.strata == "BACKGROUND" then
-				return frame.regions[1]
+			local first = frame.regions[1]
+			if frame.strata == "BACKGROUND" and first and first.kind == "Texture" and #first.maskList > 0 then
+				return first
 			end
 		end
 	end
