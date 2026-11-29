@@ -99189,21 +99189,26 @@ function TOC.sdhud.world()
 end
 function TOC.sdhud.fills(W, raw)
 	local function visit(f)
-		if f.objectType == "StatusBar" and f.bar and not f.GetStatusBarTexture then
+		if f.objectType == "StatusBar" and f.bar and not f.sdhudFill then
 			local region = newRegion(W, f, { kind = "Texture" })
 			region.addon, region.layer, region.sublevel = true, "ARTWORK", 0
 			f.regions[#f.regions + 1] = region
-			local set = f.SetStatusBarTexture
+			f.sdhudFill = region
+			local set, tint = f.SetStatusBarTexture, f.SetStatusBarColor
 			function f.GetStatusBarTexture() return region end
 			function f.SetStatusBarTexture(self, asset)
 				local ok = set(self, asset)
-				region.color = nil
-				if asset:find("[\\/]") then
+				region.color, region.tint = nil, nil
+				if type(asset) == "string" and asset:find("[\\/]") then
 					region.file, region.atlas = asset, nil
 				else
 					region.atlas, region.file = asset, nil
 				end
 				return ok
+			end
+			function f.SetStatusBarColor(self, r, g, b, a)
+				region.tint = { r, g, b, a or 1 }
+				return tint(self, r, g, b, a)
 			end
 			function f.SetColorFill(_, ...)
 				region.color, region.atlas, region.file = { ... }, nil, nil
@@ -99228,8 +99233,16 @@ function TOC.sdhud.print(W, raw)
 		end
 		return table.concat(list, ",") .. (o.allPoints and "all" or "")
 	end
+	local function spans(o, a, b)
+		local one, two = false, false
+		for _, p in ipairs(o.points or {}) do
+			one = one or tostring(p[1]):find(a, 1, true) ~= nil
+			two = two or tostring(p[1]):find(b, 1, true) ~= nil
+		end
+		return one and two
+	end
 	local function visit(f, depth)
-		local line = { depth, "F", tostring(f.shown), n(f.alpha), n(f.width), n(f.height), points(f) }
+		local line = { depth, "F", tostring(f.shown), n(f.alpha), spans(f, "LEFT", "RIGHT") and "anchored" or n(f.width), spans(f, "TOP", "BOTTOM") and "anchored" or n(f.height), points(f) }
 		if f.bar then
 			line[#line + 1] = table.concat(f.bar.tint or { 1, 1, 1, 1 }, ",")
 		end
@@ -99352,7 +99365,16 @@ TOC.guard(function()
 			ns.Set(pre[1], oldPre)
 		end
 		drawing.draw(stage)
-		check("sdhud: " .. path .. " set back draws " .. id .. " as before", H.print(W, W.rawOf[roots[id]]) == pristine, path)
+		local back = H.print(W, W.rawOf[roots[id]])
+		check("sdhud: " .. path .. " set back draws " .. id .. " as before", back == pristine, path .. " " .. (function()
+			local a, b = TOC.lines(pristine), TOC.lines(back)
+			for i = 1, math.max(#a, #b) do
+				if a[i] ~= b[i] then
+					return tostring(a[i]) .. " / " .. tostring(b[i])
+				end
+			end
+			return ""
+		end)())
 	end
 	check("sdhud: 50 of 50 drawn settings change their drawing", changed == 50, table.concat(same, " "))
 	check("sdhud: no violation or error in the world of the drawings", #W.violations == 0 and #W.errors == 0,
@@ -99467,8 +99489,9 @@ TOC.guard(function()
 	end
 	ns.Set("hud.xpText", "game")
 	local fill = last(x.xp.bar)
-	check("sdhud: the experience fill is the flat colour of an experience bar", fill.color ~= nil and near(fill.color[1], 0.58) and near(fill.color[3], 0.55),
-		fill.color and fill.color[1])
+	local tint = fill.color or fill.tint
+	check("sdhud: the experience fill is the flat colour of an experience bar", tint ~= nil and near(tint[1], 0.58) and near(tint[3], 0.55),
+		tint and tint[1])
 	ns.Set("hud.xpTexture", "soft")
 	x = draw("mock-xp-micro")
 	check("sdhud: Bar texture soft puts the Soft image on the fill", tostring(fill.file):find("Soft.tga", 1, true) ~= nil, tostring(fill.file))
@@ -99505,8 +99528,9 @@ TOC.guard(function()
 	ns.Set("castbars.castColour", "ff102030")
 	x = draw("mock-xp-micro")
 	local mirror = last(x.mirror.bar)
-	check("sdhud: the breath timer is filled in the cast colour", mirror.color ~= nil and near(mirror.color[1], 16 / 255, 0.01) and near(mirror.color[3], 48 / 255, 0.01),
-		mirror.color and mirror.color[1])
+	local breath = mirror.color or mirror.tint
+	check("sdhud: the breath timer is filled in the cast colour", breath ~= nil and near(breath[1], 16 / 255, 0.01) and near(breath[3], 48 / 255, 0.01),
+		breath and breath[1])
 
 	local t = draw("mock-objective")
 	check("sdhud: the tracker has no panel until Tracker background is on", t.panel.frame.shown == false and near(t.root.alpha, 1))
