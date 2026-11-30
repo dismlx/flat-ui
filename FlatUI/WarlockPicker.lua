@@ -431,7 +431,7 @@ function Pk.DropIndex()
 		return nil
 	end
 	local offset = top + Pk.onTop - y
-	local index = math.floor(offset / K.ROW + 0.5) + 1
+	local index = math.floor(offset / K.ROW) + 1
 	return math.max(1, math.min(Pk.onCount or 1, index))
 end
 

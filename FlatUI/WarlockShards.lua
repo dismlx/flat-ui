@@ -11,6 +11,7 @@ local K = {
 	WHITE = "Interface\\Buttons\\WHITE8X8", RED = { 0.9, 0.2, 0.2 }, AMBER = { 1, 0.7, 0.2 }, GOLD = { 1, 0.82, 0 }, EDGE = { 0, 0, 0 },
 	SPOTS = { FlatUIWarlockShards = { 0, 330 }, FlatUIWarlockStones = { -260, 252 }, FlatUIWarlockSummons = { 300, 252 }, FlatUIWarlockPet = { 300, 292 },
 		FlatUIWarlockLifeTap = { -200, 330 } },
+	ANCHOR = { FlatUIWarlockSummons = { "BOTTOMRIGHT", 90 }, FlatUIWarlockPet = { "BOTTOMLEFT", -71.5 } },
 	TIP_SHARDS = "Soul Shards in your bags: %d.", TIP_USE = "Click: use your %s. Right-click: make one.", TIP_MAKE = "Click: make one (1 Soul Shard).",
 	TIP_CAST = "Click: cast it.", TIP_TAP = "Click: cast Life Tap. You can cast it %d more times at your health now.", TIP_TAP_PLAIN = "Click: cast Life Tap.",
 	STATUS = "Warlock: Soul Shards: %d. Stones: %s.", STONE_PART = "%s %d",
@@ -61,9 +62,9 @@ local function Highest(list)
 	return nil
 end
 
-function S.Spot(name)
+function S.Spot(name, point)
 	if type(ns.MoverSpot) == "function" then
-		local ok, x, y = pcall(ns.MoverSpot, name, "BOTTOM")
+		local ok, x, y = pcall(ns.MoverSpot, name, point or "BOTTOM")
 		if ok and ns.Finite(x) and ns.Finite(y) then
 			return x, y
 		end
@@ -89,13 +90,15 @@ function S.PlaceOne(name)
 	if not holder or WL.Fighting() then
 		return
 	end
-	local x, y = S.Spot(name)
+	local anchor = K.ANCHOR[name]
+	local point = anchor and anchor[1] or "BOTTOM"
+	local x, y = S.Spot(name, point)
 	holder:ClearAllPoints()
 	if x then
-		holder:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x, y)
+		holder:SetPoint(point, UIParent, "BOTTOMLEFT", x, y)
 	else
 		local spot = K.SPOTS[name]
-		holder:SetPoint("BOTTOM", UIParent, "BOTTOM", spot[1], spot[2])
+		holder:SetPoint(point, UIParent, "BOTTOM", spot[1] + (anchor and anchor[2] or 0), spot[2])
 	end
 end
 

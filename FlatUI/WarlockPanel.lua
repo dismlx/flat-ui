@@ -211,8 +211,17 @@ function P.MakeRec(index)
 	rec.chan:SetAlpha(0)
 	local top = Own(CreateFrame("Frame", nil, frame))
 	top:SetAllPoints(frame)
-	top:SetFrameLevel(frame:GetFrameLevel() + 6)
+	top:SetFrameLevel(frame:GetFrameLevel() + 12)
 	rec.top = top
+	rec.wash = Tex(top, "ARTWORK")
+	rec.wash:SetAllPoints(top)
+	Colour(rec.wash, K.DARK, 1)
+	rec.wash:SetAlpha(0)
+	rec.warn = P.EdgeSet(top, K.BOLD)
+	for _, t in ipairs(rec.warn) do
+		Colour(t, K.AMBER)
+		t:Hide()
+	end
 	rec.text = ns.OwnText(top, "OVERLAY", "NumberFontNormalLarge")
 	if rec.text then
 		rec.text:SetPoint("CENTER", top, "CENTER", 0, 0)
@@ -655,6 +664,12 @@ function P.Look(rec, st)
 	rec.bar:SetAlpha(rec.timed and 1 or 0)
 	local tone = st.low and K.AMBER or K.GOLD
 	rec.bar:SetStatusBarColor(tone[1], tone[2], tone[3], 1)
+	local slot = fight and P.slots[family.key] or nil
+	rec.warnOn = (slot ~= nil and state == "on" and st.low) and true or false
+	for _, t in ipairs(rec.warn) do
+		t:SetShown(rec.warnOn)
+	end
+	rec.wash:SetAlpha(0)
 	if rec.text then
 		rec.text:SetShown(timed)
 		rec.text:SetTextColor(st.low and K.AMBER[1] or 1, st.low and K.AMBER[2] or 1, st.low and K.AMBER[3] or 1)
@@ -793,7 +808,11 @@ function P.Update(elapsed)
 		if st and rec.frame:IsShown() then
 			if st.low then
 				local wave = 0.5 + 0.5 * math.cos(P.clock * math.pi * 2 / (K.PULSE * 2))
-				rec.frame:SetAlpha(K.PULSE_LOW + (1 - K.PULSE_LOW) * wave)
+				if rec.warnOn then
+					rec.wash:SetAlpha((1 - K.PULSE_LOW) * (1 - wave))
+				else
+					rec.frame:SetAlpha(K.PULSE_LOW + (1 - K.PULSE_LOW) * wave)
+				end
 			end
 			P.ChannelTimes(rec, now)
 		end

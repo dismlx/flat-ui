@@ -68064,7 +68064,7 @@ function PT.runSetup()
 				warlockSpots = warlockSpots and got ~= nil and want ~= nil and got.point == "BOTTOM" and near(got.x, want.x, 1e-6) and near(got.y, want.y, 1e-6)
 			end
 			check("hidden look, first login: the DoT priority, shard count, Life Tap, stones, summons, demon abilities and debuffs spots are the look's",
-				warlockSpots and near(fitted.FlatUIWarlockDots.y, 230, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
+				warlockSpots and near(fitted.FlatUIWarlockDots.y, 321, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
 			check("hidden look, first login: chat has exactly the welcome back line, once", OWN.told(W, OWN.LINE) == 1 and #W.out == 1, table.concat(W.out, " | "))
 			check("hidden look, first login: /flatui status says it is in use", OWN.statusLine(W) == "Starcaller: in use.", OWN.statusLine(W))
 			local again = OWN.world("Xx Nikkibreanne - Realm", { saved = SU.deep(db), char = SU.deep(W.env.FlatUICharDB) })
@@ -112806,6 +112806,11 @@ TOC.guard(function()
 	WK.script(P, Pk.rows[4].grip, "OnMouseUp", "LeftButton")
 	check("warlock: dragging the fourth row onto the first puts it first, with a ghost row and a line while it is held",
 		ghost and WK.saved(P) == "elements,drainlife,agony,drainsoul,corruption" and not P.rawOf[Pk.ghost].shown, WK.saved(P))
+	P.wk.cursor = 600 + Pk.onTop - (2 * Pk.K.ROW + 16)
+	WK.script(P, Pk.rows[1].grip, "OnMouseDown", "LeftButton")
+	WK.script(P, Pk.rows[1].grip, "OnMouseUp", "LeftButton")
+	check("warlock: dragging the first row down onto the lower half of the third puts it third, where the line showed",
+		WK.saved(P) == "drainlife,agony,elements,drainsoul,corruption", WK.saved(P))
 	WK.script(P, Pk.reset, "OnClick")
 	check("warlock: Put back the Affliction order restores the default of known spells and clears seen", WK.saved(P) == "corruption,agony,drainlife,drainsoul"
 		and next(P.env.FlatUICharDB.warlock.seen) == nil, WK.saved(P))
@@ -112916,6 +112921,32 @@ TOC.guard(function()
 	F.fire("UNIT_COMBAT", "target", "RESIST", "", 0, 4)
 	WK.step(F, 0.2)
 	check("warlock: a resisted Immolate (UNIT_COMBAT RESIST within 0.4 s) puts next back on it", has(WK.states(F), "immolate:missing+next"), WK.states(F))
+	local G = WK.world()
+	worlds[#worlds + 1] = G
+	G.beginFight()
+	G.fire("UNIT_AURA", "target", {})
+	WK.step(G, 0.3)
+	G.fire("UNIT_SPELLCAST_SENT", "player", "Mob", "Cast-4-1-1-A", 25311)
+	G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-4-1-1-A", 25311)
+	WK.step(G, 0.2)
+	local fresh = WK.rec(G, "corruption")
+	local calm = fresh and fresh.st.state == "on" and not fresh.st.low and not G.rawOf[fresh.warn[1]].shown and G.rawOf[fresh.wash].alpha == 0
+	WK.step(G, 15.5)
+	local fading = WK.rec(G, "corruption")
+	local washes = {}
+	for _ = 1, 6 do
+		WK.step(G, 0.1)
+		washes[G.rawOf[fading.wash].alpha] = true
+	end
+	local waves = 0
+	for _ in pairs(washes) do
+		waves = waves + 1
+	end
+	local warnRaw = G.rawOf[fading.warn[1]]
+	check("warlock: in a fight a DoT about to fall off pulses and shows its amber edge over the game's own icon",
+		calm and fading.st.low and fading.warnOn and warnRaw.shown and table.concat(warnRaw.color, ",") == "1,0.7,0.2,1" and waves > 2
+		and G.rawOf[fading.top].level > G.rawOf[G.WL.Panel.container].level and WK.ok(G),
+		WK.states(G) .. " " .. tostring(calm) .. " " .. waves .. " " .. WK.why(G))
 	local dlRec = WK.rec(F, "drainlife")
 	F.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-D", 11700)
 	WK.step(F, 0.1)
