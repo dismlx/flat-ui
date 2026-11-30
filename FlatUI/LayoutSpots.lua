@@ -197,12 +197,53 @@ local function IdOf(lkey, name, target)
 	return lkey .. "|" .. ("%s|%s|%.3f|%.3f"):format(name, target.point, target.x, target.y)
 end
 
+local player = nil
+
+local function Player()
+	if player == nil and type(UnitGUID) == "function" then
+		local ok, guid = pcall(UnitGUID, "player")
+		if ok and not ns.IsSecret(guid) and type(guid) == "string" and guid ~= "" then
+			player = guid
+		end
+	end
+	return player
+end
+
 local function Mark(id, lkey)
-	return "writer|" .. id .. "|" .. lkey
+	local mark = "writer|" .. id .. "|" .. lkey
+	local enum = Enum and Enum.EditModeLayoutType
+	local own = enum and enum.Character ~= nil and tostring(enum.Character) .. ":" or nil
+	local guid = own and lkey:sub(1, #own) == own and Player() or nil
+	if guid then
+		return mark .. "|" .. guid, mark
+	end
+	return mark
+end
+
+local function Mine(key)
+	local guid = key:match("|(Player%-[^|]+)$")
+	return guid == nil or guid == Player()
 end
 
 local function Refusal(value)
-	return value == "refused" or value == "scale"
+	if value == "refused" or value == "scale" then
+		return value
+	end
+	if type(value) == "string" then
+		local kind = value:match("^(%a+)|")
+		if kind == "refused" or kind == "scale" then
+			return kind
+		end
+	end
+	return nil
+end
+
+local function RefusedSign(value)
+	local sign = Refusal(value) and value:match("^%a+|(.*)$") or nil
+	if sign == "" then
+		return nil
+	end
+	return sign
 end
 
 local function SignOf(writer)
@@ -666,7 +707,10 @@ local function Flush()
 	end
 	table.sort(ids)
 	for _, id in ipairs(ids) do
-		local mark = Mark(id, tkey)
+		local mark, legacy = Mark(id, tkey)
+		if tried and legacy then
+			tried[legacy] = nil
+		end
 		local was = tried and tried[mark]
 		local ok, wanted = true, nil
 		if not wr.unwrite[id] then
@@ -679,11 +723,10 @@ local function Flush()
 			end
 		elseif wanted == true then
 			local sign = SignOf(wr.list[id])
-			if was ~= nil and (Refusal(was) or was == true or was == sign) then
-				if not Refusal(was) then
-					tried[mark] = "refused"
-				end
-				wr.refused[id], wr.kept[id] = Refusal(was) and was or "refused", nil
+			local kind, old = Refusal(was), RefusedSign(was)
+			if was ~= nil and not (kind and sign and old and old ~= sign) and (kind or was == true or was == sign) then
+				tried[mark] = (kind or "refused") .. "|" .. (old or sign or "")
+				wr.refused[id], wr.kept[id] = kind or "refused", nil
 				if wr.pending[id] then
 					wr.pending[id] = nil
 					changed = true
@@ -697,7 +740,7 @@ local function Flush()
 					changed = true
 				end
 			end
-		elseif was == "scale" then
+		elseif Refusal(was) == "scale" then
 			wr.refused[id], wr.kept[id] = "scale", nil
 			if wr.pending[id] then
 				wr.pending[id] = nil
@@ -767,18 +810,20 @@ function LS.Recheck()
 	end
 end
 
-function LS.Unwrite(id)
+function LS.Unwrite(id, forget)
 	local records = Records()
 	if not wr.list[id] and not LS.WroteAny(records, id) then
 		return false
 	end
 	local had = wr.pending[id]
 	wr.pending[id], wr.refused[id], wr.kept[id] = nil, nil, nil
-	local tried = Tried()
-	local prefix = Mark(id, "")
-	for key in pairs(tried or {}) do
-		if type(key) == "string" and key:sub(1, #prefix) == prefix then
-			tried[key] = nil
+	if forget then
+		local tried = Tried()
+		local prefix = Mark(id, "")
+		for key in pairs(tried or {}) do
+			if type(key) == "string" and key:sub(1, #prefix) == prefix and Mine(key) then
+				tried[key] = nil
+			end
 		end
 	end
 	if not LS.WroteAny(records, id) then
@@ -799,7 +844,7 @@ function LS.Refuse(id, layout, why)
 	local value = why == "scale" and "scale" or "refused"
 	local tried = Tried()
 	if tried then
-		tried[Mark(id, Key(layout))] = value
+		tried[Mark(id, Key(layout))] = value .. "|" .. (SignOf(wr.list[id]) or "")
 	end
 	local had = wr.pending[id]
 	wr.pending[id], wr.refused[id], wr.kept[id] = nil, value, nil
@@ -1040,7 +1085,7 @@ function LS.Apply()
 			for id in pairs(wroteBy) do
 				wr.refused[id] = "refused"
 				if triedNow then
-					triedNow[Mark(id, lkey)] = "refused"
+					triedNow[Mark(id, lkey)] = "refused|" .. (SignOf(wr.list[id]) or "")
 				end
 			end
 			print("Edit Mode did not take the saved bar positions.")

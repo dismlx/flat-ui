@@ -10,7 +10,7 @@ local LINES = {
 }
 local TOLERANCE = 0.01
 
-local state = { off = false, checked = false, waiting = false, wrote = false }
+local state = { off = false, checked = false, waiting = false, wrote = false, on = nil }
 
 local function Opt(name)
 	return ns.Get(KEY .. "." .. name)
@@ -183,11 +183,13 @@ local function Call(name, ...)
 end
 
 local function Sync()
-	if not On() then
-		state.off = false
-		Call("Unwrite", WRITER)
+	local now = On()
+	state.off = false
+	if not now then
+		Call("Unwrite", WRITER, state.on == true)
 		state.wrote = false
 	end
+	state.on = now
 	Call("Recheck")
 end
 
@@ -269,6 +271,9 @@ pcall(boot.RegisterEvent, boot, "PLAYER_ENTERING_WORLD")
 pcall(boot.RegisterEvent, boot, "EDIT_MODE_LAYOUTS_UPDATED")
 pcall(boot.RegisterEvent, boot, "PLAYER_REGEN_ENABLED")
 boot:SetScript("OnEvent", function(_, event)
+	if state.on == nil and event == "PLAYER_ENTERING_WORLD" then
+		state.on = On()
+	end
 	if event == "EDIT_MODE_LAYOUTS_UPDATED" or (event == "PLAYER_ENTERING_WORLD" and not On()) then
 		Soon(function()
 			pcall(Check)
