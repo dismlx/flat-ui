@@ -8,6 +8,8 @@
 - Setup: a **Quest lines** step after **Errands**.
 - Test mode: the **Next step card** shows a sample line.
 - Ready-made looks: a look made for your character now turns on action bars 4 and 5 in the game's options, out of combat, when it places them, and once on the next login of a character that already uses it; the positions it adds to a profile you already have are fitted to that profile's UI scale. Positions fitted to your screen and scale, also those of an imported profile, now fit the frame sizes they carry too, so each frame keeps its share of the screen.
+- Ready-made looks: **Starcaller** has bigger action buttons, twelve to a row, with bar 3 in the bar block; a character that already uses it is offered the update.
+- Map text: listening for minimap pings no longer makes the game report Flat UI for a blocked action at login.
 
 ## 0.5.55
 
