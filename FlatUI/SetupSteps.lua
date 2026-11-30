@@ -1561,7 +1561,7 @@ ns.SETUP_STEPS = {
 		{ "killflourish.players", "o", "behaviour", "Also plays it for enemy players you kill; off at first." },
 		{ "killflourish.offTarget", "o", "behaviour", "Plays a smaller one between your frames for kills off your target, such as by damage over time." },
 		{ "killflourish.skipGrey", "r", "behaviour", "Plays nothing for enemies too low to give experience; off at first." },
-		{ "killflourish.size", "r", "behaviour", "Scales the flourish; it still stays under your cast bar." },
+		{ "killflourish.size", "r", "behaviour", "Scales the flourish; by your target frame it still stays under your cast bar." },
 		{ "killflourish.sound", "r", "behaviour", "Plays a sound with the flourish, at most once every 2 seconds; none at first." },
 	} },
 	{ id = "ab-block", area = "Bar block", title = "Bar block", draw = "mock-bar-block", built = true, rows = {

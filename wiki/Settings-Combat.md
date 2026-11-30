@@ -736,13 +736,13 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Killing blow flourish** | Off | A short soul harvest plays when you, your pet or your damage over time kill an enemy you were fighting: the enemy's portrait darkens, a crimson line is pulled into it, and its soul flies to your portrait. It stays low by your frames, under your cast bar, so the middle of the screen stays clear. One plays at a time; a pack that dies together shows one. /flatui flourish plays a sample. |
+| **Killing blow flourish** | Off | A short soul harvest plays when you, your pet or your damage over time kill an enemy you were fighting: the enemy's portrait darkens, a crimson line is pulled into it, and its soul flies to your portrait. By your target frame it stays low, under your cast bar, so the middle of the screen stays clear; where there is no room there, it plays smaller at its own spot. One plays at a time; a pack that dies together shows one. /flatui flourish plays a sample. |
 
 **When it plays**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Shard trail on Drain Soul kills** | On | When a kill during Drain Soul, or soon after Shadowburn, gives you a Soul Shard, the soul turns crimson and flies to your shard count. Warlocks only. |
+| **Shard trail on Drain Soul kills** | On | When a kill during Drain Soul, or soon after Shadowburn, gives you a Soul Shard, the soul turns crimson and flies to your shard count, such as the Soul Shard tracker. Warlocks only. |
 | **Enemy players** | Off | Also play it for enemy players you kill. |
 | **Small flourish for kills off your target** | On | A smaller harvest between your frames when your damage over time, or a spell that hits many, kills something you are not targeting. /flatui move places it. |
 | **Skip grey mobs** | Off | No flourish for enemies too low to give experience. |
@@ -751,5 +751,5 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Size** | 100% | Scales the harvest. It still never climbs above your cast bar or a quarter of the screen's height. |
+| **Size** | 100% | Scales the harvest. By your target frame it still never climbs above your cast bar or a quarter of the screen's height. |
 | **Sound** | None | Plays as the ring spreads, at most once every 2 seconds, and once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |

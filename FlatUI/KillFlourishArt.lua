@@ -137,7 +137,7 @@ local function Fly(group, step)
 	end
 	local mid = step.t0 + (step.t1 - step.t0) * K.LEG
 	local first, second = group:CreateAnimation("Translation"), group:CreateAnimation("Translation")
-	return { { anim = first, step = Step("leg1", 0, 0, step.t0, mid, step.phase, "IN") }, { anim = second, step = Step("leg2", 0, 0, mid, step.t1, step.phase + 0.5, "OUT") } }
+	return { { anim = first, step = Step("leg1", 0, 0, step.t0, mid, step.phase, "IN") }, { anim = second, step = Step("leg2", 0, 0, mid, step.t1, step.phase, "OUT") } }
 end
 
 local function PathWorks(frame)

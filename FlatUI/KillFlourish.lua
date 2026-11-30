@@ -228,7 +228,10 @@ end
 
 local function Counter()
 	local frame = _G.FlatUIWarlockShards
-	if IsSecret(frame) or type(frame) ~= "table" or not Shown(frame) then
+	if IsSecret(frame) or type(frame) ~= "table" or ns.Forbidden(frame) or not Shown(frame) then
+		frame = type(ns.TrackerItemFrame) == "function" and Ask(ns.TrackerItemFrame, K.SHARD) or nil
+	end
+	if IsSecret(frame) or type(frame) ~= "table" or ns.Forbidden(frame) or not Shown(frame) then
 		return nil
 	end
 	local rect = Rect(frame)
@@ -508,8 +511,9 @@ local function OnHealth()
 	if dead == false then
 		info.alive = true
 		info.engaged = info.engaged or Engaged()
-		if info.denied == nil then
-			info.denied = Ask(UnitIsTapDenied, "target")
+		local denied = Ask(UnitIsTapDenied, "target")
+		if denied ~= nil then
+			info.denied = denied
 		end
 		return
 	end
@@ -518,6 +522,10 @@ local function OnHealth()
 		local guid = Guid("target")
 		if guid and info.guid and guid ~= info.guid then
 			return
+		end
+		local denied = Ask(UnitIsTapDenied, "target")
+		if denied ~= nil then
+			info.denied = denied
 		end
 		Fallback(info)
 	end

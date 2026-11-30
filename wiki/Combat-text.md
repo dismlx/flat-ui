@@ -293,9 +293,9 @@ Type `/flatui announce` to see where the lines go now, or why nothing is sent, w
 
 - the enemy's portrait darkens under a faint skull, and a crimson line on its health bar is pulled into it;
 - a violet bloom swells, a crimson ring spreads and a crackle flickers once, at a different angle each time;
-- the enemy's soul gathers, writhes and drifts low along your frames to your portrait, where it fades with a soft glow and two sparks.
+- the enemy's soul gathers, writhes and drifts along your frames to your portrait, where it fades with a soft glow and two sparks.
 
-It lasts under a second and a half. It stays by your frames, under your cast bar and in the lowest quarter of the screen, so the middle of the screen, where your character stands, stays clear. Where there is not room for it at full size by the target frame, it plays smaller at its own spot. It keeps clear of the chat window.
+It lasts under a second and a half. By the target frame it stays under your cast bar and in the lowest quarter of the screen, so the middle of the screen, where your character stands, stays clear. Where there is not room for it at full size by the target frame, it plays smaller at its own spot, which `/flatui move` places, and its soul flies to your portrait wherever that is. It keeps clear of the chat window.
 
 **When it plays**
 
@@ -307,11 +307,11 @@ It lasts under a second and a half. It stays by your frames, under your cast bar
 
 **Rows**
 
-- **Shard trail on Drain Soul kills** (on, warlocks only): when a kill during Drain Soul, within half a second after it, or within 5 seconds of your Shadowburn gives you a Soul Shard, the soul turns crimson as it flies and lands on your shard count, which glows with a small +1. The flourish never waits for your bags: a shard counted a little late shows as a short brand on the count, and one counted too late, or none at all (a grey mob or full bags), shows nothing extra. It needs Flat UI's shard count on screen.
+- **Shard trail on Drain Soul kills** (on, warlocks only): when a kill during Drain Soul, within half a second after it, or within 5 seconds of your Shadowburn gives you a Soul Shard, the soul turns crimson as it flies and lands on your shard count, which glows with a small +1. The flourish never waits for your bags: a shard counted a little late shows as a short brand on the count, and one counted too late, or none at all (a grey mob or full bags), shows nothing extra. It needs a Flat UI shard count on screen, such as the **Soul Shard** tracker.
 - **Enemy players** (off): also plays it for enemy players you kill.
 - **Small flourish for kills off your target** (on): a smaller harvest at its own spot, between your player and target frames at first, when something you are not targeting dies to you, such as a mob carrying your damage over time. Move it with the **Killing blow flourish** box in `/flatui move`. Only enemies Flat UI saw as your target or with a nameplate count.
 - **Skip grey mobs** (off): no flourish for enemies too low to give experience. Grey mobs never get the shard trail, as they give no shard.
-- **Size** (100%, from 60% to 140%): scales the harvest. It still never climbs above your cast bar.
+- **Size** (100%, from 60% to 140%): scales the harvest. By the target frame it still never climbs above your cast bar.
 - **Sound** (**None**): plays as the ring spreads, at most once every 2 seconds, and once as you pick it.
 
 With **Theme** at **Flat** it plays plainer, with no darkening, skull or crackle, in your class colour. In **Starcaller Dark Side** a warlock gets violet and crimson, and other classes their class colour in place of violet. An elite, rare or boss gets a second crimson ring.
