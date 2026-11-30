@@ -2285,8 +2285,8 @@ do
 			return
 		end
 		QueueTint(set, set.queue)
-		local px = ns.Pixels(set.bar, 1)
-		if set.widths.queuePx ~= px then
+		if not set.widths.queuePx then
+			local px = ns.Pixels(set.bar, 1)
 			set.queue:SetWidth(px)
 			set.widths.queuePx = px
 		end
@@ -2393,7 +2393,10 @@ do
 			local bar = _G[entry[1]]
 			if bar ~= nil and not ns.IsSecret(bar) and not ns.Forbidden(bar) then
 				if wanted then
-					MakeSet(bar, entry[2])
+					local set = MakeSet(bar, entry[2])
+					if set then
+						set.widths.queuePx = nil
+					end
 				else
 					HideSet(sets[bar])
 				end
