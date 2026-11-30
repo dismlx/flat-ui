@@ -918,11 +918,57 @@ function K.ClassAuto(entries)
 	end
 	local out = {}
 	for _, entry in ipairs(K.essential.list) do
-		if not OnList(entries, entry) then
+		if not OnList(entries, entry) and not K.Shares(entries, entry) then
 			out[#out + 1] = entry
 		end
 	end
 	return out
+end
+
+function K.Shares(entries, row)
+	if row.kind ~= "buff" then
+		return false
+	end
+	local ids, names = {}, {}
+	for _, id in ipairs(row.spells or {}) do
+		ids[id] = true
+	end
+	for _, name in ipairs(row.names or {}) do
+		names[name] = true
+	end
+	for _, entry in ipairs(entries or {}) do
+		if entry.kind == nil or entry.kind == "buff" then
+			if names[entry.name] then
+				return true
+			end
+			for _, id in ipairs(type(entry.spells) == "table" and entry.spells or {}) do
+				if ids[id] then
+					return true
+				end
+			end
+			for _, name in ipairs(type(entry.names) == "table" and entry.names or {}) do
+				if names[name] then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function ns.TrackerBestLast(entry)
+	if type(entry) ~= "table" or (entry.kind ~= nil and entry.kind ~= "buff") then
+		return false
+	end
+	if entry.best ~= nil then
+		return entry.best == "last"
+	end
+	for _, row in ipairs(ClassList()) do
+		if row.best == "last" and row.kind == "buff" and row.name == entry.name then
+			return true
+		end
+	end
+	return false
 end
 
 function K.ClassStale()
@@ -1946,6 +1992,16 @@ function K.MissingText(entry)
 	return ("%s missing"):format(name)
 end
 
+K.LABEL_ROOM = 64
+
+function K.Room(entry, width)
+	local grow = Opt("grow")
+	if grow == "down" or grow == "up" or Value(entry, "missing") ~= "label" or Value(entry, "shape") ~= "icon" then
+		return width
+	end
+	return math.max(width, K.LABEL_ROOM - Opt("spacing"))
+end
+
 function K.Labelled(record, text)
 	local label = record.label
 	if not text then
@@ -1976,7 +2032,7 @@ function K.Labelled(record, text)
 		record.labelSide, record.labelWidth = side, nil
 	end
 	local ok, width = pcall(record.frame.GetWidth, record.frame)
-	width = side == "under" and ok and Plain(width, "number") and width + Opt("spacing") or 0
+	width = side == "under" and ok and Plain(width, "number") and math.max(width + Opt("spacing"), K.LABEL_ROOM) or 0
 	if record.labelWidth ~= width then
 		label:SetWidth(width)
 		record.labelWidth = width
@@ -2019,7 +2075,7 @@ local function Looks(entry, reading, how)
 		look.rim = true
 		look.pulse = Value(entry, "missing") == "pulse"
 		look.word = Value(entry, "missing") == "word"
-		if entry.best == "last" then
+		if ns.TrackerBestLast(entry) then
 			look.icon = K.BestIcon(entry) or look.icon
 		end
 		if Value(entry, "missing") == "label" then
@@ -2164,9 +2220,12 @@ local function Wanted(entry, state, how)
 			or (Opt("combatHide") and fighting) or (Opt("outside") and not K.Inside()) then
 			return 0
 		end
-		if entry.reminder and fighting and how ~= "live" then
-			local kept = mem.kept[entry.id]
-			return kept and kept.state == "missing" and 1 or 0
+		if entry.reminder and fighting then
+			if how ~= "live" then
+				local kept = mem.kept[entry.id]
+				return kept and kept.state == "missing" and 1 or 0
+			end
+			return state == "missing" and 1 or 0
 		end
 		if how ~= "live" or state == "low" or state == "missing" then
 			return 1
@@ -3246,7 +3305,7 @@ function K.Arrange(place)
 				last[#last + 1] = item
 			elseif seen or (record.leaving and record.leaving > now) then
 				first[#first + 1] = item
-				total = total + item[3]
+				total = total + item[5]
 				if not seen then
 					wait = math.max(wait, record.leaving - now)
 				end
@@ -3266,11 +3325,11 @@ function K.Arrange(place)
 	local x = grow == "right" and 0 or grow == "left" and 0 or -total / 2
 	local y = grow == "down" and depth / 2 or -depth / 2
 	for _, item in ipairs(list) do
-		local entry, record, width, height = item[1], item[2], item[3], item[4]
+		local entry, record, width, height, room = item[1], item[2], item[3], item[4], item[5]
 		local frame = record.frame
 		frame:ClearAllPoints()
 		if grow == "left" then
-			x = x - width
+			x = x - room
 		end
 		local ownX, ownY = Value(entry, "x") - Opt("x"), Value(entry, "y") - Opt("y")
 		if grow == "down" then
@@ -3280,9 +3339,9 @@ function K.Arrange(place)
 			frame:SetPoint("BOTTOMLEFT", holder, "CENTER", -widest / 2 + ownX, y + ownY)
 			y = y + height + spacing
 		else
-			frame:SetPoint("LEFT", holder, "CENTER", x + ownX, ownY)
+			frame:SetPoint("LEFT", holder, "CENTER", x + (room - width) / 2 + ownX, ownY)
 		end
-		x = grow == "left" and x - spacing or x + width + spacing
+		x = grow == "left" and x - spacing or x + room + spacing
 	end
 	if wait > 0 then
 		K.QueueArrange(place, wait + 0.05)
@@ -3382,10 +3441,10 @@ local function Layout()
 			for _, entry in ipairs(group) do
 				local record = Assign(entry, holder)
 				local width, height = ns.TrackerShapes.Size(entry, ns.TrackerShapes.Make(record, Value(entry, "shape")))
-				sized[#sized + 1] = { entry, record, width, height }
+				sized[#sized + 1] = { entry, record, width, height, K.Room(entry, width) }
 				record.auto = entry.auto == true or nil
 				if not record.auto then
-					total, counted = total + width, counted + 1
+					total, counted = total + sized[#sized][5], counted + 1
 				end
 				tallest = math.max(tallest, height)
 			end

@@ -222,7 +222,7 @@ end
 
 local function Chosen(entry)
 	local families, of = Families(entry)
-	local last = entry.best == "last"
+	local last = type(ns.TrackerBestLast) == "function" and ns.TrackerBestLast(entry) == true
 	local family = not last and Whole(entry.seen) and of[entry.seen] or nil
 	if not Castable(family) then
 		family = nil
