@@ -2205,13 +2205,13 @@ function TOC.acInstall(W, env, au)
 			local raw = need(font, "FontString", "SetDurationText")
 			local curve
 			if options ~= nil then
-				local colour = type(options) == "table" and options.textColour
+				local colour = type(options) == "table" and options.textColor
 				if type(options) ~= "table" or (colour ~= nil and (type(colour) ~= "table" or not ac.curves[colour.curve] or not isnum(colour.property) or colour.property < 0 or colour.property > 6)) then
 					bad(W, "SetDurationText: options with a colour curve and a property are expected")
 				end
 				curve = colour and colour.curve or nil
 			end
-			braw.durationText = { font = raw, curve = curve, property = options and options.textColour and options.textColour.property }
+			braw.durationText = { font = raw, curve = curve, property = options and options.textColor and options.textColor.property }
 			ac.fill()
 		end
 		function braw.ClearDurationText()
@@ -113271,6 +113271,16 @@ TOC.guard(function()
 	check("warlock: Licences/DoesItDie.txt holds the MIT text with Copyright (c) 2026 Joe Greive; no string in FlatUI/*.lua names DoesItDie; the copy is ASCII, free of the banned words, with no dash; throughout no error and no field written on a game frame",
 		has(body, "MIT License") and has(body, "Copyright (c) 2026 Joe Greive") and has(body, "swirllyman/DoesItDie") and #named == 0 and #faults == 0 and #copy > 60 and clean3,
 		table.concat(named, ",") .. " / " .. table.concat(faults, "; "))
+	local R = WK.world({ more = { { 1454, "Life Tap", 136126 }, { 11688, "Life Tap", 136126 } } })
+	local rankTap = WK.named(R, "FlatUIWarlockLifeTapButton")
+	check("warlock: Life Tap: with ranks 1, 5 and 6 known the button casts the highest rank (11689), not the lowest",
+		rankTap ~= nil and rankTap.attributes["*spell1"] == 11689 and WK.ok(R), tostring(rankTap and rankTap.attributes["*spell1"]))
+	R.env.FlatUICharDB.warlock.order = { "corruption", "haunt", "agony", "drainlife" }
+	R.ns.WarlockEarlier("agony")
+	local stepUp = WK.saved(R)
+	R.ns.WarlockLater("agony")
+	check("warlock: Move earlier and Move later step over a spell kept in the order but not known now, so the panel order changes each time",
+		stepUp == "agony,corruption,haunt,drainlife" and WK.saved(R) == "corruption,agony,haunt,drainlife" and WK.ok(R), stepUp .. " / " .. WK.saved(R))
 end)
 io.write(("%d passed, %d failed\n"):format(passed, failed))
 if rawget(_G, "ADDON_DIR_OVERRIDE") then

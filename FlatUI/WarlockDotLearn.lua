@@ -169,7 +169,7 @@ function Le.MeterNow()
 	end
 	if type(meter.IsDamageMeterAvailable) == "function" then
 		local ok, available = pcall(meter.IsDamageMeterAvailable)
-		if ok and available == false then
+		if ok and not ns.IsSecret(available) and available == false then
 			return nil, "off"
 		end
 	end

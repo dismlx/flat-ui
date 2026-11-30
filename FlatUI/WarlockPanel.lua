@@ -970,8 +970,8 @@ function P.Succeeded()
 	end
 end
 
-function P.Combat()
-	if WL.Fighting() then
+function P.Combat(unit)
+	if WL.Fighting() and (unit == nil or unit == "target") then
 		P.Sync()
 	end
 end

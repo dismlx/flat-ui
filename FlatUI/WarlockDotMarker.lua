@@ -195,12 +195,6 @@ function M.MakeBand(bar, segments, skullSize, unit)
 		skull.panel = false
 		rec.skull = skull
 	end
-	holder:SetScript("OnUpdate", function(_, elapsed)
-		if rec.flash > 0 then
-			rec.flash = math.max(0, rec.flash - (ns.Finite(elapsed) and elapsed or 0))
-			rec.flashTex:SetAlpha(rec.flash / K.FLASH * 0.6)
-		end
-	end)
 	holder:SetAlpha(0)
 	rec.on = false
 	return rec
@@ -314,7 +308,7 @@ function M.Refresh()
 			end
 		end
 	end
-	local plates = on and WL.Opt("plates") == true
+	local plates = on and WL.Opt("plates") == true and next(WL.Track.dots) ~= nil
 	local seen = {}
 	if plates then
 		for i = 1, K.PLATES do
@@ -345,9 +339,20 @@ function M.Refresh()
 	end
 end
 
+function M.Flash(rec)
+	rec.flash = K.FLASH
+	rec.holder:SetScript("OnUpdate", function(_, elapsed)
+		rec.flash = math.max(0, rec.flash - (ns.Finite(elapsed) and elapsed or 0))
+		rec.flashTex:SetAlpha(rec.flash / K.FLASH * 0.6)
+		if rec.flash <= 0 then
+			rec.holder:SetScript("OnUpdate", nil)
+		end
+	end)
+end
+
 function M.Landed(key)
 	if key == WL.Track.UnitKey("target") and M.bands.target then
-		M.bands.target.flash = K.FLASH
+		M.Flash(M.bands.target)
 	end
 	M.Refresh()
 end
@@ -356,8 +361,10 @@ function M.Sync()
 	M.Refresh()
 end
 
-function M.Health()
-	M.Refresh()
+function M.Health(unit)
+	if unit ~= "player" then
+		M.Refresh()
+	end
 end
 
 function M.Target()

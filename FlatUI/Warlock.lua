@@ -380,9 +380,21 @@ function WL.Move(key, step)
 	if not at then
 		return false
 	end
-	local store = WL.Store()
-	local to = step == "top" and 1 or step == "bottom" and #store.order or at + step
-	return WL.MoveTo(at, to)
+	local shown, place = WL.Order(), nil
+	for index, family in ipairs(shown) do
+		if family.key == key then
+			place = index
+		end
+	end
+	if not place then
+		return false
+	end
+	local to = step == "top" and 1 or step == "bottom" and #shown or place + step
+	to = math.max(1, math.min(#shown, to))
+	if to == place then
+		return false
+	end
+	return WL.MoveTo(at, WL.Index(shown[to].key))
 end
 
 function WL.Reset()

@@ -109,7 +109,7 @@ function D.LifeTapRanks()
 		if row.key == D.LIFE_TAP_KEY then
 			local ids = {}
 			for _, rank in ipairs(row.ranks or {}) do
-				table.insert(ids, 1, rank[1])
+				ids[#ids + 1] = rank[1]
 			end
 			return ids
 		end

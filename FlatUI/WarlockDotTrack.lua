@@ -356,7 +356,7 @@ function Tr.Combat(unit, action, descriptor, amount, school)
 	if WL.Parse and WL.Parse.AVOIDED_ACTIONS[action] then
 		Tr.Avoided(key, action, school, now)
 		if WL.Panel and WL.Panel.Combat then
-			WL.Panel.Combat()
+			WL.Panel.Combat(unit)
 		end
 		return
 	end
