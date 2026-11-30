@@ -23890,6 +23890,9 @@ function TOC.wpolestar(W, opts)
 			return false, "the id \"" .. id .. "\" is taken"
 		end
 		P.specs[id], P.id = spec, id
+		if opts.onRegister then
+			opts.onRegister(spec)
+		end
 		return true
 	end
 	function theme.SkinId() return P.inUse end
@@ -24164,6 +24167,24 @@ TOC.guard(function()
 	C.W.fire("PLAYER_REGEN_ENABLED")
 	C.W.flush()
 	check("guide skin: a theme change in a fight repaints that guide as the fight ends", inFight == 0 and C.W.polestar.refresh == 1, inFight .. " " .. C.W.polestar.refresh)
+end)
+TOC.guard(function()
+	local early = {}
+	local S = wscene({ options = { ["windows.theme"] = "dark" } }, nil, function(W)
+		early.dial = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestEarlyDial", width = 64, height = 64 })
+		early.row = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestEarlyRow", width = 200, height = 20 })
+		TOC.wpolestar(W, { onRegister = function(spec)
+			early.ran = true
+			spec.hooks.arrow(W.env.UIParent, "halo", { dial = early.dial })
+			spec.hooks.guideRow(early.row, {}, { current = true, done = false })
+		end })
+	end)
+	local W = S.W
+	local glow, ring = TOC.wpolestarFile(W, early.dial, "Glow.tga"), TOC.wpolestarFile(W, early.dial, "Ring.tga")
+	local bar = TOC.wpolestarParts(W, early.row)[1]
+	check("guide skin: picked in that guide before Flat UI offers it: the repaint as it is offered already gives the arrow its red glow and ring and the step you are on its bar",
+		early.ran == true and glow ~= nil and glow.shown and ring ~= nil and ring.shown and bar ~= nil and bar.shown and #W.errors == 0,
+		tostring(early.ran) .. " " .. tostring(glow ~= nil) .. " " .. tostring(bar ~= nil) .. " " .. table.concat(W.errors, "|"))
 end)
 TOC.guard(function()
 	local S = wscene({ options = { ["windows.theme"] = "dark" } }, nil, function(W)

@@ -272,10 +272,10 @@ local function Register()
 		ns.Note(KEY, UNKNOWN)
 		return
 	end
-	S.tried = true
+	S.tried, S.kit = true, Read(theme, "SkinKit")
 	local ok, accepted, message = pcall(Read(theme, "RegisterSkin"), ID, Spec())
 	if ok and not ns.IsSecret(accepted) and accepted == true then
-		S.theme, S.kit, S.sign = theme, Read(theme, "SkinKit"), Sign()
+		S.theme, S.sign = theme, Sign()
 	else
 		local why = ok and message or accepted
 		ns.Note(KEY, REFUSED:format(type(why) == "string" and not ns.IsSecret(why) and why or "no reason given"))
