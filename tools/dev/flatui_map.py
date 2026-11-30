@@ -1291,7 +1291,7 @@ AREAS = [
     ("setup", "Setup", "SetupSteps SetupProfiles SetupStops Setup SetupWalk SetupWelcome SetupBars"),
     ("unitframes", "Unit frames", """ClassData UnitFrames UnitFramePortrait UnitFrameLevel UnitFrameCells UnitFrameLooks
         UnitFrameHead UnitText UnitParts UnitExtras UnitFrameSpots UnitTrail UnitGroupMarks UnitDruidMana UnitManaRule UnitPetTarget UnitTotems UnitHots HealthColour
-        PetFrameSize"""),
+        PetFrameSize UnitGroupGame"""),
     ("nameplates", "Nameplates, combat text and cast bars", """Nameplates PlateThreat PlateColours PlateThreatLook PlateText
         PlateClick PlateThreatText PlateSlip PlateOverpower PlateQuest PlateCombo PlateTarget PlateMark PlateSpread CombatBurst CombatTextSpells CombatText ScrollText CombatCues PetCues AvoidAnnounce KillFlourishArt KillFlourish Bars CastTime CastTicks CastRank
         Interrupt CastBarSize"""),

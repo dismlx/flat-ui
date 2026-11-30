@@ -170,6 +170,7 @@ Hide.lua
 BarBlock.lua
 BarBlockLists.lua
 BarBlockButtons.lua
+UnitGroupGame.lua
 Blocks.lua
 MountKey.lua
 Tooltip.lua

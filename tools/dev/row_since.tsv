@@ -1614,6 +1614,7 @@ unitframes.focusPowerBar	0.4.82
 unitframes.focusPowerText	0.4.82
 unitframes.focusScale	0.4.82
 unitframes.frameStyle	0.5.12
+unitframes.groupGame	0.5.57
 unitframes.headFraming	0.4.82
 unitframes.healAbsorb	0.4.82
 unitframes.healPrediction	0.4.82
@@ -1731,6 +1732,7 @@ unitframes.raid	0.4.82
 unitframes.raidAfk	0.5.42
 unitframes.raidCells	0.4.82
 unitframes.raidFrameMarker	0.5.8
+unitframes.raidLayout	0.5.57
 unitframes.raidLeaderIcon	0.5.9
 unitframes.raidMarker	0.4.82
 unitframes.raidName	0.4.82

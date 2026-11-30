@@ -2551,6 +2551,12 @@ ns.PAGES = {
 	},
 	{
 		key = "unitframesRaid", label = "Raid frames", parent = "unitframes", owner = "unitframes",
+		{ key = "groupGame", kind = "choice", default = "game", label = "Game's party and raid options", changed = "GroupGameChanged",
+			choices = { { "game", "As the game has them" }, { "simple", "Simple" } },
+			tip = "Simple sets the game's own options for the party and raid frames: class colours, no power bars, buffs, pets or health numbers, and only the debuffs you can dispel plus the ones the game marks as important. The game keeps these for each character; As the game has them puts this character's own back. Changed out of combat." },
+		{ key = "raidLayout", kind = "choice", default = "game", label = "Raid frame layout", changed = "RaidLayoutChanged",
+			choices = { { "game", "As set in Edit Mode" }, { "columns", "Columns of 10" } },
+			tip = "Columns of 10 puts the whole raid in columns of ten in group order, groups 1 and 2 in the first column, cells 72 wide and 40 tall with no border, so a 40-player raid is four columns. Flat UI writes it into its Edit Mode layout; As set in Edit Mode puts the earlier settings back. Changed out of combat." },
 		{ key = "raidRangeAlpha", kind = "number", default = 50, min = 10, max = 100, step = 5, unit = "%", label = "Out of range opacity",
 			tip = "How see-through a raid cell is while that member is out of your range, also in a fight. At 50% the game's own fading stays." },
 		{ key = "raidRoleIcon", kind = "bool", default = true, label = "Role icon",

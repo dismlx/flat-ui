@@ -565,6 +565,8 @@ ns.SETUP_STEPS = {
 		{ "unitframes.hotFade", "o", "mock-party-frames" },
 	} },
 	{ id = "uf-group", area = "Unit frames", title = "Boss and raid frames", draw = "mock-raid-cells", built = true, rows = {
+		{ "unitframes.groupGame", "o", "behaviour", "Sets the game's party and raid frame options to a simple set: class colours, no power bars, buffs or pets, and only the debuffs you can dispel or must see." },
+		{ "unitframes.raidLayout", "o", "behaviour", "Lays the raid frames out in columns of ten, two groups to a column, with no gaps or titles, or leaves the layout Edit Mode has." },
 		{ "unitframes.bossName", "o", "mock-unit-frame" },
 		{ "unitframes.bossNameFit", "o", "behaviour", "Chooses whether a name wider than the name row is cut with dots or set in smaller text." },
 		{ "unitframes.bossLevel", "o", "mock-unit-frame" },
