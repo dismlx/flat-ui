@@ -397,6 +397,7 @@ ns.SETUP_PROFILES = {
 		["unitframes.portraitStyle"] = "none",
 		["unitframes.portraitTarget"] = false,
 		["unitframes.portraitTot"] = false,
+		["unitframes.pvpIcon"] = false,
 		["unitframes.raidAfk"] = false,
 		["unitframes.raidCells"] = true,
 		["unitframes.raidFrameMarker"] = true,

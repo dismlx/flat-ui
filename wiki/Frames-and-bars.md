@@ -204,9 +204,9 @@ Under **Range**, **Dim members out of range** (off at first) darkens a member's 
 
 ### Raid frames
 
-The **Raid frames** tab works on the game's raid cells, also the party frames while raid-style party frames are on:
+The **Raid frames** tab works on the game's raid cells, also the party frames while raid-style party frames are on. Its first row also sets the game's own options for the classic party frames:
 
-- **Game's party and raid options** (As the game has them): **Simple** sets the game's own party and raid frame options for your account, out of combat: class colours, no power bars, buffs, pets or health numbers, and only the debuffs you can dispel plus the ones the game marks as important. **As the game has them** puts your own values back, unless you changed them since.
+- **Game's party and raid options** (As the game has them): **Simple** sets the game's own party and raid frame options for this character, out of combat: class colours, no power bars, buffs, pets or health numbers, and only the debuffs you can dispel plus the ones the game marks as important. **As the game has them** puts your own values back, unless you changed them since.
 - **Raid frame layout** (As set in Edit Mode): **Columns of 10** puts the whole raid in columns of ten in group order, two groups to a column, in cells 72 wide and 40 tall with no border, written into Flat UI's Edit Mode layout with a reload. **As set in Edit Mode** puts the earlier settings back.
 - **Out of range opacity** (50%) sets how see-through a cell is while that member is out of your range, also in a fight. At 50% the game's own fading stays.
 - **Role icon**, **Name** and **Status text** (all on) keep or hide the role icon, the name and the words the game writes in a cell, such as Dead and Offline.

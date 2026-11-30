@@ -111,7 +111,7 @@ local function Write(name, text)
 end
 
 local function Records(make)
-	local db = ns.Account()
+	local db = ns.Character()
 	if type(db) ~= "table" then
 		return nil
 	end
@@ -233,7 +233,7 @@ local function SyncGroup()
 		end
 	end
 	if store and next(store) == nil then
-		local db = ns.Account()
+		local db = ns.Character()
 		if type(db) == "table" then
 			db.groupCvars = nil
 		end
