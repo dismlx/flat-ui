@@ -786,7 +786,7 @@ local function Put(info, count, name, frame, spot, commit)
 				local ours = false
 				if record and type(record.wrote) == "table" then
 					ours = LS.Agrees(row, record.wrote)
-				elseif not record and spot and index == info.activeLayout then
+				elseif not record and spot and index == info.activeLayout and not Foreign(layout, index, count) then
 					local target = Target(frame, spot)
 					ours = target ~= nil and LS.Agrees(row, target)
 				end
@@ -964,7 +964,7 @@ function LS.Apply()
 	end
 	if makeFlat then
 		local char = ns.Character()
-		if type(char) == "table" and type(char.layoutGame) ~= "table" then
+		if type(char) == "table" then
 			char.layoutGame = { name = Name(entry), kind = entry.layoutType }
 		end
 		pcall(C_EditMode.SetActiveLayout, index)

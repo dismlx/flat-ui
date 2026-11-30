@@ -150,7 +150,7 @@ local function AroundSize(name)
 		return width, height, shown, frame
 	end
 	local frame = GameFrame(name)
-	if not frame or (name == TOTEM and not HasTotems(frame)) then
+	if not frame or (name == TOTEM and not HasTotems(frame)) or (type(ns.OthersOwn) == "function" and ns.OthersOwn(name) == true) then
 		return nil
 	end
 	local shown = ns.MoverShown(frame)

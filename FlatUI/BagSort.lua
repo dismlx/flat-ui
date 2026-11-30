@@ -164,8 +164,9 @@ if ns.GiveBackPart then
 		if not Held() then
 			return nil
 		end
+		local game = Record().game
 		Direction()
-		return Held() and "kept" or "back"
+		return Read() == game and "back" or "kept"
 	end)
 end
 

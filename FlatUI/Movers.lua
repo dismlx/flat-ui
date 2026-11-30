@@ -2889,6 +2889,9 @@ function win.Unscale(frame)
 end
 
 function win.Gate(name, frame)
+	if hold.Others(name) then
+		return nil, "another addon places it"
+	end
 	local okFrame, isFrame = pcall(frame.IsObjectType, frame, "Frame")
 	if not okFrame or ns.IsSecret(isFrame) or isFrame ~= true then
 		return nil, "it is not a frame"
@@ -3527,7 +3530,7 @@ end
 
 function win.SizeWindow(name, frame)
 	local saved = Saved()
-	if ns.Forbidden(frame) or (saved and type(saved[name]) == "table") or (win.drag and win.drag.name == name) then
+	if ns.Forbidden(frame) or (saved and type(saved[name]) == "table") or (win.drag and win.drag.name == name) or hold.Others(name) then
 		return
 	end
 	local own = original[frame]

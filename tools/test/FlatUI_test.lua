@@ -46386,6 +46386,26 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local function world(leave)
+		return windowWorld(function(W)
+			W.loadedAddons.MoveAnything = true
+			W.env.MADB = TOC.MA.data({ QuestFrame = { name = "QuestFrame", pos = { "TOPLEFT", "UIParent", "TOPLEFT", 40, -140 } } })
+			W.env.MovAny = {}
+		end, { character = "Mara - Realm", saved = opt({ ["movers.sizeScope"] = "all", ["movers.windowSize"] = 120, ["movers.leaveOthers"] = leave }) })
+	end
+	local W = world(true)
+	W.openWindow("QuestFrame")
+	W.openWindow("CharacterFrame")
+	check("MoveAnything: a window it moves gets no title bar, no corner grip and not the size of every window, and another window still does",
+		gripOf(W, "QuestFrame") == nil and cornerOf(W, "QuestFrame") == nil and near(scaleOf(W, "QuestFrame"), 1) and gripOf(W, "CharacterFrame") ~= nil
+		and near(scaleOf(W, "CharacterFrame"), 1.2) and allClean(W), g(scaleOf(W, "QuestFrame")) .. " " .. g(scaleOf(W, "CharacterFrame")) .. problems(W))
+	local O = world(false)
+	O.openWindow("QuestFrame")
+	check("MoveAnything, Leave frames MoveAnything moves off: that window gets its title bar and size again", gripOf(O, "QuestFrame") ~= nil and near(scaleOf(O, "QuestFrame"), 1.2)
+		and allClean(O), g(scaleOf(O, "QuestFrame")) .. problems(O))
+end)
+
+TOC.guard(function()
 	local W = windowWorld(nil, { saved = opt({ ["movers.sizeScope"] = "all", ["movers.windowSize"] = 120 }) })
 	W.openWindow("HelpFrame")
 	W.openWindow("QuestFrame")
@@ -58653,6 +58673,23 @@ TOC.guard(function()
 		local unknown = U.slash("giveback")
 		check("give back with the Flat UI layout made active by an earlier version: it stays in use, and the line says plainly why", U.em.active == 5
 			and has(unknown, "the Edit Mode layout named Flat UI stays in use, as an earlier version did not keep which one you had; choose yours in Edit Mode") and allClean(U), unknown)
+	end)
+
+	TOC.guard(function()
+		local W = mwBefore({ layout = LAYOUT, saved = opt({}, SPOT) }, function(W)
+			W.emSetRow("MainActionBar", 4, function(row)
+				row.anchorInfo = { point = "BOTTOM", relativeTo = "UIParent", relativePoint = "BOTTOM", offsetX = 0, offsetY = 200 }
+				row.isInDefaultPosition = false
+			end)
+			W.emApply()
+		end)
+		local before = rowText(W, "MainActionBar", 4)
+		W.slash("move")
+		W.rightClick("Main action bar")
+		W.flush()
+		W.run(0.6)
+		check("her own layout: Reset of a bar her layout Main already holds at that spot offers nothing and leaves her row as it is", not noticeShown(W) and W.em.saves == 0
+			and rowText(W, "MainActionBar", 4) == before and before:find("0,200 default=false", 1, true) ~= nil and allClean(W), W.em.saves .. " " .. rowText(W, "MainActionBar", 4) .. problems(W))
 	end)
 
 	TOC.guard(function()
