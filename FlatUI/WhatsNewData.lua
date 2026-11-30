@@ -26,6 +26,7 @@ ns.WhatsNewData = {
 			"Trackers: \001When missing\002 has a new choice, \001Red icon and its name\002, which writes the name under the icon and leaves room for it between icons in a row.",
 			"Trackers: a click on a warlock's \001Armor\002 tracker now casts Demon Armor once it is learned, not Demon Skin. That tracker also counts \001Fel Armor\002, and a mage's \001Armor\002 counts \001Molten Armor\002; \001Add class trackers\002 gives those names to an \001Armor\002 tracker you already have.",
 			"Ready-made looks: \001Starcaller\002 shows its trackers as small icons with their name under them, just right of the player frame and level with the buffs on it, only when missing or low and only between fights; a character that already uses it is offered the update.",
+			"Bar block: the line \"Reload to keep bar changes in the Edit Mode layout.\" no longer comes back after every reload, zone change or option change. When Edit Mode does not keep the button size and spacing of \001One size and spacing for every bar\002 after that line's \001Reload\002, Flat UI remembers it for the layout and asks no more: the bars keep the size Edit Mode gives them, and /flatui status says \"Button size and spacing: Edit Mode did not take it.\" Turning the row off and on again offers it once more. Values Flat UI wrote into another Edit Mode layout than the one in use no longer bring the line back, and a size check that fails takes the values out once, not at every login.",
 		},
 		rows = {
 			"trackers.classBuffs",
