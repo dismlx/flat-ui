@@ -1132,18 +1132,74 @@ end
 local function Linked(state)
 	local link = WholeLink(state)
 	if link == nil then
-		return
+		return false
 	end
 	if Fighting() then
 		local util = _G.ChatFrameUtil
 		if Modified("CHATLINK") and Usable(util) and type(util.InsertLink) == "function" then
-			pcall(util.InsertLink, link)
+			local ok, done = pcall(util.InsertLink, link)
+			return ok and not ns.IsSecret(done) and done == true
 		end
-		return
+		return false
 	end
 	if type(HandleModifiedItemClick) == "function" then
-		pcall(HandleModifiedItemClick, link)
+		local ok, done = pcall(HandleModifiedItemClick, link)
+		return ok and not ns.IsSecret(done) and done == true
 	end
+	return false
+end
+
+local function SplitBox()
+	local frame = _G.StackSplitFrame
+	if not IsFrame(frame) or ns.Forbidden(frame) or type(frame.OpenStackSplitFrame) ~= "function" then
+		return nil
+	end
+	return frame
+end
+
+local function BankSplit(button, amount)
+	local state = states[button]
+	if state == nil or state.kind ~= "bank" or not Whole(amount) or amount < 1 or Fighting() or not BankLive() then
+		return
+	end
+	local split = Container("SplitContainerItem")
+	if split then
+		pcall(split, state.bag, state.slot, amount)
+	end
+end
+
+local function CursorEmpty()
+	if type(CursorHasItem) ~= "function" then
+		return true
+	end
+	local ok, held = pcall(CursorHasItem)
+	return ok and not ns.IsSecret(held) and held ~= true
+end
+
+local function Split(button, state)
+	if state.kind ~= "bank" or not Modified("SPLITSTACK") or not CursorEmpty() then
+		return
+	end
+	if Fighting() then
+		Say(SAY.fight)
+		return
+	end
+	if not BankLive() then
+		return
+	end
+	local info = Info(state.bag, state.slot)
+	if info == nil or ns.IsSecret(info.isLocked) or info.isLocked == true then
+		return
+	end
+	local count = Plain(info.stackCount)
+	local frame = SplitBox()
+	if not Whole(count) or count <= 1 or frame == nil then
+		return
+	end
+	if rawget(button, "SplitStack") ~= BankSplit then
+		button.SplitStack = BankSplit
+	end
+	pcall(frame.OpenStackSplitFrame, frame, count, button, "BOTTOMLEFT", "TOPLEFT")
 end
 
 local function Use(state, mouse)
@@ -1174,7 +1230,9 @@ local function Clicked(button, mouse)
 		return
 	end
 	if Modified(nil) then
-		Linked(state)
+		if not Linked(state) then
+			Split(button, state)
+		end
 	elseif state.kind ~= "offline" then
 		Use(state, mouse)
 	end
@@ -1428,6 +1486,36 @@ function Buttons.Unsplit(button)
 			Unsplit(made)
 		end
 	end
+end
+
+function Buttons.CloseSplit(which)
+	local frame = SplitBox()
+	if frame == nil then
+		return
+	end
+	local okShown, shown = pcall(frame.IsShown, frame)
+	local okOwner, owner = pcall(rawget, frame, "owner")
+	local okDown, down = pcall(rawget, frame, "down")
+	if not (okShown and okOwner and okDown) or ns.IsSecret(shown) or shown ~= true or ns.IsSecret(owner) or type(owner) ~= "table" then
+		return
+	end
+	local state = states[owner]
+	if state == nil or state.kind ~= (which == "bank" and "bank" or "live") then
+		return
+	end
+	if down ~= nil and (ns.IsSecret(down) or type(down) ~= "table") then
+		return
+	end
+	for key in pairs(down or NONE) do
+		if ns.IsSecret(key) or type(key) ~= "string" or type(GetBindingAction) ~= "function" then
+			return
+		end
+		local okAction, action = pcall(GetBindingAction, key)
+		if not okAction or ns.IsSecret(action) or (action ~= nil and action ~= "") then
+			return
+		end
+	end
+	pcall(frame.Hide, frame)
 end
 
 function Buttons.ShowAll(on)

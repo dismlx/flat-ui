@@ -51,6 +51,7 @@ local SAY = {
 	full = "You have 20 sections, the most. Delete one to make another.",
 	newBuy = "Buy %s into your bags first, then drop it on New section.",
 	newNowhere = "%s is not in your bags. Put it there first, then drop it on New section.",
+	split = "Put the part of %s you split off in a free slot first.",
 }
 local NOTES = { make = "Enter makes it, Escape cancels.", rename = "Enter renames it, Escape cancels." }
 local TIPS = {
@@ -62,6 +63,7 @@ local TIPS = {
 	noRoom = "Your bags have no free slot for it. Make room first.",
 	bagBar = "A bag goes in with the Bag slots row of the bag window.",
 	keepOutside = "Only an item of your bags can be pinned.",
+	split = "Put the part you split off in a free slot first.",
 	move = "%s to move it into your bags and keep it in %s.",
 	buy = "%s to buy it into a free slot of your bags and keep it in %s.",
 	asks = "The game asks before it buys this item. Buy it into your bags first.",
@@ -1250,10 +1252,26 @@ local function MerchantItem(index)
 	return { id = id, link = Link(Ask(GetMerchantItemLink, index)), merchant = index, outside = true, bagBar = false }
 end
 
+local split = nil
+
+local function SplitPart(held)
+	local from = split
+	if from == nil or held.worn ~= nil or not (held.nowhere or (held.bag == from.bag and held.slot == from.slot)) then
+		return
+	end
+	if Whole(Ask(Container("GetContainerItemID"), from.bag, from.slot)) ~= held.id then
+		return
+	end
+	held.split, held.bag, held.slot, held.nowhere = true, from.bag, from.slot, nil
+end
+
 local function Cursor()
 	local ok, kind, id, link = pcall(GetCursorInfo)
 	if not ok or ns.IsSecret(kind) then
 		return nil
+	end
+	if kind ~= "item" then
+		split = nil
 	end
 	if kind == "merchant" then
 		return MerchantItem(id)
@@ -1282,6 +1300,7 @@ local function Cursor()
 			held.nowhere = (location == nil or okSlot) and held.bag == nil and held.worn == nil or nil
 		end
 	end
+	SplitPart(held)
 	held.outside = Outside(held.bag, held.worn)
 	held.bagBar = held.worn ~= nil and held.worn > LAST_WORN
 	return held
@@ -1301,9 +1320,24 @@ local function CursorHeld()
 	return okKind and (ns.IsSecret(kind) or kind ~= nil)
 end
 
+local function Splitting(bag, slot, amount)
+	bag, slot = Whole(bag), Whole(slot)
+	if bag and slot and ns.Finite(amount) and amount >= 1 and CursorHeld() then
+		split = { bag = bag, slot = slot }
+	else
+		split = nil
+	end
+end
+
 local function Clear()
 	if type(ClearCursor) == "function" then
 		pcall(ClearCursor)
+	end
+end
+
+local function Let(held)
+	if not held.split then
+		Clear()
 	end
 end
 
@@ -1361,7 +1395,7 @@ end
 
 local function ReadHeld()
 	local held = Cursor()
-	if held and held.outside and not held.bagBar then
+	if held and (held.outside or held.split) and not held.bagBar then
 		held.fits = FreeFor(held.id) ~= nil
 	end
 	if held and held.merchant then
@@ -1415,14 +1449,17 @@ local function Taken(sec, held)
 end
 
 local function Moves(st, held)
-	return held.outside and st.which == "bags" and st.mine == true and st.live == true
+	return (held.outside or held.split) == true and st.which == "bags" and st.mine == true and st.live == true
 end
 
 local function Accepts(st, sec, held)
 	if not held or held.nowhere then
 		return false
 	end
-	if held.outside and sec.key == "keep" then
+	if (held.outside or held.split) and sec.key == "keep" then
+		return false
+	end
+	if held.split and not Moves(st, held) then
 		return false
 	end
 	if Moves(st, held) then
@@ -1456,7 +1493,7 @@ local function Drop(target)
 	end
 	target.dropped = Now()
 	if Fighting() then
-		Clear()
+		Let(held)
 		print(FIGHT_LINE)
 		return
 	end
@@ -1464,6 +1501,10 @@ local function Drop(target)
 	if held.nowhere then
 		Clear()
 		Say(SAY.nowhere:format(name))
+		return
+	end
+	if held.split and (sec.key == "keep" or not Moves(st, held)) then
+		Say(SAY.split:format(name))
 		return
 	end
 	if held.merchant and (sec.key == "keep" or not Moves(st, held)) then
@@ -1485,24 +1526,24 @@ local function Drop(target)
 		local toBag, toSlot = FreeFor(held.id)
 		local pickup = Container("PickupContainerItem")
 		if not toBag or type(pickup) ~= "function" then
-			Clear()
+			Let(held)
 			Say(SAY.noRoom:format(name))
 			return
 		end
 		if Call(B.Categories, "Takes", held.id, sec.key, held.link, held.bag, held.slot) ~= true then
-			Clear()
+			Let(held)
 			return
 		end
 		pcall(pickup, toBag, toSlot)
 		if CursorHeld() then
-			Clear()
+			Let(held)
 			Say(SAY.notPut:format(name))
 			return
 		end
 		if Call(B.Categories, "File", held.id, sec.key, held.link, toBag, toSlot) == true then
 			Call(B, "Part", "pins", Call, B.Pins, "Left", held.id, toBag, toSlot)
 			Custom.Arriving(st.which, toBag, toSlot, held.id)
-			Custom.Took(st.which, sec.key, held.id, true, held.merchant and sec.key ~= "junk" and FLASH.bought:format(name) or nil)
+			Custom.Took(st.which, sec.key, held.id, not held.split or held.outside, held.merchant and sec.key ~= "junk" and FLASH.bought:format(name) or nil)
 		end
 		return
 	end
@@ -1519,16 +1560,63 @@ function Custom.DropOn(st, sec)
 	return true
 end
 
+local function PutDown(held)
+	local name = Plain(ItemName(held.id))
+	local toBag, toSlot = FreeFor(held.id)
+	local pickup = Container("PickupContainerItem")
+	if not toBag or type(pickup) ~= "function" then
+		Say(SAY.noRoom:format(name))
+		return nil
+	end
+	pcall(pickup, toBag, toSlot)
+	if CursorHeld() then
+		Say(SAY.notPut:format(name))
+		return nil
+	end
+	return toBag, toSlot
+end
+
+function Custom.Split()
+	local held = Cursor()
+	return held ~= nil and held.split == true
+end
+
+function Custom.PutDown(st, free)
+	local held = type(st) == "table" and Cursor() or nil
+	if not (held and held.split) then
+		return false
+	end
+	if Fighting() then
+		print(FIGHT_LINE)
+	elseif free and Moves(st, held) then
+		PutDown(held)
+	end
+	return true
+end
+
 function Custom.DropNew(st, anchor)
 	if type(st) ~= "table" then
 		return
 	end
+	local held = Cursor()
 	if Fighting() then
-		Clear()
+		if held then
+			Let(held)
+		end
 		print(FIGHT_LINE)
 		return
 	end
-	local held = Cursor()
+	if held and held.split then
+		if not Moves(st, held) then
+			Say(SAY.split:format(Plain(ItemName(held.id))))
+			return
+		end
+		local bag, slot = PutDown(held)
+		if bag then
+			Custom.Ask({ mode = "make", item = { id = held.id, link = held.link, bag = bag, slot = slot }, anchor = anchor, which = st.which })
+		end
+		return
+	end
 	Clear()
 	if not held then
 		return
@@ -1614,6 +1702,8 @@ local function HeldLine(st, sec, held, verb)
 	local label = Plain(sec.label or sec.key)
 	if held.nowhere then
 		return TIPS.nowhere, true
+	elseif held.split and (sec.key == "keep" or not Moves(st, held)) then
+		return TIPS.split, true
 	elseif held.outside and sec.key == "keep" then
 		return TIPS.keepOutside, true
 	elseif Moves(st, held) and held.bagBar then
@@ -2171,4 +2261,13 @@ end)
 
 ns.AddStart(KEY, function()
 	Part(Custom.Sweep)
+end)
+
+ns.FollowTable(_G.C_Container, "SplitContainerItem", Splitting)
+
+ns.AddEvent(KEY, "CURSOR_CHANGED", function()
+	local ok, kind = pcall(GetCursorInfo)
+	if ok and not ns.IsSecret(kind) and kind == nil then
+		split = nil
+	end
 end)
