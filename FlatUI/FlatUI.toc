@@ -180,6 +180,10 @@ ErrandsRanks.lua
 ErrandsLevelling.lua
 ErrandsNavigation.lua
 ErrandsBulkBuy.lua
+QuestLinesData.lua
+QuestLines.lua
+QuestLinesCard.lua
+QuestLinesWindow.lua
 Bags.lua
 BagsData.lua
 BagsCategories.lua

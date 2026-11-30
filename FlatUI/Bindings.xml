@@ -45,6 +45,8 @@
 	</Binding>
 	<Binding name="CLICK FlatUITrinketKey:LeftButton" category="Flat UI">
 	</Binding>
+	<Binding name="CLICK FlatUIQuestLinesKey:LeftButton" category="Flat UI">
+	</Binding>
 	<Binding name="CLICK FlatUICopyKey:LeftButton" category="Flat UI">
 	</Binding>
 </Bindings>

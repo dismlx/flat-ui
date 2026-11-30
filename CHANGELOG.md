@@ -1,6 +1,12 @@
 ## 0.5.55
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Quest lines: new page **Quest lines** under **Helpers** (on). It follows long quest lines that take days, step by step, with only the steps of your faction and class: **Dungeon Set 2** (tier 0.5), from Deliana in Ironforge or Mokvar in Orgrimmar through Mux, Anthion Harmon, Bodley and Lord Valthalak to the last class hand-in, the **Upper Blackrock Spire** key, the **Scholomance** key and **Onyxia's Lair** attunement. What is done is read from the game, for each character.
+- Quest lines: `/flatui lines` opens the **Quest lines** window. Each step reads done, in your quest log, ready to hand in, next or later, and the next one says who gives it and where, what to bring with how many are in your bags and bank, and the gold, reputation, level or key it needs, such as Honored with the Argent Dawn for the Hallowed Brazier. A step done later counts the steps before it as done.
+- Quest lines: **Follow** in the window, or taking a quest of a line (**Follow a line as you take its quest**, on), puts a small **Next step card** on screen (**Next step card**, on) with the step to do now and what is still missing, for up to three lines. It changes as you take, progress and hand in quests; click it for the window, and move it with `/flatui move`.
+- Quest lines: handing in a step of a line you follow says the next one in chat (**Say the next step in chat**, on). `/flatui lines next` says it for each line you follow, and `/flatui lines ids` lists the quest IDs the game counts as done. A key for the window is under Flat UI in the game's Key Bindings.
+- Setup: a **Quest lines** step after **Errands**.
+- Test mode: the **Next step card** shows a sample line.
 
 ## 0.5.54
 

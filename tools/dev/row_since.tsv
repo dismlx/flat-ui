@@ -1373,6 +1373,11 @@ pulse.spots	0.5.11
 pulse.time	0.5.7
 pulse.unignore	0.5.7
 pulse.when	0.5.49
+questlines.autoFollow	0.5.55
+questlines.card	0.5.55
+questlines.enabled	0.5.55
+questlines.say	0.5.55
+questlines.window	0.5.55
 resource.alt	0.4.82
 resource.backdrop	0.4.82
 resource.barrier	0.5.43

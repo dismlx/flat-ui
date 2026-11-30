@@ -1,4 +1,4 @@
-The **Helpers** group takes small chores off your hands: selling, repairs, quests and popups on **Errands**, drink and health macros, a bar of consumables, one key to mount, and the aids of **World and cursor**. Each of the first four pages has its own switch at the top, and each row of **World and cursor** turns its own aid on or off.
+The **Helpers** group takes small chores off your hands: selling, repairs, quests and popups on **Errands**, long quest lines on **Quest lines**, drink and health macros, a bar of consumables, one key to mount, and the aids of **World and cursor**. Each of the first five pages has its own switch at the top, and each row of **World and cursor** turns its own aid on or off.
 
 ## Errands
 
@@ -89,6 +89,65 @@ The **General** tab holds the merchant, loot and trainer errands.
 | `/flatui rank <spell>` | Keeps that rank of the spell on your bars, or stops keeping it (a spell link or ID). |
 | `/way 45 61` | Puts a pin on your map. `/way clear` takes it off. |
 | `/flatui way 45 61` | The same, when another addon has `/way`. |
+
+## Quest lines
+
+The **Quest lines** page follows quest lines that take days, step by step, with only the steps of your faction and class. **Quest lines** is on as Flat UI comes, and `/flatui lines` opens its window. Four lines are in it:
+
+- **Dungeon Set 2** (tier 0.5): the chain that turns your class's eight Dungeon Set 1 pieces into Dungeon Set 2, from Deliana in Ironforge or Mokvar in Orgrimmar through Mux in Gadgetzan, Anthion Harmon at Stratholme, Falrin Treeshaper in Dire Maul, Bodley in Blackrock Mountain and Lord Valthalak to the last class hand-in. 29 steps for every class and faction.
+- **Upper Blackrock Spire key**: Vaelan's two quests for the Seal of Ascension, which three Dungeon Set 2 steps and Onyxia's Lair attunement need.
+- **Scholomance key**: the eight quests from Chillwind Camp (Alliance) or the Bulwark (Horde) to the Skeleton Key. Kormok, one of Bodley's bosses, is in Scholomance.
+- **Onyxia's Lair attunement**: the Alliance line from Helendis Riverhorn (16 steps) or the Horde line from Warlord Goretooth (12 steps), both ending at General Drakkisath for the Drakefire Amulet.
+
+### The window
+
+`/flatui lines`, the **Quest lines window** row of the page and a key under Flat UI in the game's Key Bindings open it. Escape closes it, and it can be dragged by its title bar or placed with `/flatui move`.
+
+- Four buttons at the top pick the line. Under them: how many steps are done, **Follow** or **Following**, and a sentence about the line. While your level is under the line's, it says so.
+- The **Next** panel shows the step to do now in full: who gives it and where, who takes it, what it needs (reputation, a key, a level), what to bring with how many are in your bags and how many only in the bank, the gold it costs, an item to buy at its list price, and how to get what it asks. Bodley's and Anthion Harmon's steps say they are seen only with the Extra-Dimensional Ghost Revealer in your bags, and the line warns you while the Revealer is not in your bags.
+- The list under it marks each step done, in your quest log, ready to hand in, next or later, with where its giver is. A click on a step shows it in the panel; a click on it again, or on the line's button, goes back to the next step. A click on a step in your quest log also opens the game's quest log, after a fight. Pointing at a step shows all it asks, with its quest ID.
+- A step done later counts the steps before it as done; pointing at one says "Counted done: a later step is done." This covers a quest the game no longer flags, or one you never had to take.
+- The foot sums the fees and buys still ahead, at list prices: 233g 33s 33c for all of Dungeon Set 2, before any reputation discount on the Hallowed Brazier.
+
+### The Next step card
+
+A line you follow gets a small card on screen (**Next step card**, on): the line and how many of its steps are done, the step to do now as **Next**, **In your log** or **Ready to hand in**, the person to see and where, and what is still missing, in red. Up to three lines show; a fourth adds a line that says so.
+
+- **Follow** in the window, or `/flatui lines follow set2`, follows a line; **Following**, or `/flatui lines stop set2`, stops.
+- **Follow a line as you take its quest** (on): taking a quest of a line you do not follow starts following it, with a line in chat. A line you stopped following is left alone.
+- Nothing is followed after the update, so no card shows until you follow a line or take one of its quests. A line that is done leaves the card with one line in chat.
+- A click on the card opens the window on that line, and pointing at it shows every need with the counts in your bags and bank.
+- In a fight the card eases to **Opacity in combat** of the **Quests and loot** page, and comes back as you point at it.
+- `/flatui move` places it; it grows downward from its top right corner.
+
+### In chat
+
+**Say the next step in chat** (on): as you hand in a step of a line you follow, one line names the next step, who gives it and where, and what is still missing, as "Flat UI: Dungeon Set 2, 3 of 29 done. Next: Hunting for Ectoplasm, from Mux Manascrambler in Gadgetzan, Tanaris. Bring: 12 Scorched Ectoplasm, 12 Frozen Ectoplasm, 12 Stable Ectoplasm."
+
+### What it reads and keeps
+
+What is done is read from the game each time it is needed, and only for the lines you follow and the one the window shows: nothing is read while nothing needs it. Only the lines you follow, the ones you stopped and the last line the window showed are kept, for each character. A quest in your log brings its own objectives, and its counts win over the ones written for the line.
+
+The class hand-ins of Dungeon Set 2 on Forever have their own quest IDs. Flat UI finds them by any of their IDs or by their name in your quest log, and `/flatui lines ids` lists what the game counts as done, to check.
+
+Not confirmed yet, and shown as such: on Forever, Three Kings of Flame may ask for the Ash of Asharell in place of the Cinder of Cynders (either counts), and Warlord's Command may come after another quest from Warlord Goretooth. Prices are list prices.
+
+### Not tracked yet
+
+- Epic class mounts: the material counts and the order of the steps differ between sources.
+- Map pins for the steps: the positions are not confirmed.
+- The Blackrock Mountain doors and the Scholomance city criers, which never block a line.
+
+### Quest lines commands
+
+| Command | What it does |
+| --- | --- |
+| `/flatui lines` | Opens or closes the window |
+| `/flatui lines set2` | Opens it on a line: `set2`, `tier`, `0.5` or `dungeon`; `spire`, `ubrs` or `seal`; `scholo`, `scholomance` or `skeleton`; `onyxia`, `ony` or `drakefire` |
+| `/flatui lines follow <line>` | Follows the line on the card |
+| `/flatui lines stop <line>` | Stops following it |
+| `/flatui lines next` | Says the next step of each line you follow, or of each line you started |
+| `/flatui lines ids` | Lists the quest IDs of the window's line, or the first followed one, that the game counts as done or that are in your log |
 
 ## Drink and health macros
 

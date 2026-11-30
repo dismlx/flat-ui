@@ -1775,6 +1775,13 @@ ns.SETUP_STEPS = {
 		{ "errands.wayArrive", "o", "behaviour", "Takes the pin /way set off the map as you reach it, with a chime and a line in chat." },
 		{ "errands.navigation", "o", "behaviour", "Turns on the game's in-game navigation, a marker with its distance over the quest or map pin you track." },
 	} },
+	{ id = "questlines", area = "Quest lines", title = "Quest lines", draw = "mock-screen", built = false, rows = {
+		{ "questlines.enabled", "c", "behaviour", "Follows long quest lines such as Dungeon Set 2 step by step; /flatui lines opens them." },
+		{ "questlines.window", "o", "behaviour", "Opens the Quest lines window on one line." },
+		{ "questlines.card", "c", "behaviour", "Shows a small card with the next step of each line you follow: who, where and what is still missing." },
+		{ "questlines.autoFollow", "o", "behaviour", "Starts following a line when you take one of its quests." },
+		{ "questlines.say", "o", "behaviour", "Says the next step in chat when you hand in a step of a line you follow." },
+	} },
 	{ id = "datapanels", area = "Data panels", title = "Data panels", draw = "mock-screen", built = false, rows = {
 		{ "datapanels.enabled", "c", "behaviour", "Shows panels of text with your bag space, gold, durability and more, placed with the movers." },
 		{ "datapanels.top", "c", "behaviour", "Shows the panel at the top of the screen." },
