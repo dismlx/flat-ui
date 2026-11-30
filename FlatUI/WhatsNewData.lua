@@ -10,6 +10,7 @@ ns.WhatsNewData = {
 			"UI scale: one-pixel lines stay one pixel at the new scale: the spell queue mark of your cast bar, the interrupt strip of the target and focus cast bars, the soft proc glow on action buttons, trackers and the Overpower icon, the round class icon on nameplates, the gear comparison rules and the setup previews.",
 			"Data panels: a stream menu open when the UI scale changes closes, so it does not run off the screen.",
 			"Ready-made looks and imports: positions fitted for a look that turns \001Custom UI scale\002 off are fitted to the game's own scale, which comes back, and a scale the game refused is fitted to the scale it applied.",
+			"Options window: the \001Search\002 box in the title bar takes clicks again. The title bar, which moves the window, lay level with it and took the clicks, so only Ctrl+F put the cursor in it; the box now lies above the title bar, also in a fight.",
 		},
 		rows = {},
 	},

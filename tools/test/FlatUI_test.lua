@@ -61606,6 +61606,68 @@ function PT.runBuild()
 
 	TOC.guard(function()
 		local W = PT.open()
+		local box = PT.searchBox(W)
+		local function takes(f)
+			return f.mouse == true or (f.objectType == "EditBox" and f.mouse ~= false)
+		end
+		local function click(fx)
+			local x, y = PT.centre(W, box, fx)
+			W.cursor = { x, y }
+			local best, level, tie, over = nil, nil, false, {}
+			for _, f in ipairs(PT.frames(W)) do
+				local clipped = false
+				for _, scroll in ipairs(PT.clips(W, f)) do
+					clipped = clipped or not PT.contains(W, scroll, x, y)
+				end
+				if takes(f) and PT.shown(W, f) and PT.contains(W, f, x, y) and not clipped then
+					if f ~= box and f.level >= box.level then
+						over[#over + 1] = tostring(f.objectType) .. "@" .. tostring(f.level)
+					end
+					if best == nil or f.level > level then
+						best, level, tie = f, f.level, false
+					elseif f.level == level then
+						tie = true
+					end
+				end
+			end
+			local top = not tie and best or nil
+			if top then
+				PT.fire(top, "OnMouseDown", "LeftButton")
+				if top.objectType == "EditBox" then top.SetFocus() end
+				PT.fire(top, "OnMouseUp", "LeftButton")
+			end
+			return top, over
+		end
+		local function keys(text)
+			for ch in text:gmatch(".") do
+				if box.focus then
+					box.editText = PT.kept(box, box.editText .. ch)
+					PT.fire(box, "OnTextChanged", true)
+				end
+			end
+		end
+		local top, over = click()
+		keys("border")
+		check("search box: a click at its middle lands on the box, no frame of the window lies level with it or above it there, and it takes the cursor and the typed letters",
+			top == box and #over == 0 and box.focus == true and box.editText == "border" and PT.title(W) == "Search",
+			tostring(top and top.objectType) .. " " .. box.level .. " " .. table.concat(over, ",") .. " " .. tostring(box.focus) .. " " .. box.editText)
+		PT.fire(box, "OnEscapePressed")
+		PT.type(box, "")
+		box.ClearFocus()
+		local topLeft, overLeft = click(0.1)
+		check("search box: a click on the word Search at its left lands on the box too", topLeft == box and #overLeft == 0 and box.focus == true, table.concat(overLeft, ","))
+		box.ClearFocus()
+		W.combat = true
+		local topFight, overFight = click()
+		keys("shape")
+		check("search box: in a fight a click puts the cursor in it and the letters go in", topFight == box and #overFight == 0 and box.focus == true and box.editText == "shape"
+			and PT.title(W) == "Search" and #W.violations == 0 and #W.errors == 0, PT.joined(W.violations) .. PT.joined(W.errors))
+		W.combat = false
+		PT.clean(W, "search box clicks")
+	end)
+
+	TOC.guard(function()
+		local W = PT.open()
 		local GROUPS = { { "Look", { "Flat UI", "Fonts" } }, { "Frames and bars", { "Unit frames", "Nameplates", "Cast bars", "Personal resource display", "Swing timers" } },
 			{ "Action bars", { "Action bars", "Bar block", "Class and item bars" } },
 			{ "Combat", { "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns", "Combat text" } },

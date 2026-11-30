@@ -3395,6 +3395,7 @@ local function BuildLeft(window)
 	end)
 
 	local box = Field(window, 360, 40)
+	box:SetFrameLevel(window:GetFrameLevel() + 6)
 	box:SetHeight(22)
 	box:SetPoint("TOPLEFT", window, "TOPLEFT", 256, -7)
 	local hint = Dim(Label(box, "GameFontHighlight", "LEFT"))
