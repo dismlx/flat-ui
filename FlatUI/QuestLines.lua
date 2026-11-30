@@ -52,7 +52,7 @@ local T = {
 	WORN = ", worn: take it off to hand it in",
 	AHEAD = "Fees and buys ahead: %s, at list prices.",
 	AHEAD_NONE = "No fees or buys ahead.",
-	FOR = "For a %s %s.",
+	FOR = { A = "For an Alliance %s.", H = "For a Horde %s." },
 	FOR_ANY = "For this character.",
 	SAY_REP = " Needs %s with the %s.",
 	SAY_KEY = " Needs %s.",
@@ -121,7 +121,7 @@ function L.Opt(key)
 end
 
 function L.Fighting()
-	return L.Ask(InCombatLockdown) == true
+	return L.fight == true or L.Ask(InCombatLockdown) == true
 end
 
 function L.Now()
@@ -891,7 +891,7 @@ function L.Item(id, need, set, alt)
 	end
 	local worn = set and L.Worn(id) or false
 	return { id = id, name = L.ItemName(id), need = need, bags = bags, bank = bank, have = bags + bank, worn = worn,
-		short = worn or bags + bank < need }
+		short = worn or bags < need }
 end
 
 function L.AddItems(info, list, alt)
@@ -945,7 +945,7 @@ function L.Key(info, key)
 	end
 	local had = line.done ~= nil and L.Has(line.done)
 	local state = L.states[key]
-	if not had and not (state and state.side == L.who.side and state.known) then
+	if not had and not (state and state.side == L.who.side and state.known and state.round == L.round) then
 		state = L.Compute(key)
 	end
 	had = had or (state ~= nil and state.complete)
@@ -960,7 +960,7 @@ end
 
 function L.Gates(info, state, i, per)
 	local step, line = state.steps[i], state.line
-	if step.rep then
+	if step.rep and not (step.buy and L.Has(step.buy[1])) then
 		local reaction = L.Reaction(step.rep[1])
 		if reaction and reaction < step.rep[2] then
 			local faction = D.factions[step.rep[1]] or tostring(step.rep[1])
@@ -1045,7 +1045,7 @@ function L.Live(info, member)
 				matched = true
 				if objective.need then
 					item.need = objective.need
-					item.short = item.worn or item.have < item.need
+					item.short = item.worn or item.bags < item.need
 				end
 			end
 		end
@@ -1146,8 +1146,9 @@ end
 
 function L.ForWho()
 	local who = L.who
-	if who.faction and who.className then
-		return T.FOR:format(who.faction, who.className)
+	local line = T.FOR[who.side or ""]
+	if line and who.className then
+		return line:format(who.className)
 	end
 	return T.FOR_ANY
 end
@@ -1156,7 +1157,7 @@ function L.Missing(info)
 	local list = {}
 	for _, item in ipairs(info.bring) do
 		if item.short then
-			list[#list + 1] = item.worn and item.name or ("%d %s"):format(math.max(1, item.need - item.have), item.name)
+			list[#list + 1] = item.worn and item.name or ("%d %s"):format(math.max(1, item.need - item.bags), item.name)
 		end
 	end
 	if #list > 3 then
@@ -1321,9 +1322,7 @@ function L.Accepted(a, b)
 		if key and not saved.stopped[key] and not L.IsFollowed(key) then
 			saved.follow[#saved.follow + 1] = key
 			L.Write(saved)
-			if L.Opt("say") == true then
-				print(T.FOLLOWING:format(D.lines[key].label, key))
-			end
+			print(T.FOLLOWING:format(D.lines[key].label, key))
 			L.Sync()
 		end
 	end
@@ -1448,6 +1447,7 @@ ns.Register(KEY, {
 	label = "Quest lines",
 	counted = false,
 	Start = function()
+		L.fight = L.Ask(InCombatLockdown) == true
 		if L.entered then
 			L.Dirty()
 		end
@@ -1457,6 +1457,7 @@ ns.Register(KEY, {
 	end,
 	events = {
 		PLAYER_ENTERING_WORLD = function()
+			L.fight = L.Ask(InCombatLockdown) == true
 			L.Run(L.Entered)
 		end,
 		QUEST_ACCEPTED = function(a, b)
@@ -1502,9 +1503,11 @@ ns.Register(KEY, {
 			L.Dirty()
 		end,
 		PLAYER_REGEN_DISABLED = function()
+			L.fight = true
 			L.Sync()
 		end,
 		PLAYER_REGEN_ENABLED = function()
+			L.fight = false
 			L.Run(L.Peace)
 		end,
 	},
@@ -1521,14 +1524,14 @@ ns.Register(KEY, {
 		QUEST_REMOVED = function(...)
 			return L.Clean(...)
 		end,
-		QUEST_DATA_LOAD_RESULT = function(...)
-			return L.Clean(...)
+		QUEST_DATA_LOAD_RESULT = function(id, ok)
+			return L.Clean(id, ok) and ns.Finite(id) and L.requested[id] == true and ok == true
 		end,
-		GET_ITEM_INFO_RECEIVED = function(...)
-			return L.Clean(...)
+		GET_ITEM_INFO_RECEIVED = function(id, ok)
+			return L.Clean(id, ok) and ns.Finite(id) and D.items[id] ~= nil and ok == true
 		end,
-		ITEM_DATA_LOAD_RESULT = function(...)
-			return L.Clean(...)
+		ITEM_DATA_LOAD_RESULT = function(id, ok)
+			return L.Clean(id, ok) and ns.Finite(id) and D.items[id] ~= nil and ok == true
 		end,
 		PLAYERBANKSLOTS_CHANGED = function(...)
 			return L.Clean(...)

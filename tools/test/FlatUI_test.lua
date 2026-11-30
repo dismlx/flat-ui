@@ -111988,6 +111988,7 @@ TOC.guard(function()
 	end
 	check("questlines: by title: an Alliance Shaman with Just Compensation in the log under another id has step 8 in the log and steps 1 to 7 done, seen from a later step",
 		sa.marks[8] == "log" and sa.next == 8 and sa.count == 7 and later)
+	check("questlines: who: the window foot reads For an Alliance Shaman for an Alliance character", A.L.ForWho() == "For an Alliance Shaman.", A.L.ForWho())
 
 	local B = QL.world({ done = { [8994] = true } })
 	QL.open(B)
@@ -111999,6 +112000,15 @@ TOC.guard(function()
 	text = QL.window(B)
 	check("questlines: done by a later step: only Final Preparations done reads 25 of 29, next Mea Culpa, with the Spire key not yet, then had once the Seal of Ascension is in the bags",
 		ok8 and has(text, "Needs the Upper Blackrock Spire key: you have it."), text)
+	local B2 = QL.world({ done = { [8994] = true } })
+	QL.open(B2)
+	local before8 = has(QL.window(B2), "Needs the Upper Blackrock Spire key: not yet (Spire key, 0 of 2).")
+	B2.q.done[4742], B2.q.done[4743] = true, true
+	B2.fire("QUEST_LOG_UPDATE")
+	QL.wait(B2, 1)
+	text = QL.window(B2)
+	check("questlines: key gate: a key line neither followed nor shown is read again each round, so finishing its quests reads you have it without the Seal in the bags",
+		before8 and has(text, "Needs the Upper Blackrock Spire key: you have it.") and (B2.q.bags[12344] or 0) == 0, text)
 
 	local function details(q, key, index)
 		local W = QL.world(q)
@@ -112044,20 +112054,41 @@ TOC.guard(function()
 			end
 		end
 	end
+	local i11d = details({ bank = { [22381] = 15 } }, "set2", 1)
+	local banked = item(i11d, "Silithus Venom Sample")
 	local stable = item(i11b, "Stable Ectoplasm")
 	local cinder = item(i11c, "Cinder of Cynders")
 	check("questlines: items: bags and bank add up with the bank part said, a worn piece says to take it off, the quest log's own count wins, the Ash of Asharell counts for the Cinder",
 		LE.ItemText(item(i11, "Silithus Venom Sample")) == "Silithus Venom Sample 10/15 (3 in the bank)" and has(LE.ItemText(item(i11, "Magister's Bindings")), "worn: take it off to hand it in")
 		and stable ~= nil and stable.need == 10 and cinder ~= nil and cinder.have == 1, LE.ItemText(item(i11, "Silithus Venom Sample")))
+	check("questlines: items: a count held only in the bank reads in full but stays red and is still to bring, since only the bags can hand it in",
+		LE.ItemText(banked) == "Silithus Venom Sample 15/15 (15 in the bank)" and banked.short == true and has(LE.Missing(i11d), "15 Silithus Venom Sample"), LE.Missing(i11d))
 
 	local i12 = details({ done = { [9032] = true }, rep = 5 }, "set2")
 	local i12b = details({ done = { [9032] = true }, rep = 6 }, "set2")
 	local i12c = details({ level = 56 }, "set2", 1)
 	local i12d = details({ done = { [8947] = true } }, "set2", 12)
 	local i12e = details({ done = { [8947] = true }, bank = { [22115] = 1 } }, "set2", 12)
+	local i12f = details({ done = { [9032] = true }, rep = 5, bags = { [22014] = 1 } }, "set2")
 	check("questlines: gates: Friendly at Three Kings of Flame needs Honored, Honored is met, a level under 58 says so, and the Ghost Revealer is asked for from step 8",
 		has(lines(i12), "Needs Honored with the Argent Dawn; you are Friendly.") and not has(lines(i12b), "Needs Honored") and has(lines(i12c), "From level 58; you are 56.")
 		and has(lines(i12d), "Keep the Extra-Dimensional Ghost Revealer in your bags") and has(lines(i12e), "Extra-Dimensional Ghost Revealer: it is in your bank."), lines(i12))
+	check("questlines: gates: with the Hallowed Brazier already held, Three Kings of Flame no longer asks for Honored", not has(lines(i12f), "Needs Honored") and has(lines(i12f), "Hallowed Brazier"), lines(i12f))
+
+	local G = QL.world({ done = { [9032] = true }, rep = 5 })
+	QL.open(G)
+	local panelRaw = G.rawOf[G.ns.QuestLinesView.panel]
+	local inside, shownLines = true, {}
+	for _, t in ipairs(panelRaw.regions or {}) do
+		if t.kind == "FontString" and t.shown and type(t.text) == "string" and t.text ~= "" and t.points[1] and t.points[1][5] then
+			shownLines[#shownLines + 1] = QL.plain(t.text)
+			inside = inside and -t.points[1][5] + 13 <= panelRaw.height
+		end
+	end
+	local panelText = table.concat(shownLines, "\n")
+	check("questlines: panel: Three Kings of Flame with its gates red keeps every line inside the Next panel, the gates first, and says and more for what is left out",
+		inside and panelRaw.height <= 160 and has(panelText, "Needs Honored with the Argent Dawn; you are Friendly.") and has(panelText, "Needs the Upper Blackrock Spire key")
+		and has(panelText, "and more: point at the step"), panelText)
 
 	local C = QL.world()
 	QL.open(C)
@@ -112095,9 +112126,12 @@ TOC.guard(function()
 	H3.fire("QUEST_ACCEPTED", 8923)
 	local H4 = QL.world({}, { options = { ["questlines.autoFollow"] = false } })
 	H4.fire("QUEST_ACCEPTED", 8923)
-	check("questlines: follow on accept: taking a quest of a line follows it with a line in chat, for either payload; a stopped line and the switch off leave it",
+	local H5 = QL.world({}, { options = { ["questlines.say"] = false } })
+	H5.fire("QUEST_ACCEPTED", 8923)
+	local quietSay = QL.said(H5)
+	check("questlines: follow on accept: taking a quest of a line follows it with a line in chat, for either payload and with Say the next step in chat off; a stopped line and the switch off leave it",
 		H.L.IsFollowed("set2") and first == "Flat UI: following Dungeon Set 2. /flatui lines stop set2 stops it." and H2.L.IsFollowed("set2") and not H3.L.IsFollowed("set2")
-		and not H4.L.IsFollowed("set2") and #QL.said(H4) == 0, first)
+		and not H4.L.IsFollowed("set2") and #QL.said(H4) == 0 and H5.L.IsFollowed("set2") and quietSay == first, quietSay)
 
 	local S = QL.world()
 	QL.follow(S, "set2")
@@ -112138,25 +112172,42 @@ TOC.guard(function()
 	end
 	QL.wait(R, 1)
 	local one = R.L.walks - walks
-	R.combat = true
+	R.ns.Set("hud.trackerCombat", 40)
+	QL.wait(R, 1)
+	local alpha = R.rawOf[R.env.FlatUIQuestCard].alpha
 	R.fire("PLAYER_REGEN_DISABLED")
+	R.combat = true
+	local eased = R.rawOf[R.env.FlatUIQuestCard].alpha
 	local before = R.L.walks
 	R.fire("QUEST_LOG_UPDATE")
 	QL.wait(R, 2)
 	local held = R.L.walks == before
-	local alpha = R.rawOf[R.env.FlatUIQuestCard].alpha
-	R.ns.Set("hud.trackerCombat", 40)
-	R.ns.QuestCardSync()
-	local eased = R.rawOf[R.env.FlatUIQuestCard].alpha
-	R.combat = false
 	R.fire("PLAYER_REGEN_ENABLED")
+	R.combat = false
+	QL.wait(R, 1)
+	local after = R.L.walks
+	for _ = 1, 10 do
+		R.fire("GET_ITEM_INFO_RECEIVED", 12345678, true)
+		R.fire("ITEM_DATA_LOAD_RESULT", 12345678, true)
+		R.fire("QUEST_DATA_LOAD_RESULT", 12345678, true)
+	end
+	R.fire("GET_ITEM_INFO_RECEIVED", 22381, false)
+	QL.wait(R, 1)
+	local others = R.L.walks == after
+	R.fire("GET_ITEM_INFO_RECEIVED", 22381, true)
 	QL.wait(R, 1)
 	check("questlines: throttle: twenty log events and ten bag events read the log once, a fight holds the read until it ends, and the card eases to Opacity in combat",
-		one == 1 and held and R.L.walks == before + 1 and alpha == 1 and eased == 0.4 and R.rawOf[R.env.FlatUIQuestCard].alpha == 1, one .. " " .. tostring(held) .. " " .. tostring(eased))
+		one == 1 and held and after == before + 1 and alpha == 1 and eased == 0.4 and R.rawOf[R.env.FlatUIQuestCard].alpha == 1, one .. " " .. tostring(held) .. " " .. tostring(eased))
+	check("questlines: throttle: item and quest data of the game at large read nothing; an item of a line, loaded, reads the log once",
+		others and R.L.walks == after + 1, tostring(others) .. " " .. (R.L.walks - after))
 
 	local K = QL.world()
+	K.env.UISpecialFrames = {}
 	K.slash("lines")
 	local opened = QL.shown(K, "FlatUIQuestLines")
+	local keyRaw = K.rawOf[K.env.FlatUIQuestLines]
+	check("questlines: keys: the window takes no keys of its own, so moving and casting work while it is open in a fight; Escape closes it as a listed window",
+		keyRaw.scripts.OnKeyDown == nil and keyRaw.propagate == nil and #K.env.UISpecialFrames == 1 and K.env.UISpecialFrames[1] == "FlatUIQuestLines")
 	K.slash("lines")
 	local closed = not QL.shown(K, "FlatUIQuestLines")
 	K.slash("lines ony")
@@ -112233,6 +112284,8 @@ TOC.guard(function()
 		"GHOST", "COSTS", "BUY", "REP", "KEY_HAD", "KEY_NOT", "LEVEL", "BANK_KEEP", "BOSS", "WHERE", "ONE_OF", "AHEAD", "AHEAD_NONE", "FOR", "FOR_ANY" }) do
 		copy[#copy + 1] = LE.T[key]
 	end
+	copy[#copy + 1] = LE.T.FOR.A
+	copy[#copy + 1] = LE.T.FOR.H
 	copy[#copy + 1] = LE.T.HELP[1]
 	copy[#copy + 1] = LE.T.HELP[2]
 	for _, line in ipairs(base.ns.QuestLinesWindowLines()) do

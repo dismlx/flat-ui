@@ -322,7 +322,7 @@ function C.Tip(block)
 	end
 	for _, item in ipairs(info.bring) do
 		local tone = item.short and red or dim
-		pcall(tip.AddLine, tip, T.COUNTS:format(L.ItemText(item), item.bags, item.bank), tone[1], tone[2], tone[3], true)
+		pcall(tip.AddLine, tip, T.COUNTS:format(("%s %d/%d"):format(item.name, item.have, item.need), item.bags, item.bank) .. (item.worn and L.T.WORN or ""), tone[1], tone[2], tone[3], true)
 	end
 	for _, part in ipairs({ info.gold or false, info.buy or false }) do
 		if part then

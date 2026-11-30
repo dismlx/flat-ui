@@ -16,6 +16,7 @@ local T = {
 	STEP = "Step %d: %s",
 	BRING = "Bring:",
 	MORE = "and %d more: point at the step",
+	CUT = "and more: point at the step",
 	READING = "Reading your quest log...",
 	LATER = "Counted done: a later step is done.",
 	ID = "Quest ID %s",
@@ -100,11 +101,6 @@ end
 function U.Holding()
 	local mode = ns.MoversMode
 	return type(mode) == "table" and type(mode.Holding) == "function" and mode.Holding() == true
-end
-
-function U.Fighting()
-	local L = U.L()
-	return L ~= nil and L.Fighting()
 end
 
 function U.Tooltip()
@@ -275,6 +271,7 @@ function U.PanelText(index)
 	local text = V.texts[index]
 	if not text then
 		text = U.Label(V.panel, "GameFontHighlightSmall", "LEFT", K.INNER - 12)
+		text:SetWordWrap(true)
 		V.texts[index] = text
 	end
 	return text
@@ -333,25 +330,7 @@ function U.MakeFoot(frame)
 	V.forWho:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -K.PAD, K.FOOT)
 end
 
-function U.Keys(frame)
-	local function Board()
-		pcall(frame.EnableKeyboard, frame, true)
-		pcall(frame.SetPropagateKeyboardInput, frame, true)
-	end
-	if U.Fighting() and type(ns.OutOfCombat) == "function" then
-		ns.OutOfCombat(Board)
-	else
-		Board()
-	end
-	frame:SetScript("OnKeyDown", function(self, key)
-		local close = key == "ESCAPE"
-		if not U.Fighting() then
-			pcall(self.SetPropagateKeyboardInput, self, not close)
-		end
-		if close then
-			V.Close()
-		end
-	end)
+function U.Keys()
 	local list = _G.UISpecialFrames
 	if type(list) == "table" and not ns.IsSecret(list) then
 		for _, listed in ipairs(list) do
@@ -382,7 +361,7 @@ function U.Make()
 	U.MakePanel(frame)
 	U.MakeList(frame)
 	U.MakeFoot(frame)
-	U.Keys(frame)
+	U.Keys()
 	frame:SetScript("OnMouseWheel", function(_, delta)
 		U.Run(V.Scroll, delta)
 	end)
@@ -612,14 +591,21 @@ function P.Row(row, state, entry)
 	row.button:Show()
 end
 
-function P.Line(index, text, tone, y)
-	local line = U.PanelText(index)
-	line:ClearAllPoints()
-	line:SetPoint("TOPLEFT", V.panel, "TOPLEFT", 6, -y)
-	line:SetText(text)
-	U.Colour(line, tone or TONE.plain)
-	line:Show()
-	return y + K.LINE
+function P.Place(label, text, tone, y, room)
+	local most = math.max(1, math.floor(room / K.LINE))
+	label:ClearAllPoints()
+	label:SetPoint("TOPLEFT", V.panel, "TOPLEFT", 6, -y)
+	pcall(label.SetMaxLines, label, most)
+	label:SetText(text)
+	U.Colour(label, tone or TONE.plain)
+	label:Show()
+	local ok, tall = pcall(label.GetStringHeight, label)
+	tall = ok and ns.Finite(tall) and tall > 0 and tall or K.LINE
+	return y + math.min(most, math.max(1, math.floor((tall + 2) / K.LINE + 0.5))) * K.LINE
+end
+
+function P.Line(index, text, tone, y, room)
+	return P.Place(U.PanelText(index), text, tone, y, room)
 end
 
 function P.Panel(state)
@@ -639,13 +625,9 @@ function P.Panel(state)
 	V.head:SetText(V.selected and T.STEP:format(index, info.name) or T.NEXT:format(info.name))
 	V.word:SetText(L.Word(info.mark))
 	U.Colour(V.word, U.Tone(info.mark))
-	local y, n = 24, 0
+	local list = {}
 	local function Add(text, tone)
-		if y + K.LINE > K.PANEL_MAX - 6 then
-			return
-		end
-		n = n + 1
-		y = P.Line(n, text, tone, y)
+		list[#list + 1] = { text = text, tone = tone }
 	end
 	for _, line in ipairs(info.who) do
 		Add(line, TONE.dim)
@@ -682,15 +664,27 @@ function P.Panel(state)
 			Add(part.text, part.red and TONE.red or TONE.plain)
 		end
 	end
-	if info.how and y + K.LINE <= K.PANEL_MAX - 6 then
-		V.how:ClearAllPoints()
-		V.how:SetPoint("TOPLEFT", V.panel, "TOPLEFT", 6, -y)
-		V.how:SetText(info.how)
-		U.Colour(V.how, TONE.dim)
-		V.how:Show()
-		local ok, tall = pcall(V.how.GetStringHeight, V.how)
-		tall = ok and ns.Finite(tall) and tall > 0 and tall or K.LINE
-		y = y + math.min(tall, K.PANEL_MAX - 6 - y)
+	if info.how then
+		list[#list + 1] = { text = info.how, tone = TONE.dim, how = true }
+	end
+	return P.Lay(list)
+end
+
+function P.Lay(list)
+	local y, n, limit = 24, 0, K.PANEL_MAX - 6
+	for k, entry in ipairs(list) do
+		local room = limit - y - (k < #list and K.LINE or 0)
+		if room < K.LINE then
+			n = n + 1
+			y = P.Line(n, T.CUT, TONE.dim, y, K.LINE)
+			break
+		end
+		if entry.how then
+			y = P.Place(V.how, entry.text, entry.tone, y, math.min(room, 4 * K.LINE))
+		else
+			n = n + 1
+			y = P.Line(n, entry.text, entry.tone, y, room)
+		end
 	end
 	return math.max(K.PANEL_MIN, math.min(K.PANEL_MAX, y + 6))
 end
