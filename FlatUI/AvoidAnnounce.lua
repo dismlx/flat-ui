@@ -23,15 +23,18 @@ local STALE_EVENTS = { "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_T
 local HELP = {
 	"/flatui announce - where the announce lines of Combat text go now, or why they send nothing",
 	"/flatui announce test - sample lines in your own chat window only, never sent to the group",
+	"/flatui announce trace - a line in your own chat window for each step of a Grounding Totem announce, until you type it again",
 }
 local KICK_SAMPLE, DEF_SAMPLE, DEF_LEAST = "Shadow Bolt", { "Shield Wall", 12 }, 60
 local LOCK = { WAIT = 0.3, MERGE = 0.5, FRESH = 1, MOST = 8, EARLY = 0.05, LEAST = 1.5, LONGEST = 15, SAMPLE = { "Fizzle", "Kick", 8, 5 } }
-local GROUND = { CAST = 8177, AURA = 8178, SLOT = 4, SECS = 45, NEAR = 0.4, FAR = 1.6, AFTER = 0.15, KEEP = 3, MOST = 8, SETTLE = 1, END = 0.5,
-	SAMPLE = { "Polymorph", "Fizzle" } }
+local GROUND = { CAST = 8177, AURA = 8178, SLOT = 4, SECS = 45, NEAR = 0.4, FAR = 1.6, AFTER = 0.15, KEEP = 2, MOST = 16, SETTLE = 1, END = 0.5,
+	SCAN = 40, LONG = 10, SLACK = 0.5, TRACE = "Grounding trace: ", SAMPLE = { "Polymorph", "Fizzle" }, UNITS = { "player", "party1", "party2", "party3", "party4" },
+	PARTY = { party1 = true, party2 = true, party3 = true, party4 = true } }
 local SCHOOLS = { [1] = "Physical", [2] = "Holy", [4] = "Fire", [8] = "Nature", [16] = "Frost", [32] = "Shadow", [64] = "Arcane" }
 local LABELS = { kicks = "Announce your interrupts", lockout = "Announce when you are interrupted", grounding = "Announce grounded spells" }
 local LISTEN = { { "UNIT_SPELLCAST_INTERRUPTED", "lock", "player" }, { "UNIT_SPELLCAST_CHANNEL_STOP", "lock", "player" }, { "LOSS_OF_CONTROL_ADDED", "lock" },
-	{ "LOSS_OF_CONTROL_UPDATE", "lock" }, { "UNIT_SPELLCAST_SUCCEEDED", "ground" }, { "PLAYER_TOTEM_UPDATE", "ground" }, { "UNIT_AURA", "ground", "player" } }
+	{ "LOSS_OF_CONTROL_UPDATE", "lock" }, { "UNIT_SPELLCAST_SUCCEEDED", "ground" }, { "UNIT_SPELLCAST_START", "ground" }, { "UNIT_SPELLCAST_CHANNEL_START", "ground" },
+	{ "PLAYER_TOTEM_UPDATE", "ground" }, { "UNIT_AURA", "ground" }, { "GROUP_ROSTER_UPDATE", "ground" } }
 
 local IsSecret, Finite = ns.IsSecret, ns.Finite
 
@@ -41,7 +44,7 @@ end
 
 local S = { tank = false, roleStale = true, sent = 0, own = 0, held = 0, refused = 0, total = {}, batch = Empty(), kicks = 0, defs = 0, locks = 0, grounds = 0 }
 local H = { pending = nil, token = 0 }
-local G = { up = false, ends = nil, aura = nil, casts = {}, air = nil }
+local G = { up = false, ends = nil, auras = {}, casts = {}, starts = {}, air = nil, trace = false }
 local L = { on = {} }
 
 local Run, Flush, Ready
@@ -114,20 +117,16 @@ local function Place()
 	return nil
 end
 
-local function Battle()
-	local kind = Place()
-	return kind == "pvp" or kind == "arena"
-end
-
-local function Channel(to)
-	if Battle() then
-		return nil, "you are in a battleground or arena"
+local function Channel(to, free)
+	if free and to == "self" then
+		return "self"
 	end
-	if Opt("announceInstance") == true then
-		local kind = Place()
-		if kind ~= "party" and kind ~= "raid" then
-			return nil, "you are not in a dungeon or raid"
-		end
+	local kind = Place()
+	if kind == "pvp" or (kind == "arena" and not free) then
+		return nil, free and "you are in a battleground" or "you are in a battleground or arena"
+	end
+	if Opt("announceInstance") == true and kind ~= "party" and kind ~= "raid" and not (free and kind == "arena") then
+		return nil, free and "you are not in a dungeon, raid or arena" or "you are not in a dungeon or raid"
 	end
 	local home, instance = _G.LE_PARTY_CATEGORY_HOME, _G.LE_PARTY_CATEGORY_INSTANCE
 	local inHome, homeRaid = Grouped(Finite(home) and home or nil)
@@ -280,8 +279,8 @@ local function Send(text, to)
 	return true
 end
 
-local function Out(text, now, wait, choice, stamp)
-	local to = Channel(choice or Target())
+local function Out(text, now, wait, choice, stamp, free)
+	local to = Channel(choice or Target(), free)
 	stamp = stamp or "sentAt"
 	if to == nil then
 		return true
@@ -299,10 +298,10 @@ local function Out(text, now, wait, choice, stamp)
 	local ok, why = Send(text, to)
 	if ok then
 		S.sent, S[stamp], S.last, S.lastTo = S.sent + 1, now, text, to
-	else
-		S.refused, S.why = S.refused + 1, S.why or why
+		return true
 	end
-	return true
+	S.refused, S.why = S.refused + 1, S.why or why
+	return true, not IsSecret(why) and type(why) == "string" and why ~= "" and why or "no reason given"
 end
 
 local function Clear()
@@ -489,7 +488,15 @@ local function LockChoice()
 	return Choice("announceLockout")
 end
 
+local function NotShaman()
+	local ok, _, class = pcall(UnitClass, "player")
+	return ok and not IsSecret(class) and type(class) == "string" and class ~= "SHAMAN"
+end
+
 local function GroundChoice()
+	if NotShaman() then
+		return nil
+	end
 	return Choice("announceGrounding")
 end
 
@@ -676,11 +683,11 @@ local function Say(p, lock, now)
 	end
 	local who = Who(p.guid)
 	local line = lock and LockLine(who, lock.kick, lock.school, lock.secs) or (who and ("Interrupted by " .. who)) or nil
-	if line == nil or (S.lockAt and now >= S.lockAt and now - S.lockAt < GAP) or Channel(choice) == nil then
+	if line == nil or (S.lockAt and now >= S.lockAt and now - S.lockAt < GAP) or Channel(choice, true) == nil then
 		return
 	end
 	S.lockAt, S.locks = now, S.locks + 1
-	Out(line, now, nil, choice, "lockAt")
+	Out(line, now, nil, choice, "lockAt", true)
 end
 
 local function Due(_, token)
@@ -700,7 +707,7 @@ end
 
 local function Stopped(_, spell, by)
 	local choice, now = LockOn() and LockChoice(), Now()
-	if not choice or now == nil or Channel(choice) == nil then
+	if not choice or now == nil or Channel(choice, true) == nil then
 		return
 	end
 	local guid = nil
@@ -746,6 +753,12 @@ local function AirSet()
 	return set
 end
 
+local function Trace(text)
+	if G.trace then
+		print(GROUND.TRACE .. text)
+	end
+end
+
 local function SlotRead()
 	if type(GetTotemInfo) ~= "function" then
 		return nil
@@ -759,59 +772,286 @@ local function SlotRead()
 		return "none"
 	end
 	local mine = (Finite(spell) and spell == GROUND.CAST) or (Word(name) ~= nil and name == SpellName(GROUND.CAST))
-	return mine and "ground" or "other", Finite(start) and Finite(length) and length > 0 and start + length or nil
+	return mine and "ground" or "other", Finite(start) and Finite(length) and length > 0 and start + length or nil, Word(name)
 end
 
-local function Early(now)
-	return now < (G.ends or 0) - GROUND.END and not (G.airAt and now - G.airAt <= GROUND.SETTLE) and Ask(UnitIsDeadOrGhost, "player") ~= true
+local function Late(now, unit)
+	if now >= (G.ends or 0) - GROUND.END then
+		return "the totem's time ran out"
+	elseif G.airAt and now - G.airAt <= GROUND.SETTLE then
+		return "you cast an air totem"
+	elseif Ask(UnitIsDeadOrGhost, "player") == true then
+		return "you died"
+	elseif unit and unit ~= "player" and (Ask(UnitIsDeadOrGhost, unit) == true or Ask(UnitIsConnected, unit) == false) then
+		return "they died or went offline"
+	end
+	return nil
+end
+
+local function Whose(unit)
+	if unit == nil or unit == "player" then
+		return "you"
+	end
+	return Word(Ask(UnitName, unit)) or unit
 end
 
 local function GroundLine(spell, who)
+	spell = spell or "a spell"
 	return who and ("Grounded %s from %s"):format(spell, who) or ("Grounded " .. spell)
 end
 
-local function Match(_, at)
-	if (G.droppedAt and G.droppedAt >= at - GROUND.FAR) or (G.airAt and G.airAt >= at - GROUND.SETTLE) then
-		return
+local function Within(c, at, how)
+	local back = (how == "aura" or c.far) and GROUND.FAR or GROUND.NEAR
+	return c.at <= at + GROUND.AFTER and c.at >= at - back
+end
+
+local function Held(choice, now)
+	if not choice then
+		return "Announce grounded spells is off"
+	elseif now == nil then
+		return "the game gave no time"
+	elseif S.groundAt and now >= S.groundAt and now - S.groundAt < GAP then
+		return "at most one line a second"
 	end
-	local found, name = {}, nil
+	local to, why = Channel(choice, true)
+	return to == nil and why or nil, to
+end
+
+local function Found(at, how, unit)
+	local found, aimed, done = {}, {}, false
 	for _, c in ipairs(G.casts) do
-		if not c.used and c.at <= at + GROUND.AFTER and c.at >= at - (c.far and GROUND.FAR or GROUND.NEAR) then
-			if name and c.name ~= name then
-				return
-			end
-			name = c.name
+		if c.used then
+			done = done or Within(c, at, how)
+		elseif Within(c, at, how) then
 			found[#found + 1] = c
+			if unit and c.on == unit then
+				aimed[#aimed + 1] = c
+			end
 		end
 	end
-	if name == nil then
+	return #aimed > 0 and aimed or found, done
+end
+
+local function Match(_, at, how, unit)
+	if G.droppedAt and G.droppedAt >= at - GROUND.FAR then
+		Trace("no line, as too many enemy casts came at once to tell")
+		return
+	elseif G.airAt and G.airAt >= at - GROUND.SETTLE then
+		Trace("no line, as you cast an air totem")
 		return
 	end
-	local who = found[#found].who
+	local found, done = Found(at, how, unit)
+	if #found == 0 then
+		Trace(done and "no new line, as that cast was already matched"
+			or "no line, as no enemy cast at your side was heard at that moment (enemy casts are seen only on your target, focus or a shown nameplate)")
+		return
+	end
+	local who, name, hidden, mixed = found[#found].who, nil, false, false
 	for _, c in ipairs(found) do
 		c.used = true
 		if c.who ~= who then
 			who = nil
 		end
+		if c.name == nil then
+			hidden = true
+		elseif name and c.name ~= name then
+			mixed = true
+		end
+		name = name or c.name
 	end
-	local choice, now = GroundOn() and GroundChoice(), Now()
-	if not choice or now == nil or (S.groundAt and now >= S.groundAt and now - S.groundAt < GAP) or Channel(choice) == nil then
+	if hidden or mixed then
+		name = nil
+	end
+	local line, choice, now = GroundLine(name, who), GroundOn() and GroundChoice(), Now()
+	local why, to = Held(choice, now)
+	local note = hidden and " (the game hid the spell)" or mixed and " (two spells could have been taken)" or ""
+	if why then
+		Trace(("matched %s%s, not sent, as %s"):format(line, note, why))
 		return
 	end
 	S.groundAt, S.grounds = now, S.grounds + 1
-	Out(GroundLine(name, who), now, nil, choice, "groundAt")
+	local _, refused = Out(line, now, nil, choice, "groundAt", true)
+	local shut = to ~= "self" and type(ns.MessagesOpen) == "function" and ns.MessagesOpen() == false
+	if refused then
+		Trace(("matched %s%s, not sent, as the game refused it: %s"):format(line, note, refused))
+		return
+	end
+	Trace(("matched %s%s, %s"):format(line, note, shut and "held, as the game closed addon chat" or ("sent to " .. PLACES[to])))
 end
 
-local function Ended(now)
+local function Ended(now, how, unit)
 	if not After(GROUND.AFTER, function()
-		Run(Match, now)
+		Run(Match, now, how, unit)
 	end) then
-		Match(nil, now)
+		Match(nil, now, how, unit)
 	end
 end
 
+local function Fresh()
+	G.auras = {}
+end
+
 local function Gone()
-	G.up, G.aura, G.auraEnds = false, nil, nil
+	G.up, G.starts = false, {}
+	Fresh()
+end
+
+local function Field(t, key)
+	if IsSecret(t) then
+		return nil, true
+	elseif type(t) ~= "table" then
+		return nil, false
+	end
+	local ok, value = pcall(function()
+		return t[key]
+	end)
+	if not ok or IsSecret(value) then
+		return nil, true
+	end
+	return value, false
+end
+
+local function Changes(info, A)
+	local removed, veiled = false, false
+	local gone = Field(info, "removedAuraInstanceIDs")
+	if A.id and type(gone) == "table" then
+		for index = 1, GROUND.SCAN do
+			local id, hid = Field(gone, index)
+			if id == nil and not hid then
+				break
+			elseif Finite(id) and id == A.id then
+				removed = true
+			end
+		end
+	end
+	local added = Field(info, "addedAuras")
+	if type(added) == "table" then
+		for index = 1, GROUND.SCAN do
+			local aura, hid = Field(added, index)
+			if aura == nil and not hid then
+				break
+			end
+			local spell, veil = Field(aura, "spellId")
+			if hid or veil then
+				veiled = true
+			elseif spell == GROUND.AURA then
+				local id = Field(aura, "auraInstanceID")
+				A.id = Finite(id) and id or A.id
+			end
+		end
+	end
+	return removed, veiled
+end
+
+local function AuraOpen()
+	local secrets = C_Secrets
+	if type(secrets) ~= "table" or IsSecret(secrets) then
+		return true
+	elseif Ask(secrets.ShouldSpellAuraBeSecret, GROUND.AURA) == false then
+		return true
+	end
+	local levels = type(Enum) == "table" and not IsSecret(Enum) and Enum.SecrecyLevel or nil
+	local never = type(levels) == "table" and not IsSecret(levels) and levels.NeverSecret or nil
+	if never ~= nil and not IsSecret(never) and Ask(secrets.GetSpellAuraSecrecy, GROUND.AURA) == never then
+		return true
+	end
+	return Ask(secrets.ShouldAurasBeSecret) == false
+end
+
+local function Lost(now, how, unit, A)
+	local left = A.ends
+	A.aura, A.ends, A.id, A.doubt = false, nil, nil, nil
+	local late = Late(now, unit) or (left and left - now <= GROUND.END and left - now >= -GROUND.END and "it ran out") or nil
+	if late then
+		Trace(("8178 gone from %s (%s), as %s"):format(Whose(unit), how, late))
+		return
+	end
+	Trace(("8178 gone early from %s (%s)"):format(Whose(unit), how))
+	Ended(now, "aura", unit)
+end
+
+local function Doubt(A, text)
+	if A.doubt ~= text then
+		A.doubt = text
+		Trace(text)
+	end
+end
+
+local function HiddenId(unit)
+	local call = type(C_UnitAuras) == "table" and not IsSecret(C_UnitAuras) and C_UnitAuras.GetUnitAuraBySpellID or nil
+	if type(call) ~= "function" then
+		return nil
+	end
+	local ok, aura = pcall(call, unit, GROUND.AURA)
+	local id = ok and Field(aura, "auraInstanceID") or nil
+	return Finite(id) and id or nil
+end
+
+local function Aura(_, info, unit)
+	if type(ns.UnitBuff) ~= "function" then
+		return
+	end
+	unit = unit or "player"
+	local A = G.auras[unit]
+	if A == nil then
+		A = {}
+		G.auras[unit] = A
+	end
+	local removed, veiled = Changes(info, A)
+	local aura, why = ns.UnitBuff(unit, GROUND.AURA)
+	local now = Now()
+	if aura then
+		if A.aura ~= true then
+			Trace("8178 seen on " .. Whose(unit))
+		end
+		local id, ends = Field(aura, "auraInstanceID"), Field(aura, "expirationTime")
+		A.aura, A.doubt = true, nil
+		A.id = Finite(id) and id or A.id
+		A.ends = Finite(ends) and ends > 0 and ends or nil
+	elseif why == "hidden" then
+		local id = HiddenId(unit)
+		if removed and id == nil and A.aura == true and now then
+			if veiled then
+				A.id, A.ends = nil, nil
+				Doubt(A, ("8178 changed on %s while the game hid it, so no line"):format(Whose(unit)))
+			else
+				Lost(now, "its aura went while hidden", unit, A)
+			end
+			return
+		end
+		if A.aura ~= true then
+			Trace(("8178 seen on %s, the game hiding its details"):format(Whose(unit)))
+		end
+		if removed or veiled or (A.ends and now and now >= A.ends - GROUND.END) then
+			A.ends = nil
+		end
+		A.aura, A.veiled, A.doubt = true, true, nil
+		A.id = id or (not removed and A.id) or nil
+	elseif why == "none" and A.aura == true and now then
+		if removed or A.veiled or AuraOpen() then
+			Lost(now, removed and "its aura went" or "no longer found", unit, A)
+		else
+			Doubt(A, ("8178 not found on %s, but the game may be hiding it, so no line"):format(Whose(unit)))
+		end
+	end
+end
+
+local function Scan()
+	for _, unit in ipairs(GROUND.UNITS) do
+		local A = G.auras[unit]
+		if (A == nil or A.aura == nil) and (unit == "player" or Ask(UnitExists, unit) == true) then
+			Aura(nil, nil, unit)
+		end
+	end
+end
+
+local function Roster()
+	for unit in pairs(GROUND.PARTY) do
+		G.auras[unit] = nil
+	end
+	if G.up then
+		Scan()
+	end
 end
 
 local function Totem(_, slot)
@@ -819,80 +1059,137 @@ local function Totem(_, slot)
 		return
 	end
 	local now = Now()
-	local what, ends = SlotRead()
+	local what, ends, name = SlotRead()
 	if what == nil or now == nil then
 		return
 	elseif what == "ground" then
 		if not G.up then
-			G.aura, G.auraEnds = nil, nil
+			Fresh()
+			Trace("totem up")
 		end
-		G.up, G.ends = true, ends or G.ends or now + GROUND.SECS
+		G.up, G.ends, G.name = true, ends or G.ends or now + GROUND.SECS, name or G.name
+		Scan()
 		return
 	elseif what == "hidden" and G.airAt and now - G.airAt <= GROUND.SETTLE then
 		return
 	elseif what == "other" or not G.up then
+		if G.up then
+			Trace("totem down, as another air totem took its place")
+		end
 		Gone()
 		return
 	end
+	local late = Late(now)
 	Gone()
-	if Early(now) then
-		Ended(now)
-	end
-end
-
-local function Still()
-	local ok, speed = pcall(GetUnitSpeed, "player")
-	return ok and Finite(speed) and speed == 0
-end
-
-local function Aura()
-	if type(ns.UnitBuff) ~= "function" then
+	if late then
+		Trace("totem down, as " .. late)
 		return
 	end
-	local aura, why = ns.UnitBuff("player", GROUND.AURA)
-	local now = Now()
-	if aura then
-		G.aura, G.auraEnds = true, Finite(aura.expirationTime) and aura.expirationTime or nil
-	elseif why == "none" and G.aura == true then
-		local left = G.auraEnds
-		G.aura, G.auraEnds = false, nil
-		if now and (left == nil or left == 0 or left - now > GROUND.END) and Early(now) and Still() then
-			Ended(now)
+	Trace(what == "hidden" and "totem slot hidden by the game, taken as down early" or "totem down early")
+	Ended(now, "slot")
+end
+
+local function Aimed(aim)
+	if Ask(UnitExists, aim) ~= true then
+		return nil
+	end
+	local friend = Ask(UnitIsFriend, "player", aim)
+	local name = Word(Ask(UnitName, aim))
+	if friend == false or (name and name == (G.name or SpellName(GROUND.CAST))) then
+		return false
+	elseif friend == true and (Ask(UnitIsPlayer, aim) == true or Ask(UnitIsUnit, aim, "pet") == true) then
+		return true
+	end
+	return nil
+end
+
+local function Aim(aim)
+	if Ask(UnitExists, aim) ~= true then
+		return nil
+	end
+	for _, unit in ipairs(GROUND.UNITS) do
+		if Ask(UnitIsUnit, aim, unit) == true then
+			return unit
 		end
 	end
+	return nil
+end
+
+local function Begun(_, unit, channel)
+	if Ask(UnitCanAttack, "player", unit) ~= true then
+		return
+	end
+	local read = channel and UnitChannelInfo or UnitCastingInfo
+	local now = Now()
+	if type(read) ~= "function" or now == nil then
+		return
+	end
+	local ok, name, _, _, from, to, _, a, b, c = pcall(read, unit)
+	if not ok then
+		return
+	end
+	local id, spell = nil, b
+	if not channel then
+		id, spell = Word(a), c
+	end
+	local length = Finite(from) and Finite(to) and to > from and (to - from) / 1000 or GROUND.LONG
+	G.starts[unit] = { at = now, ends = now + math.min(length, GROUND.LONG), name = Word(name), spell = Finite(spell) and spell or nil, id = id }
+end
+
+local function Started(unit, id, now)
+	local start = G.starts[unit]
+	if start == nil or now < start.at or now > start.ends + GROUND.SLACK or (start.id and id and start.id ~= id) then
+		return nil
+	end
+	G.starts[unit] = nil
+	return start
 end
 
 local function Hear(unit, cast, spell)
-	if not Finite(spell) or Ask(UnitCanAttack, "player", unit) ~= true or type(C_Spell) ~= "table" or Ask(C_Spell.IsSpellHarmful, spell) ~= true then
+	local now = Now()
+	if now == nil or Ask(UnitCanAttack, "player", unit) ~= true then
 		return
 	end
-	local entry = SpellOf(spell)
-	if entry and (entry.kind == "area" or entry.area == true or entry.school == 1 or entry.damage == "weapon") then
+	local aim = Aimed(unit .. "target")
+	if aim == false then
 		return
 	end
-	local aim = unit .. "target"
-	if Ask(UnitExists, aim) == true and Ask(UnitIsFriend, "player", aim) == false then
+	local id, name, far = Word(cast), nil, true
+	local start = Started(unit, id, now)
+	if not Finite(spell) and start then
+		spell = start.spell
+	end
+	if Finite(spell) then
+		if type(C_Spell) ~= "table" or Ask(C_Spell.IsSpellHarmful, spell) ~= true then
+			return
+		end
+		local entry = SpellOf(spell)
+		if entry and (entry.kind == "area" or entry.area == true or entry.school == 1 or entry.damage == "weapon") then
+			return
+		end
+		far, name = entry == nil or entry.travel == true, SpellName(spell)
+	end
+	name = name or (start and start.name)
+	local who = Word(Ask(UnitName, unit))
+	if not Finite(spell) and aim ~= true then
+		Trace(("enemy cast %s%s not counted, as its spell is hidden and its target is not a friendly player"):format(name or "hidden", who and (" from " .. who) or ""))
 		return
 	end
-	local name, now = SpellName(spell), Now()
-	if name == nil or now == nil then
-		return
-	end
-	local id = not IsSecret(cast) and type(cast) == "string" and cast ~= "" and cast or nil
 	local list = {}
 	for _, c in ipairs(G.casts) do
-		if id and c.id == id then
+		if (id and c.id == id) or (c.at == now and c.name == name and c.who == who) then
 			return
 		elseif now - c.at <= GROUND.KEEP then
 			list[#list + 1] = c
 		end
 	end
-	list[#list + 1] = { at = now, name = name, who = Word(Ask(UnitName, unit)), far = entry == nil or entry.travel == true, id = id }
+	list[#list + 1] = { at = now, name = name, who = who, far = far, id = id, on = Aim(unit .. "target") }
 	while #list > GROUND.MOST do
 		G.droppedAt = list[1].at
 		table.remove(list, 1)
 	end
 	G.casts = list
+	Trace(("enemy cast heard: %s%s"):format(name or "hidden spell", who and (" from " .. who) or ""))
 end
 
 local function Cast(_, unit, cast, spell)
@@ -907,9 +1204,16 @@ local function Cast(_, unit, cast, spell)
 	local now = Now()
 	G.airAt = now
 	if spell ~= GROUND.CAST then
+		if G.up then
+			Trace("totem down, as another air totem took its place")
+		end
 		Gone()
 	elseif now then
-		G.up, G.ends, G.aura, G.auraEnds = true, now + GROUND.SECS, nil, nil
+		if not G.up then
+			Trace("totem up")
+		end
+		G.up, G.ends = true, now + GROUND.SECS
+		Fresh()
 	end
 end
 
@@ -921,15 +1225,21 @@ local function Heard(_, event, unit, a, b, c)
 		end
 	elseif event == "PLAYER_TOTEM_UPDATE" then
 		Run(Totem, unit)
+	elseif event == "GROUP_ROSTER_UPDATE" then
+		Run(Roster)
 	elseif not plain or type(unit) ~= "string" then
 		return
 	elseif event == "UNIT_AURA" then
-		if unit == "player" and G.up then
-			Run(Aura)
+		if G.up and (unit == "player" or GROUND.PARTY[unit]) then
+			Run(Aura, a, unit)
 		end
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		if unit == "player" or G.up then
 			Run(Cast, unit, a, b)
+		end
+	elseif event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
+		if unit ~= "player" and G.up then
+			Run(Begun, unit, event == "UNIT_SPELLCAST_CHANNEL_START")
 		end
 	elseif unit == "player" then
 		Run(Stopped, b, c)
@@ -976,12 +1286,13 @@ Ready = function()
 		Gone()
 		G.casts = {}
 	elseif not InFight() then
-		local what, ends = SlotRead()
+		local what, ends, name = SlotRead()
 		if what == "ground" then
 			if not G.up then
-				G.aura, G.auraEnds = nil, nil
+				Fresh()
 			end
-			G.up, G.ends = true, ends or G.ends
+			G.up, G.ends, G.name = true, ends or G.ends, name or G.name
+			Scan()
 		elseif what == "none" or what == "other" then
 			Gone()
 		end
@@ -989,7 +1300,7 @@ Ready = function()
 	Sync()
 end
 
-local function ChoiceSummary(label, choice, count)
+local function ChoiceSummary(label, choice, count, free)
 	if not choice then
 		return label .. ": off."
 	end
@@ -999,7 +1310,7 @@ local function ChoiceSummary(label, choice, count)
 	elseif ns.PartStopped(KEY, PART) then
 		why = "it stopped after an error, until /reload"
 	else
-		to, why = Channel(choice)
+		to, why = Channel(choice, free)
 	end
 	return ("%s: %s; %s. %d %s."):format(label, TO[choice], to and ("now to " .. PLACES[to]) or ("nothing sent now, as " .. why), count, count == 1 and "line" or "lines")
 end
@@ -1082,8 +1393,11 @@ local function Report()
 		print("The game would not make a timer frame, so a line held back waits for your next block, dodge, parry or miss.")
 	end
 	print(KickSummary())
-	print(ChoiceSummary(LABELS.lockout, LockChoice(), S.locks))
-	print(ChoiceSummary(LABELS.grounding, GroundChoice(), S.grounds))
+	print(ChoiceSummary(LABELS.lockout, LockChoice(), S.locks, true))
+	if not NotShaman() then
+		print(ChoiceSummary(LABELS.grounding, GroundChoice(), S.grounds, true))
+		print(("Grounding trace: %s. /flatui announce trace turns it %s."):format(G.trace and "on" or "off", G.trace and "off" or "on"))
+	end
 	print(HELP[2])
 end
 
@@ -1156,15 +1470,16 @@ local function Test()
 		print(("%s (%s), sample lines shown only to you, never sent:"):format(LABELS.lockout, TO[choice]))
 		print("  " .. LockLine(sample[1], sample[2], School(sample[3]), sample[4]))
 		print("  Interrupted by " .. sample[1])
-		local lockTo, lockWhy = Channel(choice)
+		local lockTo, lockWhy = Channel(choice, true)
 		print(lockTo and ("Now they would go to %s."):format(PLACES[lockTo]) or ("Now nothing would be sent, as %s."):format(lockWhy))
 	end
 	choice = GroundChoice()
 	if choice then
-		print(("%s (%s), a sample line shown only to you, never sent:"):format(LABELS.grounding, TO[choice]))
+		print(("%s (%s), sample lines shown only to you, never sent:"):format(LABELS.grounding, TO[choice]))
 		print("  " .. GroundLine(GROUND.SAMPLE[1], GROUND.SAMPLE[2]))
-		local groundTo, groundWhy = Channel(choice)
-		print(groundTo and ("Now it would go to %s."):format(PLACES[groundTo]) or ("Now nothing would be sent, as %s."):format(groundWhy))
+		print("  " .. GroundLine(nil, GROUND.SAMPLE[2]))
+		local groundTo, groundWhy = Channel(choice, true)
+		print(groundTo and ("Now they would go to %s."):format(PLACES[groundTo]) or ("Now nothing would be sent, as %s."):format(groundWhy))
 	end
 end
 
@@ -1176,12 +1491,12 @@ function ns.AnnounceKicksChanged()
 end
 
 function ns.AnnounceInstanceUnused()
-	return Opt("announce") ~= true and KickChoice() == nil and LockChoice() == nil and GroundChoice() == nil
+	local lock, ground = LockChoice(), GroundChoice()
+	return Opt("announce") ~= true and KickChoice() == nil and (lock == nil or lock == "self") and (ground == nil or ground == "self")
 end
 
 function ns.AnnounceGroundingUnused()
-	local ok, _, class = pcall(UnitClass, "player")
-	return ok and not IsSecret(class) and type(class) == "string" and class ~= "SHAMAN"
+	return NotShaman()
 end
 
 function ns.AnnounceChanged(path)
@@ -1191,10 +1506,27 @@ function ns.AnnounceChanged(path)
 	end
 end
 
+local function Traced()
+	G.trace = not G.trace
+	if not G.trace then
+		print("Grounding trace off.")
+		return
+	end
+	print("Grounding trace on: a line in your own chat window for each step of a Grounding Totem announce, until you type /flatui announce trace again.")
+	if NotShaman() then
+		print("Grounding trace: you are not a shaman, so nothing is traced.")
+	elseif not GroundOn() then
+		local why = GroundChoice() == nil and "Announce grounded spells is off" or not ns.Enabled(KEY) and "Place combat numbers is off" or "it stopped after an error, until /reload"
+		print(("Grounding trace: nothing is traced, as %s."):format(why))
+	end
+end
+
 local function Slash(rest)
 	local word = (type(rest) == "string" and rest or ""):lower():match("^%s*(%S*)") or ""
 	if word == "test" then
 		Test()
+	elseif word == "trace" then
+		Traced()
 	elseif word == "" then
 		Report()
 	else
@@ -1264,11 +1596,11 @@ ns.AddStatus(KEY, function()
 	if ns.AnnounceKicksOn() then
 		lines[#lines + 1] = KickSummary()
 	end
-	if LockOn() then
-		lines[#lines + 1] = ChoiceSummary(LABELS.lockout, LockChoice(), S.locks)
+	if LockOn() and (LockChoice() ~= "self" or S.locks > 0) then
+		lines[#lines + 1] = ChoiceSummary(LABELS.lockout, LockChoice(), S.locks, true)
 	end
-	if GroundOn() then
-		lines[#lines + 1] = ChoiceSummary(LABELS.grounding, GroundChoice(), S.grounds)
+	if GroundOn() and (GroundChoice() ~= "self" or S.grounds > 0) then
+		lines[#lines + 1] = ChoiceSummary(LABELS.grounding, GroundChoice(), S.grounds, true)
 	end
 	return lines
 end)

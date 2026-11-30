@@ -245,7 +245,7 @@ Nothing is sent while you are alone, in a battleground or arena, outside a dunge
 #### Where and how often
 
 - **Send to**: **Your group's chat** (the default) uses instance chat in an instance group, else raid chat in a raid and party chat in a party. **Party chat only** reaches, in a raid, the members of your raid group. **Raid chat only** sends nothing outside a raid. **Only me** writes the lines in your own chat window and sends nothing to anyone.
-- **Only in dungeons and raids** (on): sends the lines only inside a dungeon or raid, so a party out in the world, questing with a friend, gets none. It holds for every line of this part, the interrupt, lockout and grounding lines too. `/flatui announce` then says "nothing sent now, as you are not in a dungeon or raid".
+- **Only in dungeons and raids** (on): sends the lines only inside a dungeon or raid, so a party out in the world, questing with a friend, gets none. It holds for every line of this part sent to a chat, the interrupt, lockout and grounding lines too, though the lockout and grounding lines also go to an arena team. `/flatui announce` then says "nothing sent now, as you are not in a dungeon or raid". Lockout and grounding lines set to **Only me** are never held back.
 - **How often**: **Each one** (the default) sends a line as it happens, at most one a second, counting the rest into the next line, as "Dodged x3" or "Dodged, Parried x2". **A summary every few seconds** sends "Last 5 s: 3 dodges, 2 parries, 4 blocks" after **Seconds of a summary** (5; 3 to 15). **One line when the fight ends** sends "Fight: 12 dodges, 8 parries, 15 blocks, 3 misses" as you leave combat, and waits up to 30 seconds for addon chat to open.
 
 Never more than one line a second goes out, whichever you pick.
@@ -266,21 +266,26 @@ Never more than one line a second goes out, whichever you pick.
 
 #### Announce when you are interrupted
 
-**Announce when you are interrupted** (**Off** by default, with the same choices) sends "Kicked by Fizzle (Kick): Nature locked 5 s" as an enemy's interrupt stops your cast or channel and locks you out of a school. The name, the interrupt, the school and the seconds are in the line as far as the game gives them, so it can be as short as "Kicked: Nature locked 4 s". When another unit stops your cast and the game shows no lockout, as after a stun or a kick whose lockout the game keeps hidden, it sends "Interrupted by Fizzle".
+**Announce when you are interrupted** (**Only me** by default, with the same choices) sends "Kicked by Fizzle (Kick): Nature locked 5 s" as an enemy's interrupt stops your cast or channel and locks you out of a school. The name, the interrupt, the school and the seconds are in the line as far as the game gives them, so it can be as short as "Kicked: Nature locked 4 s". When another unit stops your cast and the game shows no lockout, as after a stun or a kick whose lockout the game keeps hidden, it sends "Interrupted by Fizzle".
 
 - It works in any role, at most one line a second.
 - It sends nothing for a cast you stop yourself by moving or pressing Escape, or while the game keeps the interrupter secret and shows no lockout.
-- The same places hold as for **Announce your interrupts**: nothing alone, in a battleground or arena, outside a dungeon or raid while **Only in dungeons and raids** is on, or while the game closes addon chat.
+- **Only me** writes the line in your own chat window wherever you are: alone, in the world, in a battleground or an arena. It sends nothing to anyone.
+- **Your group's chat**, **Party chat only** and **Raid chat only** reach your group as in **Send to**, and your team in an arena. They send nothing alone, in a battleground, outside a dungeon, raid or arena while **Only in dungeons and raids** is on, or while the game closes addon chat.
 
 #### Announce grounded spells
 
-**Announce grounded spells** (**Off** by default, with the same choices) is for a shaman, and greyed for other classes. It sends "Grounded Polymorph from Fizzle" as your Grounding Totem takes an enemy's spell.
+**Announce grounded spells** (**Only me** by default, with the same choices) is for a shaman, and greyed for other classes. It sends "Grounded Polymorph from Fizzle" as your Grounding Totem takes an enemy's spell.
 
-- The spell is named only when one harmful enemy spell that is not an area spell finished casting at the moment your totem or its effect went.
-- Nothing is sent when the game hides the spell, when two spells could have been taken, or when the totem went for another reason, such as a new air totem, its time running out or your death.
-- At most one line a second, with the same chats and limits as **Announce your interrupts**.
+- The totem takes one harmful spell cast at you or a party member near it every 10 seconds, and stays up unless that spell does damage. Its effect, the Grounding Totem Effect buff (8178), sits on you and the party near the totem and goes as a spell is taken, then comes back with the next 10 seconds.
+- A line is sent as that effect leaves you or a party member early, or the totem goes early, while a harmful enemy spell that is not an area spell finished casting at that moment. When several enemy casts finished then, the one aimed at the player who lost the effect is taken. It works while you move.
+- An enemy's cast is seen only while that enemy is your target or focus or shows a nameplate, so turn on enemy nameplates. An enemy mage you have not targeted, with enemy nameplates hidden, is never heard, and nothing is sent for the spell it casts.
+- When the game hides the spell in a fight, or two spells could have been taken, the line is "Grounded a spell from Fizzle", or "Grounded a spell" when the caster's name is hidden too.
+- Nothing is sent when no enemy cast was seen at that moment, or when the totem went for another reason, such as a new air totem, its time running out or your death. Walking out of the totem's reach also takes its effect away, from you or a party member, so a line comes then only if an enemy spell finished at that moment. A party member who dies or goes offline sends nothing.
+- At most one line a second, with the same chats and places as **Announce when you are interrupted**.
+- `/flatui announce trace` writes a short line in your own chat window for each step, until you type it again: "Grounding trace: totem up", "8178 seen on you", "enemy cast heard: Polymorph from Fizzle", "8178 gone early from you", then the line matched and where it went, or why it was not sent, the game refusing the line too. 8178 is the number of the totem's effect. Use it to see why a spell was or was not announced.
 
-Type `/flatui announce` to see where the lines go now, or why nothing is sent, whether you count as a tank, the last line sent, and where **Announce your interrupts**, **Announce when you are interrupted** and **Announce grounded spells** send. `/flatui announce test` writes sample lines in your own chat window only; they are never sent. `/flatui status` counts the lines of each.
+Type `/flatui announce` to see where the lines go now, or why nothing is sent, whether you count as a tank, the last line sent, where **Announce your interrupts**, **Announce when you are interrupted** and **Announce grounded spells** send, and whether the grounding trace is on. `/flatui announce test` writes sample lines in your own chat window only; they are never sent. `/flatui status` counts the lines of each.
 
 ## Moving and trying the numbers
 
@@ -317,6 +322,7 @@ To see your settings without a fight:
 | `/flatui combat trace` | Prints each hit report and signal of yours in chat, until you type it again |
 | `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
 | `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive, an interrupt, a lockout and a grounding line while those rows are on |
+| `/flatui announce trace` | Writes a short line in your own chat window for each step of a Grounding Totem announce, its effect on you and your party too, and why a line was or was not sent, until you type it again |
 | `/flatui status` | Counts the numbers shown, your interrupts and the lines announced, and says what stops a part |
 
 See [Commands](Commands) for every command, and [Combat](Combat) for the rest of the **Combat** group.

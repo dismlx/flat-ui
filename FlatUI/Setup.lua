@@ -1713,7 +1713,8 @@ function S.Presets()
 	local list, dropped = {}, {}
 	for _, raw in ipairs(S.Listed()) do
 		local profile = { id = raw.id, label = raw.label, line = raw.line, values = {}, screen = type(raw.screen) == "table" and raw.screen or nil, only = raw.only,
-			bars = type(raw.bars) == "table" and raw.bars or nil, trackers = type(raw.trackers) == "table" and raw.trackers or nil }
+			bars = type(raw.bars) == "table" and raw.bars or nil, trackers = type(raw.trackers) == "table" and raw.trackers or nil,
+			version = Number(raw.version) and raw.version >= 1 and math.floor(raw.version) or 1, was = type(raw.was) == "table" and raw.was or nil }
 		for _, spot in ipairs(type(raw.movers) == "table" and raw.movers or {}) do
 			local copy = { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale, kind = spot.kind, label = spot.label }
 			if IsText(spot.frame) and ns.CleanSpot(copy) then
@@ -1876,12 +1877,102 @@ function S.UseReady(id)
 	end
 	if ok then
 		S.Flag()
+		if profile.only ~= nil then
+			if found then
+				S.Freshen(profile, found)
+			end
+			S.Seen(profile)
+		end
 		print(("Flat UI: using %s."):format(found or profile.label))
 		if S.Touch then
 			S.Touch(profile)
 		end
 	end
 	return ok, why
+end
+
+function S.Seen(profile)
+	local character = ns.Character()
+	if type(character) == "table" and type(profile) == "table" then
+		character.ownLookSeen = profile.version or 1
+	end
+end
+
+function S.SeenNow(profile)
+	local character = ns.Character()
+	local seen = type(character) == "table" and character.ownLookSeen or nil
+	return Number(seen) and seen >= (profile.version or 1)
+end
+
+function S.Stored(name)
+	local db = ns.Account()
+	local stored = type(db) == "table" and type(db.profiles) == "table" and IsText(name) and db.profiles[name] or nil
+	return type(stored) == "table" and type(stored.options) == "table" and stored or nil
+end
+
+function S.Behind(profile, options, path)
+	local have, value = options[path], profile.values[path]
+	if have == nil then
+		return true
+	end
+	local was = profile.was and profile.was[path]
+	return was ~= nil and have == was and have ~= value
+end
+
+function S.Stale(profile, name)
+	local stored = S.Stored(name)
+	if not stored then
+		return false
+	end
+	for path in pairs(profile.values) do
+		if S.Behind(profile, stored.options, path) then
+			return true
+		end
+	end
+	local spots = type(stored.movers) == "table" and stored.movers or nil
+	for frame in pairs(spots and profile.movers or {}) do
+		if spots[frame] == nil then
+			return true
+		end
+	end
+	return false
+end
+
+function S.Freshen(profile, name)
+	local stored = S.Stored(name)
+	if not stored or ns.Profile() ~= name then
+		return 0
+	end
+	local count = 0
+	for path, value in pairs(profile.values) do
+		if S.Behind(profile, stored.options, path) then
+			ns.Set(path, value)
+			count = count + 1
+		end
+	end
+	if type(stored.movers) == "table" then
+		local was, added = {}, false
+		for frame, spot in pairs(stored.movers) do
+			was[frame] = spot
+		end
+		for frame, spot in pairs(S.SpotsOf(profile) or {}) do
+			local copy = {}
+			for field, value in pairs(type(spot) == "table" and spot or {}) do
+				copy[field] = value
+			end
+			if type(frame) == "string" and stored.movers[frame] == nil and ns.CleanSpot(copy) then
+				stored.movers[frame] = copy
+				count, added = count + 1, true
+			end
+		end
+		if added and ns.Started() then
+			if type(ns.SpotsChanged) == "function" then
+				ns.SpotsChanged(was)
+			end
+			ns.RefreshModule("movers")
+		end
+	end
+	return count
 end
 
 function S.ShareMode(name)
@@ -1935,6 +2026,9 @@ function S.OwnLook()
 	local spots = not name and S.SpotsOf(profile) or nil
 	if ns.AssignProfile(name or profile.label, picks, spots) then
 		S.Flag()
+		if not name or not S.Stale(profile, name) then
+			S.Seen(profile)
+		end
 		S.ownWhy = "applied"
 		S.line = ("Flat UI: welcome back, %s. Your look is ready; /flatui profiles has the others."):format(profile.label)
 		if S.Touch then
