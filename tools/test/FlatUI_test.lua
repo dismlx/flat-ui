@@ -19569,6 +19569,22 @@ TOC.guard(function()
 	check("live scale: /flatui scale written to the game's variable with no UI_SCALE_CHANGED back still runs the signal once the scale has moved", near(W.scale(), 0.8) and passes >= 4, passes .. " " .. W.scale())
 	W.noScaleEvent = false
 
+	local A = newWorld({ scaleLater = true })
+	live(A)
+	A.login()
+	A.advance(1)
+	local heard = 0
+	A.ns.OnScaleChanged(function() heard = heard + 1 end)
+	A.noScaleEvent = true
+	A.slash("scale 80")
+	A.flush()
+	local late = heard
+	A.noScaleEvent = false
+	A.slash("scale 90")
+	A.flush()
+	check("live scale: a scale the game applies a moment after the write, with no UI_SCALE_CHANGED back, still runs the signal once it has moved; with the event back it runs once",
+		near(A.scale(), 0.9) and late == 1 and heard == 2, late .. " " .. heard .. " " .. g(A.scale()))
+
 	local G = newWorld()
 	live(G)
 	G.login()
@@ -19638,7 +19654,7 @@ TOC.guard(function()
 	check("live scale: positions fitted for a look that turns Custom UI scale off are fitted to the game's own scale, which comes back, not to the custom one",
 		near(F.scale(), 0.7) and F.env.FlatUIDB.scaleGame ~= nil and fitted2.AlertFrame ~= nil and near(fitted2.AlertFrame.x, 100, 1e-9) and near(fitted2.AlertFrame.y, 200, 1e-9),
 		g(F.scale()) .. " " .. g(fitted2.AlertFrame and fitted2.AlertFrame.x) .. "," .. g(fitted2.AlertFrame and fitted2.AlertFrame.y))
-	for _, world in ipairs({ W, G, D, F }) do
+	for _, world in ipairs({ W, A, G, D, F }) do
 		check("live scale: no error and no field written on a game frame", #world.errors == 0 and #world.violations == 0, table.concat(world.errors, " | "))
 	end
 end)
@@ -69821,6 +69837,21 @@ function PT.runScale()
 	check("panel scale: the open options window is fitted again when the UI scale changes: a larger scale shrinks it to the smaller screen, and back it is as it was",
 		near(fitted, (tall - 40) / 680, 1e-6) and fitted < before and near(options.scale, before, 1e-9) and options.shown ~= false, g(before) .. " " .. g(fitted) .. " " .. g(options.scale))
 	check("panel scale: no error and no field written on a game frame", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, " | "))
+	local K = PT.open({ saved = { options = {}, panel = { point = "TOPLEFT", x = 1300, y = -60 } } })
+	K.flush()
+	local frame = PT.window(K)
+	local l0, b0 = K.rectOf(frame)
+	K.gameScale(1.6)
+	K.flush()
+	local l1, b1 = K.rectOf(frame)
+	local kept = K.env.FlatUIDB.panel and K.env.FlatUIDB.panel.point
+	K.gameScale(1)
+	K.flush()
+	local l2, b2 = K.rectOf(frame)
+	check("panel scale: a larger UI scale that puts the options window off the screen brings it to the middle for now, keeps its saved spot, and puts it back there when the scale goes back",
+		near(l0, 1300) and kept == "TOPLEFT" and K.env.FlatUIDB.panel.x == 1300 and not near(l1, l0) and near(l2, l0) and near(b2, b0),
+		("%s,%s %s,%s %s,%s %s"):format(g(l0), g(b0), g(l1), g(b1), g(l2), g(b2), tostring(kept)))
+	check("panel scale: no error and no field written on a game frame, spot kept", #K.errors == 0 and #K.violations == 0, table.concat(K.errors, " | "))
 end
 
 function PT.runAll()

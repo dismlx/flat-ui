@@ -110,11 +110,26 @@ local function Verify()
 	else
 		result = "refused"
 	end
-	local was = before
-	before = nil
-	if shown and was and math.abs(shown - was) >= TOLERANCE then
-		ns.ResizeAll()
+end
+
+local function Watch()
+	local mark = { scale = Current() }
+	before = mark
+	local function Settled(early)
+		if before ~= mark then
+			return
+		end
+		local shown = Current()
+		local moved = shown and mark.scale and math.abs(shown - mark.scale) >= TOLERANCE
+		if early and not moved then
+			return
+		end
+		before = nil
+		if moved then
+			ns.ResizeAll()
+		end
 	end
+	return Settled
 end
 
 function ns.ScaleApplied(value)
@@ -149,7 +164,7 @@ local function Write(value)
 		return
 	end
 	Remember()
-	before = Current()
+	local settled = Watch()
 	asked, result, checking, written, liveWrite = value, nil, false, true, true
 	pcall(C_CVar.SetCVar, "uiscale", ("%.10g"):format(value))
 	if CVarText("useUiScale") ~= "1" then
@@ -158,11 +173,14 @@ local function Write(value)
 	checking = true
 	if C_Timer and C_Timer.After then
 		C_Timer.After(SETTLE, Verify)
+		C_Timer.After(SETTLE, settled)
 		if CVarText("useUiScale") == "1" and math.abs((CVarScale() or -1) - value) < MATCH then
 			Verify()
 		end
+		settled(true)
 	else
 		Verify()
+		settled()
 	end
 end
 
@@ -178,13 +196,14 @@ local function Release()
 	end
 	db.scaleGame = nil
 	if type(C_CVar) == "table" and type(C_CVar.SetCVar) == "function" then
+		local settled = Watch()
 		pcall(C_CVar.SetCVar, "uiscale", game.scale)
 		pcall(C_CVar.SetCVar, "useUiScale", game.use)
 		liveWrite = true
 		if C_Timer and C_Timer.After then
-			C_Timer.After(SETTLE, ns.ResizeAll)
+			C_Timer.After(SETTLE, settled)
 		else
-			ns.ResizeAll()
+			settled()
 		end
 	end
 end

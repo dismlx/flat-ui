@@ -3262,7 +3262,7 @@ local function ApplyScale()
 	ui.window:SetScale(math.min(Look.Scale(), fit))
 end
 
-local function Place()
+local function Place(rescaled)
 	local window = ui.window
 	local saved = type(FlatUIDB) == "table" and FlatUIDB.panel or nil
 	local point, relative, x, y = "CENTER", "CENTER", 0, 0
@@ -3273,11 +3273,15 @@ local function Place()
 	ApplyScale()
 	window:ClearAllPoints()
 	window:SetPoint(point, UIParent, relative, x, y)
-	window:Show()
+	if not rescaled then
+		window:Show()
+	end
 	if not OnScreen() then
 		window:ClearAllPoints()
 		window:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-		Look.ClearPosition()
+		if not rescaled then
+			Look.ClearPosition()
+		end
 	end
 end
 
@@ -4209,7 +4213,7 @@ end
 
 ns.OnScaleChanged(function()
 	if ui.window and ui.window:IsShown() then
-		Look.onChange("scale")
+		Place(true)
 	end
 end)
 
