@@ -783,10 +783,37 @@ local function newRegion(W, owner, opts)
 		function r.CreateAnimationGroup()
 			local group = { plays = 0, stops = 0, anims = {}, playing = false, owner = r }
 			function group.CreateAnimation(_, kind)
-				if kind ~= "Scale" and kind ~= "Alpha" then
-					bad(W, "CreateAnimation: a Scale or Alpha animation is expected")
+				if kind ~= "Scale" and kind ~= "Alpha" and kind ~= "Translation" and kind ~= "Rotation" and kind ~= "Path" then
+					bad(W, "CreateAnimation: a Scale, Alpha, Translation, Rotation or Path animation is expected")
 				end
 				local anim = { kind = kind }
+				if kind == "Translation" then
+					function anim.SetOffset(_, x, y) argn(W, "SetOffset", x, y) anim.offset = { x, y } end
+				elseif kind == "Rotation" then
+					function anim.SetDegrees(_, v) argn(W, "SetDegrees", v) anim.degrees = v end
+				elseif kind == "Path" then
+					anim.points = {}
+					function anim.SetCurveType(_, v)
+						if v ~= "NONE" and v ~= "SMOOTH" then
+							bad(W, "SetCurveType: NONE or SMOOTH is expected")
+						end
+						anim.curve = v
+					end
+					function anim.CreateControlPoint()
+						local point = {}
+						function point.SetOffset(_, x, y) argn(W, "SetOffset", x, y) point.offset = { x, y } end
+						function point.SetOrder(_, v) argn(W, "SetOrder", v) point.order = v end
+						anim.points[#anim.points + 1] = point
+						return point
+					end
+				end
+				function anim.SetSmoothing(_, v)
+					if v ~= "NONE" and v ~= "IN" and v ~= "OUT" and v ~= "IN_OUT" then
+						bad(W, "SetSmoothing: NONE, IN, OUT or IN_OUT is expected")
+					end
+					anim.smoothing = v
+				end
+				function anim.SetStartDelay(_, v) argn(W, "SetStartDelay", v) anim.delay = v end
 				function anim.SetFromAlpha(_, v) argn(W, "SetFromAlpha", v) anim.fromAlpha = v end
 				function anim.SetToAlpha(_, v) argn(W, "SetToAlpha", v) anim.toAlpha = v end
 				function anim.SetOrder(_, v) argn(W, "SetOrder", v) anim.order = v end
@@ -62063,7 +62090,7 @@ function PT.runBuild()
 			if text == "Look" and parentAt ~= nil and nextAt == nil then nextAt = index end
 		end
 		check("page with a parent: a tab of its parent, after General, and not a row of the sidebar", at == nil and parentAt ~= nil and nextAt ~= nil
-			and joined(PT.tabTexts(W)) == "General, Scroll areas, Hits and colours, Friendly units, You and warnings, Made up", joined(PT.tabTexts(W)))
+			and joined(PT.tabTexts(W)) == "General, Scroll areas, Hits and colours, Friendly units, You and warnings, More", joined(PT.tabTexts(W)))
 		local parent = PT.page(W, "Combat text")
 		local pl = W.rectOf(parent.fonts[1])
 		local orphan
@@ -63413,7 +63440,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 22 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 40 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -63579,7 +63606,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "combattextYou")
 		local noTag = PT.row(O, "Pet missing warning") ~= nil and not tagged(O, "Pet missing warning")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "22 new settings") == 0
+		local noLink = #PT.byText(O, "40 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -63590,9 +63617,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "22 new settings")[1]
+		local link = PT.byText(H, "40 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 22 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 40 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -66160,9 +66187,9 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 73 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 73 and rows == 1826 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 74 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 74 and rows == 1833 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
-		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
+		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
 		local settings = {}
 		for _, page in ipairs(ns.PAGES) do
@@ -69542,7 +69569,7 @@ function PT.runTabs()
 		{ "Action bars", "General, Button text, Colours and cooldowns, Glows and animations" },
 		{ "Cooldowns", "General, States and text, Rows 2 to 4, Cooldown pulse" },
 		{ "Trackers", "General, Look and position, Low and missing, Proc alerts, Edit a tracker" },
-		{ "Combat text", "General, Scroll areas, Hits and colours, Friendly units, You and warnings" },
+		{ "Combat text", "General, Scroll areas, Hits and colours, Friendly units, You and warnings, Killing blow flourish" },
 		{ "Gear comparison", "General, Window and finder" },
 		{ "Chat", "General, Chat text" },
 		{ "Tooltips", "General, Combat and extra lines" },
@@ -69571,7 +69598,7 @@ function PT.runTabs()
 			if PT.title(W) ~= name then bad[#bad + 1] = name .. " is not open" end
 			if #PT.tabTexts(W) ~= 0 then bad[#bad + 1] = name .. " has tabs: " .. joined(PT.tabTexts(W)) end
 		end
-		check("window tabs: the 44 child pages are the tabs of fourteen modules, in the order of the design, and the other 33 pages have none", children == 44 and #plain == 33 and #bad == 0, children .. " " .. joined(bad))
+		check("window tabs: the 45 child pages are the tabs of fourteen modules, in the order of the design, and the other 33 pages have none", children == 45 and #plain == 33 and #bad == 0, children .. " " .. joined(bad))
 		PT.go(W, "Nameplates")
 		PT.go(W, "Health bar")
 		check("window tabs: a tab shows under the title of its module, and the sidebar lists the module and no tab", PT.title(W) == "Nameplates" and PT.page(W, "Health bar") == nil

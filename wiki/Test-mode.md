@@ -76,7 +76,7 @@ Real nameplates are not forced on screen, so threat colours show on the sample p
 
 ### Flat UI's own frames
 
-- **Combat text** and **combat alerts**, such as Low health and Low mana, and the **cooldown pulse**.
+- **Combat text** and **combat alerts**, such as Low health and Low mana, the **cooldown pulse**, and the **killing blow flourish** every 3 seconds while it is on, by the target frame or at its own spot, with the shard trail every other time for a warlock.
 - **Flat UI's action buttons**: every 5 seconds, a cast fill, an interrupt flash followed by **Proc glow**, an aim pulse and a sample cooldown sweep in **Sweep colour** that ends with **Flash when ready**, on up to four buttons of your bars. With **Moving** off they hold still at a moment that shows each effect.
 - **Cooldown icons**, with sweeps that loop, **Defensives on you**, **Your buffs** and **Absorb shields**.
 - **Party cooldowns**, on your real rows or on sample rows, and **Enemy cooldowns** on the target and focus bars.

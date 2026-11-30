@@ -3565,6 +3565,20 @@ function ns.TrackerFrame(entry)
 	return record and record.frame or nil
 end
 
+function ns.TrackerItemFrame(itemID)
+	for _, entry in ipairs(Entries()) do
+		if entry.kind == "item" and entry.on ~= false and type(entry.items) == "table" then
+			for _, id in ipairs(entry.items) do
+				local frame = id == itemID and ns.TrackerFrame(entry) or nil
+				if frame then
+					return frame
+				end
+			end
+		end
+	end
+	return nil
+end
+
 K.TIP = { fine = { 0.3, 0.85, 0.4 }, low = K.AMBER, missing = RED, dim = { 0.7, 0.7, 0.7 } }
 K.TIP_FINE = { form = "In one of them", tracking = "On", durability = "Fine", pet = "Out" }
 K.TIP_MISSING = { item = "None in your bags", ammo = "None left", durability = "An item is broken", pet = "Gone or dead",
