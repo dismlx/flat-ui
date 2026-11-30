@@ -66160,7 +66160,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 73 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 73 and rows == 1825 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 73 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 73 and rows == 1826 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -66582,7 +66582,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1476 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1477 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -68575,7 +68575,7 @@ function PT.runSetup()
 				OWN.has(W, CARD) and tap(W, "Use it", true) ~= nil and tap(W, "Not now", true) ~= nil and #W.out == 0 and W.ns.Profile() == "Default", table.concat(W.out, " | "))
 			tap(W, "Not now")
 			check("hidden look, Not now: the card goes, the character is marked, chat points at /flatui profiles and the tile stays there",
-				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 5 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
+				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 6 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
 				and W.ns.Profile() == "Default" and OWN.lists(W):find("profiles", 1, true) ~= nil, tostring(W.env.FlatUICharDB.ownLookSeen))
 			local again = OWN.world(key, { saved = SU.deep(W.env.FlatUIDB), char = SU.deep(W.env.FlatUICharDB) })
 			again.advance(3)
@@ -68593,7 +68593,7 @@ function PT.runSetup()
 				same = same and U.ns.Get(path) == value
 			end
 			check("hidden look, Use it: the card goes and Starcaller is made and in use with the look's values, as from its tile",
-				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 5 and OWN.told(U, "Flat UI: using Starcaller.") == 1
+				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 6 and OWN.told(U, "Flat UI: using Starcaller.") == 1
 				and U.env.FlatUICharDB.setupOffered == true, table.concat(U.out, " | "))
 			check("hidden look: the theme, fonts, faded experience bar, no clock or target of target, half pet and a name row kept for the target",
 				U.ns.Get("windows.theme") == "dark" and U.ns.Get("unitframes.nameFace") == "arial" and U.ns.Get("unitframes.barTextFace") == "arial"
@@ -68610,7 +68610,7 @@ function PT.runSetup()
 			local stored = O.env.FlatUIDB.profiles.Starcaller
 			check("hidden look, a Starcaller profile from an older version: the card shows and Use it brings the look's new values and positions, keeping a value of its own",
 				shown and not OWN.has(O, CARD) and O.ns.Profile() == "Starcaller" and #O.ns.Profiles() == 2 and O.ns.Get("unitframes.strip") == true and O.ns.Get("unitframes.petSizePct") == 50
-				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 5,
+				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 6,
 				tostring(shown) .. " " .. tostring(O.ns.Get("unitframes.strip")) .. " " .. tostring(O.ns.Get("chat.opacity")))
 			local flat = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "flat", ["chat.opacity"] = 40 }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
 			local T = OWN.world(key, { saved = flat, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 3 } })
@@ -68619,7 +68619,7 @@ function PT.runSetup()
 			tap(T, "Use it")
 			T.advance(1)
 			check("hidden look, a Starcaller profile seen at version 3 with the Flat theme: the card shows and Use it gives it the dark theme",
-				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 5,
+				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 6,
 				tostring(offered) .. " " .. tostring(T.ns.Get("windows.theme")))
 			local four = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["barblock.bars1"] = "main,bar2", ["barblock.perRow"] = "4",
 				["barblock.size"] = 70, ["hide.bar3"] = true }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
@@ -68630,7 +68630,7 @@ function PT.runSetup()
 			B4.advance(1)
 			check("hidden look, a Starcaller profile seen at version 4 with the small four-a-row bars: the card shows and Use it gives one row of twelve at size 100, with bar 3 in the block and shown",
 				asked and B4.ns.Get("barblock.bars1") == "main,bar2,bar3" and B4.ns.Get("barblock.perRow") == "12" and B4.ns.Get("barblock.size") == 100 and B4.ns.Get("hide.bar3") == false
-				and B4.env.FlatUICharDB.ownLookSeen == 5,
+				and B4.env.FlatUICharDB.ownLookSeen == 6,
 				tostring(asked) .. " " .. tostring(B4.ns.Get("barblock.bars1")) .. " " .. tostring(B4.ns.Get("barblock.perRow")) .. " " .. tostring(B4.ns.Get("barblock.size")))
 		end
 

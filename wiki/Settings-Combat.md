@@ -1,4 +1,4 @@
-Every setting of the **Combat** group of the options window, 368 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 369 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
 Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
@@ -241,6 +241,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 | **Add a check** |  | A shaman's imbue, a rogue's poison, a sharpening stone or an oil on a weapon. |
 | **Add a stance or form** |  |  |
 | **Add class trackers** |  | A buff, stance, form or totem is added only when you know its spell, an item only when it is in your bags. /flatui tracker class adds them all. |
+| **Missing class buffs** | On | Shows a buff your class keeps up while it is missing, without adding a tracker: Demon Armor (Demon Skin before it), Inner Fire, Arcane Intellect, Mark of the Wild, a paladin's aura, a hunter's aspect and the like, once you know the spell; a warlock's stone or a rogue's poison while one is in your bags. Its icon has a red edge and its name under it, such as Demon Armor missing. In a fight it shows only while it is known to be missing; out of combat a click casts it, as Click to apply allows. A tracker of your own for the same buff takes its place. |
 | **Remove a tracker** |  | Out of combat the row shows as samples for 4 seconds without it. Bring back a tracker puts it back until you reload. |
 | **Bring back a tracker** |  | Trackers removed since you logged in or reloaded, the last five, back in their old place with their own settings. /flatui tracker back brings the last one back. |
 
@@ -338,7 +339,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **When missing** | Red icon | Out of combat, a change shows every tracker as missing for a few seconds. Choices: Red icon, Red icon that pulses, Red icon and the word Missing. |
+| **When missing** | Red icon | Out of combat, a change shows every tracker as missing for a few seconds. Red icon and its name writes, for example, Demon Armor missing under the icon. Choices: Red icon, Red icon that pulses, Red icon and the word Missing, Red icon and its name. |
 | **Sound when it drops** | On |  |
 | **Sound when it comes** | Off | For a buff or debuff tracker, in the kit of Sound. |
 | **Sound when it stacks** | Off | For a buff or debuff tracker, in the kit of Sound. |

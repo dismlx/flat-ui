@@ -22,8 +22,13 @@ ns.WhatsNewData = {
 			"Experience bar: the bar text ends with your rested experience in \001Rested colour\002, as \"Rested 12.4k (31%)\", with every \001Bar text\002 but \001Hidden\002, so also as the game has it; the row is now \001Rested amount in the text\002. A small resting icon sits left of the bar while you are in an inn or a city, and the tooltip says so.",
 			"Experience bar: in \001Starcaller Dark Side\002, the experience and reputation bars sit in a near-black trough with a fine dark crimson edge, and each fill is a glowing band, dark at its start and bright at its tip with a light spark: with the colours as Flat UI comes, violet for experience and blue while you are rested.",
 			"Experience bar: a number the game holds back for a moment is read again shortly after, and the rest of the bar keeps up meanwhile, in place of the whole bar waiting for the end of the fight.",
+			"Trackers: new row \001Missing class buffs\002 (on), under \001List\002 on the \001Trackers\002 page. A buff your class keeps up now shows while it is missing, with no tracker to add: Demon Armor (Demon Skin before it is learned), Soul Link, Inner Fire, Fortitude, Arcane Intellect, a mage's armour, Mark of the Wild, a shaman's shield, a paladin's aura and blessing, a hunter's aspect and Trueshot Aura, once the spell is known; a warlock's Firestone or Spellstone and a rogue's poisons only while one is in the bags. Its icon has a red edge and its name under it, such as \"Demon Armor missing\". It fades in once and does not pulse, and out of combat a click casts it. In a fight it shows only while it is known to be missing. A tracker of your own for the same buff takes its place.",
+			"Trackers: \001When missing\002 has a new choice, \001Red icon and its name\002, which writes the name under the icon and leaves room for it between icons in a row.",
+			"Trackers: a click on a warlock's \001Armor\002 tracker now casts Demon Armor once it is learned, not Demon Skin. That tracker also counts \001Fel Armor\002, and a mage's \001Armor\002 counts \001Molten Armor\002; \001Add class trackers\002 gives those names to an \001Armor\002 tracker you already have.",
+			"Ready-made looks: \001Starcaller\002 shows its trackers as small icons with their name under them, just right of the player frame and level with the buffs on it, only when missing or low and only between fights; a character that already uses it is offered the update.",
 		},
 		rows = {
+			"trackers.classBuffs",
 			"windows.polestarSkin",
 			"chat.who",
 			"chat.whoShows",

@@ -20,7 +20,7 @@ local K = {
 	AMBER = { 1, 0.7, 0.2 },
 	WHITE_RGB = { 1, 1, 1 },
 	SHOWS = { always = true, low = true, combat = true },
-	MISSING_LOOKS = { red = true, pulse = true, word = true },
+	MISSING_LOOKS = { red = true, pulse = true, word = true, label = true },
 	SHOWN_AS = {
 		live = "live charges and time",
 		game = "the game's own icon",
@@ -444,11 +444,24 @@ local function Buffs()
 end
 
 function K.Auto(entries)
-	if type(ns.ProcAutoEntries) ~= "function" then
-		return {}
+	local auto = {}
+	if type(ns.ProcAutoEntries) == "function" then
+		local ok, found = pcall(ns.ProcAutoEntries, entries)
+		auto = ok and type(found) == "table" and found or {}
 	end
-	local ok, auto = pcall(ns.ProcAutoEntries, entries)
-	return ok and type(auto) == "table" and auto or {}
+	if K.ClassAuto then
+		local added = K.ClassAuto(entries or Entries())
+		if #added > 0 then
+			local all = {}
+			for _, list in ipairs({ auto, added }) do
+				for _, entry in ipairs(list) do
+					all[#all + 1] = entry
+				end
+			end
+			auto = all
+		end
+	end
+	return auto
 end
 
 local function OnEntries()
@@ -786,6 +799,7 @@ local function AddClassRows(wanted, ready)
 		end
 		if OnList(list, row) then
 			have[#have + 1] = row.name
+			K.Freshen(list, row)
 		elseif #list >= K.MAX_TRACKERS then
 			full = true
 			break
@@ -793,6 +807,7 @@ local function AddClassRows(wanted, ready)
 			skipped[#skipped + 1] = ("%s, %s."):format(row.name, why)
 		else
 			local entry = CopyEntry(row, NewId(taken))
+			entry.essential, entry.carry = nil, nil
 			if ready then
 				entry.on = nil
 			end
@@ -844,6 +859,140 @@ function ns.TrackerAddClassNamed(names)
 		end
 	end
 	return AddClassRows(wanted, true)
+end
+
+function K.Freshen(list, row)
+	if row.kind ~= "buff" then
+		return
+	end
+	for _, entry in ipairs(list) do
+		if entry.name == row.name and (entry.kind == nil or entry.kind == "buff") and type(entry.names) == "table" then
+			for _, name in ipairs(row.names or {}) do
+				local listed = false
+				for _, have in ipairs(entry.names) do
+					listed = listed or have == name
+				end
+				if not listed and #entry.names < K.MAX_NAMES then
+					entry.names[#entry.names + 1] = name
+					edited = true
+				end
+			end
+			if row.best ~= nil and entry.best == nil then
+				entry.best = row.best
+				edited = true
+			end
+			return
+		end
+	end
+end
+
+K.essential = { byId = {} }
+
+function K.ClassBuilt()
+	local built = {}
+	if Opt("classBuffs") == false then
+		return built
+	end
+	for _, row in ipairs(ClassList()) do
+		if row.essential and (row.kind ~= "buff" or KnowsAny(row.spells)) then
+			local id = "class:" .. row.name
+			local entry = K.essential.byId[id]
+			if not entry then
+				entry = CopyEntry(row, id)
+				entry.on, entry.essential = nil, nil
+				entry.reminder, entry.show, entry.missing = true, "low", "label"
+				if row.essential == "carried" then
+					entry.carried, entry.sound = true, false
+				end
+				K.essential.byId[id] = entry
+			end
+			built[#built + 1] = entry
+		end
+	end
+	return built
+end
+
+function K.ClassAuto(entries)
+	if not K.essential.list then
+		K.essential.list = K.ClassBuilt()
+	end
+	local out = {}
+	for _, entry in ipairs(K.essential.list) do
+		if not OnList(entries, entry) and not K.Shares(entries, entry) then
+			out[#out + 1] = entry
+		end
+	end
+	return out
+end
+
+function K.Shares(entries, row)
+	if row.kind ~= "buff" then
+		return false
+	end
+	local ids, names = {}, {}
+	for _, id in ipairs(row.spells or {}) do
+		ids[id] = true
+	end
+	for _, name in ipairs(row.names or {}) do
+		names[name] = true
+	end
+	for _, entry in ipairs(entries or {}) do
+		if entry.kind == nil or entry.kind == "buff" then
+			if names[entry.name] then
+				return true
+			end
+			for _, id in ipairs(type(entry.spells) == "table" and entry.spells or {}) do
+				if ids[id] then
+					return true
+				end
+			end
+			for _, name in ipairs(type(entry.names) == "table" and entry.names or {}) do
+				if names[name] then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function ns.TrackerBestLast(entry)
+	if type(entry) ~= "table" or (entry.kind ~= nil and entry.kind ~= "buff") then
+		return false
+	end
+	if entry.best ~= nil then
+		return entry.best == "last"
+	end
+	for _, row in ipairs(ClassList()) do
+		if row.best == "last" and row.kind == "buff" and row.name == entry.name then
+			return true
+		end
+	end
+	return false
+end
+
+function K.ClassStale()
+	local before = K.essential.list
+	K.essential.list = nil
+	if not before then
+		return false
+	end
+	local after = K.ClassAuto({})
+	if #after ~= #before then
+		return true
+	end
+	for index, entry in ipairs(after) do
+		if before[index] ~= entry then
+			return true
+		end
+	end
+	return false
+end
+
+function ns.TrackerClassBuffsChanged()
+	K.essential.list = nil
+	QueueLayout()
+	Dirty()
 end
 
 function ns.TrackerAddBuff(spellID)
@@ -1821,6 +1970,80 @@ function K.KindCount(kind, entry, reading, how)
 	return ok and Plain(text, "string") and text ~= "" and text or nil
 end
 
+function K.BestIcon(entry)
+	local choice = ns.TrackerBuffChoice
+	if type(choice) ~= "function" then
+		return nil
+	end
+	local ok, _, id = pcall(choice, entry)
+	return ok and Plain(id, "number") and SpellIcon(id) or nil
+end
+
+function K.MissingText(entry)
+	local name
+	local choice = ns.TrackerBuffChoice
+	if (entry.kind == nil or entry.kind == "buff") and type(choice) == "function" then
+		local ok, found = pcall(choice, entry)
+		name = ok and found or nil
+	end
+	if not (Plain(name, "string") and name ~= "") then
+		name = Label(entry)
+	end
+	return ("%s missing"):format(name)
+end
+
+K.LABEL_ROOM = 64
+
+function K.Room(entry, width)
+	local grow = Opt("grow")
+	if grow == "down" or grow == "up" or Value(entry, "missing") ~= "label" or Value(entry, "shape") ~= "icon" then
+		return width
+	end
+	return math.max(width, K.LABEL_ROOM - Opt("spacing"))
+end
+
+function K.Labelled(record, text)
+	local label = record.label
+	if not text then
+		if label then
+			label:Hide()
+		end
+		return
+	end
+	if not label then
+		label = record.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		ns.Own[label] = true
+		label:SetTextColor(RED[1], RED[2], RED[3])
+		pcall(label.SetMaxLines, label, 3)
+		record.label = label
+	end
+	local grow = Opt("grow")
+	local side = (grow == "down" or grow == "up") and "side" or "under"
+	if record.labelSide ~= side then
+		label:ClearAllPoints()
+		if side == "side" then
+			label:SetPoint("LEFT", record.frame, "RIGHT", 4, 0)
+			label:SetJustifyH("LEFT")
+		else
+			label:SetPoint("TOP", record.frame, "BOTTOM", 0, -2)
+			label:SetJustifyH("CENTER")
+		end
+		pcall(label.SetWordWrap, label, side == "under")
+		record.labelSide, record.labelWidth = side, nil
+	end
+	local ok, width = pcall(record.frame.GetWidth, record.frame)
+	width = side == "under" and ok and Plain(width, "number") and math.max(width + Opt("spacing"), K.LABEL_ROOM) or 0
+	if record.labelWidth ~= width then
+		label:SetWidth(width)
+		record.labelWidth = width
+	end
+	if record.labelText ~= text then
+		label:SetText(text)
+		record.labelText = text
+	end
+	label:Show()
+end
+
 local function Looks(entry, reading, how)
 	local look = { sweep = "clear", name = Opt("names") and Label(entry) or nil }
 	if how == "hidden" then
@@ -1852,6 +2075,12 @@ local function Looks(entry, reading, how)
 		look.rim = true
 		look.pulse = Value(entry, "missing") == "pulse"
 		look.word = Value(entry, "missing") == "word"
+		if ns.TrackerBestLast(entry) then
+			look.icon = K.BestIcon(entry) or look.icon
+		end
+		if Value(entry, "missing") == "label" then
+			look.label = K.MissingText(entry)
+		end
 		look.count = K.KindCount(kind, entry, reading, how)
 		look.countRed = look.count ~= nil
 		return look
@@ -1960,6 +2189,7 @@ local function Apply(record, entry, look)
 		edge:SetShown(look.rim and true or false)
 	end
 	record.word:SetShown(look.word and true or false)
+	K.Labelled(record, shape == "icon" and look.label or nil)
 	Pulse(record, look.pulse)
 	if shape ~= "icon" then
 		ns.TrackerShapes.Apply(record, entry, look)
@@ -1989,6 +2219,13 @@ local function Wanted(entry, state, how)
 		if (Opt("mounted") and (Ask(IsMounted) == true or Ask(UnitOnTaxi, "player") == true)) or (Opt("resting") and Ask(IsResting) == true)
 			or (Opt("combatHide") and fighting) or (Opt("outside") and not K.Inside()) then
 			return 0
+		end
+		if entry.reminder and fighting then
+			if how ~= "live" then
+				local kept = mem.kept[entry.id]
+				return kept and kept.state == "missing" and 1 or 0
+			end
+			return state == "missing" and 1 or 0
 		end
 		if how ~= "live" or state == "low" or state == "missing" then
 			return 1
@@ -2620,7 +2857,13 @@ local function OwnCast(spellID)
 			ns.EachPart(KEY, Part(kindName), kind.Cast, spellID)
 		end
 	end
-	for _, entry in ipairs(Buffs()) do
+	local watched = Buffs()
+	for _, entry in ipairs(K.ClassAuto(Entries())) do
+		if entry.kind == "buff" then
+			watched[#watched + 1] = entry
+		end
+	end
+	for _, entry in ipairs(watched) do
 		if Lists(entry, spellID, name or "") then
 			Learn(entry, spellID, false)
 			mem.cast[entry.id] = spellID
@@ -2854,6 +3097,7 @@ end
 
 local function SpellsChanged()
 	bookIds = nil
+	K.essential.list = nil
 	World()
 	QueueLayout()
 end
@@ -2861,6 +3105,9 @@ end
 local function Entered()
 	entered = Now()
 	K.inside = nil
+	if K.ClassStale() then
+		QueueLayout()
+	end
 	World()
 	Dirty()
 	Slot("Flush")
@@ -3058,7 +3305,7 @@ function K.Arrange(place)
 				last[#last + 1] = item
 			elseif seen or (record.leaving and record.leaving > now) then
 				first[#first + 1] = item
-				total = total + item[3]
+				total = total + item[5]
 				if not seen then
 					wait = math.max(wait, record.leaving - now)
 				end
@@ -3078,11 +3325,11 @@ function K.Arrange(place)
 	local x = grow == "right" and 0 or grow == "left" and 0 or -total / 2
 	local y = grow == "down" and depth / 2 or -depth / 2
 	for _, item in ipairs(list) do
-		local entry, record, width, height = item[1], item[2], item[3], item[4]
+		local entry, record, width, height, room = item[1], item[2], item[3], item[4], item[5]
 		local frame = record.frame
 		frame:ClearAllPoints()
 		if grow == "left" then
-			x = x - width
+			x = x - room
 		end
 		local ownX, ownY = Value(entry, "x") - Opt("x"), Value(entry, "y") - Opt("y")
 		if grow == "down" then
@@ -3092,9 +3339,9 @@ function K.Arrange(place)
 			frame:SetPoint("BOTTOMLEFT", holder, "CENTER", -widest / 2 + ownX, y + ownY)
 			y = y + height + spacing
 		else
-			frame:SetPoint("LEFT", holder, "CENTER", x + ownX, ownY)
+			frame:SetPoint("LEFT", holder, "CENTER", x + (room - width) / 2 + ownX, ownY)
 		end
-		x = grow == "left" and x - spacing or x + width + spacing
+		x = grow == "left" and x - spacing or x + room + spacing
 	end
 	if wait > 0 then
 		K.QueueArrange(place, wait + 0.05)
@@ -3194,10 +3441,10 @@ local function Layout()
 			for _, entry in ipairs(group) do
 				local record = Assign(entry, holder)
 				local width, height = ns.TrackerShapes.Size(entry, ns.TrackerShapes.Make(record, Value(entry, "shape")))
-				sized[#sized + 1] = { entry, record, width, height }
+				sized[#sized + 1] = { entry, record, width, height, K.Room(entry, width) }
 				record.auto = entry.auto == true or nil
 				if not record.auto then
-					total, counted = total + width, counted + 1
+					total, counted = total + sized[#sized][5], counted + 1
 				end
 				tallest = math.max(tallest, height)
 			end
@@ -3353,6 +3600,8 @@ function K.EntryById(id)
 	end
 	return nil
 end
+
+ns.TrackerEntryById = K.EntryById
 
 function K.Visible(record, entry)
 	if record.how == "hidden" or record.alpha ~= 1 or record.faded == true then
@@ -4219,6 +4468,7 @@ ClassLabel()
 local function Refresh()
 	ClassLabel()
 	K.inside = nil
+	K.essential.list = nil
 	if ns.Enabled(KEY) then
 		Watch()
 		if fighting and not InCombatLockdown() then

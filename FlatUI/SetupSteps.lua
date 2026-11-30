@@ -1145,6 +1145,7 @@ ns.SETUP_STEPS = {
 		{ "trackers.addOther", "o", "behaviour", "Adds a check, such as a weapon enchant, to the tracker list." },
 		{ "trackers.addForm", "o", "behaviour", "Adds a stance or form to the tracker list." },
 		{ "trackers.addClass", "c", "behaviour", "Adds the trackers made for the character's class." },
+		{ "trackers.classBuffs", "c", "behaviour", "Shows a buff your class keeps up, such as Demon Armor, with its name while it is missing, without adding a tracker." },
 		{ "trackers.remove", "c", "behaviour", "Removes a tracker from the list." },
 		{ "trackers.bringBack", "o", "behaviour", "Puts a tracker you removed back, with its own settings." },
 		{ "trackers.itemMin", "o", "behaviour", "An item tracker is low when the bags hold fewer than this." },
