@@ -1,3 +1,10 @@
+## 0.5.57
+
+- For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Windows: new row **Polestar's windows** (on), under **Other addons** on the **Windows** page. While that guide addon is loaded, Flat UI offers it a skin named **Flat UI**: pick it once in that addon's Theme settings. Its windows, guide steps, buttons, scroll bars and menus then take the colours of **Theme**, Flat UI's thin borders and the fonts of the **Fonts** page, and change when you change **Theme**. Its waypoint arrow becomes Flat UI's own flat dart in your **Highlight colour**: deep red with a faint red glow and a red ring in **Starcaller Dark Side**. Off gives it its own colours back at once and its own arrow after /reload.
+- Windows: in **Starcaller Dark Side**, the arrow of **RestedXP's windows** is now deep red all over, not its own gold under a red tint, and stays red when that addon changes its own theme.
+- Bags: in **Starcaller Dark Side** the bag and bank windows are calmer: the dark backdrop stays, the window edge is a dim deep red with no red glow round it, and the slots, buttons and search box have neutral dark grey edges. Highlights, the chosen bag and item quality colours stay as they were.
+
 ## 0.5.56
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.

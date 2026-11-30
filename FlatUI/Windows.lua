@@ -2399,6 +2399,7 @@ local function Refresh()
 	ns.CharacterThorns.Apply()
 	ns.QuestPagesSync()
 	ns.GuideSkinRefresh()
+	ns.PolestarSkinRefresh()
 	if ns.Enabled(KEY) and switched then
 		SweepAll()
 	end

@@ -2,6 +2,17 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.57",
+		lines = {
+			"Windows: new row \001Polestar's windows\002 (on), under \001Other addons\002 on the \001Windows\002 page. While that guide addon is loaded, Flat UI offers it a skin named \001Flat UI\002: pick it once in that addon's Theme settings. Its windows, guide steps, buttons, scroll bars and menus then take the colours of \001Theme\002, Flat UI's thin borders and the fonts of the \001Fonts\002 page, and change when you change \001Theme\002. Its waypoint arrow becomes Flat UI's own flat dart in your \001Highlight colour\002: deep red with a faint red glow and a red ring in \001Starcaller Dark Side\002. Off gives it its own colours back at once and its own arrow after /reload.",
+			"Windows: in \001Starcaller Dark Side\002, the arrow of \001RestedXP's windows\002 is now deep red all over, not its own gold under a red tint, and stays red when that addon changes its own theme.",
+			"Bags: in \001Starcaller Dark Side\002 the bag and bank windows are calmer: the dark backdrop stays, the window edge is a dim deep red with no red glow round it, and the slots, buttons and search box have neutral dark grey edges. Highlights, the chosen bag and item quality colours stay as they were.",
+		},
+		rows = {
+			"windows.polestarSkin",
+		},
+	},
+	{
 		version = "0.5.56",
 		lines = {
 			"Quest lines: new page \001Quest lines\002 under \001Helpers\002 (on). It follows long quest lines that take days, step by step, with only the steps of your faction and class: \001Dungeon Set 2\002 (tier 0.5), from Deliana in Ironforge or Mokvar in Orgrimmar through Mux, Anthion Harmon, Bodley and Lord Valthalak to the last class hand-in, the \001Upper Blackrock Spire\002 key, the \001Scholomance\002 key and \001Onyxia's Lair\002 attunement. What is done is read from the game, for each character.",
@@ -107,18 +118,6 @@ ns.WhatsNewData = {
 			"unitframes.totemBarSpacing",
 			"unitframes.totemBarGrow",
 			"unitframes.totemBarEmpty",
-		},
-	},
-	{
-		version = "0.5.51",
-		lines = {
-			"Windows: new row \001Theme\002 at the top of the \001Look\002 section: \001Flat\002 (as before) or \001Starcaller Dark Side\002, black and red. \001Starcaller Dark Side\002 gives the game's windows, Flat UI's own windows (the bags and bank, the gear comparison window and item finder, the trinket queue, \001What's new\002 and the copy boxes) and the options window near-black backgrounds, nearly solid, with deep red borders, the titles, the chosen tab, highlights and ticked check boxes in a deep red, and a faint red glow just outside each window's edge that brightens a little while you point at it. The options window takes the red as its accent. It changes at once, and a window the game guards in a fight changes as the fight ends. Your own colours, \001Window opacity\002 and the options window's \001Accent colour\002 are kept and come back with \001Flat\002.",
-			"Windows: new row \001RestedXP's windows\002 (on), in the new \001Other addons\002 section: while that guide addon is loaded, its guide window and the steps in it, the arrow, the active item and target buttons, its menus and its other windows take Flat UI's flat backdrop and thin border, the bar texture, the fonts of the \001Fonts\002 page and the colours of \001Theme\002. Off gives it its own look back, in full after /reload.",
-			"Proc alerts: a warlock's Nightfall (Shadow Trance) has a look of its own. Its art swells in from larger and brighter as it procs, glows a deep void violet, breathes slowly while it is up and flickers for its last 2 seconds, with a faint violet mist at the left and right edges of the screen that fades in and out with it. \001Art size\002 and \001Art opacity\002 set the mist too, and a colour you give it with /flatui tracker proc colour, or a \001Colour\002 of your own, takes the place of the violet. The 4-second preview and test mode show the new look.",
-		},
-		rows = {
-			"windows.theme",
-			"windows.guideSkin",
 		},
 	},
 }
