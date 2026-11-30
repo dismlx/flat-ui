@@ -124,6 +124,7 @@ XpBar.lua
 QuestCount.lua
 QuestieSkin.lua
 GuideSkin.lua
+GuideSkinPolestar.lua
 MapText.lua
 ErrorFilter.lua
 ScreenText.lua

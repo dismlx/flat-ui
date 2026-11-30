@@ -1999,7 +1999,7 @@ local function Make(which)
 	frame:Hide()
 	local w = { which = which, frame = frame, icons = {}, rules = {}, plates = {}, offset = 0 }
 	windows[which] = w
-	w.outline = ns.ThemeOutline(ns.Outline(frame, frame), true)
+	w.outline = ns.ThemeCalm(ns.ThemeOutline(ns.Outline(frame, frame), false), "window")
 	MakeBar(w)
 	MakeView(w)
 	MakeFoot(w)

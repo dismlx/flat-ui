@@ -11,8 +11,13 @@ ns.WhatsNewData = {
 			"Data panels: a stream menu open when the UI scale changes closes, so it does not run off the screen.",
 			"Ready-made looks and imports: positions fitted for a look that turns \001Custom UI scale\002 off are fitted to the game's own scale, which comes back, and a scale the game refused is fitted to the scale it applied.",
 			"Options window: the \001Search\002 box in the title bar takes clicks again. The title bar, which moves the window, lay level with it and took the clicks, so only Ctrl+F put the cursor in it; the box now lies above the title bar, also in a fight.",
+			"Windows: new row \001Polestar's windows\002 (on), under \001Other addons\002 on the \001Windows\002 page. While that guide addon is loaded, Flat UI offers it a skin named \001Flat UI\002: pick it once in that addon's Theme settings. Its windows, guide steps, buttons, scroll bars and menus then take the colours of \001Theme\002, Flat UI's thin borders and the fonts of the \001Fonts\002 page, and change when you change \001Theme\002. Its waypoint arrow becomes Flat UI's own flat dart in your \001Highlight colour\002: deep red with a faint red glow and a red ring in \001Starcaller Dark Side\002. Off gives it its own colours back at once and its own arrow after /reload.",
+			"Windows: in \001Starcaller Dark Side\002, the arrow of \001RestedXP's windows\002 is now deep red all over, not its own gold under a red tint, and stays red when that addon changes its own theme.",
+			"Bags: in \001Starcaller Dark Side\002 the bag and bank windows are calmer: the dark backdrop stays, the window edge is a dim deep red with no red glow round it, and the slots, buttons and search box have neutral dark grey edges. Highlights, the chosen bag and item quality colours stay as they were.",
 		},
-		rows = {},
+		rows = {
+			"windows.polestarSkin",
+		},
 	},
 	{
 		version = "0.5.56",

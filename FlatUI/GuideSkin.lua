@@ -368,16 +368,23 @@ local function Arrow(frame)
 			return
 		end
 		local ok, r, g, b, a = pcall(texture.GetVertexColor, texture)
-		rec = { fn = "arrow", texture = texture, colour = ok and ns.Finite(r) and ns.Finite(g) and ns.Finite(b) and { r, g, b, ns.Finite(a) and a or 1 } or { 1, 1, 1, 1 } }
+		local read, grey = pcall(texture.IsDesaturated, texture)
+		rec = { fn = "arrow", texture = texture, colour = ok and ns.Finite(r) and ns.Finite(g) and ns.Finite(b) and { r, g, b, ns.Finite(a) and a or 1 } or { 1, 1, 1, 1 },
+			grey = read and not ns.IsSecret(grey) and grey == true }
 		S.frames[frame] = rec
+		if type(Read(frame, "UpdateSubTheme")) == "function" then
+			ns.Follow(frame, "UpdateSubTheme", Queue)
+		end
 	end
 	local texture = rec.texture
 	if on and ns.ThemeDark() then
 		local r, g, b = ns.WindowColour("windows.accent")
+		pcall(texture.SetDesaturated, texture, true)
 		pcall(texture.SetVertexColor, texture, r, g, b, 1)
 		rec.tinted = true
 	elseif rec.tinted then
 		local c = rec.colour
+		pcall(texture.SetDesaturated, texture, rec.grey)
 		pcall(texture.SetVertexColor, texture, c[1], c[2], c[3], c[4])
 		rec.tinted = nil
 	end

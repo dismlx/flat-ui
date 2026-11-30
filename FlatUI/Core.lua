@@ -1305,7 +1305,7 @@ local function PaintNow(outline)
 	if r == nil then
 		shown = shown and (outline.kept or not ns.Borderless())
 		if dark then
-			r, g, b = ns.WindowColour("general.border")
+			r, g, b = ns.ThemeEdgeRGB(outline)
 		elseif area then
 			r, g, b = ns.Colour(area .. "." .. prefix .. "Border")
 		else

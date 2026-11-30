@@ -937,6 +937,7 @@ ns.SETUP_STEPS = {
 		{ "windows.titleOwn", "o", "mock-window" },
 		{ "windows.titleColour", "r", "mock-window" },
 		{ "windows.guideSkin", "o", "behaviour", "Gives the windows of the levelling guide this row names, its arrow, item buttons and menus, Flat UI's look while that addon is loaded." },
+		{ "windows.polestarSkin", "o", "behaviour", "Offers the guide addon this row names a Flat UI skin to pick in its Theme settings: its windows and arrow in the colours of Theme while that addon is loaded." },
 	} },
 	{ id = "win-art", area = "Windows", title = "Window backdrops", draw = "mock-window", built = true, rows = {
 		{ "windows.raceArt", "c", "mock-window" },

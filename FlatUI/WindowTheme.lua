@@ -8,6 +8,8 @@ local DARK = {
 	["windows.panel"] = { 0.071, 0.031, 0.039 },
 }
 local MIN_ALPHA = 0.94
+local CALM = { window = { 0.239, 0.039, 0.055 }, part = { 0.137, 0.125, 0.133 } }
+local CALM_AREA = "bags"
 local GLOW = { SIZE = 8, REST = 0.22, OVER = 0.42, STEP = 0.1 }
 local SIDES = { "top", "bottom", "left", "right" }
 local FADES = { top = { "VERTICAL", true }, bottom = { "VERTICAL", false }, left = { "HORIZONTAL", false }, right = { "HORIZONTAL", true } }
@@ -31,6 +33,23 @@ function ns.WindowColour(path)
 		return ns.BorderRGB()
 	end
 	return ns.Colour(path)
+end
+
+function ns.ThemeEdgeRGB(outline)
+	local tone = outline ~= nil and (outline.calm or (outline.area == CALM_AREA and "part")) or nil
+	local calm = tone and Dark() and CALM[tone]
+	if calm then
+		return calm[1], calm[2], calm[3]
+	end
+	return ns.WindowColour("general.border")
+end
+
+function ns.ThemeCalm(outline, tone)
+	if outline ~= nil and outline.calm ~= tone then
+		outline.calm = tone
+		ns.RepaintOutline(outline)
+	end
+	return outline
 end
 
 function ns.WindowOpacity(alpha)
@@ -160,8 +179,7 @@ function ns.ThemeGlowPaint(record, on)
 	end
 end
 
-local function Glow(outline)
-	local owner, target = outline.owner, outline.target
+function ns.ThemeGlow(owner, target)
 	if ns.Forbidden(owner) or target == nil then
 		return nil
 	end
@@ -176,6 +194,10 @@ local function Glow(outline)
 	end
 	glows[record] = true
 	return record
+end
+
+local function Glow(outline)
+	return ns.ThemeGlow(outline.owner, outline.target)
 end
 
 function ns.ThemeOutline(outline, glow)

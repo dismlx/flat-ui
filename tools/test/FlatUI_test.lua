@@ -21512,7 +21512,7 @@ do local PROBES = {
 		"threat.slipAt", "threat.lostSound", "healermana.grow", "healermana.barTexture", "healermana.mine", "healermana.lowAt", "healermana.drinking", "healermana.range",
 		"healermana.readyAt", "healermana.readySound", "grouptools.readySound", "grouptools.markColours", "grouptools.fade", "pingbar.enabled", "pingbar.show", "pingbar.ping",
 		"pingbar.attack", "pingbar.warning", "pingbar.onMyWay", "pingbar.assist", "pingbar.cooldown", "pingbar.size", "pingbar.spacing", "pingbar.layout",
-		"pingbar.colours", "pingbar.keys", "pingbar.fade", "windows.theme", "windows.bookPages", "windows.questPages", "windows.guideSkin", "windows.bagKey",
+		"pingbar.colours", "pingbar.keys", "pingbar.fade", "windows.theme", "windows.bookPages", "windows.questPages", "windows.guideSkin", "windows.polestarSkin", "windows.bagKey",
 		"windows.durabilitySlots", "windows.thorns", "windows.thornsZero", "windows.statTips", "bags.enabled", "bags.view", "bags.columns", "bags.bankColumns",
 		"bags.slotSize", "bags.freeSlots", "bags.bagSlots", "bags.currencies", "bags.fullSay", "bags.fullSound", "bags.newItems", "bags.gear",
 		"bags.addSlots", "bags.consumables", "bags.tradeGoods", "bags.itemOrder", "bags.pinMoves", "bags.itemLevel", "bags.quality", "bags.marks",
@@ -23998,7 +23998,86 @@ local W_PROBES = {
 		local frame = S.W.env.RXPFrame
 		return g(wa(S.W, wraw(S.W, frame).TopEdge)) .. S.W.state(frame)
 	end, "0SB", "1hb", prep = function(W) TOC.wguide(W) end },
+	{ "windows.polestarSkin", false, function(S) return TOC.wpolestarRead(S) end, "flatui|0.851,0.851,0.851", "flatui|nil", prep = function(W) TOC.wpolestar(W) end },
 }
+function TOC.wpolestar(W, opts)
+	opts = opts or {}
+	local P = { specs = {}, calls = 0, refresh = 0, inUse = opts.inUse or "flatui", stores = setmetatable({}, { __mode = "k" }) }
+	W.polestar = P
+	local kit = {}
+	function kit.store(frame)
+		local own = P.stores[frame]
+		if own == nil then
+			own = {}
+			P.stores[frame] = own
+		end
+		return own
+	end
+	local theme = { API_VERSION = opts.api or 2, SkinKit = kit }
+	function theme.RegisterSkin(id, spec)
+		P.calls = P.calls + 1
+		if P.specs[id] then
+			return false, "the id \"" .. id .. "\" is taken"
+		end
+		P.specs[id], P.id = spec, id
+		if opts.onRegister then
+			opts.onRegister(spec)
+		end
+		return true
+	end
+	function theme.SkinId() return P.inUse end
+	function theme.Refresh() P.refresh = P.refresh + 1 end
+	P.theme, P.kit = theme, kit
+	W.env.Polestar = { Theme = theme }
+	if opts.loaded ~= false then
+		W.win.loaded.Polestar = true
+	end
+end
+function TOC.wrgb(c, n)
+	if type(c) ~= "table" then
+		return "nil"
+	end
+	local out = {}
+	for i = 1, n or 3 do
+		out[i] = ("%.3f"):format(c[i])
+	end
+	return table.concat(out, ",")
+end
+function TOC.wpolestarRead(S)
+	local spec = S.W.polestar.specs.flatui
+	if spec == nil then
+		return "none"
+	end
+	local tokens = spec.resolve({})
+	return "flatui|" .. (tokens and TOC.wrgb(tokens.accent) or "nil")
+end
+function TOC.wpolestarParts(W, owner)
+	local found = {}
+	for _, t in ipairs(W.addonTextures) do
+		if t.owner == owner then
+			found[#found + 1] = t
+		end
+	end
+	return found
+end
+function TOC.wpolestarFile(W, owner, file)
+	for _, t in ipairs(TOC.wpolestarParts(W, owner)) do
+		if type(t.file) == "string" and t.file:find(file, 1, true) then
+			return t
+		end
+	end
+	return nil
+end
+function TOC.wpolestarStrips(W, owner)
+	local shown, all = 0, 0
+	for _, t in ipairs(TOC.wpolestarParts(W, owner)) do
+		if t.layer == "BACKGROUND" and t.sublevel == -8 and #t.points == 2 then
+			all = all + 1
+			shown = shown + (t.shown and 1 or 0)
+		end
+	end
+	return shown .. "/" .. all
+end
 function TOC.wtips(W)
 	W.env.C_TooltipInfo = W.env.C_TooltipInfo or { GetUnitBuffByAuraInstanceID = function() return nil end }
 end
@@ -24110,6 +24189,156 @@ for _, row in ipairs(ALL) do
 		check("window probes: " .. row.path .. " has one", WPROBED[row.path] == true)
 	end
 end end
+
+TOC.guard(function()
+	local S = wscene(nil, nil, function(W) TOC.wpolestar(W) end)
+	local W = S.W
+	local P = W.polestar
+	local spec = P.specs.flatui
+	local FIELDS = { api = true, name = true, addon = true, desc = true, base = true, arrow = true, media = true, resolve = true, paint = true, hooks = true }
+	local unknown = {}
+	for key in pairs(spec or {}) do
+		if not FIELDS[key] then
+			unknown[#unknown + 1] = key
+		end
+	end
+	check("guide skin: registers once through the skin interface with its own id, name and folder, and only the fields it allows", P.calls == 1 and spec ~= nil and spec.api == 2 and spec.name == "Flat UI"
+		and spec.addon == "FlatUI" and spec.base == "polestar" and spec.arrow == "halo" and #unknown == 0 and type(spec.resolve) == "function" and type(spec.paint.window) == "function"
+		and type(spec.hooks.arrow) == "function" and type(spec.hooks.guideRow) == "function", table.concat(unknown, ","))
+	check("guide skin: the arrow's dart and edge are Flat UI's own pictures", spec.media.dart == "Interface\\AddOns\\FlatUI\\Media\\Dart.tga" and spec.media.dartEdge == "Interface\\AddOns\\FlatUI\\Media\\DartEdge.tga")
+	local flat = spec.resolve({})
+	check("guide skin: Flat theme: the windows take the backdrop, border, button colour and highlight colour", TOC.wrgb(flat.bg, 4) == "0.059,0.059,0.059,0.800" and TOC.wrgb(flat.windowBorder) == "0.000,0.000,0.000"
+		and TOC.wrgb(flat.panelAlt) == "0.118,0.118,0.118" and TOC.wrgb(flat.accent) == "0.851,0.851,0.851" and TOC.wrgb(flat.glow) == "0.851,0.851,0.851" and flat.title == nil
+		and TOC.wrgb(flat.star, 4) == "1.000,1.000,1.000,0.000", TOC.wrgb(flat.bg, 4) .. " " .. TOC.wrgb(flat.accent))
+	local refresh = P.refresh
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	local dark = spec.resolve({})
+	check("guide skin: Starcaller Dark Side repaints that guide once and its colours follow: near-black, deep red border, red highlight, the arrow's light in deep red",
+		P.refresh == refresh + 1 and TOC.wrgb(dark.bg) == "0.027,0.027,0.035" and dark.bg[4] >= 0.94 and TOC.wrgb(dark.windowBorder) == "0.478,0.039,0.063"
+		and TOC.wrgb(dark.accent) == "0.784,0.063,0.180" and TOC.wrgb(dark.glow) == "0.478,0.039,0.063" and TOC.wrgb(dark.pinRing) == "0.478,0.039,0.063"
+		and TOC.wrgb(dark.title) == "0.784,0.063,0.180" and TOC.wrgb(dark.panelAlt) == "0.071,0.031,0.039", P.refresh - refresh .. " " .. TOC.wrgb(dark.accent))
+	W.flush()
+	check("guide skin: nothing changed, nothing repainted", P.refresh == refresh + 1)
+	local frame = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestWindow", width = 300, height = 200 })
+	local bare = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestBare", width = 300, height = 200 })
+	wraw(W, bare).psBare = true
+	local based = 0
+	local function base() based = based + 1 end
+	spec.paint.window(frame, base, P.kit)
+	spec.paint.window(bare, base, P.kit)
+	check("guide skin: Starcaller Dark Side: a window is painted as that guide paints it, with Flat UI's faint red glow round it; a transparent one has none",
+		based == 2 and TOC.wpolestarStrips(W, frame) == "4/4" and TOC.wpolestarStrips(W, bare) == "0/0" and P.stores[frame].flatGlow ~= nil, TOC.wpolestarStrips(W, frame))
+	local dial = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestDial", width = 64, height = 64 })
+	spec.hooks.arrow(W.env.UIParent, "halo", { dial = dial })
+	local glow, ring = TOC.wpolestarFile(W, dial, "Glow.tga"), TOC.wpolestarFile(W, dial, "Ring.tga")
+	check("guide skin: Starcaller Dark Side: the arrow gets Flat UI's red glow and a deep red ring behind it",
+		glow ~= nil and ring ~= nil and glow.shown and ring.shown and glow.blend == "ADD" and TOC.wrgb(glow.vertex, 4) == "0.784,0.063,0.180,0.350"
+		and TOC.wrgb(ring.vertex, 4) == "0.478,0.039,0.063,0.800" and #TOC.wpolestarParts(W, dial) == 2)
+	local row = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestRow", width = 200, height = 20 })
+	spec.hooks.guideRow(row, {}, { current = true, done = false })
+	local bar = TOC.wpolestarParts(W, row)[1]
+	check("guide skin: the step you are on gets a thin bar in the highlight colour", bar ~= nil and bar.shown and TOC.wrgb(bar.color, 4) == "0.784,0.063,0.180,1.000" and bar.width == 2)
+	spec.hooks.guideRow(row, {}, { current = false })
+	check("guide skin: and another step has none", not bar.shown and #TOC.wpolestarParts(W, row) == 1)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	spec.paint.window(frame, base, P.kit)
+	spec.hooks.arrow(W.env.UIParent, "halo", { dial = dial })
+	local back = spec.resolve({})
+	check("guide skin: back to Flat: repainted again, the glow and the arrow's ring go, the highlight colour is the arrow's colour again",
+		P.refresh == refresh + 2 and TOC.wpolestarStrips(W, frame) == "0/4" and not glow.shown and not ring.shown and TOC.wrgb(back.accent) == "0.851,0.851,0.851")
+	W.change("windows.accent", "ff336699")
+	W.flush()
+	check("guide skin: a new highlight colour reaches the arrow and repaints", P.refresh == refresh + 3 and TOC.wrgb(spec.resolve({}).accent) == "0.200,0.400,0.600")
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	W.change("windows.polestarSkin", false)
+	W.flush()
+	local off = { spec.resolve({}) }
+	spec.paint.window(frame, base, P.kit)
+	spec.hooks.arrow(W.env.UIParent, "halo", { dial = dial })
+	spec.hooks.guideRow(row, {}, { current = true })
+	check("guide skin: row off: repainted once more and that guide's own colours, windows and arrow are back: no answer, no glow, no ring, no bar",
+		P.refresh == refresh + 5 and #off == 0 and TOC.wpolestarStrips(W, frame) == "0/4" and not glow.shown and not ring.shown and not bar.shown and P.calls == 1)
+	W.change("windows.polestarSkin", true)
+	W.flush()
+	check("guide skin: row on again: not registered twice, and the colours come back", P.calls == 1 and P.refresh == refresh + 6 and TOC.wrgb(spec.resolve({}).accent) == "0.784,0.063,0.180")
+	check("guide skin: nothing raises and nothing is written on that guide's frames", #W.errors == 0 and #W.violations == 0 and #W.out == 0,
+		table.concat(W.errors, "|") .. table.concat(W.violations, "|") .. table.concat(W.out, "|"))
+end)
+TOC.guard(function()
+	local O = wscene({ options = { ["windows.polestarSkin"] = false } }, nil, function(W) TOC.wpolestar(W) end)
+	check("guide skin: row off at login: that guide is left alone, nothing is registered or repainted", O.W.polestar.calls == 0 and O.W.polestar.refresh == 0)
+	O.W.change("windows.polestarSkin", true)
+	O.W.flush()
+	check("guide skin: and turning it on registers the skin then, without a repaint of its own", O.W.polestar.calls == 1 and O.W.polestar.specs.flatui ~= nil and O.W.polestar.refresh == 0)
+	local M = wscene()
+	check("guide skin: that guide not loaded: nothing is asked of it and nothing raises", M.W.env.Polestar == nil and #M.W.errors == 0 and #M.W.violations == 0 and M.W.ns.Get("windows.polestarSkin") == true)
+	local L = wscene(nil, nil, function(W) TOC.wpolestar(W, { loaded = false }) end)
+	check("guide skin: loaded after Flat UI: nothing before it loads", L.W.polestar.calls == 0)
+	L.W.win.loaded.Polestar = true
+	L.W.fire("ADDON_LOADED", "Polestar")
+	L.W.flush()
+	check("guide skin: and the skin is registered as it loads", L.W.polestar.calls == 1 and L.W.polestar.specs.flatui ~= nil)
+	local U = wscene(nil, nil, function(W) TOC.wpolestar(W, { inUse = "polestar" }) end)
+	U.W.change("windows.theme", "Starcaller Dark Side")
+	U.W.flush()
+	check("guide skin: another skin picked in that guide: a theme change repaints nothing there", U.W.polestar.calls == 1 and U.W.polestar.refresh == 0)
+	local A = wscene(nil, nil, function(W) TOC.wpolestar(W, { api = 1 }) end)
+	check("guide skin: a version of that guide without the skin interface: nothing is registered and status says why",
+		A.W.polestar.calls == 0 and has(A.W.status(), "Windows: the guide window skin needs a newer version of that guide") and #A.W.errors == 0, A.W.status())
+	local C = wscene(nil, nil, function(W) TOC.wpolestar(W) end)
+	C.W.combat = true
+	C.W.change("windows.theme", "Starcaller Dark Side")
+	C.W.flush()
+	local inFight = C.W.polestar.refresh
+	C.W.combat = false
+	C.W.fire("PLAYER_REGEN_ENABLED")
+	C.W.flush()
+	check("guide skin: a theme change in a fight repaints that guide as the fight ends", inFight == 0 and C.W.polestar.refresh == 1, inFight .. " " .. C.W.polestar.refresh)
+end)
+TOC.guard(function()
+	local early = {}
+	local S = wscene({ options = { ["windows.theme"] = "dark" } }, nil, function(W)
+		early.dial = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestEarlyDial", width = 64, height = 64 })
+		early.row = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestEarlyRow", width = 200, height = 20 })
+		TOC.wpolestar(W, { onRegister = function(spec)
+			early.ran = true
+			spec.hooks.arrow(W.env.UIParent, "halo", { dial = early.dial })
+			spec.hooks.guideRow(early.row, {}, { current = true, done = false })
+		end })
+	end)
+	local W = S.W
+	local glow, ring = TOC.wpolestarFile(W, early.dial, "Glow.tga"), TOC.wpolestarFile(W, early.dial, "Ring.tga")
+	local bar = TOC.wpolestarParts(W, early.row)[1]
+	check("guide skin: picked in that guide before Flat UI offers it: the repaint as it is offered already gives the arrow its red glow and ring and the step you are on its bar",
+		early.ran == true and glow ~= nil and glow.shown and ring ~= nil and ring.shown and bar ~= nil and bar.shown and #W.errors == 0,
+		tostring(early.ran) .. " " .. tostring(glow ~= nil) .. " " .. tostring(bar ~= nil) .. " " .. table.concat(W.errors, "|"))
+end)
+TOC.guard(function()
+	local S = wscene({ options = { ["windows.theme"] = "dark" } }, nil, function(W)
+		TOC.wguide(W)
+		local was = W.group
+		W.group = "windows"
+		local arrow = W.win.frame(W.env.UIParent, nil, { name = "RXPG_ARROW", width = 32, height = 32 })
+		local texture = W.win.tex(arrow, "texture", nil)
+		wraw(W, texture).IsForbidden = function() return false end
+		texture:SetVertexColor(1, 0.82, 0, 1)
+		W.group = was
+		W.seal()
+	end)
+	local W = S.W
+	local texture = wraw(W, W.env.RXPG_ARROW.texture)
+	check("guide windows: Starcaller Dark Side: the guide's arrow is deep red all over, its own gold greyed out under the red", TOC.wrgb(texture.vertex, 4) == "0.784,0.063,0.180,1.000" and texture.desaturated == true,
+		TOC.wrgb(texture.vertex, 4) .. " " .. tostring(texture.desaturated))
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("guide windows: Flat: the arrow has its own gold back", TOC.wrgb(texture.vertex, 4) == "1.000,0.820,0.000,1.000" and texture.desaturated == false, TOC.wrgb(texture.vertex, 4))
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	check("guide windows: and deep red again", TOC.wrgb(texture.vertex, 4) == "0.784,0.063,0.180,1.000" and texture.desaturated == true and #W.errors == 0 and #W.violations == 0)
+end)
 
 TOC.guard(function()
 	local S = wscene()
@@ -39106,6 +39335,58 @@ end
 local function opt(options, movers)
 	return { options = options or {}, movers = movers }
 end
+TOC.guard(function()
+	local W = mw({ saved = opt({ ["windows.theme"] = "dark" }) })
+	W.ns.BagsToggle()
+	W.flush()
+	local frame
+	for _, f in ipairs(W.addonFrames) do
+		if (W.rawOf[f] or f).madeName == "FlatUIBags" then
+			frame = f
+		end
+	end
+	local function inside(f)
+		local raw = W.rawOf[f] or f
+		raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
+		while raw do
+			if raw.madeName == "FlatUIBags" then
+				return true
+			end
+			raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
+		end
+		return false
+	end
+	local o = frame and W.look(frame)
+	local glow = 0
+	for _, t in ipairs(W.addonTextures) do
+		if t.owner == frame and t.layer == "BACKGROUND" and t.sublevel == -8 and #t.points == 2 then
+			glow = glow + 1
+		end
+	end
+	check("bags: Starcaller Dark Side: the bag window keeps its dark backdrop with a solid dim deep red edge and no red glow round it",
+		o ~= nil and o.shown and o.backShown and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) == "0.239,0.039,0.055" and o.top.color[4] == 1 and glow == 0,
+		o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) .. " glow " .. glow or ("no window " .. table.concat(W.out, "|") .. " " .. tostring(W.line("Bags"))))
+	local red, calm = 0, 0
+	for _, f in ipairs(W.addonFrames) do
+		local inner = inside(f) and W.look(f)
+		if inner and inner.shown then
+			local rgb = ("%.3f,%.3f,%.3f"):format(inner.r, inner.g, inner.b)
+			if rgb == "0.478,0.039,0.063" then
+				red = red + 1
+			elseif rgb == "0.137,0.125,0.133" then
+				calm = calm + 1
+			end
+		end
+	end
+	check("bags: Starcaller Dark Side: the buttons and slots in it have neutral dark grey edges, none in the deep red", calm > 0 and red == 0, calm .. " grey, " .. red .. " red")
+	local wr, wg, wb = W.ns.ThemeEdgeRGB({ area = "windows" })
+	check("bags: other windows keep the deep red edge of Starcaller Dark Side", ("%.3f,%.3f,%.3f"):format(wr, wg, wb) == "0.478,0.039,0.063")
+	W.change("windows.theme", "Flat")
+	W.flush()
+	o = W.look(frame)
+	check("bags: Flat: the bag window edge is the border colour again", o ~= nil and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) == "0.000,0.000,0.000" and #W.violations == 0,
+		(o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none") .. table.concat(W.violations, "|"))
+end)
 
 TOC.guard(function()
 	local off = mw({ saved = opt({ ["movers.enabled"] = false, ["tooltip.enabled"] = false }) })
@@ -63132,7 +63413,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 21 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 22 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -63298,7 +63579,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "combattextYou")
 		local noTag = PT.row(O, "Pet missing warning") ~= nil and not tagged(O, "Pet missing warning")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "21 new settings") == 0
+		local noLink = #PT.byText(O, "22 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -63309,9 +63590,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "21 new settings")[1]
+		local link = PT.byText(H, "22 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 21 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 22 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -65879,7 +66160,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 73 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 73 and rows == 1814 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 73 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 73 and rows == 1815 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
