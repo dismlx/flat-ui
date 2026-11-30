@@ -18,6 +18,10 @@ ns.WhatsNewData = {
 			"Chat: links, replies with R, whisper tabs, ignore, timestamps and class colours of everyone else work as before.",
 			"Bags: split stacks from any view. In \001Sections\002, the part you split off with Shift-click and drop on a section goes into a free slot, kept in that section, in place of going back on its stack. Shift-click splits in the bank window at the banker too, and closing a window closes its split box, as the game's bags do.",
 			"Bags: in \001Starcaller Dark Side\002 the bag and bank windows are calmer: the dark backdrop stays, the window edge is a dim deep red with no red glow round it, and the slots, buttons and search box have neutral dark grey edges. Highlights, the chosen bag and item quality colours stay as they were.",
+			"Experience bar: rested experience is now easy to see. The rested stretch starts where the fill ends and runs to where your rested experience ends, in a see-through \001Rested colour\002 that stays dimmer than the fill, with a small light mark at its end, which sits at the end of the bar when it reaches into the next level. It lies over the quest stretch and is drawn narrower while there is one, so both show.",
+			"Experience bar: the bar text ends with your rested experience in \001Rested colour\002, as \"Rested 12.4k (31%)\", with every \001Bar text\002 but \001Hidden\002, so also as the game has it; the row is now \001Rested amount in the text\002. A small resting icon sits left of the bar while you are in an inn or a city, and the tooltip says so.",
+			"Experience bar: in \001Starcaller Dark Side\002, the experience and reputation bars sit in a near-black trough with a fine dark crimson edge, and each fill is a glowing band, dark at its start and bright at its tip with a light spark: with the colours as Flat UI comes, violet for experience and blue while you are rested.",
+			"Experience bar: a number the game holds back for a moment is read again shortly after, and the rest of the bar keeps up meanwhile, in place of the whole bar waiting for the end of the fight.",
 		},
 		rows = {
 			"windows.polestarSkin",
