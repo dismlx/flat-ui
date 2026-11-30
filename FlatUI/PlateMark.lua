@@ -317,7 +317,7 @@ local function Colours(mark, r, g, b)
 end
 
 local function Look(mark, ring, colour)
-	local r, g, b = ns.Colour(KEY .. "." .. (colour or "targetMarkColour"))
+	local r, g, b = ns.ThemePlateRGB(colour or "targetMarkColour")
 	ns.SetOutlineThickness(mark.outline, MarkPx())
 	ns.SetOutlineColour(mark.outline, r, g, b)
 	Colours(mark, r, g, b)

@@ -170,6 +170,8 @@ local function NamePart(unitFrame, st, on, fromGame)
 	end
 	if tr ~= nil then
 		r, g, b = tr, tg, tb
+	elseif mode == "game" and on and ns.ThemeDark() then
+		r, g, b = ns.ThemeTextRGB()
 	elseif mode == "white" then
 		r, g, b = 1, 1, 1
 	elseif mode == "custom" then
@@ -242,8 +244,8 @@ local function HealthPart(unitFrame, st, on, ease)
 	if on then
 		r, g, b = HealthThreatColour(unitFrame)
 	end
-	if r == nil and on and not White(KEY .. ".healthTextColour") then
-		r, g, b = ns.Colour(KEY .. ".healthTextColour")
+	if r == nil and on and (ns.ThemePlateStock("healthTextColour") or not White(KEY .. ".healthTextColour")) then
+		r, g, b = ns.ThemePlateRGB("healthTextColour")
 	end
 	for _, fontString in ipairs(strings) do
 		TextColour(fontString, r, g, b)
@@ -350,8 +352,8 @@ local function FormatPart(unitFrame, st, on, ease)
 	local colourR, colourG, colourB = HealthThreatColour(unitFrame)
 	if colourR == nil then
 		colourR, colourG, colourB = 1, 1, 1
-		if not White(KEY .. ".healthTextColour") then
-			colourR, colourG, colourB = ns.Colour(KEY .. ".healthTextColour")
+		if ns.ThemePlateStock("healthTextColour") or not White(KEY .. ".healthTextColour") then
+			colourR, colourG, colourB = ns.ThemePlateRGB("healthTextColour")
 		end
 	end
 	own:SetTextColor(colourR, colourG, colourB, 1)
@@ -381,7 +383,11 @@ local function CastPart(unitFrame, st, on)
 		return
 	end
 	local percent = on and Opt("castTextSize") or 100
-	local flags = on and ns.OUTLINE_FLAGS[Opt("castTextOutline")] or nil
+	local outline = on and Opt("castTextOutline") or "game"
+	if on and outline == "game" and ns.ThemeDark() then
+		outline = "thin"
+	end
+	local flags = on and ns.OUTLINE_FLAGS[outline] or nil
 	local face = on and Opt("textFace") ~= "default" and ns.FontFile(Opt("textFace")) or nil
 	local r, g, b
 	if on and not White(KEY .. ".castTextColour") then
@@ -412,7 +418,7 @@ local function PartsPart(unitFrame, st, on)
 	if castBar == nil then
 		return
 	end
-	Fade(castBar, st, "Spark", "sparkFaded", on and not Opt("castSpark"))
+	Fade(castBar, st, "Spark", "sparkFaded", on and (not Opt("castSpark") or ns.ThemeDark()))
 	Fade(castBar, st, "BorderShield", "shieldFaded", on and not Opt("castShield"))
 	local percent = on and Opt("castIconSize") or 100
 	if percent == 100 and not st.iconSized then

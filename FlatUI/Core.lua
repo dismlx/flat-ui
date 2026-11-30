@@ -1329,7 +1329,7 @@ local function PaintNow(outline)
 	if outline.fr ~= nil then
 		br, bg, bb, ba = outline.fr, outline.fg, outline.fb, outline.fa
 	elseif dark then
-		br, bg, bb = ns.WindowColour("general.backdrop")
+		br, bg, bb = ns.ThemeBackRGB(outline)
 		ba = ns.WindowOpacity(outline.backAlpha or ns.OutlineBackdropAlpha(outline))
 	elseif area and ns.Get(area .. "." .. prefix .. "Back") ~= nil then
 		br, bg, bb = ns.Colour(area .. "." .. prefix .. "Back")
