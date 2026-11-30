@@ -2033,12 +2033,20 @@ function ns.DataPanelMark(id)
 	end
 end
 
+function P.Resized()
+	local menu = P.menu
+	if menu and menu.slot and menu.stream ~= P.SLOT_MENU then
+		P.CloseMenu()
+	end
+	P.Refresh()
+end
+
 ns.Register(KEY, {
 	label = "Data panels",
 	counted = false,
 	Start = P.Start,
 	Refresh = P.Refresh,
-	Resized = P.Refresh,
+	Resized = P.Resized,
 	Status = P.Status,
 	events = {
 		PLAYER_ENTERING_WORLD = P.OnWorld,

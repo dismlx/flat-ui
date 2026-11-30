@@ -826,6 +826,7 @@ local function DrawProc(s)
 	local soft = s.soft ~= nil and (read("trackers.glowStyle") ~= "game" or not s.glowFile)
 	s.glowTex:SetShown(not soft)
 	if s.soft then
+		ns.ProcGlowSoftFit(s.soft)
 		U.Show(s.soft.frame, glow and soft)
 		ns.ProcGlowTint(s.soft, r, g, b)
 		s.soft.frame:SetAlpha(s.soft.high)

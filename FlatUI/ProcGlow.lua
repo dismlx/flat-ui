@@ -400,6 +400,26 @@ function ns.ProcGlowTint(look, r, g, b)
 	end
 end
 
+function ns.ProcGlowSoftFit(look)
+	if type(look) ~= "table" or type(look.halo) ~= "table" or not look.frame then
+		return
+	end
+	local spill = ns.Pixels(look.frame, SOFT.HALO)
+	if look.spill == spill then
+		return
+	end
+	look.spill = spill
+	for index, piece in ipairs(look.halo) do
+		if index <= 2 then
+			piece:SetHeight(spill)
+		elseif index <= 4 then
+			piece:SetWidth(spill)
+		else
+			piece:SetSize(spill, spill)
+		end
+	end
+end
+
 function ns.ProcGlowSoft(parent, anchor)
 	local frame = CreateFrame("Frame", nil, parent)
 	ns.Own[frame] = true
@@ -411,7 +431,8 @@ function ns.ProcGlowSoft(parent, anchor)
 		ns.SetOutline(look.ring, true, false)
 		ns.SetOutlineThickness(look.ring, SOFT.RING)
 	end
-	look.halo = Halo(frame, ns.Pixels(frame, SOFT.HALO))
+	look.spill = ns.Pixels(frame, SOFT.HALO)
+	look.halo = Halo(frame, look.spill)
 	local pulse = frame:CreateAnimationGroup()
 	local breathe = pulse:CreateAnimation("Alpha")
 	breathe:SetFromAlpha(SOFT.LOW)
@@ -516,6 +537,7 @@ local function SetLook(made, look, carry)
 		if made.start then
 			made.start:SetAlpha(0)
 		end
+		ns.ProcGlowSoftFit(soft)
 		soft.frame:SetAlpha(1)
 		if not carry then
 			soft.pulse:Stop()

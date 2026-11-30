@@ -26,6 +26,8 @@ The boxes do not open in a fight. Typed in a fight, `/flatui move` says "Flat UI
 | Right-click | Puts it back where the game has it. |
 | Shift and right-click | Hides a HUD frame of the game, as a tick on the **Hidden frames** page does. |
 
+A moved frame keeps its place from the nearest corner, edge or the middle of the screen, so a new UI scale or screen size moves it with that part of the screen, at once and with no reload. A window dropped where Flat UI cannot save a spot does the same until you log out.
+
 A grey box moves with the frame it hangs from. A hidden frame the game has not placed yet has no box. A name too long for its box is cut short; point at the box to see it drawn over the others with its whole name.
 
 ### Snapping and centring

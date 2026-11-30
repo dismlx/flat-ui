@@ -545,6 +545,7 @@ local function Glow(rec, on)
 	local glow = rec.glow
 	if glow then
 		if on then
+			ns.ProcGlowSoftFit(glow)
 			glow.frame:SetAlpha(1)
 			glow.pulse:Play()
 		else

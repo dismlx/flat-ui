@@ -44,6 +44,8 @@ The **Scale** section sets the game's own UI scale for you, so the whole interfa
 | `/flatui scale 80` | From 65 to 115: uses **Custom scale** at that value and turns **Pixel-perfect scale** and **Scale below 65%** off. From 35 to 64: uses **Small scale** with **Scale below 65%** on. Chat says what came of it. |
 | `/flatui scale off` | Turns **Custom UI scale** off, so the game's own scale comes back. Chat says when a `/reload` is needed to finish. |
 
+A new UI scale, from these rows, from `/flatui scale` or from the game's own options, reaches Flat UI's frames at once, with no reload. A frame you moved keeps its place from its corner, edge or the middle of the screen, as the game's frames do. One-pixel borders, glows and marks stay one pixel thick, and an open options window, bag window, gear comparison, trinket queue or quest lines window is fitted to the new screen. In a fight this waits for its end.
+
 ### Colours tab
 
 The **Colours** tab holds the colours that many pages share.

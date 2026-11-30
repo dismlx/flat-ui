@@ -11457,7 +11457,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.56" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.57" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -19527,6 +19527,120 @@ TOC.guard(function()
 	line = said(D)
 	check("slash scale: 65 gives 65 percent, the default value included", out == "" and D.ns.Get("general.scale") == 65 and near(scale, 0.65) and has(line, "Flat UI: Custom UI scale: 65%."),
 		tostring(D.ns.Get("general.scale")) .. " " .. scale .. " " .. line)
+end)
+
+TOC.guard(function()
+	local function live(W)
+		local function size()
+			local s = W.uiInner.scale
+			return 1228.8 / s, 691.2 / s
+		end
+		W.uiInner.GetSize = function() return size() end
+		W.uiInner.GetWidth = function() return (size()) end
+		W.uiInner.GetHeight = function() return (select(2, size())) end
+	end
+	local W = newWorld()
+	live(W)
+	W.login()
+	W.advance(1)
+	local passes = 0
+	W.ns.OnScaleChanged(function() passes = passes + 1 end)
+	W.gameScale(0.8)
+	W.fire("DISPLAY_SIZE_CHANGED")
+	local early = passes
+	W.advance(0.1)
+	check("live scale: a scale event and a screen event in one frame make one pass of the shared signal, on the next frame", early == 0 and passes == 1, early .. " " .. passes)
+	W.combat = true
+	W.gameScale(0.9)
+	W.advance(1)
+	local fighting = passes
+	W.combat = false
+	W.fire("PLAYER_REGEN_ENABLED")
+	W.advance(0.1)
+	check("live scale: in combat the pass waits for the fight to end, then runs once", fighting == 1 and passes == 2, fighting .. " " .. passes)
+	W.slash("scale 50")
+	W.advance(1)
+	W.advance(0.1)
+	check("live scale: /flatui scale under 65% sets the scale of UIParent with no event of the game, and the signal still runs", near(W.scale(), 0.5) and passes == 3 and W.setScaleCalls > 0, passes .. " " .. W.scale())
+	W.noScaleEvent = true
+	W.slash("scale 80")
+	W.advance(1)
+	W.advance(0.1)
+	check("live scale: /flatui scale written to the game's variable with no UI_SCALE_CHANGED back still runs the signal once the scale has moved", near(W.scale(), 0.8) and passes >= 4, passes .. " " .. W.scale())
+	W.noScaleEvent = false
+
+	local G = newWorld()
+	live(G)
+	G.login()
+	G.advance(1)
+	local host = G.env.CreateFrame("Frame", nil, G.env.UIParent)
+	local make = G.env.CreateFrame
+	G.env.CreateFrame = function(...)
+		local frame = make(...)
+		if type(frame) == "table" and frame.CreateAnimationGroup == nil then
+			frame.CreateAnimationGroup = function()
+				local group = { playing = false }
+				function group.SetLooping() end
+				function group.Play() group.playing = true end
+				function group.Stop() group.playing = false end
+				function group.CreateAnimation()
+					local step = {}
+					for _, name in ipairs({ "SetFromAlpha", "SetToAlpha", "SetDuration", "SetSmoothing" }) do
+						step[name] = function() end
+					end
+					return step
+				end
+				return group
+			end
+		end
+		return frame
+	end
+	local look = G.ns.ProcGlowSoft(host, host)
+	G.env.CreateFrame = make
+	local function spill()
+		local side, corner = look.halo[1], look.halo[5]
+		return side:GetHeight(), corner:GetWidth(), corner:GetHeight()
+	end
+	local h0 = spill()
+	G.gameScale(0.8)
+	G.advance(0.1)
+	local stale = spill()
+	G.ns.ProcGlowSoftFit(look)
+	local h1, w1, c1 = spill()
+	local want = 4 * 768 / 1080 / 0.8
+	check("live scale: a soft proc glow made before a scale change fits its halo to the new pixels the next time it lights, sides and corners",
+		near(h0, 4 * 768 / 1080 / 0.64, 1e-9) and near(stale, h0, 1e-12) and near(h1, want, 1e-9) and near(w1, want, 1e-9) and near(c1, want, 1e-9), g(h0) .. " " .. g(h1))
+
+	local D = newWorld()
+	live(D)
+	D.login()
+	D.advance(1)
+	local high = D.ns.MoverDrop(1500, 900)
+	local mid = D.ns.MoverDrop(960, 540)
+	local low = D.ns.MoverDrop(100, 100)
+	D.gameScale(0.8)
+	D.advance(0.1)
+	local hx, hy = D.ns.MoverDropped(high)
+	local mx, my = D.ns.MoverDropped(mid)
+	local lx, ly = D.ns.MoverDropped(low)
+	check("live scale: a window dropped with no saved spot keeps its place from its third of the screen when the scale changes",
+		near(hx, 1500 - 1920 + 1536, 1e-9) and near(hy, 900 - 1080 + 864, 1e-9) and near(mx, 768, 1e-9) and near(my, 432, 1e-9) and lx == 100 and ly == 100, g(hx) .. "," .. g(hy) .. " " .. g(mx) .. "," .. g(my))
+
+	local F = newWorld({ cvars = { useUiScale = "1", uiscale = "0.8" } })
+	live(F)
+	F.login()
+	F.advance(1)
+	F.change("general.scale", 70)
+	F.change("general.scaleOn", true)
+	F.flush()
+	local spots = { AlertFrame = { point = "BOTTOM", x = 100, y = 200, kind = "hud" } }
+	local fitted2 = F.ns.FitSpots(spots, { width = 1920, height = 1080, scale = 0.8 }, { ["general.scaleOn"] = false })
+	check("live scale: positions fitted for a look that turns Custom UI scale off are fitted to the game's own scale, which comes back, not to the custom one",
+		near(F.scale(), 0.7) and F.env.FlatUIDB.scaleGame ~= nil and fitted2.AlertFrame ~= nil and near(fitted2.AlertFrame.x, 100, 1e-9) and near(fitted2.AlertFrame.y, 200, 1e-9),
+		g(F.scale()) .. " " .. g(fitted2.AlertFrame and fitted2.AlertFrame.x) .. "," .. g(fitted2.AlertFrame and fitted2.AlertFrame.y))
+	for _, world in ipairs({ W, G, D, F }) do
+		check("live scale: no error and no field written on a game frame", #world.errors == 0 and #world.violations == 0, table.concat(world.errors, " | "))
+	end
 end)
 
 TOC.guard(function()
@@ -62905,7 +63019,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -62923,7 +63037,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -69693,7 +69807,24 @@ function PT.runSamples()
 	end)
 end
 
+function PT.runScale()
+	local W = PT.open()
+	W.flush()
+	local options = W.rawOf[PT.window(W)]
+	local before = options.scale
+	W.gameScale(1.6)
+	W.flush()
+	local fitted = options.scale
+	local _, tall = W.env.UIParent:GetSize()
+	W.gameScale(1)
+	W.flush()
+	check("panel scale: the open options window is fitted again when the UI scale changes: a larger scale shrinks it to the smaller screen, and back it is as it was",
+		near(fitted, (tall - 40) / 680, 1e-6) and fitted < before and near(options.scale, before, 1e-9) and options.shown ~= false, g(before) .. " " .. g(fitted) .. " " .. g(options.scale))
+	check("panel scale: no error and no field written on a game frame", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, " | "))
+end
+
 function PT.runAll()
+	TOC.guard(PT.runScale)
 	TOC.guard(PT.runBuild)
 	TOC.guard(PT.runControls)
 	TOC.guard(PT.runTaintLog)
@@ -112430,6 +112561,36 @@ TOC.guard(function()
 	check("questlines: status and help: following a line says so with its count, nothing followed says nothing, and /flatui help has both lines",
 		has(Y.status(), "Quest lines: following Dungeon Set 2 (5 of 29).") and not has(none, "following") and has(none, "Quest lines: on")
 		and has(Y.slash("help"), LE.T.HELP[1]) and has(Y.slash("help"), LE.T.HELP[2]), Y.status())
+
+	local U = QL.world()
+	local function size()
+		local scale = U.uiInner.scale
+		return 1228.8 / scale, 691.2 / scale
+	end
+	U.uiInner.GetSize = function() return size() end
+	U.uiInner.GetWidth = function() return (size()) end
+	U.uiInner.GetHeight = function() return (select(2, size())) end
+	local function at(name)
+		local p = U.rawOf[U.env[name]].points[1]
+		return p and ("%s>%s:%s %s,%s"):format(p[1], p[2] == U.env.UIParent and "UIParent" or "?", tostring(p[3]), g(p[4]), g(p[5])) or "none"
+	end
+	U.gameScale(0.64)
+	QL.wait(U, 1)
+	QL.follow(U, "set2")
+	QL.open(U)
+	local card0, window0 = at("FlatUIQuestCard"), at("FlatUIQuestLines")
+	U.gameScale(0.8)
+	QL.wait(U, 1)
+	local card1, window1 = at("FlatUIQuestCard"), at("FlatUIQuestLines")
+	check("questlines: scale: a new UI scale of the game puts the card and the open window at their spots on the new screen, 300 and 200 in from its top right and 360 and 120 in from its top left",
+		card0 == "TOPRIGHT>UIParent:BOTTOMLEFT 1620,880" and window0 == "TOPLEFT>UIParent:BOTTOMLEFT 360,960" and card1 == "TOPRIGHT>UIParent:BOTTOMLEFT 1236,664"
+		and window1 == "TOPLEFT>UIParent:BOTTOMLEFT 360,744" and QL.shown(U, "FlatUIQuestLines"), card0 .. " | " .. window0 .. " | " .. card1 .. " | " .. window1)
+	U.slash("scale 50")
+	QL.wait(U, 2)
+	local card2, window2 = at("FlatUIQuestCard"), at("FlatUIQuestLines")
+	check("questlines: scale: /flatui scale 50, set on UIParent with no event of the game, moves them too",
+		near(U.scale(), 0.5) and card2 == "TOPRIGHT>UIParent:BOTTOMLEFT 2157.6,1182.4" and window2 == "TOPLEFT>UIParent:BOTTOMLEFT 360,1262.4", card2 .. " | " .. window2)
+	check("questlines: scale: no error and no field written on a game frame", #U.errors == 0 and #U.violations == 0, table.concat(U.errors, " | "))
 
 	local copy = {}
 	for _, page in ipairs(base.ns.PAGES) do

@@ -770,6 +770,48 @@ function ns.MoverSpot(name, point)
 	return PointAt(point, left, bottom, width, height)
 end
 
+local REFIT_SKIP = { BagsWindowMoved = true, BankWindowMoved = true, GearWindowMoved = true, TrinketWindowMoved = true, QuestLinesMoved = true, TrackersMoved = true,
+	CooldownsMoved = true, PulseMoved = true, AbsorbsMoved = true, DefensivesMoved = true, OwnBuffsMoved = true, GroupToolsMoved = true, PingBarMoved = true,
+	ConsumeBarMoved = true, ThreatListMoved = true, HealerManaMoved = true, DataPanelsMoved = true, BarBlockMoved = true, BarBlockMoved2 = true, BarBlockMoved3 = true }
+
+function ns.MoverRefit()
+	local done, failed = {}, nil
+	for _, info in ipairs(LIST) do
+		local call = info.own and info.changed and not REFIT_SKIP[info.changed] and info.changed
+		if call and not done[call] and type(ns[call]) == "function" then
+			done[call] = true
+			local ok, err = pcall(ns[call])
+			if not ok and not failed then
+				failed = err
+			end
+		end
+	end
+	if failed then
+		geterrorhandler()(failed)
+	end
+end
+
+ns.OnScaleChanged(ns.MoverRefit)
+
+function ns.MoverDrop(x, y)
+	local sw, sh = ScreenSize()
+	return { x, y, sw, sh }
+end
+
+function ns.MoverDropped(spot)
+	if type(spot) ~= "table" or not (Number(spot[1]) and Number(spot[2])) then
+		return nil
+	end
+	local x, y, was, wasTall = spot[1], spot[2], spot[3], spot[4]
+	local sw, sh = ScreenSize()
+	if not (sw and Number(was) and Number(wasTall) and was > 0 and wasTall > 0) then
+		return x, y
+	end
+	local fx = x < was / 3 and 0 or x > was * 2 / 3 and 1 or 0.5
+	local fy = y < wasTall / 3 and 0 or y > wasTall * 2 / 3 and 1 or 0.5
+	return sw * fx + x - was * fx, sh * fy + y - wasTall * fy
+end
+
 function ns.MoverSaved(name)
 	local saved = Saved()
 	return BY_NAME[name] ~= nil and saved ~= nil and Clean(saved[name]) ~= nil

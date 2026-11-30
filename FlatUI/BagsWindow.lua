@@ -659,9 +659,9 @@ local function Dropped(w)
 	if saved then
 		w.dropped = nil
 	elseif CORNERS[which] == "BOTTOMRIGHT" then
-		w.dropped = { left + width, bottom }
+		w.dropped = ns.MoverDrop(left + width, bottom)
 	else
-		w.dropped = { left, bottom + height }
+		w.dropped = ns.MoverDrop(left, bottom + height)
 	end
 	w.placed = nil
 	Window.Place(which)
@@ -2139,7 +2139,7 @@ function Window.Place(which)
 	if not (Finite(x) and Finite(y)) then
 		x, y = nil, nil
 		if w.dropped then
-			x, y = w.dropped[1], w.dropped[2]
+			x, y = ns.MoverDropped(w.dropped)
 		end
 	end
 	if not (Finite(x) and Finite(y)) then
@@ -2491,6 +2491,15 @@ function ns.BagsWindowMoved()
 		Run("window", Window.Place, "bags")
 	end
 end
+
+ns.OnScaleChanged(function()
+	for which, w in pairs(windows) do
+		if w.frame and not w.moving then
+			w.placed = nil
+			Run("window", Window.Place, which)
+		end
+	end
+end)
 
 function ns.BankWindowMoved()
 	local w = windows.bank

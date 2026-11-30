@@ -2255,7 +2255,7 @@ do
 			ns.Note("castbars", "Cast bars: the game refused a mark on one cast bar, which keeps its default look.")
 			return nil
 		end
-		set = { unit = unit, icon = icon, cast = cast, channel = channel, shown = {}, widths = {} }
+		set = { unit = unit, bar = bar, icon = icon, cast = cast, channel = channel, shown = {}, widths = {} }
 		if unit == "player" then
 			local spacer = NewMark(bar, 0, function(mark)
 				mark:SetColorTexture(0, 0, 0, 0)
@@ -2270,6 +2270,9 @@ do
 				mark:SetPoint("BOTTOM", spacer, "BOTTOMRIGHT", 0, 0)
 				mark:SetWidth(ns.Pixels(bar, 1))
 			end) or nil
+			if set.queue then
+				set.widths.queuePx = ns.Pixels(bar, 1)
+			end
 		end
 		sets[bar] = set
 		return set
@@ -2282,6 +2285,11 @@ do
 			return
 		end
 		QueueTint(set, set.queue)
+		local px = ns.Pixels(set.bar, 1)
+		if set.widths.queuePx ~= px then
+			set.queue:SetWidth(px)
+			set.widths.queuePx = px
+		end
 		local x = (1 - math.min(1, window / (endMs - startMs))) * width
 		if set.widths.queue ~= x then
 			set.queueSpacer:SetWidth(math.max(x, 0.01))
@@ -2421,7 +2429,7 @@ local function RefreshCastBars()
 	pcall(ns.CastMarksSync)
 end
 
-ns.Register("castbars", { label = "Cast bars", Start = RefreshCastBars, Refresh = RefreshCastBars })
+ns.Register("castbars", { label = "Cast bars", Start = RefreshCastBars, Refresh = RefreshCastBars, Resized = RefreshCastBars })
 
 local pollFrame
 local polling = false

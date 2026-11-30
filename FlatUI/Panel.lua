@@ -4207,6 +4207,12 @@ function Look.onChange(key)
 	end
 end
 
+ns.OnScaleChanged(function()
+	if ui.window and ui.window:IsShown() then
+		Look.onChange("scale")
+	end
+end)
+
 function ns.OpenPanel()
 	if not ui.window then
 		if InCombatLockdown() then

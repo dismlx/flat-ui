@@ -421,7 +421,10 @@ function U.Place()
 		end
 	end
 	if not x and V.dropped then
-		x, y = V.dropped[1], V.dropped[2]
+		local dx, dy = ns.MoverDropped(V.dropped)
+		if ns.Finite(dx) and ns.Finite(dy) then
+			x, y = dx, dy
+		end
 	end
 	local key = x and ("%.2f:%.2f"):format(x, y) or "start"
 	if V.placed == key then
@@ -461,7 +464,7 @@ function U.Dropped()
 	if info and type(kit.Commit) == "function" then
 		saved = kit.Commit(NAME, info, left, bottom, width, height) == true
 	end
-	V.dropped = not saved and { left, bottom + height } or nil
+	V.dropped = not saved and ns.MoverDrop(left, bottom + height) or nil
 	V.placed = nil
 	U.Place()
 end
@@ -949,6 +952,13 @@ end
 function ns.QuestLinesStart(x, y)
 	return x, y
 end
+
+ns.OnScaleChanged(function()
+	if V.frame and not V.moving then
+		V.placed = nil
+		U.Run(U.Place)
+	end
+end)
 
 function ns.QuestLinesMoved()
 	V.placed, V.dropped = nil, nil

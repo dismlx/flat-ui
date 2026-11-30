@@ -2,6 +2,18 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.57",
+		lines = {
+			"UI scale: a new scale, from \001Custom UI scale\002, /flatui scale or the game's own options, now reaches every Flat UI frame at once, with no reload. Moved frames of Flat UI, such as proc art, party cooldowns, enemy cooldowns, charges, the hit table, the experience bar, the reload notice, the lava tick timer and the quest lines card, keep their place from their corner, edge or the middle of the screen, as the game's frames do, in place of drifting or going off screen until a reload.",
+			"UI scale: open Flat UI windows (bags, bank, gear comparison, item finder, trinket queue and quest lines) are placed again on the new screen, and a window dropped where no spot could be saved keeps its place from its part of the screen. The gear comparison window is fitted to the new screen size, and the open options window is fitted again as it is when it opens.",
+			"UI scale: /flatui scale under 65%, which the game does not report, and a scale written to the game's options that it applies without telling, now move frames too.",
+			"UI scale: one-pixel lines stay one pixel at the new scale: the spell queue mark of your cast bar, the interrupt strip of the target and focus cast bars, the soft proc glow on action buttons, trackers and the Overpower icon, the round class icon on nameplates, the gear comparison rules and the setup previews.",
+			"Data panels: a stream menu open when the UI scale changes closes, so it does not run off the screen.",
+			"Ready-made looks and imports: positions fitted for a look that turns \001Custom UI scale\002 off are fitted to the game's own scale, which comes back, and a scale the game refused is fitted to the scale it applied.",
+		},
+		rows = {},
+	},
+	{
 		version = "0.5.56",
 		lines = {
 			"Quest lines: new page \001Quest lines\002 under \001Helpers\002 (on). It follows long quest lines that take days, step by step, with only the steps of your faction and class: \001Dungeon Set 2\002 (tier 0.5), from Deliana in Ironforge or Mokvar in Orgrimmar through Mux, Anthion Harmon, Bodley and Lord Valthalak to the last class hand-in, the \001Upper Blackrock Spire\002 key, the \001Scholomance\002 key and \001Onyxia's Lair\002 attunement. What is done is read from the game, for each character.",
@@ -107,18 +119,6 @@ ns.WhatsNewData = {
 			"unitframes.totemBarSpacing",
 			"unitframes.totemBarGrow",
 			"unitframes.totemBarEmpty",
-		},
-	},
-	{
-		version = "0.5.51",
-		lines = {
-			"Windows: new row \001Theme\002 at the top of the \001Look\002 section: \001Flat\002 (as before) or \001Starcaller Dark Side\002, black and red. \001Starcaller Dark Side\002 gives the game's windows, Flat UI's own windows (the bags and bank, the gear comparison window and item finder, the trinket queue, \001What's new\002 and the copy boxes) and the options window near-black backgrounds, nearly solid, with deep red borders, the titles, the chosen tab, highlights and ticked check boxes in a deep red, and a faint red glow just outside each window's edge that brightens a little while you point at it. The options window takes the red as its accent. It changes at once, and a window the game guards in a fight changes as the fight ends. Your own colours, \001Window opacity\002 and the options window's \001Accent colour\002 are kept and come back with \001Flat\002.",
-			"Windows: new row \001RestedXP's windows\002 (on), in the new \001Other addons\002 section: while that guide addon is loaded, its guide window and the steps in it, the arrow, the active item and target buttons, its menus and its other windows take Flat UI's flat backdrop and thin border, the bar texture, the fonts of the \001Fonts\002 page and the colours of \001Theme\002. Off gives it its own look back, in full after /reload.",
-			"Proc alerts: a warlock's Nightfall (Shadow Trance) has a look of its own. Its art swells in from larger and brighter as it procs, glows a deep void violet, breathes slowly while it is up and flickers for its last 2 seconds, with a faint violet mist at the left and right edges of the screen that fades in and out with it. \001Art size\002 and \001Art opacity\002 set the mist too, and a colour you give it with /flatui tracker proc colour, or a \001Colour\002 of your own, takes the place of the violet. The 4-second preview and test mode show the new look.",
-		},
-		rows = {
-			"windows.theme",
-			"windows.guideSkin",
 		},
 	},
 }

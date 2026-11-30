@@ -1487,6 +1487,10 @@ function S.Update()
 	S.Buttons()
 end
 
+ns.OnScaleChanged(function()
+	S.dirty = true
+end)
+
 function S.Frame()
 	if not S.dirty or not S.draft or not S.screen then
 		return

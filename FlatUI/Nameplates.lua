@@ -1797,6 +1797,12 @@ do
 	end
 end
 
+ns.OnScaleChanged(function()
+	if ns.Enabled(KEY) and not ns.IsStopped(KEY) then
+		QueueLayout()
+	end
+end)
+
 ns.Register(KEY, {
 	label = "Nameplates",
 	Start = Refresh,
