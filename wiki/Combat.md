@@ -178,6 +178,10 @@ Use the rows under **List** on the **General** tab:
 
 Adding a tracker out of combat shows the whole row as samples for 4 seconds, with the new tracker in its place.
 
+**Missing class buffs** (on) shows a buff your class keeps up while it is missing, with no tracker to add: Demon Armor (Demon Skin before it is learned) and Soul Link, Inner Fire, Fortitude, Divine Spirit, Touch of Weakness and Shadowguard, Arcane Intellect and a mage's armour, Mark of the Wild, a shaman's shield, a paladin's aura and blessing, a hunter's aspect and Trueshot Aura, each once the spell is known. A warlock's Firestone or Spellstone and a rogue's poisons show only while one is in the bags. The icon is red with a red edge and its name under it, such as "Demon Armor missing", and it fades in once with no pulse. It follows the rules of **Only when low or missing** below; in a fight it shows only while it is known to be missing. Out of combat a click casts it, as **Click to apply** allows. A tracker of your own for the same buff, on or off, takes its place, so turning your own off hides the reminder too.
+
+A warlock's **Armor** tracker counts Demon Skin, Demon Armor and **Fel Armor**, and a click casts the best one known: Demon Armor once it is learned, or Fel Armor where the game has it. A mage's **Armor** counts **Molten Armor** too. **Add class trackers** gives those names to an **Armor** tracker you already have.
+
 ### What each kind watches
 
 - A buff, debuff or weapon enchant tracker is low by its charges or time left, as the **Low and missing** tab sets, and red when it is gone.
@@ -286,7 +290,7 @@ Under **Low**:
 
 Under **Missing**:
 
-- **When missing**: **Red icon** (the default), **Red icon that pulses** or **Red icon and the word Missing**. Out of combat, a change shows every tracker as missing for a few seconds.
+- **When missing**: **Red icon** (the default), **Red icon that pulses**, **Red icon and the word Missing** or **Red icon and its name**, which writes the name under the icon, such as "Demon Armor missing" (beside it in a column). Out of combat, a change shows every tracker as missing for a few seconds.
 - **Sound when it drops** (on) plays as a tracked buff ends.
 - **Sound when it comes** and **Sound when it stacks** (both off) play as a buff or debuff comes back or gains a stack.
 - **Sound when it turns low** (off) plays once as a tracker goes from fine to low. The game hides buffs in a fight, so a buff turns low by sound between fights.
