@@ -145,7 +145,7 @@ end
 function S.Listed()
 	local list = {}
 	for _, raw in ipairs(type(ns.SETUP_PROFILES) == "table" and ns.SETUP_PROFILES or {}) do
-		if type(raw) == "table" and S.ForYou(raw) then
+		if type(raw) == "table" and (S.ForYou(raw) or IsText(raw.shared)) then
 			list[#list + 1] = raw
 		end
 	end
@@ -156,7 +156,7 @@ function ns.SetupNewChoices()
 	local list = { { "ask", "Show the welcome screen" }, { "default", "Default profile" }, { "recommended", "Suggested profile" } }
 	local named = {}
 	for _, profile in ipairs(S.Listed()) do
-		if profile.only == nil then
+		if profile.only == nil or not S.ForYou(profile) then
 			list[#list + 1] = { "preset:" .. profile.id, profile.label }
 			named[profile.label:lower()] = true
 		end
@@ -1712,7 +1712,9 @@ function S.Presets()
 	local defs = S.Defs()
 	local list, dropped = {}, {}
 	for _, raw in ipairs(S.Listed()) do
-		local profile = { id = raw.id, label = raw.label, line = raw.line, values = {}, screen = type(raw.screen) == "table" and raw.screen or nil, only = raw.only,
+		local mine = S.ForYou(raw)
+		local profile = { id = raw.id, label = raw.label, line = mine and raw.line or raw.shared, values = {}, screen = type(raw.screen) == "table" and raw.screen or nil,
+			only = mine and raw.only or nil,
 			bars = type(raw.bars) == "table" and raw.bars or nil, trackers = type(raw.trackers) == "table" and raw.trackers or nil,
 			version = Number(raw.version) and raw.version >= 1 and math.floor(raw.version) or 1, was = type(raw.was) == "table" and raw.was or nil }
 		for _, spot in ipairs(type(raw.movers) == "table" and raw.movers or {}) do
