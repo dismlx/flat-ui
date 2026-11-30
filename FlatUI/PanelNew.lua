@@ -595,6 +595,19 @@ function RUNS.announce(item)
 	return true
 end
 
+function RUNS.summon(item)
+	local done, err = ns.Viewing(New.TryView(item), Slash("warlock", "warlock"), "summon test")
+	if not done then
+		error(err, 0)
+	end
+	return true
+end
+
+function RUNS.warlock()
+	Slash("warlock", "warlock")("test")
+	return true
+end
+
 function RUNS.combat()
 	Slash("combattext", "combat")("test")
 	return true
@@ -648,6 +661,8 @@ local READY = {
 	pet = function() return type(ns.PetCuesSample) == "function" end,
 	announce = function() return Slash("combattext", "announce") ~= nil end,
 	combat = function() return Slash("combattext", "combat") ~= nil end,
+	summon = function() return Slash("warlock", "warlock") ~= nil end,
+	warlock = function() return Slash("warlock", "warlock") ~= nil end,
 	charges = function() return Slash("charges", "charges") ~= nil end,
 	absorbs = function() return Slash("absorbs", "absorbs") ~= nil end,
 	pulse = function() return Slash("pulse", "pulse") ~= nil end,
@@ -661,6 +676,8 @@ New.SHOW = {
 	{ prefix = "combattext.announce", label = "Show me", run = "announce", seconds = 0 },
 	{ prefix = "combattext.", label = "Show me", run = "combat", seconds = 6, behaviour = true },
 	{ prefix = "charges.", label = "Show me", run = "charges", seconds = 8 },
+	{ prefix = "warlock.summon", label = "Show me", run = "summon", seconds = 0 },
+	{ prefix = "warlock.", label = "Show me", run = "warlock", seconds = 8 },
 	{ prefix = "absorbs.", label = "Show me", run = "absorbs", seconds = 8 },
 	{ prefix = "pulse.", label = "Show me", run = "pulse", seconds = 4 },
 	{ prefix = "defensives.", label = "Show me", run = "icons", seconds = 8 },
@@ -764,6 +781,7 @@ end
 
 local SAID = {
 	announce = "Sample lines are in your chat window, shown only to you.",
+	summon = "Sample lines are in your chat window, shown only to you.",
 	test = "Test mode is on. Turn it off at the top of the window.",
 }
 

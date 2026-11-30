@@ -1,8 +1,8 @@
-Every setting of the **Combat** group of the options window, 368 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 391 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
-Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
+Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 
 ## Cooldowns
 
@@ -518,6 +518,68 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **Sound when the last charge goes** | None | Plays as a buff leaves you on its last charge before its time is up. Only while the game shows your buffs: in a fight it may hide them. Out of combat, a pick plays it once. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |
+
+## Warlock
+
+### General
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Warlock tools** | On | For a warlock: the DoT priority panel, the damage your DoTs still have to do on health bars, a Soul Shard count, a Life Tap button, buttons for stones and summons, and summon lines for your group. A character of another class sees none of it. /flatui warlock opens the spell list. |
+
+**DoT priority**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **DoT priority panel** | On | A row of large icons, one for each spell you choose, in your order: lit while it is on your target, dim with a red dashed edge while it is not, and the next one to cast larger with a gold edge. A channel lights violet with its bar draining while you channel it. Shown while you have an enemy targeted. Click it out of a fight to choose and order the spells. |
+| **Spells on the panel** |  | Every DoT, curse and channel you know, each with On and its place, or Off. Picking one puts it on the panel or takes it off. |
+| **Move a spell earlier** |  | One place earlier on the panel, so it comes up sooner as the next to cast. |
+| **Move a spell later** |  | One place later on the panel. |
+| **Falling off under** | 3 s | A DoT with less time left than this pulses, and its edge, bar and seconds turn amber. In a fight the game keeps the time to itself: the bar and seconds are the game's own, and the pulse follows Flat UI's count from your cast. |
+| **Icon size** | 64 px | The next one to cast is a quarter larger. |
+| **Shadow Trance over the panel** | On | A large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds left inside it. The game draws it, so it also shows in a fight. |
+| **Your debuffs over the target frame** | On | A row of your other debuffs on your target, such as a curse, Fear or Banish, with their time left. Spells on the panel are left out. The game draws it, so it also shows in a fight. /flatui move places it. |
+
+**Damage still to come**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **DoT damage on health bars** | On | A band on your target's and your focus's health bar as wide as the damage your DoTs still have to do. Where the health ends inside the band, your DoTs will finish the enemy. Worked out from your casts and their ticks; after each fight it learns how hard they really hit. |
+| **On nameplates too** | On | The same band, thinner, on each enemy nameplate with your DoTs. Needs **DoT damage on health bars** on. |
+| **Skull when your DoTs will finish it** | On | On the target frame and at the right end of the DoT priority panel, only while the damage to come is at least the health left. The game compares the two, so it works in a fight. |
+
+### Shards and summons
+
+**Soul Shards**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Soul Shard count** | On | How many Soul Shards are in your bags, as a large number. Red at none. /flatui move places it. |
+| **Amber at or under** | 3 | 0 means never amber. Needs **Soul Shard count** on. |
+
+**Life Tap**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Life Tap button** | On | A button that casts your highest Life Tap, with how many times you can cast it at your health now: amber at 2 or fewer, red at none. While the game keeps your health to itself it shows no number. /flatui move places it. |
+| **Keep this much health for Life Tap** | 0% | The count leaves this share of your most health aside. |
+| **Life Tap count on action buttons** | Off | The same count in the lower right of each action button that holds Life Tap, for the rank on that button. |
+
+**Buttons**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Stones** | On | Healthstone, Soulstone, Spellstone and Firestone, two by two, each with how many you carry. A click uses the stone you carry, or makes one at the highest rank you know if you carry none; a right-click always makes one. Dim while you cannot cast it, such as with no Soul Shard. Buttons change out of a fight only. |
+| **Summons** | On | A button for each demon you can summon and for Ritual of Summoning, in a row that starts at your pet frame. Dim while you cannot cast it. |
+| **Your demon's abilities** | On | Up to four buttons for the main abilities of the demon you have out, such as Sacrifice and Torment, or Spell Lock and Devour Magic. A demon brought out in a fight gets its buttons as the fight ends. |
+| **Button size** | 32 px | Of the stones, the summons and your demon's abilities. |
+
+**Summoning**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Say who you summon** | On | As your Ritual of Summoning starts, one line in your party or raid chat: Summoning Ann to The Commons, Ironforge, click the portal please. Once a cast, never while the game holds chat. |
+| **Whisper the one you summon** | On | At the same time, a whisper to them: Mira is summoning you to The Commons, Ironforge. |
 
 ## Enemy cooldowns
 

@@ -2,6 +2,45 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.57",
+		lines = {
+			"Warlock: new page \001Warlock\002 under \001Combat\002 (on, for warlocks only). \001DoT priority panel\002: a row of large icons for the DoTs, curses and channels you choose, in your order: lit while on your target, dim with a red dashed edge while not, the next one to cast larger with a gold edge, and one about to fall off pulsing in amber with its bar draining (\001Falling off under\002, 3 s). Hidden without an enemy target. The Affliction order is Corruption, Bane of Agony, Siphon Life, Drain Life, Drain Soul and Wrack, each once you know it; Immolate waits in the list.",
+			"Warlock: a click on the panel out of a fight opens its spell list: tick a spell to put it on the panel, untick it to take it off, and order them with the arrows or by dragging a row. \001Put back the Affliction order\002 resets it. Kept for each character. /flatui warlock opens it too.",
+			"Warlock: Drain Life, Drain Soul and Wrack light up violet on the panel with a bar draining inside the icon while you channel them, and go back as the channel ends or is cut. A spell of the Affliction order you learn later joins the panel once by itself, in its place.",
+			"Warlock: \001Shadow Trance over the panel\002 fades in a large, dark Shadow Bolt icon over it while Shadow Trance is up, with a violet edge that runs down and the seconds left inside it, and \001Your debuffs over the target frame\002 shows your other debuffs on your target. The game draws both, so they show in fights.",
+			"Warlock: \001DoT damage on health bars\002 marks on your target's and focus's health bar, and on enemy nameplates (\001On nameplates too\002), the damage your DoTs still have to do, with a \001Skull when your DoTs will finish it\002. It learns how hard your DoTs really hit after each fight.",
+			"Warlock: on the \001Shards and summons\002 tab: a \001Soul Shard count\002 (amber at 3 or fewer, red at none), a \001Life Tap button\002 with how many times you can cast it at your health now (\001Keep this much health for Life Tap\002, and the same count on your action buttons as an option), \001Stones\002 that use or make your Healthstone, Soulstone, Spellstone and Firestone, \001Summons\002 for your demons and Ritual of Summoning, and \001Your demon's abilities\002. Buttons change out of a fight only.",
+			"Warlock: as your Ritual of Summoning starts, \001Say who you summon\002 asks your group for clicks and \001Whisper the one you summon\002 tells them where to (both on); never while the game holds chat. Show me prints samples only in your own chat.",
+			"Setup: a \001Warlock\002 step after \001Quest lines\002. Test mode: samples of the panel, the count and the buttons.",
+			"Ready-made looks: \001Starcaller\002 keeps the middle of the screen clear and places the DoT priority panel between the player and target frames, the shard count, Life Tap, stones and summons beside the player and pet frames, larger player and target frames with class icons, the target of target, the cast bar under the panel, Main and Bar 2 narrower with the experience bar under them, your buffs over the player frame, a consumables block, the pet bar where bar 5 was (bar 5 is hidden), the chat in the bottom left corner, the tooltip fixed in the bottom right and the hit table off. A character that uses it is offered the update; frames you moved yourself stay where you put them. The frames grow as far as Flat UI's scale allows; set the pet bar to a column in the game's Edit Mode to have it upright.",
+		},
+		rows = {
+			"warlock.enabled",
+			"warlock.dots",
+			"warlock.spells",
+			"warlock.earlier",
+			"warlock.later",
+			"warlock.lowTime",
+			"warlock.size",
+			"warlock.nightfall",
+			"warlock.debuffs",
+			"warlock.marker",
+			"warlock.plates",
+			"warlock.skull",
+			"warlock.shards",
+			"warlock.shardsLow",
+			"warlock.lifeTap",
+			"warlock.lifeTapKeep",
+			"warlock.lifeTapButtons",
+			"warlock.stones",
+			"warlock.summons",
+			"warlock.petKeys",
+			"warlock.buttonSize",
+			"warlock.summonSay",
+			"warlock.summonWhisper",
+		},
+	},
+	{
 		version = "0.5.56",
 		lines = {
 			"Quest lines: new page \001Quest lines\002 under \001Helpers\002 (on). It follows long quest lines that take days, step by step, with only the steps of your faction and class: \001Dungeon Set 2\002 (tier 0.5), from Deliana in Ironforge or Mokvar in Orgrimmar through Mux, Anthion Harmon, Bodley and Lord Valthalak to the last class hand-in, the \001Upper Blackrock Spire\002 key, the \001Scholomance\002 key and \001Onyxia's Lair\002 attunement. What is done is read from the game, for each character.",
@@ -107,18 +146,6 @@ ns.WhatsNewData = {
 			"unitframes.totemBarSpacing",
 			"unitframes.totemBarGrow",
 			"unitframes.totemBarEmpty",
-		},
-	},
-	{
-		version = "0.5.51",
-		lines = {
-			"Windows: new row \001Theme\002 at the top of the \001Look\002 section: \001Flat\002 (as before) or \001Starcaller Dark Side\002, black and red. \001Starcaller Dark Side\002 gives the game's windows, Flat UI's own windows (the bags and bank, the gear comparison window and item finder, the trinket queue, \001What's new\002 and the copy boxes) and the options window near-black backgrounds, nearly solid, with deep red borders, the titles, the chosen tab, highlights and ticked check boxes in a deep red, and a faint red glow just outside each window's edge that brightens a little while you point at it. The options window takes the red as its accent. It changes at once, and a window the game guards in a fight changes as the fight ends. Your own colours, \001Window opacity\002 and the options window's \001Accent colour\002 are kept and come back with \001Flat\002.",
-			"Windows: new row \001RestedXP's windows\002 (on), in the new \001Other addons\002 section: while that guide addon is loaded, its guide window and the steps in it, the arrow, the active item and target buttons, its menus and its other windows take Flat UI's flat backdrop and thin border, the bar texture, the fonts of the \001Fonts\002 page and the colours of \001Theme\002. Off gives it its own look back, in full after /reload.",
-			"Proc alerts: a warlock's Nightfall (Shadow Trance) has a look of its own. Its art swells in from larger and brighter as it procs, glows a deep void violet, breathes slowly while it is up and flickers for its last 2 seconds, with a faint violet mist at the left and right edges of the screen that fades in and out with it. \001Art size\002 and \001Art opacity\002 set the mist too, and a colour you give it with /flatui tracker proc colour, or a \001Colour\002 of your own, takes the place of the violet. The 4-second preview and test mode show the new look.",
-		},
-		rows = {
-			"windows.theme",
-			"windows.guideSkin",
 		},
 	},
 }

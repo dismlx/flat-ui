@@ -2205,13 +2205,13 @@ function TOC.acInstall(W, env, au)
 			local raw = need(font, "FontString", "SetDurationText")
 			local curve
 			if options ~= nil then
-				local colour = type(options) == "table" and options.textColor
+				local colour = type(options) == "table" and options.textColour
 				if type(options) ~= "table" or (colour ~= nil and (type(colour) ~= "table" or not ac.curves[colour.curve] or not isnum(colour.property) or colour.property < 0 or colour.property > 6)) then
 					bad(W, "SetDurationText: options with a colour curve and a property are expected")
 				end
 				curve = colour and colour.curve or nil
 			end
-			braw.durationText = { font = raw, curve = curve, property = options and options.textColor and options.textColor.property }
+			braw.durationText = { font = raw, curve = curve, property = options and options.textColour and options.textColour.property }
 			ac.fill()
 		end
 		function braw.ClearDurationText()
@@ -2338,7 +2338,7 @@ function TOC.acInstall(W, env, au)
 		function c.IsAuraSlotEnabled(_, key)
 			return slotOf(key, "IsAuraSlotEnabled").enabled
 		end
-		local TOKENS = { HELPFUL = true, PLAYER = true, ["!PLAYER"] = true, EXTERNAL_DEFENSIVE = true }
+		local TOKENS = { HELPFUL = true, HARMFUL = true, PLAYER = true, ["!PLAYER"] = true, EXTERNAL_DEFENSIVE = true }
 		local function tokens(filter, what)
 			if type(filter) ~= "string" or filter == "" then
 				bad(W, what .. ": a filter string is expected")
@@ -11457,7 +11457,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.56" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.57" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -21416,7 +21416,9 @@ do local PROBES = {
 		"barblock.direction2", "barblock.align2", "barblock.ownGap2", "barblock.barGap2", "barblock.direction3", "barblock.align3", "barblock.ownGap3", "barblock.barGap3",
 		"barblock.backgroundOwn", "barblock.backgroundColour", "barblock.backgroundAlpha", "barblock.fadeWhich", "barblock.fadeDelay", "barblock.fadeTime", "barblock.fadeTarget", "barblock.fadeCast",
 		"barblock.fadeProc", "barblock.fadeHurt", "fade.bagWindows", "fade.xpBar", "fade.microAlpha", "fade.bagsAlpha", "fade.barsAlpha", "fade.barsTogether",
-		"fade.cast", "fade.proc", "fade.hurt", "fade.holdKey"
+		"fade.cast", "fade.proc", "fade.hurt", "fade.holdKey", "warlock.enabled", "warlock.dots", "warlock.lowTime", "warlock.size", "warlock.nightfall",
+		"warlock.debuffs", "warlock.marker", "warlock.plates", "warlock.skull", "warlock.shards", "warlock.shardsLow", "warlock.lifeTap", "warlock.lifeTapKeep",
+		"warlock.lifeTapButtons", "warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper"
 	} }) do for _, path in ipairs(list) do
 		local row = assert(ROW[path], path)
 		local to, from, base, changed
@@ -21503,7 +21505,7 @@ for _, path in ipairs({
 	"charges.remove", "bags.placed", "bags.order", "bags.folded", "bags.remove", "bags.hidden", "bags.custom", "bags.pins",
 	"bags.forget", "chat.copyChat", "chat.mentionWords", "chat.gearAdd", "chat.gearRemove", "chat.gearBar", "chat.gearReset", "chat.gearOpen",
 	"chat.gearWinReset", "chat.gearFind", "trinkets.window", "questlines.window", "consumables.pickup", "consumebar.add", "consumebar.remove", "consumebar.left", "consumebar.right",
-	"barblock.edit1", "barblock.add1", "barblock.edit2", "barblock.add2", "barblock.edit3", "barblock.add3", "mount.bind"
+	"barblock.edit1", "barblock.add1", "barblock.edit2", "barblock.add2", "barblock.edit3", "barblock.add3", "mount.bind", "warlock.spells", "warlock.earlier", "warlock.later"
 }) do
 	covered[path] = true
 	TOC.guard(function()
@@ -37472,7 +37474,7 @@ local function extendFrame(W, f, self)
 		function f.SetTextInsets() end
 		function f.SetMaxLetters() end
 		function f.SetFontObject(_, o) f.fontObject = o end
-		function f.SetTextColor(_, ...) f.textColor = { ... } end
+		function f.SetTextColor(_, ...) f.textColour = { ... } end
 	end
 	function f.IsClampedToScreen() return f.clamped == true end
 	function f.GetClampRectInsets()
@@ -60432,7 +60434,7 @@ end
 function PT.fontMethods(W, fs)
 	function fs.SetTextColor(_, r, g, b, a)
 		argn(W, "SetTextColor", r, g, b)
-		fs.textColor = { r, g, b, a or 1 }
+		fs.textColour = { r, g, b, a or 1 }
 	end
 	function fs.SetWordWrap(_, v)
 		if type(v) ~= "boolean" then
@@ -61095,7 +61097,7 @@ function PT.dump(W, state)
 				if l then
 					local a = alpha * r.alpha
 					if r.kind == "FontString" and r.text and r.text ~= "" then
-						local c = r.textColor or { 1, 1, 1, 1 }
+						local c = r.textColour or { 1, 1, 1, 1 }
 						lines[#lines + 1] = table.concat({ "T", g(l - wl), g(top - b - h), g(w), g(h), g(PT.size(r)), g(c[1]), g(c[2]), g(c[3]), g(a * c[4]),
 							r.justify or "LEFT", r.justifyV or "MIDDLE", r.wrap and "1" or "0", clipText(clip), r.text }, "\t")
 					elseif r.color then
@@ -61478,7 +61480,7 @@ function PT.runBuild()
 		local W = PT.open()
 		local GROUPS = { { "Look", { "Flat UI", "Fonts" } }, { "Frames and bars", { "Unit frames", "Nameplates", "Cast bars", "Personal resource display", "Swing timers" } },
 			{ "Action bars", { "Action bars", "Bar block", "Class and item bars" } },
-			{ "Combat", { "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns", "Combat text" } },
+			{ "Combat", { "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Warlock", "Enemy cooldowns", "Combat text" } },
 			{ "Group", { "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar" } },
 			{ "Character and gear", { "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue" } },
 			{ "HUD", { "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels" } },
@@ -62905,7 +62907,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -62923,7 +62925,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -62940,7 +62942,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 21 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 44 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -63106,7 +63108,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "combattextYou")
 		local noTag = PT.row(O, "Pet missing warning") ~= nil and not tagged(O, "Pet missing warning")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "21 new settings") == 0
+		local noLink = #PT.byText(O, "44 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -63117,9 +63119,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "21 new settings")[1]
+		local link = PT.byText(H, "44 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 21 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 44 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -63540,7 +63542,7 @@ function PT.runWindow()
 			local list = {}
 			for _, raw in ipairs(PT.byText(L.W, "Flat UI")) do
 				for _, fs in ipairs(raw.fonts) do
-					if fs.text == "Flat UI" then list[#list + 1] = L.rgb(fs.textColor) end
+					if fs.text == "Flat UI" then list[#list + 1] = L.rgb(fs.textColour) end
 				end
 			end
 			for _, raw in ipairs(PT.frames(L.W)) do
@@ -63661,7 +63663,7 @@ function PT.runWindow()
 			and L.back.vertex[1] == 1 and L.back.vertex[2] == 1 and L.back.vertex[3] == 1 and L.back.vertex[4] == 1, L.rgb(L.back.color) .. " " .. table.concat(L.back.vertex, ","))
 		check("window look: Round survives a change on the general page", L.again)
 		check("window look: Hairline draws no straight edge while the corners are Soft or Round", L.hairSoft == false)
-		L.rowText = function() return L.rgb(PT.row(L.W, "Window scale").fonts[1].textColor) end
+		L.rowText = function() return L.rgb(PT.row(L.W, "Window scale").fonts[1].textColour) end
 		L.graphiteText = L.rowText()
 		L.ns.Set("panel.tone", "ink")
 		L.inkText = L.rowText()
@@ -65487,7 +65489,7 @@ function PT.runSetup()
 			local file, size, flags = r.GetFont()
 			font = tostring(file) .. g(size) .. tostring(flags or "")
 		end
-		return table.concat({ tostring(r.shown), g(r.alpha), list(r.color), tostring(r.file), tostring(r.atlas), list(r.vertex), list(r.texCoord), tostring(r.text), list(r.textColor),
+		return table.concat({ tostring(r.shown), g(r.alpha), list(r.color), tostring(r.file), tostring(r.atlas), list(r.vertex), list(r.texCoord), tostring(r.text), list(r.textColour),
 			list(r.textColour), font, tostring(r.justify), r.GetTextColor and list({ r.GetTextColor() }) or "-", l and (g(l) .. "," .. g(b) .. "," .. g(w) .. "," .. g(h)) or "-",
 			r.font and (tostring(r.font[1]) .. "," .. tostring(r.font[2]) .. "," .. tostring(r.font[3])) or "-", tostring(r.fontObject),
 			tostring(r.desaturated), tostring(r.shadowAlpha), list(r.shadowOff), list(r.shadow),
@@ -65687,7 +65689,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 73 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 73 and rows == 1814 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 74 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 74 and rows == 1837 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -68055,7 +68057,14 @@ function PT.runSetup()
 			end
 			check("hidden look, first login of Xx Nikkibreanne with no settings: the welcome screen is not shown", not OWN.welcomeShown(W))
 			check("hidden look, first login: the profile Starcaller is in use with the look's values", W.ns.Profile() == "Starcaller" and db.profileOf["Xx Nikkibreanne - Realm"] == "Starcaller" and same)
-			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 30, tostring(count))
+			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 42, tostring(count))
+			local warlockSpots = saved ~= nil
+			for _, frame in ipairs({ "FlatUIWarlockDots", "FlatUIWarlockShards", "FlatUIWarlockLifeTap", "FlatUIWarlockStones", "FlatUIWarlockSummons", "FlatUIWarlockPet", "FlatUIWarlockDebuffs" }) do
+				local got, want = saved and saved.movers[frame], fitted[frame]
+				warlockSpots = warlockSpots and got ~= nil and want ~= nil and got.point == "BOTTOM" and near(got.x, want.x, 1e-6) and near(got.y, want.y, 1e-6)
+			end
+			check("hidden look, first login: the DoT priority, shard count, Life Tap, stones, summons, demon abilities and debuffs spots are the look's",
+				warlockSpots and near(fitted.FlatUIWarlockDots.y, 230, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
 			check("hidden look, first login: chat has exactly the welcome back line, once", OWN.told(W, OWN.LINE) == 1 and #W.out == 1, table.concat(W.out, " | "))
 			check("hidden look, first login: /flatui status says it is in use", OWN.statusLine(W) == "Starcaller: in use.", OWN.statusLine(W))
 			local again = OWN.world("Xx Nikkibreanne - Realm", { saved = SU.deep(db), char = SU.deep(W.env.FlatUICharDB) })
@@ -68102,7 +68111,7 @@ function PT.runSetup()
 				OWN.has(W, CARD) and tap(W, "Use it", true) ~= nil and tap(W, "Not now", true) ~= nil and #W.out == 0 and W.ns.Profile() == "Default", table.concat(W.out, " | "))
 			tap(W, "Not now")
 			check("hidden look, Not now: the card goes, the character is marked, chat points at /flatui profiles and the tile stays there",
-				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 5 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
+				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 6 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
 				and W.ns.Profile() == "Default" and OWN.lists(W):find("profiles", 1, true) ~= nil, tostring(W.env.FlatUICharDB.ownLookSeen))
 			local again = OWN.world(key, { saved = SU.deep(W.env.FlatUIDB), char = SU.deep(W.env.FlatUICharDB) })
 			again.advance(3)
@@ -68120,11 +68129,11 @@ function PT.runSetup()
 				same = same and U.ns.Get(path) == value
 			end
 			check("hidden look, Use it: the card goes and Starcaller is made and in use with the look's values, as from its tile",
-				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 5 and OWN.told(U, "Flat UI: using Starcaller.") == 1
+				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 6 and OWN.told(U, "Flat UI: using Starcaller.") == 1
 				and U.env.FlatUICharDB.setupOffered == true, table.concat(U.out, " | "))
-			check("hidden look: the theme, fonts, faded experience bar, no clock or target of target, half pet and a name row kept for the target",
+			check("hidden look: the theme, fonts, faded experience bar, no clock, the target of target shown, half pet and a name row kept for the target",
 				U.ns.Get("windows.theme") == "dark" and U.ns.Get("unitframes.nameFace") == "arial" and U.ns.Get("unitframes.barTextFace") == "arial"
-				and U.ns.Get("unitframes.barTextOutline") == "thin" and U.ns.Get("fade.xpBar") == true and U.ns.Get("fade.alpha") == 0 and U.ns.Get("hud.btnClock") == false and U.ns.Get("unitframes.tot") == false
+				and U.ns.Get("unitframes.barTextOutline") == "thin" and U.ns.Get("fade.xpBar") == true and U.ns.Get("fade.alpha") == 0 and U.ns.Get("hud.btnClock") == false and U.ns.Get("unitframes.tot") == true
 				and U.ns.Get("unitframes.petSizePct") == 50 and U.ns.Get("unitframes.lookNoPowerText") == true and U.ns.Get("unitframes.strip") == true
 				and U.ns.Get("unitframes.playerName") == false and U.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame ~= nil)
 			local old = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["unitframes.strip"] = false, ["unitframes.petSizePct"] = 75, ["chat.opacity"] = 40,
@@ -68137,7 +68146,7 @@ function PT.runSetup()
 			local stored = O.env.FlatUIDB.profiles.Starcaller
 			check("hidden look, a Starcaller profile from an older version: the card shows and Use it brings the look's new values and positions, keeping a value of its own",
 				shown and not OWN.has(O, CARD) and O.ns.Profile() == "Starcaller" and #O.ns.Profiles() == 2 and O.ns.Get("unitframes.strip") == true and O.ns.Get("unitframes.petSizePct") == 50
-				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 5,
+				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 6,
 				tostring(shown) .. " " .. tostring(O.ns.Get("unitframes.strip")) .. " " .. tostring(O.ns.Get("chat.opacity")))
 			local flat = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "flat", ["chat.opacity"] = 40 }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
 			local T = OWN.world(key, { saved = flat, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 3 } })
@@ -68146,7 +68155,7 @@ function PT.runSetup()
 			tap(T, "Use it")
 			T.advance(1)
 			check("hidden look, a Starcaller profile seen at version 3 with the Flat theme: the card shows and Use it gives it the dark theme",
-				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 5,
+				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 6,
 				tostring(offered) .. " " .. tostring(T.ns.Get("windows.theme")))
 			local four = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["barblock.bars1"] = "main,bar2", ["barblock.perRow"] = "4",
 				["barblock.size"] = 70, ["hide.bar3"] = true }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
@@ -68155,10 +68164,35 @@ function PT.runSetup()
 			local asked = OWN.has(B4, CARD)
 			tap(B4, "Use it")
 			B4.advance(1)
-			check("hidden look, a Starcaller profile seen at version 4 with the small four-a-row bars: the card shows and Use it gives one row of twelve at size 100, with bar 3 in the block and shown",
-				asked and B4.ns.Get("barblock.bars1") == "main,bar2,bar3" and B4.ns.Get("barblock.perRow") == "12" and B4.ns.Get("barblock.size") == 100 and B4.ns.Get("hide.bar3") == false
-				and B4.env.FlatUICharDB.ownLookSeen == 5,
+			check("hidden look, a Starcaller profile seen at version 4 with the small four-a-row bars: the card shows and Use it gives one row of twelve at size 70, with bar 3 in the block and shown",
+				asked and B4.ns.Get("barblock.bars1") == "main,bar2,bar3" and B4.ns.Get("barblock.perRow") == "12" and B4.ns.Get("barblock.size") == 70 and B4.ns.Get("hide.bar3") == false
+				and B4.env.FlatUICharDB.ownLookSeen == 6,
 				tostring(asked) .. " " .. tostring(B4.ns.Get("barblock.bars1")) .. " " .. tostring(B4.ns.Get("barblock.perRow")) .. " " .. tostring(B4.ns.Get("barblock.size")))
+			local fiveSpots = { PlayerFrame = { point = "BOTTOM", x = -312, y = 208, scale = 1.8 }, TargetFrame = { point = "BOTTOM", x = 312, y = 208, scale = 1.8 },
+				FlatUIBarBlock = { point = "BOTTOM", x = 0, y = 60 }, MultiBarLeft = { point = "RIGHT", x = -42, y = 0, scale = 0.7 } }
+			local five = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["barblock.size"] = 100 }, movers = SU.deep(fiveSpots) } },
+				profileOf = { [key] = "Starcaller" } }
+			local V5 = OWN.world(key, { saved = five, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 5 } })
+			V5.advance(3)
+			local card5 = OWN.has(V5, CARD)
+			tap(V5, "Use it")
+			V5.advance(1)
+			local moved = V5.env.FlatUIDB.profiles.Starcaller.movers
+			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -323, 93 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 6",
+				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -323, 1e-6) and near(moved.PlayerFrame.y, 93, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
+				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 6,
+				tostring(card5) .. " " .. tostring(moved.PlayerFrame.x) .. " " .. tostring(moved.PlayerFrame.y))
+			local mine = SU.deep(fiveSpots)
+			mine.PlayerFrame = { point = "BOTTOM", x = -400, y = 150, scale = 1.5 }
+			local own = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark" }, movers = mine } }, profileOf = { [key] = "Starcaller" } }
+			local V6 = OWN.world(key, { saved = own, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 5 } })
+			V6.advance(3)
+			tap(V6, "Use it")
+			V6.advance(1)
+			local kept = V6.env.FlatUIDB.profiles.Starcaller.movers
+			check("hidden look, a Starcaller profile whose player frame she moved herself: Use it keeps her spot and still moves the bar block",
+				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 59, 1e-6),
+				tostring(kept.PlayerFrame.x) .. " " .. tostring(kept.FlatUIBarBlock.y))
 		end
 
 		do
@@ -68264,20 +68298,20 @@ function PT.runSetup()
 			local spots = B.env.FlatUIDB.profiles.Starcaller.movers
 			local block, player, right = spots.FlatUIBarBlock, spots.PlayerFrame, spots.MultiBarRight
 			check("hidden look, Use it on a Starcaller profile at Custom scale 100: the scale is kept, and the positions it adds are fitted to it with the frame sizes, so each keeps its share of the screen",
-				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 36, 1e-6)
-				and player ~= nil and near(player.y, 124.8, 1e-6) and near(player.scale, 1.1, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
+				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 35.4, 1e-6)
+				and player ~= nil and near(player.y, 55.8, 1e-6) and near(player.scale, 1.2, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
 				tostring(block and block.y) .. " " .. tostring(player and player.y) .. " " .. tostring(player and player.scale) .. " " .. tostring(right and right.scale))
 			local D = OWN.world(key, older({ ["chat.opacity"] = 40 }))
 			local again = use(D)
 			local same = D.env.FlatUIDB.profiles.Starcaller.movers
 			check("hidden look, Use it on a Starcaller profile at the default scale: the positions and sizes it adds are the look's own",
-				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 60, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 208, 1e-6)
-				and near(same.PlayerFrame.scale, 1.8, 1e-6) and same.MultiBarLeft ~= nil and near(same.MultiBarLeft.scale, 0.7, 1e-6),
+				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 59, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 93, 1e-6)
+				and near(same.PlayerFrame.scale, 2.0, 1e-6) and same.PetActionBar ~= nil and near(same.PetActionBar.scale, 0.7, 1e-6) and same.MultiBarLeft == nil,
 				tostring(same.FlatUIBarBlock and same.FlatUIBarBlock.y) .. " " .. tostring(same.PlayerFrame and same.PlayerFrame.scale))
 		end
 
 		do
-			local SAID = "Flat UI: turned on Action bar 4, Action bar 5 in the game's options for the look you picked."
+			local SAID = "Flat UI: turned on Action bar 4 in the game's options for the look you picked."
 			local function world(name, opts)
 				local W = OWN.world(name, opts or { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [name] = "Default" } } })
 				W.toggles, W.sets = { true, true, false, false, false, false, false }, {}
@@ -68304,8 +68338,8 @@ function PT.runSetup()
 			W.fire("PLAYER_REGEN_ENABLED")
 			W.advance(1)
 			local set = W.sets[1]
-			check("hidden look, Use it with action bars 4 and 5 off in the game's options: they are turned on, out of combat only, as the look places them, and the rest stay as they were",
-				raw ~= nil and W.ns.Profile() == "Starcaller" and fight == 0 and #W.sets == 1 and set[1] == true and set[2] == true and set[3] == true and set[4] == true
+			check("hidden look, Use it with action bars 4 and 5 off in the game's options: bar 4 is turned on, out of combat only, as the look places it, and the rest stay as they were",
+				raw ~= nil and W.ns.Profile() == "Starcaller" and fight == 0 and #W.sets == 1 and set[1] == true and set[2] == true and set[3] == true and set[4] == false
 				and set[5] == false and set[6] == false and set[7] == false and OWN.told(W, SAID) == 1, tostring(fight) .. " " .. #W.sets .. " " .. table.concat(W.out, " | "))
 			local M = world("Mara - Realm")
 			local ok = M.ns.Setup.UseReady("starcaller")
@@ -68330,9 +68364,9 @@ function PT.runSetup()
 			L.fire("SETTINGS_LOADED")
 			L.advance(1)
 			local first = L.sets[1]
-			check("hidden look, a later login already using Starcaller with action bars 4 and 5 off: they are turned on once, with no card, and the character is marked",
-				use ~= nil and marked == 5 and L.ns.Profile() == "Starcaller" and #L.sets == 1 and first[3] == true and first[4] == true and first[5] == false and OWN.told(L, SAID) == 1
-				and L.env.FlatUICharDB.ownLookBars == 5 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
+			check("hidden look, a later login already using Starcaller with action bars 4 and 5 off: bar 4 is turned on once, with no card, and the character is marked",
+				use ~= nil and marked == 6 and L.ns.Profile() == "Starcaller" and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
+				and L.env.FlatUICharDB.ownLookBars == 6 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
 			local R = world(key, { saved = SU.deep(L.env.FlatUIDB), char = SU.deep(L.env.FlatUICharDB) })
 			R.advance(3)
 			R.fire("SETTINGS_LOADED")
@@ -68380,11 +68414,11 @@ function PT.runNav()
 	local clean, joined, need = PT.clean, PT.joined, PT.need
 	local N = {}
 	N.keys = { "general", "fonts", "unitframes", "nameplates", "castbars", "resource", "swing", "actionbars", "barblock", "blocks", "cooldowns", "trackers", "defensives", "absorbs",
-		"charges", "enemycd", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "questlines", "consumables",
+		"charges", "warlock", "enemycd", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "questlines", "consumables",
 		"consumebar", "mount", "movers", "fade", "hide", "tooltip" }
 	N.names = { "Home", "Flat UI setup", "Profiles", "Move frames", "Look", "Flat UI", "Fonts", "Frames and bars", "Unit frames", "Nameplates", "Cast bars", "Personal resource display",
-		"Swing timers", "Action bars", "Action bars", "Bar block", "Class and item bars", "Combat", "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns",
-		"Combat text", "Group", "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar", "Character and gear", "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue",
+		"Swing timers", "Action bars", "Action bars", "Bar block", "Class and item bars", "Combat", "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Warlock",
+		"Enemy cooldowns", "Combat text", "Group", "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar", "Character and gear", "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue",
 		"HUD", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels", "Chat and windows", "Chat", "Tooltips", "Windows",
 		"Bags and items", "Bags", "Item slots", "Helpers", "Errands", "Quest lines", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Layout", "Movers", "Fading", "Hidden frames",
 		"Tooltip position" }
@@ -68531,8 +68565,8 @@ function PT.runNav()
 		local W = PT.world({ firstStart = true })
 		local ns = W.ns
 		ns.OpenPanel()
-		local subtitle = ("%d of 37 modules on"):format(N.on(ns))
-		check("window nav: the first time the window opens on Home, and says how many of the 37 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
+		local subtitle = ("%d of 38 modules on"):format(N.on(ns))
+		check("window nav: the first time the window opens on Home, and says how many of the 38 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
 			and (W.env.FlatUIDB.panel == nil or W.env.FlatUIDB.panel.page == nil), subtitle .. " " .. tostring(PT.title(W)))
 		PT.go(W, "Nameplates")
 		check("window nav: a page chosen is kept in FlatUIDB.panel and in no profile", W.env.FlatUIDB.panel.page == "nameplates" and W.env.FlatUIDB.profiles[ns.Profile()].options.page == nil)
@@ -68553,7 +68587,7 @@ function PT.runNav()
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
-		check("window nav: the sidebar lists Home, Flat UI setup, Profiles and Move frames, then the eleven groups with their 47 pages in order", joined(N.all(W)) == joined(N.names), joined(N.all(W)))
+		check("window nav: the sidebar lists Home, Flat UI setup, Profiles and Move frames, then the eleven groups with their 48 pages in order", joined(N.all(W)) == joined(N.names), joined(N.all(W)))
 		check("window nav: the open page has one mark in the accent in the sidebar", joined(N.marks(W)) == "9a9cf0", joined(N.marks(W)))
 		check("window nav: every module row has its icon from Panel.tga", N.icons(W) >= 4 and #PT.byText(W, "Fonts") >= 1)
 		local nav = PT.nav(W)
@@ -68739,14 +68773,14 @@ function PT.runNav()
 		for _, text in ipairs(N.texts(W)) do
 			if text == "Defaults" or text:find("^%d+ changed$") then states = states + 1 end
 		end
-		check("window nav: 37 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 37 and N.has(W, ("%d on"):format(N.on(ns))), states)
+		check("window nav: 38 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 38 and N.has(W, ("%d on"):format(N.on(ns))), states)
 		check("window nav: Flat UI and Swing timers are at their defaults", N.state(W, "Flat UI") == "Defaults" and N.state(W, "Swing timers") == "Defaults")
 		local tile = N.tile(W, "Nameplates")
 		local switch = N.switchOf(W, tile)
 		check("window nav: a tile has the icon, the name, the state and the switch of the module; Flat UI has none", tile ~= nil and switch ~= nil and N.track(switch) == "9a9cf0" and N.switchOf(W, N.tile(W, "Flat UI")) == nil)
 		PT.press(W, switch)
 		check("window nav: the switch of a tile turns the module off, and Home says one module fewer", ns.Get("nameplates.enabled") == false and N.track(switch) == "353a31"
-			and N.has(W, ("%d of 37 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
+			and N.has(W, ("%d of 38 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
 		PT.press(W, switch)
 		ns.Set("swing.enabled", false)
 		ns.Set("general.thickness", 2)
@@ -68966,7 +69000,7 @@ function PT.runNav()
 		for _, key in ipairs({ "home", "setup", "profiles", "chevron", "check", "search", "close", "reset", "eye", "more" }) do
 			if ns.PanelNav.CELLS[key] == nil then missing[#missing + 1] = key end
 		end
-		check("window nav: the 37 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
+		check("window nav: the 38 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
 		local texture = PT.window(W):CreateTexture(nil, "ARTWORK", nil, 0)
 		ns.PanelNav.Cell(texture, "home")
 		local tc = W.rawOf[texture].texCoord
@@ -69069,6 +69103,7 @@ function PT.runTabs()
 		{ "Action bars", "General, Button text, Colours and cooldowns, Glows and animations" },
 		{ "Cooldowns", "General, States and text, Rows 2 to 4, Cooldown pulse" },
 		{ "Trackers", "General, Look and position, Low and missing, Proc alerts, Edit a tracker" },
+		{ "Warlock", "General, Shards and summons" },
 		{ "Combat text", "General, Scroll areas, Hits and colours, Friendly units, You and warnings" },
 		{ "Gear comparison", "General, Window and finder" },
 		{ "Chat", "General, Chat text" },
@@ -69098,7 +69133,7 @@ function PT.runTabs()
 			if PT.title(W) ~= name then bad[#bad + 1] = name .. " is not open" end
 			if #PT.tabTexts(W) ~= 0 then bad[#bad + 1] = name .. " has tabs: " .. joined(PT.tabTexts(W)) end
 		end
-		check("window tabs: the 44 child pages are the tabs of fourteen modules, in the order of the design, and the other 33 pages have none", children == 44 and #plain == 33 and #bad == 0, children .. " " .. joined(bad))
+		check("window tabs: the 45 child pages are the tabs of fifteen modules, in the order of the design, and the other 33 pages have none", children == 45 and #plain == 33 and #bad == 0, children .. " " .. joined(bad))
 		PT.go(W, "Nameplates")
 		PT.go(W, "Health bar")
 		check("window tabs: a tab shows under the title of its module, and the sidebar lists the module and no tab", PT.title(W) == "Nameplates" and PT.page(W, "Health bar") == nil
@@ -69118,7 +69153,7 @@ function PT.runTabs()
 		check("window tabs: a tab is 34 high under the header, starts 16 from the column, has 10 inside at each side and 4 between tabs", near(fh, 34) and near(fb + fh, wb + wh - 100)
 			and near(fl, wl + 232 + 16) and near(W.rectOf(first.fonts[1]) - fl, 10) and near(sl - (fl + fw), 4), ("%s %s %s %s"):format(g(fl - wl), g(fb + fh - wb), g(W.rectOf(first.fonts[1]) - fl), g(sl - fl - fw)))
 		check("window tabs: the open tab has the full text colour and a 2 unit line in the accent, the others a dimmer text and no line", T.line(first) == "9a9cf0" and T.line(second) == nil
-			and T.rgb(first.fonts[1].textColor) == "eceee6" and T.rgb(second.fonts[1].textColor) == "a9ae9f", tostring(T.line(first)) .. " " .. T.rgb(second.fonts[1].textColor))
+			and T.rgb(first.fonts[1].textColour) == "eceee6" and T.rgb(second.fonts[1].textColour) == "a9ae9f", tostring(T.line(first)) .. " " .. T.rgb(second.fonts[1].textColour))
 		PT.press(W, second)
 		check("window tabs: a click on a tab opens its page, and the line moves to it", T.line(PT.tab(W, "General")) == nil and T.line(PT.tab(W, "Health bar")) == "9a9cf0" and PT.row(W, "Health bar border") ~= nil
 			and W.env.FlatUIDB.panel.page == "nameplatesHealth", tostring(W.env.FlatUIDB.panel.page))
@@ -69141,8 +69176,8 @@ function PT.runTabs()
 		check("window tabs: the breadcrumb says the group, the module and the tab, with a sign between the parts", T.crumbTexts(W) == "Frames and bars, Nameplates, Health bar" and T.count(W, ">") == 2, T.crumbTexts(W))
 		check("window tabs: the module and the tab are links, the group is not", #list == 3 and list[1].raw.mouse == false and list[2].raw.mouse == true and list[3].raw.mouse == true)
 		check("window tabs: the breadcrumb is in the line under the top of the column and the parts follow each other", #list == 3 and near(W.rectOf(list[1].raw), W.rectOf(PT.window(W)) + 232 + 16) and list[2].l > list[1].l + 20 and list[3].l > list[2].l + 40)
-		check("window tabs: the last part of the breadcrumb has the full text colour and the others the dim one", T.rgb(list[3].raw.fonts[1].textColor) == "eceee6" and T.rgb(list[1].raw.fonts[1].textColor) == "a9ae9f"
-			and T.rgb(list[2].raw.fonts[1].textColor) == "a9ae9f", T.rgb(list[3].raw.fonts[1].textColor))
+		check("window tabs: the last part of the breadcrumb has the full text colour and the others the dim one", T.rgb(list[3].raw.fonts[1].textColour) == "eceee6" and T.rgb(list[1].raw.fonts[1].textColour) == "a9ae9f"
+			and T.rgb(list[2].raw.fonts[1].textColour) == "a9ae9f", T.rgb(list[3].raw.fonts[1].textColour))
 		PT.press(W, list[2].raw)
 		check("window tabs: the module in the breadcrumb opens the module on its first tab", T.line(PT.tab(W, "General")) == "9a9cf0" and T.crumbTexts(W) == "Frames and bars, Nameplates, General" and PT.title(W) == "Nameplates")
 		PT.press(W, PT.tab(W, "Auras"))
@@ -112479,6 +112514,732 @@ TOC.guard(function()
 		clean2 = clean2 and #W.errors == 0 and #W.violations == 0
 	end
 	check("questlines: throughout: no error and no field written on a game frame", clean2)
+end)
+TOC.guard(function()
+	local WK = { ICON = 136118 }
+	WK.BOOK = {
+		{ 25311, "Corruption", 136118 }, { 11713, "Bane of Agony", 136139 }, { 25309, "Immolate", 135817 }, { 11700, "Drain Life", 136169 },
+		{ 11675, "Drain Soul", 136163 }, { 603, "Bane of Doom", 136122 }, { 1714, "Curse of Tongues", 136140 }, { 440892, "Curse of the Elements", 136130 },
+		{ 688, "Summon Imp", 136218 }, { 697, "Summon Voidwalker", 136221 }, { 712, "Summon Succubus", 136220 }, { 691, "Summon Felhunter", 136217 },
+		{ 698, "Ritual of Summoning", 136223 }, { 11730, "Create Healthstone", 135230 }, { 20757, "Create Soulstone", 136210 }, { 17728, "Create Spellstone", 134131 },
+		{ 17953, "Create Firestone", 132386 }, { 11689, "Life Tap", 136126 }, { 686, "Shadow Bolt", 136197 },
+	}
+	WK.DESC = { [25311] = "Corrupts the target, causing 438 Shadow damage over 18 sec.", [11713] = "Banes the target with agony, causing 1,044 Shadow damage over 24 sec.",
+		[25309] = "Burns the enemy for 279 Fire damage and then an additional 510 Fire damage over 15 sec." }
+	function WK.stubs(W, o)
+		local env = W.env
+		W.wk = { sent = {}, cursor = 0, health = o.health or 4000, most = o.most or 5000, targetHealth = o.targetHealth or 1000, targetMost = o.targetMost or 3000,
+			zone = o.zone or "Ironforge", sub = o.sub or "The Commons", pet = o.pet or {}, meter = nil }
+		local wk = W.wk
+		env.C_Spell.GetSpellDescription = function(id)
+			return WK.DESC[id]
+		end
+		env.C_Spell.GetSpellPowerCost = function(id)
+			if id == 11689 then
+				return { { type = -2, name = "HEALTH", cost = 582, minCost = 582, costPercent = 0, costPerSec = 0, requiredAuraID = 0, hasRequiredAura = false } }
+			end
+			return {}
+		end
+		env.UnitHealth = function(unit)
+			if unit == "player" then
+				return wk.healthSecret and SECRET or wk.health
+			end
+			return wk.targetHealth
+		end
+		env.UnitHealthMax = function(unit)
+			if unit == "player" then
+				return wk.healthSecret and SECRET or wk.most
+			end
+			return wk.targetMost
+		end
+		env.UnitChannelDuration = function(unit)
+			wk.channelAsked = (wk.channelAsked or 0) + 1
+			local made = env.C_DurationUtil.CreateDuration()
+			wk.channelDuration = made
+			return made
+		end
+		env.UnitChannelInfo = function(unit)
+			if not wk.channel then
+				return nil
+			end
+			if wk.channel == "secret" then
+				return SECRET, SECRET, SECRET, SECRET, SECRET, SECRET
+			end
+			return wk.channel, wk.channel, 136169, W.now * 1000, (W.now + 5) * 1000, false, false, 689
+		end
+		env.GetZoneText = function() return wk.zone end
+		env.GetSubZoneText = function() return wk.sub end
+		env.GetPetActionInfo = function(slot)
+			local entry = wk.pet[slot]
+			if entry then
+				return entry[1], entry[2] or 136121, false, false, true, entry[3] == true
+			end
+			return nil
+		end
+		env.GetCursorPosition = function() return 0, wk.cursor end
+		env.IsShiftKeyDown = function() return wk.shift == true end
+		env.LE_PARTY_CATEGORY_HOME, env.LE_PARTY_CATEGORY_INSTANCE = 1, 2
+		local inGroup = env.IsInGroup
+		env.IsInGroup = function(category)
+			if category == 2 then
+				return wk.instanceGroup == true
+			end
+			return inGroup(category)
+		end
+		env.C_ChatInfo.SendChatMessage = function(text, chatType, language, target)
+			if rawequal(text, SECRET) or rawequal(target, SECRET) then
+				bad(W, "SendChatMessage: no secret argument")
+			end
+			wk.sent[#wk.sent + 1] = { text = text, chatType = chatType, target = target }
+		end
+		env.C_DamageMeter = { GetCombatSessionSourceFromType = function()
+			if not wk.meter then
+				return nil
+			end
+			return { combatSpells = wk.meter }
+		end }
+		env.UnitIsFriend = function(a, b)
+			local u = W.au.unit[b]
+			return u ~= nil and u.attack ~= true
+		end
+	end
+	function WK.world(o)
+		o = o or {}
+		local options = { ["trackers.click"] = "none", ["charges.enabled"] = false, ["bags.enabled"] = false }
+		for k, v in pairs(o.options or {}) do
+			options[k] = v
+		end
+		local W = newWorld({ trackers = o.trackers or true, saved = { options = options }, char = o.char })
+		W.addLine({ name = "Warlock" })
+		local skip = {}
+		for _, id in ipairs(o.without or {}) do
+			skip[id] = true
+		end
+		for _, row in ipairs(WK.BOOK) do
+			if not skip[row[1]] then
+				W.addSpell(row[1], { name = row[2], icon = row[3], base = 0 })
+			end
+		end
+		for _, row in ipairs(o.more or {}) do
+			W.addSpell(row[1], { name = row[2], icon = row[3] or 134400, base = 0 })
+		end
+		W.au.unit.player = { class = o.class or "WARLOCK", name = "Mira", guid = "Player-1-00000001", level = 60 }
+		if o.target ~= false then
+			W.au.unit.target = o.target or { name = "Mob", attack = true, guid = "Creature-0-1-1-1-1234-0001" }
+		end
+		WK.stubs(W, o)
+		if o.prep then
+			o.prep(W)
+		end
+		W.login()
+		W.flush()
+		WK.step(W, 0.3)
+		W.out = {}
+		W.WL = W.ns.Warlock
+		return W
+	end
+	function WK.step(W, seconds)
+		for _ = 1, math.max(1, math.floor((seconds or 0.1) / 0.1 + 0.5)) do
+			W.advance(0.1)
+			W.frameUpdate(0.1)
+		end
+	end
+	function WK.raw(W, frame)
+		return frame and W.rawOf[frame]
+	end
+	function WK.script(W, frame, which, ...)
+		local raw = W.rawOf[frame]
+		local fn = raw and raw.scripts and raw.scripts[which]
+		assert(fn, "no script " .. which)
+		return fn(frame, ...)
+	end
+	function WK.order(W)
+		local names = {}
+		for _, family in ipairs(W.WL.Order()) do
+			names[#names + 1] = W.WL.Label(family)
+		end
+		return table.concat(names, ", ")
+	end
+	function WK.saved(W)
+		local store = W.env.FlatUICharDB.warlock
+		return store and table.concat(store.order, ",") or "none"
+	end
+	function WK.states(W)
+		local P = W.WL.Panel
+		local out = {}
+		for _, st in ipairs(P.states or {}) do
+			out[#out + 1] = st.key .. ":" .. st.state .. (st.next and "+next" or "") .. (st.low and "+low" or "")
+		end
+		return table.concat(out, " ")
+	end
+	function WK.rec(W, key)
+		for _, rec in ipairs(W.WL.Panel.recs) do
+			if rec.st and rec.st.key == key and W.rawOf[rec.frame].shown then
+				return rec
+			end
+		end
+	end
+	function WK.edge(W, rec)
+		local raw = W.rawOf[rec.edges[1]]
+		return raw.color and table.concat(raw.color, ","), raw.shown
+	end
+	function WK.dashed(W, rec)
+		local shown = 0
+		for _, dash in ipairs(rec.dashes) do
+			if W.rawOf[dash].shown then
+				shown = shown + 1
+			end
+		end
+		return rec.dashed == true and shown > 0 and not W.rawOf[rec.edges[1]].shown
+	end
+	function WK.aura(W, id, left, more)
+		local a = { name = more and more.name or nil, duration = more and more.duration or 18, expires = W.now + left, harmful = true, mine = true, icon = WK.ICON }
+		return a
+	end
+	function WK.debuffs(W, list)
+		W.au.unitAuras.target = list
+		W.fire("UNIT_AURA", "target", {})
+		WK.step(W, 0.2)
+	end
+	function WK.r(W, obj)
+		return obj and W.rawOf[obj] or {}
+	end
+	function WK.named(W, name)
+		for _, proxy in ipairs(W.addonFrames) do
+			local raw = W.rawOf[proxy]
+			if raw and raw.madeName == name then
+				return raw
+			end
+		end
+	end
+	function WK.ok(W)
+		return #W.violations == 0 and #W.errors == 0
+	end
+	function WK.why(W)
+		return table.concat(W.violations, " | "):sub(1, 300) .. " || " .. table.concat(W.errors, " | "):sub(1, 400)
+	end
+	function WK.ok2(W)
+		return WK.ok(W) and not has(W.status(), "Warlock stopped")
+	end
+	local worlds = {}
+
+	local Q = WK.world({ class = "WARRIOR" })
+	local made = 0
+	for _, proxy in ipairs(Q.addonFrames) do
+		local raw = Q.rawOf[proxy]
+		if raw and raw.source and raw.source:find("Warlock", 1, true) then
+			made = made + 1
+		end
+	end
+	Q.fire("SPELLS_CHANGED")
+	Q.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-1", 11700)
+	check("warlock: quiet: a Warrior with Warlock tools on makes no frame, does no event work, saves no FlatUICharDB.warlock, and status says not used, your character is not a warlock",
+		made == 0 and Q.env.FlatUICharDB.warlock == nil and has(Q.status(), "Warlock: not used, your character is not a warlock.") and Q.WL.Panel.frame == nil and WK.ok(Q), tostring(made) .. " " .. WK.why(Q))
+	worlds[#worlds + 1] = Q
+
+	local W = WK.world()
+	worlds[#worlds + 1] = W
+	check("warlock: default order: a level 60 warlock who knows Corruption, Bane of Agony, Immolate, Drain Life and Drain Soul sees Corruption, Bane of Agony, Drain Life, Drain Soul; Immolate waits in the list",
+		WK.order(W) == "Corruption, Bane of Agony, Drain Life, Drain Soul" and WK.saved(W) == "corruption,agony,drainlife,drainsoul", WK.order(W))
+	check("warlock: labels come from the client: 11713 named Bane of Agony by the client shows Bane of Agony, never the old curse name", has(WK.order(W), "Bane of Agony") and not has(WK.order(W), "Curse of Agony"))
+	W.addSpell(1316697, { name = "Wrack", icon = 136160, base = 0 })
+	W.fire("SPELLS_CHANGED")
+	check("warlock: Wrack learned later (1316697 known at SPELLS_CHANGED) joins the panel once at its place, ticked", WK.saved(W) == "corruption,agony,drainlife,drainsoul,wrack", WK.saved(W))
+	W.addSpell(18881, { name = "Siphon Life", icon = 136188, base = 0 })
+	W.fire("SPELLS_CHANGED")
+	check("warlock: Siphon Life learned later joins in its Affliction place, after Bane of Agony", WK.saved(W) == "corruption,agony,siphon,drainlife,drainsoul,wrack", WK.saved(W))
+	W.WL.Toggle("wrack", false)
+	W.fire("SPELLS_CHANGED")
+	local again = WK.world({ char = W.env.FlatUICharDB, more = { { 1316697, "Wrack", 136160 }, { 18881, "Siphon Life", 136188 } } })
+	worlds[#worlds + 1] = again
+	again.fire("SPELLS_CHANGED")
+	check("warlock: Wrack unticked stays off after a reload and another SPELLS_CHANGED", WK.saved(again) == "corruption,agony,siphon,drainlife,drainsoul" and not has(WK.order(again), "Wrack"), WK.saved(again))
+
+	local P = WK.world()
+	worlds[#worlds + 1] = P
+	local panel = P.WL.Panel
+	check("warlock: the panel shows for an enemy target with one icon per spell in order", panel.frame ~= nil and panel.goal == 1 and #panel.states == 4, WK.states(P))
+	WK.script(P, panel.recs[1].frame, "OnMouseUp", "LeftButton")
+	local Pk = P.WL.Picker
+	local onNames, offNames = {}, {}
+	for _, row in ipairs(Pk.rows) do
+		if P.rawOf[row.frame].shown then
+			onNames[#onNames + 1] = P.rawOf[row.name].text .. (P.rawOf[row.tick].shown and "+" or "-")
+		end
+	end
+	for _, row in ipairs(Pk.offRows) do
+		if P.rawOf[row.frame].shown then
+			offNames[#offNames + 1] = P.rawOf[row.name].text .. (P.rawOf[row.tick].shown and "+" or "-")
+		end
+	end
+	check("warlock: a click on the panel out of a fight opens the spell list with the four ticked rows in order and the others under them",
+		Pk.IsOpen() and table.concat(onNames, ",") == "Corruption+,Bane of Agony+,Drain Life+,Drain Soul+" and table.concat(offNames, ",") == "Bane of Doom-,Curse of Tongues-,Curse of the Elements-,Immolate-",
+		table.concat(onNames, ",") .. " / " .. table.concat(offNames, ","))
+	local offImmolate
+	for _, row in ipairs(Pk.offRows) do
+		if row.family and row.family.key == "immolate" then
+			offImmolate = row
+		end
+	end
+	WK.script(P, offImmolate.box, "OnClick")
+	check("warlock: ticking Immolate appends it at the end, on the panel at once", WK.saved(P) == "corruption,agony,drainlife,drainsoul,immolate" and #panel.states == 5, WK.saved(P))
+	WK.script(P, Pk.rows[5].box, "OnClick")
+	check("warlock: unticking Immolate takes it off the panel at once and out of FlatUICharDB.warlock.order", WK.saved(P) == "corruption,agony,drainlife,drainsoul" and #panel.states == 4, WK.saved(P))
+	for _, row in ipairs(Pk.offRows) do
+		if row.family and row.family.key == "elements" then
+			WK.script(P, row.box, "OnClick")
+		end
+	end
+	check("warlock: ticking Curse of the Elements appends it at the end", WK.saved(P) == "corruption,agony,drainlife,drainsoul,elements", WK.saved(P))
+	WK.script(P, Pk.rows[3].up, "OnClick")
+	local afterUp = WK.saved(P)
+	P.wk.shift = true
+	WK.script(P, Pk.rows[1].down, "OnClick")
+	P.wk.shift = false
+	check("warlock: the up arrow on Drain Life moves it one place; Shift-click on the down arrow of Corruption moves it to the bottom",
+		afterUp == "corruption,drainlife,agony,drainsoul,elements" and WK.saved(P) == "drainlife,agony,drainsoul,elements,corruption", afterUp .. " / " .. WK.saved(P))
+	P.rawOf[Pk.frame].GetTop = function() return 600 end
+	P.rawOf[Pk.frame].GetEffectiveScale = function() return 1 end
+	P.wk.cursor = 600 + Pk.onTop - 4
+	WK.script(P, Pk.rows[4].grip, "OnMouseDown", "LeftButton")
+	local ghost = P.rawOf[Pk.ghost].shown and P.rawOf[Pk.line].shown
+	WK.script(P, Pk.rows[4].grip, "OnMouseUp", "LeftButton")
+	check("warlock: dragging the fourth row onto the first puts it first, with a ghost row and a line while it is held",
+		ghost and WK.saved(P) == "elements,drainlife,agony,drainsoul,corruption" and not P.rawOf[Pk.ghost].shown, WK.saved(P))
+	WK.script(P, Pk.reset, "OnClick")
+	check("warlock: Put back the Affliction order restores the default of known spells and clears seen", WK.saved(P) == "corruption,agony,drainlife,drainsoul"
+		and next(P.env.FlatUICharDB.warlock.seen) == nil, WK.saved(P))
+	local lines = P.ns.WarlockSpellLines()
+	local text = {}
+	for _, row in ipairs(lines) do
+		text[#text + 1] = row[2]
+	end
+	local joined = table.concat(text, "|")
+	local _, said = P.ns.WarlockSpellPick("tongues")
+	check("warlock: the options rows list Corruption: on, 1st and Curse of Tongues: off, and picking Curse of Tongues puts it on",
+		has(joined, "Corruption: on, 1st") and has(joined, "Curse of Tongues: off") and WK.saved(P) == "corruption,agony,drainlife,drainsoul,tongues"
+		and said == "Curse of Tongues is on the DoT priority panel, 5th.", joined .. " / " .. tostring(said))
+	P.ns.WarlockEarlier("tongues")
+	P.ns.WarlockLater("corruption")
+	check("warlock: the options rows move a spell earlier and later", WK.saved(P) == "agony,corruption,drainlife,tongues,drainsoul", WK.saved(P))
+	WK.script(P, Pk.close, "OnClick")
+	check("warlock: the close cross shuts the list", not Pk.IsOpen())
+	P.WL.Reset()
+	P.beginFight()
+	P.out = {}
+	WK.script(P, panel.recs[1].frame, "OnMouseUp", "LeftButton")
+	WK.script(P, panel.recs[2].frame, "OnMouseUp", "LeftButton")
+	check("warlock: a click in a fight opens nothing and prints Flat UI: the spell list opens out of a fight. once", not Pk.IsOpen() and #P.out == 1 and P.out[1] == "Flat UI: the spell list opens out of a fight.", table.concat(P.out, "|"))
+	P.endFight()
+	WK.step(P, 0.3)
+	P.out = {}
+
+	local A = WK.world()
+	worlds[#worlds + 1] = A
+	WK.debuffs(A, { [25311] = WK.aura(A, 25311, 12) })
+	local cor, ago, dl = WK.rec(A, "corruption"), WK.rec(A, "agony"), WK.rec(A, "drainlife")
+	local colour = WK.edge(A, ago)
+	check("warlock: out of a fight with Corruption on the target (12 s left) and Bane of Agony not: Corruption lit, Bane of Agony next at 80 px with the gold edge and dimmed under it",
+		cor and ago and WK.r(A, cor.frame).alpha == 1 and WK.r(A, cor.icon).desaturated == false and WK.r(A, cor.text).text == "12 s"
+		and ago.side == 80 and colour == "1,0.82,0,1" and WK.r(A, ago.icon).desaturated == true and WK.states(A) == "corruption:on agony:missing+next drainlife:channel drainsoul:channel",
+		WK.states(A) .. " " .. tostring(colour) .. " " .. tostring(ago and ago.side) .. " " .. tostring(WK.r(A, cor.frame).alpha) .. " " .. tostring(WK.r(A, cor.icon).desaturated) .. " " .. tostring(WK.r(A, cor.text).text) .. " " .. tostring(WK.r(A, ago.icon).desaturated))
+	A.WL.Toggle("immolate", true)
+	WK.step(A, 0.2)
+	local imm = WK.rec(A, "immolate")
+	check("warlock: a missing spell that is not next is dimmed with the red dashed edge", imm and WK.dashed(A, imm) and WK.r(A, imm.frame).alpha == 0.45, WK.states(A))
+	WK.debuffs(A, { [25311] = WK.aura(A, 25311, 2.5) })
+	local low = WK.rec(A, "corruption")
+	local amber = WK.edge(A, low)
+	local alphas = {}
+	for _ = 1, 6 do
+		WK.step(A, 0.1)
+		alphas[WK.r(A, low.frame).alpha] = true
+	end
+	local pulses = 0
+	for _ in pairs(alphas) do
+		pulses = pulses + 1
+	end
+	A.change("warlock.lowTime", 2)
+	WK.debuffs(A, { [25311] = WK.aura(A, 25311, 2.5) })
+	check("warlock: Corruption with 2.5 s left and Falling off under 3 pulses with an amber edge and bar; with Falling off under 2 it does not",
+		amber == "1,0.7,0.2,1" and pulses > 2 and not WK.rec(A, "corruption").st.low, tostring(amber) .. " " .. pulses)
+	A.change("warlock.lowTime", 3)
+	A.au.unit.target = nil
+	A.fire("PLAYER_TARGET_CHANGED")
+	WK.step(A, 0.5)
+	local gone = A.WL.Panel.goal == 0 and WK.r(A, A.WL.Panel.frame).alpha == 0
+	A.au.unit.target = { name = "Friend", attack = false }
+	A.fire("PLAYER_TARGET_CHANGED")
+	WK.step(A, 0.5)
+	local friend = A.WL.Panel.goal == 0 and WK.r(A, A.WL.Panel.frame).alpha == 0
+	A.au.unit.target = { name = "Corpse", attack = true, dead = true }
+	A.fire("PLAYER_TARGET_CHANGED")
+	WK.step(A, 0.5)
+	local dead = A.WL.Panel.goal == 0 and WK.r(A, A.WL.Panel.frame).alpha == 0
+	A.au.unit.target = { name = "Mob", attack = true, guid = "Creature-0-1-1-1-1234-0002" }
+	A.fire("PLAYER_TARGET_CHANGED")
+	WK.step(A, 0.5)
+	check("warlock: no target, a friendly target and a dead enemy hide the panel; an enemy target shows it", gone and friend and dead and A.WL.Panel.goal == 1 and WK.r(A, A.WL.Panel.frame).alpha == 1,
+		tostring(gone) .. tostring(friend) .. tostring(dead) .. tostring(A.WL.Panel.goal))
+	WK.debuffs(A, { [603] = WK.aura(A, 603, 50, { duration = 60 }) })
+	check("warlock: Bane of Doom on the target covers Bane of Agony: not missing and never next", has(WK.states(A), "agony:covered") and not has(WK.states(A), "agony:covered+next")
+		and has(WK.states(A), "corruption:missing+next"), WK.states(A))
+
+	local F = WK.world()
+	worlds[#worlds + 1] = F
+	F.WL.Toggle("immolate", true)
+	WK.step(F, 0.2)
+	F.beginFight()
+	F.fire("UNIT_AURA", "target", {})
+	WK.step(F, 0.3)
+	local container = F.WL.Panel.container
+	local slots = container and container.ac and container.ac.slots or {}
+	local keys = {}
+	for key in pairs(slots) do
+		keys[#keys + 1] = key
+	end
+	table.sort(keys)
+	check("warlock: with auras secret, no aura list is read, one game slot per DoT or curse is made with its ids, and the panel still shows",
+		table.concat(keys, ",") == "wl_agony,wl_corruption,wl_immolate" and slots.wl_corruption.ids[25311] == true and slots.wl_agony.ids[980] == true
+		and F.WL.Panel.goal == 1 and F.rawOf[container].alpha == 1, table.concat(keys, ","))
+	F.fire("UNIT_SPELLCAST_SENT", "player", "Mob", "Cast-3-1-1-A", 11713)
+	F.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-1-1-A", 11713)
+	WK.step(F, 0.2)
+	local afterCast = WK.states(F)
+	F.fire("UNIT_SPELLCAST_SENT", "player", "Mob", "Cast-3-1-1-B", 25311)
+	F.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-1-1-B", 25311)
+	WK.step(F, 0.2)
+	check("warlock: in a fight, casting Bane of Agony on the target (SENT then SUCCEEDED) moves next past it", has(afterCast, "agony:on") and has(afterCast, "corruption:missing+next")
+		and has(WK.states(F), "immolate:missing+next"), afterCast .. " / " .. WK.states(F))
+	F.fire("UNIT_SPELLCAST_SENT", "player", "Mob", "Cast-3-1-1-C", 25309)
+	F.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-1-1-C", 25309)
+	F.fire("UNIT_COMBAT", "target", "RESIST", "", 0, 4)
+	WK.step(F, 0.2)
+	check("warlock: a resisted Immolate (UNIT_COMBAT RESIST within 0.4 s) puts next back on it", has(WK.states(F), "immolate:missing+next"), WK.states(F))
+	local dlRec = WK.rec(F, "drainlife")
+	F.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-D", 11700)
+	WK.step(F, 0.1)
+	dlRec = WK.rec(F, "drainlife")
+	local chan = F.rawOf[dlRec.chan]
+	local violet = WK.edge(F, dlRec)
+	local lit = dlRec.st.state == "channelling" and chan.alpha > 0 and chan.timer == F.wk.channelDuration and violet == "0.62,0.32,1,1" and F.rawOf[dlRec.glow].shown
+	F.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "Cast-3-1-1-D", 11700)
+	WK.step(F, 0.1)
+	dlRec = WK.rec(F, "drainlife")
+	check("warlock: UNIT_SPELLCAST_CHANNEL_START for Drain Life lights its icon violet and binds the channel bar to UnitChannelDuration; CHANNEL_STOP clears both",
+		lit and dlRec.st.state == "channel" and F.rawOf[dlRec.chan].alpha == 0 and not F.rawOf[dlRec.glow].shown, tostring(lit) .. " " .. tostring(violet))
+	F.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-E", 11675)
+	WK.step(F, 0.1)
+	local ds = WK.rec(F, "drainsoul").st.state
+	F.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "Cast-3-1-1-E", 11675)
+	F.addSpell(1316697, { name = "Wrack", icon = 136160, base = 0 })
+	F.endFight()
+	F.fire("SPELLS_CHANGED")
+	F.beginFight()
+	F.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-F", 1316697)
+	WK.step(F, 0.1)
+	local wr = WK.rec(F, "wrack")
+	check("warlock: Drain Soul (11675) and Wrack (1316697) channel the same way", ds == "channelling" and wr and wr.st.state == "channelling" and F.rawOf[wr.chan].alpha > 0, tostring(ds))
+	F.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "Cast-3-1-1-F", 1316697)
+	F.wk.channel = "Drain Life"
+	F.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-G", SECRET)
+	WK.step(F, 0.1)
+	local byName = WK.rec(F, "drainlife").st.state
+	F.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "Cast-3-1-1-G", SECRET)
+	F.wk.channel = "secret"
+	F.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-H", SECRET)
+	WK.step(F, 0.1)
+	check("warlock: a channel with a secret spell id is matched by its channel name; both secret light nothing and raise no error",
+		byName == "channelling" and not has(WK.states(F), "channelling") and WK.ok(F), byName .. " " .. WK.why(F))
+	F.wk.channel = nil
+	F.endFight()
+	WK.step(F, 0.3)
+	local pop = F.WL.Panel.pop
+	local popSlot = pop and pop.ac and pop.ac.slots.trance
+	check("warlock: the Shadow Trance pop is a player HELPFUL slot for 17941 above the panel, darkened, with a draining violet edge and the seconds inside",
+		popSlot ~= nil and pop.ac.unit == "player" and popSlot.filter == "HELPFUL" and popSlot.ids[17941] == true and popSlot.braw.durationCooldown ~= nil
+		and popSlot.braw.durationText ~= nil and F.rawOf[F.WL.Panel.popHolder].points[1][1] == "BOTTOM", "pop")
+	local deb = F.WL.Panel.debuffs
+	local group = deb and deb.ac and deb.ac.groups.mine
+	check("warlock: the debuffs row is a target HARMFUL|PLAYER group of at most 6 that leaves out the panel's spells",
+		group ~= nil and deb.ac.unit == "target" and group.filter == "HARMFUL|PLAYER" and group.max == 6 and group.exclude[25311] == true and group.exclude[11700] == true, "debuffs")
+
+	local B = WK.world({ options = { ["unitframes.enabled"] = false } })
+	worlds[#worlds + 1] = B
+	B.env.TargetFrame = B.B(B.env.UIParent, { TargetFrameContent = B.B(nil, { TargetFrameContentMain = B.B(nil, { HealthBarsContainer = B.B(nil, { HealthBar = B.B(nil, {}, { objectType = "StatusBar" }) }) }) }) }, { name = "TargetFrame" })
+	B.fire("UNIT_SPELLCAST_SENT", "player", "Mob", "Cast-3-1-1-J", 25311)
+	B.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-1-1-J", 25311)
+	WK.step(B, 0.2)
+	local band = B.WL.Marker.bands.target
+	local seg = band and B.rawOf[band.segs[1]]
+	check("warlock: band: a Corruption cast whose text reads 438 Shadow damage over 18 sec puts an own StatusBar on the target's health bar with max UnitHealthMax and value 438",
+		seg ~= nil and seg.bar.max == 3000 and math.abs(seg.bar.value - 438) < 0.01 and WK.ok(B), WK.why(B))
+	local skull = band and band.skull and B.rawOf[band.skull.bar]
+	local panelSkull = B.WL.Panel.skull and B.rawOf[B.WL.Panel.skull.bar]
+	check("warlock: skull: the skull bar takes UnitHealth as its max and the total as its value, on the frame and at the panel's end",
+		skull ~= nil and skull.bar.max == 1000 and math.abs(skull.bar.value - 438) < 0.01 and panelSkull ~= nil and panelSkull.bar.max == 1000
+		and math.abs(panelSkull.bar.value - 438) < 0.01, tostring(skull and skull.bar.max) .. " " .. tostring(panelSkull and panelSkull.bar.max) .. " " .. tostring(panelSkull and panelSkull.bar.value))
+	B.endFight()
+
+	local N = WK.world({ options = { ["unitframes.enabled"] = false } })
+	worlds[#worlds + 1] = N
+	local plateBar = N.B(nil, {}, { objectType = "StatusBar" })
+	local plateFrame = N.B(N.env.UIParent, { HealthBarsContainer = N.B(nil, { healthBar = plateBar }) })
+	N.ns.PlateUnitFrame = function(unit)
+		return unit == "nameplate1" and plateFrame or nil
+	end
+	N.au.unit.nameplate1 = { name = "Mob", attack = true, guid = "Creature-0-1-1-1-1234-0001" }
+	N.beginFight()
+	N.fire("UNIT_SPELLCAST_SENT", "player", "Mob", "Cast-3-1-1-R", 25311)
+	N.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-1-1-R", 25311)
+	WK.step(N, 0.2)
+	local plate = N.WL.Marker.plates[plateFrame]
+	local onPlate = plate ~= nil and N.rawOf[plate.holder].alpha == 1 and math.abs(N.rawOf[plate.segs[1]].bar.value - 438) < 0.01
+	N.endFight()
+	WK.step(N, 0.2)
+	plate = N.WL.Marker.plates[plateFrame]
+	local after = plate ~= nil and N.rawOf[plate.holder].alpha == 1 and math.abs(N.rawOf[plate.segs[1]].bar.value - 438) < 0.01
+	N.au.unit.nameplate1 = nil
+	N.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+	check("warlock: plates: an enemy nameplate with the DoT gets the band, made out of a fight only; NAME_PLATE_UNIT_REMOVED takes it off",
+		onPlate == false and after and N.rawOf[plate.holder].alpha == 0 and WK.ok(N), tostring(after) .. " " .. WK.why(N))
+	local L = WK.world()
+	worlds[#worlds + 1] = L
+	L.beginFight()
+	L.fire("UNIT_SPELLCAST_SENT", "player", "Mob", "Cast-3-1-1-S", 25311)
+	L.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-1-1-S", 25311)
+	L.advance(3)
+	L.fire("UNIT_COMBAT", "target", "WOUND", "", SECRET, 32)
+	L.advance(3)
+	L.fire("UNIT_COMBAT", "target", "WOUND", "", SECRET, 32)
+	L.wk.meter = { { spellID = 25311, totalAmount = 180 } }
+	L.endFight()
+	WK.step(L, 0.2)
+	local learned = L.env.FlatUICharDB.warlockLearned
+	check("warlock: after the fight the damage meter total teaches a tick size, kept in FlatUICharDB.warlockLearned.ticks", learned ~= nil and learned.ticks[25311] == 90
+		and has(L.status(), "1 tick size learned") and WK.ok(L), tostring(learned and learned.ticks[25311]) .. " " .. WK.why(L))
+
+	local S = WK.world({ prep = function(X)
+		X.au.itemCount[6265] = 0
+	end })
+	worlds[#worlds + 1] = S
+	local shards = S.WL.Shards
+	local zero = S.rawOf[shards.count.flatText]
+	local zeroText, zeroColour = zero.text, table.concat(zero.textColour or {}, ",")
+	S.au.itemCount[6265] = 2
+	S.fire("BAG_UPDATE_DELAYED")
+	local twoColour = table.concat(S.rawOf[shards.count.flatText].textColour or {}, ",")
+	S.beginFight()
+	S.au.itemCount[6265] = 5
+	S.fire("BAG_UPDATE_DELAYED")
+	check("warlock: the Soul Shard count reads 0 in red, 2 in amber and 5 in white, also when the bags change in a fight",
+		zeroText == "0" and has(zeroColour, "0.9,0.2,0.2") and has(twoColour, "1,0.7,0.2") and S.rawOf[shards.count.flatText].text == "5" and has(table.concat(S.rawOf[shards.count.flatText].textColour, ","), "1,1,1"),
+		tostring(zeroText) .. " " .. zeroColour .. " " .. twoColour)
+	S.endFight()
+	S.au.itemCount[9421] = 1
+	S.fire("BAG_UPDATE_DELAYED")
+	local hs = WK.named(S, "FlatUIWarlockStone1")
+	check("warlock: stones: carrying a Major Healthstone (9421) makes the left click use item:9421 and the right click cast 11730", hs and hs.attributes["*type1"] == "item"
+		and hs.attributes["*item1"] == "item:9421" and hs.attributes["*type2"] == "spell" and hs.attributes["*spell2"] == 11730, "hs")
+	S.au.itemCount[9421] = 0
+	S.fire("BAG_UPDATE_DELAYED")
+	local none = hs and hs.attributes["*type1"] == "spell" and hs.attributes["*spell1"] == 11730
+	S.au.itemCount[16896], S.au.itemCount[13603] = 1, 1
+	S.fire("BAG_UPDATE_DELAYED")
+	local ss, sp = WK.named(S, "FlatUIWarlockStone2"), WK.named(S, "FlatUIWarlockStone3")
+	check("warlock: stones: carrying none, the left click casts 11730; the Soulstone left click is the macro /use [@target,help,nodead][@player] item:16896; Spellstone 13603 uses item:13603 on slot 16",
+		none and ss.attributes["*type1"] == "macro" and ss.attributes["*macrotext1"] == "/use [@target,help,nodead][@player] item:16896" and sp.attributes["*item1"] == "item:13603"
+		and sp.attributes["*target-slot1"] == 16, "stones")
+	S.beginFight()
+	S.au.itemCount[9421] = 1
+	S.fire("BAG_UPDATE_DELAYED")
+	local held = hs.attributes["*type1"] == "spell"
+	S.endFight()
+	WK.step(S, 0.2)
+	check("warlock: no attribute is set in a fight: a healthstone made in a fight changes the button only at PLAYER_REGEN_ENABLED", held and hs.attributes["*type1"] == "item" and WK.ok(S), WK.why(S))
+	local right = {}
+	for index = 1, 6 do
+		local raw = WK.named(S, "FlatUIWarlockSummon" .. index)
+		if raw and raw.shown then
+			right[#right + 1] = raw.attributes["*spell1"]
+		end
+	end
+	local imp = WK.named(S, "FlatUIWarlockSummon1")
+	check("warlock: summons: knowing 688, 697, 712, 691 and 698 gives five buttons with Summon Imp rightmost against the pet frame",
+		#right == 5 and imp.points[1][1] == "BOTTOMRIGHT" and imp.points[1][4] == 0, table.concat(right, ","))
+	S.au.pet = true
+	S.wk.pet = { [4] = { "Sacrifice" }, [5] = { "Torment", nil, true }, [6] = { "Suffering" }, [7] = { "Consume Shadows" } }
+	S.fire("UNIT_PET", "player")
+	local pets = {}
+	for index = 1, 4 do
+		local raw = WK.named(S, "FlatUIWarlockPet" .. index)
+		if raw and raw.shown then
+			pets[#pets + 1] = tostring(raw.attributes["*action1"])
+		end
+	end
+	local voidwalker = table.concat(pets, ",")
+	S.beginFight()
+	S.wk.pet = { [4] = { "Spell Lock" }, [5] = { "Devour Magic" } }
+	S.fire("UNIT_PET", "player")
+	local still = WK.named(S, "FlatUIWarlockPet1").attributes["*action1"] == 4 and WK.named(S, "FlatUIWarlockPet3").shown
+	S.endFight()
+	WK.step(S, 0.2)
+	check("warlock: demon abilities: a Voidwalker with Sacrifice, Torment and Suffering in pet slots 4, 5 and 6 gives three pet buttons; a Felhunter brought out in a fight gets Spell Lock and Devour Magic as the fight ends",
+		voidwalker == "4,5,6" and still and not WK.named(S, "FlatUIWarlockPet3").shown and WK.named(S, "FlatUIWarlockPet2").attributes["*action1"] == 5 and WK.ok(S), voidwalker .. " " .. WK.why(S))
+	local tap = WK.named(S, "FlatUIWarlockLifeTapButton")
+	local tapText = S.rawOf[S.WL.Shards.tap.look.count]
+	local seven = tapText.text
+	S.wk.health = 1000
+	S.fire("UNIT_HEALTH", "player")
+	local one = tapText.text .. ":" .. table.concat(tapText.textColour, ",")
+	S.change("warlock.lifeTapKeep", 20)
+	S.wk.health = 4000
+	S.fire("UNIT_HEALTH", "player")
+	local kept = tapText.text
+	S.wk.healthSecret = true
+	S.fire("UNIT_HEALTH", "player")
+	check("warlock: Life Tap: a button casting the highest rank (11689) shows how many times at current health: 6 at 4000 of 5000 for 582, 1 in amber at 1000, 5 keeping 20%, nothing while health is secret",
+		tap and tap.attributes["*spell1"] == 11689 and seven == "6" and one == "1:1,0.7,0.2" and kept == "5" and tapText.text == "" and WK.ok(S), tostring(seven) .. " " .. one .. " " .. tostring(kept))
+	S.wk.healthSecret = false
+
+	local C = WK.world({ prep = function(X) X.au.group = true end })
+	worlds[#worlds + 1] = C
+	C.au.unit.target = { name = "Ann", attack = false, player = true }
+	C.fire("UNIT_SPELLCAST_SENT", "player", "Ann", "Cast-3-1-1-K", 698)
+	C.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-K", 698)
+	C.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-1-1-K", 698)
+	local sent = C.wk.sent
+	check("warlock: summon: SENT for 698 on Ann then CHANNEL_START in a party in The Commons, Ironforge sends PARTY Summoning Ann to The Commons, Ironforge, click the portal please and WHISPER to Ann Mira is summoning you to The Commons, Ironforge; SUCCEEDED for the same cast sends nothing more",
+		#sent == 2 and sent[1].chatType == "PARTY" and sent[1].text == "Summoning Ann to The Commons, Ironforge, click the portal please" and sent[2].chatType == "WHISPER"
+		and sent[2].target == "Ann" and sent[2].text == "Mira is summoning you to The Commons, Ironforge", #sent .. " " .. tostring(sent[1] and sent[1].text))
+	C.wk.sent = {}
+	C.au.raid = true
+	C.fire("UNIT_SPELLCAST_SENT", "player", "Ann", "Cast-3-1-1-L", 698)
+	C.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-L", 698)
+	local raid = C.wk.sent[1] and C.wk.sent[1].chatType
+	C.wk.sent, C.au.raid, C.wk.instanceGroup = {}, false, true
+	C.fire("UNIT_SPELLCAST_SENT", "player", "Ann", "Cast-3-1-1-M", 698)
+	C.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-M", 698)
+	local instance = C.wk.sent[1] and C.wk.sent[1].chatType
+	C.wk.sent, C.wk.instanceGroup, C.au.instance = {}, false, "pvp"
+	C.fire("UNIT_SPELLCAST_SENT", "player", "Ann", "Cast-3-1-1-N", 698)
+	C.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-N", 698)
+	local bg = #C.wk.sent
+	C.wk.sent, C.au.instance = {}, nil
+	C.au.chat.lockdown = true
+	C.out = {}
+	C.fire("UNIT_SPELLCAST_SENT", "player", "Ann", "Cast-3-1-1-O", 698)
+	C.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-O", 698)
+	C.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-1-1-O", 698)
+	local lock = #C.wk.sent == 0 and #C.out == 1 and C.out[1] == "Flat UI: the summon lines were not sent, as the game holds chat in this fight."
+	C.au.chat.lockdown = false
+	C.change("warlock.summonWhisper", false)
+	C.fire("UNIT_SPELLCAST_SENT", "player", "Ann", "Cast-3-1-1-P", 698)
+	C.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-P", 698)
+	local sayOnly = #C.wk.sent == 1 and C.wk.sent[1].chatType == "PARTY"
+	C.wk.sent = {}
+	C.fire("UNIT_SPELLCAST_SENT", "player", "Ann", "Cast-3-1-1-Q", 698)
+	C.fire("UNIT_SPELLCAST_FAILED", "player", "Cast-3-1-1-Q", 698)
+	check("warlock: summon: a raid sends RAID, an instance group INSTANCE_CHAT, a battleground nothing; chat lockdown sends nothing and prints the held line once; a row off drops its own line; a cast that fails before it starts sends nothing",
+		raid == "RAID" and instance == "INSTANCE_CHAT" and bg == 0 and lock and sayOnly and #C.wk.sent == 0 and has(C.status(), "Warlock: summon lines:"), tostring(raid) .. " " .. tostring(instance) .. " " .. bg)
+	C.change("warlock.summonWhisper", true)
+	local New = C.ns.PanelNew
+	local summonShow = New and New.ShowOf({ path = "warlock.summonSay" })
+	local panelShow = New and New.ShowOf({ path = "warlock.dots" })
+	check("warlock: Show me: the summon rows play the sample lines and the other rows the sample panel", summonShow ~= nil and summonShow.run == "summon"
+		and panelShow ~= nil and panelShow.run == "warlock" and panelShow.seconds == 8, tostring(summonShow and summonShow.run))
+	local shown = C.slash("warlock summon test")
+	check("warlock: summon test prints the two sample lines in her own chat and sends nothing", has(shown, "Flat UI (only you): Summoning Ann to The Commons, Ironforge, click the portal please")
+		and has(shown, "Flat UI (only you), whisper to Ann: Mira is summoning you to The Commons, Ironforge") and has(shown, "Now they would go to your party.") and #C.wk.sent == 0, shown)
+
+	local T = WK.world()
+	worlds[#worlds + 1] = T
+	local securesBefore = 0
+	for _, proxy in ipairs(T.addonFrames) do
+		local raw = T.rawOf[proxy]
+		if raw and raw.secure then
+			securesBefore = securesBefore + 1
+		end
+	end
+	T.au.unit.target = nil
+	T.fire("PLAYER_TARGET_CHANGED")
+	T.slash("warlock test")
+	WK.step(T, 0.3)
+	local secures = 0
+	for _, proxy in ipairs(T.addonFrames) do
+		local raw = T.rawOf[proxy]
+		if raw and raw.secure then
+			secures = secures + 1
+		end
+	end
+	local sample = WK.states(T)
+	check("warlock: test mode shows the sample panel with one pulse, one channel bar, the pop, the count at 2 and the buttons as look-alikes, makes no secure frame",
+		T.WL.Panel.goal == 1 and sample == "corruption:on agony:on+low siphon:missing+next immolate:missing drainlife:channelling" and T.rawOf[T.WL.Shards.count.flatText].text == "2"
+		and T.WL.Panel.popSample and T.rawOf[T.WL.Panel.popSample].shown and T.WL.Shards.sample and T.rawOf[T.WL.Shards.sample].shown and secures == securesBefore, sample)
+	T.WL.Sample(nil, true)
+	WK.step(T, 0.5)
+	check("warlock: and Stop hides them", T.WL.Panel.goal == 0 and not T.rawOf[T.WL.Shards.sample].shown and not T.rawOf[T.WL.Panel.popSample].shown)
+
+	local licence = io.open(ADDON_DIR .. "/Licences/DoesItDie.txt")
+	local body = licence and licence:read("*a") or ""
+	if licence then
+		licence:close()
+	end
+	local named = {}
+	for _, name in ipairs(FILES) do
+		local file = io.open(ADDON_DIR .. "/" .. name)
+		if file then
+			local code = file:read("*a")
+			file:close()
+			if code:find("DoesItDie", 1, true) then
+				named[#named + 1] = name
+			end
+		end
+	end
+	local copy, faults = {}, {}
+	for _, page in ipairs(T.ns.PAGES) do
+		if page.key == "warlock" or page.key == "warlockShards" then
+			for _, item in ipairs(page) do
+				copy[#copy + 1] = item.label
+				copy[#copy + 1] = item.tip
+				copy[#copy + 1] = item.section
+				copy[#copy + 1] = item.none
+			end
+		end
+	end
+	for _, t in pairs({ T.WL.T, T.WL.Panel.K, T.WL.Picker.K, T.WL.Shards.K, T.WL.Summon.K }) do
+		for _, v in pairs(t) do
+			if type(v) == "string" and v:find(" ", 1, true) and not v:find("\\", 1, true) then
+				copy[#copy + 1] = v
+			elseif type(v) == "table" then
+				for _, line in ipairs(v) do
+					if type(line) == "string" then
+						copy[#copy + 1] = line
+					end
+				end
+			end
+		end
+	end
+	for _, text in ipairs(copy) do
+		if type(text) == "string" then
+			local low = text:lower()
+			for _, word in ipairs({ "carries", "sits", "lives in", "lands", "runs through", "ensure", "simply", "easily", "leverage", "robust", "seamless", "delve", "addon", "the system", "doesitdie" }) do
+				if low:find(word, 1, true) then
+					faults[#faults + 1] = word .. " in " .. text:sub(1, 40)
+				end
+			end
+			if text:find("[\128-\255]") or text:find(" %- ", 1) and not text:find("^/flatui") then
+				faults[#faults + 1] = "dash or non-ASCII in " .. text:sub(1, 40)
+			end
+		end
+	end
+	local clean3 = true
+	for _, X in ipairs(worlds) do
+		clean3 = clean3 and #X.errors == 0 and #X.violations == 0
+	end
+	check("warlock: Licences/DoesItDie.txt holds the MIT text with Copyright (c) 2026 Joe Greive; no string in FlatUI/*.lua names DoesItDie; the copy is ASCII, free of the banned words, with no dash; throughout no error and no field written on a game frame",
+		has(body, "MIT License") and has(body, "Copyright (c) 2026 Joe Greive") and has(body, "swirllyman/DoesItDie") and #named == 0 and #faults == 0 and #copy > 60 and clean3,
+		table.concat(named, ",") .. " / " .. table.concat(faults, "; "))
 end)
 io.write(("%d passed, %d failed\n"):format(passed, failed))
 if rawget(_G, "ADDON_DIR_OVERRIDE") then

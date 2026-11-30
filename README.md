@@ -151,6 +151,8 @@ The threat feedback of the nameplates follows what [Threat Plates](https://www.c
 
 **Questie's tracker** styles the tracker of [Questie](https://github.com/Questie/Questie), the quest helper by Aero, Logon, Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, Cheeq, TechnoHunter, Yttrium and its other authors. Questie's team offers it under the GNU GPL 3 (its LICENSE.md): it was read only to learn the names of its tracker's frames and when it draws them again, and when it draws icons on nameplates (not while its nameplate icons are off, nor inside an instance on this game), and none of its code is in Flat UI.
 
+Parts of the DoT damage band and its skull on the Warlock page are taken from [DoesItDie](https://github.com/swirllyman/DoesItDie) by swirllyman (MIT licence, Copyright (c) 2026 Joe Greive); its licence is in `FlatUI/Licences/DoesItDie.txt`.
+
 The Bags page follows the way well-known bag addons work: one window with sections and a search, the bank and your other characters away from the banker, and quick handling of junk, the bank and clean up. It is code of Flat UI's own, and no other addon's code is in it.
 
 ## Licence

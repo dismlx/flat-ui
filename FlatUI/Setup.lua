@@ -1717,6 +1717,13 @@ function S.Presets()
 			only = mine and raw.only or nil,
 			bars = type(raw.bars) == "table" and raw.bars or nil, trackers = type(raw.trackers) == "table" and raw.trackers or nil,
 			version = Number(raw.version) and raw.version >= 1 and math.floor(raw.version) or 1, was = type(raw.was) == "table" and raw.was or nil }
+		for frame, spot in pairs(type(raw.wasSpots) == "table" and raw.wasSpots or {}) do
+			local copy = type(spot) == "table" and { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale } or nil
+			if IsText(frame) and copy and ns.CleanSpot(copy) then
+				profile.wasSpots = profile.wasSpots or {}
+				profile.wasSpots[frame] = copy
+			end
+		end
 		for _, spot in ipairs(type(raw.movers) == "table" and raw.movers or {}) do
 			local copy = { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale, kind = spot.kind, label = spot.label }
 			if IsText(spot.frame) and ns.CleanSpot(copy) then
@@ -1954,10 +1961,38 @@ function S.Behind(profile, options, path)
 	return was ~= nil and have == was and have ~= value
 end
 
+function S.Near(a, b, room)
+	if a == nil or b == nil then
+		return a == nil and b == nil
+	end
+	return Number(a) and Number(b) and math.abs(a - b) <= room
+end
+
+function S.SpotBehind(profile, stored, frame)
+	local old = profile.wasSpots and profile.wasSpots[frame]
+	local have = type(stored.movers) == "table" and stored.movers[frame] or nil
+	if type(old) ~= "table" or type(have) ~= "table" or type(ns.FitSpots) ~= "function" then
+		return false
+	end
+	local fitted = ns.FitSpots({ [frame] = old }, profile.screen, stored.options)[frame]
+	local wanted = (S.SpotsOf(profile, stored.options) or {})[frame]
+	if type(fitted) ~= "table" or type(wanted) ~= "table" then
+		return false
+	end
+	local same = have.point == fitted.point and S.Near(have.x, fitted.x, 0.5) and S.Near(have.y, fitted.y, 0.5) and S.Near(have.scale, fitted.scale, 0.005)
+	local moved = have.point ~= wanted.point or not S.Near(have.x, wanted.x, 0.5) or not S.Near(have.y, wanted.y, 0.5) or not S.Near(have.scale, wanted.scale, 0.005)
+	return same and moved
+end
+
 function S.Stale(profile, name)
 	local stored = S.Stored(name)
 	if not stored then
 		return false
+	end
+	for frame in pairs(profile.wasSpots or {}) do
+		if S.SpotBehind(profile, stored, frame) then
+			return true
+		end
 	end
 	for path in pairs(profile.values) do
 		if S.Behind(profile, stored.options, path) then
@@ -1995,7 +2030,7 @@ function S.Freshen(profile, name)
 			for field, value in pairs(type(spot) == "table" and spot or {}) do
 				copy[field] = value
 			end
-			if type(frame) == "string" and stored.movers[frame] == nil and ns.CleanSpot(copy) then
+			if type(frame) == "string" and (stored.movers[frame] == nil or S.SpotBehind(profile, stored, frame)) and ns.CleanSpot(copy) then
 				stored.movers[frame] = copy
 				count, added = count + 1, true
 			end

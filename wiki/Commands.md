@@ -288,6 +288,16 @@ Guide: [Helpers](Helpers)
 
 Typed while the world map is open, `/way` waits and goes on, or comes off, as you close the map.
 
+### Warlock
+
+| Command | What it does |
+| --- | --- |
+| `/flatui warlock` | Opens the spell list of the **DoT priority panel**, out of a fight |
+| `/flatui warlock reset` | Puts back the Affliction order: Corruption, Bane of Agony, Siphon Life, Drain Life, Drain Soul and Wrack, those you know |
+| `/flatui warlock test` | Shows the panel, the Soul Shard count and the buttons as samples for 8 seconds |
+| `/flatui warlock summon test` | Writes the summon lines in your own chat window only, never sent |
+| `/flatui warlock check` | Says what the panel and the DoT damage band know now |
+
 ### Quest lines
 
 | Command | What it does |
