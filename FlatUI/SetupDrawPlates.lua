@@ -339,7 +339,7 @@ end
 
 function P.Themed(outline, tone)
 	if outline and not outline.themed then
-		ns.ThemeOutline(ns.ThemeCalm(outline, tone))
+		outline.calm, outline.themed = tone, true
 	end
 	return outline
 end

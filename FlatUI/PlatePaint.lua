@@ -248,7 +248,9 @@ local function Seen(unitFrame, own)
 		Outlines(own)
 	end
 	Follow()
-	Queue(unitFrame)
+	if Dark() or rec.band then
+		Queue(unitFrame)
+	end
 end
 
 local function Nth(index, ok, ...)

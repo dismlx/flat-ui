@@ -142,6 +142,10 @@ local function Pending(frame)
 end
 
 function Apply(fromGame)
+	if type(ns.OthersOwn) == "function" and ns.OthersOwn("PetFrame") then
+		state.ours, state.given = nil, nil
+		return
+	end
 	local frame = Frame()
 	if not frame or ns.EditModeOpen() then
 		return
@@ -223,6 +227,9 @@ function ns.PetFrameSizeStatus()
 	end
 	if ns.EditModeOpen() then
 		return "Pet frame size: left to Edit Mode"
+	end
+	if type(ns.OthersOwn) == "function" and ns.OthersOwn("PetFrame") then
+		return "Pet frame size: left to another addon"
 	end
 	if state.queued then
 		return "Pet frame size: waits for the end of combat"

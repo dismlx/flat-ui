@@ -224,6 +224,9 @@ end
 local function Apply()
 	pending, told = false, false
 	local value, route = Wanted()
+	if (ns.GivenBack ~= nil and ns.GivenBack()) then
+		value, route = nil, nil
+	end
 	if route == "cvar" then
 		if direct then
 			direct, reloadNote = false, true
@@ -237,6 +240,17 @@ local function Apply()
 	else
 		Release()
 	end
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(10, "UI scale", function()
+		return type(FlatUIDB) == "table" and type(FlatUIDB.scaleGame) == "table"
+	end, function()
+		local had = type(FlatUIDB) == "table" and type(FlatUIDB.scaleGame) == "table"
+		pending = false
+		Apply()
+		return had and "back" or nil
+	end)
 end
 
 local function Queue(changed)
@@ -291,6 +305,9 @@ function ns.ScaleStatus()
 			return "Custom UI scale: off. /reload puts the game's scale back."
 		end
 		return liveWrite and "Custom UI scale: off. /reload to finish." or nil
+	end
+	if (ns.GivenBack ~= nil and ns.GivenBack()) then
+		return "Custom UI scale: the game's own scale is back until a /reload."
 	end
 	local value, route, extra = Wanted()
 	local size = ns.Get("general.pixelSize")

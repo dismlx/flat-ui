@@ -44,7 +44,29 @@ The **Scale** section sets the game's own UI scale for you, so the whole interfa
 | `/flatui scale 80` | From 65 to 115: uses **Custom scale** at that value and turns **Pixel-perfect scale** and **Scale below 65%** off. From 35 to 64: uses **Small scale** with **Scale below 65%** on. Chat says what came of it. |
 | `/flatui scale off` | Turns **Custom UI scale** off, so the game's own scale comes back. Chat says when a `/reload` is needed to finish. |
 
+Turning Flat UI off in the **AddOns** list does not put the game's own scale back by itself: use **Give back the game's setup** below first.
+
 A new UI scale, from these rows, from `/flatui scale` or from the game's own options, reaches Flat UI's frames at once, with no reload. A frame you moved keeps its place from its corner, edge or the middle of the screen, as the game's frames do. One-pixel borders, glows and marks stay one pixel thick, and an open options window, bag window, gear comparison, trinket queue or quest lines window is fitted to the new screen. In a fight this waits for its end.
+
+### Giving the game's setup back
+
+Some of what Flat UI does is kept by the game after Flat UI is turned off: the UI scale and other game settings, the action bars turned on in the game's options, its two macros and the Edit Mode layout in use. Flat UI keeps the game's own value the first time it changes each of these. **Give back the game's setup**, in the **The game's setup** section, or `/flatui giveback` puts them back, out of combat (in a fight it waits for the fight's end):
+
+- The UI scale, through **Custom UI scale**'s own way back.
+- Item comparison, quest page contrast, in-game navigation, the graphics settings of the quest sparkle, camera distance, combat text, the game's party and raid options, bag clean-up direction, and each game setting you changed on Flat UI's pages, each only while it still holds what Flat UI wrote. A value you changed yourself since is kept.
+- The action bars Flat UI turned on in the game's options are turned off again, for this character.
+- Flat UI's two macros, Flat UI Drink and Flat UI Health, are deleted.
+- The Edit Mode layout you had before Flat UI made the Flat UI layout active is active again. Flat UI never writes into a layout of yours, so it is as you left it; the layout named Flat UI stays in the list.
+
+Then one chat line says what came back and that it is safe to turn Flat UI off. Until a `/reload` Flat UI leaves the game's settings alone; after one, with Flat UI still on, it writes its settings again. `/flatui status` lists what Flat UI has changed, under "Game setup".
+
+What cannot be given back, said plainly in that chat line:
+
+- Spells Flat UI put on or moved on your action bars, from a ready-made look or a rank update, stay there, as the game keeps them.
+- A macro of Flat UI's that is on an action bar or the cursor stays until you drag it off; Flat UI deletes it then, while it is on.
+- Bar spots an earlier version of Flat UI saved into an Edit Mode layout of yours stay; set them in Edit Mode.
+- If an earlier version made the layout named Flat UI active, Flat UI does not know which layout you had, so that one stays in use; choose yours in Edit Mode.
+- Key bindings: Flat UI's own keys are not saved by the game, so nothing is left; a key you bound to a Flat UI entry in the game's Key Bindings stays bound and does nothing.
 
 ### Colours tab
 

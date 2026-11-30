@@ -342,6 +342,11 @@ local function Wanted(entry)
 	return ns.Enabled(KEY) and not ns.PartStopped(KEY, PART) and Opt(entry.key) == true and not (entry.bar and ns.HandsOff())
 end
 
+local function Others(entry, name)
+	local own = ns.OthersOwn
+	return type(own) == "function" and (own(name) == true or (entry.box ~= nil and own(entry.box) == true))
+end
+
 local function LaidOut(entry)
 	local box = entry.box and Resolve(entry.box)
 	if not entry.box then
@@ -361,7 +366,7 @@ local function Apply()
 		any = any or on
 		for _, name in ipairs(entry.frames) do
 			local frame = Resolve(name)
-			if frame and on and (state.held[frame] or LaidOut(entry)) then
+			if frame and on and not Others(entry, name) and (state.held[frame] or LaidOut(entry)) then
 				wanted[frame] = true
 				ns.EachPart(KEY, PART, Hold, frame, entry.key)
 			end

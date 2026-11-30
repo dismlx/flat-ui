@@ -108,10 +108,24 @@ The **Movers** page holds the switches and rules behind `/flatui move`. Its firs
 ### Frames of the game
 
 - **Move the game's own frames** lets the boxes move the player frame, the minimap and the game's other frames. Edit Mode still works, and a frame moved here stays where you put it. While **Leave the game's action bars alone** is on (on the **Flat UI** page), the game's action bars stay where the game puts them, except the bars of a block of the **Bar block** page.
-- **Bars on a preset layout**: an Edit Mode preset layout cannot hold moved bars. With **Copy into a Flat UI layout**, the Reload button can copy the preset into a layout named Flat UI. **Leave the preset** leaves it as it is.
+- **Moved bars in Edit Mode**: Flat UI never writes into a preset or into an Edit Mode layout of yours. With **Copy into a Flat UI layout**, the Reload button copies the layout in use into a character layout named Flat UI, keeps the moved bars there and makes it active, so your own layout stays as it was. **Leave the layout as it is** writes nothing, and moved bars go back to the game's spot in a fight. **Give back the game's setup** on the **Flat UI** page makes your own layout active again (see [Look](Look)).
 - **Edit Mode layout as text**: pick **Show as import text** to open a box with your layout as text. Copy it, open Edit Mode, choose Import in the layout list, paste it and name it Flat UI. Close Edit Mode first, and do it out of a fight.
 - **Show handles in Edit Mode** shows Flat UI's boxes while Edit Mode is open. It is off as Flat UI comes.
 - **Keep moved frames in place** puts a frame back when the game moves it.
+- **Leave frames MoveAnything moves** is on as Flat UI comes. See Next to another frame mover below.
+
+### Next to another frame mover
+
+With another frame mover loaded, Flat UI reads which frames it moves, sizes or hides for your character, from the profile that character uses there, and leaves each of them to it:
+
+- Flat UI does not move, size, hide, fade or hold such a frame in place, and gives it no box in `/flatui move`. A frame that addon lets go of is placed by Flat UI again within a few seconds.
+- The bar block lays out its other bars without a bar that addon holds, and turns no such bar on in the game's options. A button of a bar held there counts for its whole bar.
+- A ready-made look, **Starcaller** too, leaves out the spots of those frames, and turns on no action bar that addon places.
+- The other frames are placed by Flat UI as before.
+
+At login one chat line says how many frames are left to it and names them, and `/flatui status` has the same line, for example "Left to another addon: 2 frames: Buffs, Error text." An entry Flat UI cannot read is skipped, and the status line says how many were. Nothing that addon saved is ever changed by Flat UI, so turning Flat UI off leaves your setup there as it was.
+
+Turn **Leave frames MoveAnything moves** off to have Flat UI place those frames too; the two addons may then move a frame back and forth.
 
 ### Centre
 

@@ -1779,11 +1779,26 @@ function S.PresetOf(id)
 	return nil
 end
 
+function S.LeftToOthers(spots)
+	if type(spots) ~= "table" or type(ns.OthersOwn) ~= "function" then
+		return spots
+	end
+	local kept, left = {}, false
+	for frame, spot in pairs(spots) do
+		if ns.OthersOwn(frame) then
+			left = true
+		else
+			kept[frame] = spot
+		end
+	end
+	return left and kept or spots
+end
+
 function S.SpotsOf(profile, options)
 	if profile.movers and profile.screen and type(ns.FitSpots) == "function" then
-		return ns.FitSpots(profile.movers, profile.screen, options or profile.values)
+		return S.LeftToOthers(ns.FitSpots(profile.movers, profile.screen, options or profile.values))
 	end
-	return profile.movers
+	return S.LeftToOthers(profile.movers)
 end
 
 function S.ShowBars(profile)
@@ -1792,7 +1807,7 @@ function S.ShowBars(profile)
 	end
 	local ids = {}
 	for id, bar in pairs(type(ns.BarFrames) == "table" and ns.BarFrames or {}) do
-		if type(bar) == "table" and bar.toggle and profile.movers[bar.frame] then
+		if type(bar) == "table" and bar.toggle and profile.movers[bar.frame] and not (type(ns.OthersOwn) == "function" and ns.OthersOwn(bar.frame)) then
 			ids[#ids + 1] = id
 		end
 	end

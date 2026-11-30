@@ -39,6 +39,7 @@ ns.SETUP_STEPS = {
 		{ "general.pixelSize", "o", "mock-scale" },
 		{ "general.scaleBelow", "c", "mock-scale" },
 		{ "general.scaleSmall", "c", "mock-scale" },
+		{ "general.giveBack", "o", "behaviour", "Puts back each game setting Flat UI changed, the action bars it turned on and the Edit Mode layout you had, so Flat UI can be turned off." },
 	} },
 	{ id = "fonts", area = "Look", title = "Fonts", draw = "mock-text", built = true, rows = {
 		{ "fonts.enabled", "c", "mock-text" },
@@ -1665,10 +1666,11 @@ ns.SETUP_STEPS = {
 	{ id = "movers", area = "Positions", title = "Moving frames and windows", draw = "mock-screen", built = true, rows = {
 		{ "movers.enabled", "c", "behaviour", "Turns on frame moving; /flatui move shows the handles." },
 		{ "movers.systems", "c", "behaviour", "Lets the game's own frames, such as action bars and the minimap, be moved." },
-		{ "movers.presetLayout", "o", "behaviour", "Chooses whether the Reload button copies a preset Edit Mode layout into a layout named Flat UI to keep moved bars." },
+		{ "movers.presetLayout", "o", "behaviour", "Chooses whether the Reload button copies the Edit Mode layout in use into a layout named Flat UI to keep moved bars." },
 		{ "movers.layoutText", "o", "behaviour", "Shows the Flat UI layout as text to import in Edit Mode." },
 		{ "movers.editMode", "o", "behaviour", "Shows the move handles while the game's Edit Mode is open." },
 		{ "movers.keep", "o", "behaviour", "Puts a frame back where it was set when the game moves it." },
+		{ "movers.leaveOthers", "o", "behaviour", "Leaves the frames another frame mover places for this character as it has them." },
 		{ "movers.snap", "c", "mock-screen" },
 		{ "movers.centreWith", "o", "mock-screen" },
 		{ "movers.middleLine", "o", "mock-screen" },

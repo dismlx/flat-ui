@@ -2300,7 +2300,7 @@ do
 	end
 
 	local function Wanted()
-		return ns.Enabled(KEY) and Opt("npc") == true and Opt("questPages") == true
+		return ns.Enabled(KEY) and Opt("npc") == true and Opt("questPages") == true and not (ns.GivenBack ~= nil and ns.GivenBack())
 	end
 
 	local function Apply()
@@ -2334,6 +2334,18 @@ do
 		if now == DARK and game ~= DARK then
 			Write(game)
 		end
+	end
+
+	if ns.GiveBackPart then
+		ns.GiveBackPart(30, "quest page contrast", function()
+			local db = ns.Account()
+			return type(db) == "table" and type(db.questContrastGame) == "string"
+		end, function()
+			local db = ns.Account()
+			local game = type(db) == "table" and db.questContrastGame
+			Apply()
+			return type(game) == "string" and ((game == DARK or Text() ~= DARK) and "back" or "kept") or nil
+		end)
 	end
 
 	function ns.QuestPagesSync()

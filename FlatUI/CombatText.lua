@@ -248,7 +248,7 @@ local function TellSetting(var, text)
 end
 
 local function Wanted(var)
-	if not ns.Enabled(KEY) then
+	if not ns.Enabled(KEY) or (ns.GivenBack ~= nil and ns.GivenBack()) then
 		return nil
 	end
 	local value = var.value()
@@ -370,6 +370,28 @@ function Sync()
 	end
 	if store and next(store) == nil then
 		ns.Account().cvars = nil
+	end
+end
+
+do
+	local function Held()
+		for name, rec in pairs(Records(false) or {}) do
+			local current = Read(name)
+			if type(rec) == "table" and current ~= nil and rec.wrote ~= nil and Same(current, rec.wrote) and not Same(current, rec.game) then
+				return true
+			end
+		end
+		return false
+	end
+
+	if ns.GiveBackPart then
+		ns.GiveBackPart(70, "combat text settings", Held, function()
+			if not Calls() or not Held() then
+				return nil
+			end
+			Sync()
+			return Held() and "kept" or "back"
+		end)
 	end
 end
 

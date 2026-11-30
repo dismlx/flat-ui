@@ -135,7 +135,7 @@ local function Refused(name, kept)
 end
 
 local function Simple()
-	return ns.Enabled(KEY) and ns.Get(KEY .. ".groupGame") == "simple"
+	return ns.Enabled(KEY) and ns.Get(KEY .. ".groupGame") == "simple" and not (ns.GivenBack ~= nil and ns.GivenBack())
 end
 
 local function Record(store, name)
@@ -238,6 +238,29 @@ local function SyncGroup()
 			db.groupCvars = nil
 		end
 	end
+end
+
+local function Held()
+	if not Calls() then
+		return false
+	end
+	for name, rec in pairs(Records(false) or {}) do
+		local current = Read(name)
+		if type(rec) == "table" and Plain(rec.game, "string") and Plain(rec.wrote, "string") and Same(current, rec.wrote) and not Same(current, rec.game) then
+			return true
+		end
+	end
+	return false
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(65, "party and raid options", Held, function()
+		if not Held() then
+			return nil
+		end
+		SyncGroup()
+		return Held() and "kept" or "back"
+	end)
 end
 
 function ns.GroupGameChanged()

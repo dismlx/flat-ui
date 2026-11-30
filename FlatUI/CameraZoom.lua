@@ -109,6 +109,21 @@ local function Apply(on)
 	end
 end
 
+if ns.GiveBackPart then
+	ns.GiveBackPart(60, "camera distance", function()
+		local db = ns.Account()
+		return type(db) == "table" and db.cameraGame ~= nil
+	end, function()
+		local db = ns.Account()
+		if not (type(db) == "table" and db.cameraGame ~= nil) then
+			return nil
+		end
+		pending = nil
+		Apply(false)
+		return AtTop(Factor(Text())) and "kept" or "back"
+	end)
+end
+
 function ns.CameraZoomGet()
 	local number = Factor(Text())
 	if number == nil then

@@ -94,6 +94,10 @@ local function IsPreset(layout, index, count)
 	return index <= count or (presetType ~= nil and layout.layoutType == presetType)
 end
 
+local function Foreign(layout, index, count)
+	return IsPreset(layout, index, count) or not (Name(layout) == FLAT and LS.IsCharacter(layout))
+end
+
 function LS.Resolve()
 	if InCombatLockdown() then
 		return nil, "combat"
@@ -122,7 +126,7 @@ function LS.Mode()
 	local info, count, entry = Load()
 	if not info then
 		mode.value, mode.name = "unavailable", nil
-	elseif IsPreset(entry, info.activeLayout, count) then
+	elseif Foreign(entry, info.activeLayout, count) then
 		mode.value, mode.name = "preset", Name(entry)
 	else
 		mode.value, mode.name = "layout", Name(entry)
@@ -561,7 +565,13 @@ local function Flush()
 		DropWrites()
 		return
 	end
-	local isPreset = IsPreset(entry, info.activeLayout, count)
+	if (ns.GivenBack ~= nil and ns.GivenBack()) then
+		preset = nil
+		DropWrites()
+		return
+	end
+	local isPreset = Foreign(entry, info.activeLayout, count)
+	flat.mine = not IsPreset(entry, info.activeLayout, count) and isPreset
 	local setting = ns.Get("movers.presetLayout")
 	if flat.setting ~= nil and flat.setting ~= setting then
 		for name, item in pairs(flat.seen) do
@@ -776,7 +786,7 @@ local function Put(info, count, name, frame, spot, commit)
 				local ours = false
 				if record and type(record.wrote) == "table" then
 					ours = LS.Agrees(row, record.wrote)
-				elseif not record and spot and index == info.activeLayout then
+				elseif not record and spot and index == info.activeLayout and not Foreign(layout, index, count) then
 					local target = Target(frame, spot)
 					ours = target ~= nil and LS.Agrees(row, target)
 				end
@@ -851,7 +861,7 @@ function LS.Apply()
 	if not info or not records then
 		return false
 	end
-	local presetLayout = IsPreset(entry, info.activeLayout, count)
+	local presetLayout = Foreign(entry, info.activeLayout, count)
 	local makeFlat = presetLayout and flat.want
 	local existing = makeFlat and LS.FlatIndex(info, count) or nil
 	if makeFlat then
@@ -953,9 +963,12 @@ function LS.Apply()
 		return false
 	end
 	if makeFlat then
+		local char = ns.Character()
+		if type(char) == "table" then
+			char.layoutGame = { name = Name(entry), kind = entry.layoutType }
+		end
 		pcall(C_EditMode.SetActiveLayout, index)
 		flat.want = false
-		local char = ns.Character()
 		if type(char) == "table" then
 			char.flatLayout = { tried = true }
 		end
@@ -1058,10 +1071,14 @@ function LS.Status()
 			lines[#lines + 1] = "The layout is offered as import text under Movers, Edit Mode layout as text."
 		end
 	elseif flat.state == "elsewhere" and not preset and flat.presetName and ns.Get("movers.presetLayout") == "make" then
-		lines[#lines + 1] = ("Edit Mode layout %s is a preset. Choose Flat UI in Edit Mode to keep moved bars in a fight."):format(flat.presetName)
+		lines[#lines + 1] = ("Edit Mode layout %s is %s. Choose Flat UI in Edit Mode to keep moved bars in a fight."):format(flat.presetName, flat.mine and "your own" or "a preset")
 	end
 	if preset and flat.state ~= "refused" then
-		lines[#lines + 1] = ("Edit Mode layout %s is a preset: moved bars go back to the game's spot in a fight. Copy the layout in Edit Mode to keep them."):format(preset)
+		if flat.mine then
+			lines[#lines + 1] = ("Edit Mode layout %s is your own, and Flat UI leaves it as it is: moved bars go back to the game's spot in a fight."):format(preset)
+		else
+			lines[#lines + 1] = ("Edit Mode layout %s is a preset: moved bars go back to the game's spot in a fight. Copy the layout in Edit Mode to keep them."):format(preset)
+		end
 	end
 	for id in pairs(wr.refused) do
 		local writer = wr.list[id]
@@ -1072,6 +1089,89 @@ function LS.Status()
 	end
 	table.sort(lines)
 	return lines
+end
+
+local function Before()
+	local char = ns.Character()
+	local game = type(char) == "table" and char.layoutGame
+	if type(game) == "table" and type(game.name) == "string" then
+		return game, char
+	end
+	return nil, char
+end
+
+local function Find(info, count, game)
+	for index, layout in ipairs(info.layouts) do
+		local preset = IsPreset(layout, index, count)
+		if type(layout) == "table" and Name(layout) == game.name and (layout.layoutType == game.kind or (preset and game.kind == nil)) then
+			return index
+		end
+	end
+	return nil
+end
+
+function LS.OthersWritten()
+	local names = {}
+	for lkey, list in pairs(Records() or {}) do
+		local enum = Enum and Enum.EditModeLayoutType
+		if type(list) == "table" and next(list) ~= nil and not (enum and lkey == tostring(enum.Character) .. ":" .. FLAT) then
+			names[#names + 1] = (tostring(lkey):gsub("^[^:]*:", ""))
+		end
+	end
+	table.sort(names)
+	return names
+end
+
+function LS.GiveBackHeld()
+	local game = Before()
+	if not game then
+		return false
+	end
+	local info, count, entry = Load()
+	return info ~= nil and not Foreign(entry, info.activeLayout, count)
+end
+
+function LS.GiveBack()
+	local game, char = Before()
+	local older = LS.OthersWritten()
+	local note = #older > 0 and ("bar spots an earlier Flat UI saved in your Edit Mode layout %s stay; set them in Edit Mode"):format(table.concat(older, ", ")) or nil
+	pending, wr.pending, wr.unwrite = {}, {}, {}
+	flat.want = false
+	if notice then
+		notice.saved = nil
+	end
+	Changed()
+	local info, count, entry = Load()
+	if not game then
+		if info and not Foreign(entry, info.activeLayout, count) then
+			local unknown = "the Edit Mode layout named Flat UI stays in use, as an earlier version did not keep which one you had; choose yours in Edit Mode"
+			note = note and (note .. ", and " .. unknown) or unknown
+		end
+		return nil, note
+	end
+	if ns.EditModeOpen() or not info then
+		return "kept", note
+	end
+	if Foreign(entry, info.activeLayout, count) then
+		char.layoutGame = nil
+		return nil, note
+	end
+	local index = Find(info, count, game)
+	if not index or not (C_EditMode and type(C_EditMode.SetActiveLayout) == "function") then
+		return "kept", note
+	end
+	pcall(C_EditMode.SetActiveLayout, index)
+	local ok, now = pcall(C_EditMode.GetLayouts)
+	if ok and type(now) == "table" and now.activeLayout == index then
+		char.layoutGame = nil
+		LS.Invalidate()
+		return "back", note
+	end
+	return "kept", note
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(95, "Edit Mode layout", LS.GiveBackHeld, LS.GiveBack)
 end
 
 function LS.FlatEntry()
