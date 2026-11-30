@@ -109909,7 +109909,7 @@ TOC.guard(function()
 		H.X.exh = 100
 		event(H, "UPDATE_EXHAUSTION")
 		local rested = stretch(H)
-		check("xpown: look: Rested colour sets the stretch, paler, at 70% opacity", rested.vertex ~= nil and math.abs(rested.vertex[1] - (16 / 255 + (1 - 16 / 255) * 0.3)) < 1e-6 and math.abs(rested.vertex[4] - 0.7) < 1e-6, tostring(rested.vertex and rested.vertex[4]))
+		check("xpown: look: Rested colour sets the stretch at 70% opacity", rested.vertex ~= nil and math.abs(rested.vertex[1] - 16 / 255) < 1e-6 and math.abs(rested.vertex[4] - 0.7) < 1e-6, tostring(rested.vertex and rested.vertex[4]))
 		setOpt(H, "hud.enabled", false)
 		check("xpown: look: the page switched off gives the game's bars their alpha and mouse back and hides the frame", alpha(H, "StatusTrackingBarManager") == 1 and rawOf(H, H.exp.frame).mouse == true
 			and rawOf(H, W.env.FlatUIXpBar).shown == false)

@@ -9,8 +9,8 @@ local EASE_FLASH, FLASH_ALPHA, FLASH_GOLD = 1.0, 0.6, { 1, 0.82, 0 }
 local FLOAT_TIME, FLOAT_RISE, FLOAT_EDGE, FLOAT_WORD, LOSS = 1.2, 10, 16, 1.5, { 1, 0.3, 0.3 }
 local HOVER_LIGHT = 0.07
 local SPARK_FILE = "Interface\\CastingBar\\UI-CastingBar-Spark"
-local REST = { low = 0.45, high = 0.9, solid = 0.7, pale = 0.3, inset = 0.25, least = 2 }
-local MARK = { flat = 2, dark = 3, light = 0.85, glow = 0.8, wide = 1.5, tall = 2.2, narrowest = 8 }
+local REST = { low = 0.45, high = 0.65, solid = 0.7, inset = 0.25, least = 2 }
+local MARK = { flat = 2, dark = 3, light = 0.85, glow = 0.3, wide = 1.5, tall = 2.2, narrowest = 8 }
 local BAND = { tip = 24, spark = 3, glow = 0.45, deep = 0.3, bright = 0.55, white = 0.88, hue = 0.2, wide = 1.5, tall = 2.2, narrowest = 10 }
 local DARK_LOOK = { trough = { 0.027, 0.024, 0.039 }, hairline = { 0.227, 0.063, 0.125 } }
 local PALETTE = {
@@ -1441,9 +1441,9 @@ function F.Rested(bar, xp, sample, ratio, width, art, questReach)
 			low, high, mark, glow = { 1, 1, 1 }, { 1, 1, 1 }, ART_MARK, BLUE
 		elseif Dark() then
 			local stops = Stops(KEY .. ".xpRestedColour", rr, rg, rb)
-			low, high, mark, glow = stops.main, stops.tip, stops.spark, stops.bloom
+			low, high, mark, glow = stops.deep, stops.main, stops.tip, stops.bloom
 		else
-			low, high, mark, glow = rested, Mix(rested, REST.pale), Mix(rested, MARK.light), rested
+			low, high, mark, glow = rested, rested, Mix(rested, MARK.light), rested
 		end
 		stretch:SetVertexColor(high[1], high[2], high[3], REST.solid)
 		Grade(stretch, low, REST.low, high, REST.high)

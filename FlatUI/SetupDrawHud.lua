@@ -471,7 +471,7 @@ end
 local XpMicro = { parts = {} }
 local XP_TOTAL, XP_VALUE, REP_VALUE, REP_TOTAL = 10000, 3700, 6000, 12000
 local XP_RESTED = 2300
-local REST_LOOK = { low = 0.45, high = 0.9, pale = 0.3, light = 0.85, mark = 2, inset = 0.25 }
+local REST_LOOK = { low = 0.45, high = 0.65, light = 0.85, mark = 2, inset = 0.25 }
 local QUEST_SAMPLE = 1500
 local STATS_SAMPLE = { time = "1h 20m to level", rate = "4,725 an hour", both = "1h 20m to level, 4,725 an hour", kills = "26 kills to level" }
 
@@ -657,15 +657,14 @@ local function DrawOwn(s, mode, size, file)
 	Fill(s.xp.bar, r, g, b, file)
 	local rr, rg, rb = ns.Colour("hud.xpRestedColour")
 	s.tipRested:SetTextColor(rr, rg, rb)
-	local pale, light = REST_LOOK.pale, REST_LOOK.light
-	local hr, hg, hb = rr + (1 - rr) * pale, rg + (1 - rg) * pale, rb + (1 - rb) * pale
+	local light = REST_LOOK.light
 	local left, span = w * XP_VALUE / XP_TOTAL, w * XP_RESTED / XP_TOTAL
 	local inset = ns.Get("hud.xpQuest") == true and math.floor(h * REST_LOOK.inset + 0.5) or 0
 	local restedOn = ns.Get("hud.xpRested") == true
 	s.xp.rested:SetColorTexture(1, 1, 1, 1)
-	s.xp.rested:SetVertexColor(hr, hg, hb, 0.7)
+	s.xp.rested:SetVertexColor(rr, rg, rb, 0.7)
 	if type(CreateColor) == "function" and type(s.xp.rested.SetGradient) == "function" then
-		pcall(s.xp.rested.SetGradient, s.xp.rested, "HORIZONTAL", CreateColor(rr, rg, rb, REST_LOOK.low), CreateColor(hr, hg, hb, REST_LOOK.high))
+		pcall(s.xp.rested.SetGradient, s.xp.rested, "HORIZONTAL", CreateColor(rr, rg, rb, REST_LOOK.low), CreateColor(rr, rg, rb, REST_LOOK.high))
 	end
 	s.xp.rested:ClearAllPoints()
 	s.xp.rested:SetPoint("TOPLEFT", s.xp.bar, "TOPLEFT", left, -inset)
