@@ -63033,6 +63033,7 @@ function PT.runSearchProfiles()
 			and back == 1 and near(low2, 0.15, 0.001) and early == 1, tostring(low) .. " " .. tostring(back) .. " " .. tostring(low2) .. " " .. tostring(early))
 		F.frame(600)
 		F.out = {}
+		clean(F, "new settings, fade")
 
 		local P = PT.world(from("0.5.48"))
 		local pns = P.ns
@@ -63053,6 +63054,8 @@ function PT.runSearchProfiles()
 		local after = table.concat(shadow(P, stage), "\n")
 		check("new: on Nameplates > Marks, pointing at Mark your focus too paints the band with it on and says so, and leaving puts it back", focus ~= nil and stage ~= nil
 			and lit ~= plain and says and after == plain and holder.Peeking() == nil and pns.Get("nameplates.focusMark") == false)
+		P.out = {}
+		clean(P, "new settings, page peek")
 
 		local O = PT.world(from("0.5.51"))
 		local ons = O.ns
@@ -63071,6 +63074,7 @@ function PT.runSearchProfiles()
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
 		O.out = {}
+		clean(O, "new settings, option")
 
 		local H = PT.world(from("0.5.51"))
 		local hns = H.ns
@@ -63080,6 +63084,7 @@ function PT.runSearchProfiles()
 		PT.press(H, link)
 		check("new: Home shows 16 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
+		clean(H, "new settings, home link")
 
 		local N = PT.world()
 		local nns = N.ns
@@ -63099,11 +63104,25 @@ function PT.runSearchProfiles()
 			joined(labels) == "See the 15 new settings, See the 3 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.52",
 			joined(labels))
 		N.out = {}
+		clean(N, "new settings, what's new button")
 
 		local S = PT.world(from("0.5.51"))
 		local sns = S.ns
 		local saved = copy(S.env.FlatUIDB)
 		sns.OpenSetup()
+		S.flush()
+		local SS = sns.Setup
+		local step
+		for number, each in ipairs(sns.SETUP_STEPS) do
+			for _, r in ipairs(each.rows or {}) do
+				if r[1] == "unitframes.totemBar" then step = number end
+			end
+		end
+		SS.showAll[step] = true
+		SS.Go(SS.PageOf(step))
+		S.flush()
+		local draftRow = PT.row(S, "Movable totem bar")
+		PT.press(S, PT.control(draftRow))
 		S.flush()
 		local tags = 0
 		for _, raw in ipairs(PT.frames(S)) do
@@ -63111,7 +63130,11 @@ function PT.runSearchProfiles()
 				if fs.shown and type(fs.text) == "string" and PT.plain(fs.text):find("  New$") then tags = tags + 1 end
 			end
 		end
-		check("new: setup shows no New and writes no newSeen", tags == 0 and S.env.FlatUIDB.newSeen == nil and saved.newSeen == nil)
+		local account, kept = copy(S.env.FlatUIDB), copy(saved)
+		account.setup, kept.setup = nil, nil
+		check("new: setup shows no New, and a draft change of Movable totem bar writes no newSeen and nothing outside the setup draft",
+			draftRow ~= nil and SS.draft.values["unitframes.totemBar"] ~= nil and tags == 0 and S.env.FlatUIDB.newSeen == nil and saved.newSeen == nil
+			and same(account, kept), tostring(draftRow) .. " " .. tostring(SS.draft and SS.draft.values["unitframes.totemBar"]))
 		S.out = {}
 		clean(S, "new settings, setup")
 	end)

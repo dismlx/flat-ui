@@ -355,6 +355,10 @@ function Preview.Build(right, host)
 		if not (frame and id and frame:IsShown() and holder:IsShown()) or failed[id] then
 			return
 		end
+		if self.peeked and not (ns.PanelNew and ns.PanelNew.Fresh(self.peeked)) then
+			self.view, self.peeked = nil, nil
+			hint:SetText(HINT)
+		end
 		local ok, drawing = Under(function()
 			local shown = D.Show(id)
 			if shown then

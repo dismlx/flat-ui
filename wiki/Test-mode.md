@@ -7,8 +7,9 @@ Any of these turns test mode on, and pressing the same again turns it off:
 - the **Test mode** switch on the title bar of the options window, left of **Close**;
 - **Samples** on the toolbar of `/flatui move`;
 - `/flatui test` (also `/flatui test on` and `/flatui test off`);
-- a key: bind **Flat UI test mode** under Key Bindings > Flat UI in the game's options;
-- **Test mode** beside a new totem bar or XP bar setting in `#new` (it stays on until you turn it off or close the window).
+- a key: bind **Flat UI test mode** under Key Bindings > Flat UI in the game's options.
+
+**Test mode** beside a new totem bar or XP bar setting in `#new` also turns it on, and pressing it again leaves it on and fades the window again so you can look. Turn it off with the switch on the title bar, or close the window.
 
 Test mode does not turn on while setup has the options window ("Flat UI: finish or close Setup first.").
 

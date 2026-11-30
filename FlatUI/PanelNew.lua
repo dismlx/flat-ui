@@ -197,12 +197,6 @@ function New.Seen(path)
 	return true
 end
 
-function New.ClearAll()
-	for _, path in ipairs((New.Batch())) do
-		New.Seen(path)
-	end
-end
-
 function New.Login(db, seen, now)
 	if type(db) ~= "table" or not IsVersion(seen) then
 		return
@@ -530,8 +524,11 @@ function New.Gates(entry, item)
 		end
 	end
 	local switch = entry.switchItem
-	if type(switch) == "table" and IsText(switch.path) and ns.Get(switch.path) ~= true then
-		gates[switch.path] = true
+	if type(switch) == "table" and IsText(switch.path) then
+		local on = ns.Get(switch.path)
+		if not ns.IsSecret(on) and on ~= true then
+			gates[switch.path] = true
+		end
 	end
 	return gates
 end
@@ -571,9 +568,12 @@ New.Slash = Slash
 local RUNS = {}
 
 function RUNS.pet(item)
-	local done, err = ns.Viewing(New.TryView(item), ns.PetCuesSample, false)
+	local done, shown = ns.Viewing(New.TryView(item), ns.PetCuesSample, false)
 	if not done then
-		error(err, 0)
+		error(shown, 0)
+	end
+	if shown ~= true then
+		return false
 	end
 	New.petToken = New.petToken + 1
 	local mine = New.petToken
@@ -584,6 +584,7 @@ function RUNS.pet(item)
 			end
 		end)
 	end
+	return true
 end
 
 function RUNS.announce(item)
@@ -591,35 +592,57 @@ function RUNS.announce(item)
 	if not done then
 		error(err, 0)
 	end
+	return true
 end
 
 function RUNS.combat()
 	Slash("combattext", "combat")("test")
+	return true
 end
 
 function RUNS.charges()
 	Slash("charges", "charges")("test")
+	return true
 end
 
 function RUNS.absorbs()
 	Slash("absorbs", "absorbs")("test")
+	return true
 end
 
 function RUNS.pulse()
 	Slash("pulse", "pulse")("test")
+	return true
 end
 
 function RUNS.icons()
 	Slash("defensives", "test")("icons")
+	return true
 end
 
 function RUNS.proc()
 	ns.ProcPreview()
+	return type(ns.ProcPreviewing) == "function" and ns.ProcPreviewing() == true
 end
 
 function RUNS.test()
-	ns.TestMode.On("panel")
+	return ns.TestMode.On("panel") == true
 end
+
+local MISSED = {
+	pet = function()
+		return "No pet warning to show: the warnings are off, or this character has no pet."
+	end,
+	proc = function()
+		if type(ns.TestMode) == "table" and ns.TestMode.IsOn() then
+			return "The proc sample shows with test mode off. Turn it off at the top of the window."
+		end
+		return "No proc sample to show: Trackers is off or has no proc alert."
+	end,
+	test = function()
+		return "Test mode did not come on. Chat says why."
+	end,
+}
 
 local READY = {
 	pet = function() return type(ns.PetCuesSample) == "function" end,
@@ -753,9 +776,14 @@ function New.Run(spec, item)
 	if not run then
 		return false
 	end
-	local ok, err = pcall(run, item)
+	local ok, shown = pcall(run, item)
 	if not ok then
-		geterrorhandler()(err)
+		geterrorhandler()(shown)
+		return false
+	end
+	if shown ~= true then
+		local missed = MISSED[spec.run]
+		Say(missed and missed() or "No sample to show.")
 		return false
 	end
 	if spec.run ~= "announce" and spec.seconds > 0 then

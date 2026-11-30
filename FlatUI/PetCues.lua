@@ -821,6 +821,7 @@ function ns.PetCuesSample(sound)
 	Run(function()
 		Sample(sound)
 	end)
+	return S.sampled == true
 end
 
 function ns.PetCuesUnsample()

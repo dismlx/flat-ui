@@ -734,10 +734,11 @@ local function Write(item, value)
 	end
 	local before = ns.Get(item.path)
 	local result = ns.Set(item.path, value)
+	local after = ns.Get(item.path)
 	if ns.PanelHome then
-		ns.PanelHome.Noted(item, before, ns.Get(item.path), ui.batch)
+		ns.PanelHome.Noted(item, before, after, ui.batch)
 	end
-	if ns.PanelNew then
+	if ns.PanelNew and (type(before) == "table" or not (ns.IsSecret(before) or ns.IsSecret(after)) and after ~= before) then
 		ns.PanelNew.Seen(item.path)
 	end
 	return result
@@ -2420,7 +2421,7 @@ local function BuildSearchView()
 			row.Update()
 		end
 		if ui.searching and view.fresh and ui.view == view then
-			local fresh = ns.PanelNew.Count()
+			local fresh = #ui.FreshShown(view)
 			if fresh ~= view.freshCount then
 				view.freshCount = fresh
 				ui.ResetMode(fresh, ns.PanelNew.CLEAR)
@@ -2998,7 +2999,7 @@ local function Search(typed)
 			end
 		end
 		ns.PanelNew.Select(first)
-		view.freshCount = ns.PanelNew.Count()
+		view.freshCount = #ui.FreshShown(view)
 		ui.ResetMode(view.freshCount, ns.PanelNew.CLEAR)
 	elseif only then
 		ui.ResetMode(found)
@@ -3009,6 +3010,18 @@ local function Search(typed)
 	ui.tip, ui.message = "", nil
 	ShowStrip()
 	LayoutNav()
+end
+
+function ui.FreshShown(view)
+	local list, set = {}, {}
+	for _, row in ipairs(view and view.shown or {}) do
+		local item = row.item
+		if item and not set[item.path] and ns.PanelNew.Fresh(item) then
+			set[item.path] = true
+			list[#list + 1] = item.path
+		end
+	end
+	return list
 end
 
 function ui.ResetMode(count, label)
@@ -3593,9 +3606,11 @@ local function BuildFoot(window)
 	ui.ShowReload()
 	ui.reset, ui.resetLabel = Button(foot, "Reset page", 100, function()
 		if ui.searching and ui.searchView and ui.searchView.fresh then
-			ns.PanelNew.ClearAll()
+			for _, path in ipairs(ui.FreshShown(ui.searchView)) do
+				ns.PanelNew.Seen(path)
+			end
 			RefreshAll()
-			Say("The New marks are cleared. #new still lists these settings.")
+			Say("The New marks of these settings are cleared. #new still lists them.")
 			return
 		end
 		if ui.searching then
@@ -3634,7 +3649,7 @@ local function BuildFoot(window)
 	end)
 	ui.reset:SetPoint("RIGHT", reload, "LEFT", -8, 0)
 	ui.reset:HookScript("OnEnter", function()
-		ui.message, ui.tip = nil, ui.searching and ui.searchView and ui.searchView.fresh and "Takes every New mark away. #new still lists these settings."
+		ui.message, ui.tip = nil, ui.searching and ui.searchView and ui.searchView.fresh and "Takes the New marks off the settings listed. #new still lists them."
 			or ui.searching and "Puts every changed setting listed back to its default, as one step Ctrl+Z takes back."
 			or "Puts every setting of this tab back to its default. Settings the game holds keep their value."
 		ShowStrip()
