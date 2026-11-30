@@ -2,6 +2,27 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.56",
+		lines = {
+			"Quest lines: new page \001Quest lines\002 under \001Helpers\002 (on). It follows long quest lines that take days, step by step, with only the steps of your faction and class: \001Dungeon Set 2\002 (tier 0.5), from Deliana in Ironforge or Mokvar in Orgrimmar through Mux, Anthion Harmon, Bodley and Lord Valthalak to the last class hand-in, the \001Upper Blackrock Spire\002 key, the \001Scholomance\002 key and \001Onyxia's Lair\002 attunement. What is done is read from the game, for each character.",
+			"Quest lines: /flatui lines opens the \001Quest lines\002 window. Each step reads done, in your quest log, ready to hand in, next or later, and the next one says who gives it and where, what to bring with how many are in your bags and bank, and the gold, reputation, level or key it needs, such as Honored with the Argent Dawn for the Hallowed Brazier. What is only in your bank shows red, as a quest takes only what is in your bags. A step done later counts the steps before it as done.",
+			"Quest lines: \001Follow\002 in the window, or taking a quest of a line (\001Follow a line as you take its quest\002, on), puts a small \001Next step card\002 on screen (\001Next step card\002, on) with the step to do now and what is still missing, for up to three lines. It changes as you take, progress and hand in quests; click it for the window, and move it with /flatui move.",
+			"Quest lines: handing in a step of a line you follow says the next one in chat (\001Say the next step in chat\002, on). /flatui lines next says it for each line you follow, and /flatui lines ids lists the quest IDs the game counts as done. A key for the window is under Flat UI in the game's Key Bindings.",
+			"Setup: a \001Quest lines\002 step after \001Errands\002.",
+			"Test mode: the \001Next step card\002 shows a sample line.",
+			"Ready-made looks: a look made for your character now turns on action bars 4 and 5 in the game's options, out of combat, when it places them, and once on the next login of a character that already uses it; the positions it adds to a profile you already have are fitted to that profile's UI scale. Positions fitted to your screen and scale, also those of an imported profile, now fit the frame sizes they carry too, so each frame keeps its share of the screen.",
+			"Ready-made looks: \001Starcaller\002 has bigger action buttons, twelve to a row, with bar 3 in the bar block; a character that already uses it is offered the update.",
+			"Map text: listening for minimap pings no longer makes the game report Flat UI for a blocked action at login.",
+		},
+		rows = {
+			"questlines.enabled",
+			"questlines.window",
+			"questlines.card",
+			"questlines.autoFollow",
+			"questlines.say",
+		},
+	},
+	{
 		version = "0.5.55",
 		lines = {
 			"Ready-made looks: \001Starcaller\002 is now in the list for every character, and as a choice for \001Profile on a new character\002: near-black windows with deep red borders (the \001Starcaller Dark Side\002 theme) on its own layout. Action bars and trackers stay as you have them.",
@@ -99,12 +120,5 @@ ns.WhatsNewData = {
 			"windows.theme",
 			"windows.guideSkin",
 		},
-	},
-	{
-		version = "0.5.50",
-		lines = {
-			"Windows: the size handle in the bottom right corner of a window now takes the drag itself on a window whose own clickable area stops short of that corner, such as the \001Dressing room\002. Before, a press on the handle went to the dressing room's Close button or through the window to the world behind, so after the first click of a session the dressing room could not be sized at all.",
-		},
-		rows = {},
 	},
 }

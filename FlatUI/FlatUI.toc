@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI
 ## Notes: Flat UI by JonW. Thin dark borders on the default interface. /flatui
-## Version: 0.5.55
+## Version: 0.5.56
 ## Author: dismlx
 ## X-License: MIT
 ## X-Curse-Project-ID: 1750813
@@ -180,6 +180,10 @@ ErrandsRanks.lua
 ErrandsLevelling.lua
 ErrandsNavigation.lua
 ErrandsBulkBuy.lua
+QuestLinesData.lua
+QuestLines.lua
+QuestLinesCard.lua
+QuestLinesWindow.lua
 Bags.lua
 BagsData.lua
 BagsCategories.lua

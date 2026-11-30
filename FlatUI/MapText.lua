@@ -1214,13 +1214,6 @@ function P.Sample()
 	P.Show(P.sample, r, g, b, x, y, true)
 end
 
-function P.Payload(lead, first, ...)
-	if lead > 0 and not ns.IsSecret(first) and (first == nil or type(first) == "table" or first == "MINIMAP_PING") then
-		return P.Payload(lead - 1, ...)
-	end
-	return first, ...
-end
-
 function P.Heard(...)
 	if ns.IsStopped(KEY) then
 		return
@@ -1236,19 +1229,11 @@ function P.Listen()
 	end
 	ns.Own[ear] = true
 	P.ear = ear
-	if type(ear.RegisterEventCallback) == "function" then
-		local took, result = pcall(ear.RegisterEventCallback, ear, "MINIMAP_PING", function(...)
-			P.Heard(P.Payload(math.min(select("#", ...), 2), ...))
-		end)
-		P.callback = took and result ~= false
-	end
-	if not P.callback then
-		ear:SetScript("OnEvent", function(_, _, ...)
-			P.Heard(...)
-		end)
-		local took, result = pcall(ear.RegisterEvent, ear, "MINIMAP_PING")
-		P.deaf = not took or result == false
-	end
+	ear:SetScript("OnEvent", function(_, _, ...)
+		P.Heard(...)
+	end)
+	local took, result = pcall(ear.RegisterEvent, ear, "MINIMAP_PING")
+	P.deaf = not took or result == false
 end
 P.Listen()
 

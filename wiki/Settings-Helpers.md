@@ -1,8 +1,8 @@
-Every setting of the **Helpers** group of the options window, 101 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Helpers](Helpers).
+Every setting of the **Helpers** group of the options window, 106 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Helpers](Helpers).
 
-Pages: [Errands](#errands) · [Drink and health macros](#drink-and-health-macros) · [Consumables bar](#consumables-bar) · [Mount key](#mount-key) · [World and cursor](#world-and-cursor)
+Pages: [Errands](#errands) · [Quest lines](#quest-lines) · [Drink and health macros](#drink-and-health-macros) · [Consumables bar](#consumables-bar) · [Mount key](#mount-key) · [World and cursor](#world-and-cursor)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.55.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
 
 ## Errands
 
@@ -101,6 +101,21 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.55.
 | **Add the /way command** | On | /way 45 61 puts a pin on your map there and the game points you to it. /way Elwynn Forest 45 61, /way #1429 45 61 and /way clear work too. When another addon has /way it keeps it, and /flatui way does the same. |
 | **Clear a waypoint as you reach it** | On | A pin /way set comes off as you arrive, with a chime and a line in chat. It needs In-game navigation, which tells Flat UI you are there. A pin you put on the map yourself stays. Needs **Add the /way command** on. |
 | **In-game navigation** | On | A marker over the quest or map pin you track, with its distance, and an arrow at the edge of the screen while it is out of view, as the game's own option shows it in later expansions. Sets a game setting that Forever's options do not show. Turned off with /console showInGameNavigation 0, it stays off until you change this row. Turned off here, the game's own value is back. |
+
+## Quest lines
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Quest lines** | On | Follows long quest lines that take days, step by step: Dungeon Set 2 (tier 0.5) from Deliana in Ironforge or Mokvar in Orgrimmar to the last class hand-in, the Upper Blackrock Spire and Scholomance keys, and Onyxia's Lair attunement, with only the steps of your faction and class. Each says whether it is done, in your quest log or ready to hand in, who gives it and where, what to bring with how many are in your bags and bank, and the gold, reputation or key it needs. What is done is read from the game; only the lines you follow are kept, for each character. /flatui lines opens the window. |
+| **Quest lines window** |  | Opens the window on that line: every step, the next one in full, and its Follow button. /flatui lines opens it too, and a key for it is under Flat UI in the game's Key Bindings. |
+
+**On screen and in chat**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Next step card** | On | A small card for each line you follow, up to three: the step to do now, who to see and where, and what is still missing. It changes as you take, progress and hand in quests; click it for the window. Move it with /flatui move. In a fight it eases to Opacity in combat of the Quests and loot page. |
+| **Follow a line as you take its quest** | On | Taking a quest of a line you do not follow starts following it, with a line in chat. A line you stopped following is left alone. |
+| **Say the next step in chat** | On | As you hand in a step of a line you follow, one line in chat names the next step, who gives it and where, and what to bring. |
 
 ## Drink and health macros
 
