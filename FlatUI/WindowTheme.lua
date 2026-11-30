@@ -217,6 +217,9 @@ function ns.ThemeChanged()
 	for _, key in ipairs(REFRESH) do
 		ns.RefreshModule(key)
 	end
+	if ns.XpBarRedraw ~= nil then
+		ns.XpBarRedraw()
+	end
 	local look = ns.PanelLook
 	if type(look) == "table" and type(look.onChange) == "function" then
 		pcall(look.onChange, "accent")

@@ -471,6 +471,7 @@ end
 local XpMicro = { parts = {} }
 local XP_TOTAL, XP_VALUE, REP_VALUE, REP_TOTAL = 10000, 3700, 6000, 12000
 local XP_RESTED = 2300
+local REST_LOOK = { low = 0.45, high = 0.9, pale = 0.3, light = 0.85, mark = 2, inset = 0.25 }
 local QUEST_SAMPLE = 1500
 local STATS_SAMPLE = { time = "1h 20m to level", rate = "4,725 an hour", both = "1h 20m to level, 4,725 an hour", kills = "26 kills to level" }
 
@@ -541,8 +542,9 @@ function XpMicro.build(stage)
 	At(s.rep.frame, root, 0, 36)
 	s.rep.words = NewText(s.rep.bar, "GameFontHighlightSmall", "CENTER", 0, 0, "")
 	s.rep.lines = NewDividers(s.rep)
-	s.xp.rested = NewTexture(s.xp.bar, "BACKGROUND", 1, 0, 0.39, 0.88, 0.4)
-	s.xp.quest = NewTexture(s.xp.bar, "BACKGROUND", 2, 0.3, 0.9, 0.3, 0.6)
+	s.xp.rested = NewTexture(s.xp.bar, "BACKGROUND", 2, 0, 0.39, 0.88, 0.7)
+	s.xp.quest = NewTexture(s.xp.bar, "BACKGROUND", 1, 0.3, 0.9, 0.3, 0.6)
+	s.xp.mark = NewTexture(s.xp.bar, "OVERLAY", 4, 1, 1, 1, 1)
 	s.floor = NewFrame(root, XP_DRAW.width / 2, XP_DRAW.height)
 	s.floor.edges = {}
 	for index = 1, 4 do
@@ -655,12 +657,26 @@ local function DrawOwn(s, mode, size, file)
 	Fill(s.xp.bar, r, g, b, file)
 	local rr, rg, rb = ns.Colour("hud.xpRestedColour")
 	s.tipRested:SetTextColor(rr, rg, rb)
-	s.xp.rested:SetColorTexture(rr, rg, rb, 0.4)
+	local pale, light = REST_LOOK.pale, REST_LOOK.light
+	local hr, hg, hb = rr + (1 - rr) * pale, rg + (1 - rg) * pale, rb + (1 - rb) * pale
+	local left, span = w * XP_VALUE / XP_TOTAL, w * XP_RESTED / XP_TOTAL
+	local inset = ns.Get("hud.xpQuest") == true and math.floor(h * REST_LOOK.inset + 0.5) or 0
+	local restedOn = ns.Get("hud.xpRested") == true
+	s.xp.rested:SetColorTexture(1, 1, 1, 1)
+	s.xp.rested:SetVertexColor(hr, hg, hb, 0.7)
+	if type(CreateColor) == "function" and type(s.xp.rested.SetGradient) == "function" then
+		pcall(s.xp.rested.SetGradient, s.xp.rested, "HORIZONTAL", CreateColor(rr, rg, rb, REST_LOOK.low), CreateColor(hr, hg, hb, REST_LOOK.high))
+	end
 	s.xp.rested:ClearAllPoints()
-	s.xp.rested:SetPoint("TOPLEFT", s.xp.bar, "TOPLEFT", 0, 0)
-	s.xp.rested:SetPoint("BOTTOMLEFT", s.xp.bar, "BOTTOMLEFT", 0, 0)
-	s.xp.rested:SetWidth(w * 0.6)
-	s.xp.rested:SetShown(ns.Get("hud.xpRested") == true)
+	s.xp.rested:SetPoint("TOPLEFT", s.xp.bar, "TOPLEFT", left, -inset)
+	s.xp.rested:SetPoint("BOTTOMLEFT", s.xp.bar, "BOTTOMLEFT", left, inset)
+	s.xp.rested:SetWidth(span)
+	s.xp.rested:SetShown(restedOn)
+	s.xp.mark:SetColorTexture(rr + (1 - rr) * light, rg + (1 - rg) * light, rb + (1 - rb) * light, 1)
+	s.xp.mark:ClearAllPoints()
+	s.xp.mark:SetPoint("TOPLEFT", s.xp.bar, "TOPLEFT", left + span - REST_LOOK.mark / 2, 0)
+	s.xp.mark:SetSize(REST_LOOK.mark, h)
+	s.xp.mark:SetShown(restedOn)
 	local qr, qg, qb = ns.Colour("hud.xpQuestColour")
 	s.xp.quest:SetColorTexture(qr, qg, qb, 0.6)
 	s.xp.quest:ClearAllPoints()
@@ -696,6 +712,7 @@ local function DrawGame(s, mode, size, file)
 	end
 	s.tip.frame:Hide()
 	s.xp.rested:Hide()
+	s.xp.mark:Hide()
 	s.xp.quest:Hide()
 	Fill(s.xp.bar, 0.58, 0, 0.55, file)
 	Fill(s.rep.bar, 0, 0.6, 0.1, file)
@@ -720,10 +737,10 @@ function XpMicro.draw(stage)
 	end
 	local extra = own and STATS_SAMPLE[ns.Get("hud.xpStats")] or nil
 	local line = mode ~= "hide" and XpLine(mode, XP_VALUE, XP_TOTAL) or nil
-	if line and own and (mode == "percent" or mode == "both") and ns.Get("hud.xpTextRested") == true and ns.Get("hud.xpRested") == true then
+	if line and own and ns.Get("hud.xpTextRested") == true and ns.Get("hud.xpRested") == true then
 		local r, g, b = ns.Colour("hud.xpRestedColour")
-		line = ("%s  |cff%02x%02x%02x+%d%%|r"):format(line, math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5),
-			math.floor(XP_RESTED * 100 / XP_TOTAL + 0.5))
+		line = ("%s  |cff%02x%02x%02xRested %s (%d%%)|r"):format(line, math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5),
+			Grouped(XP_RESTED), math.floor(XP_RESTED * 100 / XP_TOTAL + 0.5))
 	end
 	s.xp.words:SetText(line and extra and (line .. ", " .. extra) or line or extra or "")
 	if extra then

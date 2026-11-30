@@ -213,7 +213,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 | **Reputation fill** | By standing | Choices: By standing, One colour. Needs **Experience bar** at Flat UI's. |
 | **Reputation colour** | #00991A | Needs **Reputation fill** at One colour. |
 | **Bar text** | As the game has it | On the game's bar, not applied while Leave the game's action bars alone is on. Choices: As the game has it, Percent, Value and percent, Amount to go, Hidden. |
-| **Rested share in the text** | On | With Bar text at Percent or Value and percent, the share of the level your rested experience covers follows in Rested colour, as +30%, while you are rested. On Flat UI's own bar. Needs **Rested experience** on. |
+| **Rested amount in the text** | On | While you have rested experience, the bar text ends with it in Rested colour, as Rested 12.4k (31%): the amount and the share of the level it covers, which goes past 100% when it reaches into the next level. With every Bar text but Hidden. On Flat UI's own bar. Needs **Rested experience** on. |
 | **Bar text shows** | On mouse-over | As the game has it adds the game's experience bar text setting and the character window. Choices: On mouse-over, Always, As the game has it. Needs **Experience bar** at Flat UI's. |
 | **Bar text place** | On the bar | Choices: On the bar, Above the bar, Right of the bar. Needs **Experience bar** at Flat UI's. |
 | **Bar text size** | 105% | On the game's bar, not applied while Leave the game's action bars alone is on. |

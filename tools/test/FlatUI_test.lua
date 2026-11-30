@@ -109576,10 +109576,10 @@ TOC.guard(function()
 		check("xpown: values: no rested experience shows no stretch", stretch(H).shown == false)
 		H.X.exh = 200
 		event(H, "UPDATE_EXHAUSTION")
-		check("xpown: values: 200 rested experience runs the stretch to half of the bar", stretch(H).shown == true and math.abs(stretch(H).width - 208.6) < 1e-6, tostring(stretch(H).width))
+		check("xpown: values: 200 rested experience runs the stretch from the end of the fill to half of the bar", stretch(H).shown == true and math.abs(stretch(H).width - 83.44) < 1e-6, tostring(stretch(H).width))
 		H.X.exh = 900
 		event(H, "UPDATE_EXHAUSTION")
-		check("xpown: values: 900 is clamped to the end of the bar", stretch(H).shown == true and math.abs(stretch(H).width - 417.2) < 1e-6, tostring(stretch(H).width))
+		check("xpown: values: 900 is clamped to the end of the bar", stretch(H).shown == true and math.abs(stretch(H).width - 292.04) < 1e-6, tostring(stretch(H).width))
 		setOpt(H, "hud.xpRested", false)
 		check("xpown: values: Rested experience off hides the stretch", stretch(H).shown == false)
 		setOpt(H, "hud.xpRested", true)
@@ -109909,7 +109909,7 @@ TOC.guard(function()
 		H.X.exh = 100
 		event(H, "UPDATE_EXHAUSTION")
 		local rested = stretch(H)
-		check("xpown: look: Rested colour sets the stretch at 40% opacity", rested.vertex ~= nil and math.abs(rested.vertex[1] - 16 / 255) < 1e-6 and math.abs(rested.vertex[4] - 0.4) < 1e-6, tostring(rested.vertex and rested.vertex[4]))
+		check("xpown: look: Rested colour sets the stretch, paler, at 70% opacity", rested.vertex ~= nil and math.abs(rested.vertex[1] - (16 / 255 + (1 - 16 / 255) * 0.3)) < 1e-6 and math.abs(rested.vertex[4] - 0.7) < 1e-6, tostring(rested.vertex and rested.vertex[4]))
 		setOpt(H, "hud.enabled", false)
 		check("xpown: look: the page switched off gives the game's bars their alpha and mouse back and hides the frame", alpha(H, "StatusTrackingBarManager") == 1 and rawOf(H, H.exp.frame).mouse == true
 			and rawOf(H, W.env.FlatUIXpBar).shown == false)
