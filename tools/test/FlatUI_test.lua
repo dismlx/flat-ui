@@ -11466,6 +11466,18 @@ TOC.guard(function()
 		if listed[file] then twice[#twice + 1] = file end
 		listed[file] = true
 	end
+	local guarded = {}
+	for _, file in ipairs(FILES) do
+		local handle = io.open(ADDON_DIR .. "/" .. file, "r")
+		if handle and file:match("%.lua$") then
+			local text = handle:read("*a")
+			handle:close()
+			if text:find("RegisterEventCallback", 1, true) or text:find("RegisterUnitEventCallback", 1, true) then guarded[#guarded + 1] = file end
+		elseif handle then
+			handle:close()
+		end
+	end
+	check("toc: no file calls RegisterEventCallback or RegisterUnitEventCallback, which the game guards and blames on the addon even inside pcall", #guarded == 0, table.concat(guarded, ","))
 	local panelAt, tail, plain = nil, true, true
 	for index, file in ipairs(FILES) do
 		if file == "Panel.lua" then
@@ -68212,11 +68224,11 @@ function PT.runSetup()
 				index ~= nil and direct ~= "preset:starcaller" and shared ~= "preset:starcaller" and shared == "profile:Starcaller" and ns.Profile() == "Starcaller", tostring(direct) .. " " .. tostring(shared))
 		end
 
-		for _, case in ipairs({ { "Nikkibreannë", false }, { "Nikkibreanneé", false }, { "Ána Nikkibreanne", true }, { "Nikki-Breanne", true }, { "Nikki'breanne", true } }) do
+		for _, case in ipairs({ { "Nikkibreannë", false }, { "Nikkibreanneé", true }, { "Ána Nikkibreanne", true }, { "Nikki-Breanne", true }, { "Nikki'breanne", true } }) do
 			local W = OWN.world(case[1] .. " - Realm", { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [case[1] .. " - Realm"] = "Default" } } })
 			local ok, mine = pcall(W.ns.Setup.ForYou, OWN.raw(W))
 			local profile = W.ns.Setup.PresetOf("starcaller")
-			check("hidden look, " .. case[1] .. ": a name keeps its accented letters and loses only spaces and punctuation, so it is " .. (case[2] and "the own look" or "the shared look"),
+			check("hidden look, " .. case[1] .. ": a name is matched by its plain letters only, so it is " .. (case[2] and "the own look" or "the shared look"),
 				ok and mine == case[2] and profile ~= nil and (profile.only ~= nil) == case[2] and #W.errors == 0, tostring(mine))
 		end
 
@@ -68255,8 +68267,8 @@ function PT.runSetup()
 
 		do
 			local SAID = "Flat UI: turned on Action bar 4, Action bar 5 in the game's options for the look you picked."
-			local function world(name)
-				local W = OWN.world(name, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [name] = "Default" } } })
+			local function world(name, opts)
+				local W = OWN.world(name, opts or { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [name] = "Default" } } })
 				W.toggles, W.sets = { true, true, false, false, false, false, false }, {}
 				W.env.GetActionBarToggles = function() return unpack(W.toggles, 1, 7) end
 				W.env.SetActionBarToggles = function(...)
@@ -68290,6 +68302,36 @@ function PT.runSetup()
 			M.advance(1)
 			check("shared look, Mara picks Starcaller with action bars 4 and 5 off: they stay off, as the shared look keeps the action bars as they are",
 				ok and M.ns.Profile() == "Starcaller" and #M.sets == 0 and OWN.told(M, SAID) == 0, tostring(ok) .. " " .. #M.sets)
+			local key = "Xx Nikkibreanne - Realm"
+			local U = OWN.world(key, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [key] = "Default" } } })
+			U.advance(3)
+			local use, card = OWN.find(U, "Use it")
+			if use then
+				PT.move(U, PT.centre(U, card))
+				SU.click(use)
+			end
+			U.advance(1)
+			local char = SU.deep(U.env.FlatUICharDB)
+			local marked = char.ownLookBars
+			char.ownLookBars = nil
+			local L = world(key, { saved = SU.deep(U.env.FlatUIDB), char = char })
+			L.advance(3)
+			L.fire("SETTINGS_LOADED")
+			L.advance(1)
+			local first = L.sets[1]
+			check("hidden look, a later login already using Starcaller with action bars 4 and 5 off: they are turned on once, with no card, and the character is marked",
+				use ~= nil and marked == 4 and L.ns.Profile() == "Starcaller" and #L.sets == 1 and first[3] == true and first[4] == true and first[5] == false and OWN.told(L, SAID) == 1
+				and L.env.FlatUICharDB.ownLookBars == 4 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
+			local R = world(key, { saved = SU.deep(L.env.FlatUIDB), char = SU.deep(L.env.FlatUICharDB) })
+			R.advance(3)
+			R.fire("SETTINGS_LOADED")
+			R.advance(1)
+			check("hidden look, the next login after that with action bars 4 and 5 turned off again: they stay off", R.ns.Profile() == "Starcaller" and #R.sets == 0 and OWN.told(R, SAID) == 0, #R.sets .. " " .. table.concat(R.out, " | "))
+			local S2 = world("Mara - Realm", { saved = SU.deep(M.env.FlatUIDB), char = SU.deep(M.env.FlatUICharDB) })
+			S2.advance(3)
+			S2.fire("SETTINGS_LOADED")
+			S2.advance(1)
+			check("shared look, a later login of Mara using Starcaller: action bars 4 and 5 stay off", S2.ns.Profile() == "Starcaller" and #S2.sets == 0 and S2.env.FlatUICharDB.ownLookBars == nil, #S2.sets)
 		end
 	end)
 end

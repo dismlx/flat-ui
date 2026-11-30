@@ -7,7 +7,7 @@
 - Quest lines: handing in a step of a line you follow says the next one in chat (**Say the next step in chat**, on). `/flatui lines next` says it for each line you follow, and `/flatui lines ids` lists the quest IDs the game counts as done. A key for the window is under Flat UI in the game's Key Bindings.
 - Setup: a **Quest lines** step after **Errands**.
 - Test mode: the **Next step card** shows a sample line.
-- Ready-made looks: a look made for your character now turns on action bars 4 and 5 in the game's options, out of combat, when it places them, and the positions it adds to a profile you already have are fitted to that profile's UI scale. Positions fitted to your screen and scale, also those of an imported profile, now fit the frame sizes they carry too, so each frame keeps its share of the screen. A character's name is matched with its accented letters kept.
+- Ready-made looks: a look made for your character now turns on action bars 4 and 5 in the game's options, out of combat, when it places them, and once on the next login of a character that already uses it; the positions it adds to a profile you already have are fitted to that profile's UI scale. Positions fitted to your screen and scale, also those of an imported profile, now fit the frame sizes they carry too, so each frame keeps its share of the screen.
 
 ## 0.5.55
 

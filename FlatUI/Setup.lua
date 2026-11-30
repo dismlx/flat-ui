@@ -137,7 +137,7 @@ function S.ForYou(raw)
 		if not ok or not IsText(name) or name == "" or name == UNKNOWNOBJECT then
 			return false
 		end
-		S.you = (name:lower():gsub("[%s%p]", ""))
+		S.you = (name:lower():gsub("[^%a]", ""))
 	end
 	return #S.you >= #only and S.you:sub(-#only) == only
 end
@@ -1786,7 +1786,25 @@ function S.ShowBars(profile)
 		end
 	end
 	table.sort(ids)
+	local character = ns.Character()
+	if type(character) == "table" then
+		character.ownLookBars = profile.version or 1
+	end
 	ns.BarTurnOn(ids)
+end
+
+function S.BarsOnce()
+	local profile = S.OwnPreset()
+	local character = ns.Character()
+	if not profile or type(character) ~= "table" then
+		return
+	end
+	local done = character.ownLookBars
+	local name = S.FindProfile(profile.label)
+	if (Number(done) and done >= (profile.version or 1)) or not name or ns.Profile() ~= name then
+		return
+	end
+	S.ShowBars(profile)
 end
 
 function S.Preset(id)
@@ -2124,6 +2142,7 @@ function ns.SetupLogin()
 	if S.Touched then
 		S.Touched()
 	end
+	S.BarsOnce()
 	if S.line then
 		print(S.line)
 		S.line = nil
