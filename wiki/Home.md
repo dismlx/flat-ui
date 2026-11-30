@@ -7,7 +7,7 @@ Every setting starts at the settings of **Jon Default**, the author's own profil
 ## Start here
 
 - [Installing](Installing): download, install and update.
-- [Getting started](Getting-started): the welcome, Flat UI setup, the options window, search and undo, the reload notice and What's new.
+- [Getting started](Getting-started): the welcome, Flat UI setup, the options window, search and undo, the reload notice, What's new and new settings.
 - [Profiles](Profiles): Jon Default, the ready-made looks, your own profiles and switching between them.
 - [Commands](Commands): every `/flatui` command.
 - [Test mode](Test-mode): sample frames on screen while you change options.

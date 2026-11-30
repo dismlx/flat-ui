@@ -241,6 +241,11 @@ local function Target(raw)
 	return found or nil
 end
 
+W.RowOfLine = function(raw)
+	local row = IsText(raw) and Target(raw)
+	return row and row.path or nil
+end
+
 local function Foot(text)
 	if W.foot then
 		W.foot:SetText(text or FOOT)
@@ -419,9 +424,41 @@ function W.Options()
 	if type(ns.PanelInMode) == "function" and ns.PanelInMode() then
 		kit.Hide()
 	end
+	if W.newWords and type(ns.OpenPanelSearch) == "function" then
+		ns.OpenPanelSearch(W.newWords)
+		return
+	end
 	if type(ns.PanelShown) ~= "function" or not ns.PanelShown() then
 		ns.OpenPanel()
 	end
+end
+
+function W.OptionsLabel(state)
+	local New = ns.PanelNew
+	W.newWords = nil
+	if not (New and state) then
+		return "Open Flat UI's options"
+	end
+	local spec
+	if state.from and New.From() then
+		spec = { kind = "batch", from = New.From() }
+		W.newWords = "#new"
+	else
+		spec = { kind = "version", version = state.version }
+		W.newWords = "#new " .. state.version
+	end
+	local ok, count, updated = pcall(New.Counts, spec)
+	if not ok then
+		W.newWords = nil
+		return "Open Flat UI's options"
+	end
+	if count > 0 then
+		return count == 1 and "See the new setting" or ("See the %d new settings"):format(count)
+	elseif updated > 0 then
+		return updated == 1 and "See the updated setting" or ("See the %d updated settings"):format(updated)
+	end
+	W.newWords = nil
+	return "Open Flat UI's options"
 end
 
 local function Sound(kind)
@@ -567,7 +604,7 @@ function W.Build()
 		frame:Hide()
 	end)
 	W.close:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, PAD)
-	W.options = kit.Button(frame, "Open Flat UI's options", OPTIONS_W, W.Options, true)
+	W.options, W.optionsLabel = kit.Button(frame, "Open Flat UI's options", OPTIONS_W, W.Options, true)
 	W.options:SetPoint("RIGHT", W.close, "LEFT", -GAP, 0)
 	W.foot = kit.Dim(kit.Label(frame, "GameFontHighlightSmall", "LEFT", INNER - OPTIONS_W - CLOSE_W - 2 * GAP, true))
 	W.foot:SetPoint("LEFT", frame, "BOTTOMLEFT", PAD, PAD + kit.BUTTON / 2)
@@ -677,6 +714,9 @@ function W.Update()
 	end
 	W.title:SetText(("What's new in Flat UI %s"):format(state.version))
 	Steps(state)
+	if W.optionsLabel then
+		W.optionsLabel:SetText(W.OptionsLabel(state))
+	end
 	W.typed = W.filter:GetText()
 	local words, raw = Words(W.typed)
 	W.said = table.concat(raw, " ")
@@ -809,6 +849,9 @@ function W.Login()
 		return
 	end
 	db.seenVersion = now
+	if ns.PanelNew then
+		ns.PanelNew.Login(db, seen, now)
+	end
 	if not seen and ns.newInstall then
 		return
 	end
@@ -835,7 +878,7 @@ function W.Login()
 		if seen and oldest and Newer(oldest.version, seen) then
 			line = line .. " Older changes are in the full changelog on CurseForge."
 		end
-		local state = { sections = sections, version = now, line = line }
+		local state = { sections = sections, version = now, line = line, from = seen }
 		Act = function()
 			ns.OutOfCombat(function()
 				W.Show(state)

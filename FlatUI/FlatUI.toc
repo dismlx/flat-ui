@@ -217,6 +217,7 @@ PanelNav.lua
 PanelTabs.lua
 PanelHome.lua
 PanelPreview.lua
+PanelNew.lua
 SetupSteps.lua
 SetupProfiles.lua
 SetupStops.lua

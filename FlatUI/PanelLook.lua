@@ -7,7 +7,7 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 local FONTS = MEDIA .. "Fonts\\"
 
 local DEFAULTS = { accent = "indigo", accentColour = "ff9a9cf0", tone = "graphite", borders = "none", corners = "square", density = "comfortable", sections = "cards",
-	font = "sans", scale = 100, sidebar = "full", grid = "dim", samples = "on", snapFrames = "on", preview = "on" }
+	font = "sans", scale = 100, sidebar = "full", grid = "dim", samples = "on", snapFrames = "on", preview = "on", newMarks = "on" }
 
 local TONES = {
 	graphite = { window = "171915", sidebar = "141612", card = "1F221C", raised = "272B24", hover = "2F332B", stage = "10120F",

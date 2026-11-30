@@ -1,6 +1,13 @@
 ## 0.5.54
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Options: after an update, each setting that came since the version you last played shows **New** after its name, until you change it. Nothing pops up. One behind **More choices** is counted there, as "More choices (6, 2 new)".
+- Search: **#new** lists the settings new since your last update, grouped by page, each working as on its page, then **Updated settings**: older settings the notes of those versions name. **#new 0.5.52** lists one version; with no update to show, **#new** lists the settings of the versions What's new holds. **Clear marks** at the foot takes every New away and keeps the list.
+- Search: in **#new**, a picture above the list shows the setting you rest the pointer on as setup draws it: off and on side by side with the part it changes outlined, or as it is now for a number or a colour. **Show me** at the right of a row plays its sample on your screen for a few seconds, out of combat, with the options window faded: the pet warnings, charges, absorb shields, cooldown pulse, defensive icons, proc art and glow, combat text, and the announce lines, which show in your own chat window only and are never sent. The totem bar and the XP bar art rows have **Test mode**. A click on the window brings it back early.
+- Previews: pointing at a new setting on its page shows the page's drawing with it on, without changing it.
+- What's new: when the versions shown brought settings, its button reads **See the 15 new settings** and opens **#new**. **Home** has the same link beside **What's new**.
+- Setup: the drawing of **Window look and controls** shows **Theme**, near-black with deep red for **Starcaller Dark Side**.
+- Options: new row **Mark new settings** (**On**), under **Options window** on the **Options and setup** tab of the **Flat UI** page. **Off** shows no New; **#new** still lists them.
 
 ## 0.5.53
 

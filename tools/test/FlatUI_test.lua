@@ -172,6 +172,7 @@ TOC.help = "/flatui - the settings window\n/flatui options - the page in the gam
 	.. "/flatui new - what changed in this version; /flatui new <version> shows that version (changes works too)\n"
 	.. "/flatui scale 70 - the UI scale in percent, 35 to 115; under 65 uses Small scale\n/flatui scale off - the game's own UI scale\n"
 	.. "/flatui <words> - opens the options window and searches for them\n/flatui #changed - every setting you changed; /flatui #changed nameplate narrows it to those words\n"
+	.. "/flatui #new - the settings new since your last update; /flatui #new 0.5.52 lists one version\n"
 	.. "/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work\n"
 	.. "/flatui taint - the action button click path, checked for values an add-on changed\n"
 	.. "/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you\n"
@@ -62758,6 +62759,364 @@ function PT.runSearchProfiles()
 	end)
 
 	TOC.guard(function()
+		local function from(version, more)
+			local opts = more or {}
+			opts.saved = opts.saved or {}
+			opts.saved.seenVersion = version
+			opts.saved.options = opts.saved.options or {}
+			opts.saved.options["general.whatsNew"] = "off"
+			return opts
+		end
+		local function rowOf(W, label)
+			return PT.row(W, label) or PT.row(W, label .. "  New")
+		end
+		local function tagged(W, label)
+			return PT.row(W, label .. "  New") ~= nil
+		end
+		local function shadow(W, raw, out)
+			out = out or {}
+			if not raw or raw.shown == false then return out end
+			for _, r in ipairs(raw.regions or {}) do
+				if r.shown then out[#out + 1] = tostring(r.kind) .. ":" .. table.concat(r.color or {}, ",") .. ":" .. tostring(r.texture) end
+			end
+			for _, fs in ipairs(raw.fonts or {}) do
+				if fs.shown then out[#out + 1] = "t:" .. tostring(fs.text) end
+			end
+			for _, c in ipairs(raw.children or {}) do shadow(W, W.rawOf[c], out) end
+			return out
+		end
+		local function child(W, row, text)
+			for _, c in ipairs(row and row.children or {}) do
+				local raw = W.rawOf[c]
+				if raw.shown and raw.fonts[1] and raw.fonts[1].text == text then return raw end
+			end
+		end
+		local function hover(W, raw, seconds)
+			PT.reveal(W, raw)
+			PT.move(W, PT.centre(W, raw, 0.2))
+			W.frame(math.floor(seconds / 0.016 + 0.5))
+		end
+		local function away(W)
+			PT.move(W, -500, -500)
+		end
+		local function same(a, b)
+			if type(a) ~= type(b) then return false end
+			if type(a) ~= "table" then return a == b end
+			for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+			for k in pairs(b) do if a[k] == nil then return false end end
+			return true
+		end
+		local function copy(v)
+			if type(v) ~= "table" then return v end
+			local c = {}
+			for k, x in pairs(v) do c[k] = copy(x) end
+			return c
+		end
+
+		local W = PT.world(from("0.5.51"))
+		local ns = W.ns
+		local db = W.env.FlatUIDB
+		local inProfiles = false
+		for _, profile in pairs(db.profiles or {}) do
+			for key in pairs(profile.options or {}) do
+				if key:find("^panel%.") or key == "newFrom" or key == "newSeen" then inProfiles = true end
+			end
+		end
+		check("new: an update saves the version it came from, and nothing in any profile", db.newFrom == "0.5.51" and db.newSeen == nil and db.seenVersion == TOC.Version
+			and not inProfiles and W.env.FlatUICharDB.newFrom == nil, tostring(db.newFrom))
+		local same0 = PT.world()
+		local first = PT.world({ firstStart = true })
+		check("new: a login at the same version and a new install save no newFrom", same0.env.FlatUIDB.newFrom == nil and (first.env.FlatUIDB == nil or first.env.FlatUIDB.newFrom == nil))
+		local again = PT.world(from("0.5.53", { saved = { newFrom = "0.5.51" } }))
+		check("new: a second update while marks remain keeps the older from", again.env.FlatUIDB.newFrom == "0.5.51" and again.env.FlatUIDB.seenVersion == TOC.Version,
+			tostring(again.env.FlatUIDB.newFrom))
+
+		local data = ns.WhatsNewData
+		local allSettings, ordered, versions = true, data[1] ~= nil and data[1].version == TOC.Version, {}
+		local function has(version, path)
+			for _, section in ipairs(data) do
+				for _, each in ipairs(section.version == version and section.rows or {}) do
+					if each == path then return true end
+				end
+			end
+			return false
+		end
+		for index, section in ipairs(data) do
+			versions[#versions + 1] = section.version
+			if type(section.rows) ~= "table" then allSettings = false end
+			for _, path in ipairs(section.rows or {}) do
+				if not ns.Def(path) then allSettings = false end
+			end
+			if data[index + 1] and not ns.WhatsNew.Newer(section.version, data[index + 1].version) then ordered = false end
+		end
+		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, panel.newMarks is in 0.5.54 and combattext.petMissing in 0.5.52",
+			allSettings and ordered and #data == 6 and has("0.5.54", "panel.newMarks") and has("0.5.52", "combattext.petMissing") and not has("0.5.52", "panel.newMarks"), joined(versions))
+
+		ns.OpenPanel()
+		PT.goPage(W, "combattextYou")
+		check("new: a new row shows New after its name and an old row none", PT.row(W, "Pet missing warning  New") ~= nil and PT.row(W, "Announce blocks, dodges and parries") ~= nil
+			and not tagged(W, "Announce blocks, dodges and parries"))
+		local named = false
+		for _, text in ipairs(PT.navTexts(W)) do named = named or PT.plain(text):find("New", 1, true) ~= nil end
+		for _, text in ipairs(PT.tabTexts(W)) do named = named or PT.plain(text):find("New", 1, true) ~= nil end
+		check("new: nothing else shows New", not named)
+		for _ = 1, 12 do
+			local fewer = PT.button(W, "Fewer choices")
+			if not fewer then break end
+			PT.press(W, fewer)
+		end
+		local more
+		for _, raw in ipairs(PT.frames(W)) do
+			local text = raw.fonts[1] and raw.fonts[1].text
+			if PT.shown(W, raw) and type(text) == "string" and text:find("^More choices %(%d+, %d+ new%)") then more = text end
+		end
+		check("new: More choices counts the new rare rows", more ~= nil, tostring(more))
+		PT.goPage(W, "unitframesIcons")
+		local bar = PT.row(W, "Movable totem bar  New")
+		PT.press(W, PT.control(bar))
+		ns.RefreshPanel()
+		PT.press(W, PT.control(rowOf(W, "Movable totem bar")))
+		ns.RefreshPanel()
+		check("new: changing a row clears its mark for good", bar ~= nil and db.newSeen ~= nil and db.newSeen["unitframes.totemBar"] == true and ns.Get("unitframes.totemBar") == true
+			and PT.row(W, "Movable totem bar") ~= nil and not tagged(W, "Movable totem bar"))
+
+		PT.ns = ns
+		local box = PT.searchBox(W)
+		PT.type(box, "#new")
+		local batch, updated, seen = {}, {}, {}
+		for _, section in ipairs(data) do
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" then
+				for _, path in ipairs(section.rows) do
+					if ns.RowShown(path) then batch[path] = true end
+				end
+			end
+		end
+		local wanted, count = {}, 0
+		for _, page in ipairs(ns.PAGES) do
+			local any = false
+			for _, item in ipairs(page) do
+				if item.key and batch[item.path] and ns.RowShown(item.path) then
+					if not any then wanted[#wanted + 1] = "#" any = true end
+					wanted[#wanted + 1] = item.label
+					count = count + 1
+				end
+			end
+		end
+		for _, section in ipairs(data) do
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" then
+				for _, line in ipairs(section.lines) do
+					local path = ns.WhatsNew.RowOfLine(line)
+					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
+						seen[path] = true
+						updated[#updated + 1] = ns.Def(path).label
+					end
+				end
+			end
+		end
+		if #updated > 0 then
+			wanted[#wanted + 1] = "#"
+			for _, label in ipairs(updated) do wanted[#wanted + 1] = label end
+		end
+		local found = {}
+		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
+		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 16 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
+		PT.type(box, "#new 0.5.53")
+		found = {}
+		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
+		check("new: #new 0.5.53 has no new row and lists Announce grounded spells, Announce when you are interrupted and Glow on the action button under Updated settings",
+			joined(found) == "#, Announce grounded spells, Announce when you are interrupted, Glow on the action button" and #PT.byText(W, "3 updated settings in 0.5.53") == 1,
+			joined(found))
+		PT.type(box, "#new 0.5.50")
+		check("new: #new 0.5.50 says No settings came in 0.5.50", #PT.shownRows(W) == 0 and #PT.byText(W, "No settings came in 0.5.50") == 1
+			and #PT.byText(W, "No settings came in 0.5.50.") == 1)
+		PT.type(box, "#new")
+		local clear = PT.button(W, ("Clear marks (%d)"):format(ns.PanelNew.Count()))
+		local listed = #PT.shownRows(W)
+		PT.press(W, clear)
+		ns.RefreshPanel()
+		local all = true
+		for _, path in ipairs((ns.PanelNew.Batch())) do all = all and db.newSeen[path] == true end
+		check("new: Clear marks (n) takes every New away and the list stays", clear ~= nil and ns.PanelNew.Count() == 0 and all and #PT.shownRows(W) == listed
+			and PT.button(W, "Clear marks (0)") == nil, tostring(clear) .. " " .. ns.PanelNew.Count())
+		clean(W, "new settings")
+		PT.ns = nil
+
+		local B = PT.world(from("0.5.51", { trackers = true, combatText = true }))
+		local bns = B.ns
+		B.au.unit.player = { guid = "Player-1-0001", player = true, class = "SHAMAN", race = "Troll", name = "Mine" }
+		bns.PanelLook.Store(true).preview = "on"
+		bns.OpenPanel()
+		local before = copy(B.env.FlatUIDB.profiles)
+		local bbox = PT.searchBox(B)
+		PT.type(bbox, "#new")
+		local band = bns.PanelNew.band
+		local empty = rowOf(B, "Show empty totem slots")
+		hover(B, empty, 0.3)
+		local a = table.concat(shadow(B, B.rawOf[band.a]), "\n")
+		local b = table.concat(shadow(B, B.rawOf[band.b]), "\n")
+		check("new: resting on Show empty totem slots shows Off and On drawings side by side, captioned, outlined, and writes nothing",
+			band.frame:IsShown() and band.a:IsShown() and band.b:IsShown() and #PT.byText(B, "Show empty totem slots: Off (now)") == 1
+			and #PT.byText(B, "Show empty totem slots: On") == 1 and a ~= b and same(B.env.FlatUIDB.profiles, before), tostring(bns.PanelNew.Caption("a")) .. " / " .. tostring(bns.PanelNew.Caption("b")))
+		hover(B, rowOf(B, "Totem icon size"), 0.3)
+		check("new: Totem icon size shows one drawing captioned Now: 22 px and its words", band.a:IsShown() and not band.b:IsShown() and #PT.byText(B, "Now: 22 px") == 1
+			and band.panel:IsShown() and #PT.byText(B, "Change it above and the picture follows.") == 1, tostring(bns.PanelNew.Caption("a")))
+		local grounded = rowOf(B, "Announce grounded spells")
+		hover(B, grounded, 0.3)
+		local sentence = bns.PanelNew.Drawing("combattext.announceGrounding").sentence
+		check("new: Announce grounded spells shows its setup sentence and no drawing", not band.a:IsShown() and not band.b:IsShown() and band.panel:IsShown()
+			and band.panel.body:IsShown() and (band.panel.body:GetText() or ""):find(sentence, 1, true) == 1, band.panel.body:GetText())
+		away(B)
+		local pass = bns.PanelNew.selected
+		hover(B, empty, 0.1)
+		away(B)
+		B.frame(20)
+		local kept = bns.PanelNew.selected == pass
+		hover(B, empty, 0.3)
+		check("new: a 0.1 s pass over a row does not change the picture; 0.3 s does", kept and bns.PanelNew.selected == bns.Def("unitframes.totemBarEmpty"))
+		B.frame(40)
+		bns.RefreshPanel()
+		local frames, textures = #B.addonFrames, #B.addonTextures
+		for _ = 1, 3 do
+			B.frame(40)
+			bns.RefreshPanel()
+		end
+		check("new: a refresh tick with the band open makes no new frame or texture", #B.addonFrames == frames and #B.addonTextures == textures, #B.addonFrames - frames)
+
+		local lockout = rowOf(B, "Announce when you are interrupted")
+		local value = bns.Get("combattext.announceLockout")
+		B.out = {}
+		PT.press(B, child(B, lockout, "Show me"))
+		local printed = table.concat(B.out, "\n")
+		B.out = {}
+		check("new: Show me on Announce when you are interrupted prints its sample lines, sends nothing and saves nothing",
+			printed:find("sample lines shown only to you, never sent", 1, true) ~= nil and #B.au.chat.sent == 0 and bns.Get("combattext.announceLockout") == value
+			and same(B.env.FlatUIDB.profiles, before), printed)
+		B.combat = true
+		bns.RefreshPanel()
+		local fight = child(B, lockout, "After the fight")
+		PT.press(B, fight)
+		local fought = #B.out == 0
+		B.combat = false
+		bns.RefreshPanel()
+		check("new: in a fight Show me reads After the fight and runs nothing", fight ~= nil and fought, table.concat(B.out, " | "))
+		local totem = rowOf(B, "Movable totem bar")
+		local mode = child(B, totem, "Test mode")
+		PT.press(B, mode)
+		check("new: the totem rows have Test mode, which turns test mode on", child(B, totem, "Test mode") ~= nil and bns.TestMode.IsOn() == true and bns.TestMode.Source() == "panel")
+		bns.TestMode.Off("panel")
+		B.frame(500)
+		B.out = {}
+		clean(B, "new settings, band")
+
+		local F = PT.world(from("0.5.48", { trackers = true, saved = { options = { ["defensives.enabled"] = true } } }))
+		local fns = F.ns
+		fns.OpenPanel()
+		PT.type(PT.searchBox(F), "#new")
+		local timeRow
+		for _, r in ipairs(PT.shownRows(F)) do
+			if PT.plain(r.fonts[1].text):find("^Time left") and child(F, r, "Show me") and not timeRow then timeRow = r end
+		end
+		local window = PT.window(F)
+		PT.press(F, child(F, timeRow, "Show me"))
+		F.frame(20)
+		local low = window:GetAlpha()
+		F.frame(math.floor(9 / 0.016))
+		local back = window:GetAlpha()
+		PT.press(F, child(F, timeRow, "Show me"))
+		F.frame(20)
+		local low2 = window:GetAlpha()
+		PT.press(F, window)
+		local early = window:GetAlpha()
+		check("new: a faded sample fades the window to 0.15 and back after its seconds, and a click brings it back early", timeRow ~= nil and near(low, 0.15, 0.001)
+			and back == 1 and near(low2, 0.15, 0.001) and early == 1, tostring(low) .. " " .. tostring(back) .. " " .. tostring(low2) .. " " .. tostring(early))
+		F.frame(600)
+		F.out = {}
+
+		local P = PT.world(from("0.5.48"))
+		local pns = P.ns
+		pns.PanelLook.Store(true).preview = "on"
+		pns.OpenPanel()
+		PT.goPage(P, "nameplatesMarks")
+		local holder = pns.PanelPreview.band
+		local focus = rowOf(P, "Mark your focus too")
+		local stage
+		for _, raw in ipairs(PT.frames(P)) do
+			if raw.objectType == "Frame" and raw.clips and PT.shown(P, raw) and select(3, P.rectOf(raw)) == 760 then stage = raw end
+		end
+		local plain = table.concat(shadow(P, stage), "\n")
+		PT.move(P, PT.centre(P, focus, 0.2))
+		local lit = table.concat(shadow(P, stage), "\n")
+		local says = #PT.byText(P, "Shown with Mark your focus too on. Nothing changes until you set it.") == 1
+		away(P)
+		local after = table.concat(shadow(P, stage), "\n")
+		check("new: on Nameplates > Marks, pointing at Mark your focus too paints the band with it on and says so, and leaving puts it back", focus ~= nil and stage ~= nil
+			and lit ~= plain and says and after == plain and holder.Peeking() == nil and pns.Get("nameplates.focusMark") == false)
+
+		local O = PT.world(from("0.5.51"))
+		local ons = O.ns
+		ons.OpenPanel()
+		PT.goPage(O, "generalWindow")
+		local marks = rowOf(O, "Mark new settings")
+		PT.press(O, PT.control(marks))
+		PT.press(O, PT.lastByText(O, "Off"))
+		ons.RefreshPanel()
+		local offStored = O.env.FlatUIDB.panel.newMarks == "off" and O.env.FlatUIDB.profiles[ons.Profile()].options["panel.newMarks"] == nil
+		PT.goPage(O, "combattextYou")
+		local noTag = PT.row(O, "Pet missing warning") ~= nil and not tagged(O, "Pet missing warning")
+		PT.go(O, "Home")
+		local noLink = #PT.byText(O, "16 new settings") == 0
+		PT.type(PT.searchBox(O), "#new")
+		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
+			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
+		O.out = {}
+
+		local H = PT.world(from("0.5.51"))
+		local hns = H.ns
+		hns.OpenPanel()
+		PT.go(H, "Home")
+		local link = PT.byText(H, "16 new settings")[1]
+		PT.press(H, link)
+		check("new: Home shows 16 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		H.out = {}
+
+		local N = PT.world()
+		local nns = N.ns
+		local labels = {}
+		for _, version in ipairs({ "0.5.52", "0.5.53", "0.5.50" }) do
+			nns.OpenWhatsNew(version)
+			N.flush()
+			labels[#labels + 1] = PT.plain(nns.WhatsNew.optionsLabel:GetText())
+		end
+		nns.OpenWhatsNew("0.5.52")
+		N.flush()
+		local optionsRaw = N.rawOf[nns.WhatsNew.options]
+		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
+		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
+		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
+		check("new: What's new reads See the 15 new settings on 0.5.52, See the 3 updated settings on 0.5.53 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.52",
+			joined(labels) == "See the 15 new settings, See the 3 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.52",
+			joined(labels))
+		N.out = {}
+
+		local S = PT.world(from("0.5.51"))
+		local sns = S.ns
+		local saved = copy(S.env.FlatUIDB)
+		sns.OpenSetup()
+		S.flush()
+		local tags = 0
+		for _, raw in ipairs(PT.frames(S)) do
+			for _, fs in ipairs(raw.fonts) do
+				if fs.shown and type(fs.text) == "string" and PT.plain(fs.text):find("  New$") then tags = tags + 1 end
+			end
+		end
+		check("new: setup shows no New and writes no newSeen", tags == 0 and S.env.FlatUIDB.newSeen == nil and saved.newSeen == nil)
+		S.out = {}
+		clean(S, "new settings, setup")
+	end)
+
+	TOC.guard(function()
 		local W = PT.world()
 		local state = PT.profiles(W)
 		local ns = W.ns
@@ -63148,7 +63507,7 @@ function PT.runWindow()
 			if item.section then L.inside = item.section == "Options window" end
 			if L.inside and item.key then L.labels[#L.labels + 1] = item.label end
 		end
-		check("window look: the Options and setup tab of the Flat UI page has them in a section Options window", table.concat(L.labels, ", ") == "Accent colour, Custom accent colour, Window tone, Borders, Corners, Density, Window font, Window scale, Sidebar, Sections, Previews, Movers grid, Samples in lists, Snap to other frames", table.concat(L.labels, ", "))
+		check("window look: the Options and setup tab of the Flat UI page has them in a section Options window", table.concat(L.labels, ", ") == "Accent colour, Custom accent colour, Window tone, Borders, Corners, Density, Window font, Window scale, Sidebar, Sections, Previews, Movers grid, Samples in lists, Snap to other frames, Mark new settings", table.concat(L.labels, ", "))
 		PT.goPage(L.W, "generalWindow")
 		L.ns.Set("panel.tone", "ink")
 		L.ns.Set("panel.scale", 120)
@@ -66218,7 +66577,7 @@ function PT.runSetup()
 			end
 		end
 		W.au.unit.player.class = "SHAMAN"
-		check("setup: every drawn setting of every built step changes its drawing", drawn == 961 and #failed == 0, joined(failed) .. " " .. drawn)
+		check("setup: every drawn setting of every built step changes its drawing", drawn == 962 and #failed == 0, joined(failed) .. " " .. drawn)
 		clean(W, "setup drawings")
 	end)
 
@@ -100844,7 +101203,7 @@ TOC.guard(function()
 			{ "windows.character", false }, { "windows.groupfinder", false }, { "windows.social", false }, { "windows.npc", false }, { "windows.bags", false },
 			{ "windows.spells", false }, { "windows.menus", false }, { "windows.auction", false }, { "windows.guild", false }, { "windows.inspect", false },
 			{ "windows.macros", false }, { "windows.maps", false }, { "windows.more", false } },
-		["mock-window"] = { { "windows.opacity", 40 }, { "windows.panel", "ff804020" }, { "windows.accent", "ff3366cc" }, { "windows.crop", 15 }, { "windows.portrait", true },
+		["mock-window"] = { { "windows.opacity", 40 }, { "windows.theme", "dark" }, { "windows.panel", "ff804020" }, { "windows.accent", "ff3366cc" }, { "windows.crop", 15 }, { "windows.portrait", true },
 			{ "windows.buttons", false }, { "windows.tabs", false }, { "windows.sideTabs", false }, { "windows.squareTabs", false }, { "windows.sideTabSize", "large" },
 			{ "windows.scroll", false }, { "windows.checks", false }, { "windows.inputs", false }, { "windows.bars", false }, { "windows.popupMenus", false },
 			{ "windows.nameList", false }, { "windows.toasts", false }, { "windows.rows", false }, { "windows.titleSize", 150 }, { "windows.titleOwn", true },
@@ -100885,7 +101244,7 @@ TOC.guard(function()
 			check("sdwin: " .. id .. " looks as it did at first when every row is put back", last == first, why)
 		end
 	end
-	check("sdwin: 52 drawn settings in steps 32 to 35, all change their drawing", D.drawn == 52 and D.count == 52, D.count .. " of " .. D.drawn)
+	check("sdwin: 53 drawn settings in steps 32 to 35, all change their drawing", D.drawn == 53 and D.count == 53, D.count .. " of " .. D.drawn)
 	TOC.guard(function()
 		local X = D.make("mock-window-set")
 		local parts = X.drawing.parts

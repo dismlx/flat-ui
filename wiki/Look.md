@@ -66,7 +66,7 @@ See [Frames and bars](Frames-and-bars) for the cast bars themselves.
 
 ### Options and setup tab
 
-This tab sets the look of the options window itself (accent colour, tone, density, sidebar and the movers grid), what setup and the welcome screen do on a new character, the Flat UI button in the game menu and the What's new window. See [Getting started](Getting-started) for each of its rows.
+This tab sets the look of the options window itself (accent colour, tone, density, sidebar and the movers grid), what setup and the welcome screen do on a new character, the Flat UI button in the game menu, the What's new window and the New marks. See [Getting started](Getting-started) for each of its rows.
 
 ## Fonts
 

@@ -103,6 +103,8 @@ A small dot in the accent colour marks what you changed:
 
 The dot goes once the last of them is back at its default. The **Icon rail** sidebar shows no names, so it shows no dots.
 
+Settings new since your last update show **New** after their name instead of a dot; see [New settings](#new-settings).
+
 ### The title bar
 
 - Drag the title bar to move the window. Double-click it to put the window back in the middle of the screen.
@@ -114,7 +116,7 @@ The dot goes once the last of them is back at its default. The **Icon rail** sid
 ### The bottom of the window
 
 - A strip shows messages, such as what Ctrl+Z undid, for about six seconds. Otherwise it counts the changes on the tab, as "3 changed on this tab. Click to go to each." Each click scrolls to the next changed row and flashes it.
-- **Reset page** puts every setting of the tab back to its default. It is dimmed while nothing on the tab is changed. One Ctrl+Z puts the whole page back. While `#changed` lists settings, it reads **Reset these (9)** instead. See [Search](#search).
+- **Reset page** puts every setting of the tab back to its default. It is dimmed while nothing on the tab is changed. One Ctrl+Z puts the whole page back. While `#changed` lists settings, it reads **Reset these (9)** instead. See [Search](#search). While `#new` lists unseen settings, it reads **Clear marks (12)**.
 - **Reload** reads "Reload (2)" in the accent while changes wait for a reload. See [The reload notice](#the-reload-notice).
 - **Done** closes the window.
 
@@ -137,6 +139,18 @@ Type `#changed` to list every setting of the profile in use that is off its defa
 While `#changed` lists any rows, the footer's button reads **Reset these (9)**. It asks "Reset the 9 changed settings listed? Ctrl+Z puts them back." and its red **Reset** is not answered by Enter. It resets them all as one step: the head counts down to "Every setting is at its default now" (or, with more words, to 'No changed settings for "nameplate"'), **Recent changes** on **Home** shows one line, as "Reset of #changed nameplate · 9 settings", and one Ctrl+Z puts them all back.
 
 You can search from chat too: `/flatui border colour` opens the window with those words in **Search**.
+
+### New settings
+
+After an update, each setting that came since the version you last played shows **New** after its name, in the accent colour, until you change it. Nothing pops up. A new setting behind **More choices** is counted there, as "More choices (6, 2 new)". A setting you change, also with its reset arrow or **Reset page**, loses its mark for good; one that differs from its default some other way, after a profile switch or an import, hides it while it differs. A new install marks nothing.
+
+- Type `#new` in **Search** to list those settings, grouped by page, each working as on its page. The list holds still while you work through it: a row you change stays listed. After them comes a group **Updated settings**: older settings that the notes of those versions name. The head counts them, as "16 new and 7 updated settings since 0.5.51".
+- `#new 0.5.52` lists the settings of one version, and those its notes name. With no update to show, `#new` lists the settings of every version **What's new** holds. More words narrow the list, as `#new nameplate`, and `#new #changed` keeps those you changed.
+- A picture above the list shows the setting you rest the pointer on for a moment, or the one Up and Down pick, as setup draws it. A switch or a choice shows **Off** and **On** side by side, with the part it changes outlined and "(now)" on the one in use. A number or a colour shows the drawing as it is now beside the setting's words, and a setting no drawing shows gets its words only. Changing the row above repaints the picture; nothing is written by pointing. The picture follows **Previews**: **Collapsed** leaves a bar, "Show pictures", and **Off** hides it.
+- **Show me** at the right of a row plays its sample on your screen for a few seconds: the pet warnings, charges, absorb shields, cooldown pulse, defensive icons, proc art and glow, and combat text. The options window fades while it plays; a click on the window brings it back early. For the announce rows it prints sample lines in your own chat window, shown only to you and never sent. The totem bar and XP bar art rows have **Test mode** instead, which turns test mode on. Samples show out of combat only: in a fight the button reads "After the fight".
+- **Clear marks (12)** at the foot takes every New mark away. The list stays.
+- On a page with a drawing, pointing at a new switch or choice shows the drawing with it on, and the hint reads "Shown with Mark your focus too on. Nothing changes until you set it.".
+- **Mark new settings**, on the **Options and setup** tab, set to **Off** shows no New, no link on **Home** and no peek; `#new` still lists the settings.
 
 ### Changing settings
 
@@ -181,7 +195,7 @@ Most settings apply at once, in a fight too. A few wait for the end of the fight
 - **Needs a reload**: each change that waits for a reload, with its own **Undo**, and a **Reload** button.
 - **Recent changes**: your last changes, with **Every change** at its top right.
 - **Modules**: a tile for each module, with its switch and how many of its settings you changed, as "3 changed". A click on a tile opens its page.
-- **What's new** at the bottom, as "What's new in 0.5.48", which opens the **What's new** window. It names the newest version that has notes, the one it opens.
+- **What's new** at the bottom, as "What's new in 0.5.48", which opens the **What's new** window. It names the newest version that has notes, the one it opens. After an update, "16 new settings" beside it opens `#new`.
 
 ### Recent changes
 
@@ -219,7 +233,7 @@ The notice stays clear of the options window's title bar, the `/flatui move` too
 
 After an update, the first login on the account shows **What's new**: a window with what changed in each version since the one you last played, newest first. Setting names are in the accent colour.
 
-- **Open Flat UI's options** opens the options window, and **Close** (or Escape) closes What's new.
+- **Open Flat UI's options** opens the options window, or, when the versions shown brought settings, **See the 15 new settings** lists them with `#new`; **Close** (or Escape) closes What's new.
 - It waits for the end of a fight, steps aside if one starts and comes back after it. You can drag it anywhere on screen.
 - A line that names a setting lights up under the mouse. A click closes What's new and opens the options window at that setting, scrolled to its row and flashing.
 - The **Filter** box keeps only the changes that mention every word you type, as "party" or "threat list". It takes US spellings and plurals as **Search** does. The line under the title counts them, as "12 of 121 changes mention "party".". Clearing the box brings everything back. Escape leaves the box, and a second Escape closes the window.
@@ -248,6 +262,7 @@ These rows change the options window itself, at once:
 - **Previews** shows, collapses or hides the drawing above a page's settings.
 - **Movers grid** sets the lines behind the frames in `/flatui move`, and **Snap to other frames** shows a guide when a handle lines up with another.
 - **Samples in lists** shows a small picture beside each bar texture, font and row direction in a list.
+- **Mark new settings** shows **New** after the name of each setting that came since your last update, until you change it. **Off** shows none; `#new` still lists them.
 
 ### Setup
 
@@ -277,6 +292,7 @@ These rows change the options window itself, at once:
 | `/flatui options` | Opens Flat UI's page in the game's own options |
 | `/flatui border colour` | Opens the options window with those words in **Search** |
 | `/flatui #changed` | Lists every setting you changed |
+| `/flatui #new` | Lists the settings new since your last update; `/flatui #new 0.5.52` lists one version |
 
 Every command is on the [Commands](Commands) page.
 

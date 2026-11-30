@@ -1,4 +1,4 @@
-Every setting of the **Look** group of the options window, 69 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Look](Look).
+Every setting of the **Look** group of the options window, 70 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Look](Look).
 
 Pages: [Flat UI](#flat-ui) · [Fonts](#fonts)
 
@@ -114,6 +114,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.54.
 | **Movers grid** | Dim | Lines every 32 units behind the frames while you move them. Choices: Off, Dim, Bright. |
 | **Samples in lists** | On | A small picture beside each bar texture, font and row direction in a list. Choices: On, Off. |
 | **Snap to other frames** | On | A guide shows when an edge or the middle of a handle lines up with another handle within 5 units. Choices: On, Off. |
+| **Mark new settings** | On | After an update, New follows the name of each setting that came since the version you last played, until you change it. Search #new lists them at any time. Choices: On, Off. |
 
 **Setup**
 

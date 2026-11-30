@@ -914,7 +914,7 @@ ns.SETUP_STEPS = {
 		{ "windows.more", "c", "mock-window-set" },
 	} },
 	{ id = "win-look", area = "Windows", title = "Window look and controls", draw = "mock-window", built = true, rows = {
-		{ "windows.theme", "o", "behaviour", "Gives the windows near-black backgrounds, deep red borders and red highlights, with a faint red glow round each window." },
+		{ "windows.theme", "o", "mock-window" },
 		{ "windows.opacity", "c", "mock-window" },
 		{ "windows.panel", "c", "mock-window" },
 		{ "windows.accent", "c", "mock-window" },
