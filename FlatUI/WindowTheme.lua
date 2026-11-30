@@ -8,12 +8,15 @@ local DARK = {
 	["windows.panel"] = { 0.071, 0.031, 0.039 },
 }
 local MIN_ALPHA = 0.94
-local CALM = { window = { 0.239, 0.039, 0.055 }, part = { 0.137, 0.125, 0.133 } }
+local CALM = { window = { 0.239, 0.039, 0.055 }, part = { 0.137, 0.125, 0.133 }, trough = { 0.227, 0.063, 0.125 } }
+local BACKS = { trough = { 0.027, 0.024, 0.039 } }
+local PLATE = { KEY = "nameplates", ROWS = { targetColour = true, targetMarkColour = true, healthTextColour = true }, TEXT = { 0.949, 0.941, 1 },
+	CLASS = { WARLOCK = { 0.608, 0.349, 0.910 } }, CLASS_TEXT = { WARLOCK = { 0.690, 0.486, 1 } } }
 local CALM_AREA = "bags"
 local GLOW = { SIZE = 8, REST = 0.22, OVER = 0.42, STEP = 0.1 }
 local SIDES = { "top", "bottom", "left", "right" }
 local FADES = { top = { "VERTICAL", true }, bottom = { "VERTICAL", false }, left = { "HORIZONTAL", false }, right = { "HORIZONTAL", true } }
-local REFRESH = { "windows", "bags", "chat", "trinkets" }
+local REFRESH = { "windows", "bags", "chat", "trinkets", "nameplates" }
 
 local glows = setmetatable({}, { __mode = "k" })
 local driver
@@ -42,6 +45,65 @@ function ns.ThemeEdgeRGB(outline)
 		return calm[1], calm[2], calm[3]
 	end
 	return ns.WindowColour("general.border")
+end
+
+function ns.ThemeBackRGB(outline)
+	local back = outline ~= nil and Dark() and BACKS[outline.calm]
+	if back then
+		return back[1], back[2], back[3]
+	end
+	return ns.WindowColour("general.backdrop")
+end
+
+local function Stock(path)
+	local def = type(ns.Def) == "function" and ns.Def(path) or nil
+	local value = ns.Get(path)
+	return type(def) == "table" and type(def.default) == "string" and type(value) == "string" and value:lower() == def.default:lower()
+end
+
+function ns.ThemePlateRGB(row)
+	local path = PLATE.KEY .. "." .. row
+	if Dark() and PLATE.ROWS[row] and Stock(path) then
+		if row == "healthTextColour" then
+			return PLATE.TEXT[1], PLATE.TEXT[2], PLATE.TEXT[3]
+		end
+		local accent = DARK[KEY .. ".accent"]
+		return accent[1], accent[2], accent[3]
+	end
+	return ns.Colour(path)
+end
+
+function ns.ThemePlateStock(row)
+	return Dark() and PLATE.ROWS[row] == true and Stock(PLATE.KEY .. "." .. row)
+end
+
+function ns.ThemeTextRGB()
+	return PLATE.TEXT[1], PLATE.TEXT[2], PLATE.TEXT[3]
+end
+
+function ns.ThemeClassRGB(token)
+	local own = Dark() and type(token) == "string" and PLATE.CLASS[token]
+	if own then
+		return own[1], own[2], own[3]
+	end
+	local colours = RAID_CLASS_COLORS
+	local colour = type(token) == "string" and type(colours) == "table" and not ns.IsSecret(colours) and colours[token] or nil
+	if type(colour) ~= "table" or ns.IsSecret(colour) then
+		return nil
+	end
+	local r, g, b = colour.r, colour.g, colour.b
+	if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+		return r, g, b
+	end
+	return nil
+end
+
+function ns.ThemeClassTextRGB(token)
+	local own = Dark() and type(token) == "string" and PLATE.CLASS_TEXT[token]
+	if own then
+		return own[1], own[2], own[3]
+	end
+	return ns.ThemeClassRGB(token)
 end
 
 function ns.ThemeCalm(outline, tone)

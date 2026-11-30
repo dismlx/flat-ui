@@ -1862,7 +1862,8 @@ local function PaintCast(bar, record)
 	CoverArt(record)
 	record.option = barOption[bar]
 	local state, shield, otherwise = CastState(bar, record)
-	if state == "none" then
+	local banded = record.key == "nameplates" and type(ns.PlateCastBand) == "function" and ns.PlateCastBand(bar, record, state, shield, otherwise) == true
+	if state == "none" or banded then
 		if record.shown then
 			cover:Hide()
 			record.dim:Hide()
@@ -1871,6 +1872,10 @@ local function PaintCast(bar, record)
 		record.kick = nil
 		PaintBorder(bar, nil)
 		HideMarks(record)
+		if banded then
+			local r, g, b = ns.WindowColour("windows.accent")
+			PaintFlash(bar, record, "cast", r, g, b)
+		end
 		return
 	end
 	if state == "withheld" and not (CreateColor and cover.SetVertexColorFromBoolean) then
@@ -1981,6 +1986,9 @@ function ns.CastFill(key, bar, on)
 	end
 	if not on and record.flashTint ~= nil and not forbidden then
 		SetFlash(bar, record, nil)
+	end
+	if not on and record.band and type(ns.PlateCastBand) == "function" and not forbidden then
+		ns.PlateCastBand(bar, record, "none")
 	end
 	if changed then
 		Watch()

@@ -90,16 +90,18 @@ local function Want(frame, own)
 		return nil
 	end
 	if Opt("targetBar") == true and ns.PlateUnitFrame("target") == frame then
-		return ns.Colour(KEY .. ".targetBarColour")
+		local r, g, b = ns.Colour(KEY .. ".targetBarColour")
+		return r, g, b, "target"
 	end
 	if Opt("threat") == true and Opt("threatBar") == true then
 		local r, g, b = FromThreat(frame, own)
 		if r then
-			return r, g, b
+			return r, g, b, "threat"
 		end
 	end
 	if Opt("colours") == true then
-		return ReactionColour(unit)
+		local r, g, b = ReactionColour(unit)
+		return r, g, b, "reaction"
 	end
 	return nil
 end
@@ -138,6 +140,14 @@ function ns.PlateOverride(frame)
 		return false
 	end
 	return Want(frame, false) ~= nil
+end
+
+function ns.PlateTint(frame)
+	if not Asked() then
+		return nil
+	end
+	local r, _, _, kind = Want(frame, false)
+	return r ~= nil and kind or nil
 end
 
 local function Run(frame, fromGame)

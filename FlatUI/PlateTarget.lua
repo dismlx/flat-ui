@@ -178,7 +178,7 @@ local function Play(unit, row)
 	if not (rec and rec.flash) then
 		return
 	end
-	ns.SetOutlineColour(rec.outline, ns.Colour(KEY .. "." .. row))
+	ns.SetOutlineColour(rec.outline, ns.ThemePlateRGB(row))
 	ns.SetOutlineThickness(rec.outline, Thickness())
 	pcall(rec.flash.Stop, rec.flash)
 	if pcall(rec.flash.Play, rec.flash) then

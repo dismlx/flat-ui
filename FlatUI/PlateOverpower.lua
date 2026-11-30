@@ -470,7 +470,7 @@ local function Make(unitFrame)
 	icon:SetTexCoord(K.CROP, 1 - K.CROP, K.CROP, 1 - K.CROP)
 	rec.holder, rec.icon = holder, icon
 	MakeSwipe(rec)
-	rec.outline = ns.Outline(holder, holder)
+	rec.outline = ns.ThemeOutline(ns.Outline(holder, holder))
 	ns.SetOutline(rec.outline, true, true)
 	local edges, level = rec.outline and rec.outline.holder, Ask(holder.GetFrameLevel, holder)
 	if rec.swipe and type(edges) == "table" and type(level) == "number" then

@@ -13,6 +13,7 @@
 Config.lua
 Core.lua
 WindowTheme.lua
+ThemeBand.lua
 TestMode.lua
 TestUnits.lua
 TestHud.lua
@@ -37,6 +38,7 @@ PlateQuest.lua
 PlateCombo.lua
 PlateTarget.lua
 PlateMark.lua
+PlatePaint.lua
 PlateSpread.lua
 CombatBurst.lua
 CombatTextSpells.lua

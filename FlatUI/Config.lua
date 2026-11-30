@@ -2149,7 +2149,7 @@ ns.PAGES = {
 		{ section = "Look" },
 		{ key = "theme", kind = "choice", default = "flat", label = "Theme", segments = true, changed = "ThemeChanged",
 			choices = { { "flat", "Flat" }, { "dark", "Starcaller Dark Side" } },
-			tip = "Starcaller Dark Side gives the game's windows, Flat UI's own windows (bags and bank, gear comparison, item finder, trinket queue, What's new, copy boxes) and the options window near-black backgrounds and deep red borders, with titles, the chosen tab, highlights and ticked check boxes in a deep red, and a faint red glow round each window that brightens a little while you point at it. Your colours below and the options window's accent stay as you set them, for Flat." },
+			tip = "Starcaller Dark Side gives the game's windows, Flat UI's own windows (bags and bank, gear comparison, item finder, trinket queue, What's new, copy boxes) and the options window near-black backgrounds and deep red borders, with titles, the chosen tab, highlights and ticked check boxes in a deep red, and a faint red glow round each window that brightens a little while you point at it. Flat UI's nameplates take its bar look too: a glowing band on health and cast bars in a near-black trough, a crimson border on your target and crimson edges on auras. Your colours below and the options window's accent stay as you set them, for Flat." },
 		{ key = "opacity", kind = "number", default = 80, min = 0, max = 100, step = 5, unit = "%", label = "Window opacity" },
 		{ key = "panel", kind = "colour", default = "ff1e1e1e", label = "Button and slot colour" },
 		{ key = "accent", kind = "colour", default = "ffd9d9d9", label = "Highlight colour" },
