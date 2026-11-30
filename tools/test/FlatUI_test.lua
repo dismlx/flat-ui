@@ -176,7 +176,8 @@ TOC.help = "/flatui - the settings window\n/flatui options - the page in the gam
 	.. "/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work\n"
 	.. "/flatui taint - the action button click path, checked for values an add-on changed\n"
 	.. "/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you\n"
-	.. "/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - whether each of those can be changed, out of combat"
+	.. "/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - whether each of those can be changed, out of combat\n"
+	.. "/flatui giveback - puts back the game's own settings, action bars and Edit Mode layout Flat UI changed, so Flat UI can be turned off"
 function TOC.lines(text)
 	local list = {}
 	for line in (text .. "\n"):gmatch("(.-)\n") do
@@ -18649,6 +18650,171 @@ end)
 
 TOC.guard(function()
 	local SPARK = "outlineModeShowLootEffectWhenDisabled"
+	local GAME = { alwaysCompareItems = "1", questTextContrast = "0", showInGameNavigation = "0", [SPARK] = "0", cameraDistanceMaxZoomFactor = "1.9" }
+	local OPTIONS = { ["general.scaleOn"] = true, ["general.scale"] = 72, ["chat.compareShift"] = true, ["windows.npc"] = true, ["windows.questPages"] = true,
+		["errands.enabled"] = true, ["errands.navigation"] = true, ["general.questSparkle"] = true }
+	local function count(W)
+		return #W.cvarWrites
+	end
+	local W = newWorld({ cvars = GAME, saved = { options = OPTIONS } })
+	W.login()
+	W.change("general.scale", 70)
+	W.advance(1)
+	W.change("general.cameraZoom", true)
+	W.change("nameplates.maxDistance", 40)
+	W.advance(1)
+	local held = W.status()
+	check("give back: Flat UI wrote the game's settings and /flatui status lists what it changed", W.cvars.uiscale == "0.7" and W.cvars.useUiScale == "1"
+		and W.cvars.alwaysCompareItems == "0" and W.cvars.questTextContrast == "4" and W.cvars.showInGameNavigation == "1" and W.cvars[SPARK] == "1"
+		and W.cvars.cameraDistanceMaxZoomFactor ~= "1.9" and W.cvars.nameplateMaxDistance == "40" and has(held, "Game setup: Flat UI changed the game's UI scale, item comparison")
+		and has(held, "camera distance and game settings changed on Flat UI's pages. /flatui giveback puts the game's own back."), held)
+	local said = W.slash("giveback")
+	check("give back: every value Flat UI wrote is the game's own again, the UI scale through Custom UI scale's own way back", W.cvars.uiscale == "0.64" and W.cvars.useUiScale == "0"
+		and W.cvars.alwaysCompareItems == "1" and W.cvars.questTextContrast == "0" and W.cvars.showInGameNavigation == "0" and W.cvars[SPARK] == "0"
+		and W.cvars.cameraDistanceMaxZoomFactor == "1.9" and W.cvars.nameplateMaxDistance == "45.000000", said)
+	check("give back: the records are gone", W.env.FlatUIDB.scaleGame == nil and W.env.FlatUIDB.compareGame == nil and W.env.FlatUIDB.questContrastGame == nil
+		and W.env.FlatUIDB.navigationGame == nil and W.env.FlatUIDB.sparkleGame == nil and W.env.FlatUIDB.cameraGame == nil and W.env.FlatUIDB.gameCVars == nil)
+	check("give back: one chat line says what came back and that Flat UI can be turned off", select(2, said:gsub("\n", "")) == 0
+		and has(said, "Flat UI: gave back the game's own UI scale, item comparison, quest page contrast, in-game navigation, graphics settings for the quest sparkle, camera distance and game settings changed on Flat UI's pages.")
+		and has(said, "It is safe to turn Flat UI off now. Until a /reload it leaves the game's settings alone.") and not has(said, "Not given back"), said)
+	local writes = count(W)
+	W.advance(2)
+	W.fire("PLAYER_ENTERING_WORLD", false, false)
+	W.fire("UI_SCALE_CHANGED")
+	W.change("general.scale", 80)
+	W.change("chat.compareShift", false)
+	W.change("chat.compareShift", true)
+	W.change("general.questSparkle", false)
+	W.change("general.questSparkle", true)
+	W.change("errands.navigation", false)
+	W.change("errands.navigation", true)
+	W.advance(2)
+	check("give back: until a reload Flat UI writes none of them again, whatever changes", count(W) == writes and W.cvars.uiscale == "0.64" and W.cvars.alwaysCompareItems == "1"
+		and has(W.status(), "Game setup: given back. Flat UI leaves the game's settings alone until a /reload."), count(W) - writes)
+	local again = W.slash("giveback")
+	check("give back a second time: nothing is left to give back, and it says so", has(again, "Flat UI: nothing of the game's setup was changed, so there is nothing to give back."), again)
+	local H = newWorld({ cvars = GAME, saved = { options = OPTIONS } })
+	H.login()
+	H.advance(1)
+	H.change("nameplates.maxDistance", 40)
+	H.advance(1)
+	H.setCVarByPlayer("nameplateMaxDistance", "38")
+	H.setCVarByPlayer("alwaysCompareItems", "1")
+	H.advance(2)
+	H.slash("giveback")
+	check("give back: a value she changed herself after Flat UI wrote it is left as she set it", H.cvars.nameplateMaxDistance == "38" and H.cvars.alwaysCompareItems == "1"
+		and H.env.FlatUIDB.gameCVars == nil, H.cvars.nameplateMaxDistance)
+	local F = newWorld({ cvars = GAME, saved = { options = OPTIONS } })
+	F.login()
+	F.advance(1)
+	F.combat = true
+	local fight = F.slash("giveback")
+	check("give back in a fight: nothing is written until it ends, and it says so", fight == "Flat UI: the game's setup is given back when the fight ends." and F.cvars.alwaysCompareItems == "0", fight)
+	F.combat = false
+	F.fire("PLAYER_REGEN_ENABLED")
+	check("give back in a fight: when it ends the values come back", F.cvars.alwaysCompareItems == "1" and F.cvars.questTextContrast == "0" and #F.violations == 0 and #F.errors == 0,
+		F.cvars.alwaysCompareItems)
+	local N = newWorld()
+	N.login()
+	N.advance(1)
+	local nothing = N.slash("giveback")
+	check("give back with nothing changed: it says so, and nothing raises", has(nothing, "nothing of the game's setup was changed") and #N.errors == 0, nothing)
+end)
+
+TOC.guard(function()
+	local W = newWorld({ worldText = true, uiSize = true, saved = { options = { ["combattext.enabled"] = true } } })
+	W.login()
+	W.flush()
+	local records = W.env.FlatUIDB.cvars or {}
+	local game, wrote = {}, 0
+	for name, rec in pairs(records) do
+		game[name] = rec.game
+		wrote = wrote + ((W.cvars[name] ~= rec.game) and 1 or 0)
+	end
+	check("give back, combat text: Flat UI wrote the game's combat text settings and kept the game's values", wrote > 0 and has(W.status(), "combat text settings"), wrote .. " " .. W.status())
+	local said = W.slash("giveback")
+	local back = true
+	for name, value in pairs(game) do
+		back = back and W.cvars[name] == value
+	end
+	check("give back, combat text: each is the game's own again at once, not only at logout, and the records go", back and W.env.FlatUIDB.cvars == nil and has(said, "combat text settings"), said)
+	local writes = #W.cvarWrites
+	W.fire("PLAYER_LOGOUT")
+	W.fire("CVAR_UPDATE", "enableFloatingCombatText", "1")
+	W.advance(2)
+	check("give back, combat text: nothing is written again before a reload", #W.cvarWrites == writes and #W.errors == 0, #W.cvarWrites - writes)
+end)
+
+TOC.guard(function()
+	local function macros(W, env)
+		W.macros = {}
+		local function find(name)
+			for index, macro in ipairs(W.macros) do
+				if macro.name == name then
+					return index
+				end
+			end
+			return 0
+		end
+		env.GetMacroIndexByName = function(name) return find(name) end
+		env.GetMacroInfo = function(index)
+			local macro = W.macros[index]
+			if macro then
+				return macro.name, macro.icon, macro.body
+			end
+		end
+		env.GetNumMacros = function() return #W.macros, 0 end
+		env.CreateMacro = function(name, icon, body)
+			W.macros[#W.macros + 1] = { name = name, icon = icon, body = body }
+			return #W.macros
+		end
+		env.EditMacro = function(index, name, icon, body)
+			local macro = W.macros[index]
+			if macro then
+				macro.body = body or macro.body
+			end
+			return index
+		end
+		env.DeleteMacro = function(index)
+			if W.combat then
+				bad(W, "DeleteMacro in a fight")
+			end
+			table.remove(W.macros, index)
+		end
+		W.onBar = {}
+		env.GetActionInfo = function(slot) return W.onBar[slot] and "macro" or nil end
+		env.C_ActionBar = env.C_ActionBar or {}
+		env.C_ActionBar.GetActionText = function(slot) return W.onBar[slot] end
+	end
+	local function names(W)
+		local list = {}
+		for _, macro in ipairs(W.macros) do
+			list[#list + 1] = macro.name
+		end
+		return table.concat(list, ",")
+	end
+	local saved = { options = { ["consumables.enabled"] = true, ["consumables.drink"] = true, ["consumables.health"] = true } }
+	local W = newWorld({ saved = saved, beforeLoad = macros })
+	W.login()
+	W.advance(3)
+	check("give back, macros: Flat UI made its two macros and keeps their names for the account", names(W) == "Flat UI Drink,Flat UI Health"
+		and type(W.env.FlatUIDB.consumables) == "table" and has(W.status(), "macro list"), names(W) .. " " .. W.status())
+	local said = W.slash("giveback")
+	check("give back, macros: both are deleted from the macro list and the account forgets them", names(W) == "" and (W.env.FlatUIDB.consumables == nil or next(W.env.FlatUIDB.consumables) == nil)
+		and has(said, "macro list") and not has(said, "Not given back"), said)
+	W.advance(3)
+	check("give back, macros: they are not made again until a reload", names(W) == "", names(W))
+	local B = newWorld({ saved = saved, beforeLoad = macros })
+	B.login()
+	B.advance(3)
+	B.onBar[5] = "Flat UI Drink"
+	local kept = B.slash("giveback")
+	check("give back, macros: one on an action bar stays, and the line says so plainly", names(B) == "Flat UI Drink"
+		and has(kept, "Not given back: Flat UI Drink is on an action bar or the cursor, so it stays until you drag it off.") and has(kept, "It is safe to turn Flat UI off now."), kept)
+end)
+
+TOC.guard(function()
+	local SPARK = "outlineModeShowLootEffectWhenDisabled"
 	local function writes(W)
 		local n = 0
 		for _, write in ipairs(W.cvarWrites) do
@@ -21647,6 +21813,7 @@ for _, path in ipairs({
 end
 local missingProbe = {}
 covered["general.handsOff"] = true
+covered["movers.leaveOthers"], covered["general.giveBack"] = true, true
 covered["general.menuButton"], covered["general.menuOpens"] = true, true
 covered["general.questSparkle"] = true
 covered["swing.autoShot"], covered["swing.autoShotColour"] = true, true
@@ -40361,7 +40528,7 @@ TOC.guard(function()
 	check("no Edit Mode manager: nothing raises", allClean(W3), problems(W3))
 end)
 
-for _, addon in ipairs({ "MoveAny", "MoveAnything", "BlizzMove", "EditModeExpanded", "TweaksForever" }) do
+for _, addon in ipairs({ "MoveAny", "BlizzMove", "EditModeExpanded", "TweaksForever" }) do
 	local saved = opt({}, { UIErrorsFrame = { point = "TOP", x = -304, y = -320, kind = "hud" } })
 	local W = mwBefore({ saved = saved }, function(W) W.loadedAddons[addon] = true end)
 	check(addon .. " loaded: no frame is moved and nothing is watched", pts(W, W.env.UIErrorsFrame) == "TOP>UIParent:TOP 0,-122 @1" and W.registrants("EditMode.Enter") == 1 and runningFrames(W) == 0)
@@ -40372,6 +40539,136 @@ for _, addon in ipairs({ "MoveAny", "MoveAnything", "BlizzMove", "EditModeExpand
 	W.editMode(true)
 	check(addon .. " loaded: Edit Mode opens nothing", #W.shownHandles() == 0 and allClean(W), problems(W))
 end
+TOC.MA = {}
+function TOC.MA.data(frames, extra)
+	local db = { characters = { ["Realm Mara"] = { profile = "Mine" }, ["Realm Other"] = { profile = "Theirs" } },
+		profiles = { default = { name = "default", frames = {} }, Mine = { name = "Mine", frames = frames }, Theirs = { name = "Theirs", frames = { AlertFrame = { pos = { "BOTTOM", "UIParent", "BOTTOM", 0, 0 } } } } } }
+	db.profiles.Mine.frames = deepcopy(frames)
+	for key, value in pairs(extra or {}) do
+		db[key] = value
+	end
+	return db
+end
+function TOC.MA.world(saved, db, prep, loaded)
+	return mwBefore({ saved = saved, character = "Mara - Realm" }, function(W)
+		W.loadedAddons.MoveAnything = loaded ~= false
+		W.env.MADB = db
+		W.env.MovAny = db ~= nil and {} or nil
+		if prep then
+			prep(W)
+		end
+	end)
+end
+TOC.MA.SPOTS = { UIErrorsFrame = { point = "TOP", x = -304, y = -320, kind = "hud" }, AlertFrame = { point = "BOTTOM", x = 140, y = 500, kind = "hud" },
+	ZoneTextFrame = { point = "TOP", x = 40, y = -200, kind = "hud" } }
+TOC.MA.FRAMES = { UIErrorsFrame = { name = "UIErrorsFrame", pos = { "TOP", "UIParent", "TOP", 0, -50 } }, PlayerBuffsMover = { name = "PlayerBuffsMover", scale = 0.8 },
+	ZoneTextFrame = { name = "ZoneTextFrame", orgPos = { "TOP", "UIParent", "TOP", 0, -100 } }, AlertFrame = { name = "AlertFrame", pos = { "BOTTOM", "UIParent", "BOTTOM", 0, 0 }, disabled = true } }
+TOC.guard(function()
+	local W = TOC.MA.world(opt({}, TOC.MA.SPOTS), TOC.MA.data(TOC.MA.FRAMES))
+	local said = table.concat(W.out, "|")
+	check("MoveAnything: a frame it moves for this character is left where the game has it, and the frames it does not hold are moved",
+		pts(W, W.env.UIErrorsFrame) == "TOP>UIParent:TOP 0,-122 @1" and pts(W, W.env.AlertFrame) ~= "BOTTOM>UIParent:BOTTOM 0,128 @1" and W.line("Movers") == "Movers: on, 2 moved",
+		pts(W, W.env.UIErrorsFrame) .. " " .. W.line("Movers"))
+	check("MoveAnything: an entry it keeps but turned off, and an entry it only knows of, are not counted as its frames",
+		not has(W.status(), "Alerts") and not has(W.status(), "Zone text") and pts(W, W.env.ZoneTextFrame) ~= "TOP>UIParent:TOP 0,-100 @1", W.status())
+	check("MoveAnything: one chat line names how many frames are left to it, without the addon's name",
+		said == "Flat UI: 2 frames are placed by another addon, so Flat UI leaves them to it: Buffs, Error text. /flatui status lists them." and not has(said, "MoveAnything"), said)
+	check("MoveAnything: /flatui status says the same", has(W.status(), "Left to another addon: 2 frames: Buffs, Error text.") and not has(W.status(), "MoveAnything"), W.status())
+	W.slash("move")
+	check("MoveAnything: a frame left to it has no handle, the others have one", W.handle("Error text") == nil and W.handle("Alerts") ~= nil)
+	W.slash("move")
+	W.gamePlaces("UIErrorsFrame", "TOP", 0, -50)
+	W.run(2)
+	check("MoveAnything: when it puts its frame back, Flat UI does not move it again", pts(W, W.env.UIErrorsFrame) == "TOP>UIParent:TOP 0,-50 @1" and allClean(W), pts(W, W.env.UIErrorsFrame) .. problems(W))
+	W.run(2)
+	W.flush()
+	check("MoveAnything: the chat line is said once", #W.out == 0 or not has(table.concat(W.out, "|"), "placed by another addon"), table.concat(W.out, "|"))
+	W.env.MADB.profiles.Mine.frames.UIErrorsFrame = nil
+	W.run(3)
+	W.flush()
+	check("MoveAnything: a frame it lets go of is placed by Flat UI again", pts(W, W.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1" and has(W.status(), "Left to another addon: 1 frame: Buffs."),
+		pts(W, W.env.UIErrorsFrame) .. " " .. W.status())
+end)
+TOC.guard(function()
+	local W = TOC.MA.world(opt({ ["movers.leaveOthers"] = false }, TOC.MA.SPOTS), TOC.MA.data(TOC.MA.FRAMES))
+	check("MoveAnything, Leave frames MoveAnything moves off: Flat UI places its frames too and says so in /flatui status, with no chat line",
+		pts(W, W.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1" and has(W.status(), "Another frame mover is loaded. Flat UI places the frames it places too")
+		and not has(table.concat(W.out, "|"), "another addon"), pts(W, W.env.UIErrorsFrame))
+	W.change("movers.leaveOthers", true)
+	W.flush()
+	W.slash("move")
+	check("MoveAnything, the row turned on: the frame is left to it from then on", W.handle("Error text") == nil and has(W.status(), "Left to another addon: 2 frames: Buffs, Error text."), W.status())
+end)
+TOC.guard(function()
+	local saved = opt({}, TOC.MA.SPOTS)
+	local missing = TOC.MA.world(saved, nil, nil, false)
+	check("MoveAnything missing: every frame is moved, no status line, no chat line and nothing raises",
+		pts(missing, missing.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1" and not has(missing.status(), "another addon") and not has(missing.status(), "frame mover")
+		and #missing.out == 0 and allClean(missing), problems(missing))
+	local noData = TOC.MA.world(saved, nil, nil, true)
+	check("MoveAnything loaded with no saved data: every frame is moved and nothing raises", pts(noData, noData.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1"
+		and has(noData.status(), "Left to another addon: none of the frames Flat UI places.") and allClean(noData), noData.status())
+	local other = TOC.MA.world(saved, TOC.MA.data(TOC.MA.FRAMES), function(W) W.character = "Zed - Realm" end)
+	check("MoveAnything: a character with no entry of its own uses its default profile, and the frames of another character are not left to it",
+		pts(other, other.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1" and pts(other, other.env.AlertFrame) ~= "BOTTOM>UIParent:BOTTOM 0,128 @1", pts(other, other.env.UIErrorsFrame))
+	local gone = TOC.MA.data(TOC.MA.FRAMES)
+	gone.characters["Realm Mara"].profile = "Deleted"
+	gone.profiles.default.frames = { UIErrorsFrame = { pos = { "TOP", "UIParent", "TOP", 0, -50 } } }
+	local fallback = TOC.MA.world(saved, gone)
+	check("MoveAnything: a profile that is gone falls back to default", pts(fallback, fallback.env.UIErrorsFrame) == "TOP>UIParent:TOP 0,-122 @1"
+		and has(fallback.status(), "Left to another addon: 1 frame: Error text."), fallback.status())
+	local odd = { characters = "x", profiles = { default = { frames = { [1] = true, UIErrorsFrame = "moved", AlertFrame = { pos = SECRET }, ZoneTextFrame = Secret(true),
+		BuffFrame = { hidden = true, scale = SECRET } } } } }
+	local O = TOC.MA.world(saved, odd)
+	check("MoveAnything with odd or secret data: nothing raises, an odd entry is skipped and says so, a readable one still counts",
+		allClean(O) and pts(O, O.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1" and pts(O, O.env.AlertFrame) ~= "BOTTOM>UIParent:BOTTOM 0,128 @1"
+		and has(O.status(), "Left to another addon: 1 frame: Buffs.") and has(O.status(), "could not be read and are skipped"), problems(O) .. " " .. O.status())
+	for _, bad in ipairs({ "text", 5, SECRET, { profiles = SECRET }, { profiles = { default = "x" } }, { profiles = { default = { frames = SECRET } } } }) do
+		local B = TOC.MA.world(saved, bad)
+		check("MoveAnything with saved data of the wrong shape: nothing raises and every frame is moved", allClean(B) and pts(B, B.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1",
+			problems(B))
+	end
+	local secretName = TOC.MA.world(saved, TOC.MA.data(TOC.MA.FRAMES), function(W) W.characterFault = "secret" end)
+	check("MoveAnything with a withheld character name: the default profile is read and nothing raises", allClean(secretName)
+		and pts(secretName, secretName.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1", problems(secretName))
+end)
+TOC.guard(function()
+	local function methods(W)
+		W.asked = {}
+		local list = {}
+		for _, name in ipairs({ "GetWidth", "GetHeight", "IsShown", "GetFrameStrata", "GetFrameLevel", "IsProtected" }) do
+			list[name] = function(frame, ...)
+				return frame[name](frame, ...)
+			end
+		end
+		list.GetParent = function(frame)
+			W.asked[frame] = true
+			return frame:GetParent()
+		end
+		W.env.GetFrameMetatable = function()
+			return { __index = list }
+		end
+	end
+	local saved = opt({ ["hide.enabled"] = true, ["hide.errors"] = true, ["hide.zoneText"] = true }, {})
+	local W = TOC.MA.world(saved, TOC.MA.data({ UIErrorsFrame = { hidden = true } }), methods)
+	W.run(1)
+	check("MoveAnything: Flat UI does not try to hide a frame it hides, and still hides another ticked frame", not W.asked[W.env.UIErrorsFrame] and W.asked[W.env.ZoneTextFrame] == true
+		and #W.errors == 0, table.concat(W.errors, " | "))
+	local off = TOC.MA.world(opt({ ["hide.enabled"] = true, ["hide.errors"] = true, ["movers.leaveOthers"] = false }, {}), TOC.MA.data({ UIErrorsFrame = { hidden = true } }), methods)
+	off.run(1)
+	check("MoveAnything, Leave frames MoveAnything moves off: Flat UI hides the frame too", off.asked[off.env.UIErrorsFrame] == true)
+end)
+TOC.guard(function()
+	local saved = opt({}, { UIErrorsFrame = { point = "TOP", x = -304, y = -320, kind = "hud" }, PlayerFrame = { point = "TOPLEFT", x = 200, y = -200, kind = "hud" } })
+	local W = mwBefore({ saved = saved, combat = true }, function() end)
+	local said = table.concat(W.out, "|")
+	check("login in a fight: one chat line names the protected frame that moves when the fight ends", has(said, "Flat UI: you came in during a fight, so Player frame moves into place when it ends.")
+		and select(2, said:gsub("came in during a fight", "")) == 1, said)
+	W.combat = false
+	W.fire("PLAYER_REGEN_ENABLED")
+	W.flush()
+	check("login in a fight: after the fight the frame is placed and nothing raised", pts(W, W.env.PlayerFrame) ~= nil and allClean(W), problems(W))
+end)
 TOC.guard(function()
 	local saved = opt({}, { UIErrorsFrame = { point = "TOP", x = -304, y = -320, kind = "hud" } })
 	local W = mwBefore({ saved = saved }, function(W)
@@ -58308,11 +58605,54 @@ TOC.guard(function()
 		check("barkeep: the Reload click saves a main bar once: the spot on UIParent, no second anchor, not in the default position", W.em.saves == 1 and table.concat(W.em.log, ",") == "save,reload" and e ~= nil and row.anchorInfo.point == e.point
 			and row.anchorInfo.relativeTo == "UIParent" and row.anchorInfo.relativePoint == e.point and near(row.anchorInfo.offsetX, e.x, 1e-6) and near(row.anchorInfo.offsetY, e.y, 1e-6)
 			and row.anchorInfo2 == nil and row.isInDefaultPosition == false, W.em.saves .. " " .. rowText(W, "MainActionBar"))
-		check("barkeep: the payload has the presets first and the layout in use unchanged", payload ~= nil and #payload.layouts == 4 and payload.layouts[1].layoutType == 0 and payload.layouts[2].layoutType == 0
-			and payload.layouts[3].layoutType == 0 and payload.layouts[4].layoutName == "Main" and payload.activeLayout == 4 and W.em.active == 4 and #W.em.saved == 1, payload and #payload.layouts)
+		check("barkeep: the payload has the presets first, her layout Main unchanged, and its copy named Flat UI as the layout in use", payload ~= nil and #payload.layouts == 5
+			and payload.layouts[1].layoutType == 0 and payload.layouts[2].layoutType == 0 and payload.layouts[3].layoutType == 0 and payload.layouts[4].layoutName == "Main"
+			and payload.layouts[5].layoutName == "Flat UI" and payload.layouts[5].layoutType == 2 and payload.activeLayout == 5 and W.em.active == 5 and #W.em.saved == 2
+			and rowText(W, "MainActionBar", 4):find("default=true", 1, true) ~= nil, payload and #payload.layouts)
 		check("barkeep: the game places the bar from the layout, no other row was changed, and the handle has no moved-back text", e ~= nil and atSpot(W, "MainActionBar", e)
 			and W.emRow("MultiBarBottomLeft").isInDefaultPosition == true and W.handleText("Main action bar") == "Main action bar" and allClean(W), pts(W, W.env.MainActionBar) .. problems(W))
-		check("barkeep: the status says where the bar is kept", has(W.status(), "Kept in the Edit Mode layout Main: Main action bar."), W.status())
+		check("barkeep: the status says where the bar is kept", has(W.status(), "Kept in the Edit Mode layout Flat UI: Main action bar."), W.status())
+	end)
+
+	TOC.guard(function()
+		local W = mw({ layout = LAYOUT })
+		local mainBefore = rowText(W, "MainActionBar", 4)
+		W.slash("move")
+		W.drag("Main action bar", 400, 300)
+		W.flush()
+		W.run(0.6)
+		check("her own layout: a moved bar is offered for a new layout named Flat UI, never for her layout Main", noticeShown(W)
+			and W.textFrame("Reload to keep moved bars in a new Edit Mode layout named Flat UI.") ~= nil and W.em.saves == 0, W.em.saves)
+		reload(W)
+		local copy = W.em.saved[2]
+		check("her own layout: the Reload click copies Main into a character layout named Flat UI, puts the bar there and makes it active, and Main is as it was",
+			W.em.saves == 1 and #W.em.saved == 2 and copy ~= nil and copy.layoutName == "Flat UI" and copy.layoutType == 2 and W.em.active == 5
+			and rowText(W, "MainActionBar", 4) == mainBefore and rowText(W, "MainActionBar", 5):find("default=false", 1, true) ~= nil
+			and W.env.FlatUICharDB.layoutGame ~= nil and W.env.FlatUICharDB.layoutGame.name == "Main" and allClean(W), W.em.saves .. " " .. #W.em.saved .. " " .. W.em.active .. " " .. rowText(W, "MainActionBar", 4))
+		check("her own layout: /flatui status lists the layout to give back", has(W.status(), "Edit Mode layout"), W.status())
+		local said = W.slash("giveback")
+		check("her own layout, give back: Main is the active layout again, untouched, out of combat, and the line names it", W.em.active == 4 and rowText(W, "MainActionBar", 4) == mainBefore
+			and has(said, "Edit Mode layout") and has(said, "It is safe to turn Flat UI off now.") and W.env.FlatUICharDB.layoutGame == nil and allClean(W), said .. " " .. W.em.active)
+		W.drag("Main action bar", 500, 300)
+		W.flush()
+		W.run(0.6)
+		check("her own layout, given back: no new layout is offered until a reload", W.ns.LayoutSpots.ReloadButton() == nil or not noticeShown(W))
+		local O = mw({ layout = LAYOUT, saved = { options = { ["movers.presetLayout"] = "leave" } } })
+		O.slash("move")
+		O.drag("Main action bar", 400, 300)
+		O.flush()
+		O.run(0.6)
+		check("her own layout with Leave the layout as it is: nothing is offered or saved, and the status says Flat UI leaves it", not noticeShown(O) and O.em.saves == 0
+			and has(O.status(), "Edit Mode layout Main is your own, and Flat UI leaves it as it is: moved bars go back to the game's spot in a fight."), O.status())
+		local E = mw({ layout = LAYOUT })
+		E.env.FlatUIDB.layoutBefore = { ["1:Main"] = { MainActionBar = { anchor = { point = "BOTTOM", relativeTo = "UIParent", relativePoint = "BOTTOM", offsetX = 0, offsetY = 0 }, anchor2 = false,
+			default = true, wrote = { point = "BOTTOM", relativePoint = "BOTTOM", x = 0, y = 200 } } } }
+		local older = E.slash("giveback")
+		check("give back with bar spots an earlier version saved in her layout: the line says plainly they stay", has(older, "Not given back: bar spots an earlier Flat UI saved in your Edit Mode layout Main stay; set them in Edit Mode."), older)
+		local U = mw({ layout = { systems = true, bars = true, layouts = { flat = true, active = 5 } } })
+		local unknown = U.slash("giveback")
+		check("give back with the Flat UI layout made active by an earlier version: it stays in use, and the line says plainly why", U.em.active == 5
+			and has(unknown, "the Edit Mode layout named Flat UI stays in use, as an earlier version did not keep which one you had; choose yours in Edit Mode") and allClean(U), unknown)
 	end)
 
 	TOC.guard(function()
@@ -58391,7 +58731,7 @@ TOC.guard(function()
 		W.flush()
 		W.run(1)
 		check("barkeep: after the click another ApplyAll saves nothing and offers nothing", W.em.saves == 1 and allClean(W), W.em.saves)
-		local R = mw({ layout = { systems = true, bars = true, layouts = { refuse = true } }, saved = opt({}, SPOT) })
+		local R = mw({ layout = { systems = true, bars = true, layouts = { refuse = true, flat = true, active = 5 } }, saved = opt({}, SPOT) })
 		reload(R)
 		R.fire("EDIT_MODE_LAYOUTS_UPDATED")
 		R.fire("PLAYER_ENTERING_WORLD")
@@ -58403,7 +58743,7 @@ TOC.guard(function()
 		R.flush()
 		R.run(1)
 		check("barkeep: and it is not offered or saved again", R.em.saves == 1 and atSpot(R, "MainActionBar", SPOT.MainActionBar) and allClean(R), R.em.saves .. " " .. pts(R, R.env.MainActionBar))
-		local F = mw({ layout = { systems = true, bars = true, layouts = { fail = true } }, saved = opt({}, SPOT) })
+		local F = mw({ layout = { systems = true, bars = true, layouts = { fail = true, flat = true, active = 5 } }, saved = opt({}, SPOT) })
 		reload(F)
 		check("barkeep: a save that raises is refused, nothing reloads, the bar stays where it was put, and nothing is raised", has(F.status(), "Main action bar: Edit Mode did not take the saved spot")
 			and not has(F.status(), "Kept in the Edit Mode layout") and (F.reloads or 0) == 0 and atSpot(F, "MainActionBar", SPOT.MainActionBar) and allClean(F), F.status() .. problems(F))
@@ -58669,11 +59009,12 @@ TOC.guard(function()
 		}
 		check("bblayout: a writer is taken", LS.AddWriter("dummy", writer) == true and LS.AddWriter("bad", {}) == false and LS.WriterState("dummy") == nil, tostring(LS.WriterState("dummy")))
 		W.run(0.1)
-		check("bblayout: it is offered at the next frame, the line says bar changes, and nothing is written yet", calls.wanted >= 1 and calls.write == 0 and LS.WriterState("dummy") == "pending" and noticeShown(W)
-			and W.textFrame("Reload to keep bar changes in the Edit Mode layout.") ~= nil and W.em.saves == 0, calls.wanted .. " " .. calls.write .. " " .. tostring(LS.WriterState("dummy")))
+		check("bblayout: it is offered at the next frame, in a new layout named Flat UI as Main is hers, and nothing is written yet", calls.wanted >= 1 and calls.write == 0 and LS.WriterState("dummy") == "pending" and noticeShown(W)
+			and W.textFrame("Reload to keep moved bars in a new Edit Mode layout named Flat UI.") ~= nil and W.em.saves == 0, calls.wanted .. " " .. calls.write .. " " .. tostring(LS.WriterState("dummy")))
 		press(W)
-		local record = W.env.FlatUIDB.layoutBefore["1:Main"]
-		check("bblayout: the click writes it once, in the saved layout, and keeps the earlier value", calls.write == 1 and W.em.saves == 1 and W.em.saved[1].systems[1].isInDefaultPosition == false
+		local record = W.env.FlatUIDB.layoutBefore["2:Flat UI"]
+		check("bblayout: the click writes it once, in the Flat UI copy, keeps the earlier value, and leaves Main as it was", calls.write == 1 and W.em.saves == 1
+			and W.em.saved[2].systems[1].isInDefaultPosition == false and W.em.saved[1].systems[1].isInDefaultPosition == true
 			and record and record.settings.MainActionBar.isInDefaultPosition == true and allClean(W), calls.write .. " " .. W.em.saves)
 		LS.Recheck()
 		W.flush()
@@ -58687,8 +59028,8 @@ TOC.guard(function()
 		check("bblayout: and when it is not wanted any more it is kept", LS.WriterState("dummy") == "kept" and not has(W.status(), "Dummy writer"), tostring(LS.WriterState("dummy")))
 		check("bblayout: Unwrite says a setting was written and the line shows", LS.Unwrite("dummy") == true and LS.WriterState("dummy") == "pending" and noticeShown(W), tostring(LS.WriterState("dummy")))
 		press(W)
-		check("bblayout: the click puts the value back and drops the record", W.em.saved[1].systems[1].isInDefaultPosition == true and W.env.FlatUIDB.layoutBefore["1:Main"] == nil and W.em.saves == 2 and calls.write == 1
-			and LS.WriterState("dummy") == nil, W.em.saves .. " " .. tostring(W.env.FlatUIDB.layoutBefore["1:Main"]))
+		check("bblayout: the click puts the value back and drops the record", W.em.saved[2].systems[1].isInDefaultPosition == true and W.env.FlatUIDB.layoutBefore["2:Flat UI"] == nil and W.em.saves == 2 and calls.write == 1
+			and LS.WriterState("dummy") == nil, W.em.saves .. " " .. tostring(W.env.FlatUIDB.layoutBefore["2:Flat UI"]))
 		check("bblayout: a writer with nothing written has nothing to put back", LS.Unwrite("dummy") == false and LS.WriterState("dummy") == nil, tostring(LS.WriterState("dummy")))
 
 		local N = mw({ layout = LAYOUT, saved = opt({}, SPOT) })
@@ -58975,15 +59316,15 @@ TOC.guard(function()
 		end
 		local W = world()
 		reload(W)
-		local record = W.env.FlatUIDB.layoutBefore and W.env.FlatUIDB.layoutBefore["1:Main"] and W.env.FlatUIDB.layoutBefore["1:Main"].MainActionBar
-		check("barkeep: the row Edit Mode had is recorded before the first write, with its second anchor", W.em.saves == 1 and record ~= nil and record.anchor.offsetX == 33 and record.anchor.offsetY == 44
-			and record.default == false and record.anchor2 and record.anchor2.offsetX == 5, W.em.saves)
+		local record = W.env.FlatUIDB.layoutBefore and W.env.FlatUIDB.layoutBefore["2:Flat UI"] and W.env.FlatUIDB.layoutBefore["2:Flat UI"].MainActionBar
+		check("barkeep: the row Edit Mode had is recorded before the first write, with its second anchor, in the copy of her layout", W.em.saves == 1 and record ~= nil and record.anchor.offsetX == 33
+			and record.anchor.offsetY == 44 and record.default == false and record.anchor2 and record.anchor2.offsetX == 5 and rowText(W, "MainActionBar", 4) == "BOTTOM>UIParent:BOTTOM 33,44 default=false second", W.em.saves)
 		check("barkeep: the write clears the second anchor", rowText(W, "MainActionBar") == "BOTTOM>UIParent:BOTTOM 0,200 default=false", rowText(W, "MainActionBar"))
 		W.slash("move")
 		W.drag("Main action bar", 500, 400)
 		W.flush()
 		reload(W)
-		local again = W.env.FlatUIDB.layoutBefore["1:Main"].MainActionBar
+		local again = W.env.FlatUIDB.layoutBefore["2:Flat UI"].MainActionBar
 		check("barkeep: a second write of the same bar keeps the record of the first", W.em.saves == 2 and again.anchor.offsetX == 33 and again.anchor.offsetY == 44 and again.default == false,
 			W.em.saves .. " " .. tostring(again.anchor.offsetX))
 		W.out = {}
@@ -59001,7 +59342,7 @@ TOC.guard(function()
 
 		local O = world()
 		reload(O)
-		O.emSetRow("MainActionBar", 4, function(row)
+		O.emSetRow("MainActionBar", 5, function(row)
 			row.anchorInfo.offsetX = 77
 		end)
 		O.slash("move")
@@ -59040,7 +59381,7 @@ TOC.guard(function()
 		local W = mw({ layout = LAYOUT, saved = opt({}, SPOT) })
 		reload(W)
 		W.editMode(true)
-		W.emSetRow("MainActionBar", 4, function(row)
+		W.emSetRow("MainActionBar", 5, function(row)
 			row.anchorInfo = { point = "BOTTOM", relativeTo = "UIParent", relativePoint = "BOTTOM", offsetX = 0, offsetY = 400 }
 			row.isInDefaultPosition = false
 		end)
@@ -59058,13 +59399,14 @@ TOC.guard(function()
 	TOC.guard(function()
 		local first = mw({ layout = LAYOUT, saved = opt({}, SPOT) })
 		reload(first)
-		local layouts, spots = copy(first.em.saved), copy(first.spots())
+		local layouts, spots, active = copy(first.em.saved), copy(first.spots()), first.em.active
 		local W = mwBefore({ layout = LAYOUT, saved = opt({}, spots) }, function(W)
 			W.em.saved = layouts
+			W.em.active = active
 			W.emApply()
 		end)
 		check("barkeep: after a reload the layout places the bar, nothing is saved and no line shows", W.ns.LayoutSpots.ReloadButton() == nil and W.em.saves == 0 and pts(W, W.env.MainActionBar) == MAIN and rowText(W, "MainActionBar") == "BOTTOM>UIParent:BOTTOM 0,200 default=false"
-			and allClean(W) and has(W.status(), "Kept in the Edit Mode layout Main: Main action bar."), W.em.saves .. " " .. pts(W, W.env.MainActionBar) .. problems(W))
+			and active == 5 and allClean(W) and has(W.status(), "Kept in the Edit Mode layout Flat UI: Main action bar."), W.em.saves .. " " .. pts(W, W.env.MainActionBar) .. problems(W))
 	end)
 
 	TOC.guard(function()
@@ -61710,7 +62052,7 @@ function PT.runBuild()
 		local step = nav[3].bottom - nav[4].bottom
 		check("left side: a line and a gap between the fixed rows and the first group", nav[4].text == "Move frames" and nav[5].text == "Look" and gap > step + 5, g(gap) .. " " .. g(step))
 		check("left side: the first page is open, with its title and Reset page", PT.title(W) == PAGES[1].label and PT.button(W, "Reset page") ~= nil)
-		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale" }),
+		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale", "The game's setup" }),
 			joined(PT.headers(W)))
 		PT.go(W, "Text")
 		check("left side: a click on a tab opens it under the title of its module, with its sections under the module", PT.title(W) == "Nameplates" and PT.page(W, "Level") ~= nil and PT.page(W, "Borders and backgrounds") == nil)
@@ -63132,7 +63474,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 21 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 23 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -63298,7 +63640,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "combattextYou")
 		local noTag = PT.row(O, "Pet missing warning") ~= nil and not tagged(O, "Pet missing warning")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "21 new settings") == 0
+		local noLink = #PT.byText(O, "23 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -63309,9 +63651,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "21 new settings")[1]
+		local link = PT.byText(H, "23 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 21 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 23 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -63356,15 +63698,24 @@ function PT.runSearchProfiles()
 		S.flush()
 		local tags = 0
 		for _, raw in ipairs(PT.frames(S)) do
-			for _, fs in ipairs(raw.fonts) do
-				if fs.shown and type(fs.text) == "string" and PT.plain(fs.text):find("  New$") then tags = tags + 1 end
+			for _, fs in ipairs(PT.shown(S, raw) and raw.fonts or {}) do
+				if fs.shown and type(fs.text) == "string" and PT.plain(fs.text):find("  New$") then tags = tags + 1 S.tagged = PT.plain(fs.text) end
 			end
 		end
 		local account, kept = copy(S.env.FlatUIDB), copy(saved)
 		account.setup, kept.setup = nil, nil
 		check("new: setup shows no New, and a draft change of Movable totem bar writes no newSeen and nothing outside the setup draft",
 			draftRow ~= nil and SS.draft.values["unitframes.totemBar"] ~= nil and tags == 0 and S.env.FlatUIDB.newSeen == nil and saved.newSeen == nil
-			and same(account, kept), tostring(draftRow) .. " " .. tostring(SS.draft and SS.draft.values["unitframes.totemBar"]))
+			and same(account, kept), tostring(draftRow) .. " " .. tostring(SS.draft and SS.draft.values["unitframes.totemBar"]) .. " " .. (function()
+				local keys = {}
+				for key, value in pairs(account) do
+					if not same(value, kept[key]) then keys[#keys + 1] = tostring(key) end
+				end
+				for key in pairs(kept) do
+					if account[key] == nil then keys[#keys + 1] = tostring(key) end
+				end
+				return table.concat(keys, ",") .. " tags=" .. tags .. " " .. tostring(S.tagged) .. " seen=" .. tostring(S.env.FlatUIDB.newSeen) .. "/" .. tostring(saved.newSeen)
+			end)())
 		S.out = {}
 		clean(S, "new settings, setup")
 	end)
@@ -65879,7 +66230,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 73 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 73 and rows == 1814 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 73 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 73 and rows == 1816 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -66301,7 +66652,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1465 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1467 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -66414,8 +66765,8 @@ function PT.runSetup()
 			for _, row in ipairs(V.ns.SETUP_STEPS[3].rows) do
 				rows[#rows + 1] = row[1] .. ":" .. row[2]
 			end
-			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, and the two rows under 65%", V.ns.SETUP_STEPS[3].id == "scale"
-				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:c,general.scaleSmall:c", table.concat(rows, ","))
+			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, the two rows under 65%, and Give back the game's setup under More choices", V.ns.SETUP_STEPS[3].id == "scale"
+				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:c,general.scaleSmall:c,general.giveBack:o", table.concat(rows, ","))
 			local low, high
 			for _, page in ipairs(V.ns.PAGES) do
 				for _, item in ipairs(page) do
@@ -68536,6 +68887,45 @@ function PT.runSetup()
 			S2.advance(1)
 			check("shared look, a later login of Mara using Starcaller: action bars 4 and 5 stay off", S2.ns.Profile() == "Starcaller" and #S2.sets == 0 and S2.env.FlatUICharDB.ownLookBars == nil, #S2.sets)
 		end
+
+		do
+			local key = "Xx Nikkibreanne - Realm"
+			local function held(W, env)
+				env.MovAny = {}
+				env.MADB = { characters = { ["Realm Xx Nikkibreanne"] = { profile = "Hers" } }, profiles = { default = { frames = {} }, Hers = { frames = {
+					PlayerFrame = { pos = { "TOPLEFT", "UIParent", "TOPLEFT", 40, -40 } }, MultiBarLeftMover = { pos = { "RIGHT", "UIParent", "RIGHT", 0, 0 } }, BuffButton1 = { scale = 0.9 } } } } }
+				W.toggles, W.sets = { true, true, false, false, false, false, false }, {}
+				env.GetActionBarToggles = function() return unpack(W.toggles, 1, 7) end
+				env.SetActionBarToggles = function(...)
+					W.sets[#W.sets + 1] = { ... }
+					for n = 1, 7 do W.toggles[n] = select(n, ...) == true end
+				end
+			end
+			local W = OWN.world(key, { beforeLoad = held })
+			local saved = W.env.FlatUIDB.profiles.Starcaller
+			local movers = saved and saved.movers or {}
+			local count = 0
+			for _ in pairs(movers) do
+				count = count + 1
+			end
+			check("hidden look with MoveAnything: Starcaller is made without the spots of the frames that addon places for her, and keeps the rest",
+				W.ns.Profile() == "Starcaller" and movers.PlayerFrame == nil and movers.MultiBarLeft == nil and movers.BuffFrame == nil and movers.TargetFrame ~= nil
+				and movers.MultiBarRight ~= nil and count == 27 and #W.errors == 0, tostring(count) .. " " .. table.concat(W.errors, " | "))
+			W.fire("SETTINGS_LOADED")
+			W.advance(1)
+			local set = W.sets[1]
+			check("hidden look with MoveAnything: action bar 5, which that addon places, is not turned on; action bar 4 is",
+				set ~= nil and set[3] == true and set[4] == false and OWN.told(W, "Flat UI: turned on Action bar 4 in the game's options for the look you picked.") == 1,
+				tostring(set and set[3]) .. " " .. tostring(set and set[4]) .. " " .. table.concat(W.out, " | "))
+			local said = W.slash("giveback")
+			check("hidden look, give back: the action bar Flat UI turned on is off again, the one it found on stays, and the line says it is safe to turn Flat UI off",
+				W.toggles[3] == false and W.toggles[1] == true and W.toggles[2] == true and W.env.FlatUICharDB.gameBars == nil and has(said, "action bar switches")
+				and has(said, "It is safe to turn Flat UI off now.") and not has(said, "MoveAnything"), said)
+			W.fire("SETTINGS_LOADED")
+			W.ns.BarTurnOn({ "bar4" })
+			W.advance(1)
+			check("hidden look, give back: nothing turns the bar on again until a reload", W.toggles[3] == false, tostring(W.toggles[3]))
+		end
 	end)
 end
 
@@ -69640,7 +70030,7 @@ function PT.runCards()
 			end
 		end
 		check("cards: a section is a panel as tall as its header and rows, 12 below the one before", ok and near(W.rectOf(panels[1]) - sl, 16, 0.01), #panels .. " " .. #counts)
-		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale" }), joined(PT.headers(W)))
+		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale", "The game's setup" }), joined(PT.headers(W)))
 		check("cards: a row stands 32 in from the column", near(W.rectOf(PT.shownRows(W)[1]) - sl, 32, 0.01))
 
 		local before = changedTotal(W)
@@ -69665,7 +70055,7 @@ function PT.runCards()
 		ns.Set("panel.sections", "lines")
 		local lscroll = PT.right(W)
 		check("lines: the same headers, no panel, no count, and a row stands 16 in from the column", #backs(W) == 0 and #heads(W) == 0 and changedTotal(W) == 0
-			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Game action bars, Scale", joined(PT.headers(W)))
+			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Game action bars, Scale, The game's setup", joined(PT.headers(W)))
 		ns.Set("panel.sections", "cards")
 		check("lines: and Cards puts the panels back", #backs(W) == #counts and #heads(W) == #counts)
 
@@ -70855,6 +71245,14 @@ TOC.guard(function()
 	check("sortbags: a record whose value is not true or false is dropped", R2.sort.rtl == true and R2.env.FlatUICharDB.sortDirection.game == false)
 	local R4 = SB.world({ saved = { options = { ["windows.enabled"] = false } }, char = { sortDirection = { game = "no", wrote = true } } }, function(X) X.sort.rtl = true end)
 	check("sortbags: a record whose value is not true or false puts nothing back at login and is dropped", R4.sort.rtl == true and #R4.sort.calls == 0 and R4.env.FlatUICharDB.sortDirection == nil and allClean(R4), problems(R4))
+	local G = SB.world({ saved = { options = { ["windows.sortFrom"] = "other" } } })
+	local gave = G.slash("giveback")
+	check("sortbags, give back: the game's direction is back at once, the record goes, and the line names it", G.sort.rtl == false and G.env.FlatUICharDB.sortDirection == nil
+		and has(gave, "bag clean-up direction"), gave)
+	G.sort.calls = {}
+	SB.click(G, "ContainerFrame1")
+	G.fire("PLAYER_LOGOUT")
+	check("sortbags, give back: a click sorts without writing the direction, until a reload", G.sort.rtl == false and SB.asked(G) == "SortBags" and allClean(G), SB.asked(G))
 	local R3 = SB.world({ saved = { options = { ["windows.sortFrom"] = "other" } }, char = { sortDirection = { game = false, wrote = 3 } } })
 	check("sortbags: and so is one whose written value is not", R3.sort.rtl == true and R3.env.FlatUICharDB.sortDirection.wrote == true)
 	local F = SB.world({ saved = { options = { ["windows.sortFrom"] = "other" } } }, function(X) X.sort.refuse = true end)

@@ -92,7 +92,7 @@ local function Video(name)
 end
 
 local function Wanted()
-	return ns.Get("general.questSparkle") == true
+	return ns.Get("general.questSparkle") == true and not (ns.GivenBack ~= nil and ns.GivenBack())
 end
 
 local function Strength()
@@ -222,6 +222,25 @@ local function Queue()
 	end
 	pending = true
 	ns.OutOfCombat(Apply)
+end
+
+local function Held()
+	local db = type(FlatUIDB) == "table" and FlatUIDB or nil
+	for _, var in ipairs(VARS) do
+		if db and type(db[var.key]) == "string" then
+			return true
+		end
+	end
+	return false
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(50, "graphics settings for the quest sparkle", Held, function()
+		local had = Held()
+		pending = false
+		Apply()
+		return had and (Held() and "kept" or "back") or nil
+	end)
 end
 
 function ns.SparkleChanged(path)

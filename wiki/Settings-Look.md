@@ -1,4 +1,4 @@
-Every setting of the **Look** group of the options window, 70 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Look](Look).
+Every setting of the **Look** group of the options window, 71 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Look](Look).
 
 Pages: [Flat UI](#flat-ui) · [Fonts](#fonts)
 
@@ -40,6 +40,12 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 | **Pixels per unit** | 1 px | Needs **Pixel-perfect scale** on. |
 | **Scale below 65%** | On | The game can refuse presses of its own action buttons at these sizes. /reload after turning it off. Needs **Custom UI scale** on. Turning it off takes full effect after a reload. |
 | **Small scale** | 60% | Used instead of Custom scale. Not used while Pixel-perfect scale is on: it sets the scale then. Needs **Scale below 65%** on. |
+
+**The game's setup**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Give back the game's setup** |  | Puts back each game setting Flat UI changed, the action bars it turned on and the Edit Mode layout you had, out of combat. Then Flat UI can be turned off. /flatui giveback does the same. |
 
 ### Colours
 

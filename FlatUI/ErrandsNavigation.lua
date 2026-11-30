@@ -50,7 +50,7 @@ local function Write(text)
 end
 
 local function Wanted()
-	return ns.Enabled(KEY) and ns.Get(KEY .. ".navigation") == true and not ns.PartStopped(KEY, LABEL)
+	return ns.Enabled(KEY) and ns.Get(KEY .. ".navigation") == true and not ns.PartStopped(KEY, LABEL) and not (ns.GivenBack ~= nil and ns.GivenBack())
 end
 
 local function Account()
@@ -147,6 +147,19 @@ local function Queue()
 	end
 	pending = true
 	ns.OutOfCombat(Apply)
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(40, "in-game navigation", function()
+		local db = Account()
+		return Kept(db, "navigationGame") ~= nil and Ours(db, Number(Text()))
+	end, function()
+		local db = Account()
+		local had = Kept(db, "navigationGame") ~= nil and Ours(db, Number(Text()))
+		pending = false
+		Apply()
+		return had and (Kept(db, "navigationGame") == nil and "back" or "kept") or nil
+	end)
 end
 
 function ns.ErrandsNavigationChanged(path)

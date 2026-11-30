@@ -89,7 +89,8 @@ local function Slots(n)
 				end
 			end
 			local empty = type(ns.OwnBarEmpty) == "function" and ns.OwnBarEmpty(bar.frame) == true
-			local frame = on and not empty and GameFrame(bar.frame)
+			local others = type(ns.OthersOwn) == "function" and ns.OthersOwn(bar.frame) == true
+			local frame = on and not empty and not others and GameFrame(bar.frame)
 			if frame then
 				rows[#rows + 1] = { id = id, bar = bar, frame = frame }
 			end

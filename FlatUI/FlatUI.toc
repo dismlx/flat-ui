@@ -12,6 +12,8 @@
 
 Config.lua
 Core.lua
+GiveBack.lua
+MoverOthers.lua
 WindowTheme.lua
 TestMode.lua
 TestUnits.lua

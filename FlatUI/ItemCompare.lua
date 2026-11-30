@@ -37,7 +37,7 @@ local function Write(text)
 end
 
 local function Wanted()
-	return ns.Enabled(KEY) and ns.Get(KEY .. ".compareShift") == true
+	return ns.Enabled(KEY) and ns.Get(KEY .. ".compareShift") == true and not (ns.GivenBack ~= nil and ns.GivenBack())
 end
 
 local function Apply()
@@ -71,6 +71,18 @@ local function Apply()
 	if now == OFF and game ~= OFF then
 		Write(game)
 	end
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(20, "item comparison", function()
+		local db = ns.Account()
+		return type(db) == "table" and type(db.compareGame) == "string"
+	end, function()
+		local db = ns.Account()
+		local had = type(db) == "table" and type(db.compareGame) == "string"
+		Apply()
+		return had and (Text() ~= OFF and "back" or "kept") or nil
+	end)
 end
 
 function ns.ItemCompareHeld()

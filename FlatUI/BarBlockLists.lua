@@ -282,17 +282,32 @@ local function Collect(bars, ids, off, from, look)
 	for _, id in ipairs(ids) do
 		local bar = bars[id]
 		local hidden = look and ns.Get("hide.enabled") ~= false and ns.Get("hide." .. id) == true
-		if bar and bar.toggle and not from[bar] and not hidden and Shown(bar.toggle) == false then
+		local others = bar and type(ns.OthersOwn) == "function" and ns.OthersOwn(bar.frame) == true
+		if bar and bar.toggle and not from[bar] and not hidden and not others and Shown(bar.toggle) == false then
 			from[bar] = look and "look" or "block"
 			off[#off + 1] = bar
 		end
 	end
 end
 
+local function Switched(make)
+	local char = ns.Character()
+	if type(char) ~= "table" then
+		return nil
+	end
+	if type(char.gameBars) ~= "table" then
+		if not make then
+			return nil
+		end
+		char.gameBars = {}
+	end
+	return char.gameBars
+end
+
 local function TurnOn()
 	turn.queued = false
 	local enabled = ns.Enabled(KEY)
-	if (not enabled and #turn.extra == 0) or Forced() then
+	if (not enabled and #turn.extra == 0) or Forced() or (ns.GivenBack ~= nil and ns.GivenBack()) then
 		return
 	end
 	turn.loaded = turn.loaded or Registered(SHOW:format(2))
@@ -310,10 +325,14 @@ local function TurnOn()
 		return
 	end
 	local names = { block = {}, look = {} }
+	local switched = Switched(true)
 	if Registered(SHOW:format(off[1].toggle + 1)) then
 		for _, bar in ipairs(off) do
 			if pcall(Settings.SetValue, SHOW:format(bar.toggle + 1), true) then
 				names[from[bar]][#names[from[bar]] + 1] = bar.label
+				if switched then
+					switched[bar.toggle] = true
+				end
 			end
 		end
 	elseif type(SetActionBarToggles) == "function" then
@@ -327,6 +346,9 @@ local function TurnOn()
 		if pcall(SetActionBarToggles, unpack(values, 1, 7)) then
 			for _, bar in ipairs(off) do
 				names[from[bar]][#names[from[bar]] + 1] = bar.label
+				if switched then
+					switched[bar.toggle] = true
+				end
 			end
 		end
 	end
@@ -339,6 +361,55 @@ local function TurnOn()
 			print(("Flat UI: turned on %s in the game's options for %s."):format(table.concat(list, ", "), side[2]))
 		end
 	end
+end
+
+local function Held()
+	for toggle in pairs(Switched(false) or {}) do
+		if type(toggle) == "number" and Shown(toggle) == true then
+			return true
+		end
+	end
+	return false
+end
+
+local function TurnOff()
+	local list, char = {}, ns.Character()
+	for toggle in pairs(Switched(false) or {}) do
+		if type(toggle) == "number" and toggle >= 1 and toggle <= 7 and Shown(toggle) == true then
+			list[#list + 1] = toggle
+		end
+	end
+	if type(char) == "table" then
+		char.gameBars = nil
+	end
+	if #list == 0 then
+		return nil
+	end
+	table.sort(list)
+	if Registered(SHOW:format(list[1] + 1)) then
+		for _, toggle in ipairs(list) do
+			pcall(Settings.SetValue, SHOW:format(toggle + 1), false)
+		end
+	elseif type(SetActionBarToggles) == "function" then
+		local values = {}
+		for toggle = 1, 7 do
+			values[toggle] = Shown(toggle) == true
+		end
+		for _, toggle in ipairs(list) do
+			values[toggle] = false
+		end
+		pcall(SetActionBarToggles, unpack(values, 1, 7))
+	end
+	for _, toggle in ipairs(list) do
+		if Shown(toggle) == true then
+			return "kept"
+		end
+	end
+	return "back"
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(80, "action bar switches", Held, TurnOff)
 end
 
 local function Queue()

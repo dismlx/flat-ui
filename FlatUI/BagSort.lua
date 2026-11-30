@@ -102,7 +102,7 @@ local function Write(value)
 end
 
 local function Wanted()
-	return ns.Enabled(KEY) and not ns.PartStopped(KEY, PART) and Opt("sortFrom") == "other"
+	return ns.Enabled(KEY) and not ns.PartStopped(KEY, PART) and Opt("sortFrom") == "other" and not (ns.GivenBack ~= nil and ns.GivenBack())
 end
 
 local function Record()
@@ -152,6 +152,21 @@ local function Direction()
 		end
 		saved.sortDirection = nil
 	end
+end
+
+local function Held()
+	local rec = Record()
+	return rec ~= nil and rec.wrote ~= nil and rec.wrote ~= rec.game and Read() == rec.wrote
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(75, "bag clean-up direction", Held, function()
+		if not Held() then
+			return nil
+		end
+		Direction()
+		return Held() and "kept" or "back"
+	end)
 end
 
 local function Logout()

@@ -28,7 +28,7 @@ local HOW = "Every frame can be moved here. Drag a handle or a window's title. C
 local BAG_GRIP = { left = 44, level = 2 }
 local centre = { snap = 8, size = 14, alpha = 0.6, snapped = 1, ticked = {}, rows = { [0] = "BOTTOM", [0.5] = "CENTER", [1] = "TOP" } }
 
-local OTHER_MOVERS = { "MoveAny", "MoveAnything", "BlizzMove", "EditModeExpanded", "TweaksForever" }
+local OTHER_MOVERS = { "MoveAny", "BlizzMove", "EditModeExpanded", "TweaksForever" }
 
 local FRACTION = {
 	TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 },
@@ -285,8 +285,13 @@ hold.off = { MainActionBar = true, MultiBarBottomLeft = true, MultiBarBottomRigh
 	MainStatusTrackingBarContainer = true, SecondaryStatusTrackingBarContainer = true,
 	MicroMenuContainer = true, BagsBar = true, MainMenuBarVehicleLeaveButton = true }
 hold.xp = { MainStatusTrackingBarContainer = true, SecondaryStatusTrackingBarContainer = true }
+function hold.Others(name)
+	return type(ns.OthersOwn) == "function" and ns.OthersOwn(name) == true
+end
 function hold.Off(name)
-	if hold.off[name] ~= true then
+	if hold.Others(name) then
+		return true
+	elseif hold.off[name] ~= true then
 		return false
 	end
 	if hold.xp[name] == true and ns.XpOwn ~= nil and ns.XpOwn() then
@@ -4215,6 +4220,23 @@ function ns.SpotsChanged(was)
 	end
 end
 
+function hold.FightAtLoad()
+	if not InCombatLockdown() or not ns.Enabled(KEY) then
+		return
+	end
+	local labels = {}
+	for name in pairs(hold.Names()) do
+		local info, frame = BY_NAME[name], GameFrame(name)
+		if not (info and info.own) and not hold.Off(name) and frame and not ns.Forbidden(frame) and ns.MaybeProtected(frame) then
+			labels[#labels + 1] = Describe(name) and Describe(name).label or name
+		end
+	end
+	if #labels > 0 then
+		table.sort(labels)
+		print(("Flat UI: you came in during a fight, so %s %s into place when it ends."):format(table.concat(labels, ", "), #labels == 1 and "moves" or "move"))
+	end
+end
+
 local function Start()
 	conflict = OtherMover()
 	if conflict then
@@ -4226,6 +4248,10 @@ local function Start()
 	Watch()
 	ApplyAll()
 	UpdateDriver()
+	if type(ns.OthersTell) == "function" then
+		pcall(ns.OthersTell)
+	end
+	pcall(hold.FightAtLoad)
 end
 
 local function Refresh()
@@ -4279,7 +4305,7 @@ local function Status()
 	table.sort(lines)
 	local unused = {}
 	for name in pairs(Saved() or {}) do
-		if hold.Off(name) then
+		if hold.Off(name) and not hold.Others(name) then
 			unused[#unused + 1] = Describe(name).label
 		end
 	end

@@ -609,7 +609,7 @@ Run = function()
 		return
 	end
 	for _, kind in ipairs(KINDS) do
-		if ns.Enabled(KEY) and Opt(kind) == true then
+		if ns.Enabled(KEY) and Opt(kind) == true and not (ns.GivenBack ~= nil and ns.GivenBack()) then
 			Keep(kind)
 		else
 			Remove(kind)
@@ -638,6 +638,42 @@ watch:SetScript("OnEvent", function()
 		geterrorhandler()(err)
 	end
 end)
+
+local function Stored()
+	local store, count = Store(false), 0
+	for _, kind in ipairs(KINDS) do
+		if store and type(store[kind]) == "string" then
+			count = count + 1
+		end
+	end
+	return count
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(85, "macro list", function()
+		return Stored() > 0
+	end, function()
+		local before = Stored()
+		if before == 0 or not MacroCalls() then
+			return nil
+		end
+		Run()
+		local stay = {}
+		for _, kind in ipairs(KINDS) do
+			if why[kind] == "bar" or why[kind] == "cursor" then
+				stay[#stay + 1] = NAMES[kind]
+			end
+		end
+		local after = Stored()
+		local result = after < before and "back" or (#stay == 0 and after > 0 and "kept" or nil)
+		if #stay == 0 then
+			return result
+		end
+		local one = #stay == 1
+		return result, ("%s %s on an action bar or the cursor, so %s until you drag %s off"):format(table.concat(stay, " and "), one and "is" or "are",
+			one and "it stays" or "they stay", one and "it" or "them")
+	end)
+end
 
 local function Line(kind)
 	local name, reason, uses = NAMES[kind], why[kind], using[kind]

@@ -11,8 +11,17 @@ ns.WhatsNewData = {
 			"Data panels: a stream menu open when the UI scale changes closes, so it does not run off the screen.",
 			"Ready-made looks and imports: positions fitted for a look that turns \001Custom UI scale\002 off are fitted to the game's own scale, which comes back, and a scale the game refused is fitted to the scale it applied.",
 			"Options window: the \001Search\002 box in the title bar takes clicks again. The title bar, which moves the window, lay level with it and took the clicks, so only Ctrl+F put the cursor in it; the box now lies above the title bar, also in a fight.",
+			"Movers: with another frame mover loaded, Flat UI no longer turns its movers off. Each frame that addon moves, sizes or hides for your character is left to it: Flat UI does not move, size, hide, fade or hold it in place, gives it no handle, and the bar block lays out without such a bar and turns none on in the game's options. The other frames are placed as before. \001Leave frames MoveAnything moves\002 (on) on the \001Movers\002 page; turned off, Flat UI places those frames too. One chat line at login and a line in /flatui status say how many frames are left to it.",
+			"Ready-made looks: \001Starcaller\002 and the other looks leave out the spots of frames another frame mover places for your character, and do not turn on an action bar it places.",
+			"Give back the game's setup: /flatui giveback, or \001Give back the game's setup\002 on the \001Flat UI\002 page, puts back out of combat what Flat UI changed in the game: the UI scale, item comparison, quest page contrast, in-game navigation, the graphics settings of the quest sparkle, camera distance, combat text, bag clean-up direction and the game settings you changed on Flat UI's pages, each only if it still holds what Flat UI wrote. It turns the action bars it turned on off again, deletes its two macros and makes the Edit Mode layout you had active again. Then one chat line says what came back and that it is safe to turn Flat UI off; until a /reload Flat UI leaves the game's settings alone. /flatui status lists what Flat UI changed.",
+			"Give back the game's setup: what cannot be given back is said plainly: spells Flat UI put on or moved on your action bars stay, as the game keeps them, a macro of Flat UI's that is on an action bar stays until you drag it off, bar spots an earlier version saved in an Edit Mode layout of yours stay, and a Flat UI layout an earlier version made active stays in use, as it did not keep which layout you had.",
+			"Edit Mode: Flat UI no longer writes moved bars into a layout of yours. The Reload button copies the layout in use, yours or a preset, into a character layout named Flat UI and keeps moved bars there, so your own layout stays as it was. The row is now \001Moved bars in Edit Mode\002, with \001Leave the layout as it is\002 to write nothing.",
+			"Login: logging in during a fight, one chat line names the frames of the game that move into place when it ends.",
 		},
-		rows = {},
+		rows = {
+			"general.giveBack",
+			"movers.leaveOthers",
+		},
 	},
 	{
 		version = "0.5.56",

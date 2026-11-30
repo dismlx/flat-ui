@@ -1740,7 +1740,11 @@ function ns.PlateStackSet(def, value)
 	end
 	local want = value == true
 	ns.OutOfCombat(function()
-		pcall(api.SetCVarBitfield, STACK.cvar, index, want)
+		if ns.GameWrite then
+			ns.GameWrite(STACK.cvar, api.SetCVarBitfield, STACK.cvar, index, want)
+		else
+			pcall(api.SetCVarBitfield, STACK.cvar, index, want)
+		end
 		local now = ns.PlateStackGet(def)
 		if now ~= nil and now ~= want then
 			print(("Flat UI: the game kept %s %s."):format(def.label or def.key, ns.CVarShown(def, now)))

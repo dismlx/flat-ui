@@ -619,7 +619,12 @@ local function Write(name, value)
 	if type(cvar) ~= "table" or type(cvar.SetCVar) ~= "function" then
 		return false
 	end
-	local ok, done = pcall(cvar.SetCVar, name, value)
+	local ok, done
+	if ns.GameWrite then
+		ok, done = ns.GameWrite(name, cvar.SetCVar, name, value)
+	else
+		ok, done = pcall(cvar.SetCVar, name, value)
+	end
 	return ok and done ~= false
 end
 

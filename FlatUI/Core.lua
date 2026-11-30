@@ -470,7 +470,11 @@ function ns.CVarSet(def, value, quiet)
 	end
 	local kept
 	ns.OutOfCombat(function()
-		pcall(C_CVar.SetCVar, def.cvar, text)
+		if type(ns.GameWrite) == "function" then
+			ns.GameWrite(def.cvar, C_CVar.SetCVar, def.cvar, text)
+		else
+			pcall(C_CVar.SetCVar, def.cvar, text)
+		end
 		local now = ns.CVarGet(def)
 		kept = now
 		refused[def.cvar] = not Same(now, value) or nil
@@ -2183,6 +2187,14 @@ function ns.StatusLines()
 	if scale then
 		lines[#lines + 1] = scale
 	end
+	local others = ns.OthersStatus and ns.OthersStatus()
+	if others then
+		lines[#lines + 1] = others
+	end
+	local given = ns.GiveBackStatus and ns.GiveBackStatus()
+	if given then
+		lines[#lines + 1] = given
+	end
 	local sparkle = ns.SparkleStatus and ns.SparkleStatus()
 	if sparkle then
 		lines[#lines + 1] = sparkle
@@ -3521,6 +3533,13 @@ SlashCmdList["FLATUI"] = function(msg)
 		end
 		return
 	end
+	if text == "giveback" and type(ns.GiveBackCommand) == "function" then
+		local ok, err = pcall(ns.GiveBackCommand)
+		if not ok then
+			geterrorhandler()(err)
+		end
+		return
+	end
 	if verb and verb:lower() == "lava" and type(ns.LavaCommand) == "function" then
 		local ok, err = pcall(ns.LavaCommand, rest)
 		if not ok then
@@ -3674,6 +3693,7 @@ SlashCmdList["FLATUI"] = function(msg)
 		print("/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you")
 		print("/flatui cvar - each game setting row: value, default, secure flag")
 		print("/flatui cvar check - whether each of those can be changed, out of combat")
+		print("/flatui giveback - puts back the game's own settings, action bars and Edit Mode layout Flat UI changed, so Flat UI can be turned off")
 		for _, key in ipairs(MODULE_ORDER) do
 			for _, line in ipairs(modules[key] and modules[key].help or {}) do
 				print(line)
