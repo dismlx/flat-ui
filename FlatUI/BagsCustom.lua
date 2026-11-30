@@ -1254,15 +1254,6 @@ end
 
 local split = nil
 
-local function Splitting(bag, slot, amount)
-	bag, slot = Whole(bag), Whole(slot)
-	if bag and slot and ns.Finite(amount) and amount >= 1 then
-		split = { bag = bag, slot = slot }
-	else
-		split = nil
-	end
-end
-
 local function SplitPart(held)
 	local from = split
 	if from == nil or held.worn ~= nil or not (held.nowhere or (held.bag == from.bag and held.slot == from.slot)) then
@@ -1327,6 +1318,15 @@ local function CursorHeld()
 	end
 	local okKind, kind = pcall(GetCursorInfo)
 	return okKind and (ns.IsSecret(kind) or kind ~= nil)
+end
+
+local function Splitting(bag, slot, amount)
+	bag, slot = Whole(bag), Whole(slot)
+	if bag and slot and ns.Finite(amount) and amount >= 1 and CursorHeld() then
+		split = { bag = bag, slot = slot }
+	else
+		split = nil
+	end
 end
 
 local function Clear()

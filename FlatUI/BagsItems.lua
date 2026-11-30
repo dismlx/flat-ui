@@ -1507,15 +1507,12 @@ function Buttons.CloseSplit(which)
 		return
 	end
 	for key in pairs(down or NONE) do
-		if ns.IsSecret(key) or type(key) ~= "string" or type(GetBindingAction) ~= "function" or type(IsKeyDown) ~= "function" then
+		if ns.IsSecret(key) or type(key) ~= "string" or type(GetBindingAction) ~= "function" then
 			return
 		end
 		local okAction, action = pcall(GetBindingAction, key)
 		if not okAction or ns.IsSecret(action) or (action ~= nil and action ~= "") then
-			local okKey, held = pcall(IsKeyDown, key)
-			if not okKey or ns.IsSecret(held) or held == true then
-				return
-			end
+			return
 		end
 	end
 	pcall(frame.Hide, frame)
