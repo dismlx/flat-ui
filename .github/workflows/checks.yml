@@ -1,16 +1,26 @@
 name: Checks
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SHARDS: 8
+
 jobs:
-  checks:
+  fast:
+    name: fast checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
         with:
@@ -68,8 +78,77 @@ jobs:
           python3 tools/dev/make_whatsnew.py --check
           python3 tools/dev/make_wiki.py --check
 
+  suite:
+    name: suite ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Install Lua 5.4
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.4
+
+      - name: Plan the shards
+        run: lua5.4 tools/test/FlatUI_test.lua FlatUI --plan "$SHARDS" --out plan.lua
+
+      - name: Test suite, shard ${{ matrix.shard }}
+        run: lua5.4 tools/test/FlatUI_test.lua FlatUI --shard "${{ matrix.shard }}/$SHARDS" --plan-file plan.lua --out "shard-${{ matrix.shard }}.lua"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suite-shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.lua
+          if-no-files-found: ignore
+          retention-days: 3
+
+  checks:
+    name: checks
+    needs: [fast, suite]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Install Lua 5.4
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.4
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: suite-shard-*
+          merge-multiple: true
+          path: shards
+
       - name: Test suite
         run: |
           set -o pipefail
-          lua5.4 tools/test/FlatUI_test.lua FlatUI | tee suite.txt | grep -E "^FAIL|passed, " || true
+          lua5.4 tools/test/FlatUI_test.lua FlatUI --merge shards --shards "$SHARDS" --weights-out weights.txt | tee suite.txt | grep -E "^FAIL|passed, " || true
           tail -1 suite.txt | grep -qE "passed, 0 failed$"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suite-weights
+          path: weights.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Fast checks
+        if: ${{ always() }}
+        run: |
+          echo "fast checks: ${{ needs.fast.result }}"
+          test "${{ needs.fast.result }}" = success
