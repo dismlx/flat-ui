@@ -2,6 +2,10 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.54",
+		lines = {},
+	},
+	{
 		version = "0.5.53",
 		lines = {
 			"Combat text: \001Announce grounded spells\002 now catches the spells your Grounding Totem takes. The totem takes one harmful spell cast at you or a party member near it every 10 seconds and stays up unless that spell does damage, so the line now comes as the totem's effect, the Grounding Totem Effect buff, leaves you or a party member early, also while you move, and not only as the totem dies. When the game hides the spell in a fight, or two spells could have been taken, it says \"Grounded a spell from Fizzle\"; nothing is sent when no enemy cast at your side was seen at that moment. An enemy's cast is seen only while that enemy is your target or focus or shows a nameplate, so turn on enemy nameplates for it.",
@@ -104,20 +108,6 @@ ns.WhatsNewData = {
 			"Nameplates: new \001Arrows move\002 (on), under \001Arrow size\002. On each new target the arrows slide in from 8 px further out over 0.15 seconds, and while the target stays they push in and out by 2 px about once a second. Setup's \001Marks and icons\002 drawing and test mode's sample move the same way.",
 			"Nameplates: new \001Mark your focus too\002 (off), under \001Target mark\002. Your focus gets its own outline, glow and arrows in \001Focus colour\002, in a fight too, its arrows turning red in Low health as your target's do. They are left off while your focus is also your target, and /flatui status counts the focuses marked.",
 			"And 79 more changes in the full changelog on CurseForge.",
-		},
-	},
-	{
-		version = "0.5.48",
-		lines = {
-			"New page \001Charges\002, under \001Combat\002 after \001Absorb shields\002, on by default. Your buffs with charges, such as Lightning Shield, Water Shield, Earth Shield, Inner Fire, Shadowguard and Holy Shield, show as a round spell icon with a ring of glowing orbs round it, one for each charge, that turns slowly. Lit orbs are the charges left, and faint rings the ones used.",
-			"Charges: as a charge goes, its orb flashes white, swells and fades. As you cast the buff again, the orbs light in turn with a small pop. On the last charge the last orb pulses amber, red in the buff's last 10 seconds, and as the buff leaves you the display fades out.",
-			"Charges: there are as many orbs as the most charges the buff has had since you cast it, at most 10. With more, the number shows on the icon. Two buffs at once sit side by side, centred.",
-			"Charges: new rows \001Orb style\002 (\001Ring round the icon\002; \001Arc over the icon\002 or \001Row under the icon\002), \001Spin\002 (Slow; Still or Fast), \001Icon size\002 (40 px), \001Orb size\002 (12 px), \001Colour\002 (the spell's own colour; your class colour or one colour), \001Show used charges\002 (on), \001Burst as a charge goes\002 (on), \001Time left\002 (on), \001Only in combat\002 (off), \001Hide while mounted\002 (off) and \001Sound when the last charge goes\002 (None), which plays as the buff leaves you on its last charge.",
-			"Charges: \001Add a spell\002 and /flatui charges add put any buff on you with more than one charge on the page, by name or spell ID. \001Take a spell off\002 and /flatui charges remove take one off.",
-			"Charges: in a fight, while the game hides your buffs, the game itself lights the orbs and writes the time left. The bursts, pops and pulse come back once it shows your buffs again.",
-			"Charges: /flatui move places it (\001Charges\002). Test mode, a change of its look out of combat and /flatui charges show a sample: Lightning Shield with 3 charges, one used every 2 seconds, then cast again.",
-			"The welcome screen now says it opens again with /flatui welcome, the command that does, and the help for /flatui new reads /flatui new <version>, as the old example named a version What's new no longer holds.",
-			"Flat UI has a wiki: a guide to each group of the options window, and every setting with its default, at https://github.com/dismlx/flat-ui/wiki.",
 		},
 	},
 }
