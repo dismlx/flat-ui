@@ -516,6 +516,9 @@ do
 			for _, item in ipairs(shown) do
 				io.write("FAIL  ", item.n, item.t, "\n")
 			end
+			if total[1] + total[2] == 0 then
+				problems[#problems + 1] = "no check ran in any shard"
+			end
 			for _, problem in ipairs(problems) do
 				total[2] = total[2] + 1
 				io.write("FAIL  shards: ", problem, "\n")
