@@ -2067,6 +2067,7 @@ function Hiding(w, quiet)
 		Layout.CloseMenu(w.which)
 		return
 	end
+	Call(Buttons, "CloseSplit", w.which)
 	w.open, w.drag, w.slack = false, nil, nil
 	if w.float then
 		pcall(w.float.group.Stop, w.float.group)
