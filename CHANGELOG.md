@@ -1,6 +1,7 @@
 ## 0.5.54
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- AddOns list: Flat UI's description now starts with "Flat UI by JonW".
 - Options: after an update, each setting that came since the version you last played shows **New** after its name, until you change it. Nothing pops up. One behind **More choices** is counted there, as "More choices (6, 2 new)".
 - Search: **#new** lists the settings new since your last update, grouped by page, each working as on its page, then **Updated settings**: older settings the notes of those versions name. **#new 0.5.52** lists one version; with no update to show, **#new** lists the settings of the versions What's new holds. **Clear marks** at the foot takes the New marks off the settings listed and keeps the list.
 - Search: in **#new**, a picture above the list shows the setting you rest the pointer on as setup draws it: off and on side by side with the part it changes outlined, or as it is now for a number or a colour. **Show me** at the right of a row plays its sample on your screen for a few seconds, out of combat, with the options window faded: the pet warnings, charges, absorb shields, cooldown pulse, defensive icons, proc art and glow, combat text, and the announce lines, which show in your own chat window only and are never sent. The totem bar and the XP bar art rows have **Test mode**. A click on the window brings it back early. When a sample cannot show, as the proc art while test mode is on, the window stays and the foot says why.

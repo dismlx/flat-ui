@@ -67979,7 +67979,7 @@ function PT.runSetup()
 			check("hidden look, Mara: /flatui status has no line about it", OWN.statusLine(W) == nil and not has(W.status(), "Starcaller"), OWN.statusLine(W))
 		end
 
-		for _, name in ipairs({ "Xx Nikkibreanne", "Xxnikkibreanne", "Nikkibreanne" }) do
+		for _, name in ipairs({ "Xx Nikkibreanne", "Xxnikkibreanne", "Cc Nikkibreanne", "Ccnikkibreanne", "Nikkibreanne" }) do
 			local W = OWN.world(name .. " - Realm", { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [name .. " - Realm"] = "Default" } } })
 			local found = OWN.lists(W)
 			check("hidden look, " .. name .. ": listed as a look, a preset and a tile of /flatui profiles and the welcome screen, never a choice for a new character",
