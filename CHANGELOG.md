@@ -7,6 +7,7 @@
 - Quest lines: handing in a step of a line you follow says the next one in chat (**Say the next step in chat**, on). `/flatui lines next` says it for each line you follow, and `/flatui lines ids` lists the quest IDs the game counts as done. A key for the window is under Flat UI in the game's Key Bindings.
 - Setup: a **Quest lines** step after **Errands**.
 - Test mode: the **Next step card** shows a sample line.
+- Ready-made looks: a look made for your character offers its update again, so it now brings the **Theme** it was made with.
 
 ## 0.5.54
 

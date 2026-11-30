@@ -10,6 +10,7 @@ ns.WhatsNewData = {
 			"Quest lines: handing in a step of a line you follow says the next one in chat (\001Say the next step in chat\002, on). /flatui lines next says it for each line you follow, and /flatui lines ids lists the quest IDs the game counts as done. A key for the window is under Flat UI in the game's Key Bindings.",
 			"Setup: a \001Quest lines\002 step after \001Errands\002.",
 			"Test mode: the \001Next step card\002 shows a sample line.",
+			"Ready-made looks: a look made for your character offers its update again, so it now brings the \001Theme\002 it was made with.",
 		},
 		rows = {
 			"questlines.enabled",

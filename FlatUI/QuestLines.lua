@@ -446,12 +446,22 @@ function L.Schedule()
 		return
 	end
 	L.pending = true
-	C_Timer.After(0.3, function()
+	local function run()
 		L.pending = false
 		if L.On() then
 			L.Run(L.Refresh)
 		end
-	end)
+	end
+	if not L.Later(0.3, run) then
+		if L.On() then
+			L.Run(L.Refresh)
+		end
+		L.pending = false
+	end
+end
+
+function L.Later(seconds, fn)
+	return type(C_Timer) == "table" and type(C_Timer.After) == "function" and pcall(C_Timer.After, seconds, fn)
 end
 
 function L.Sync()
@@ -1345,13 +1355,16 @@ function L.Entered()
 	L.entered = true
 	L.Who()
 	L.waitUntil = L.Now() + 2
-	C_Timer.After(2, function()
+	local function go()
 		L.waitUntil = nil
 		if L.On() then
 			L.Dirty()
 			L.Sync()
 		end
-	end)
+	end
+	if not L.Later(2, go) then
+		go()
+	end
 end
 
 function L.Peace()
