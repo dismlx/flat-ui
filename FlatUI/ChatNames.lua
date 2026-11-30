@@ -2,7 +2,7 @@ local _, ns = ...
 
 local KEY = "chat"
 local PART = "who is speaking"
-local SKIP = { CHAT_MSG_SAY = "none", CHAT_MSG_YELL = "none", CHAT_MSG_EMOTE = "none", CHAT_MSG_WHISPER = "none", CHAT_MSG_WHISPER_INFORM = "none",
+local SKIP = { CHAT_MSG_SAY = "none", CHAT_MSG_YELL = "none", CHAT_MSG_EMOTE = "none", CHAT_MSG_TEXT_EMOTE = "none", CHAT_MSG_WHISPER = "none", CHAT_MSG_WHISPER_INFORM = "none",
 	CHAT_MSG_BN_WHISPER = "none", CHAT_MSG_BN_WHISPER_INFORM = "none", CHAT_MSG_AFK = "none", CHAT_MSG_DND = "none", CHAT_MSG_CHANNEL = "none",
 	CHAT_MSG_PARTY = "group", CHAT_MSG_PARTY_LEADER = "group", CHAT_MSG_RAID = "group", CHAT_MSG_RAID_LEADER = "group", CHAT_MSG_RAID_WARNING = "group",
 	CHAT_MSG_INSTANCE_CHAT = "group", CHAT_MSG_INSTANCE_CHAT_LEADER = "group", CHAT_MSG_GUILD = "guild", CHAT_MSG_OFFICER = "guild" }
@@ -22,6 +22,7 @@ local ROSTER_EVERY = 60
 local BAR = "|TInterface\\Buttons\\WHITE8X8:10:3:0:0:8:8:0:8:0:8:%d:%d:%d|t "
 local FORGET = { "FRIENDLIST_UPDATE", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "GROUP_ROSTER_UPDATE", "BN_FRIEND_INFO_CHANGED",
 	"BN_FRIEND_LIST_SIZE_CHANGED", "BN_FRIEND_ACCOUNT_ONLINE", "BN_FRIEND_ACCOUNT_OFFLINE", "BN_CONNECTED", "BN_DISCONNECTED", "PLAYER_ENTERING_WORLD" }
+local SETS = { FRIENDLIST_UPDATE = "friends", GUILD_ROSTER_UPDATE = "guild", PLAYER_GUILD_UPDATE = "guild", GROUP_ROSTER_UPDATE = "group" }
 
 local N = { cache = {}, size = 0, coloured = 0, asked = -math.huge }
 
@@ -209,13 +210,13 @@ local function Bits(guid, sender)
 		bits = bits + 1
 	end
 	local list = C_FriendList
-	if (id and Plain(list, "table") and Ask(list.IsFriend, id) == true) or Friends()[key] or (full and Friends()[full]) then
+	if Opt("whoFriend") == true and ((id and Plain(list, "table") and Ask(list.IsFriend, id) == true) or Friends()[key] or (full and Friends()[full])) then
 		bits = bits + 2
 	end
-	if Ask(IsInGuild) == true and ((id and Ask(IsGuildMember, id) == true) or Guild()[key] or (full and Guild()[full])) then
+	if Opt("whoGuild") == true and Ask(IsInGuild) == true and ((id and Ask(IsGuildMember, id) == true) or Guild()[key] or (full and Guild()[full])) then
 		bits = bits + 4
 	end
-	if Group()[key] or (full and Group()[full]) then
+	if Opt("whoGroup") == true and (Group()[key] or (full and Group()[full])) then
 		bits = bits + 8
 	end
 	if N.size >= MOST then
@@ -392,11 +393,15 @@ local function Registry()
 	return nil
 end
 
-local function Forget()
+local function Drop()
 	N.cache, N.size = {}, 0
-	N.friends, N.guild, N.group = nil, nil, nil
 	N.line, N.nameIn, N.nameOut, N.event = nil, nil, nil, nil
 	N.tintLine, N.tintIn, N.tintOut, N.tintEvent = nil, nil, nil, nil
+end
+
+local function Forget()
+	Drop()
+	N.friends, N.guild, N.group = nil, nil, nil
 end
 
 local function SyncNames()
@@ -455,7 +460,14 @@ end
 
 for _, event in ipairs(FORGET) do
 	ns.AddEvent(KEY, event, function()
-		Forget()
+		if event == "PLAYER_ENTERING_WORLD" then
+			Forget()
+		else
+			Drop()
+			if SETS[event] then
+				N[SETS[event]] = nil
+			end
+		end
 		if event == "PLAYER_GUILD_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
 			N.realm, N.guid, N.name = nil, nil, nil
 			if Wanted() and Opt("whoGuild") == true then
