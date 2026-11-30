@@ -18729,7 +18729,7 @@ TOC.guard(function()
 	H.setCVarByPlayer("alwaysCompareItems", "1")
 	H.advance(2)
 	H.slash("giveback")
-	check("give back: a value she changed herself after Flat UI wrote it is left as she set it", H.cvars.nameplateMaxDistance == "38" and H.cvars.alwaysCompareItems == "1"
+	check("give back: a value they changed themselves after Flat UI wrote it is left as they set it", H.cvars.nameplateMaxDistance == "38" and H.cvars.alwaysCompareItems == "1"
 		and H.env.FlatUIDB.gameCVars == nil, H.cvars.nameplateMaxDistance)
 	local F = newWorld({ cvars = GAME, saved = { options = OPTIONS } })
 	F.login()
@@ -58955,7 +58955,7 @@ TOC.guard(function()
 		check("barkeep: the Reload click saves a main bar once: the spot on UIParent, no second anchor, not in the default position", W.em.saves == 1 and table.concat(W.em.log, ",") == "save,reload" and e ~= nil and row.anchorInfo.point == e.point
 			and row.anchorInfo.relativeTo == "UIParent" and row.anchorInfo.relativePoint == e.point and near(row.anchorInfo.offsetX, e.x, 1e-6) and near(row.anchorInfo.offsetY, e.y, 1e-6)
 			and row.anchorInfo2 == nil and row.isInDefaultPosition == false, W.em.saves .. " " .. rowText(W, "MainActionBar"))
-		check("barkeep: the payload has the presets first, her layout Main unchanged, and its copy named Flat UI as the layout in use", payload ~= nil and #payload.layouts == 5
+		check("barkeep: the payload has the presets first, their layout Main unchanged, and its copy named Flat UI as the layout in use", payload ~= nil and #payload.layouts == 5
 			and payload.layouts[1].layoutType == 0 and payload.layouts[2].layoutType == 0 and payload.layouts[3].layoutType == 0 and payload.layouts[4].layoutName == "Main"
 			and payload.layouts[5].layoutName == "Flat UI" and payload.layouts[5].layoutType == 2 and payload.activeLayout == 5 and W.em.active == 5 and #W.em.saved == 2
 			and rowText(W, "MainActionBar", 4):find("default=true", 1, true) ~= nil, payload and #payload.layouts)
@@ -58971,34 +58971,34 @@ TOC.guard(function()
 		W.drag("Main action bar", 400, 300)
 		W.flush()
 		W.run(0.6)
-		check("her own layout: a moved bar is offered for a new layout named Flat UI, never for her layout Main", noticeShown(W)
+		check("their own layout: a moved bar is offered for a new layout named Flat UI, never for their layout Main", noticeShown(W)
 			and W.textFrame("Reload to keep moved bars in a new Edit Mode layout named Flat UI.") ~= nil and W.em.saves == 0, W.em.saves)
 		reload(W)
 		local copy = W.em.saved[2]
-		check("her own layout: the Reload click copies Main into a character layout named Flat UI, puts the bar there and makes it active, and Main is as it was",
+		check("their own layout: the Reload click copies Main into a character layout named Flat UI, puts the bar there and makes it active, and Main is as it was",
 			W.em.saves == 1 and #W.em.saved == 2 and copy ~= nil and copy.layoutName == "Flat UI" and copy.layoutType == 2 and W.em.active == 5
 			and rowText(W, "MainActionBar", 4) == mainBefore and rowText(W, "MainActionBar", 5):find("default=false", 1, true) ~= nil
 			and W.env.FlatUICharDB.layoutGame ~= nil and W.env.FlatUICharDB.layoutGame.name == "Main" and allClean(W), W.em.saves .. " " .. #W.em.saved .. " " .. W.em.active .. " " .. rowText(W, "MainActionBar", 4))
-		check("her own layout: /flatui status lists the layout to give back", has(W.status(), "Edit Mode layout"), W.status())
+		check("their own layout: /flatui status lists the layout to give back", has(W.status(), "Edit Mode layout"), W.status())
 		local said = W.slash("giveback")
-		check("her own layout, give back: Main is the active layout again, untouched, out of combat, and the line names it", W.em.active == 4 and rowText(W, "MainActionBar", 4) == mainBefore
+		check("their own layout, give back: Main is the active layout again, untouched, out of combat, and the line names it", W.em.active == 4 and rowText(W, "MainActionBar", 4) == mainBefore
 			and has(said, "Edit Mode layout") and has(said, "It is safe to turn Flat UI off now.") and W.env.FlatUICharDB.layoutGame == nil and allClean(W), said .. " " .. W.em.active)
 		W.drag("Main action bar", 500, 300)
 		W.flush()
 		W.run(0.6)
-		check("her own layout, given back: no new layout is offered until a reload", W.ns.LayoutSpots.ReloadButton() == nil or not noticeShown(W))
+		check("their own layout, given back: no new layout is offered until a reload", W.ns.LayoutSpots.ReloadButton() == nil or not noticeShown(W))
 		local O = mw({ layout = LAYOUT, saved = { options = { ["movers.presetLayout"] = "leave" } } })
 		O.slash("move")
 		O.drag("Main action bar", 400, 300)
 		O.flush()
 		O.run(0.6)
-		check("her own layout with Leave the layout as it is: nothing is offered or saved, and the status says Flat UI leaves it", not noticeShown(O) and O.em.saves == 0
+		check("their own layout with Leave the layout as it is: nothing is offered or saved, and the status says Flat UI leaves it", not noticeShown(O) and O.em.saves == 0
 			and has(O.status(), "Edit Mode layout Main is your own, and Flat UI leaves it as it is: moved bars go back to the game's spot in a fight."), O.status())
 		local E = mw({ layout = LAYOUT })
 		E.env.FlatUIDB.layoutBefore = { ["1:Main"] = { MainActionBar = { anchor = { point = "BOTTOM", relativeTo = "UIParent", relativePoint = "BOTTOM", offsetX = 0, offsetY = 0 }, anchor2 = false,
 			default = true, wrote = { point = "BOTTOM", relativePoint = "BOTTOM", x = 0, y = 200 } } } }
 		local older = E.slash("giveback")
-		check("give back with bar spots an earlier version saved in her layout: the line says plainly they stay", has(older, "Not given back: bar spots an earlier Flat UI saved in your Edit Mode layout Main stay; set them in Edit Mode."), older)
+		check("give back with bar spots an earlier version saved in their layout: the line says plainly they stay", has(older, "Not given back: bar spots an earlier Flat UI saved in your Edit Mode layout Main stay; set them in Edit Mode."), older)
 		local U = mw({ layout = { systems = true, bars = true, layouts = { flat = true, active = 5 } } })
 		local unknown = U.slash("giveback")
 		check("give back with the Flat UI layout made active by an earlier version: it stays in use, and the line says plainly why", U.em.active == 5
@@ -59018,7 +59018,7 @@ TOC.guard(function()
 		W.rightClick("Main action bar")
 		W.flush()
 		W.run(0.6)
-		check("her own layout: Reset of a bar her layout Main already holds at that spot offers nothing and leaves her row as it is", not noticeShown(W) and W.em.saves == 0
+		check("their own layout: Reset of a bar their layout Main already holds at that spot offers nothing and leaves their row as it is", not noticeShown(W) and W.em.saves == 0
 			and rowText(W, "MainActionBar", 4) == before and before:find("0,200 default=false", 1, true) ~= nil and allClean(W), W.em.saves .. " " .. rowText(W, "MainActionBar", 4) .. problems(W))
 	end)
 
@@ -59376,7 +59376,7 @@ TOC.guard(function()
 		}
 		check("bblayout: a writer is taken", LS.AddWriter("dummy", writer) == true and LS.AddWriter("bad", {}) == false and LS.WriterState("dummy") == nil, tostring(LS.WriterState("dummy")))
 		W.run(0.1)
-		check("bblayout: it is offered at the next frame, in a new layout named Flat UI as Main is hers, and nothing is written yet", calls.wanted >= 1 and calls.write == 0 and LS.WriterState("dummy") == "pending" and noticeShown(W)
+		check("bblayout: it is offered at the next frame, in a new layout named Flat UI as Main is theirs, and nothing is written yet", calls.wanted >= 1 and calls.write == 0 and LS.WriterState("dummy") == "pending" and noticeShown(W)
 			and W.textFrame("Reload to keep moved bars in a new Edit Mode layout named Flat UI.") ~= nil and W.em.saves == 0, calls.wanted .. " " .. calls.write .. " " .. tostring(LS.WriterState("dummy")))
 		press(W)
 		local record = W.env.FlatUIDB.layoutBefore["2:Flat UI"]
@@ -59684,7 +59684,7 @@ TOC.guard(function()
 		local W = world()
 		reload(W)
 		local record = W.env.FlatUIDB.layoutBefore and W.env.FlatUIDB.layoutBefore["2:Flat UI"] and W.env.FlatUIDB.layoutBefore["2:Flat UI"].MainActionBar
-		check("barkeep: the row Edit Mode had is recorded before the first write, with its second anchor, in the copy of her layout", W.em.saves == 1 and record ~= nil and record.anchor.offsetX == 33
+		check("barkeep: the row Edit Mode had is recorded before the first write, with its second anchor, in the copy of their layout", W.em.saves == 1 and record ~= nil and record.anchor.offsetX == 33
 			and record.anchor.offsetY == 44 and record.default == false and record.anchor2 and record.anchor2.offsetX == 5 and rowText(W, "MainActionBar", 4) == "BOTTOM>UIParent:BOTTOM 33,44 default=false second", W.em.saves)
 		check("barkeep: the write clears the second anchor", rowText(W, "MainActionBar") == "BOTTOM>UIParent:BOTTOM 0,200 default=false", rowText(W, "MainActionBar"))
 		W.slash("move")
@@ -69098,7 +69098,7 @@ function PT.runSetup()
 			tap(V6, "Use it")
 			V6.advance(1)
 			local kept = V6.env.FlatUIDB.profiles.Starcaller.movers
-			check("hidden look, a Starcaller profile whose player frame she moved herself: Use it keeps her spot and still moves the bar block",
+			check("hidden look, a Starcaller profile whose player frame they moved themselves: Use it keeps their spot and still moves the bar block",
 				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 59, 1e-6),
 				tostring(kept.PlayerFrame.x) .. " " .. tostring(kept.FlatUIBarBlock.y))
 		end
@@ -69291,7 +69291,7 @@ function PT.runSetup()
 			local key = "Xx Nikkibreanne - Realm"
 			local function held(W, env)
 				env.MovAny = {}
-				env.MADB = { characters = { ["Realm Xx Nikkibreanne"] = { profile = "Hers" } }, profiles = { default = { frames = {} }, Hers = { frames = {
+				env.MADB = { characters = { ["Realm Xx Nikkibreanne"] = { profile = "Theirs" } }, profiles = { default = { frames = {} }, Theirs = { frames = {
 					PlayerFrame = { pos = { "TOPLEFT", "UIParent", "TOPLEFT", 40, -40 } }, MultiBarLeftMover = { pos = { "RIGHT", "UIParent", "RIGHT", 0, 0 } }, BuffButton1 = { scale = 0.9 } } } } }
 				W.toggles, W.sets = { true, true, false, false, false, false, false }, {}
 				env.GetActionBarToggles = function() return unpack(W.toggles, 1, 7) end
@@ -69307,9 +69307,12 @@ function PT.runSetup()
 			for _ in pairs(movers) do
 				count = count + 1
 			end
-			check("hidden look with MoveAnything: Starcaller is made without the spots of the frames that addon places for her, and keeps the rest",
+			check("hidden look with MoveAnything: Starcaller is made without the spots of the frames that addon places for them, and keeps the rest",
 				W.ns.Profile() == "Starcaller" and movers.PlayerFrame == nil and movers.MultiBarLeft == nil and movers.BuffFrame == nil and movers.TargetFrame ~= nil
 				and movers.MultiBarRight ~= nil and count == 41 and #W.errors == 0, tostring(count) .. " " .. table.concat(W.errors, " | "))
+			local own = W.ns.Setup.OwnPreset()
+			check("hidden look with MoveAnything: the look just made is not counted as behind for the spots that addon places, so no card offers it again",
+				own ~= nil and W.ns.Setup.Stale(own, "Starcaller") == false, tostring(own and W.ns.Setup.Stale(own, "Starcaller")))
 			W.fire("SETTINGS_LOADED")
 			W.advance(1)
 			local set = W.sets[1]
@@ -114225,7 +114228,7 @@ TOC.guard(function()
 	check("warlock: Show me: the summon rows play the sample lines and the other rows the sample panel", summonShow ~= nil and summonShow.run == "summon"
 		and panelShow ~= nil and panelShow.run == "warlock" and panelShow.seconds == 8, tostring(summonShow and summonShow.run))
 	local shown = C.slash("warlock summon test")
-	check("warlock: summon test prints the two sample lines in her own chat and sends nothing", has(shown, "Flat UI (only you): Summoning Ann to The Commons, Ironforge, click the portal please")
+	check("warlock: summon test prints the two sample lines in their own chat and sends nothing", has(shown, "Flat UI (only you): Summoning Ann to The Commons, Ironforge, click the portal please")
 		and has(shown, "Flat UI (only you), whisper to Ann: Mira is summoning you to The Commons, Ironforge") and has(shown, "Now they would go to your party.") and #C.wk.sent == 0, shown)
 
 	local T = WK.world()

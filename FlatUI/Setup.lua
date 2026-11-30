@@ -2019,7 +2019,7 @@ function S.Stale(profile, name)
 		end
 	end
 	local spots = type(stored.movers) == "table" and stored.movers or nil
-	for frame in pairs(spots and profile.movers or {}) do
+	for frame in pairs(spots and S.LeftToOthers(profile.movers) or {}) do
 		if spots[frame] == nil then
 			return true
 		end

@@ -116,7 +116,9 @@ The **Movers** page holds the switches and rules behind `/flatui move`. Its firs
 
 ### Next to another frame mover
 
-With another frame mover loaded, Flat UI reads which frames it moves, sizes or hides for your character, from the profile that character uses there, and leaves each of them to it:
+With the frame mover that **Leave frames MoveAnything moves** names loaded, Flat UI reads which frames it moves, sizes or hides for your character, from the profile that character uses there, and leaves each of them to it. Other frame movers still turn Flat UI's movers off.
+
+Next to that mover:
 
 - Flat UI does not move, size, hide, fade or hold such a frame in place, and gives it no box in `/flatui move`. A frame that addon lets go of is placed by Flat UI again within a few seconds.
 - The bar block lays out its other bars without a bar that addon holds, and turns no such bar on in the game's options. A button of a bar held there counts for its whole bar.
