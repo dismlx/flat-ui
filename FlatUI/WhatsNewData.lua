@@ -9,7 +9,7 @@ ns.WhatsNewData = {
 			"Search: in \001#new\002, a picture above the list shows the setting you rest the pointer on as setup draws it: off and on side by side with the part it changes outlined, or as it is now for a number or a colour. \001Show me\002 at the right of a row plays its sample on your screen for a few seconds, out of combat, with the options window faded: the pet warnings, charges, absorb shields, cooldown pulse, defensive icons, proc art and glow, combat text, and the announce lines, which show in your own chat window only and are never sent. The totem bar and the XP bar art rows have \001Test mode\002. A click on the window brings it back early. When a sample cannot show, as the proc art while test mode is on, the window stays and the foot says why.",
 			"Previews: pointing at a new setting on its page shows the page's drawing with it on, without changing it. Once you set it, the drawing shows it as you set it.",
 			"What's new: when the versions shown brought settings, its button reads \001See the 15 new settings\002 and opens \001#new\002. \001Home\002 has the same link beside \001What's new\002.",
-			"Setup: the drawing of \001Window look and controls\002 shows \001Theme\002, near-black with deep red for \001Starcaller Dark Side\002.",
+			"Setup: the drawing of \001Window look and controls\002 now shows the \001Theme\002 you pick.",
 			"Options: new row \001Mark new settings\002 (\001On\002), under \001Options window\002 on the \001Options and setup\002 tab of the \001Flat UI\002 page. \001Off\002 shows no New; \001#new\002 still lists them.",
 		},
 		rows = {
