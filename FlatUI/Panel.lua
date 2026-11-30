@@ -569,6 +569,14 @@ local function NewRow(parent, y, text, tip)
 	label:SetPoint("LEFT", frame, "LEFT", 0, 0)
 	label:SetText(text)
 	row.label = label
+	row.text = text
+	function row.SetLabel(value)
+		row.text = value
+		row.ShowLabel()
+	end
+	function row.ShowLabel()
+		label:SetText(row.tag and ((row.text or "") .. row.tag) or row.text)
+	end
 	if ui.collect and IsText(text) and not ui.collect[text] then
 		ui.collect[text] = row
 	end
@@ -726,8 +734,12 @@ local function Write(item, value)
 	end
 	local before = ns.Get(item.path)
 	local result = ns.Set(item.path, value)
+	local after = ns.Get(item.path)
 	if ns.PanelHome then
-		ns.PanelHome.Noted(item, before, ns.Get(item.path), ui.batch)
+		ns.PanelHome.Noted(item, before, after, ui.batch)
+	end
+	if ns.PanelNew and (type(before) == "table" or not (ns.IsSecret(before) or ns.IsSecret(after)) and after ~= before) then
+		ns.PanelNew.Seen(item.path)
 	end
 	return result
 end
@@ -1122,11 +1134,19 @@ local function BuildRow(parent, page, item, y)
 	row.entered = function()
 		if ui.preview then
 			ui.preview.Mark(item.path)
+			ui.preview.Peek(item)
+		end
+		if ns.PanelNew then
+			ns.PanelNew.Hover(item)
 		end
 	end
 	row.left = function()
 		if ui.preview then
+			ui.preview.Peek(nil)
 			ui.preview.Mark(nil)
+		end
+		if ns.PanelNew then
+			ns.PanelNew.Hover(nil)
 		end
 	end
 	local ok, show = pcall(ADD[item.kind], row, item)
@@ -2400,6 +2420,14 @@ local function BuildSearchView()
 		for _, row in ipairs(view.shown) do
 			row.Update()
 		end
+		if ui.searching and view.fresh and ui.view == view then
+			local fresh = #ui.FreshShown(view)
+			if fresh ~= view.freshCount then
+				view.freshCount = fresh
+				ui.ResetMode(fresh, ns.PanelNew.CLEAR)
+			end
+			ns.PanelNew.BandUpdate()
+		end
 		if not (ui.searching and view.only and ui.view == view) then
 			return
 		end
@@ -2415,8 +2443,10 @@ local function BuildSearchView()
 		end
 		if count ~= view.count then
 			view.count = count
-			ui.head.Set(nil, ui.ChangedHead(count, view.said or view.rest, true))
-			ui.ResetMode(count)
+			if not view.fresh then
+				ui.head.Set(nil, ui.ChangedHead(count, view.said or view.rest, true))
+				ui.ResetMode(count)
+			end
 		end
 	end
 	return view
@@ -2456,6 +2486,9 @@ local function Pick(view, at)
 		end)
 	end
 	row.pick:Show()
+	if view.fresh and row.item then
+		ns.PanelNew.Select(row.item)
+	end
 	local scroller = view.scroller
 	if row.top and row.top < scroller.offset then
 		scroller.Scroll(row.top - 8)
@@ -2687,6 +2720,8 @@ end
 local function Collect(words)
 	local groups = {}
 	local only, rest = Changing(words)
+	local fresh
+	fresh, rest = ns.PanelNew.Take(rest)
 	for _, entry in ipairs(ui.model.pages) do
 		local section, group, place, named = "", nil, nil, nil
 		for _, item in ipairs(entry.page) do
@@ -2699,7 +2734,10 @@ local function Collect(words)
 					named = table.concat({ place, entry.label or "", Module(entry), Module(top) }, " ")
 				end
 				local tier
-				if only then
+				if fresh then
+					tier = ns.PanelNew.Listed(fresh, item.path) and (only == false or ns.PanelTrust.Changed(item))
+						and (#rest == 0 and 1 or ns.PanelSearch.Tier(rest, item.label, item.tip, section, named .. "\n" .. ui.ChoiceWords(item))) or nil
+				elseif only then
 					tier = ns.PanelTrust.Changed(item) and (#rest == 0 and 1 or ns.PanelSearch.Tier(rest, item.label, item.tip, section, named .. "\n" .. ui.ChoiceWords(item))) or nil
 				else
 					tier = ns.PanelSearch.Tier(words, item.label, item.tip, section, named .. "\n" .. ui.ChoiceWords(item))
@@ -2755,6 +2793,26 @@ local function Collect(words)
 					does.Run()
 				end }
 		end
+	end
+	if fresh then
+		local updated = { label = ns.PanelNew.UPDATED, updated = true, hits = {} }
+		for _, each in ipairs(ns.PanelNew.Updated(fresh, ui.model)) do
+			local entry, item = each.entry, each.item
+			local tier = (only == false or ns.PanelTrust.Changed(item)) and (#rest == 0 and 1 or ns.PanelSearch.Tier(rest, item.label, item.tip, "",
+				PlaceOf(entry) .. " " .. (entry.label or "") .. "\n" .. ui.ChoiceWords(item))) or nil
+			if tier then
+				updated.hits[#updated.hits + 1] = { tier = tier, label = item.label or "", item = item, key = item, entry = entry, Open = function()
+					Arrive(entry, item)
+				end }
+			end
+		end
+		if #rest > 0 then
+			groups = ns.PanelSearch.Sort(groups)
+		end
+		if #updated.hits > 0 then
+			groups[#groups + 1] = updated
+		end
+		return groups
 	end
 	if only then
 		return #rest == 0 and groups or ns.PanelSearch.Sort(groups)
@@ -2830,12 +2888,14 @@ local function Search(typed)
 	view.shown, view.picks = {}, {}
 	local groups = Collect(words)
 	local only, rest = Changing(words)
-	view.only, view.rest, view.count = only, rest, nil
-	view.said = select(2, Changing(raw))
-	local lit = only and rest or words
+	local fresh
+	fresh, rest = ns.PanelNew.Take(rest)
+	view.only, view.rest, view.count, view.fresh, view.freshCount = only, rest, nil, fresh, nil
+	view.said = select(2, ns.PanelNew.Take(select(2, Changing(raw))))
+	local lit = (only or fresh) and rest or words
 	local y = 8
 	local chips = {}
-	if not only then
+	if not only and not fresh then
 		chips = ns.PanelSearch.Pages(words, ui.model)
 		if #groups == 0 then
 			chips = ns.PanelSearch.Closest(words, ui.model)
@@ -2858,7 +2918,7 @@ local function Search(typed)
 				if hit.link then
 					row = BuildLink(view, hit, y)
 				else
-					row = BuildRow(view.scroller.child, group.entry.page, hit.item, y) or false
+					row = BuildRow(view.scroller.child, (hit.entry or group.entry).page, hit.item, y) or false
 				end
 				view.cache[hit.key] = row
 			end
@@ -2869,8 +2929,13 @@ local function Search(typed)
 				if row.item then
 					row.frame:SetAlpha(row.active == false and DIM or 1)
 				end
-				if row.label then
+				if row.SetLabel then
+					row.SetLabel(Lit(hit.label, lit))
+				elseif row.label then
 					row.label:SetText(Lit(hit.label, lit))
+				end
+				if row.item then
+					ns.PanelNew.Decorate(row, view.fresh)
 				end
 				view.shown[#view.shown + 1] = row
 				view.picks[#view.picks + 1] = { row = row, Open = hit.Open }
@@ -2878,7 +2943,11 @@ local function Search(typed)
 			end
 		end
 	end
-	view.empty:SetText(only and (#rest == 0 and "Every setting is at its default." or "No changed setting matches.") or "No settings match.")
+	if fresh then
+		view.empty:SetText(ns.PanelNew.Empty(fresh, rest))
+	else
+		view.empty:SetText(only and (#rest == 0 and "Every setting is at its default." or "No changed setting matches.") or "No settings match.")
+	end
 	view.empty:SetShown(#view.shown == 0)
 	if #view.shown == 0 then
 		view.empty:ClearAllPoints()
@@ -2891,7 +2960,18 @@ local function Search(typed)
 	Show(view)
 	ui.title:SetText("Search")
 	local found = #view.shown
-	if only then
+	if fresh then
+		local newCount, updatedCount = 0, 0
+		for _, group in ipairs(groups) do
+			if group.updated then
+				updatedCount = updatedCount + #group.hits
+			else
+				newCount = newCount + #group.hits
+			end
+		end
+		view.count = only and found or nil
+		ui.head.Set(nil, ns.PanelNew.Head(newCount, updatedCount, fresh, view.said))
+	elseif only then
 		view.count = found
 		ui.head.Set(nil, ui.ChangedHead(found, view.said))
 	else
@@ -2899,7 +2979,29 @@ local function Search(typed)
 	end
 	ui.tabs.Hide()
 	ui.preview.Set(nil, 0)
-	if only then
+	local lift = fresh and ns.PanelNew.BandSet(HEAD) or ns.PanelNew.BandSet(nil)
+	if lift ~= view.lift then
+		view.lift = lift
+		view.scroller.frame:ClearAllPoints()
+		view.scroller.frame:SetPoint("TOPLEFT", ui.right, "TOPLEFT", 0, -(HEAD + lift))
+		view.scroller.Resize(CW, RIGHT_H - lift)
+	end
+	if fresh then
+		local first
+		for _, pick in ipairs(view.picks) do
+			local item = pick.row.item
+			if item and not first then
+				first = item
+			end
+			if item and ns.PanelNew.DrawId(item.path) then
+				first = item
+				break
+			end
+		end
+		ns.PanelNew.Select(first)
+		view.freshCount = #ui.FreshShown(view)
+		ui.ResetMode(view.freshCount, ns.PanelNew.CLEAR)
+	elseif only then
 		ui.ResetMode(found)
 	else
 		ui.ResetMode(nil)
@@ -2910,12 +3012,24 @@ local function Search(typed)
 	LayoutNav()
 end
 
-function ui.ResetMode(count)
+function ui.FreshShown(view)
+	local list, set = {}, {}
+	for _, row in ipairs(view and view.shown or {}) do
+		local item = row.item
+		if item and not set[item.path] and ns.PanelNew.Fresh(item) then
+			set[item.path] = true
+			list[#list + 1] = item.path
+		end
+	end
+	return list
+end
+
+function ui.ResetMode(count, label)
 	if not ui.reset then
 		return
 	end
 	if ui.resetLabel then
-		ui.resetLabel:SetText(count and ("Reset these (%d)"):format(count) or "Reset page")
+		ui.resetLabel:SetText(count and (label or "Reset these (%d)"):format(count) or "Reset page")
 	end
 	ui.resetWide = count ~= nil
 	ui.reset:SetWidth(count and 124 or 100)
@@ -2965,6 +3079,27 @@ function ui.ResetListed()
 		RefreshAll()
 		Say(("Reset %d setting%s. Ctrl+Z puts %s back."):format(done, done == 1 and "" or "s", done == 1 and "it" or "them"))
 	end, nil, "Reset", "Keep", true)
+end
+
+function ui.NewHost()
+	return {
+		window = ui.window,
+		right = ui.right,
+		Needed = Needed,
+		Say = Say,
+		Refresh = RefreshAll,
+		Arrive = Arrive,
+		Model = function()
+			return ui.model
+		end,
+		Read = Read,
+		Research = function()
+			local typed = ui.search and ui.search:GetText()
+			if ui.searching and IsText(typed) and typed ~= "" then
+				Search(typed)
+			end
+		end,
+	}
 end
 
 local function SearchKey(key)
@@ -3039,6 +3174,9 @@ function ShowPage(entry)
 		band = band + lift
 	else
 		ui.preview.Set(nil, 0)
+	end
+	if ns.PanelNew then
+		ns.PanelNew.BandSet(nil)
 	end
 	if view.module and view.band ~= band then
 		view.band = band
@@ -3329,7 +3467,7 @@ local function BuildLeft(window)
 	end)
 	box:SetScript("OnEnter", function()
 		if not ui.mode then
-			ui.message, ui.tip = nil, "Words of a setting, its tip or its page. " .. CHANGED_WORD .. " lists every setting you changed; " .. CHANGED_WORD .. " nameplate narrows it. Ctrl+F from any page."
+			ui.message, ui.tip = nil, "Words of a setting, its tip or its page. " .. CHANGED_WORD .. " lists every setting you changed; " .. CHANGED_WORD .. " nameplate narrows it. Ctrl+F from any page. #new lists the settings new since your last update."
 			ShowStrip()
 		end
 	end)
@@ -3467,6 +3605,14 @@ local function BuildFoot(window)
 	ns.SecureReload(reload)
 	ui.ShowReload()
 	ui.reset, ui.resetLabel = Button(foot, "Reset page", 100, function()
+		if ui.searching and ui.searchView and ui.searchView.fresh then
+			for _, path in ipairs(ui.FreshShown(ui.searchView)) do
+				ns.PanelNew.Seen(path)
+			end
+			RefreshAll()
+			Say("The New marks of these settings are cleared. #new still lists them.")
+			return
+		end
 		if ui.searching then
 			ui.ResetListed()
 			return
@@ -3503,7 +3649,8 @@ local function BuildFoot(window)
 	end)
 	ui.reset:SetPoint("RIGHT", reload, "LEFT", -8, 0)
 	ui.reset:HookScript("OnEnter", function()
-		ui.message, ui.tip = nil, ui.searching and "Puts every changed setting listed back to its default, as one step Ctrl+Z takes back."
+		ui.message, ui.tip = nil, ui.searching and ui.searchView and ui.searchView.fresh and "Takes the New marks off the settings listed. #new still lists them."
+			or ui.searching and "Puts every changed setting listed back to its default, as one step Ctrl+Z takes back."
 			or "Puts every setting of this tab back to its default. Settings the game holds keep their value."
 		ShowStrip()
 	end)
@@ -3908,6 +4055,7 @@ local function Build()
 	BuildBars(window)
 	BuildLeft(window)
 	BuildRight(window)
+	ns.PanelNew.Host(ui.NewHost())
 	BuildFoot(window)
 	BuildKeys(window)
 	window:SetScript("OnShow", function()
@@ -4048,6 +4196,8 @@ function Look.onChange(key)
 	elseif key == "preview" then
 		if ui.current and not ui.searching and not ui.mode then
 			ShowPage(ui.current)
+		elseif ui.searching and not ui.mode and ui.searchView and ui.searchView.fresh then
+			ui.NewHost().Research()
 		end
 	elseif key == "samples" then
 		RefreshAll()

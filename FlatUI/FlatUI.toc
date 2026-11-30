@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI
-## Notes: Thin dark borders on the default interface. /flatui
-## Version: 0.5.53
+## Notes: Flat UI by JonW. Thin dark borders on the default interface. /flatui
+## Version: 0.5.54
 ## Author: dismlx
 ## X-License: MIT
 ## X-Curse-Project-ID: 1750813
@@ -217,6 +217,7 @@ PanelNav.lua
 PanelTabs.lua
 PanelHome.lua
 PanelPreview.lua
+PanelNew.lua
 SetupSteps.lua
 SetupProfiles.lua
 SetupStops.lua

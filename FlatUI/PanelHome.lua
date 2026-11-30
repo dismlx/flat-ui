@@ -754,12 +754,16 @@ function Home.Build(host)
 	local newsText = kit.Dim(kit.Label(news, "GameFontHighlight", "LEFT", 260))
 	newsText:SetPoint("LEFT", news, "LEFT", 0, 0)
 	local newsAt, newsNow
+	local freshLink = ns.PanelNew and ns.PanelNew.HomeLink(child, news)
 	local function News()
 		local now = type(ns.WhatsNewVersion) == "function" and ns.WhatsNewVersion() or nil
 		local newest = type(ns.WhatsNew) == "table" and type(ns.WhatsNew.Newest) == "function" and ns.WhatsNew.Newest() or nil
 		newsAt = type(newest) == "table" and type(newest.version) == "string" and newest.version ~= "" and newest.version or now
 		newsNow = now
 		newsText:SetText(newsAt and ("What's new in %s"):format(newsAt) or "What's new")
+		if freshLink then
+			freshLink()
+		end
 	end
 	News()
 	news:SetShown(type(ns.OpenWhatsNew) == "function")

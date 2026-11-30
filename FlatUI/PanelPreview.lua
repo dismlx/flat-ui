@@ -34,10 +34,21 @@ local FRAME_PAGE = { player = "unitframesPlayer", target = "unitframesTarget", f
 	partypet1 = "unitframesParty", partypet2 = "unitframesParty", totem = "unitframes", boss = "unitframesBoss", boss2 = "unitframesBoss", raid = "unitframesRaid" }
 Preview.FRAME_PAGE = FRAME_PAGE
 
+function Preview.Usable(id)
+	local D = ns.SetupDraw
+	return id ~= nil and ((ns.SetupDrawings and ns.SetupDrawings[id]) or (D and type(D.Builds) == "function" and D.Builds(id))) and true or false
+end
+
+function Preview.Part(parts, path)
+	if type(parts) ~= "table" or type(path) ~= "string" then
+		return nil
+	end
+	return parts[path] or parts[path:match("^unitframes%.(.+)$") or ""]
+end
+
 function Preview.Drawing(key)
 	local id = DRAWINGS[key]
-	local D = ns.SetupDraw
-	if id and ((ns.SetupDrawings and ns.SetupDrawings[id]) or (D and type(D.Builds) == "function" and D.Builds(id))) then
+	if id and Preview.Usable(id) then
 		return id
 	end
 	return nil
@@ -64,7 +75,7 @@ function Preview.Build(right, host)
 
 	local function Under(fn, ...)
 		return pcall(D.In, ctx, function(...)
-			local done, result = ns.Viewing(ns.LiveView, fn, ...)
+			local done, result = ns.Viewing(self.view or ns.LiveView, fn, ...)
 			if not done then
 				error(result, 0)
 			end
@@ -289,9 +300,45 @@ function Preview.Build(right, host)
 		if ctx and frame:IsShown() and holder:IsShown() then
 			pcall(D.In, ctx, function()
 				local parts = D.current and D.current.parts or {}
-				return D.MarkRegion(path and (parts[path] or parts[path:match("^unitframes%.(.+)$") or ""]))
+				return D.MarkRegion(path and Preview.Part(parts, path))
 			end)
 		end
+	end
+
+	function self.Peek(item)
+		if not (frame and hint) then
+			return
+		end
+		local New = ns.PanelNew
+		local wanted = type(item) == "table" and not InCombatLockdown() and New and (item.kind == "bool" or item.kind == "choice") and New.Fresh(item)
+			and self.id ~= nil and New.DrawId(item.path) == self.id
+		if wanted then
+			local value = New.TryValue(item)
+			local ok, live = pcall(ns.Get, item.path)
+			if value == nil or (ok and not ns.IsSecret(live) and live == value) then
+				wanted = false
+			else
+				local over = New.Gates(Find(item.path) and Find(item.path)[1], item)
+				over[item.path] = value
+				self.view = setmetatable(over, { __index = ns.LiveView })
+				self.peeked = item
+				self.Update()
+				self.Mark(item.path)
+				hint:SetText(("Shown with %s on. Nothing changes until you set it."):format(item.label or "it"))
+				hint:Show()
+				return
+			end
+		end
+		if self.view or self.peeked then
+			self.view, self.peeked = nil, nil
+			self.Update()
+			hint:SetText(HINT)
+			hint:SetShown(not Look.Hinted())
+		end
+	end
+
+	function self.Peeking()
+		return self.peeked
 	end
 
 	function self.Hide()
@@ -307,6 +354,10 @@ function Preview.Build(right, host)
 		local id = self.id
 		if not (frame and id and frame:IsShown() and holder:IsShown()) or failed[id] then
 			return
+		end
+		if self.peeked and not (ns.PanelNew and ns.PanelNew.Fresh(self.peeked)) then
+			self.view, self.peeked = nil, nil
+			hint:SetText(HINT)
 		end
 		local ok, drawing = Under(function()
 			local shown = D.Show(id)
@@ -344,11 +395,16 @@ function Preview.Build(right, host)
 		local mode = Look.Get("preview")
 		if not id or mode == "off" or not (D and D.Context) then
 			self.id = nil
+			self.view, self.peeked = nil, nil
 			self.Hide()
 			return 0
 		end
 		Ensure()
 		self.id = id
+		if self.view or self.peeked then
+			self.view, self.peeked = nil, nil
+			hint:SetText(HINT)
+		end
 		local collapsed = mode == "collapsed"
 		local open = not collapsed or self.opened
 		local head = collapsed and BAR or 0

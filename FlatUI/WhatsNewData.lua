@@ -2,6 +2,22 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.54",
+		lines = {
+			"AddOns list: Flat UI's description now starts with \"Flat UI by JonW\".",
+			"Options: after an update, each setting that came since the version you last played shows \001New\002 after its name, until you change it. Nothing pops up. One behind \001More choices\002 is counted there, as \"More choices (6, 2 new)\".",
+			"Search: \001#new\002 lists the settings new since your last update, grouped by page, each working as on its page, then \001Updated settings\002: older settings the notes of those versions name. \001#new 0.5.52\002 lists one version; with no update to show, \001#new\002 lists the settings of the versions What's new holds. \001Clear marks\002 at the foot takes the New marks off the settings listed and keeps the list.",
+			"Search: in \001#new\002, a picture above the list shows the setting you rest the pointer on as setup draws it: off and on side by side with the part it changes outlined, or as it is now for a number or a colour. \001Show me\002 at the right of a row plays its sample on your screen for a few seconds, out of combat, with the options window faded: the pet warnings, charges, absorb shields, cooldown pulse, defensive icons, proc art and glow, combat text, and the announce lines, which show in your own chat window only and are never sent. The totem bar and the XP bar art rows have \001Test mode\002. A click on the window brings it back early. When a sample cannot show, as the proc art while test mode is on, the window stays and the foot says why.",
+			"Previews: pointing at a new setting on its page shows the page's drawing with it on, without changing it. Once you set it, the drawing shows it as you set it.",
+			"What's new: when the versions shown brought settings, its button reads \001See the 15 new settings\002 and opens \001#new\002. \001Home\002 has the same link beside \001What's new\002.",
+			"Setup: the drawing of \001Window look and controls\002 now shows the \001Theme\002 you pick.",
+			"Options: new row \001Mark new settings\002 (\001On\002), under \001Options window\002 on the \001Options and setup\002 tab of the \001Flat UI\002 page. \001Off\002 shows no New; \001#new\002 still lists them.",
+		},
+		rows = {
+			"panel.newMarks",
+		},
+	},
+	{
 		version = "0.5.53",
 		lines = {
 			"Combat text: \001Announce grounded spells\002 now catches the spells your Grounding Totem takes. The totem takes one harmful spell cast at you or a party member near it every 10 seconds and stays up unless that spell does damage, so the line now comes as the totem's effect, the Grounding Totem Effect buff, leaves you or a party member early, also while you move, and not only as the totem dies. When the game hides the spell in a fight, or two spells could have been taken, it says \"Grounded a spell from Fizzle\"; nothing is sent when no enemy cast at your side was seen at that moment. An enemy's cast is seen only while that enemy is your target or focus or shows a nameplate, so turn on enemy nameplates for it.",
@@ -10,6 +26,7 @@ ns.WhatsNewData = {
 			"Combat text: /flatui announce test also shows \"Grounded a spell from Fizzle\", and says that \001Announce when you are interrupted\002 and \001Announce grounded spells\002 at \001Only me\002 show in your own chat window, in a group or not.",
 			"Proc alerts: while a shaman's Clearcasting is up, Chain Lightning, Earth Shock, Flame Shock and Frost Shock glow on your action buttons, with \001Glow on the action button\002 on (off at first, under \001Glow\002 on the \001Proc alerts\002 tab of \001Trackers\002). Lightning Bolt and the other spells stay dark, so the glow points at the casts that make the most of the free mana.",
 		},
+		rows = {},
 	},
 	{
 		version = "0.5.52",
@@ -45,6 +62,23 @@ ns.WhatsNewData = {
 			"Unit frames: new rows \001Totem icon size\002 (22 px), \001Totem icon spacing\002 (9 px), \001Totem bar layout\002 (\001Left to right\002) and \001Show empty totem slots\002 (off) for the totem bar. \001Totem frame\002, \001Totem time left\002, \001Totem cooldown swipe\002, \001Totem time size\002 and the HUD's \001Duration format\002 and \001Duration colour\002 apply to the bar. It fades with \001Player frame\002 on the \001Fading\002 page, and test mode shows sample totems in it.",
 			"Charges: in the \001Resource bar\002 look, Lightning Shield's charges are now small orbs of blue-white lightning in place of faceted gems in silver sockets. Thin arcs turn slowly over each orb and now and then flare, a used charge leaves a faint ring, and a charge that goes breaks in a small burst of sparks. In a fight where the game hides the charges, the orbs show without their arcs. \001Class colour\002 and \001One colour\002 tint the orbs. The other spells keep their gems. The new art shows after the game is restarted, not after a reload.",
 		},
+		rows = {
+			"combattext.petMissing",
+			"combattext.petMissingColour",
+			"combattext.petMissingSize",
+			"combattext.petMissingSound",
+			"combattext.petLow",
+			"combattext.petLowAt",
+			"combattext.petLowColour",
+			"combattext.petLowSound",
+			"combattext.announceLockout",
+			"combattext.announceGrounding",
+			"unitframes.totemBar",
+			"unitframes.totemBarSize",
+			"unitframes.totemBarSpacing",
+			"unitframes.totemBarGrow",
+			"unitframes.totemBarEmpty",
+		},
 	},
 	{
 		version = "0.5.51",
@@ -53,12 +87,17 @@ ns.WhatsNewData = {
 			"Windows: new row \001RestedXP's windows\002 (on), in the new \001Other addons\002 section: while that guide addon is loaded, its guide window and the steps in it, the arrow, the active item and target buttons, its menus and its other windows take Flat UI's flat backdrop and thin border, the bar texture, the fonts of the \001Fonts\002 page and the colours of \001Theme\002. Off gives it its own look back, in full after /reload.",
 			"Proc alerts: a warlock's Nightfall (Shadow Trance) has a look of its own. Its art swells in from larger and brighter as it procs, glows a deep void violet, breathes slowly while it is up and flickers for its last 2 seconds, with a faint violet mist at the left and right edges of the screen that fades in and out with it. \001Art size\002 and \001Art opacity\002 set the mist too, and a colour you give it with /flatui tracker proc colour, or a \001Colour\002 of your own, takes the place of the violet. The 4-second preview and test mode show the new look.",
 		},
+		rows = {
+			"windows.theme",
+			"windows.guideSkin",
+		},
 	},
 	{
 		version = "0.5.50",
 		lines = {
 			"Windows: the size handle in the bottom right corner of a window now takes the drag itself on a window whose own clickable area stops short of that corner, such as the \001Dressing room\002. Before, a press on the handle went to the dressing room's Close button or through the window to the world behind, so after the first click of a session the dressing room could not be sized at all.",
 		},
+		rows = {},
 	},
 	{
 		version = "0.5.49",
@@ -105,19 +144,32 @@ ns.WhatsNewData = {
 			"Nameplates: new \001Mark your focus too\002 (off), under \001Target mark\002. Your focus gets its own outline, glow and arrows in \001Focus colour\002, in a fight too, its arrows turning red in Low health as your target's do. They are left off while your focus is also your target, and /flatui status counts the focuses marked.",
 			"And 79 more changes in the full changelog on CurseForge.",
 		},
-	},
-	{
-		version = "0.5.48",
-		lines = {
-			"New page \001Charges\002, under \001Combat\002 after \001Absorb shields\002, on by default. Your buffs with charges, such as Lightning Shield, Water Shield, Earth Shield, Inner Fire, Shadowguard and Holy Shield, show as a round spell icon with a ring of glowing orbs round it, one for each charge, that turns slowly. Lit orbs are the charges left, and faint rings the ones used.",
-			"Charges: as a charge goes, its orb flashes white, swells and fades. As you cast the buff again, the orbs light in turn with a small pop. On the last charge the last orb pulses amber, red in the buff's last 10 seconds, and as the buff leaves you the display fades out.",
-			"Charges: there are as many orbs as the most charges the buff has had since you cast it, at most 10. With more, the number shows on the icon. Two buffs at once sit side by side, centred.",
-			"Charges: new rows \001Orb style\002 (\001Ring round the icon\002; \001Arc over the icon\002 or \001Row under the icon\002), \001Spin\002 (Slow; Still or Fast), \001Icon size\002 (40 px), \001Orb size\002 (12 px), \001Colour\002 (the spell's own colour; your class colour or one colour), \001Show used charges\002 (on), \001Burst as a charge goes\002 (on), \001Time left\002 (on), \001Only in combat\002 (off), \001Hide while mounted\002 (off) and \001Sound when the last charge goes\002 (None), which plays as the buff leaves you on its last charge.",
-			"Charges: \001Add a spell\002 and /flatui charges add put any buff on you with more than one charge on the page, by name or spell ID. \001Take a spell off\002 and /flatui charges remove take one off.",
-			"Charges: in a fight, while the game hides your buffs, the game itself lights the orbs and writes the time left. The bursts, pops and pulse come back once it shows your buffs again.",
-			"Charges: /flatui move places it (\001Charges\002). Test mode, a change of its look out of combat and /flatui charges show a sample: Lightning Shield with 3 charges, one used every 2 seconds, then cast again.",
-			"The welcome screen now says it opens again with /flatui welcome, the command that does, and the help for /flatui new reads /flatui new <version>, as the old example named a version What's new no longer holds.",
-			"Flat UI has a wiki: a guide to each group of the options window, and every setting with its default, at https://github.com/dismlx/flat-ui/wiki.",
+		rows = {
+			"nameplates.targetArrowsLow",
+			"nameplates.targetArrowsMove",
+			"nameplates.focusMark",
+			"combattext.kicksMissed",
+			"combattext.announceInstance",
+			"combattext.announceDefensives",
+			"combattext.announceKicks",
+			"pulse.when",
+			"pulse.burst",
+			"trackers.artStacks",
+			"trackers.artTime",
+			"defensives.time",
+			"absorbs.stripes",
+			"charges.fill",
+			"charges.pipSize",
+			"charges.icon",
+			"charges.name",
+			"charges.count",
+			"charges.place",
+			"unitframes.partyPowerFor",
+			"unitframes.lostTrail",
+			"hud.xpArt",
+			"chat.mentionFlash",
+			"chat.raidMarker",
+			"chat.awayTag",
 		},
 	},
 }

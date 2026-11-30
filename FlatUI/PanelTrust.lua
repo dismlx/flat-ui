@@ -270,6 +270,16 @@ function Trust.Attach(row, item)
 		end
 		local changed = Trust.Changed(item)
 		dot:SetShown(changed)
+		local tag = not changed and ns.PanelNew and ns.PanelNew.Fresh(item) and ns.PanelNew.Tag() or nil
+		if tag ~= row.tag then
+			row.tag = tag
+			if row.ShowLabel then
+				row.ShowLabel()
+			end
+		end
+		if row.newUpdate then
+			row.newUpdate()
+		end
 		if changed and not reset then
 			reset = kit.Button(row.frame, "", 16, function()
 				if row.active then

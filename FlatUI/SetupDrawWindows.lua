@@ -69,13 +69,27 @@ local function Label(parent, x, y, width, font, justify, colour)
 	return text
 end
 
+local function Shade(path)
+	if type(ns.WindowColour) == "function" then
+		return ns.WindowColour(path)
+	end
+	return ns.Colour(path)
+end
+
 local function FillOf(kind)
 	if kind == "panel" then
-		local r, g, b = ns.Colour(KEY .. ".panel")
+		local r, g, b = Shade(KEY .. ".panel")
 		return r, g, b, 1
 	end
-	local r, g, b = ns.Colour("general.backdrop")
-	return r, g, b, kind == "solid" and 0.95 or Opt("opacity") / 100
+	local r, g, b = Shade("general.backdrop")
+	if kind == "solid" then
+		return r, g, b, 0.95
+	end
+	local alpha = Opt("opacity") / 100
+	if type(ns.WindowOpacity) == "function" then
+		alpha = ns.WindowOpacity(alpha)
+	end
+	return r, g, b, alpha
 end
 
 local function Plate(parent, x, y, width, height, fill, bare)
@@ -168,6 +182,11 @@ local function Title(text, flat)
 		if Opt("titleOwn") == true then
 			spec.r, spec.g, spec.b = ns.Colour(KEY .. ".titleColour")
 			spec.a = 1
+		elseif type(ns.WindowTitleRGB) == "function" then
+			local r, g, b = ns.WindowTitleRGB()
+			if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+				spec.r, spec.g, spec.b, spec.a = r, g, b, 1
+			end
 		end
 	end
 	ns.TextStyle(text, spec)
@@ -384,6 +403,7 @@ local function BuildWindow(stage)
 	BuildArt(S, root)
 	local parts = S.parts
 	parts["windows.enabled"], parts["windows.opacity"] = root, win.frame
+	parts["windows.theme"] = win.frame
 	parts["windows.panel"], parts["windows.buttons"], parts["windows.accent"] = S.accept.frame, S.accept.frame, S.accept.frame
 	parts["windows.crop"], parts["windows.portrait"] = S.slots[1].icon, S.portrait
 	parts["windows.tabs"], parts["windows.scroll"], parts["windows.checks"] = S.tabs[1].frame, S.scroll, S.check.frame
@@ -429,7 +449,7 @@ local function DrawControls(S)
 	Look(S.cancel, flat)
 	S.acceptText:SetTextColor(GOLD[1], GOLD[2], GOLD[3], 1)
 	S.cancelText:SetTextColor(GOLD[1], GOLD[2], GOLD[3], 1)
-	local r, g, b = ns.Colour(KEY .. ".accent")
+	local r, g, b = Shade(KEY .. ".accent")
 	S.acceptHover:SetColorTexture(r, g, b, 0.25)
 	S.acceptHover:SetShown(flat)
 	flat = Mail("slots")
@@ -462,7 +482,7 @@ local function DrawTabs(S)
 		local colour = index == 1 and GOLD or { 0.7, 0.7, 0.7 }
 		tab.text:SetTextColor(colour[1], colour[2], colour[3], 1)
 	end
-	local r, g, b = ns.Colour(KEY .. ".accent")
+	local r, g, b = Shade(KEY .. ".accent")
 	S.tabHover:SetColorTexture(r, g, b, 0.25)
 	S.tabHover:SetShown(flat)
 	flat = Mail("sideTabs")
@@ -487,7 +507,7 @@ local function DrawTabs(S)
 		end
 		Crop(tab.icon, square and Opt("crop") / 100 or 0)
 		tab.selected:SetColorTexture(1, 1, 1, index == 1 and flat and HOVER[4] or 0)
-		local cr, cg, cb = ns.Colour("general.backdrop")
+		local cr, cg, cb = Shade("general.backdrop")
 		for corner, piece in ipairs(tab.corners) do
 			local point = CORNERS[corner]
 			Put(piece, point, tab.frame, point, 0, 0)
@@ -500,7 +520,7 @@ end
 local function DrawLists(S)
 	local flat = Live("popupMenus")
 	Look(S.menu, flat)
-	local r, g, b = ns.Colour(KEY .. ".accent")
+	local r, g, b = Shade(KEY .. ".accent")
 	S.menuHover:SetColorTexture(r, g, b, 0.25)
 	S.menuHover:SetShown(flat)
 	Look(S.names, Live("nameList"))
@@ -780,7 +800,7 @@ local function DrawSortButton(win, show, place)
 		win.sort.frame:SetPoint("TOPRIGHT", win.frame, "TOPRIGHT", -30, -3)
 	end
 	Look(win.sort, flat)
-	local r, g, b = ns.Colour(KEY .. ".accent")
+	local r, g, b = Shade(KEY .. ".accent")
 	for _, bar in ipairs(win.bars) do
 		bar:SetColorTexture(r, g, b, 0.9)
 	end

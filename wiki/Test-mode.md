@@ -9,6 +9,8 @@ Any of these turns test mode on, and pressing the same again turns it off:
 - `/flatui test` (also `/flatui test on` and `/flatui test off`);
 - a key: bind **Flat UI test mode** under Key Bindings > Flat UI in the game's options.
 
+**Test mode** beside a new totem bar or XP bar setting in `#new` also turns it on, and pressing it again leaves it on and fades the window again so you can look. Turn it off with the switch on the title bar, or close the window.
+
 Test mode does not turn on while setup has the options window ("Flat UI: finish or close Setup first.").
 
 Asked for in a fight, it waits: chat says "Flat UI: test mode comes on when the fight ends.", the switch shows its knob on but dimmed, and test mode comes on by itself as the fight ends, if what asked for it is still open. Asking a second time in the same fight takes that back ("Flat UI: test mode stays off.").

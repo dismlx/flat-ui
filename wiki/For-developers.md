@@ -29,7 +29,9 @@ Each of these files is made by a script in `tools/dev`, and each script takes `-
 | `FlatUI/SpellData.lua` | `make_spelltips.py` | The client's spell rows in `tools/dev/spelltips`, read again with `spelltips_import.py` after a client build or a hotfix. `--check` lists every value the new rows contradict. |
 | `FlatUI/RotationData.lua` | `make_rotations.py` | The simulated rotations in `tools/dev/rotations/data.json` and the keys of `FlatUI/SpellData.lua`. The gear comparison's **Overall** line counts them. |
 | `FlatUI/ItemIndex.lua` | `make_itemindex.py` | An export of the client's item tables. The item finder searches it. |
-| `FlatUI/WhatsNewData.lua` | `make_whatsnew.py` | The newest six versions of `CHANGELOG.md`, for the **What's new** window. Run it after each change to the changelog. |
+| `FlatUI/WhatsNewData.lua` | `make_whatsnew.py` | The newest six versions of `CHANGELOG.md`, for the **What's new** window, and for each the settings that came in it, from `tools/dev/row_since.tsv`. Run it after each change to the changelog or to the settings in `Config.lua`; it needs Lua 5.4. |
+
+`tools/dev/row_since.tsv` holds the first version of every setting. It is kept by the script: a setting it has not seen gets the version in `FlatUI.toc`, and a setting gone from `Config.lua` leaves it. Commit it with the change.
 
 ```
 python3 tools/dev/spelltips_import.py spell_store_inputs.json.gz wow_wowf_1.60.1.70888.sqlite

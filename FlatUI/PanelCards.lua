@@ -321,13 +321,16 @@ function Cards.New(entry, view, scroller, width)
 			if card.opened then
 				return "Fewer choices"
 			end
-			local changed = 0
+			local changed, fresh = 0, 0
 			for _, each in ipairs(card.rare) do
 				if kit.Read(each.item) ~= each.item.default then
 					changed = changed + 1
 				end
+				if ns.PanelNew and ns.PanelNew.Fresh(each.item) then
+					fresh = fresh + 1
+				end
 			end
-			return "More choices (" .. #card.rare .. (changed > 0 and (", " .. changed .. " changed") or "") .. ")"
+			return "More choices (" .. #card.rare .. (changed > 0 and (", " .. changed .. " changed") or "") .. (fresh > 0 and (", " .. fresh .. " new") or "") .. ")"
 		end
 		kit.Clickable(frame, function()
 			card.opened = not card.opened
