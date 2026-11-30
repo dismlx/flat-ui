@@ -259,7 +259,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **RestedXP's windows** | On | While that guide addon is loaded: its guide window and the steps in it, its arrow, its item and target buttons, its menus and its other windows take Flat UI's flat backdrop, thin border, bar texture and the fonts of the Fonts page, in the colours of Theme. Without it this row does nothing, and its own settings are never changed. Off gives it its own look back, in full after /reload. Turning it off takes full effect after a reload. |
-| **Polestar's windows** | On | While that guide addon is loaded, Flat UI offers it a skin: pick Flat UI once in its Theme settings. Its windows, guide steps, buttons and menus then take the colours of Theme, thin borders and the fonts of the Fonts page, and its arrow becomes Flat UI's flat dart in your Highlight colour, deep red with a faint glow in Starcaller Dark Side. Its own settings are never changed. Off gives it its own colours back at once and its own arrow after /reload. |
+| **Polestar's windows** | On | While that guide addon is loaded, Flat UI offers it a skin: pick Flat UI once in its Theme settings. Its windows, guide steps, buttons and menus then take the colours of Theme, thin borders and the fonts of the Fonts page, and its arrow becomes Flat UI's flat dart in your Highlight colour, deep red with a faint glow in Starcaller Dark Side. Its own settings are never changed. Off gives it its own colours back at once and its own arrow after /reload. Turning it off takes full effect after a reload. |
 
 ### Which windows
 

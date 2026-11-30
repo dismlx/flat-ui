@@ -66582,7 +66582,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1465 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1466 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -66873,7 +66873,7 @@ function PT.runSetup()
 			end
 		end
 		check("setup report: every tip that names a reload need has the field, past the four that say what lasts through a reload, and the field is on no other row", #R.bad == 0, table.concat(R.bad, " | "))
-		check("setup report: the rows with the field are the 30 switches that take full effect after /reload and the 3 rows that apply after it", R.named == 33 and R.off == 30 and R.change == 3,
+		check("setup report: the rows with the field are the 31 switches that take full effect after /reload and the 3 rows that apply after it", R.named == 34 and R.off == 31 and R.change == 3,
 			R.named .. " " .. R.off .. " " .. R.change)
 	end)
 
