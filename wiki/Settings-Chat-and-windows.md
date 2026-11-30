@@ -1,4 +1,4 @@
-Every setting of the **Chat and windows** group of the options window, 128 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
+Every setting of the **Chat and windows** group of the options window, 138 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
 
 Pages: [Chat](#chat) · [Tooltips](#tooltips) · [Windows](#windows)
 
@@ -95,6 +95,21 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 | **Light the tab that names you** | On | When a line names you in a chat window whose tab is not chosen (a Trade, Guild or LFG tab), that tab's box and label take Your name colour with a slow pulse until you click the tab, and a small number at its top right corner counts the lines that named you there (up to 9+). Needs Chat tabs on the Chat page. Needs **Your name in chat** on. |
 | **Flash the game's icon when you are named** | On | While the game is in the background, its icon on the taskbar or dock flashes for a line that names you, as it does for a whisper; at most once every 10 seconds. Needs **Your name in chat** on. |
 | **Other words to colour** |  | Add a word... opens a box: type the word and press Enter. Up to 20 for all your characters: whole words, any case, in Your name colour and with Sound when you are named. Choose a word to stop colouring it. /flatui words add tank does the same. Needs **Your name in chat** on. |
+
+**Who is speaking**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Colour by who is speaking** | On | The name of a Battle.net friend, a friend, a guild member or a member of your group takes a colour of its own in the game's chat windows: in whispers you get and send, Battle.net whispers, say, yell, emotes, party, raid, guild, officer, instance and the numbered channels. System, loot and combat lines stay as they are, and so do your own lines. Someone who is more than one takes the first: Battle.net friend, then friend, then guild, then group. Links, replies, whisper tabs and ignore work as before. |
+| **What takes the colour** | The name and a soft whisper tint | The name only; the name and, softly, the text of whispers; the name and the whole text of every line; or a small bar before the name, which keeps its class colour. Choices: The name, The name and a soft whisper tint, The name and the whole line, A bar before the name. Needs **Colour by who is speaking** on. |
+| **Battle.net friends** | On | Needs **Colour by who is speaking** on. |
+| **Battle.net friend colour** | #82C5FF | The game's Battle.net blue. In the Starcaller Dark Side theme this colour, left as it is, shows as a light crimson. Needs **Battle.net friends** on. |
+| **Friends** | On | Needs **Colour by who is speaking** on. |
+| **Friend colour** | #FEE15C | Needs **Friends** on. |
+| **Guild members** | On | Not in guild and officer chat, where everyone is. Needs **Colour by who is speaking** on. |
+| **Guild member colour** | #40FF40 | Needs **Guild members** on. |
+| **Party and raid members** | On | Not in party, raid and instance chat, where everyone is. Needs **Colour by who is speaking** on. |
+| **Party and raid member colour** | #AAAAFF | Needs **Party and raid members** on. |
 
 ## Tooltips
 

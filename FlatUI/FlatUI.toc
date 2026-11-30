@@ -137,6 +137,7 @@ Chat.lua
 ChatText.lua
 ChatTips.lua
 ChatLinks.lua
+ChatNames.lua
 ItemCompare.lua
 ChatHistory.lua
 SpellData.lua

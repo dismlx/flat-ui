@@ -391,6 +391,16 @@ chat.tipTitleSize	0.4.82
 chat.tooltips	0.4.82
 chat.unitBorder	0.4.82
 chat.webLinks	0.5.6
+chat.who	0.5.57
+chat.whoBnet	0.5.57
+chat.whoBnetColour	0.5.57
+chat.whoFriend	0.5.57
+chat.whoFriendColour	0.5.57
+chat.whoGroup	0.5.57
+chat.whoGroupColour	0.5.57
+chat.whoGuild	0.5.57
+chat.whoGuildColour	0.5.57
+chat.whoShows	0.5.57
 combattext.abilityColour	0.4.82
 combattext.abilityName	0.4.82
 combattext.announce	0.5.46

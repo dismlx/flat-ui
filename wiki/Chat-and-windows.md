@@ -78,6 +78,24 @@ Every line is selected as the box opens, so Ctrl+C copies them all and the line 
 - You can keep up to 20 words, for all your characters. Each is one word of 2 to 24 letters with no space. Only whole words match, in any case.
 - `/flatui words add tank`, `/flatui words remove tank` and `/flatui words` do the same from chat.
 
+#### Who is speaking
+
+**Colour by who is speaking** (on) gives the names of the people you know a colour of their own in the game's chat windows. It works in whispers you get and in those you send ("To [Name]:" takes the colour of who you wrote to), in Battle.net whispers, and in say, yell, emotes, party, raid, guild, officer, instance and the numbered channels such as Trade. System, loot and combat lines stay as they are, and so do your own lines. A click on a name, R to reply, whisper tabs, ignore and timestamps work as before.
+
+- **Battle.net friends** (on) in **Battle.net friend colour**, the game's Battle.net blue. In the **Starcaller Dark Side** theme the colour, left as it is, shows as a light crimson, to match its red borders.
+- **Friends** (on) in **Friend colour**, gold: the players on your friends list.
+- **Guild members** (on) in **Guild member colour**, green. Not in guild and officer chat, where everyone is.
+- **Party and raid members** (on) in **Party and raid member colour**, the party blue. Not in party, raid and instance chat, where everyone is.
+
+Someone who is more than one takes the first that is on, in this order: Battle.net friend, friend, guild member, group member. Anyone else keeps the game's colour, or their class colour with **Class colours in chat**.
+
+**What takes the colour**:
+
+- **The name** only.
+- **The name and a soft whisper tint** (the default): the name, and the text of a whisper in a soft mix of its colour and the whisper colour, so it still reads as a whisper.
+- **The name and the whole line**: the text of every line from them too. Links in it keep their own colour.
+- **A bar before the name**: a small bar in the colour, while the name keeps its class colour.
+
 ## Tooltips
 
 The **Tooltips** page has two tabs: **General** for the look of every tooltip, and **Combat and extra lines** for when tooltips show and what they add. Where the tooltip sits on screen is set on the **Tooltip position** page; see [Layout](Layout).
