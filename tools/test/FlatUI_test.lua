@@ -11449,7 +11449,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.54" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.55" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -62885,7 +62885,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -62903,7 +62903,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -63010,8 +63010,16 @@ function PT.runSearchProfiles()
 		B.out = {}
 		clean(B, "new settings, band")
 
+		local function held(W, path)
+			local data = W.ns.WhatsNewData
+			local oldest = data[#data]
+			oldest.rows = oldest.rows or {}
+			oldest.rows[#oldest.rows + 1] = path
+			W.ns.PanelNew.batch = nil
+		end
 		local F = PT.world(from("0.5.48", { trackers = true, saved = { options = { ["defensives.enabled"] = true } } }))
 		local fns = F.ns
+		held(F, "defensives.time")
 		fns.OpenPanel()
 		PT.type(PT.searchBox(F), "#new")
 		local timeRow
@@ -63037,6 +63045,7 @@ function PT.runSearchProfiles()
 
 		local P = PT.world(from("0.5.48"))
 		local pns = P.ns
+		held(P, "nameplates.focusMark")
 		pns.PanelLook.Store(true).preview = "on"
 		pns.OpenPanel()
 		PT.goPage(P, "nameplatesMarks")
@@ -66732,9 +66741,9 @@ function PT.runSetup()
 				names = names and SU.welcomeHas(W, tile.profile.label) ~= nil
 				lines = lines and SU.welcomeHas(W, tile.profile.line) ~= nil
 			end
-			check("setup profiles: Ready-made looks shows seven tiles in the order of the table, each with its name and its line, Standard to Jon Default", SU.welcomeShown(W) and V.view == "tiles" and #V.tiles == 7
-				and joined(ids) == "standard, minimal, damage, tank, healer, large, jon" and names and lines and SU.welcomeHas(W, "Jon Default") ~= nil, joined(ids))
-			check("setup profiles: the suggested tile has the tag, and no other has one", NP.tags(W) == "-, -, -, -, Suggested, -, -", NP.tags(W))
+			check("setup profiles: Ready-made looks shows eight tiles in the order of the table, each with its name and its line, Standard to Starcaller", SU.welcomeShown(W) and V.view == "tiles" and #V.tiles == 8
+				and joined(ids) == "standard, minimal, damage, tank, healer, large, jon, starcaller" and names and lines and SU.welcomeHas(W, "Jon Default") ~= nil, joined(ids))
+			check("setup profiles: the suggested tile has the tag, and no other has one", NP.tags(W) == "-, -, -, -, Suggested, -, -, -", NP.tags(W))
 			local before = NP.accent(W, 5)
 			PT.fire(NP.tile(W, 5), "OnEnter")
 			local over = NP.accent(W, 5)
@@ -67087,7 +67096,7 @@ function PT.runSetup()
 		local _, h1 = WS.size(D)
 		WS.press(D, "Ready-made looks")
 		local _, h2 = WS.size(D)
-		check("welcome: Ready-made looks shows the seven tiles, the box and Back in the same window, taller, and Set up my screen is gone", #DW.tiles == 7 and DW.tiles[1].frame:IsShown() and h2 > h1
+		check("welcome: Ready-made looks shows the eight tiles, the box and Back in the same window, taller, and Set up my screen is gone", #DW.tiles == 8 and DW.tiles[1].frame:IsShown() and h2 > h1
 			and WS.has(D, "Back") ~= nil and WS.has(D, "Same profile on new characters") ~= nil and WS.has(D, "Set up my screen") == nil and WS.has(D, "Click a look to use it.") ~= nil and #D.errors == 0)
 		WS.press(D, "Back")
 		check("welcome: Back shows the three buttons again", WS.has(D, "Set up my screen") ~= nil and not DW.tiles[1].frame:IsShown() and near(select(2, WS.size(D)), h1))
@@ -67111,14 +67120,14 @@ function PT.runSetup()
 		local G = WS.world(nil, { char = { setupOffered = true } })
 		G.env.SlashCmdList.FLATUI("profiles")
 		local GW = G.ns.Welcome
-		check("welcome: /flatui profiles shows the tiles at once, with Close and no Back", WS.shown(G) and #GW.tiles == 7 and GW.tiles[1].frame:IsShown() and WS.has(G, "Ready-made looks") ~= nil
+		check("welcome: /flatui profiles shows the tiles at once, with Close and no Back", WS.shown(G) and #GW.tiles == 8 and GW.tiles[1].frame:IsShown() and WS.has(G, "Ready-made looks") ~= nil
 			and WS.has(G, "Close") ~= nil and WS.has(G, "Back") == nil and WS.has(G, "Set up my screen") == nil)
 		do
 			local ol, ob, ow, oh = G.rectOf(G.env.FlatUIWelcome)
-			local l7, b7, w7, h7 = G.rectOf(GW.tiles[7].frame)
+			local l7, b7, w7, h7 = G.rectOf(GW.tiles[#GW.tiles].frame)
 			local _, sb = G.rectOf(GW.shareBox)
 			local _, kb = G.rectOf(GW.back)
-			check("welcome: the seven tiles are inside the window, 196 wide at 640 wide, with the box and then Close under them", l7 >= ol and l7 + w7 <= ol + ow and b7 >= ob and b7 + h7 <= ob + oh
+			check("welcome: the eight tiles are inside the window, 196 wide at 640 wide, with the box and then Close under them", l7 >= ol and l7 + w7 <= ol + ow and b7 >= ob and b7 + h7 <= ob + oh
 				and near(w7, 196) and near(ow, 640) and sb < b7 and kb < sb, g(w7) .. " " .. g(oh))
 		end
 		SU.tap(G, WS.tile(G, 1))
@@ -67339,7 +67348,7 @@ function PT.runSetup()
 			check("setup profiles: seven profiles everyone sees, in order, each with a name Core takes and one line", joined(ids) == "standard, minimal, damage, tank, healer, large, jon"
 				and joined(names) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default" and lines and named, joined(ids))
 			local checked, defs = S.Presets(), S.Defs()
-			local same, count, defaults, banned, picked, threat = #checked == 7, 0, true, true, true, true
+			local same, count, defaults, banned, picked, threat = #checked == 8 and checked[8].id == "starcaller" and checked[8].only == nil, 0, true, true, true, true
 			local base = list[7].base == true
 			for index, profile in ipairs(list) do
 				local got = checked[index]
@@ -67456,7 +67465,7 @@ function PT.runSetup()
 		do
 			local A = RP.panel()
 			local S = A.ns.Welcome
-			check("setup profiles: a character with no profile and not offered gets the welcome screen, and Ready-made looks has seven tiles, and nothing is wrong", RP.shown(A) and #S.tiles == 7 and #A.errors == 0 and #A.violations == 0)
+			check("setup profiles: a character with no profile and not offered gets the welcome screen, and Ready-made looks has eight tiles, and nothing is wrong", RP.shown(A) and #S.tiles == 8 and #A.errors == 0 and #A.violations == 0)
 			check("setup profiles: it is not shown to a character that was offered, nor with Default profile on a new character", not RP.welcomeShown(RP.world(nil, { char = { setupOffered = true } }))
 				and not RP.welcomeShown(RP.world(nil, { saved = { setup = { newCharacter = "default" } } })))
 			local order, lines, place = {}, true, true
@@ -67467,7 +67476,7 @@ function PT.runSetup()
 				local l, b, w, h = A.rectOf(tile.frame)
 				place = place and near(w, 196) and near(h, 127) and near(l - l1, ((index - 1) % 3) * 206) and near(b1 - b, math.floor((index - 1) / 3) * 137)
 			end
-			check("setup profiles: the tiles are Standard, Minimal, Damage, Tank, Healer, Large and Jon Default, three to a row, 196 by 127, 10 apart, each with its line", joined(order) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default"
+			check("setup profiles: the tiles are Standard, Minimal, Damage, Tank, Healer, Large, Jon Default and Starcaller, three to a row, 196 by 127, 10 apart, each with its line", joined(order) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default, Starcaller"
 				and lines and place, joined(order) .. " " .. g(w1) .. " " .. g(h1))
 			do
 				local ol, ob, ow, oh = A.rectOf(A.env.FlatUIWelcome)
@@ -67482,7 +67491,7 @@ function PT.runSetup()
 				end
 				return joined(list)
 			end
-			check("setup profiles: Suggested is on one tile, the pick for a character with nothing to go by: Standard", tags(A) == "Suggested, -, -, -, -, -, -", tags(A))
+			check("setup profiles: Suggested is on one tile, the pick for a character with nothing to go by: Standard", tags(A) == "Suggested, -, -, -, -, -, -, -", tags(A))
 			do
 				local above, seen = true, 0
 				for _, tile in ipairs(S.tiles) do
@@ -67497,16 +67506,16 @@ function PT.runSetup()
 					seen = seen + 1
 					above = above and A.rawOf[tile.tag].level > floor and floor > A.rawOf[tile.frame].level
 				end
-				check("setup profiles: the tag on a tile is above every frame of the card under it", above and seen == 7)
+				check("setup profiles: the tag on a tile is above every frame of the card under it", above and seen == 8)
 			end
 			local T = RP.panel(function(X)
 				X.env.UnitClassBase = function() return "WARRIOR" end
 				X.env.UnitGroupRolesAssigned = function() return "TANK" end
 			end)
-			check("setup profiles: a tank gets Suggested on Tank", tags(T) == "-, -, -, Suggested, -, -, -", tags(T))
+			check("setup profiles: a tank gets Suggested on Tank", tags(T) == "-, -, -, Suggested, -, -, -, -", tags(T))
 			local U = RP.panel(nil, { saved = { profiles = RP.profiles({ Standard = {} }), profileOf = { [SU.CHARACTER] = "Standard" } } })
 			U.ns.OpenProfiles()
-			check("setup profiles: In use wins over Suggested, and a character with a profile of its own is not offered by itself", tags(U) == "In use, -, -, -, -, -, -" and RP.shown(U)
+			check("setup profiles: In use wins over Suggested, and a character with a profile of its own is not offered by itself", tags(U) == "In use, -, -, -, -, -, -, -" and RP.shown(U)
 				and not RP.welcomeShown(RP.world(nil, { saved = { profiles = RP.profiles({ Standard = {} }), profileOf = { [SU.CHARACTER] = "Standard" } } })), tags(U))
 			local db = A.env.FlatUIDB
 			local before = #A.cvarWrites
@@ -67776,8 +67785,8 @@ function PT.runSetup()
 			local lists = RP.world(nil, { saved = { profiles = RP.profiles({ Mira = {}, healer = {}, Zed = {} }), profileOf = {} } })
 			local ids = {}
 			for index, choice in ipairs(lists.ns.SetupNewChoices()) do ids[index] = choice[1] end
-			check("setup profiles: Profile on a new character lists Show profiles, Default profile, Recommended profile, the seven profiles and the saved ones, without Default and without a name of a tile",
-				joined(ids) == "ask, default, recommended, preset:standard, preset:minimal, preset:damage, preset:tank, preset:healer, preset:large, preset:jon, profile:Mira, profile:Zed", joined(ids))
+			check("setup profiles: Profile on a new character lists Show profiles, Default profile, Recommended profile, the eight profiles and the saved ones, without Default and without a name of a tile",
+				joined(ids) == "ask, default, recommended, preset:standard, preset:minimal, preset:damage, preset:tank, preset:healer, preset:large, preset:jon, preset:starcaller, profile:Mira, profile:Zed", joined(ids))
 			check("setup profiles: the lines are named as the setting has them", lists.ns.SetupNewChoices()[1][2] == "Show the welcome screen" and lists.ns.SetupNewChoices()[2][2] == "Default profile"
 				and lists.ns.SetupNewChoices()[3][2] == "Suggested profile" and lists.ns.SetupNewChoices()[8][2] == "Healer")
 			local P = RP.panel()
@@ -67854,12 +67863,12 @@ function PT.runSetup()
 				check("setup profiles: a card shows no icon, portrait, party picture or health-left colour when the switch each needs is off, and shows them when it is on", not shown and plain and back, tostring(shown) .. tostring(plain) .. tostring(back) .. " " .. tostring(W.rawOf[first.card.parts.castIcon].shown) .. tostring(W.rawOf[first.card.parts.portrait].shown) .. tostring(W.rawOf[first.card.parts.party[1].picture].shown) )
 			end
 			do
-				local inside = #S.tiles == 7
+				local inside = #S.tiles == 8
 				for _, tile in ipairs(S.tiles) do
 					local point = W.rawOf[tile.card.frame].points[1]
 					inside = inside and point ~= nil and point[1] == "TOPLEFT" and W.rawOf[point[2]] == W.rawOf[tile.frame] and W.rawOf[tile.card.frame].scale < 1
 				end
-				check("jon profile: the seven cards are each inside their tile, painted from their own values", inside and W.rawOf[card(6).outlines[1].top].height == 2 and W.rawOf[card(2).outlines[1].top].shown == false)
+				check("jon profile: the eight cards are each inside their tile, painted from their own values", inside and W.rawOf[card(6).outlines[1].top].height == 2 and W.rawOf[card(2).outlines[1].top].shown == false)
 			end
 			clean(W, "setup profiles cards")
 		end
@@ -67972,9 +67981,11 @@ function PT.runSetup()
 
 		do
 			local W = OWN.world("Mara - Realm")
-			check("hidden look, Mara: it is in no list of looks: not listed, not a preset, not a choice for a new character, no tile of /flatui profiles or of the welcome screen",
-				OWN.lists(W) == "", OWN.lists(W))
-			check("hidden look, Mara: the looks are the seven everyone sees", #W.ns.Setup.Presets() == 7 and #W.ns.Setup.Listed() == 7)
+			check("shared look, Mara: Starcaller is in every list of looks: listed, a preset, a choice for a new character, a tile of /flatui profiles and of the welcome screen",
+				OWN.lists(W) == "listed,presets,new character,profiles,welcome", OWN.lists(W))
+			local shared = W.ns.Setup.PresetOf("starcaller")
+			check("shared look, Mara: eight looks, Starcaller last, with its shared line, the dark theme, and none of the own look's bars", #W.ns.Setup.Presets() == 8 and #W.ns.Setup.Listed() == 8
+				and shared ~= nil and shared.only == nil and shared.line == OWN.raw(W).shared and shared.values["windows.theme"] == "dark" and W.ns.Setup.OwnPreset() == nil)
 			check("hidden look, Mara: the welcome screen is offered and no profile is made", W.ns.Profile() ~= "Starcaller" and OWN.told(W, OWN.LINE) == 0 and W.ns.Setup.FindProfile("Starcaller") == nil)
 			check("hidden look, Mara: /flatui status has no line about it", OWN.statusLine(W) == nil and not has(W.status(), "Starcaller"), OWN.statusLine(W))
 		end
@@ -67993,7 +68004,7 @@ function PT.runSetup()
 			local S = W.ns.Setup
 			local ok, listed = pcall(S.ForYou, OWN.raw(W))
 			local fine, found = pcall(OWN.lists, W)
-			check("hidden look, " .. case[1] .. ": nothing raises and it is in no list", ok and listed == false and fine and found == "" and #W.errors == 0, tostring(found) .. " " .. table.concat(W.errors, "|"))
+			check("hidden look, " .. case[1] .. ": nothing raises and it is listed as a shared look", ok and listed == false and fine and found == "listed,presets,new character,profiles,welcome" and #W.errors == 0, tostring(found) .. " " .. table.concat(W.errors, "|"))
 		end
 
 		do
@@ -68062,7 +68073,7 @@ function PT.runSetup()
 				OWN.has(W, CARD) and tap(W, "Use it", true) ~= nil and tap(W, "Not now", true) ~= nil and #W.out == 0 and W.ns.Profile() == "Default", table.concat(W.out, " | "))
 			tap(W, "Not now")
 			check("hidden look, Not now: the card goes, the character is marked, chat points at /flatui profiles and the tile stays there",
-				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 3 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
+				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 4 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
 				and W.ns.Profile() == "Default" and OWN.lists(W):find("profiles", 1, true) ~= nil, tostring(W.env.FlatUICharDB.ownLookSeen))
 			local again = OWN.world(key, { saved = SU.deep(W.env.FlatUIDB), char = SU.deep(W.env.FlatUICharDB) })
 			again.advance(3)
@@ -68080,7 +68091,7 @@ function PT.runSetup()
 				same = same and U.ns.Get(path) == value
 			end
 			check("hidden look, Use it: the card goes and Starcaller is made and in use with the look's values, as from its tile",
-				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 3 and OWN.told(U, "Flat UI: using Starcaller.") == 1
+				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 4 and OWN.told(U, "Flat UI: using Starcaller.") == 1
 				and U.env.FlatUICharDB.setupOffered == true, table.concat(U.out, " | "))
 			check("hidden look: the theme, fonts, faded experience bar, no clock or target of target, half pet and a name row kept for the target",
 				U.ns.Get("windows.theme") == "dark" and U.ns.Get("unitframes.nameFace") == "arial" and U.ns.Get("unitframes.barTextFace") == "arial"
@@ -68097,8 +68108,17 @@ function PT.runSetup()
 			local stored = O.env.FlatUIDB.profiles.Starcaller
 			check("hidden look, a Starcaller profile from an older version: the card shows and Use it brings the look's new values and positions, keeping a value of its own",
 				shown and not OWN.has(O, CARD) and O.ns.Profile() == "Starcaller" and #O.ns.Profiles() == 2 and O.ns.Get("unitframes.strip") == true and O.ns.Get("unitframes.petSizePct") == 50
-				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 3,
+				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 4,
 				tostring(shown) .. " " .. tostring(O.ns.Get("unitframes.strip")) .. " " .. tostring(O.ns.Get("chat.opacity")))
+			local flat = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "flat", ["chat.opacity"] = 40 }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
+			local T = OWN.world(key, { saved = flat, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 3 } })
+			T.advance(3)
+			local offered = OWN.has(T, CARD)
+			tap(T, "Use it")
+			T.advance(1)
+			check("hidden look, a Starcaller profile seen at version 3 with the Flat theme: the card shows and Use it gives it the dark theme",
+				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 4,
+				tostring(offered) .. " " .. tostring(T.ns.Get("windows.theme")))
 		end
 
 		do

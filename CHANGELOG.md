@@ -1,3 +1,9 @@
+## 0.5.55
+
+- For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Ready-made looks: **Starcaller** is now in the list for every character, and as a choice for **Profile on a new character**: near-black windows with deep red borders (the **Starcaller Dark Side** theme) on its own layout. Action bars and trackers stay as you have them.
+- Ready-made looks: a look made for your character offers its update again, so it now brings the **Theme** it was made with.
+
 ## 0.5.54
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.

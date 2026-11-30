@@ -278,8 +278,8 @@ ns.SETUP_PROFILES = {
 		{ frame = "FlatUIXpBar", point = "BOTTOM", x = 0, y = 65.222366333007812, kind = "hud" },
 		{ frame = "SwingTimerMainHandFrame", point = "BOTTOM", x = 0, y = 350.89999389648438, kind = "hud" },
 	} },
-	{ id = "starcaller", label = "Starcaller", line = "Your own look, ready for you.", only = "nikkibreanne", blocks = true, version = 3,
-		was = { ["unitframes.petSizePct"] = 75, ["unitframes.strip"] = false },
+	{ id = "starcaller", label = "Starcaller", line = "Your own look, ready for you.", shared = "Near-black windows with deep red borders, the Starcaller Dark Side theme, on a calm warlock-made layout.", only = "nikkibreanne", blocks = true, version = 4,
+		was = { ["unitframes.petSizePct"] = 75, ["unitframes.strip"] = false, ["windows.theme"] = "flat" },
 		trackers = { "Armor", "Demon", "Healthstone", "Soul Shard", "Soulstone" },
 		bars = {
 			main = {
