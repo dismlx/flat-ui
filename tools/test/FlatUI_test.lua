@@ -11089,14 +11089,6 @@ local PAGES = {
 		"Waypoints",
 		S("errands.wayCommand", "bool", true, "Add the /way command", "/way 45 61 puts a pin on your map there and the game points you to it. /way Elwynn Forest 45 61, /way #1429 45 61 and /way clear work too. When another addon has /way it keeps it, and /flatui way does the same."),
 	} },
-	{ key = "questlines", label = "Quest lines", rows = {
-		S("questlines.enabled", "bool", true, "Quest lines", "Follows long quest lines that take days, step by step: Dungeon Set 2 (tier 0.5) from Deliana in Ironforge or Mokvar in Orgrimmar to the last class hand-in, the Upper Blackrock Spire and Scholomance keys, and Onyxia's Lair attunement, with only the steps of your faction and class. Each says whether it is done, in your quest log or ready to hand in, who gives it and where, what to bring with how many are in your bags and bank, and the gold, reputation or key it needs. What is done is read from the game; only the lines you follow are kept, for each character. /flatui lines opens the window."),
-		S("questlines.window", "list", 0, "Quest lines window", "Opens the window on that line: every step, the next one in full, and its Follow button. /flatui lines opens it too, and a key for it is under Flat UI in the game's Key Bindings."),
-		"On screen and in chat",
-		S("questlines.card", "bool", true, "Next step card", "A small card for each line you follow, up to three: the step to do now, who to see and where, and what is still missing. It changes as you take, progress and hand in quests; click it for the window. Move it with /flatui move. In a fight it eases to Opacity in combat of the Quests and loot page."),
-		S("questlines.autoFollow", "bool", true, "Follow a line as you take its quest", "Taking a quest of a line you do not follow starts following it, with a line in chat. A line you stopped following is left alone."),
-		S("questlines.say", "bool", true, "Say the next step in chat", "As you hand in a step of a line you follow, one line in chat names the next step, who gives it and where, and what to bring."),
-	} },
 	{ key = "consumables", label = "Drink and health macros", rows = {
 		S("consumables.enabled", "bool", false, "Keep drink and health macros", "Two macros in your account's macro list, Flat UI Drink and Flat UI Health, written again out of combat when your bags or your level change. Put a macro on your cursor hands one to you for an action bar. Turned off, they are deleted, but one still on a bar stays until you drag it off."),
 		"Drink",
@@ -21390,7 +21382,7 @@ do local PROBES = {
 		"chat.spellThreat", "chat.spellWhen", "chat.spellHint", "chat.tipDetail", "chat.gear", "chat.gearWhen", "chat.gearMost", "chat.gearTotals",
 		"chat.gearAgainst", "chat.gearFacing", "chat.gearRules", "chat.gearAvoid", "chat.gearSwing", "chat.gearCharButton", "chat.gearWinFont", "chat.gearFindLevel",
 		"chat.gearFindUsable", "trinkets.enabled", "trinkets.autoTop", "trinkets.autoBottom", "trinkets.ready", "trinkets.say", "trinkets.sound", "trinkets.riding",
-		"trinkets.slotButtons", "trinkets.tipLine", "errands.releaseBattleground", "errands.rewardValue", "errands.wayArrive", "errands.navigation", "questlines.enabled", "questlines.card", "questlines.autoFollow", "questlines.say", "consumables.say", "consumables.manaGem",
+		"trinkets.slotButtons", "trinkets.tipLine", "errands.releaseBattleground", "errands.rewardValue", "errands.wayArrive", "errands.navigation", "consumables.say", "consumables.manaGem",
 		"consumebar.enabled", "consumebar.which", "consumebar.empty", "consumebar.count", "consumebar.kindFood", "consumebar.kindPotion", "consumebar.kindElixir", "consumebar.kindScroll",
 		"consumebar.kindBandage", "consumebar.kindEnhance", "consumebar.kindExplosive", "consumebar.kindOther", "consumebar.size", "consumebar.perRow", "consumebar.spacing", "consumebar.grow",
 		"consumebar.fade", "consumebar.fadeAlpha", "movers.clearUnits", "hide.enabled", "hide.main", "hide.bar2", "hide.bar3", "hide.bar4",
@@ -21490,7 +21482,7 @@ for _, path in ipairs({
 	"general.sparkleSetup", "cooldowns.moveLeft", "cooldowns.moveRight", "trackers.bringBack", "trackers.restoreProc", "absorbs.add", "absorbs.remove", "charges.add",
 	"charges.remove", "bags.placed", "bags.order", "bags.folded", "bags.remove", "bags.hidden", "bags.custom", "bags.pins",
 	"bags.forget", "chat.copyChat", "chat.mentionWords", "chat.gearAdd", "chat.gearRemove", "chat.gearBar", "chat.gearReset", "chat.gearOpen",
-	"chat.gearWinReset", "chat.gearFind", "trinkets.window", "questlines.window", "consumables.pickup", "consumebar.add", "consumebar.remove", "consumebar.left", "consumebar.right",
+	"chat.gearWinReset", "chat.gearFind", "trinkets.window", "consumables.pickup", "consumebar.add", "consumebar.remove", "consumebar.left", "consumebar.right",
 	"barblock.edit1", "barblock.add1", "barblock.edit2", "barblock.add2", "barblock.edit3", "barblock.add3", "mount.bind"
 }) do
 	covered[path] = true
@@ -61471,7 +61463,7 @@ function PT.runBuild()
 			{ "Character and gear", { "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue" } },
 			{ "HUD", { "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels" } },
 			{ "Chat and windows", { "Chat", "Tooltips", "Windows" } }, { "Bags and items", { "Bags", "Item slots" } },
-			{ "Helpers", { "Errands", "Quest lines", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor" } },
+			{ "Helpers", { "Errands", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor" } },
 			{ "Layout", { "Movers", "Fading", "Hidden frames", "Tooltip position" } } }
 		local expected = { "Home", "Flat UI setup", "Profiles", "Move frames" }
 		for _, group in ipairs(GROUPS) do
@@ -62928,7 +62920,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 21 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 16 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -63086,7 +63078,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "combattextYou")
 		local noTag = PT.row(O, "Pet missing warning") ~= nil and not tagged(O, "Pet missing warning")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "21 new settings") == 0
+		local noLink = #PT.byText(O, "16 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -63097,9 +63089,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "21 new settings")[1]
+		local link = PT.byText(H, "16 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 21 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 16 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -65666,7 +65658,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 73 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 73 and rows == 1814 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 72 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 72 and rows == 1809 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 61
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -68238,13 +68230,13 @@ function PT.runNav()
 	local clean, joined, need = PT.clean, PT.joined, PT.need
 	local N = {}
 	N.keys = { "general", "fonts", "unitframes", "nameplates", "castbars", "resource", "swing", "actionbars", "barblock", "blocks", "cooldowns", "trackers", "defensives", "absorbs",
-		"charges", "enemycd", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "questlines", "consumables",
+		"charges", "enemycd", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "consumables",
 		"consumebar", "mount", "movers", "fade", "hide", "tooltip" }
 	N.names = { "Home", "Flat UI setup", "Profiles", "Move frames", "Look", "Flat UI", "Fonts", "Frames and bars", "Unit frames", "Nameplates", "Cast bars", "Personal resource display",
 		"Swing timers", "Action bars", "Action bars", "Bar block", "Class and item bars", "Combat", "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns",
 		"Combat text", "Group", "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar", "Character and gear", "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue",
 		"HUD", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels", "Chat and windows", "Chat", "Tooltips", "Windows",
-		"Bags and items", "Bags", "Item slots", "Helpers", "Errands", "Quest lines", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Layout", "Movers", "Fading", "Hidden frames",
+		"Bags and items", "Bags", "Item slots", "Helpers", "Errands", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Layout", "Movers", "Fading", "Hidden frames",
 		"Tooltip position" }
 	N.known = {}
 	for _, name in ipairs(N.names) do N.known[name] = true end
@@ -68389,8 +68381,8 @@ function PT.runNav()
 		local W = PT.world({ firstStart = true })
 		local ns = W.ns
 		ns.OpenPanel()
-		local subtitle = ("%d of 37 modules on"):format(N.on(ns))
-		check("window nav: the first time the window opens on Home, and says how many of the 37 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
+		local subtitle = ("%d of 36 modules on"):format(N.on(ns))
+		check("window nav: the first time the window opens on Home, and says how many of the 36 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
 			and (W.env.FlatUIDB.panel == nil or W.env.FlatUIDB.panel.page == nil), subtitle .. " " .. tostring(PT.title(W)))
 		PT.go(W, "Nameplates")
 		check("window nav: a page chosen is kept in FlatUIDB.panel and in no profile", W.env.FlatUIDB.panel.page == "nameplates" and W.env.FlatUIDB.profiles[ns.Profile()].options.page == nil)
@@ -68411,7 +68403,7 @@ function PT.runNav()
 	TOC.guard(function()
 		local W = PT.open()
 		local ns = W.ns
-		check("window nav: the sidebar lists Home, Flat UI setup, Profiles and Move frames, then the eleven groups with their 47 pages in order", joined(N.all(W)) == joined(N.names), joined(N.all(W)))
+		check("window nav: the sidebar lists Home, Flat UI setup, Profiles and Move frames, then the eleven groups with their 46 pages in order", joined(N.all(W)) == joined(N.names), joined(N.all(W)))
 		check("window nav: the open page has one mark in the accent in the sidebar", joined(N.marks(W)) == "9a9cf0", joined(N.marks(W)))
 		check("window nav: every module row has its icon from Panel.tga", N.icons(W) >= 4 and #PT.byText(W, "Fonts") >= 1)
 		local nav = PT.nav(W)
@@ -68597,14 +68589,14 @@ function PT.runNav()
 		for _, text in ipairs(N.texts(W)) do
 			if text == "Defaults" or text:find("^%d+ changed$") then states = states + 1 end
 		end
-		check("window nav: 37 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 37 and N.has(W, ("%d on"):format(N.on(ns))), states)
+		check("window nav: 36 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 36 and N.has(W, ("%d on"):format(N.on(ns))), states)
 		check("window nav: Flat UI and Swing timers are at their defaults", N.state(W, "Flat UI") == "Defaults" and N.state(W, "Swing timers") == "Defaults")
 		local tile = N.tile(W, "Nameplates")
 		local switch = N.switchOf(W, tile)
 		check("window nav: a tile has the icon, the name, the state and the switch of the module; Flat UI has none", tile ~= nil and switch ~= nil and N.track(switch) == "9a9cf0" and N.switchOf(W, N.tile(W, "Flat UI")) == nil)
 		PT.press(W, switch)
 		check("window nav: the switch of a tile turns the module off, and Home says one module fewer", ns.Get("nameplates.enabled") == false and N.track(switch) == "353a31"
-			and N.has(W, ("%d of 37 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
+			and N.has(W, ("%d of 36 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
 		PT.press(W, switch)
 		ns.Set("swing.enabled", false)
 		ns.Set("general.thickness", 2)
@@ -68824,7 +68816,7 @@ function PT.runNav()
 		for _, key in ipairs({ "home", "setup", "profiles", "chevron", "check", "search", "close", "reset", "eye", "more" }) do
 			if ns.PanelNav.CELLS[key] == nil then missing[#missing + 1] = key end
 		end
-		check("window nav: the 37 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
+		check("window nav: the 36 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
 		local texture = PT.window(W):CreateTexture(nil, "ARTWORK", nil, 0)
 		ns.PanelNav.Cell(texture, "home")
 		local tc = W.rawOf[texture].texCoord
@@ -68949,14 +68941,14 @@ function PT.runTabs()
 		end
 		local plain = { "Fonts", "Swing timers", "Bar block", "Class and item bars", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns", "Party cooldowns", "Threat list",
 			"Healer mana", "Group tools", "Ping bar", "Spell tooltips", "Hit table", "Trinket queue", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers",
-			"Experience and menu bars", "Data panels", "Bags", "Item slots", "Quest lines", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Movers", "Fading",
+			"Experience and menu bars", "Data panels", "Bags", "Item slots", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Movers", "Fading",
 			"Hidden frames", "Tooltip position" }
 		for _, name in ipairs(plain) do
 			PT.go(W, name)
 			if PT.title(W) ~= name then bad[#bad + 1] = name .. " is not open" end
 			if #PT.tabTexts(W) ~= 0 then bad[#bad + 1] = name .. " has tabs: " .. joined(PT.tabTexts(W)) end
 		end
-		check("window tabs: the 44 child pages are the tabs of fourteen modules, in the order of the design, and the other 33 pages have none", children == 44 and #plain == 33 and #bad == 0, children .. " " .. joined(bad))
+		check("window tabs: the 44 child pages are the tabs of fourteen modules, in the order of the design, and the other 32 pages have none", children == 44 and #plain == 32 and #bad == 0, children .. " " .. joined(bad))
 		PT.go(W, "Nameplates")
 		PT.go(W, "Health bar")
 		check("window tabs: a tab shows under the title of its module, and the sidebar lists the module and no tab", PT.title(W) == "Nameplates" and PT.page(W, "Health bar") == nil
@@ -111608,735 +111600,6 @@ TOC.guard(function()
 	EQ.wait(F, 1)
 	check("stopped part: the other parts go on", EQ.ids(F.eq.sold) == "63", EQ.ids(F.eq.sold))
 	EQ.close(F)
-end)
-TOC.guard(function()
-	local QL = {}
-	function QL.plain(text)
-		return (tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-	end
-	function QL.state(q)
-		q = q or {}
-		q.faction = q.faction or "Horde"
-		q.class = q.class or "MAGE"
-		q.level = q.level or 60
-		q.money = q.money or 3120000
-		q.done, q.log, q.objectives = q.done or {}, q.log or {}, q.objectives or {}
-		q.bags, q.bank, q.worn = q.bags or {}, q.bank or {}, q.worn or {}
-		q.calls = { flagged = 0, counts = 0 }
-		return q
-	end
-	function QL.stubs(W, env, q)
-		local D = {}
-		local function entry(id)
-			for _, e in ipairs(q.log) do
-				if e[1] == id then
-					return e
-				end
-			end
-		end
-		env.C_QuestLog = {
-			IsQuestFlaggedCompleted = function(id)
-				q.calls.flagged = q.calls.flagged + 1
-				if q.secret then
-					return SECRET
-				end
-				return q.done[id] == true
-			end,
-			GetNumQuestLogEntries = function()
-				return #q.log, #q.log
-			end,
-			GetInfo = function(i)
-				local e = q.log[i]
-				if not e then
-					return nil
-				end
-				if q.secret then
-					return { questID = SECRET, title = SECRET, isHeader = SECRET }
-				end
-				return { questID = e[1], title = e[2], isHeader = false, isHidden = false }
-			end,
-			IsComplete = function(id)
-				local e = entry(id)
-				return e ~= nil and e[3] == true
-			end,
-			ReadyForTurnIn = function(id)
-				local e = entry(id)
-				return e ~= nil and e[3] == true
-			end,
-			GetQuestObjectives = function(id)
-				return q.objectives[id]
-			end,
-			GetTitleForQuestID = function()
-				return nil
-			end,
-			RequestLoadQuestByID = function() end,
-			GetQuestIDForLogIndex = function(i)
-				return q.log[i] and q.log[i][1]
-			end,
-			GetMaxNumQuestsCanAccept = function()
-				return 25
-			end,
-		}
-		env.C_Item = rawget(env, "C_Item") or {}
-		local count = env.C_Item.GetItemCount
-		env.C_Item.GetItemCount = function(id, bank, ...)
-			if type(id) == "number" and q.items and q.items[id] then
-				q.calls.counts = q.calls.counts + 1
-				if q.secret then
-					return SECRET
-				end
-				return (q.bags[id] or 0) + (bank and (q.bank[id] or 0) or 0)
-			end
-			if count then
-				return count(id, bank, ...)
-			end
-			return (q.bags[id] or 0) + (bank and (q.bank[id] or 0) or 0)
-		end
-		env.C_Item.IsEquippedItem = function(id)
-			return q.worn[id] == true
-		end
-		env.C_Item.GetItemNameByID = function()
-			return nil
-		end
-		local class, level = rawget(env, "UnitClass"), rawget(env, "UnitLevel")
-		env.UnitFactionGroup = function(unit)
-			if unit ~= "player" then
-				return nil
-			end
-			return q.faction, q.faction
-		end
-		env.UnitClass = function(unit)
-			if unit ~= "player" and class then
-				return class(unit)
-			end
-			local name = q.class:sub(1, 1) .. q.class:sub(2):lower()
-			return name, q.class, 1
-		end
-		env.UnitLevel = function(unit)
-			if unit ~= "player" and level then
-				return level(unit)
-			end
-			if q.secret then
-				return SECRET
-			end
-			return q.level
-		end
-		env.GetMoney = function()
-			if q.secret then
-				return SECRET
-			end
-			return q.money
-		end
-		env.C_Reputation = rawget(env, "C_Reputation") or {}
-		env.C_Reputation.GetFactionDataByID = function()
-			if q.secret then
-				return { reaction = SECRET }
-			end
-			return q.rep and { reaction = q.rep } or nil
-		end
-		W.q = q
-		return D
-	end
-	function QL.wait(W, seconds)
-		for _ = 1, math.floor((seconds or 1) / 0.1 + 0.5) do
-			W.advance(0.1)
-		end
-	end
-	function QL.world(q, opts)
-		opts = opts or {}
-		q = QL.state(q)
-		local options = { ["bags.enabled"] = false }
-		for k, v in pairs(opts.options or {}) do
-			options[k] = v
-		end
-		local W = newWorld({ beforeLoad = function(W, env) QL.stubs(W, env, q) end, saved = { options = options }, char = opts.char })
-		q.items = W.ns.QuestLinesData.items
-		W.login()
-		QL.wait(W, 3)
-		W.out = {}
-		W.L = W.ns.QuestLines
-		return W
-	end
-	function QL.texts(W, frame)
-		local out = {}
-		local function walk(f)
-			local raw = W.rawOf[f]
-			if not raw or not raw.shown then
-				return
-			end
-			for _, t in ipairs(raw.regions or {}) do
-				if t.kind == "FontString" and t.shown and type(t.text) == "string" and t.text ~= "" then
-					out[#out + 1] = QL.plain(t.text)
-				end
-			end
-			for _, child in ipairs(raw.children or {}) do
-				walk(child)
-			end
-		end
-		if frame then
-			walk(frame)
-		end
-		return table.concat(out, "\n")
-	end
-	function QL.window(W)
-		return QL.texts(W, W.env.FlatUIQuestLines)
-	end
-	function QL.card(W)
-		return QL.texts(W, W.env.FlatUIQuestCard)
-	end
-	function QL.shown(W, name)
-		local frame = W.env[name]
-		return frame ~= nil and W.rawOf[frame].shown == true
-	end
-	function QL.said(W)
-		local text = table.concat(W.out, "\n")
-		W.out = {}
-		return QL.plain(text)
-	end
-	function QL.click(W, button, mouse)
-		local raw = W.rawOf[button]
-		raw.scripts.OnClick(button, mouse or "LeftButton")
-	end
-	function QL.open(W, word)
-		W.slash("lines" .. (word and (" " .. word) or ""))
-		QL.wait(W, 1)
-	end
-	function QL.follow(W, key)
-		W.slash("lines follow " .. key)
-		QL.wait(W, 1)
-		W.out = {}
-	end
-
-	local base = QL.world()
-	local D = base.ns.QuestLinesData
-	local LE = base.L
-	local ok, bad = true, {}
-	local function need(cond, what)
-		if not cond then
-			ok = false
-			bad[#bad + 1] = what
-		end
-	end
-	need(#D.order == 4 and D.order[1] == "set2" and D.order[4] == "onyxia", "order")
-	local function hasItem(id, where)
-		need(type(D.items[id]) == "string", "item " .. tostring(id) .. " " .. where)
-	end
-	local function bring(list, where)
-		if type(list) ~= "table" then
-			return
-		end
-		if list.A or list.H then
-			bring(list.A, where)
-			bring(list.H, where)
-			return
-		end
-		need(#list % 2 == 0, "pairs " .. where)
-		for i = 1, #list - 1, 2 do
-			hasItem(list[i], where)
-			need(math.type(list[i + 1]) == "integer" and list[i + 1] > 0, "count " .. where)
-		end
-	end
-	local function person(field, where)
-		if type(field) == "table" then
-			person(field.A, where)
-			person(field.H, where)
-		elseif field ~= nil then
-			need(D.people[field] ~= nil, "person " .. tostring(field) .. " " .. where)
-		end
-	end
-	local texts = {}
-	for _, list in ipairs(D.sets and { D.sets.DRUID } or {}) do
-		need(#list == 8, "set size")
-	end
-	for class, list in pairs(D.sets) do
-		need(#list == 8, "set " .. class)
-		for _, id in ipairs(list) do
-			hasItem(id, "set " .. class)
-		end
-	end
-	for key, line in pairs(D.lines) do
-		local seen = {}
-		texts[#texts + 1] = line.about
-		if line.done then
-			hasItem(line.done, key .. " done")
-		end
-		if line.keep then
-			hasItem(line.keep[1], key .. " keep")
-			texts[#texts + 1] = line.keep[4]
-		end
-		for index, step in ipairs(line.steps) do
-			local where = key .. " step " .. index
-			local ids = {}
-			for _, field in ipairs({ "q", "A", "H" }) do
-				if step[field] then
-					ids[#ids + 1] = step[field]
-				end
-			end
-			for _, id in ipairs(step.any or step.all or {}) do
-				ids[#ids + 1] = id
-			end
-			for _, id in pairs(step.after or {}) do
-				need(type(D.names[id]) == "string", "after name " .. where)
-			end
-			for _, id in ipairs(ids) do
-				need(type(D.names[id]) == "string", "name " .. id)
-				need(not seen[id], "twice " .. id)
-				seen[id] = true
-			end
-			if step.stage then
-				need(#step.ids == 16 and step.range[2] - step.range[1] == 15 and #step.more == 2, "stage ids " .. where)
-			else
-				need(#ids > 0, "ids " .. where)
-			end
-			bring(step.bring, where)
-			for _, per in pairs(step.per or {}) do
-				bring(per.bring, where)
-				texts[#texts + 1] = per.where
-				texts[#texts + 1] = per.boss
-			end
-			for from, to in pairs(step.alt or {}) do
-				hasItem(from, where)
-				hasItem(to, where)
-			end
-			if step.buy then
-				hasItem(step.buy[1], where)
-				need(math.type(step.buy[2]) == "integer" and step.buy[2] > 0, "buy " .. where)
-			end
-			if step.start then
-				hasItem(step.start, where)
-			end
-			if step.gold then
-				need(math.type(step.gold) == "integer" and step.gold > 0, "gold " .. where)
-			end
-			person(step.from, where)
-			person(step.to, where)
-			need(step.from ~= nil or step.start ~= nil, "giver " .. where)
-			if type(step.how) == "table" then
-				texts[#texts + 1] = step.how.A
-				texts[#texts + 1] = step.how.H
-			else
-				texts[#texts + 1] = step.how
-			end
-		end
-	end
-	local WORDS = { "carries", "carry", "sits", "lives in", "lands", "runs through", "ensure", "simply", "easily", "leverage", "robust", "seamless", "delve", "addon", "flat ui" }
-	local function ascii(text)
-		return not text:find("[\128-\255]")
-	end
-	for _, text in ipairs(texts) do
-		if type(text) == "string" then
-			need(ascii(text), "ascii " .. text:sub(1, 30))
-			local low = " " .. text:lower():gsub("[%p]", " ") .. " "
-			for _, word in ipairs(WORDS) do
-				need(not low:find(" " .. word .. " ", 1, true), "word " .. word .. " in " .. text:sub(1, 30))
-			end
-		end
-	end
-	for _, tbl in ipairs({ D.names, D.items }) do
-		for _, name in pairs(tbl) do
-			need(ascii(name), "ascii " .. name)
-		end
-	end
-	for _, p in pairs(D.people) do
-		need(ascii(p[1]) and ascii(p[2]), "ascii " .. p[1])
-	end
-	check("questlines: data: four lines; every quest has a name, every item a name, every person is known, no quest twice in a line, counts and gold whole, every string ASCII, no banned word", ok, table.concat(bad, "; "))
-	local counts = {}
-	for _, side in ipairs({ "A", "H" }) do
-		for _, key in ipairs(D.order) do
-			counts[#counts + 1] = key .. side .. #LE.Steps(key, side)
-		end
-	end
-	check("questlines: steps per character: Dungeon Set 2 29 for each faction, Spire key 2, Scholomance key 8, Onyxia 16 Alliance and 12 Horde", table.concat(counts, " ") == "set2A29 spireA2 scholoA8 onyxiaA16 set2H29 spireH2 scholoH8 onyxiaH12", table.concat(counts, " "))
-	local all18 = true
-	for class in pairs(D.sets) do
-		for _, faction in ipairs({ "Alliance", "Horde" }) do
-			local W = QL.world({ faction = faction, class = class })
-			W.L.RefreshNow()
-			local state = W.L.Compute("set2")
-			local info = W.L.Details(state, 29)
-			all18 = all18 and state.total == 29 and #info.bring == 2
-		end
-	end
-	check("questlines: steps per character: 29 Dungeon Set 2 steps for each of the 18 class and faction pairs, the last asking for two set pieces", all18)
-
-	local Q = QL.world()
-	for _, event in ipairs({ "QUEST_LOG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "QUEST_REMOVED" }) do
-		for _ = 1, 5 do
-			Q.fire(event, 1)
-		end
-	end
-	QL.wait(Q, 60)
-	check("questlines: quiet: with nothing followed, a minute of quest, bag and money events makes no frame, reads no quest flag or item count, saves nothing and offers no handle",
-		Q.env.FlatUIQuestCard == nil and Q.env.FlatUIQuestLines == nil and Q.q.calls.flagged == 0 and Q.q.calls.counts == 0 and Q.env.FlatUICharDB.questLines == nil
-		and Q.ns.QuestCardShown() == false and Q.ns.QuestLinesShown() == false and #Q.errors == 0, Q.q.calls.flagged .. " " .. Q.q.calls.counts)
-
-	local M = QL.world()
-	QL.open(M)
-	local text = QL.window(M)
-	check("questlines: a fresh Horde Mage: /flatui lines shows the window on Dungeon Set 2, none done, An Earnest Proposition from Mokvar with the samples, the bracers and 20 gold",
-		QL.shown(M, "FlatUIQuestLines") and has(text, "Dungeon Set 2") and has(text, "0 of 29 steps done") and has(text, "Next: An Earnest Proposition")
-		and has(text, "From Mokvar, Grommash Hold, Orgrimmar") and has(text, "Silithus Venom Sample 0/15") and has(text, "Magister's Bindings 0/1") and has(text, "Costs 20g")
-		and has(text, "Fees and buys ahead: 233g 33s 33c, at list prices.") and has(text, "For a Horde Mage."), text)
-	M.q.done = { [8915] = true, [8923] = true, [8921] = true, [8924] = true, [8925] = true }
-	M.fire("QUEST_LOG_UPDATE")
-	QL.wait(M, 1)
-	text = QL.window(M)
-	check("questlines: flags: five steps done read 5 of 29, next A Shifty Merchant with the rod's list price, and 173g 33s 33c ahead",
-		has(text, "5 of 29 steps done") and has(text, "Next: A Shifty Merchant") and has(text, "Buy the Fel Elemental Rod from Vi'el") and has(text, "40g list price")
-		and has(text, "Fees and buys ahead: 173g 33s 33c, at list prices."), text)
-
-	local F1 = QL.world({ done = { [84157] = true } })
-	F1.L.RefreshNow()
-	local s1 = F1.L.Compute("set2")
-	local F2 = QL.world({ class = "PALADIN", done = { [97411] = true } })
-	F2.L.RefreshNow()
-	local s2 = F2.L.Compute("set2")
-	local belt = F2.L.Details(s2, 8)
-	local names = {}
-	for _, item in ipairs(belt.bring) do
-		names[#names + 1] = item.name
-	end
-	check("questlines: Forever ids: a Forever class hand-in counts the first step done, also for a Horde Paladin, whose belt step asks for the Lightforge belt and gauntlets",
-		s1.marks[1] == "done" and s1.next == 2 and s2.marks[1] == "done" and s2.next == 2 and table.concat(names, ",") == "Lightforge Belt,Lightforge Gauntlets", table.concat(names, ","))
-	local A = QL.world({ faction = "Alliance", class = "SHAMAN", log = { { 99999, "Just Compensation" } } })
-	A.L.RefreshNow()
-	local sa = A.L.Compute("set2")
-	local later = true
-	for i = 1, 7 do
-		later = later and sa.marks[i] == "later"
-	end
-	check("questlines: by title: an Alliance Shaman with Just Compensation in the log under another id has step 8 in the log and steps 1 to 7 done, seen from a later step",
-		sa.marks[8] == "log" and sa.next == 8 and sa.count == 7 and later)
-	check("questlines: who: the window foot reads For an Alliance Shaman for an Alliance character", A.L.ForWho() == "For an Alliance Shaman.", A.L.ForWho())
-
-	local B = QL.world({ done = { [8994] = true } })
-	QL.open(B)
-	text = QL.window(B)
-	local ok8 = has(text, "25 of 29 steps done") and has(text, "Next: Mea Culpa, Lord Valthalak") and has(text, "Needs the Upper Blackrock Spire key: not yet (Spire key, 0 of 2).")
-	B.q.bags[12344] = 1
-	B.fire("BAG_UPDATE_DELAYED")
-	QL.wait(B, 1)
-	text = QL.window(B)
-	check("questlines: done by a later step: only Final Preparations done reads 25 of 29, next Mea Culpa, with the Spire key not yet, then had once the Seal of Ascension is in the bags",
-		ok8 and has(text, "Needs the Upper Blackrock Spire key: you have it."), text)
-	local B2 = QL.world({ done = { [8994] = true } })
-	QL.open(B2)
-	local before8 = has(QL.window(B2), "Needs the Upper Blackrock Spire key: not yet (Spire key, 0 of 2).")
-	B2.q.done[4742], B2.q.done[4743] = true, true
-	B2.fire("QUEST_LOG_UPDATE")
-	QL.wait(B2, 1)
-	text = QL.window(B2)
-	check("questlines: key gate: a key line neither followed nor shown is read again each round, so finishing its quests reads you have it without the Seal in the bags",
-		before8 and has(text, "Needs the Upper Blackrock Spire key: you have it.") and (B2.q.bags[12344] or 0) == 0, text)
-
-	local function details(q, key, index)
-		local W = QL.world(q)
-		W.L.RefreshNow()
-		local state = W.L.Compute(key or "set2")
-		return W.L.Details(state, index or state.next), state, W
-	end
-	local i9, st9 = details({ done = { [8961] = true, [8963] = true } })
-	local i9b, st9b = details({ done = { [8961] = true }, log = { { 8962, "Components of Importance" } } })
-	local i9c = details({ done = { [8961] = true, [8965] = true } })
-	local function lines(info)
-		local list = {}
-		for _, line in ipairs(info.lines) do
-			list[#list + 1] = line
-		end
-		for _, gate in ipairs(info.gates) do
-			list[#list + 1] = gate.text
-		end
-		for _, item in ipairs(info.bring) do
-			list[#list + 1] = item.name
-		end
-		return table.concat(list, " | ")
-	end
-	check("questlines: any and after: the Left Piece names the boss that goes with the components done, the components in the log show what to bring, Kormok asks for the Scholomance key",
-		st9.next == 21 and has(lines(i9), "Isalien, Dire Maul East") and st9b.next == 20 and st9b.marks[20] == "log" and has(lines(i9b), "Druidical Remains")
-		and has(lines(i9c), "Kormok") and has(lines(i9c), "Needs the Scholomance key"), lines(i9) .. " / " .. lines(i9b) .. " / " .. lines(i9c))
-	local i10, st10 = details({ done = { [6582] = true, [6584] = true } }, "onyxia")
-	local parts = {}
-	for _, part in ipairs(i10.parts or {}) do
-		parts[#parts + 1] = part.name .. "=" .. tostring(part.mark)
-	end
-	check("questlines: all: a Horde character with two skulls done is on the skulls step with two of three done and Somnus not yet",
-		st10.next == 9 and i10.partsDone == 2 and i10.name == "The Test of Skulls, Somnus" and table.concat(parts, ",") == "The Test of Skulls, Scryer=done,The Test of Skulls, Somnus=nil,The Test of Skulls, Chronalis=done",
-		table.concat(parts, ","))
-
-	local i11 = details({ bags = { [22381] = 7 }, bank = { [22381] = 3 }, worn = { [16683] = true } }, "set2", 1)
-	local i11b = details({ done = { [8921] = true }, log = { { 8924, "Hunting for Ectoplasm" } }, objectives = { [8924] = { { text = "Stable Ectoplasm: 3/10", finished = false, numFulfilled = 3, numRequired = 10 } } } }, "set2")
-	local i11c = details({ done = { [9032] = true }, bags = { [279415] = 1 } }, "set2")
-	local function item(info, name)
-		for _, each in ipairs(info.bring) do
-			if each.name == name then
-				return each
-			end
-		end
-	end
-	local i11d = details({ bank = { [22381] = 15 } }, "set2", 1)
-	local banked = item(i11d, "Silithus Venom Sample")
-	local stable = item(i11b, "Stable Ectoplasm")
-	local cinder = item(i11c, "Cinder of Cynders")
-	check("questlines: items: bags and bank add up with the bank part said, a worn piece says to take it off, the quest log's own count wins, the Ash of Asharell counts for the Cinder",
-		LE.ItemText(item(i11, "Silithus Venom Sample")) == "Silithus Venom Sample 10/15 (3 in the bank)" and has(LE.ItemText(item(i11, "Magister's Bindings")), "worn: take it off to hand it in")
-		and stable ~= nil and stable.need == 10 and cinder ~= nil and cinder.have == 1, LE.ItemText(item(i11, "Silithus Venom Sample")))
-	check("questlines: items: a count held only in the bank reads in full but stays red and is still to bring, since only the bags can hand it in",
-		LE.ItemText(banked) == "Silithus Venom Sample 15/15 (15 in the bank)" and banked.short == true and has(LE.Missing(i11d), "15 Silithus Venom Sample"), LE.Missing(i11d))
-
-	local i12 = details({ done = { [9032] = true }, rep = 5 }, "set2")
-	local i12b = details({ done = { [9032] = true }, rep = 6 }, "set2")
-	local i12c = details({ level = 56 }, "set2", 1)
-	local i12d = details({ done = { [8947] = true } }, "set2", 12)
-	local i12e = details({ done = { [8947] = true }, bank = { [22115] = 1 } }, "set2", 12)
-	local i12f = details({ done = { [9032] = true }, rep = 5, bags = { [22014] = 1 } }, "set2")
-	check("questlines: gates: Friendly at Three Kings of Flame needs Honored, Honored is met, a level under 58 says so, and the Ghost Revealer is asked for from step 8",
-		has(lines(i12), "Needs Honored with the Argent Dawn; you are Friendly.") and not has(lines(i12b), "Needs Honored") and has(lines(i12c), "From level 58; you are 56.")
-		and has(lines(i12d), "Keep the Extra-Dimensional Ghost Revealer in your bags") and has(lines(i12e), "Extra-Dimensional Ghost Revealer: it is in your bank."), lines(i12))
-	check("questlines: gates: with the Hallowed Brazier already held, Three Kings of Flame no longer asks for Honored", not has(lines(i12f), "Needs Honored") and has(lines(i12f), "Hallowed Brazier"), lines(i12f))
-
-	local G = QL.world({ done = { [9032] = true }, rep = 5 })
-	QL.open(G)
-	local panelRaw = G.rawOf[G.ns.QuestLinesView.panel]
-	local inside, shownLines = true, {}
-	for _, t in ipairs(panelRaw.regions or {}) do
-		if t.kind == "FontString" and t.shown and type(t.text) == "string" and t.text ~= "" and t.points[1] and t.points[1][5] then
-			shownLines[#shownLines + 1] = QL.plain(t.text)
-			inside = inside and -t.points[1][5] + 13 <= panelRaw.height
-		end
-	end
-	local panelText = table.concat(shownLines, "\n")
-	check("questlines: panel: Three Kings of Flame with its gates red keeps every line inside the Next panel, the gates first, and says and more for what is left out",
-		inside and panelRaw.height <= 160 and has(panelText, "Needs Honored with the Argent Dawn; you are Friendly.") and has(panelText, "Needs the Upper Blackrock Spire key")
-		and has(panelText, "and more: point at the step"), panelText)
-
-	local C = QL.world()
-	QL.open(C)
-	local follow = C.ns.QuestLinesView.follow.button
-	QL.click(C, follow)
-	QL.wait(C, 1)
-	local saved = C.env.FlatUICharDB.questLines
-	local card = QL.card(C)
-	check("questlines: follow and card: Follow saves the line, reads Following and shows the card with one block: title, count, next step, who and what to bring",
-		saved ~= nil and table.concat(saved.follow, ",") == "set2" and has(QL.window(C), "Following") and QL.shown(C, "FlatUIQuestCard")
-		and has(card, "Dungeon Set 2") and has(card, "0 of 29") and has(card, "Next: An Earnest Proposition") and has(card, "Mokvar, Grommash Hold, Orgrimmar")
-		and has(card, "Silithus Venom Sample 0/15") and C.ns.QuestCardShown() == true, card)
-	for _, key in ipairs({ "spire", "scholo", "onyxia" }) do
-		QL.follow(C, key)
-	end
-	card = QL.card(C)
-	local blocks = 0
-	for _, block in ipairs(C.ns.QuestCard.blocks) do
-		blocks = blocks + (C.rawOf[block.button].shown and 1 or 0)
-	end
-	check("questlines: follow and card: four lines followed show three blocks and a line for the fourth", blocks == 3 and has(card, "and 1 more line: /flatui lines"), card)
-	C.ns.QuestLinesToggle()
-	QL.click(C, C.ns.QuestCard.blocks[2].button)
-	check("questlines: follow and card: a click on a block opens the window on that line", QL.shown(C, "FlatUIQuestLines") and C.ns.QuestLinesLine() == "spire")
-	C.ns.Set("questlines.card", false)
-	QL.wait(C, 1)
-	check("questlines: follow and card: Next step card off hides it", not QL.shown(C, "FlatUIQuestCard") and C.ns.QuestCardShown() == false)
-
-	local H = QL.world()
-	H.fire("QUEST_ACCEPTED", 8923)
-	local first = QL.said(H)
-	local H2 = QL.world()
-	H2.fire("QUEST_ACCEPTED", 1, 8923)
-	local H3 = QL.world({}, { char = { questLines = { stopped = { set2 = true } } } })
-	H3.fire("QUEST_ACCEPTED", 8923)
-	local H4 = QL.world({}, { options = { ["questlines.autoFollow"] = false } })
-	H4.fire("QUEST_ACCEPTED", 8923)
-	local H5 = QL.world({}, { options = { ["questlines.say"] = false } })
-	H5.fire("QUEST_ACCEPTED", 8923)
-	local quietSay = QL.said(H5)
-	check("questlines: follow on accept: taking a quest of a line follows it with a line in chat, for either payload and with Say the next step in chat off; a stopped line and the switch off leave it",
-		H.L.IsFollowed("set2") and first == "Flat UI: following Dungeon Set 2. /flatui lines stop set2 stops it." and H2.L.IsFollowed("set2") and not H3.L.IsFollowed("set2")
-		and not H4.L.IsFollowed("set2") and #QL.said(H4) == 0 and H5.L.IsFollowed("set2") and quietSay == first, quietSay)
-
-	local S = QL.world()
-	QL.follow(S, "set2")
-	S.q.done[8921] = true
-	S.fire("QUEST_TURNED_IN", 8921, 100, 0)
-	QL.wait(S, 1)
-	local said = QL.said(S)
-	local S2 = QL.world({}, { options = { ["questlines.say"] = false } })
-	QL.follow(S2, "set2")
-	S2.fire("QUEST_TURNED_IN", 8921, 100, 0)
-	QL.wait(S2, 1)
-	local S3 = QL.world()
-	QL.follow(S3, "set2")
-	S3.fire("QUEST_TURNED_IN", 4742, 100, 0)
-	QL.wait(S3, 1)
-	local S4 = QL.world()
-	QL.follow(S4, "set2")
-	S4.q.done[8996] = true
-	S4.fire("QUEST_TURNED_IN", 8996, 100, 0)
-	QL.wait(S4, 1)
-	S4.out = {}
-	S4.q.done[9000] = true
-	S4.fire("QUEST_TURNED_IN", 9000, 100, 0)
-	QL.wait(S4, 1)
-	local last = QL.said(S4)
-	check("questlines: chat: a hand-in of a followed line says the next step once; not with the switch off or for a line not followed; the last step says the line is done and stops following it",
-		count(said, "\n") == 0 and said:find("Flat UI: Dungeon Set 2, 3 of 29 done. Next: Hunting for Ectoplasm, from Mux Manascrambler in Gadgetzan, Tanaris.", 1, true) == 1
-		and has(said, "Bring: 12 Scorched Ectoplasm, 12 Frozen Ectoplasm, 12 Stable Ectoplasm.") and #QL.said(S2) == 0 and #QL.said(S3) == 0 and last == "Flat UI: Dungeon Set 2 is done." and not S4.L.IsFollowed("set2"), said .. " | " .. last)
-
-	local R = QL.world()
-	QL.follow(R, "set2")
-	local walks = R.L.walks
-	for _ = 1, 20 do
-		R.fire("QUEST_LOG_UPDATE")
-	end
-	for _ = 1, 10 do
-		R.fire("BAG_UPDATE_DELAYED")
-	end
-	QL.wait(R, 1)
-	local one = R.L.walks - walks
-	R.ns.Set("hud.trackerCombat", 40)
-	QL.wait(R, 1)
-	local alpha = R.rawOf[R.env.FlatUIQuestCard].alpha
-	R.fire("PLAYER_REGEN_DISABLED")
-	R.combat = true
-	local eased = R.rawOf[R.env.FlatUIQuestCard].alpha
-	local before = R.L.walks
-	R.fire("QUEST_LOG_UPDATE")
-	QL.wait(R, 2)
-	local held = R.L.walks == before
-	R.fire("PLAYER_REGEN_ENABLED")
-	R.combat = false
-	QL.wait(R, 1)
-	local after = R.L.walks
-	for _ = 1, 10 do
-		R.fire("GET_ITEM_INFO_RECEIVED", 12345678, true)
-		R.fire("ITEM_DATA_LOAD_RESULT", 12345678, true)
-		R.fire("QUEST_DATA_LOAD_RESULT", 12345678, true)
-	end
-	R.fire("GET_ITEM_INFO_RECEIVED", 22381, false)
-	QL.wait(R, 1)
-	local others = R.L.walks == after
-	R.fire("GET_ITEM_INFO_RECEIVED", 22381, true)
-	QL.wait(R, 1)
-	check("questlines: throttle: twenty log events and ten bag events read the log once, a fight holds the read until it ends, and the card eases to Opacity in combat",
-		one == 1 and held and after == before + 1 and alpha == 1 and eased == 0.4 and R.rawOf[R.env.FlatUIQuestCard].alpha == 1, one .. " " .. tostring(held) .. " " .. tostring(eased))
-	check("questlines: throttle: item and quest data of the game at large read nothing; an item of a line, loaded, reads the log once",
-		others and R.L.walks == after + 1, tostring(others) .. " " .. (R.L.walks - after))
-
-	local K = QL.world()
-	K.env.UISpecialFrames = {}
-	K.slash("lines")
-	local opened = QL.shown(K, "FlatUIQuestLines")
-	local keyRaw = K.rawOf[K.env.FlatUIQuestLines]
-	check("questlines: keys: the window takes no keys of its own, so moving and casting work while it is open in a fight; Escape closes it as a listed window",
-		keyRaw.scripts.OnKeyDown == nil and keyRaw.propagate == nil and #K.env.UISpecialFrames == 1 and K.env.UISpecialFrames[1] == "FlatUIQuestLines")
-	K.slash("lines")
-	local closed = not QL.shown(K, "FlatUIQuestLines")
-	K.slash("lines ony")
-	local ony = K.ns.QuestLinesLine() == "onyxia" and QL.shown(K, "FlatUIQuestLines")
-	local followed = K.slash("lines follow spire")
-	local isOn = K.L.IsFollowed("spire")
-	local stopped = K.slash("lines stop spire")
-	local isStopped = not K.L.IsFollowed("spire") and K.env.FlatUICharDB.questLines.stopped.spire == true
-	K.slash("lines follow set2")
-	local nextText = K.slash("lines next")
-	local ids = K.slash("lines ids")
-	local naxx = K.slash("lines naxx")
-	K.ns.Set("questlines.enabled", false)
-	local off = K.slash("lines")
-	check("questlines: slash: lines toggles the window, lines ony opens Onyxia, follow and stop work, next and ids print, an unknown line is named, and off says so",
-		opened and closed and ony and isOn and has(followed, "Spire key") and isStopped and has(stopped, "no longer followed")
-		and has(nextText, "Flat UI: Dungeon Set 2, 0 of 29: next An Earnest Proposition") and has(ids, "Flat UI: Onyxia's Lair attunement. Done: none. In your log: none.")
-		and naxx == "Flat UI: no quest line called \"naxx\". Lines: Dungeon Set 2, Upper Blackrock Spire key, Scholomance key, Onyxia's Lair attunement."
-		and off == "Flat UI: Quest lines is off. Turn it on at the top of the Quest lines page." and not QL.shown(K, "FlatUIQuestLines"), nextText .. " | " .. ids .. " | " .. off)
-
-	local J1 = QL.world({}, { char = { questLines = "junk", keepMe = 1 } })
-	local J2 = QL.world({}, { char = { questLines = { follow = 3 } } })
-	local J3 = QL.world({}, { char = { questLines = { follow = { "set2", "bogus", "set2" }, other = 5 }, keepMe = 2 } })
-	local j3 = J3.L.Followed()
-	QL.follow(J1, "scholo")
-	local clean = J1.env.FlatUICharDB.questLines
-	check("questlines: saved: a saved value that is not a table, a list that is not a list and a list with unknown or repeated lines read as nothing or the clean list, and the next write is clean",
-		#J1.errors == 0 and #J2.errors == 0 and #J2.L.Followed() == 0 and table.concat(j3, ",") == "set2" and type(clean) == "table" and table.concat(clean.follow, ",") == "scholo"
-		and J1.env.FlatUICharDB.keepMe == 1 and J3.env.FlatUICharDB.questLines.other == 5, table.concat(j3, ","))
-
-	local X = QL.world()
-	local calls = X.q.calls.flagged
-	X.slash("test on")
-	QL.wait(X, 1)
-	local sample = QL.card(X)
-	X.slash("lines")
-	local title = QL.window(X)
-	local quiet = X.q.calls.flagged == calls
-	X.slash("test off")
-	QL.wait(X, 1)
-	check("questlines: test mode: the card shows a sample Dungeon Set 2 step and the window says sample, with no quest flag read; off brings the real state back",
-		has(sample, "Dungeon Set 2") and has(sample, "In your log: Anthion's Strange Request") and has(sample, "Mooncloth 1/3 (1 in the bank)") and has(title, "Quest lines: sample")
-		and quiet and not QL.shown(X, "FlatUIQuestCard") and has(QL.window(X), "0 of 29 steps done") and #X.errors == 0, sample)
-
-	local Z = QL.world({ secret = true, log = { { 8923, "A Supernatural Device" } } })
-	QL.follow(Z, "set2")
-	QL.open(Z)
-	local zs = Z.L.State("set2")
-	Z.fire("QUEST_TURNED_IN", SECRET)
-	Z.fire("QUEST_ACCEPTED", SECRET)
-	QL.wait(Z, 1)
-	check("questlines: secrets: withheld flags, log fields, counts, money, level and reputation raise nothing and read as not done, nothing and unknown",
-		#Z.errors == 0 and #Z.violations == 0 and zs ~= nil and zs.next == 1 and zs.count == 0 and Z.L.who.level == nil and Z.L.Gold() == nil, table.concat(Z.errors, " | "))
-
-	local Y = QL.world({ done = { [8915] = true, [8923] = true, [8921] = true, [8924] = true, [8925] = true } })
-	local none = Y.status()
-	QL.follow(Y, "set2")
-	check("questlines: status and help: following a line says so with its count, nothing followed says nothing, and /flatui help has both lines",
-		has(Y.status(), "Quest lines: following Dungeon Set 2 (5 of 29).") and not has(none, "following") and has(none, "Quest lines: on")
-		and has(Y.slash("help"), LE.T.HELP[1]) and has(Y.slash("help"), LE.T.HELP[2]), Y.status())
-
-	local copy = {}
-	for _, page in ipairs(base.ns.PAGES) do
-		if page.key == "questlines" then
-			copy[#copy + 1] = page.label
-			for _, row in ipairs(page) do
-				copy[#copy + 1] = row.label or row.section
-				copy[#copy + 1] = row.tip
-				copy[#copy + 1] = row.none
-			end
-		end
-	end
-	for _, key in ipairs({ "OFF", "FOLLOWING", "FOLLOWED", "NO_CARD", "STOPPED", "NOT_FOLLOWED", "WHICH", "LINE_DONE", "NONE", "WAITING", "STATUS", "WAIT_FACTION", "FROM", "TO", "STARTS",
-		"GHOST", "COSTS", "BUY", "REP", "KEY_HAD", "KEY_NOT", "LEVEL", "BANK_KEEP", "BOSS", "WHERE", "ONE_OF", "AHEAD", "AHEAD_NONE", "FOR", "FOR_ANY" }) do
-		copy[#copy + 1] = LE.T[key]
-	end
-	copy[#copy + 1] = LE.T.FOR.A
-	copy[#copy + 1] = LE.T.FOR.H
-	copy[#copy + 1] = LE.T.HELP[1]
-	copy[#copy + 1] = LE.T.HELP[2]
-	for _, line in ipairs(base.ns.QuestLinesWindowLines()) do
-		copy[#copy + 1] = line[2]
-	end
-	local faults = {}
-	local SENTENCE = { "Quest lines", "Next step card", "Follow a line as you take its quest", "Say the next step in chat", "Quest lines window", "On screen and in chat", "Choose a line" }
-	for _, text in ipairs(copy) do
-		if type(text) == "string" then
-			local low = text:lower()
-			for _, word in ipairs({ "carries", "carry", "sits", "lives in", "lands", "runs through", "ensure", "simply", "easily", "leverage", "robust", "seamless", "delve", "addon", "the system" }) do
-				if low:find(word, 1, true) then
-					faults[#faults + 1] = word .. " in " .. text:sub(1, 40)
-				end
-			end
-			if not ascii(text) or has(text, "\226\128\148") or has(text, "\226\128\147") then
-				faults[#faults + 1] = "non-ASCII in " .. text:sub(1, 40)
-			end
-		end
-	end
-	local cased = true
-	for index, text in ipairs(SENTENCE) do
-		cased = cased and text:sub(1, 1):match("%u") ~= nil and not text:sub(2):find(" %u") or (index == 1 and text == "Quest lines")
-	end
-	check("questlines: copy: every label, tip, section and list line, both help lines and the fixed words of chat, status, card and window: ASCII, none of the banned words, no dash, labels in sentence case",
-		#faults == 0 and cased and #copy > 40, table.concat(faults, "; "))
-	local clean2 = true
-	for _, W in ipairs({ base, M, B, C, H, S, R, K, J1, X, Y }) do
-		clean2 = clean2 and #W.errors == 0 and #W.violations == 0
-	end
-	check("questlines: throughout: no error and no field written on a game frame", clean2)
 end)
 io.write(("%d passed, %d failed\n"):format(passed, failed))
 if rawget(_G, "ADDON_DIR_OVERRIDE") then

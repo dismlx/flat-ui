@@ -288,17 +288,6 @@ Guide: [Helpers](Helpers)
 
 Typed while the world map is open, `/way` waits and goes on, or comes off, as you close the map.
 
-### Quest lines
-
-| Command | What it does |
-| --- | --- |
-| `/flatui lines` | Opens or closes the **Quest lines** window |
-| `/flatui lines <line>` | Opens it on a line: `set2`, `spire`, `scholo` or `onyxia`, or a word such as `tier`, `ubrs` or `ony` |
-| `/flatui lines follow <line>` | Follows the line on the **Next step card** |
-| `/flatui lines stop <line>` | Stops following it; taking one of its quests no longer follows it |
-| `/flatui lines next` | Says in chat the next step of each line you follow, or of each line you started |
-| `/flatui lines ids` | Lists the quest IDs of a line that the game counts as done or that are in your log, to check the line in game |
-
 ### Lava tick timer
 
 | Command | What it does |
