@@ -615,6 +615,10 @@ function RUNS.pulse()
 	return true
 end
 
+function RUNS.flourish()
+	return ns.KillFlourishSample() == true
+end
+
 function RUNS.icons()
 	Slash("defensives", "test")("icons")
 	return true
@@ -642,6 +646,9 @@ local MISSED = {
 	test = function()
 		return "Test mode did not come on. Chat says why."
 	end,
+	flourish = function()
+		return "No sample to show: the flourish is off."
+	end,
 }
 
 local READY = {
@@ -651,6 +658,7 @@ local READY = {
 	charges = function() return Slash("charges", "charges") ~= nil end,
 	absorbs = function() return Slash("absorbs", "absorbs") ~= nil end,
 	pulse = function() return Slash("pulse", "pulse") ~= nil end,
+	flourish = function() return type(ns.KillFlourishSample) == "function" end,
 	icons = function() return Slash("defensives", "test") ~= nil end,
 	proc = function() return type(ns.ProcPreview) == "function" end,
 	test = function() return type(ns.TestMode) == "table" and type(ns.TestMode.On) == "function" end,
@@ -663,6 +671,7 @@ New.SHOW = {
 	{ prefix = "charges.", label = "Show me", run = "charges", seconds = 8 },
 	{ prefix = "absorbs.", label = "Show me", run = "absorbs", seconds = 8 },
 	{ prefix = "pulse.", label = "Show me", run = "pulse", seconds = 4 },
+	{ prefix = "killflourish.", label = "Show me", run = "flourish", seconds = 4 },
 	{ prefix = "defensives.", label = "Show me", run = "icons", seconds = 8 },
 	{ prefix = "ownbuffs.", label = "Show me", run = "icons", seconds = 8 },
 	{ prefix = "partycd.", label = "Show me", run = "icons", seconds = 8 },

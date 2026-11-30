@@ -4,7 +4,7 @@ The **Combat text** page, in the **Combat** group, places the game's combat numb
 
 ## Combat text
 
-The page has five tabs: **General**, **Scroll areas**, **Hits and colours**, **Friendly units** and **You and warnings**. Above the rows, each tab shows a picture of the numbers that follows every change you make. Point at a number in the picture to find its row. On **You and warnings** the picture shows the combat alerts instead.
+The page has six tabs: **General**, **Scroll areas**, **Hits and colours**, **Friendly units**, **You and warnings** and **Killing blow flourish**. Above the rows, each tab shows a picture of the numbers that follows every change you make. Point at a number in the picture to find its row. On **You and warnings** the picture shows the combat alerts instead.
 
 ### Where numbers show
 
@@ -287,18 +287,49 @@ Never more than one line a second goes out, whichever you pick.
 
 Type `/flatui announce` to see where the lines go now, or why nothing is sent, whether you count as a tank, the last line sent, where **Announce your interrupts**, **Announce when you are interrupted** and **Announce grounded spells** send, and whether the grounding trace is on. `/flatui announce test` writes sample lines in your own chat window only; they are never sent. `/flatui status` counts the lines of each.
 
+### Killing blow flourish tab
+
+**Killing blow flourish** (off) plays a short soul harvest when you, your pet or your damage over time kill an enemy you were fighting:
+
+- the enemy's portrait darkens under a faint skull, and a crimson line on its health bar is pulled into it;
+- a violet bloom swells, a crimson ring spreads and a crackle flickers once, at a different angle each time;
+- the enemy's soul gathers, writhes and drifts low along your frames to your portrait, where it fades with a soft glow and two sparks.
+
+It lasts under a second and a half. It stays by your frames, under your cast bar and in the lowest quarter of the screen, so the middle of the screen, where your character stands, stays clear. Where there is not room for it at full size by the target frame, it plays smaller at its own spot. It keeps clear of the chat window.
+
+**When it plays**
+
+- It plays for your own killing blows and your pet's, damage over time included, as the game reports them. While you are alone, it also plays when your target dies after you fought it and the game said nothing, as long as no one else had tagged it.
+- In a party or raid, a kill by another member never plays it.
+- One plays at a time, with a short rest after it, and nothing waits in a queue: a pack that dies together shows one. A kill of your target wins over a kill elsewhere at the same moment.
+- Critters, totems, pets and friendly units never play it, nor does a corpse you target. Each kill plays once.
+- It does not play from real kills while test mode is on.
+
+**Rows**
+
+- **Shard trail on Drain Soul kills** (on, warlocks only): when a kill during Drain Soul, within half a second after it, or within 5 seconds of your Shadowburn gives you a Soul Shard, the soul turns crimson as it flies and lands on your shard count, which glows with a small +1. The flourish never waits for your bags: a shard counted a little late shows as a short brand on the count, and one counted too late, or none at all (a grey mob or full bags), shows nothing extra. It needs Flat UI's shard count on screen.
+- **Enemy players** (off): also plays it for enemy players you kill.
+- **Small flourish for kills off your target** (on): a smaller harvest at its own spot, between your player and target frames at first, when something you are not targeting dies to you, such as a mob carrying your damage over time. Move it with the **Killing blow flourish** box in `/flatui move`. Only enemies Flat UI saw as your target or with a nameplate count.
+- **Skip grey mobs** (off): no flourish for enemies too low to give experience. Grey mobs never get the shard trail, as they give no shard.
+- **Size** (100%, from 60% to 140%): scales the harvest. It still never climbs above your cast bar.
+- **Sound** (**None**): plays as the ring spreads, at most once every 2 seconds, and once as you pick it.
+
+With **Theme** at **Flat** it plays plainer, with no darkening, skull or crackle, in your class colour. In **Starcaller Dark Side** a warlock gets violet and crimson, and other classes their class colour in place of violet. An elite, rare or boss gets a second crimson ring.
+
 ## Moving and trying the numbers
 
-`/flatui move` shows three boxes for combat text. Drag them to move each part. See [Layout](Layout).
+`/flatui move` shows three boxes for combat text, and a fourth, **Killing blow flourish**, while that tab is on. Drag them to move each part. See [Layout](Layout).
 
 - **Combat text: your hits** is the Outgoing area.
 - **Combat text: you** is the Incoming area.
 - **Combat text: alerts** reaches from +Combat down to Low mana, so you can see where the low lines fall. Pet missing and Pet low health sit just under it while Low health and mana warning is on.
+- **Killing blow flourish** is the spot of the small flourish for kills off your target, and of any flourish that has no room by the target frame. Until you move it, it sits midway between your player and target frames.
 
 To see your settings without a fight:
 
 - `/flatui combat test` shows sample numbers for you, over your target and over friendly units, then plays one quiet round of the alerts. Target an enemy with a nameplate to see the numbers over it. With **Your interrupts** on, it also shows "Interrupted" once.
-- [Test mode](Test-mode) sends sample numbers and alerts while it runs.
+- [Test mode](Test-mode) sends sample numbers and alerts while it runs, and plays the killing blow flourish every 3 seconds while it is on.
+- `/flatui flourish`, or **Show me** beside its rows in **#new**, plays the killing blow flourish once, on your target frame while it shows, and with the shard trail every other time for a warlock.
 - The picture above the rows of each tab follows every change.
 
 ## When something looks wrong
@@ -323,7 +354,8 @@ To see your settings without a fight:
 | `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
 | `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive, an interrupt, a lockout and a grounding line while those rows are on |
 | `/flatui announce trace` | Writes a short line in your own chat window for each step of a Grounding Totem announce, its effect on you and your party too, and why a line was or was not sent, until you type it again |
-| `/flatui status` | Counts the numbers shown, your interrupts and the lines announced, and says what stops a part |
+| `/flatui flourish` | Plays the killing blow flourish once as a sample, out of combat |
+| `/flatui status` | Counts the numbers shown, your interrupts, the lines announced and the killing blow flourishes played, and says what stops a part |
 
 See [Commands](Commands) for every command, and [Combat](Combat) for the rest of the **Combat** group.
 

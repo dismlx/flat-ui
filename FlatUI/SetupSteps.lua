@@ -1555,6 +1555,15 @@ ns.SETUP_STEPS = {
 		{ "combattext.announceLockout", "o", "behaviour", "Writes a line as an enemy's interrupt stops your cast and locks you out, as Kicked by Fizzle (Kick): Nature locked 5 s, in any role; Only me at first, in your own chat window anywhere." },
 		{ "combattext.announceGrounding", "o", "behaviour", "Writes the spell your Grounding Totem takes, as Grounded Polymorph from Fizzle, or Grounded a spell when the game hides it; Only me at first, in your own chat window anywhere." },
 	} },
+	{ id = "ct-flourish", area = "Combat text", title = "Killing blow flourish", draw = "mock-screen", built = false, rows = {
+		{ "killflourish.enabled", "c", "behaviour", "Plays a short soul harvest by your target frame as you, your pet or your damage over time kill an enemy; off at first." },
+		{ "killflourish.shard", "o", "behaviour", "Sends the soul, crimson, to your shard count when a Drain Soul or Shadowburn kill gives a Soul Shard. Warlocks only." },
+		{ "killflourish.players", "o", "behaviour", "Also plays it for enemy players you kill; off at first." },
+		{ "killflourish.offTarget", "o", "behaviour", "Plays a smaller one between your frames for kills off your target, such as by damage over time." },
+		{ "killflourish.skipGrey", "r", "behaviour", "Plays nothing for enemies too low to give experience; off at first." },
+		{ "killflourish.size", "r", "behaviour", "Scales the flourish; it still stays under your cast bar." },
+		{ "killflourish.sound", "r", "behaviour", "Plays a sound with the flourish, at most once every 2 seconds; none at first." },
+	} },
 	{ id = "ab-block", area = "Bar block", title = "Bar block", draw = "mock-bar-block", built = true, rows = {
 		{ "barblock.enabled", "c", "mock-bar-block" },
 		{ "barblock.bars1", "r", "behaviour", "Holds the bars of block 1, first bar first: the main bar and action bars 2, 4 and 3 at first, so 3, 4, 2, main top to bottom." },

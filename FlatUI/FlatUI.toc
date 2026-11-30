@@ -45,6 +45,8 @@ ScrollText.lua
 CombatCues.lua
 PetCues.lua
 AvoidAnnounce.lua
+KillFlourishArt.lua
+KillFlourish.lua
 Bars.lua
 ActionBars.lua
 OwnBars.lua

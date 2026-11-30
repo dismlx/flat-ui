@@ -115,6 +115,8 @@ local LIST = {
 		gate = "PetTargetShown", changed = "PetTargetMoved", widthOf = "PetTargetWidth", start = "PetTargetStart" },
 	{ name = "FlatUITotems", label = "Your totems", point = "TOPRIGHT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "TotemBarRow",
 		changed = "TotemBarMoved" },
+	{ name = "FlatUIKillFlourish", label = "Killing blow flourish", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 64, height = 64, x = 0, y = 200,
+		gate = "KillFlourishShown", start = "KillFlourishStart" },
 	{ name = "FlatUIHitTable", label = "Hit table", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "HitTableRow",
 		changed = "HitTableMoved" },
 	{ name = "FlatUIGear", label = "Gear comparison", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 460, height = 420,

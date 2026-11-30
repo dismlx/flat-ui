@@ -23,6 +23,10 @@
 - Trackers: **When missing** has a new choice, **Red icon and its name**, which writes the name under the icon and leaves room for it between icons in a row.
 - Trackers: a click on a warlock's **Armor** tracker now casts Demon Armor once it is learned, not Demon Skin. That tracker also counts **Fel Armor**, and a mage's **Armor** counts **Molten Armor**; **Add class trackers** gives those names to an **Armor** tracker you already have.
 - Ready-made looks: **Starcaller** shows its trackers as small icons with their name under them, just right of the player frame and level with the buffs on it, only when missing or low and only between fights; a character that already uses it is offered the update.
+- Combat text: new tab **Killing blow flourish** (off), under **Combat text**. When you, your pet or your damage over time kill an enemy you were fighting, a short soul harvest plays by your target frame: its portrait darkens under a faint skull, a crimson line is pulled into it, a violet ring spreads, and its soul drifts low along your frames to your portrait. It stays under your cast bar and in the lowest quarter of the screen, clear of the middle and of the chat window. One plays at a time, so a pack that dies together shows one, and a kill by another player never plays it.
+- Killing blow flourish: for a warlock, a kill during Drain Soul or soon after Shadowburn that gives a Soul Shard turns the soul crimson and sends it to your shard count with a small +1 (**Shard trail on Drain Soul kills**, on). New rows **Enemy players** (off), **Small flourish for kills off your target** (on, with its own box in `/flatui move`), **Skip grey mobs** (off), **Size** (100%) and **Sound** (**None**). With **Theme** at **Flat** it plays plainer, in your class colour; in **Starcaller Dark Side** other classes get their class colour in place of violet.
+- Killing blow flourish: **Show me**, `/flatui flourish` and test mode play a sample. Setup has a **Killing blow flourish** step.
+- Ready-made looks: **Starcaller** turns the killing blow flourish on, with the shard trail and enemy players; a character that already uses it is offered the update.
 
 ## 0.5.56
 

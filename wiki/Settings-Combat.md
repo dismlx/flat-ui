@@ -1,4 +1,4 @@
-Every setting of the **Combat** group of the options window, 369 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 376 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
 Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
@@ -731,3 +731,25 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 | **Announce your interrupts** | Off | Interrupted Shadow Bolt each time the game names you or your pet as the one who stopped an enemy's cast, sent to the chat this names, at most one line a second. It works in any role, never claims another player's interrupt, and sends nothing while the game keeps the name secret, alone, in a battleground or arena, outside a dungeon or raid while Only in dungeons and raids is on, or while the game closes chat to interface mods. Your group's chat, Party chat only and Raid chat only work as in Send to; Only me writes the line in your own chat window. Off at first. Choices: Off, Your group's chat, Party chat only, Raid chat only, Only me. |
 | **Announce when you are interrupted** | Only me | Kicked by Fizzle (Kick): Nature locked 5 s as an enemy's interrupt stops your cast or channel and locks you out of a school, with the name, the interrupt, the school and the seconds as far as the game gives them, or Interrupted by Fizzle when another unit stops your cast and the game shows no lockout, as after a stun or a kick whose lockout the game keeps hidden. It works in any role, at most one line a second, and sends nothing for a cast you stop yourself by moving or pressing Escape, or while the game keeps the interrupter secret and shows no lockout. Only me, the default, writes the line in your own chat window wherever you are, alone, in the world, in a battleground or an arena, and sends nothing to anyone. Your group's chat, Party chat only and Raid chat only work as in Send to, in an arena too, and send nothing alone, in a battleground, outside a dungeon, raid or arena while Only in dungeons and raids is on, or while the game closes chat to interface mods. Choices: Off, Your group's chat, Party chat only, Raid chat only, Only me. |
 | **Announce grounded spells** | Only me | For a shaman: Grounded Polymorph from Fizzle as your Grounding Totem takes an enemy's spell. The totem takes one harmful spell cast at you or a party member near it every 10 seconds, and its effect on that player goes as it does, so a line is sent when that effect leaves you or a party member early, or the totem goes early, while one harmful enemy spell that is not an area spell finished casting at that moment. An enemy's cast is seen only while that enemy is your target or focus or shows a nameplate, so turn on enemy nameplates. Grounded a spell from Fizzle when the game hides the spell or two could have been taken. Nothing is sent when no enemy cast was seen, or when the totem went for another reason, such as a new air totem, its time running out or your death. Any role, moving or not, at most one line a second, and the same chats and places as Announce when you are interrupted; Only me is the default. /flatui announce trace shows each step in your own chat window. Choices: Off, Your group's chat, Party chat only, Raid chat only, Only me. |
+
+### Killing blow flourish
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Killing blow flourish** | Off | A short soul harvest plays when you, your pet or your damage over time kill an enemy you were fighting: the enemy's portrait darkens, a crimson line is pulled into it, and its soul flies to your portrait. It stays low by your frames, under your cast bar, so the middle of the screen stays clear. One plays at a time; a pack that dies together shows one. /flatui flourish plays a sample. |
+
+**When it plays**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Shard trail on Drain Soul kills** | On | When a kill during Drain Soul, or soon after Shadowburn, gives you a Soul Shard, the soul turns crimson and flies to your shard count. Warlocks only. |
+| **Enemy players** | Off | Also play it for enemy players you kill. |
+| **Small flourish for kills off your target** | On | A smaller harvest between your frames when your damage over time, or a spell that hits many, kills something you are not targeting. /flatui move places it. |
+| **Skip grey mobs** | Off | No flourish for enemies too low to give experience. |
+
+**Look**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Size** | 100% | Scales the harvest. It still never climbs above your cast bar or a quarter of the screen's height. |
+| **Sound** | None | Plays as the ring spreads, at most once every 2 seconds, and once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |
