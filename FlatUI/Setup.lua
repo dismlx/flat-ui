@@ -137,7 +137,7 @@ function S.ForYou(raw)
 		if not ok or not IsText(name) or name == "" or name == UNKNOWNOBJECT then
 			return false
 		end
-		S.you = (name:lower():gsub("[^%a]", ""))
+		S.you = (name:lower():gsub("[%s%p]", ""))
 	end
 	return #S.you >= #only and S.you:sub(-#only) == only
 end
@@ -1768,11 +1768,25 @@ function S.PresetOf(id)
 	return nil
 end
 
-function S.SpotsOf(profile)
+function S.SpotsOf(profile, options)
 	if profile.movers and profile.screen and type(ns.FitSpots) == "function" then
-		return ns.FitSpots(profile.movers, profile.screen, profile.values)
+		return ns.FitSpots(profile.movers, profile.screen, options or profile.values)
 	end
 	return profile.movers
+end
+
+function S.ShowBars(profile)
+	if type(profile) ~= "table" or profile.only == nil or type(profile.movers) ~= "table" or type(ns.BarTurnOn) ~= "function" then
+		return
+	end
+	local ids = {}
+	for id, bar in pairs(type(ns.BarFrames) == "table" and ns.BarFrames or {}) do
+		if type(bar) == "table" and bar.toggle and profile.movers[bar.frame] then
+			ids[#ids + 1] = id
+		end
+	end
+	table.sort(ids)
+	ns.BarTurnOn(ids)
 end
 
 function S.Preset(id)
@@ -1884,6 +1898,7 @@ function S.UseReady(id)
 				S.Freshen(profile, found)
 			end
 			S.Seen(profile)
+			S.ShowBars(profile)
 		end
 		print(("Flat UI: using %s."):format(found or profile.label))
 		if S.Touch then
@@ -1957,7 +1972,7 @@ function S.Freshen(profile, name)
 		for frame, spot in pairs(stored.movers) do
 			was[frame] = spot
 		end
-		for frame, spot in pairs(S.SpotsOf(profile) or {}) do
+		for frame, spot in pairs(S.SpotsOf(profile, stored.options) or {}) do
 			local copy = {}
 			for field, value in pairs(type(spot) == "table" and spot or {}) do
 				copy[field] = value
@@ -2032,6 +2047,7 @@ function S.OwnLook()
 			S.Seen(profile)
 		end
 		S.ownWhy = "applied"
+		S.ShowBars(profile)
 		S.line = ("Flat UI: welcome back, %s. Your look is ready; /flatui profiles has the others."):format(profile.label)
 		if S.Touch then
 			S.Touch(profile)
@@ -2079,14 +2095,14 @@ function ns.SetupAuto()
 		S.Flag()
 		return
 	end
-	local name, picks, spots
+	local name, picks, spots, look
 	local id = mode == "recommended" and S.Recommend() or (mode:find("^preset:") and mode:sub(8)) or nil
 	if id then
 		local profile = S.PresetOf(id)
 		if not profile then
 			return
 		end
-		name = S.FindProfile(profile.label)
+		name, look = S.FindProfile(profile.label), profile
 		picks = not name and profile.values or nil
 		spots = not name and S.SpotsOf(profile) or nil
 		name = name or profile.label
@@ -2095,6 +2111,7 @@ function ns.SetupAuto()
 	end
 	if name and ns.AssignProfile(name, picks, spots) then
 		S.Flag()
+		S.ShowBars(look)
 		S.line = ("Flat UI: using %s."):format(name)
 	end
 end

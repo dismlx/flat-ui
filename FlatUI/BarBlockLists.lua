@@ -7,7 +7,7 @@ local OLD = { "main", "bar2", "bar3", "none", "none", "none" }
 local SHOW = "PROXY_SHOW_ACTIONBAR_%d"
 
 local cache = { texts = {} }
-local turn = { queued = false, waiting = false, loaded = false, done = {} }
+local turn = { queued = false, waiting = false, loaded = false, done = {}, extra = {} }
 
 local function Bars()
 	return type(ns.BarFrames) == "table" and ns.BarFrames or {}
@@ -278,9 +278,21 @@ local function Registered(variable)
 	return ok and setting ~= nil
 end
 
+local function Collect(bars, ids, off, from, look)
+	for _, id in ipairs(ids) do
+		local bar = bars[id]
+		local hidden = look and ns.Get("hide.enabled") ~= false and ns.Get("hide." .. id) == true
+		if bar and bar.toggle and not from[bar] and not hidden and Shown(bar.toggle) == false then
+			from[bar] = look and "look" or "block"
+			off[#off + 1] = bar
+		end
+	end
+end
+
 local function TurnOn()
 	turn.queued = false
-	if not ns.Enabled(KEY) or Forced() then
+	local enabled = ns.Enabled(KEY)
+	if (not enabled and #turn.extra == 0) or Forced() then
 		return
 	end
 	turn.loaded = turn.loaded or Registered(SHOW:format(2))
@@ -288,23 +300,20 @@ local function TurnOn()
 		turn.waiting = true
 		return
 	end
-	local bars, off = Bars(), {}
-	for _, list in ipairs(ns.BarBlockLists()) do
-		for _, id in ipairs(list) do
-			local bar = bars[id]
-			if bar.toggle and Shown(bar.toggle) == false then
-				off[#off + 1] = bar
-			end
-		end
+	local bars, off, from, extra = Bars(), {}, {}, turn.extra
+	turn.extra = {}
+	for _, list in ipairs(enabled and ns.BarBlockLists() or {}) do
+		Collect(bars, list, off, from, false)
 	end
+	Collect(bars, extra, off, from, true)
 	if #off == 0 then
 		return
 	end
-	local names = {}
+	local names = { block = {}, look = {} }
 	if Registered(SHOW:format(off[1].toggle + 1)) then
 		for _, bar in ipairs(off) do
 			if pcall(Settings.SetValue, SHOW:format(bar.toggle + 1), true) then
-				names[#names + 1] = bar.label
+				names[from[bar]][#names[from[bar]] + 1] = bar.label
 			end
 		end
 	elseif type(SetActionBarToggles) == "function" then
@@ -314,17 +323,21 @@ local function TurnOn()
 		end
 		for _, bar in ipairs(off) do
 			values[bar.toggle] = true
-			names[#names + 1] = bar.label
 		end
-		if not pcall(SetActionBarToggles, unpack(values, 1, 7)) then
-			names = {}
+		if pcall(SetActionBarToggles, unpack(values, 1, 7)) then
+			for _, bar in ipairs(off) do
+				names[from[bar]][#names[from[bar]] + 1] = bar.label
+			end
 		end
 	end
-	if #names > 0 then
-		for _, name in ipairs(names) do
-			turn.done[#turn.done + 1] = name
+	for _, side in ipairs({ { "block", "the bar blocks" }, { "look", "the look you picked" } }) do
+		local list = names[side[1]]
+		if #list > 0 then
+			for _, name in ipairs(list) do
+				turn.done[#turn.done + 1] = name
+			end
+			print(("Flat UI: turned on %s in the game's options for %s."):format(table.concat(list, ", "), side[2]))
 		end
-		print(("Flat UI: turned on %s in the game's options for the bar blocks."):format(table.concat(names, ", ")))
 	end
 end
 
@@ -336,6 +349,19 @@ local function Queue()
 	ns.OutOfCombat(function()
 		ns.Try(KEY, TurnOn)
 	end)
+end
+
+function ns.BarTurnOn(ids)
+	local list = {}
+	for _, id in ipairs(type(ids) == "table" and ids or {}) do
+		if type(id) == "string" then
+			list[#list + 1] = id
+		end
+	end
+	if #list > 0 then
+		turn.extra = list
+		Queue()
+	end
 end
 
 function ns.BarBlockTurnOn()

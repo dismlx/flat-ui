@@ -68211,6 +68211,86 @@ function PT.runSetup()
 			check("hidden look: the account-wide choice for new characters is never the hidden look itself, set directly or by the same profile on new characters",
 				index ~= nil and direct ~= "preset:starcaller" and shared ~= "preset:starcaller" and shared == "profile:Starcaller" and ns.Profile() == "Starcaller", tostring(direct) .. " " .. tostring(shared))
 		end
+
+		for _, case in ipairs({ { "Nikkibreannë", false }, { "Nikkibreanneé", false }, { "Ána Nikkibreanne", true }, { "Nikki-Breanne", true }, { "Nikki'breanne", true } }) do
+			local W = OWN.world(case[1] .. " - Realm", { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [case[1] .. " - Realm"] = "Default" } } })
+			local ok, mine = pcall(W.ns.Setup.ForYou, OWN.raw(W))
+			local profile = W.ns.Setup.PresetOf("starcaller")
+			check("hidden look, " .. case[1] .. ": a name keeps its accented letters and loses only spaces and punctuation, so it is " .. (case[2] and "the own look" or "the shared look"),
+				ok and mine == case[2] and profile ~= nil and (profile.only ~= nil) == case[2] and #W.errors == 0, tostring(mine))
+		end
+
+		do
+			local key = "Xx Nikkibreanne - Realm"
+			local function use(W)
+				W.advance(3)
+				local raw, frame = OWN.find(W, "Use it")
+				if raw then
+					PT.move(W, PT.centre(W, frame))
+					SU.click(raw)
+				end
+				W.advance(1)
+				return raw ~= nil
+			end
+			local function older(options)
+				return { saved = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = options, movers = {} } }, profileOf = { [key] = "Starcaller" } },
+					char = { profile = "Starcaller", setupOffered = true } }
+			end
+			local B = OWN.world(key, older({ ["general.scaleBelow"] = false, ["general.scale"] = 100 }))
+			local used = use(B)
+			local spots = B.env.FlatUIDB.profiles.Starcaller.movers
+			local block, player, right = spots.FlatUIBarBlock, spots.PlayerFrame, spots.MultiBarRight
+			check("hidden look, Use it on a Starcaller profile at Custom scale 100: the scale is kept, and the positions it adds are fitted to it with the frame sizes, so each keeps its share of the screen",
+				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 36, 1e-6)
+				and player ~= nil and near(player.y, 124.8, 1e-6) and near(player.scale, 1.1, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
+				tostring(block and block.y) .. " " .. tostring(player and player.y) .. " " .. tostring(player and player.scale) .. " " .. tostring(right and right.scale))
+			local D = OWN.world(key, older({ ["chat.opacity"] = 40 }))
+			local again = use(D)
+			local same = D.env.FlatUIDB.profiles.Starcaller.movers
+			check("hidden look, Use it on a Starcaller profile at the default scale: the positions and sizes it adds are the look's own",
+				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 60, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 208, 1e-6)
+				and near(same.PlayerFrame.scale, 1.8, 1e-6) and same.MultiBarLeft ~= nil and near(same.MultiBarLeft.scale, 0.7, 1e-6),
+				tostring(same.FlatUIBarBlock and same.FlatUIBarBlock.y) .. " " .. tostring(same.PlayerFrame and same.PlayerFrame.scale))
+		end
+
+		do
+			local SAID = "Flat UI: turned on Action bar 4, Action bar 5 in the game's options for the look you picked."
+			local function world(name)
+				local W = OWN.world(name, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [name] = "Default" } } })
+				W.toggles, W.sets = { true, true, false, false, false, false, false }, {}
+				W.env.GetActionBarToggles = function() return unpack(W.toggles, 1, 7) end
+				W.env.SetActionBarToggles = function(...)
+					W.sets[#W.sets + 1] = { ... }
+					for n = 1, 7 do W.toggles[n] = select(n, ...) == true end
+				end
+				return W
+			end
+			local W = world("Xx Nikkibreanne - Realm")
+			W.advance(3)
+			local raw, frame = OWN.find(W, "Use it")
+			if raw then
+				PT.move(W, PT.centre(W, frame))
+				SU.click(raw)
+			end
+			W.advance(1)
+			W.combat = true
+			W.fire("SETTINGS_LOADED")
+			W.advance(1)
+			local fight = #W.sets
+			W.combat = false
+			W.fire("PLAYER_REGEN_ENABLED")
+			W.advance(1)
+			local set = W.sets[1]
+			check("hidden look, Use it with action bars 4 and 5 off in the game's options: they are turned on, out of combat only, as the look places them, and the rest stay as they were",
+				raw ~= nil and W.ns.Profile() == "Starcaller" and fight == 0 and #W.sets == 1 and set[1] == true and set[2] == true and set[3] == true and set[4] == true
+				and set[5] == false and set[6] == false and set[7] == false and OWN.told(W, SAID) == 1, tostring(fight) .. " " .. #W.sets .. " " .. table.concat(W.out, " | "))
+			local M = world("Mara - Realm")
+			local ok = M.ns.Setup.UseReady("starcaller")
+			M.fire("SETTINGS_LOADED")
+			M.advance(1)
+			check("shared look, Mara picks Starcaller with action bars 4 and 5 off: they stay off, as the shared look keeps the action bars as they are",
+				ok and M.ns.Profile() == "Starcaller" and #M.sets == 0 and OWN.told(M, SAID) == 0, tostring(ok) .. " " .. #M.sets)
+		end
 	end)
 end
 

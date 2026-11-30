@@ -2326,6 +2326,10 @@ function ns.FitSpots(spots, screen, options)
 		end
 		if type(frameName) == "string" and ns.CleanSpot(copy) then
 			copy.x, copy.y = copy.x * across, copy.y * up
+			if copy.scale ~= nil and up ~= 1 then
+				copy.scale = copy.scale * up
+				ns.CleanSpot(copy)
+			end
 			fitted[frameName] = copy
 		end
 	end
