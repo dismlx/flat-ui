@@ -114027,7 +114027,35 @@ TOC.guard(function()
 	check("warlock: skull: the skull bar takes UnitHealth as its max and the total as its value, on the frame and at the panel's end",
 		skull ~= nil and skull.bar.max == 1000 and math.abs(skull.bar.value - 438) < 0.01 and panelSkull ~= nil and panelSkull.bar.max == 1000
 		and math.abs(panelSkull.bar.value - 438) < 0.01, tostring(skull and skull.bar.max) .. " " .. tostring(panelSkull and panelSkull.bar.max) .. " " .. tostring(panelSkull and panelSkull.bar.value))
+	local flatTint = seg and table.concat(seg.bar.tint or {}, ",") or ""
+	local flatSkull = band and band.skull and B.rawOf[band.skull.skull]
+	local flatShade = band and band.skull and B.rawOf[band.skull.shade]
+	check("warlock: band: in Flat the band keeps the school colour at 45% and the skull its own look, with no black rim behind it",
+		has(flatTint, "0.62,0.32,1,0.45") and flatSkull ~= nil and flatSkull.width == 24 and not flatSkull.desaturated and flatShade ~= nil and flatShade.alpha == 0, flatTint)
 	B.endFight()
+
+	local D = WK.world({ options = { ["unitframes.enabled"] = false, ["windows.theme"] = "dark" } })
+	worlds[#worlds + 1] = D
+	D.env.TargetFrame = D.B(D.env.UIParent, { TargetFrameContent = D.B(nil, { TargetFrameContentMain = D.B(nil, { HealthBarsContainer = D.B(nil, { HealthBar = D.B(nil, {}, { objectType = "StatusBar" }) }) }) }) }, { name = "TargetFrame" })
+	D.fire("UNIT_SPELLCAST_SENT", "player", "Mob", "Cast-3-1-1-J", 25311)
+	D.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-1-1-J", 25311)
+	WK.step(D, 0.2)
+	local dBand = D.WL.Marker.bands.target
+	local dTint = dBand and table.concat(D.rawOf[dBand.segs[1]].bar.tint or {}, ",") or ""
+	local dClear = dBand ~= nil
+	for index = 2, dBand and #dBand.segs or 0 do
+		dClear = dClear and (D.rawOf[dBand.segs[index]].bar.tint or {})[4] == 0
+	end
+	local dSkull = dBand and dBand.skull and D.rawOf[dBand.skull.skull]
+	local dShade = dBand and dBand.skull and D.rawOf[dBand.skull.shade]
+	check("warlock: band: in Starcaller Dark Side the band is one violet #A06EFF at 55% with no stacked shades, and the skull is white with a black rim",
+		has(dTint, "0.627,0.431,1,0.55") and dClear and dSkull ~= nil and dSkull.desaturated and dSkull.width == 22 and dShade ~= nil and dShade.alpha == 1
+		and table.concat(dShade.vertex or {}, ",") == "0,0,0,1" and math.abs(D.rawOf[dBand.segs[1]].bar.value - 438) < 0.01 and WK.ok(D), dTint .. " " .. WK.why(D))
+	D.change("windows.theme", "Flat")
+	WK.step(D, 0.2)
+	local backTint = dBand and table.concat(D.rawOf[dBand.segs[1]].bar.tint or {}, ",") or ""
+	check("warlock: band: a change of Theme back to Flat repaints the band in the school colour and drops the skull's rim",
+		has(backTint, "0.62,0.32,1,0.45") and dShade.alpha == 0 and not dSkull.desaturated and dSkull.width == 24 and WK.ok(D), backTint .. " " .. WK.why(D))
 
 	local N = WK.world({ options = { ["unitframes.enabled"] = false } })
 	worlds[#worlds + 1] = N

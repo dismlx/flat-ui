@@ -16,7 +16,7 @@ local CALM_AREA = "bags"
 local GLOW = { SIZE = 8, REST = 0.22, OVER = 0.42, STEP = 0.1 }
 local SIDES = { "top", "bottom", "left", "right" }
 local FADES = { top = { "VERTICAL", true }, bottom = { "VERTICAL", false }, left = { "HORIZONTAL", false }, right = { "HORIZONTAL", true } }
-local REFRESH = { "windows", "bags", "chat", "trinkets", "nameplates" }
+local REFRESH = { "windows", "bags", "chat", "trinkets", "nameplates", "warlock" }
 
 local glows = setmetatable({}, { __mode = "k" })
 local driver

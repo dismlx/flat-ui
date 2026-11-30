@@ -8,6 +8,7 @@ local K = {
 	WHITE = "Interface\\Buttons\\WHITE8X8", SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", SKULL_BAR = 10000,
 	FRAME_SKULL = 24, PLATE_SKULL = 14, SEGMENTS = 4, PLATE_SEGMENTS = 4, FILL_ALPHA = 0.45, FLASH = 0.35, PLATES = 40,
 	SCHOOLS = { [32] = { 0.62, 0.32, 1 }, [4] = { 1, 0.5, 0.1 } }, OTHER = { 0.9, 0.2, 0.2 }, OUTLINE = { 1, 1, 1, 0.6 },
+	DARK = { 0.627, 0.431, 1, 0.55 }, SKULL_RIM = 1,
 	TARGET_PATH = { "TargetFrameContent", "TargetFrameContentMain", "HealthBarsContainer", "HealthBar" },
 	FOCUS_PATH = { "TargetFrameContent", "TargetFrameContentMain", "HealthBarsContainer", "HealthBar" },
 }
@@ -73,6 +74,25 @@ function M.UnitBar(kind)
 	return bar
 end
 
+function M.Dark()
+	return type(ns.ThemeDark) == "function" and ns.ThemeDark() == true
+end
+
+function M.PaintSkull(rec)
+	local dark = M.Dark()
+	if rec.dark == dark then
+		return
+	end
+	rec.dark = dark
+	local rim = dark and K.SKULL_RIM or 0
+	rec.skull:ClearAllPoints()
+	rec.skull:SetSize(rec.size - rim * 2, rec.size - rim * 2)
+	rec.skull:SetPoint("RIGHT", rec.anchor, "RIGHT", -rim, 0)
+	pcall(rec.skull.SetDesaturated, rec.skull, dark)
+	rec.skull:SetVertexColor(1, 1, 1, 1)
+	rec.shade:SetAlpha(dark and 1 or 0)
+end
+
 function M.MakeSkull(parent, size, unit)
 	local window = Own(CreateFrame("Frame", nil, parent))
 	window:SetSize(size, size)
@@ -84,16 +104,16 @@ function M.MakeSkull(parent, size, unit)
 	bar:SetStatusBarColor(0, 0, 0, 0)
 	bar:SetMinMaxValues(0, 1)
 	bar:SetValue(0)
+	local shade = Own(bar:CreateTexture(nil, "ARTWORK"))
+	shade:SetTexture(K.SKULL)
+	shade:SetSize(size, size)
+	shade:SetVertexColor(0, 0, 0, 1)
 	local skull = Own(bar:CreateTexture(nil, "OVERLAY"))
 	skull:SetTexture(K.SKULL)
-	skull:SetSize(size, size)
-	local fill = ns.FillRegion(bar)
-	if fill then
-		skull:SetPoint("RIGHT", fill, "RIGHT", 0, 0)
-	else
-		skull:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
-	end
-	local rec = { window = window, bar = bar, skull = skull, unit = unit, on = true }
+	local anchor = ns.FillRegion(bar) or bar
+	shade:SetPoint("RIGHT", anchor, "RIGHT", 0, 0)
+	local rec = { window = window, bar = bar, skull = skull, shade = shade, anchor = anchor, size = size, unit = unit, on = true }
+	M.PaintSkull(rec)
 	M.skulls[#M.skulls + 1] = rec
 	return rec
 end
@@ -110,6 +130,7 @@ function M.Vis(rec, on)
 end
 
 function M.FeedSkull(rec, total)
+	M.PaintSkull(rec)
 	if not rec.on then
 		return
 	end
@@ -216,6 +237,8 @@ function M.Feed(rec, unit)
 	end
 	local running = 0
 	local count = #rec.segs
+	local dark = M.Dark()
+	local last = math.min(#list, count)
 	for index = 1, count do
 		local seg, row = rec.segs[index], list[index]
 		if index == count and #list > count then
@@ -224,8 +247,8 @@ function M.Feed(rec, unit)
 			running = running + row.damage
 		end
 		if row or (index == count and #list > count) then
-			local c = M.Colour(row and row.school)
-			seg:SetStatusBarColor(c[1], c[2], c[3], K.FILL_ALPHA)
+			local c = dark and K.DARK or M.Colour(row and row.school)
+			seg:SetStatusBarColor(c[1], c[2], c[3], dark and (index == last and c[4] or 0) or K.FILL_ALPHA)
 			pcall(seg.SetMinMaxValues, seg, 0, most)
 			Glide(seg, M.Within(running, most))
 		else
