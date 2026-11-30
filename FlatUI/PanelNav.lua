@@ -15,6 +15,7 @@ local CELLS = { general = 0, fonts = 1, unitframes = 2, nameplates = 3, resource
 	chatTips = 21, windowsItems = 8, generalWorld = 23, trinkets = 10, questlines = 26 }
 CELLS.consumebar = 36
 CELLS.charges = 20
+CELLS.warlock = 11
 local COLUMNS, ROWS = 8, 8
 Nav.CELLS = CELLS
 
@@ -22,7 +23,7 @@ Nav.GROUPS = {
 	{ label = "Look", "general", "fonts" },
 	{ label = "Frames and bars", "unitframes", "nameplates", "castbars", "resource", "swing" },
 	{ label = "Action bars", "actionbars", "barblock", "blocks" },
-	{ label = "Combat", "cooldowns", "trackers", "defensives", "absorbs", "charges", "enemycd", "combattext" },
+	{ label = "Combat", "cooldowns", "trackers", "defensives", "absorbs", "charges", "warlock", "enemycd", "combattext" },
 	{ label = "Group", "partycd", "threat", "healermana", "grouptools", "pingbar" },
 	{ label = "Character and gear", "gearCompare", "chatSpells", "hudHitTable", "trinkets" },
 	{ label = "HUD", "hud", "hudBuffs", "hudTracker", "hudMessages", "hudBars", "datapanels" },

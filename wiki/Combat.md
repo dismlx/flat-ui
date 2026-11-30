@@ -566,6 +566,51 @@ Test mode, a change of its look out of combat, and `/flatui charges` show a samp
 | `/flatui charges remove Lightning Shield` | Takes one off |
 | `/flatui charges list` | Lists the buffs it shows |
 
+## Warlock
+
+The **Warlock** page is for warlocks only: a character of another class sees none of it, and its rows are greyed. It is on by default.
+
+### DoT priority panel
+
+A row of large icons between your player and target frames, one for each spell you choose, in your order. Each reads:
+
+- **On your target**: full colour, with a bar under it and the seconds left on it.
+- **Next to cast**: a quarter larger, with a bright gold edge. It is the first spell in your order that is not on your target, or your first channel when they all are.
+- **Missing**: dimmed, with a red dashed edge.
+- **Falling off**: under **Falling off under** (3 s), it pulses and its edge, bar and seconds turn amber.
+- **Covered**: another bane or curse of yours is on the target, such as Bane of Doom while Bane of Agony is on the panel. It is never the next to cast.
+- **Channelling**: Drain Life, Drain Soul and Wrack light up violet with a bar draining inside the icon while you channel them, and go back the moment the channel ends or is cut.
+
+It shows while you have an enemy targeted. In a fight the game keeps your debuffs' times to itself, so the game draws the icon, bar and seconds of a DoT that is on the target; which one is next and the pulse come from Flat UI's count from your casts, and a resisted cast puts it back.
+
+### The spell list
+
+Click the panel out of a fight, or type `/flatui warlock`, for its list: every DoT, curse and channel you know. Tick a spell to put it on the panel and untick it to take it off. The arrows move a spell one place, Shift-click to the top or bottom, or drag a row by its grip. **Put back the Affliction order** gives Corruption, Bane of Agony, Siphon Life, Drain Life, Drain Soul and Wrack, the ones you know; Immolate stays in the list for you to tick. A spell of that order you learn later joins the panel once, in its place. The list is kept for each character.
+
+### More on the page
+
+- **Shadow Trance over the panel**: a large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds inside it.
+- **Your debuffs over the target frame**: your other debuffs on your target, such as a curse, Fear or Banish.
+- **DoT damage on health bars**: a band on your target's and focus's health bar, and on enemy nameplates, as wide as the damage your DoTs still have to do. Where the health ends inside the band, your DoTs will finish the enemy, and a skull shows on the target frame and at the end of the panel. The game compares the two, so it works in a fight. After each fight it learns how hard your DoTs really hit from the game's damage meter.
+
+### Shards and summons
+
+- **Soul Shard count**: how many are in your bags, amber at **Amber at or under** (3) and red at none.
+- **Life Tap button**: casts your highest Life Tap and shows how many times you can cast it at your health now, leaving aside **Keep this much health for Life Tap**. Amber at 2 or fewer, red at none, and no number while the game keeps your health to itself. **Life Tap count on action buttons** shows the same count on your bars.
+- **Stones**: Healthstone, Soulstone, Spellstone and Firestone, each with how many you carry. A click uses the stone you carry or makes one; a right-click makes one.
+- **Summons**: your demons and Ritual of Summoning in a row from your pet frame.
+- **Your demon's abilities**: up to four buttons for the demon you have out.
+
+The buttons change out of a fight only: a demon brought out or a stone made in a fight gets its button as the fight ends.
+
+As your Ritual of Summoning starts, **Say who you summon** writes in your party or raid chat "Summoning Ann to The Commons, Ironforge, click the portal please", and **Whisper the one you summon** whispers them "Mira is summoning you to The Commons, Ironforge". Once a cast, never in a battleground, and never while the game holds chat.
+
+| Command | What it does |
+| --- | --- |
+| `/flatui warlock` | Opens the spell list |
+| `/flatui warlock test` | Shows samples for 8 seconds |
+| `/flatui warlock summon test` | Sample summon lines in your own chat only |
+
 ## Enemy cooldowns
 
 The **Enemy cooldowns** page (on by default) puts icons for the cooldowns of enemy players beside their nameplates, so you see when an enemy has used Ice Block, Divine Shield or Kick, and when it will be back. It can also show bars for your target and focus.

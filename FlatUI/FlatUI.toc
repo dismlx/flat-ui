@@ -188,6 +188,16 @@ QuestLinesData.lua
 QuestLines.lua
 QuestLinesCard.lua
 QuestLinesWindow.lua
+WarlockData.lua
+WarlockDotParse.lua
+WarlockDotTrack.lua
+WarlockDotLearn.lua
+WarlockDotMarker.lua
+WarlockPanel.lua
+WarlockPicker.lua
+WarlockShards.lua
+WarlockSummon.lua
+Warlock.lua
 Bags.lua
 BagsData.lua
 BagsCategories.lua
