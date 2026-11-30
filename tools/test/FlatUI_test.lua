@@ -10352,7 +10352,7 @@ local PAGES = {
 		S("trackers.lowTime", "number", 0, "Low at (seconds left)", "0 means never. Up to 30 minutes, for long buffs and poisons.", { min = 0, max = 1800, step = 5, unit = " s" }),
 		S("trackers.lowTimeInstance", "number", 120, "Low in dungeons and raids (seconds left)", "For a buff or weapon enchant that lasts 10 minutes or more, in a dungeon or raid: the larger of this and Low at. 0 means the same as elsewhere. In a fight, a tracker set to Only when low or missing still hides while its buff is up, so the warning shows between pulls.", { min = 0, max = 1800, step = 5, unit = " s" }),
 		"Missing",
-		S("trackers.missing", "choice", "red", "When missing", "Out of combat, a change shows every tracker as missing for a few seconds.", { choices = { { "red", "Red icon" }, { "pulse", "Red icon that pulses" }, { "word", "Red icon and the word Missing" } } }),
+		S("trackers.missing", "choice", "red", "When missing", "Out of combat, a change shows every tracker as missing for a few seconds. Red icon and its name writes, for example, Demon Armor missing under the icon.", { choices = { { "red", "Red icon" }, { "pulse", "Red icon that pulses" }, { "word", "Red icon and the word Missing" }, { "label", "Red icon and its name" } } }),
 		S("trackers.sound", "bool", false, "Sound when it drops"),
 		S("trackers.comes", "bool", false, "Sound when it comes", "For a buff or debuff tracker, in the kit of Sound."),
 		S("trackers.stacks", "bool", false, "Sound when it stacks", "For a buff or debuff tracker, in the kit of Sound."),
@@ -21499,7 +21499,7 @@ do local PROBES = {
 		"actionbars.aimAnim", "castbars.latencyColour", "castbars.queue", "castbars.queueColour", "castbars.ticks", "castbars.ticksColour", "castbars.kickedSound", "castbars.landSound",
 		"castbars.focusSound", "castbars.targetSound", "castbars.castTarget", "castbars.kickTime", "castbars.playerTime", "castbars.timeTotal", "castbars.pushback", "castbars.pushbackColour",
 		"pulse.when", "pulse.pet", "pulse.alpha", "pulse.name", "pulse.grow", "pulse.burst", "trackers.outside", "trackers.readyCheck",
-		"trackers.tooltips", "trackers.pack", "trackers.lowSound", "trackers.procAuto", "trackers.artStacks", "trackers.artTime", "trackers.glowStyle", "trackers.glowTime",
+		"trackers.tooltips", "trackers.pack", "trackers.lowSound", "trackers.procAuto", "trackers.artStacks", "trackers.artTime", "trackers.glowStyle", "trackers.glowTime", "trackers.classBuffs",
 		"defensives.x", "defensives.y", "defensives.time", "defensives.tooltips", "defensives.sound", "defensives.endSound", "defensives.flash", "absorbs.enabled",
 		"absorbs.show", "absorbs.scale", "absorbs.barWidth", "absorbs.barHeight", "absorbs.spacing", "absorbs.grow", "absorbs.texture", "absorbs.timeStrip",
 		"absorbs.amount", "absorbs.time", "absorbs.name", "absorbs.tooltips", "absorbs.school", "absorbs.colour", "absorbs.stripes", "absorbs.priest",
@@ -21528,6 +21528,8 @@ do local PROBES = {
 		"hud.hitTableAgainst", "hud.hitTableFacing", "hud.hitTableRules", "hud.hitTableShow", "hud.hitTableHover", "hud.hitTableFont", "hud.hitTableSize", "hud.hitTableBack",
 		"hud.hitTableTipSize", "chat.inputLeft", "chat.arrows", "chat.channelNames", "chat.mentions", "chat.mentionColour", "chat.mentionSound", "chat.mentionTab",
 		"chat.mentionFlash", "chat.raidMarker", "chat.awayTag", "chat.guildLine", "chat.barColour", "chat.barText", "chat.itemLevel", "chat.auraCaster",
+		"chat.who", "chat.whoShows", "chat.whoBnet", "chat.whoBnetColour", "chat.whoFriend", "chat.whoFriendColour", "chat.whoGuild", "chat.whoGuildColour",
+		"chat.whoGroup", "chat.whoGroupColour",
 		"chat.targetedBy", "chat.compareHint", "chat.spellPower", "chat.spellStats", "chat.spellTotal", "chat.spellRates", "chat.spellLowRank", "chat.spellNextRank",
 		"chat.spellThreat", "chat.spellWhen", "chat.spellHint", "chat.tipDetail", "chat.gear", "chat.gearWhen", "chat.gearMost", "chat.gearTotals",
 		"chat.gearAgainst", "chat.gearFacing", "chat.gearRules", "chat.gearAvoid", "chat.gearSwing", "chat.gearCharButton", "chat.gearWinFont", "chat.gearFindLevel",
@@ -63413,7 +63415,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 22 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 33 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -63579,7 +63581,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "combattextYou")
 		local noTag = PT.row(O, "Pet missing warning") ~= nil and not tagged(O, "Pet missing warning")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "22 new settings") == 0
+		local noLink = #PT.byText(O, "33 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -63590,9 +63592,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "22 new settings")[1]
+		local link = PT.byText(H, "33 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 22 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 33 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -94698,6 +94700,7 @@ TOC.guard(function()
 			end
 			if o.noAuto then
 				options["trackers.procAuto"] = false
+				options["trackers.classBuffs"] = false
 			end
 			opts.saved = { options = options }
 		end
