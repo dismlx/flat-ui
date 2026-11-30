@@ -181,7 +181,15 @@ local function NamePart(unitFrame, st, on, fromGame)
 		if Plain(unit, "string") then
 			local okPlayer, player = pcall(UnitIsPlayer, unit)
 			if mode == "class" and okPlayer and Plain(player, "boolean") and player then
-				r, g, b = ns.ClassColourOf(unit)
+				if ns.ThemeDark() then
+					local okClass, _, token = pcall(UnitClass, unit)
+					if okClass and Plain(token, "string") then
+						r, g, b = ns.ThemeClassTextRGB(token)
+					end
+				end
+				if r == nil then
+					r, g, b = ns.ClassColourOf(unit)
+				end
 			else
 				r, g, b = ns.ReactionColour(unit)
 			end

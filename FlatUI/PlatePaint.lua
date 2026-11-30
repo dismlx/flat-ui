@@ -131,6 +131,9 @@ local function Choose(unitFrame, bar)
 	if tint == "target" or tint == "threat" then
 		return ns.BandFrom(r, g, b)
 	end
+	if tint == nil and Opt("healthByLeft") == true then
+		return nil
+	end
 	local unit = unitFrame.unit
 	if not Plain(unit, "string") then
 		return ns.BandFrom(r, g, b)
@@ -181,7 +184,13 @@ local function Drain()
 	for unitFrame in pairs(list) do
 		queue[unitFrame] = nil
 		if not ns.Forbidden(unitFrame) and recs[unitFrame] then
-			ns.EachPart(KEY, PART, Paint, unitFrame)
+			if ns.IsStopped(KEY) or ns.PartStopped(KEY, PART) then
+				pcall(Clear, recs[unitFrame])
+			elseif not ns.EachPart(KEY, PART, Paint, unitFrame) and ns.PartStopped(KEY, PART) then
+				for _, rec in pairs(recs) do
+					pcall(Clear, rec)
+				end
+			end
 		end
 	end
 	if all then
@@ -256,10 +265,18 @@ local function SchoolOf(bar, state)
 		if not Plain(unit, "string") then
 			return nil, false
 		end
-		if state == "channel" then
+		local channel = state == "channel" or (state ~= "cast" and Plain(bar.channeling, "boolean") and bar.channeling == true)
+		if channel then
 			id = Nth(8, pcall(UnitChannelInfo, unit))
 		else
 			id = Nth(9, pcall(UnitCastingInfo, unit))
+		end
+		if not ns.Finite(id) and state ~= "cast" and state ~= "channel" then
+			if channel then
+				id = Nth(9, pcall(UnitCastingInfo, unit))
+			else
+				id = Nth(8, pcall(UnitChannelInfo, unit))
+			end
 		end
 		if not ns.Finite(id) then
 			return nil, false
@@ -270,8 +287,12 @@ local function SchoolOf(bar, state)
 end
 
 local function CastKey(bar, record, state)
-	local id = bar.castID
+	local id = bar.spellID
 	if ns.Finite(id) then
+		return id
+	end
+	id = bar.castID
+	if Plain(id, "string") or ns.Finite(id) then
 		return id
 	end
 	local most = bar.maxValue

@@ -11,7 +11,7 @@ local MIN_ALPHA = 0.94
 local CALM = { window = { 0.239, 0.039, 0.055 }, part = { 0.137, 0.125, 0.133 }, trough = { 0.227, 0.063, 0.125 } }
 local BACKS = { trough = { 0.027, 0.024, 0.039 } }
 local PLATE = { KEY = "nameplates", ROWS = { targetColour = true, targetMarkColour = true, healthTextColour = true }, TEXT = { 0.949, 0.941, 1 },
-	CLASS = { WARLOCK = { 0.608, 0.349, 0.910 } } }
+	CLASS = { WARLOCK = { 0.608, 0.349, 0.910 } }, CLASS_TEXT = { WARLOCK = { 0.690, 0.486, 1 } } }
 local CALM_AREA = "bags"
 local GLOW = { SIZE = 8, REST = 0.22, OVER = 0.42, STEP = 0.1 }
 local SIDES = { "top", "bottom", "left", "right" }
@@ -96,6 +96,14 @@ function ns.ThemeClassRGB(token)
 		return r, g, b
 	end
 	return nil
+end
+
+function ns.ThemeClassTextRGB(token)
+	local own = Dark() and type(token) == "string" and PLATE.CLASS_TEXT[token]
+	if own then
+		return own[1], own[2], own[3]
+	end
+	return ns.ThemeClassRGB(token)
 end
 
 function ns.ThemeCalm(outline, tone)

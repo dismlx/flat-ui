@@ -670,6 +670,12 @@ function P.NameColour(spec, o)
 		return o.nameCustom
 	elseif mode == "class" and spec.player then
 		local _, token = P.Player()
+		if o.dark then
+			local r, g, b = ns.ThemeClassTextRGB(token)
+			if r then
+				return { r, g, b }
+			end
+		end
 		local colour = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[token]
 		if type(colour) == "table" then
 			return { colour.r, colour.g, colour.b }

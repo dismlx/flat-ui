@@ -27,7 +27,7 @@ With **Theme** on the **Windows** page set to **Starcaller Dark Side**, Flat UI'
 - Health is crimson on hostile enemies, the class colour on players coloured by class (warlocks violet) and the bar's own colour otherwise: neutral, friendly, tapped, and the colours of **Colour health bars by threat** and **Colour the target's health bar**, so threat still reads. With **Colour health bars by health left** on, the bar keeps its flat fill.
 - Cast bars take the colour of the spell's school, such as violet for Shadow and orange for Fire, and the theme's crimson when the school is not known; an interrupted cast turns dark red. A cast you can interrupt has a pale edge; one you cannot is dimmed, with the game's grey shield. Interrupt readiness does not colour the fill, and the finish flash is crimson.
 - Your target's border and **Target mark** are crimson while **Target colour** and **Target mark colour** are at their white defaults. Auras have a crimson edge unless **Own aura border colour** is on.
-- Names with **Name colour** as the game has it, and white health text, are a warm white, and names, health text and spell names with the game's outline get a thin black outline.
+- Names with **Name colour** as the game has it, and white health text, are a warm white, and names, health text and spell names with the game's outline get a thin black outline. With **Name colour** set to class colour, a warlock's name is a light violet.
 - The level box, class icon, Overpower icon and combo point squares take the theme's edges. Threat, low health, focus, mouseover, Elite and Rare colours stay as you set them.
 
 ### Seeing your changes
