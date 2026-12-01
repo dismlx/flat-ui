@@ -11946,7 +11946,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.57" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.58" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -64213,8 +64213,8 @@ function PT.runSearchProfiles()
 		local same0 = PT.world()
 		local first = PT.world({ firstStart = true })
 		check("new: a login at the same version and a new install save no newFrom", same0.env.FlatUIDB.newFrom == nil and (first.env.FlatUIDB == nil or first.env.FlatUIDB.newFrom == nil))
-		local again = PT.world(from("0.5.53", { saved = { newFrom = "0.5.51" } }))
-		check("new: a second update while marks remain keeps the older from", again.env.FlatUIDB.newFrom == "0.5.51" and again.env.FlatUIDB.seenVersion == TOC.Version,
+		local again = PT.world(from("0.5.55", { saved = { newFrom = "0.5.53" } }))
+		check("new: a second update while marks remain keeps the older from", again.env.FlatUIDB.newFrom == "0.5.53" and again.env.FlatUIDB.seenVersion == TOC.Version,
 			tostring(again.env.FlatUIDB.newFrom))
 
 		local data = ns.WhatsNewData
@@ -64235,13 +64235,13 @@ function PT.runSearchProfiles()
 			end
 			if data[index + 1] and not ns.WhatsNew.Newer(section.version, data[index + 1].version) then ordered = false end
 		end
-		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, panel.newMarks is in 0.5.54 and combattext.petMissing in 0.5.52",
-			allSettings and ordered and #data == 6 and has("0.5.54", "panel.newMarks") and has("0.5.52", "combattext.petMissing") and not has("0.5.52", "panel.newMarks"), joined(versions))
+		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, panel.newMarks is in 0.5.54 and killflourish.enabled in 0.5.57",
+			allSettings and ordered and #data == 6 and has("0.5.54", "panel.newMarks") and has("0.5.57", "killflourish.enabled") and not has("0.5.57", "panel.newMarks"), joined(versions))
 
 		ns.OpenPanel()
-		PT.goPage(W, "combattextYou")
-		check("new: a new row shows New after its name and an old row none", PT.row(W, "Pet missing warning  New") ~= nil and PT.row(W, "Announce blocks, dodges and parries") ~= nil
-			and not tagged(W, "Announce blocks, dodges and parries"))
+		PT.goPage(W, "chatText")
+		check("new: a new row shows New after its name and an old row none", PT.row(W, "Colour by who is speaking  New") ~= nil and PT.row(W, "Chat text shadow") ~= nil
+			and not tagged(W, "Chat text shadow"))
 		local named = false
 		for _, text in ipairs(PT.navTexts(W)) do named = named or PT.plain(text):find("New", 1, true) ~= nil end
 		for _, text in ipairs(PT.tabTexts(W)) do named = named or PT.plain(text):find("New", 1, true) ~= nil end
@@ -64257,21 +64257,21 @@ function PT.runSearchProfiles()
 			if PT.shown(W, raw) and type(text) == "string" and text:find("^More choices %(%d+, %d+ new%)") then more = text end
 		end
 		check("new: More choices counts the new rare rows", more ~= nil, tostring(more))
-		PT.goPage(W, "unitframesIcons")
-		local bar = PT.row(W, "Movable totem bar  New")
+		PT.goPage(W, "trackers")
+		local bar = PT.row(W, "Missing class buffs  New")
 		PT.press(W, PT.control(bar))
 		ns.RefreshPanel()
-		PT.press(W, PT.control(rowOf(W, "Movable totem bar")))
+		PT.press(W, PT.control(rowOf(W, "Missing class buffs")))
 		ns.RefreshPanel()
-		check("new: changing a row clears its mark for good", bar ~= nil and db.newSeen ~= nil and db.newSeen["unitframes.totemBar"] == true and ns.Get("unitframes.totemBar") == true
-			and PT.row(W, "Movable totem bar") ~= nil and not tagged(W, "Movable totem bar"))
+		check("new: changing a row clears its mark for good", bar ~= nil and db.newSeen ~= nil and db.newSeen["trackers.classBuffs"] == true and ns.Get("trackers.classBuffs") == true
+			and PT.row(W, "Missing class buffs") ~= nil and not tagged(W, "Missing class buffs"))
 
 		PT.ns = ns
 		local box = PT.searchBox(W)
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -64289,7 +64289,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -64306,7 +64306,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 67 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 52 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -64337,8 +64337,18 @@ function PT.runSearchProfiles()
 		clean(W, "new settings")
 		PT.ns = nil
 
+		local function held(W, path)
+			local data = W.ns.WhatsNewData
+			local oldest = data[#data]
+			oldest.rows = oldest.rows or {}
+			oldest.rows[#oldest.rows + 1] = path
+			W.ns.PanelNew.batch = nil
+		end
 		local B = PT.world(from("0.5.51", { trackers = true, combatText = true }))
 		local bns = B.ns
+		held(B, "unitframes.totemBar")
+		held(B, "unitframes.totemBarSize")
+		held(B, "unitframes.totemBarEmpty")
 		B.au.unit.player = { guid = "Player-1-0001", player = true, class = "SHAMAN", race = "Troll", name = "Mine" }
 		bns.PanelLook.Store(true).preview = "on"
 		bns.OpenPanel()
@@ -64404,13 +64414,6 @@ function PT.runSearchProfiles()
 		B.out = {}
 		clean(B, "new settings, band")
 
-		local function held(W, path)
-			local data = W.ns.WhatsNewData
-			local oldest = data[#data]
-			oldest.rows = oldest.rows or {}
-			oldest.rows[#oldest.rows + 1] = path
-			W.ns.PanelNew.batch = nil
-		end
 		local F = PT.world(from("0.5.48", { trackers = true, saved = { options = { ["defensives.enabled"] = true } } }))
 		local fns = F.ns
 		held(F, "defensives.time")
@@ -64469,10 +64472,10 @@ function PT.runSearchProfiles()
 		PT.press(O, PT.lastByText(O, "Off"))
 		ons.RefreshPanel()
 		local offStored = O.env.FlatUIDB.panel.newMarks == "off" and O.env.FlatUIDB.profiles[ons.Profile()].options["panel.newMarks"] == nil
-		PT.goPage(O, "combattextYou")
-		local noTag = PT.row(O, "Pet missing warning") ~= nil and not tagged(O, "Pet missing warning")
+		PT.goPage(O, "chatText")
+		local noTag = PT.row(O, "Colour by who is speaking") ~= nil and not tagged(O, "Colour by who is speaking")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "67 new settings") == 0
+		local noLink = #PT.byText(O, "52 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -64483,9 +64486,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "67 new settings")[1]
+		local link = PT.byText(H, "52 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 67 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 52 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -64493,19 +64496,19 @@ function PT.runSearchProfiles()
 		local nns = N.ns
 		quiet(N)
 		local labels = {}
-		for _, version in ipairs({ "0.5.52", "0.5.53", "0.5.50" }) do
+		for _, version in ipairs({ "0.5.56", "0.5.53", "0.5.50" }) do
 			nns.OpenWhatsNew(version)
 			N.flush()
 			labels[#labels + 1] = PT.plain(nns.WhatsNew.optionsLabel:GetText())
 		end
-		nns.OpenWhatsNew("0.5.52")
+		nns.OpenWhatsNew("0.5.56")
 		N.flush()
 		local optionsRaw = N.rawOf[nns.WhatsNew.options]
 		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
 		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
 		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
-		check("new: What's new reads See the 15 new settings on 0.5.52, See the 3 updated settings on 0.5.53 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.52",
-			joined(labels) == "See the 15 new settings, See the 3 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.52",
+		check("new: What's new reads See the 5 new settings on 0.5.56, See the 3 updated settings on 0.5.53 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.56",
+			joined(labels) == "See the 5 new settings, See the 3 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.56",
 			joined(labels))
 		N.out = {}
 		clean(N, "new settings, what's new button")
@@ -64519,13 +64522,13 @@ function PT.runSearchProfiles()
 		local step
 		for number, each in ipairs(sns.SETUP_STEPS) do
 			for _, r in ipairs(each.rows or {}) do
-				if r[1] == "unitframes.totemBar" then step = number end
+				if r[1] == "chat.who" then step = number end
 			end
 		end
 		SS.showAll[step] = true
 		SS.Go(SS.PageOf(step))
 		S.flush()
-		local draftRow = PT.row(S, "Movable totem bar")
+		local draftRow = PT.row(S, "Colour by who is speaking")
 		PT.press(S, PT.control(draftRow))
 		S.flush()
 		local tags = 0
@@ -64536,9 +64539,9 @@ function PT.runSearchProfiles()
 		end
 		local account, kept = copy(S.env.FlatUIDB), copy(saved)
 		account.setup, kept.setup = nil, nil
-		check("new: setup shows no New, and a draft change of Movable totem bar writes no newSeen and nothing outside the setup draft",
-			draftRow ~= nil and SS.draft.values["unitframes.totemBar"] ~= nil and tags == 0 and S.env.FlatUIDB.newSeen == nil and saved.newSeen == nil
-			and same(account, kept), tostring(draftRow) .. " " .. tostring(SS.draft and SS.draft.values["unitframes.totemBar"]) .. " " .. (function()
+		check("new: setup shows no New, and a draft change of Colour by who is speaking writes no newSeen and nothing outside the setup draft",
+			draftRow ~= nil and SS.draft.values["chat.who"] ~= nil and tags == 0 and S.env.FlatUIDB.newSeen == nil and saved.newSeen == nil
+			and same(account, kept), tostring(draftRow) .. " " .. tostring(SS.draft and SS.draft.values["chat.who"]) .. " " .. (function()
 				local keys = {}
 				for key, value in pairs(account) do
 					if not same(value, kept[key]) then keys[#keys + 1] = tostring(key) end
