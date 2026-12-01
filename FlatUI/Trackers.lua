@@ -3519,7 +3519,7 @@ end
 function ns.TrackerSpellIDs()
 	local ids = {}
 	for _, entry in ipairs(OnEntries()) do
-		if entry.kind == "buff" and type(entry.spells) == "table" then
+		if entry.kind == "buff" and not entry.reminder and type(entry.spells) == "table" then
 			for _, id in ipairs(entry.spells) do
 				if Plain(id, "number") then
 					ids[id] = true
