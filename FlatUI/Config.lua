@@ -69,7 +69,7 @@ ns.PAGES = {
 			tip = "Used instead of Custom scale. Not used while Pixel-perfect scale is on: it sets the scale then." },
 		{ section = "The game's setup" },
 		{ key = "giveBack", kind = "list", default = 0, label = "Give back the game's setup", none = "Choose", items = "GiveBackLines", pick = "GiveBackPick",
-			tip = "Puts back each game setting Flat UI changed, the action bars it turned on and the Edit Mode layout you had, out of combat. Then Flat UI can be turned off. /flatui giveback does the same." },
+			tip = "Puts back each game setting Flat UI changed, out of combat; the party and raid options and the action bars it turned on come back at the next reload. It names the Edit Mode layout you had, to choose in Edit Mode. Then Flat UI can be turned off. /flatui giveback does the same." },
 	},
 	{
 		key = "generalColours", label = "Colours", parent = "general", owner = "general",

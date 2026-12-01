@@ -145,7 +145,7 @@ Check **Flat UI button in the game menu** on the **Options and setup** tab of th
 
 - To drop one part, turn its switch off.
 - To try the game's look on one character, set **Keep this look uses** to **The game's look** and press **Use the game's look** on the welcome screen (`/flatui welcome`). It makes a profile named Game look with every Flat UI module off. Some parts, such as restyled action bars and windows, change after a `/reload`.
-- To stop Flat UI loading, first type `/flatui giveback` (or press **Give back the game's setup** on the **Flat UI** page), so the game's own scale, settings, action bars and Edit Mode layout come back, then untick it in the game's **AddOns** list. See [Look](Look) and [Installing](Installing).
+- To stop Flat UI loading, first type `/flatui giveback` (or press **Give back the game's setup** on the **Flat UI** page), so the game's own scale and settings come back, with the party and raid options and action bars at the next reload, and choose your own Edit Mode layout in Edit Mode, then untick it in the game's **AddOns** list. See [Look](Look) and [Installing](Installing).
 
 ### What's new opens after every update, and I do not want it.
 
