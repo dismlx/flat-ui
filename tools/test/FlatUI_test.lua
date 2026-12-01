@@ -11948,7 +11948,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.58" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.59" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -67035,7 +67035,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -67053,7 +67053,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -67072,11 +67072,11 @@ function PT.runSearchProfiles()
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
 		check("new: #new lists the batch grouped by page, then Updated settings", count == 54 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
-		PT.type(box, "#new 0.5.53")
+		PT.type(box, "#new 0.5.55")
 		found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
-		check("new: #new 0.5.53 has no new row and lists Announce grounded spells, Announce when you are interrupted and Glow on the action button under Updated settings",
-			joined(found) == "#, Announce grounded spells, Announce when you are interrupted, Glow on the action button" and #PT.byText(W, "3 updated settings in 0.5.53") == 1,
+		check("new: #new 0.5.55 has no new row and lists Profile on a new character and Theme under Updated settings",
+			joined(found) == "#, Profile on a new character, Theme" and #PT.byText(W, "2 updated settings in 0.5.55") == 1,
 			joined(found))
 		local function quiet(X)
 			local data = X.ns.WhatsNewData
@@ -67113,6 +67113,8 @@ function PT.runSearchProfiles()
 		held(B, "unitframes.totemBar")
 		held(B, "unitframes.totemBarSize")
 		held(B, "unitframes.totemBarEmpty")
+		held(B, "combattext.announceLockout")
+		held(B, "combattext.announceGrounding")
 		B.au.unit.player = { guid = "Player-1-0001", player = true, class = "SHAMAN", race = "Troll", name = "Mine" }
 		bns.PanelLook.Store(true).preview = "on"
 		bns.OpenPanel()
@@ -67260,7 +67262,7 @@ function PT.runSearchProfiles()
 		local nns = N.ns
 		quiet(N)
 		local labels = {}
-		for _, version in ipairs({ "0.5.56", "0.5.53", "0.5.50" }) do
+		for _, version in ipairs({ "0.5.56", "0.5.55", "0.5.50" }) do
 			nns.OpenWhatsNew(version)
 			N.flush()
 			labels[#labels + 1] = PT.plain(nns.WhatsNew.optionsLabel:GetText())
@@ -67271,8 +67273,8 @@ function PT.runSearchProfiles()
 		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
 		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
 		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
-		check("new: What's new reads See the 5 new settings on 0.5.56, See the 3 updated settings on 0.5.53 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.56",
-			joined(labels) == "See the 5 new settings, See the 3 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.56",
+		check("new: What's new reads See the 5 new settings on 0.5.56, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.56",
+			joined(labels) == "See the 5 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.56",
 			joined(labels))
 		N.out = {}
 		clean(N, "new settings, what's new button")
