@@ -1,7 +1,8 @@
 ## 0.5.58
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
-- Edit Mode: the window grows to hold its options again. When the game left it at the height of the basic options while the longer **Advanced Options** list showed, the list ran out below the window, over **Revert All Changes** and **Save**; Flat UI now makes the window tall enough on the next frame, out of combat. Flat UI never opens Edit Mode itself, also not when you pick a ready-made look such as **Starcaller**.
+- Edit Mode: when the window is shorter than its options, so the longer **Advanced Options** list runs out below it, over **Revert All Changes** and **Save**, Flat UI now makes the window tall enough on the next frame, out of combat. Flat UI never opens Edit Mode itself, not even when you pick a ready-made look such as **Starcaller**.
+- Edit Mode: the notice "Reload to keep bar changes in the Edit Mode layout." no longer comes back after every other reload when Edit Mode does not keep **Raid frame layout** set to **Columns of 10**, as **Starcaller** has it: Flat UI now remembers that Edit Mode did not take it until you change that row. The notice also hides while Edit Mode is open, and its **Reload** no longer reloads when nothing could be saved, such as with Edit Mode open; a chat line says why.
 
 ## 0.5.57
 

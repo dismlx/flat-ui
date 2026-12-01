@@ -4146,6 +4146,7 @@ local function KeepEditModeChanges()
 end
 
 local function EditModeEntered()
+	ns.LayoutSpots.EditModeChanged()
 	ForgetPlaced()
 	ns.Try(KEY, NoteLayouts)
 	if running and ns.Enabled(KEY) and ns.Get("movers.editMode") then
@@ -4154,6 +4155,7 @@ local function EditModeEntered()
 end
 
 local function EditModeExited()
+	ns.LayoutSpots.EditModeChanged()
 	if not running then
 		return
 	end

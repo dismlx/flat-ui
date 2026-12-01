@@ -495,7 +495,8 @@ local function ShowNotice()
 		return
 	end
 	local wanted = next(pending) ~= nil or next(wr.pending) ~= nil or next(wr.unwrite) ~= nil
-	if wanted and not notice then
+	local editing = ns.EditModeOpen()
+	if wanted and not editing and not notice then
 		notice = BuildNotice()
 	end
 	if notice then
@@ -506,7 +507,8 @@ local function ShowNotice()
 				notice.frame:SetWidth(math.max(330, math.ceil(width) + 90))
 			end
 		end
-		notice.frame:SetShown(wanted or notice.saved == true)
+		notice.held = editing and wanted
+		notice.frame:SetShown(not editing and (wanted or notice.saved == true))
 	end
 end
 
@@ -622,6 +624,7 @@ local function Flush()
 	LS.Invalidate()
 	if ns.EditModeOpen() then
 		flat.recheck = flat.recheck or again
+		ShowNotice()
 		return
 	end
 	local info, count, entry = Load()
@@ -757,8 +760,11 @@ local function Flush()
 				changed = true
 			end
 		else
-			if was ~= nil then
+			local kind, old, sign = Refusal(was), RefusedSign(was), SignOf(wr.list[id])
+			if was ~= nil and not (kind and not (old and sign and old ~= sign)) then
 				tried[mark] = nil
+			end
+			if was ~= nil and (not kind or wr.refused[id]) then
 				wr.kept[id] = true
 			end
 			wr.refused[id] = nil
@@ -781,7 +787,7 @@ local function Flush()
 		end
 	end
 	flat.want = copyNow and any
-	if changed or flat.want ~= wasWant then
+	if changed or flat.want ~= wasWant or (notice and notice.held) then
 		Changed()
 	end
 end
@@ -818,6 +824,10 @@ function LS.Recheck()
 		queued = true
 		Soon(Flush)
 	end
+end
+
+function LS.EditModeChanged()
+	ShowNotice()
 end
 
 function LS.Unwrite(id, forget)

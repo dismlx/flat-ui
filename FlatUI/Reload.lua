@@ -117,8 +117,13 @@ local function Cover(button)
 			overlay:SetAttribute("macrotext", "/reload")
 			overlay:SetAttribute("useOnKeyDown", false)
 			overlay:SetScript("PreClick", function()
-				if befores[button] then
-					pcall(befores[button])
+				local before = befores[button]
+				if not before then
+					return
+				end
+				local ok, go = pcall(before)
+				if not InCombatLockdown() then
+					pcall(overlay.SetAttribute, overlay, "type", (ok and go ~= false) and "macro" or nil)
 				end
 			end)
 			overlay:SetScript("OnEnter", function(_, ...)

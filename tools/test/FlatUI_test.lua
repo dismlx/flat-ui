@@ -59722,7 +59722,7 @@ TOC.guard(function()
 		press(P)
 		check("bblayout: with Edit Mode open nothing is saved, the click says so, and no copy is offered", P.em.saves == 0 and #P.em.calls == 0 and openEntry == nil and openWhy == "editmode"
 			and has(outText(P), "Close Edit Mode first.") and (P.reloads or 0) == 0, P.em.saves .. outText(P))
-		P.manager.editModeActive = false
+		P.editMode(false)
 		reload(P)
 		local payload = P.em.payloads[1]
 		local last = payload and payload.layouts[#payload.layouts]
@@ -59966,6 +59966,257 @@ TOC.guard(function()
 		L.run(0.1)
 		check("bblayout: with Leave an Unwrite is dropped and nothing is saved", L.ns.LayoutSpots.Unwrite("dummy") == true and (L.flush() or true) and (L.run(0.1) or true) and L.ns.LayoutSpots.WriterState("dummy") == nil
 			and L.em.saves == 1, tostring(L.ns.LayoutSpots.WriterState("dummy")))
+	end)
+
+	TOC.guard(function()
+		local FLATIN = { systems = true, bars = true, layouts = { active = 5, flat = true } }
+		local LINE = "Reload to keep bar changes in the Edit Mode layout."
+		local WANT = { [13] = 2, [14] = 1, [15] = 10, [10] = 0, [11] = 4, [12] = 0 }
+		local ORDER = { 13, 14, 15, 10, 11, 12 }
+		local function keep(v)
+			if type(v) ~= "table" or rawequal(v, SECRET) then
+				return v
+			end
+			local c = {}
+			for k, x in pairs(v) do
+				c[k] = keep(x)
+			end
+			return c
+		end
+		local function held(except)
+			local list = {}
+			for _, id in ipairs(ORDER) do
+				if id ~= except then
+					list[#list + 1] = { setting = id, value = WANT[id] }
+				end
+			end
+			return list
+		end
+		local function raidWorld(game, carry, raidRow, more)
+			return mwBefore({ layout = FLATIN, saved = carry and keep(carry.db) or opt({ ["unitframes.enabled"] = true, ["unitframes.raidLayout"] = "columns" }),
+				char = carry and keep(carry.char) or nil }, function(R)
+				if carry then
+					R.em.saved, R.em.active = keep(carry.saved), carry.active
+				end
+				R.raidRow = keep(raidRow or (carry and carry.raid) or {})
+				local em = R.env.C_EditMode
+				local get, save = em.GetLayouts, em.SaveLayouts
+				em.GetLayouts = function()
+					local info = get()
+					for _, layout in ipairs(info.layouts) do
+						layout.systems[#layout.systems + 1] = { system = 3, systemIndex = 5, settings = keep(R.raidRow) }
+					end
+					return info
+				end
+				em.SaveLayouts = function(info)
+					local active = info.layouts[info.activeLayout]
+					for _, layout in ipairs(info.layouts) do
+						for index = #layout.systems, 1, -1 do
+							local row = layout.systems[index]
+							if row.system == 3 and row.systemIndex == 5 then
+								if layout == active then
+									R.raidSaved = keep(row.settings)
+								end
+								table.remove(layout.systems, index)
+							end
+						end
+					end
+					if game == "refuses" then
+						error("SaveLayouts refused", 0)
+					end
+					save(info)
+					if game == "keeps" then
+						R.raidRow = keep(R.raidSaved)
+					end
+				end
+				if more then
+					more(R)
+				end
+			end)
+		end
+		local function session(W)
+			W.run(0.1)
+			W.fire("EDIT_MODE_LAYOUTS_UPDATED")
+			W.flush()
+			W.run(0.1)
+			W.ns.LayoutSpots.Recheck()
+			W.flush()
+			W.run(0.1)
+			W.fire("PLAYER_ENTERING_WORLD")
+			W.flush()
+			W.run(0.1)
+		end
+		local function carried(W)
+			return { db = W.env.FlatUIDB, char = W.env.FlatUICharDB, saved = W.em.saved, active = W.em.active, raid = W.raidRow }
+		end
+		local function mark(W, id)
+			local head = "writer|" .. (id or "raidLayout") .. "|"
+			for key, value in pairs(W.env.FlatUIDB.layoutTried or {}) do
+				if type(key) == "string" and key:sub(1, #head) == head then
+					return value
+				end
+			end
+			return nil
+		end
+		local function savedValue(W, id)
+			for _, item in ipairs(W.raidSaved or {}) do
+				if item.setting == id then
+					return item.value
+				end
+			end
+			return nil
+		end
+		local function state(W)
+			return tostring(W.ns.LayoutSpots.WriterState("raidLayout")) .. " " .. tostring(mark(W)) .. " " .. tostring(noticeShown(W))
+		end
+
+		for _, game in ipairs({ "drops", "refuses" }) do
+			local S = raidWorld(game)
+			session(S)
+			check("raidlayout: " .. game .. ": the first session offers Columns of 10 with the bar changes line and writes nothing yet", noticeShown(S) and S.textFrame(LINE) ~= nil
+				and S.ns.LayoutSpots.WriterState("raidLayout") == "pending" and S.raidSaved == nil and allClean(S), state(S) .. problems(S))
+			reload(S)
+			local all = true
+			for _, id in ipairs(ORDER) do
+				all = all and savedValue(S, id) == WANT[id]
+			end
+			check("raidlayout: " .. game .. ": the click writes the six raid fields of the Flat UI layout once", all and mark(S) ~= nil and allClean(S), state(S) .. problems(S))
+			local back, kept, refusedAll = {}, true, true
+			for number = 2, 5 do
+				local N = raidWorld(game, carried(S))
+				session(N)
+				if noticeShown(N) or N.em.saves ~= 0 then
+					back[#back + 1] = number .. ":" .. state(N)
+				end
+				local value = mark(N)
+				kept = kept and type(value) == "string" and value:sub(1, 8) == "refused|"
+				refusedAll = refusedAll and N.ns.LayoutSpots.WriterState("raidLayout") == "refused" and has(N.status(), "Raid frame layout: Edit Mode did not take it.") and allClean(N)
+				S = N
+			end
+			check("raidlayout: " .. game .. ": in the four sessions after it the line never comes back and nothing is saved", #back == 0, table.concat(back, " | "))
+			check("raidlayout: " .. game .. ": the refusal mark is kept in every one of them", kept, state(S))
+			check("raidlayout: " .. game .. ": and the writer is refused in each, with the status line", refusedAll, state(S) .. " " .. S.status())
+			S.ns.Set("unitframes.raidLayout", "game")
+			S.ns.RaidLayoutChanged()
+			S.flush()
+			S.run(0.1)
+			check("raidlayout: " .. game .. ": turning the row to As set in Edit Mode forgets the refusal", mark(S) == nil, state(S))
+		end
+		do
+			local gate = { off = false, sign = "s1", writes = 0 }
+			local gated = {
+				label = "Gated writer",
+				Wanted = function()
+					return not gate.off
+				end,
+				Write = function(layout, note)
+					gate.writes = gate.writes + 1
+					local row = layout.systems[1]
+					note("MainActionBar", row, "isInDefaultPosition", row.isInDefaultPosition)
+					row.isInDefaultPosition = false
+					return true
+				end,
+				Sign = function()
+					return gate.sign
+				end,
+			}
+			local function gworld(carry)
+				local W = carry and raidWorld("keeps", carry) or mw({ layout = FLATIN })
+				W.ns.LayoutSpots.AddWriter("gated", gated)
+				session(W)
+				return W
+			end
+			local G = gworld()
+			check("writer refusal: a writer is offered with the line", noticeShown(G) and G.ns.LayoutSpots.WriterState("gated") == "pending", tostring(G.ns.LayoutSpots.WriterState("gated")))
+			reload(G)
+			local M = gworld(carried(G))
+			check("writer refusal: still wanted in the next session it is refused with no line", not noticeShown(M) and M.ns.LayoutSpots.WriterState("gated") == "refused"
+				and mark(M, "gated") == "refused|s1" and gate.writes == 1, tostring(mark(M, "gated")) .. " " .. tostring(M.ns.LayoutSpots.WriterState("gated")))
+			gate.off = true
+			M.ns.LayoutSpots.Recheck()
+			M.flush()
+			M.run(0.1)
+			check("writer refusal: a writer that then says it is not wanted does not wipe the refusal mark", mark(M, "gated") == "refused|s1" and not noticeShown(M),
+				tostring(mark(M, "gated")) .. " " .. tostring(M.ns.LayoutSpots.WriterState("gated")))
+			gate.off = false
+			local T = gworld(carried(M))
+			check("writer refusal: so the session after it gives no line and the writer stays refused", not noticeShown(T) and T.ns.LayoutSpots.WriterState("gated") == "refused"
+				and mark(T, "gated") == "refused|s1" and gate.writes == 1 and T.em.saves == 0, tostring(mark(T, "gated")) .. " " .. tostring(T.ns.LayoutSpots.WriterState("gated")))
+			gate.off, gate.sign = true, "s2"
+			T.ns.LayoutSpots.Recheck()
+			T.flush()
+			T.run(0.1)
+			check("writer refusal: a changed sign with the layout holding the values clears the mark", mark(T, "gated") == nil and not noticeShown(T), tostring(mark(T, "gated")))
+		end
+		do
+			local K = raidWorld("keeps")
+			session(K)
+			reload(K)
+			local N = raidWorld("keeps", carried(K))
+			session(N)
+			check("raidlayout: a game that keeps the fields: the next session has no line and the writer is kept", not noticeShown(N) and N.ns.LayoutSpots.WriterState("raidLayout") == "kept"
+				and N.em.saves == 0 and allClean(N), state(N) .. problems(N))
+		end
+		do
+			local list = held(13)
+			list[#list + 1] = { setting = 13, value = SECRET }
+			local V = raidWorld("keeps", nil, list)
+			session(V)
+			check("raidlayout: a withheld value of a field it writes gives no line and saves nothing", not noticeShown(V) and V.ns.LayoutSpots.WriterState("raidLayout") ~= "pending"
+				and V.em.saves == 0 and allClean(V), state(V) .. problems(V))
+			local hidden = held(13)
+			table.insert(hidden, 1, { setting = SECRET, value = 2 })
+			local H = raidWorld("keeps", nil, hidden)
+			session(H)
+			check("raidlayout: a withheld setting id gives no line and saves nothing", not noticeShown(H) and H.ns.LayoutSpots.WriterState("raidLayout") ~= "pending"
+				and H.em.saves == 0 and allClean(H), state(H) .. problems(H))
+			local O = raidWorld("keeps", nil, { { setting = 13, value = SECRET } })
+			session(O)
+			reload(O)
+			local rest = true
+			for _, id in ipairs(ORDER) do
+				if id ~= 13 then
+					rest = rest and savedValue(O, id) == WANT[id]
+				end
+			end
+			check("raidlayout: the click writes the other fields and leaves the withheld one as the game has it", rest and rawequal(savedValue(O, 13), SECRET) and allClean(O), state(O) .. problems(O))
+		end
+		do
+			local F = raidWorld("keeps", nil, nil, function(R)
+				R.env.GetBuildInfo = function() return "1.60.1", "60001", "Oct 1 2026", 16001 end
+			end)
+			session(F)
+			local overlay
+			for _, f in ipairs(F.addonFrames) do
+				local raw = F.rawOf[f]
+				if raw and raw.attributes and raw.attributes.macrotext == "/reload" and raw.scripts and raw.scripts.PreClick then
+					overlay = f
+				end
+			end
+			check("raidlayout: on Forever the line shows with the secure Reload", noticeShown(F) and overlay ~= nil and F.rawOf[overlay].attributes.type == "macro", state(F))
+			F.editMode(true)
+			F.flush()
+			F.run(0.1)
+			check("raidlayout: the line hides while Edit Mode is open and the writer still waits", not noticeShown(F) and F.ns.LayoutSpots.WriterState("raidLayout") == "pending" and F.em.saves == 0, state(F))
+			F.editMode(false)
+			F.flush()
+			F.run(0.1)
+			check("raidlayout: and shows again when Edit Mode closes", noticeShown(F) and F.ns.LayoutSpots.WriterState("raidLayout") == "pending", state(F))
+			F.manager.editModeActive = true
+			F.inReloadClick = true
+			local ok = overlay ~= nil and pcall(F.rawOf[overlay].scripts.PreClick, overlay, "LeftButton", false)
+			F.inReloadClick = false
+			F.flush()
+			check("raidlayout: a Reload click while Edit Mode is open says so, saves nothing and turns the /reload of that click off", ok and has(outText(F), "Close Edit Mode first.")
+				and F.em.saves == 0 and F.rawOf[overlay].attributes.type == nil and allClean(F), tostring(overlay and F.rawOf[overlay].attributes.type) .. outText(F) .. problems(F))
+			F.manager.editModeActive = false
+			F.inReloadClick = true
+			ok = pcall(F.rawOf[overlay].scripts.PreClick, overlay, "LeftButton", false)
+			F.inReloadClick = false
+			F.flush()
+			check("raidlayout: with Edit Mode closed the next click saves once and the /reload runs", ok and F.em.saves == 1 and F.rawOf[overlay].attributes.type == "macro" and allClean(F),
+				tostring(F.rawOf[overlay].attributes.type) .. " " .. F.em.saves .. problems(F))
+		end
 	end)
 
 	TOC.guard(function()

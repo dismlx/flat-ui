@@ -1,9 +1,8 @@
 local _, ns = ...
 
 local GAP = 4
-local TRIES = 3
 
-local state = { show = false, layout = false, queued = false, fits = 0 }
+local state = { show = false, layout = false, queued = false, again = false, fits = 0 }
 
 local function Manager()
 	local manager = _G.EditModeManagerFrame
@@ -64,29 +63,31 @@ local function Over(manager)
 	return top - bottom
 end
 
+local Soon
+
 local function Fit()
 	state.queued = false
+	local again = state.again
+	state.again = false
 	local manager = Manager()
 	if not manager or InCombatLockdown() or not Shown(manager) then
 		return
 	end
-	local grown = false
-	for _ = 1, TRIES do
-		local over, scale, height = Over(manager), Read(manager, "GetEffectiveScale"), Read(manager, "GetHeight")
-		if not over or not scale or scale <= 0 or not height or over <= GAP * scale then
-			break
-		end
-		if not pcall(manager.SetHeight, manager, height + over / scale) then
-			break
-		end
-		grown = true
+	local over, scale, height = Over(manager), Read(manager, "GetEffectiveScale"), Read(manager, "GetHeight")
+	if not over or not scale or scale <= 0 or not height or over <= GAP * scale then
+		return
 	end
-	if grown then
+	if not pcall(manager.SetHeight, manager, height + over / scale) then
+		return
+	end
+	if not again then
 		state.fits = state.fits + 1
+		state.again = true
+		Soon()
 	end
 end
 
-local function Soon()
+function Soon()
 	if state.queued then
 		return
 	end
@@ -96,17 +97,22 @@ local function Soon()
 	end
 end
 
+local function Wake()
+	state.again = false
+	Soon()
+end
+
 local function Hook()
 	local manager = Manager()
 	if not manager then
 		return
 	end
 	if not state.show then
-		state.show = ns.Follow(manager, "Show", Soon) == true
+		state.show = ns.Follow(manager, "Show", Wake) == true
 	end
 	local settings = Part(manager, "AccountSettings")
 	if settings and not state.layout then
-		state.layout = ns.Follow(settings, "Layout", Soon) == true
+		state.layout = ns.Follow(settings, "Layout", Wake) == true
 	end
 end
 
