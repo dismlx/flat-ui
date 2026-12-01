@@ -913,13 +913,13 @@ local function Settings(root)
 	return g
 end
 
-local function PartyDown(L, s)
+local function PartyDown(L, s, k)
 	L.stretchDown = L.on and s.kind == "party" and (not L.power or L.powerFaded) or false
 	L.stretchLeft = L.on and s.kind == "party" and L.none == true or false
 	if not L.stretchDown then
 		return
 	end
-	L.nameInBar = L.nameTop ~= nil and not L.rowOn
+	L.nameInBar = L.nameTop ~= nil and not L.rowOn and k.ht ~= nil and (Get(k.ht .. "HealthText") or "game") ~= "game"
 	if L.nameInBar then
 		L.healthTop = L.nameTop
 	end
@@ -982,7 +982,7 @@ local function Layout(o, g)
 	L.healthBottom = y + size.health
 	L.powerTop = L.healthBottom + drop
 	L.bottom = L.power and (L.powerTop + size.power) or L.healthBottom
-	PartyDown(L, s)
+	PartyDown(L, s, k)
 	L.picTop = L.healthTop
 	if L.tall then
 		L.picTop = L.rowTop + inside
@@ -1378,7 +1378,11 @@ function E.bars(o, g, L)
 	if dead then
 		o.deadText:SetText(s.offline and "Offline" or "Dead")
 		o.deadText:ClearAllPoints()
-		o.deadText:SetPoint("CENTER", o.health, "CENTER", 0, 0)
+		if L.nameInBar then
+			o.deadText:SetPoint("RIGHT", o.health, "RIGHT", -3, 0)
+		else
+			o.deadText:SetPoint("CENTER", o.health, "CENTER", 0, 0)
+		end
 	end
 end
 

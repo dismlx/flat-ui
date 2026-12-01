@@ -85872,16 +85872,31 @@ TOC.guard(function()
 		local PB = { box = N.rawOf[M.frame].HealthBarContainer, t = N.ns.Pixels(M.frame, N.ns.Get("general.thickness")) }
 		N.uf.pin(M.healthMask, "TOPLEFT", PB.box, "TOPLEFT", -29, 3)
 		N.uf.dim(M.healthMask, 128, 16)
-		N.rawOf[M.frame].ToPlayerArt = function(self)
-			PB.box:SetWidth(70)
-			PB.box:SetPoint("TOPLEFT", self, "TOPLEFT", 45, -19)
-			M.health:SetHeight(10)
+		N.uf.pin(M.powerMask, "TOPLEFT", M.frame, "TOPLEFT", 14, -26)
+		N.uf.dim(M.powerMask, 128, 8)
+		function PB.art(self, a)
+			local fight = N.combat
+			N.combat = false
+			PB.box:SetWidth(a.w)
+			PB.box:SetPoint("TOPLEFT", self, "TOPLEFT", a.x, a.y)
+			if a.h then
+				M.health:SetHeight(a.h)
+			end
 			M.healthMask:SetSize(128, 16)
-			M.healthMask:SetPoint("TOPLEFT", PB.box, "TOPLEFT", -29, 3)
-			M.power:SetWidth(74)
-			M.power:SetPoint("TOPLEFT", self, "TOPLEFT", 41, -30)
-			M.nameText:SetWidth(57)
-			M.nameText:SetPoint("TOPLEFT", self, "TOPLEFT", 46, -6)
+			M.healthMask:SetPoint("TOPLEFT", PB.box, "TOPLEFT", a.mx, a.my)
+			M.power:SetWidth(a.pw)
+			M.power:SetPoint("TOPLEFT", self, "TOPLEFT", a.px, a.py)
+			M.powerMask:SetSize(128, 8)
+			M.powerMask:SetPoint("TOPLEFT", self, "TOPLEFT", a.qx, a.qy)
+			M.nameText:SetWidth(a.nw)
+			M.nameText:SetPoint("TOPLEFT", self, "TOPLEFT", a.nx, -6)
+			N.combat = fight
+		end
+		N.rawOf[M.frame].ToPlayerArt = function(self)
+			PB.art(self, { w = 70, x = 45, y = -19, h = 10, mx = -29, my = 3, pw = 74, px = 41, py = -30, qx = 14, qy = -26, nw = 57, nx = 46 })
+		end
+		N.rawOf[M.frame].ToVehicleArt = function(self)
+			PB.art(self, { w = 67, x = 48, y = -29, mx = 16, my = -25, pw = 70, px = 45, py = -29, qx = 16, qy = -25, nw = 56, nx = 49 })
 		end
 		function PB.near(a, b) return type(a) == "number" and math.abs(a - b) < 0.01 end
 		function PB.at(region, x, y, w, h)
@@ -85895,9 +85910,14 @@ TOC.guard(function()
 			return ("%s,%s %sx%s"):format(tostring(p[4]), tostring(p[5]), tostring(raw.width), tostring(raw.height))
 		end
 		function PB.parent() return N.rawOf[M.nameText].GetParent() end
-		function PB.bar(x, y, w, h) return PB.at(PB.box, x, y, w, h) and PB.near(N.rawOf[M.health].width, w) and PB.near(N.rawOf[M.health].height, h) end
+		function PB.fill()
+			local p = N.rawOf[M.health].points
+			return #p == 2 and p[1][1] == "TOPLEFT" and rawequal(p[1][2], PB.box) and p[1][3] == "TOPLEFT" and p[2][1] == "BOTTOMRIGHT" and rawequal(p[2][2], PB.box) and p[2][3] == "BOTTOMRIGHT"
+		end
+		function PB.bar(x, y, w, h) return PB.at(PB.box, x, y, w, h) and PB.near(N.rawOf[M.health].width, w) and PB.near(N.rawOf[M.health].height, h) and PB.fill() end
 		function PB.home()
-			return PB.bar(45, -19, 70, 10) and PB.at(M.power, 41, -30, 74, 7) and PB.at(M.nameText, 46, -6, 57) and rawequal(PB.parent(), M.frame) and PB.at(M.healthMask, -29, 3, 128, 16)
+			return PB.at(PB.box, 45, -19, 70, 10) and PB.at(M.health, 0, 0, 70, 10) and rawequal(N.rawOf[M.health].points[1][2], PB.box) and PB.at(M.power, 41, -30, 74, 7)
+				and PB.at(M.powerMask, 14, -26, 128, 8) and PB.at(M.nameText, 46, -6, 57) and rawequal(PB.parent(), M.frame) and PB.at(M.healthMask, -29, 3, 128, 16)
 		end
 		function PB.picOnBar()
 			for _, f in ipairs(N.addonFrames) do
@@ -85914,6 +85934,9 @@ TOC.guard(function()
 		check("party bars: with the power bar hidden the health bar grows down to the bottom of the power bar under the name row, 70 x 18, and its mask grows with it",
 			PB.bar(45, -19, 70, 18) and PB.at(M.healthMask, -29, 5.4, 128, 28.8) and PB.at(M.nameText, 46, -6, 57) and MP.a(N, M.power) == 0 and MP.silent(N), PB.why())
 		N.change("unitframes.smallRow", false)
+		check("party bars: with the game's own health text the name stays above the bar, so the words do not draw over it", PB.bar(45, -19, 70, 18) and PB.at(M.nameText, 46, -6, 57)
+			and rawequal(PB.parent(), M.frame) and MP.silent(N), PB.why())
+		N.change("unitframes.partyHealthText", "Missing")
 		PB.own = PB.parent()
 		check("party bars: with no name row the bar also takes the name's room, from the top of the name to the bottom of the power bar, 70 x 31",
 			PB.bar(45, -6, 70, 31) and PB.at(M.healthMask, -29, 9.3, 128, 49.6) and MP.silent(N), PB.why())
@@ -85928,11 +85951,22 @@ TOC.guard(function()
 		check("party bars: in One frame the bar keeps the frame's border inside the frame", PB.bar(PB.t + PB.gap, -6, 115 - PB.t - PB.gap, 31) and MP.silent(N), PB.why())
 		N.change("unitframes.frameStyle", "Separate parts")
 		N.change("unitframes.partyPowerBar", true)
+		PB.sx = PB.w / 74
 		check("party bars: with no picture and the power bar shown both bars grow left and keep their heights, and the name goes back above them, moved left",
 			PB.bar(PB.t, -19, PB.w, 10) and PB.at(M.power, PB.t, -30, PB.w, 7) and PB.at(M.nameText, PB.t + 1, -6, 57 + 45 - PB.t) and rawequal(PB.parent(), M.frame) and MP.a(N, M.power) == 1
-			and MP.silent(N), PB.why())
+			and PB.at(M.powerMask, PB.t - 27 * PB.sx, -26, 128 * PB.sx, 8) and MP.silent(N), PB.why() .. " / " .. PB.say(M.powerMask))
 		N.blizzard(function() M.frame:ToPlayerArt() end)
 		check("party bars: when the game lays the frame out again the bars are stretched again at once", PB.bar(PB.t, -19, PB.w, 10) and PB.at(M.power, PB.t, -30, PB.w, 7) and MP.silent(N), PB.why())
+		N.blizzard(function() M.frame:ToVehicleArt() end)
+		PB.vx = (115 - PB.t) / 67
+		check("party bars: the vehicle layout is read afresh and stretched from its own places, keeping the bar's height the game left alone",
+			PB.bar(PB.t, -29, 115 - PB.t, 10) and PB.at(M.power, PB.t, -29, 115 - PB.t, 7) and PB.at(M.healthMask, 16 * PB.vx, -25, 128 * PB.vx, 16) and PB.at(M.nameText, PB.t + 1, -6, 56 + 48 - PB.t)
+			and MP.silent(N), PB.why())
+		N.change("unitframes.partyPicture", "As Portrait style")
+		check("party bars: undone in the vehicle layout, the game's vehicle places come back, not the earlier ones", PB.at(PB.box, 48, -29, 67, 10) and PB.at(M.health, 0, 0, 70, 10)
+			and PB.at(M.power, 45, -29, 70, 7) and PB.at(M.powerMask, 16, -25, 128, 8) and PB.at(M.healthMask, 16, -25, 128, 16) and PB.at(M.nameText, 49, -6, 56) and rawequal(PB.parent(), M.frame)
+			and MP.silent(N), PB.why())
+		N.blizzard(function() M.frame:ToPlayerArt() end)
 		N.change("unitframes.partyPicture", "As Portrait style")
 		N.change("unitframes.smallRow", true)
 		check("party bars: with the picture back every size, place and parent is the game's again", PB.home() and MP.silent(N), PB.why())
@@ -85945,6 +85979,14 @@ TOC.guard(function()
 		check("party bars: in combat nothing of the protected frame moves, and the bar stretches when the fight ends", PB.fight and PB.bar(45, -19, 70, 18) and MP.silent(N), PB.why())
 		N.blizzard(function() M.frame:ToPlayerArt() end)
 		check("party bars: a new layout by the game while stretched is followed again", PB.bar(45, -19, 70, 18) and PB.at(M.healthMask, -29, 5.4, 128, 28.8) and MP.silent(N), PB.why())
+		N.combat = true
+		N.blizzard(function() M.frame:ToPlayerArt() end)
+		PB.fight = #N.violations == 0 and PB.fill() and PB.at(PB.box, 45, -19, 70, 18)
+		N.combat = false
+		N.fire("PLAYER_REGEN_ENABLED")
+		N.flush()
+		check("party bars: a new layout by the game in a fight moves nothing of Flat UI's, the bar still fills its box, and it is stretched again after the fight",
+			PB.fight and PB.bar(45, -19, 70, 18) and PB.at(M.healthMask, -29, 5.4, 128, 28.8) and MP.silent(N), PB.why())
 		N.change("unitframes.party", false)
 		check("party bars: party frames left to the game have the game's bars back", PB.home() and MP.silent(N), PB.why())
 		N.change("unitframes.party", true)
@@ -89462,11 +89504,18 @@ TOC.guard(function()
 	W.change("unitframes.partyPowerBar", false)
 	W.frame(8)
 	MX.bars = { justify = MX.own(W, M1.health).justify, text = MX.text(W, M1.health) }
+	MX.dead.party1 = true
+	W.frame(8)
+	MX.bars.dead = { justify = MX.own(W, M1.health).justify, text = MX.text(W, M1.health) }
+	MX.dead.party1 = nil
+	W.frame(8)
 	W.change("unitframes.partyPowerBar", true)
 	W.change("unitframes.smallRow", true)
 	W.frame(8)
 	check("party bars: with the name inside the stretched party bar the health number goes to the bar's right end, and back to the centre with the power bar", MX.bars.justify == "RIGHT"
 		and MX.bars.text == "12.3k / 20.0k" and MX.own(W, M1.health).justify == "CENTER" and MX.silent(W), tostring(MX.bars.justify) .. " " .. tostring(MX.own(W, M1.health).justify) .. " " .. MX.why(W))
+	check("party bars: a dead member's word goes to the bar's right end too, clear of the name inside the bar", MX.bars.dead.justify == "RIGHT" and MX.bars.dead.text == "Dead",
+		tostring(MX.bars.dead.justify) .. " " .. tostring(MX.bars.dead.text))
 
 	W.change("unitframes.target", false)
 	check("ms-uffmt: a kind of frame that is switched off has the game's words and no text", MX.alphas(T.healthWords) == "1,1,1" and MX.text(W, T.health) == "", MX.alphas(T.healthWords))
@@ -101872,15 +101921,19 @@ TOC.guard(function()
 		S.ns.Set("unitframes.partyPowerBar", false)
 		PB.down = PB.read()
 		S.ns.Set("unitframes.smallRow", false)
+		PB.game = PB.read()
+		S.ns.Set("unitframes.partyHealthText", "miss")
 		PB.up = PB.read()
 		S.ns.Set("unitframes.partyPicture", "none")
 		PB.left = PB.read()
 		S.ns.Set("unitframes.partyPowerBar", true)
 		S.ns.Set("unitframes.smallRow", true)
+		S.ns.Set("unitframes.partyHealthText", "game")
 		S.ns.Set("unitframes.partyPicture", "auto")
 		PB.back = PB.read()
 		check("party bars: the party card grows the health bar down into the hidden power bar's room and keeps its width", PB.base.power and not PB.down.power and PB.down.w == PB.base.w
 			and PB.down.h > PB.base.h + 6 and PB.down.top == PB.base.top, PB.say(PB.base) .. " / " .. PB.say(PB.down))
+		check("party bars: with the game's own health text the card keeps the name above the bar", math.abs(PB.game.h - PB.down.h) < 0.01 and PB.game.nameTop ~= nil and PB.game.nameTop > PB.game.top, PB.say(PB.down) .. " / " .. PB.say(PB.game))
 		check("party bars: with no name row the card's bar takes the name's room too and the name sits inside it", PB.up.h > PB.down.h and PB.up.top > PB.down.top
 			and PB.up.nameTop ~= nil and PB.up.nameTop < PB.up.top and PB.up.nameTop > PB.up.top - PB.up.h, PB.say(PB.down) .. " / " .. PB.say(PB.up))
 		check("party bars: with no picture the card's bar grows left over the picture's room", PB.left.w > PB.up.w + 20 and PB.left.h == PB.up.h, PB.say(PB.up) .. " / " .. PB.say(PB.left))

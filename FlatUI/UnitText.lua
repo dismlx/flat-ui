@@ -584,15 +584,16 @@ local function Status(rec, unit)
 	return nil
 end
 
-local function Say(entry, word)
+local function Say(rec, entry, word)
 	local own = entry.own
+	local pos = rec.nameInBar == true and "right" or "centre"
 	Steady(own)
 	pcall(own.frame.SetAlpha, own.frame, 1)
-	if own.pos ~= "word" then
-		own.pos = "word"
+	if own.pos ~= "word " .. pos then
+		own.pos = "word " .. pos
 		own.text:ClearAllPoints()
-		own.text:SetPoint("CENTER", own.frame, "CENTER", 0, 0)
-		own.text:SetJustifyH("CENTER")
+		own.text:SetPoint(ANCHOR[pos], own.frame, ANCHOR[pos], OFFSET[pos], 0)
+		own.text:SetJustifyH(ANCHOR[pos])
 	end
 	own.blank = false
 	pcall(own.frame.Show, own.frame)
@@ -620,7 +621,7 @@ local function Fill(job)
 			Quiet(own)
 			return
 		elseif word ~= nil then
-			Say(entry, word)
+			Say(rec, entry, word)
 			return
 		end
 	elseif Yes(pcall(UnitIsDeadOrGhost, unit)) then
