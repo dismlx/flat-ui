@@ -126,6 +126,10 @@ function Items.Title(frame, on)
 	end
 	local spec = {}
 	local live = on and not refused.titles
+	local mirrored = ns.WindowArtTitle ~= nil and ns.WindowArtTitle(frame, text, live) == true
+	if mirrored then
+		live = false
+	end
 	if live then
 		spec.percent = Opt("titleSize")
 		local r, g, b = ns.WindowTitleRGB()

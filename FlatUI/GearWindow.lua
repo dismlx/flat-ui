@@ -517,6 +517,7 @@ function PaintLook()
 		RowLook(slot, ar, ag, ab)
 	end
 	Colour(W.title, PLAIN)
+	ns.ThemeTitle(W.title, { dark = "GEAR", flat = T.TITLE })
 	for _, text in ipairs({ W.item.place, W.item.hint, W.message }) do
 		Colour(text, DIM)
 	end
@@ -2637,6 +2638,7 @@ local function MakeBar(frame)
 	W.title = Label(bar, TITLE_FONT)
 	W.title:SetPoint("LEFT", bar, "LEFT", L.PAD, 0)
 	W.title:SetText(T.TITLE)
+	ns.ThemeTitle(W.title, { dark = "GEAR", flat = T.TITLE })
 	local close = Own(CreateFrame("Button", nil, bar))
 	close:SetSize(L.CLOSE, L.CLOSE)
 	close:SetPoint("RIGHT", bar, "RIGHT", -4, 0)

@@ -3337,6 +3337,7 @@ local function SetParts()
 		ui.modeRoot:Show()
 	end
 	ui.barTitle:SetText(mode and mode.title or "Flat UI")
+	ns.ThemeTitle(ui.barTitle, { dark = mode and (mode.short or mode.title) or "OPTIONS", flat = mode and mode.title or "Flat UI" })
 	if ui.barVersion then
 		ui.barVersion:SetShown(mode == nil)
 	end
@@ -3908,6 +3909,7 @@ local function BuildBars(window)
 	title:SetPoint("LEFT", bar, "LEFT", PAD, 0)
 	title:SetText("Flat UI")
 	ui.barTitle = title
+	ns.ThemeTitle(title, { dark = "OPTIONS", flat = "Flat UI" })
 	local version = Version()
 	if version then
 		local number = Dim(Label(bar, "GameFontHighlightSmall", "LEFT"))
@@ -4053,8 +4055,16 @@ local function Build()
 	window:SetMovable(true)
 	window:EnableMouse(true)
 	local outline = ns.Outline(window, window, true)
+	ui.glow = ns.ThemeGlow(window, window)
 	Painted(function()
 		Backing(outline, "window", 0.98, "line")
+		if ns.ThemeDark() then
+			ns.SetOutlineEdges(outline, true)
+			ns.SetOutlineColour(outline, Look.Colour("line-strong"))
+		end
+		if ui.glow then
+			ns.ThemeGlowPaint(ui.glow, ns.ThemeDark())
+		end
 	end)
 	ui.paintKey = Look.Key()
 	BuildBars(window)
