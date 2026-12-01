@@ -7,6 +7,8 @@ local FRAME_NAME = "CompactRaidFrameContainer"
 local LINES = {
 	refused = "Raid frame layout: Edit Mode did not take it.",
 	missing = "Raid frame layout: not available in this build.",
+	simple = "Game's party and raid options: set to Simple at the next reload.",
+	back = "Game's party and raid options: back as the game has them at the next reload.",
 }
 
 local function Plain(value, kind)
@@ -38,7 +40,7 @@ local CVARS = {
 	{ "raidOptionDisplayMainTankAndAssist", "0" },
 }
 
-local group = { refused = {}, notes = {}, queued = false, mode = nil }
+local group = { refused = {}, notes = {}, queued = false, mode = nil, waiting = false }
 local raid = { off = false, checked = false, waiting = false, mode = nil }
 
 local function Calls()
@@ -149,23 +151,41 @@ local function Record(store, name)
 	return rec
 end
 
-local function Apply(store, name, current, want)
+local function StillRefused(rec, value)
+	if not Plain(rec.refused, "string") then
+		return false
+	end
+	if Same(rec.refused, value) then
+		return true
+	end
+	rec.refused = nil
+	return false
+end
+
+local function Apply(store, name, current, want, now)
 	local rec = Record(store, name)
 	if Same(current, want) then
 		if rec and Same(rec.game, want) then
 			store[name] = nil
 		elseif rec then
-			rec.wrote = current
+			rec.wrote, rec.refused = current, nil
 		end
-		return store
+		return store, false
 	end
 	if group.refused[name] then
-		return store
+		return store, false
+	end
+	if rec and StillRefused(rec, want) then
+		Refused(name, current)
+		return store, false
+	end
+	if not now then
+		return store, true
 	end
 	if not rec then
 		store = Records(true)
 		if not store then
-			return store
+			return store, false
 		end
 		rec = { game = current }
 		store[name] = rec
@@ -173,43 +193,69 @@ local function Apply(store, name, current, want)
 		rec.game = current
 	end
 	local kept = Write(name, want)
-	if kept == nil or Same(kept, rec.game) then
-		store[name] = nil
-	else
-		rec.wrote = kept
-	end
-	if not Same(kept, want) then
+	if not Plain(kept, "string") then
 		Refused(name, kept)
+		store[name] = nil
+		return store, false
 	end
-	return store
+	if Same(kept, want) then
+		if Same(kept, rec.game) then
+			store[name] = nil
+		else
+			rec.wrote = kept
+		end
+		return store, false
+	end
+	Refused(name, kept)
+	rec.refused = want
+	rec.wrote = not Same(kept, rec.game) and kept or nil
+	return store, false
 end
 
-local function PutBack(store, name, current)
+local function PutBack(store, name, current, now)
 	local rec = Record(store, name)
 	if not rec then
-		return
+		return store, false
 	end
 	if Plain(rec.wrote, "string") and Same(current, rec.wrote) and not Same(current, rec.game) then
 		if group.refused[name] then
-			return
+			return store, false
+		end
+		if StillRefused(rec, rec.game) then
+			Refused(name, current)
+			return store, false
+		end
+		if not now then
+			return store, true
 		end
 		local kept = Write(name, rec.game)
 		if Same(kept, rec.game) then
 			store[name] = nil
 		else
+			rec.refused = rec.game
 			Refused(name, kept)
 		end
 	else
 		store[name] = nil
 	end
+	return store, false
 end
 
-local function SyncGroup()
+local function Waiting(simple, any)
+	group.waiting = any
+	ns.ClearNote(KEY, LINES.simple)
+	ns.ClearNote(KEY, LINES.back)
+	if any then
+		ns.Note(KEY, simple and LINES.simple or LINES.back)
+	end
+end
+
+local function SyncGroup(now)
 	if not Calls() then
 		return
 	end
 	if InCombatLockdown() then
-		if not group.queued then
+		if not now and not group.queued then
 			group.queued = true
 			ns.OutOfCombat(function()
 				group.queued = false
@@ -220,16 +266,18 @@ local function SyncGroup()
 	end
 	local simple = Simple()
 	group.mode = simple
-	local store = Records(false)
+	local store, any = Records(false), false
 	for _, var in ipairs(CVARS) do
 		local name = var[1]
 		local current = Read(name)
 		if current ~= nil then
+			local wait
 			if simple then
-				store = Apply(store, name, current, Want(var))
+				store, wait = Apply(store, name, current, Want(var), now)
 			else
-				PutBack(store, name, current)
+				store, wait = PutBack(store, name, current, now)
 			end
+			any = any or wait
 		end
 	end
 	if store and next(store) == nil then
@@ -237,6 +285,13 @@ local function SyncGroup()
 		if type(db) == "table" then
 			db.groupCvars = nil
 		end
+	end
+	Waiting(simple, any)
+end
+
+function ns.GroupGameNow()
+	if group.waiting then
+		SyncGroup(true)
 	end
 end
 
@@ -259,6 +314,9 @@ if ns.GiveBackPart then
 			return nil
 		end
 		SyncGroup()
+		if group.waiting then
+			return "later"
+		end
 		return Held() and "kept" or "back"
 	end)
 end

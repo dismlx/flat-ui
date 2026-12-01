@@ -83,7 +83,7 @@ local function Slots(n)
 					local ok, value = pcall(function()
 						return select(bar.toggle, GetActionBarToggles())
 					end)
-					on = not (ok and not ns.IsSecret(value) and value == false)
+					on = not (ok and not ns.IsSecret(value) and value == false) or (type(ns.BarSwitchQueued) == "function" and ns.BarSwitchQueued(bar.toggle) == true)
 				else
 					state.noToggles = true
 				end
@@ -210,7 +210,7 @@ local function AroundSpots(left, width, top, gap, under)
 				elseif item[2] == "right" then
 					x = left + width - entry.w
 				end
-				spots[item[1]] = { point = "BOTTOMLEFT", x = x, y = bottom }
+				spots[item[1]] = { point = "BOTTOMLEFT", x = x, y = bottom, unseen = state.seen[item[1]] == nil or nil }
 			end
 		end
 		if height > 0 then
@@ -1230,7 +1230,7 @@ local function Status()
 	local stacked = {}
 	for _, name in ipairs(HeldNames()) do
 		local info = ns.MoverHeld(name)
-		if info.held and (info.state == "placed" or info.state == "waiting") and info.default == true then
+		if info.held and (info.state == "placed" or info.state == "waiting") and info.default == true and not (AROUND_SET[name] and state.seen[name] == nil) then
 			stacked[#stacked + 1] = Label(name)
 		end
 		if AROUND_SET[name] and info.state == "waiting" then

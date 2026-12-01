@@ -45,7 +45,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.59.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Give back the game's setup** |  | Puts back each game setting Flat UI changed, the action bars it turned on and the Edit Mode layout you had, out of combat. Then Flat UI can be turned off. /flatui giveback does the same. |
+| **Give back the game's setup** |  | Puts back each game setting Flat UI changed, out of combat; the party and raid options and the action bars it turned on come back at the next reload. It names the Edit Mode layout you had, to choose in Edit Mode. Then Flat UI can be turned off. /flatui giveback does the same. |
 
 ### Colours
 

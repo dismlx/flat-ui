@@ -86,6 +86,33 @@ function Wanted()
 	return record ~= nil and record.reloadSecure == true
 end
 
+local TASKS = { "GroupGameNow", "BarSwitchesNow", "CVarsNow" }
+
+local function SaveLayout(reloading)
+	local spots = ns.LayoutSpots
+	if type(spots) == "table" and type(spots.BeforeReload) == "function" then
+		local ok, err = pcall(spots.BeforeReload, reloading)
+		if not ok then
+			geterrorhandler()(err)
+		end
+	end
+end
+
+local function RunTasks()
+	if InCombatLockdown() then
+		return
+	end
+	for _, name in ipairs(TASKS) do
+		local task = ns[name]
+		if type(task) == "function" then
+			local ok, err = pcall(task)
+			if not ok then
+				geterrorhandler()(err)
+			end
+		end
+	end
+end
+
 local function Press(button, down)
 	local kit = ns.PanelKit
 	if type(kit) == "table" and type(kit.Press) == "function" then
@@ -119,15 +146,19 @@ local function Cover(button)
 			overlay:SetScript("PreClick", function()
 				local before = befores[button]
 				if not before then
+					SaveLayout(true)
+					RunTasks()
 					return
 				end
-				local ok, go = pcall(before)
+				local ok, go = pcall(before, true)
 				if not InCombatLockdown() then
 					pcall(overlay.SetAttribute, overlay, "type", (ok and go ~= false) and "macro" or nil)
 				end
 				if not ok then
 					print("Flat UI: the Edit Mode layout could not be saved, so the game did not reload.")
 					geterrorhandler()(go)
+				elseif go ~= false then
+					RunTasks()
 				end
 			end)
 			overlay:SetScript("OnEnter", function(_, ...)
@@ -205,6 +236,7 @@ function ns.Reload()
 		print("Flat UI: Reload is blocked for add-ons here. Type /reload.")
 		return
 	end
+	SaveLayout()
 	local before = ns.BlockedTotal()
 	pcall(ReloadUI)
 	if ns.BlockedTotal() > before then
@@ -219,6 +251,11 @@ function ns.Reload()
 		end
 	end
 end
+
+local leaving = CreateFrame("Frame")
+ns.Own[leaving] = true
+pcall(leaving.RegisterEvent, leaving, "PLAYER_LOGOUT")
+leaving:SetScript("OnEvent", RunTasks)
 
 local taint = { wanted = false, shown = false, ignored = false, suspended = false }
 local taintBox, taintOverlay, taintWatcher

@@ -19270,18 +19270,176 @@ TOC.guard(function()
 	W.login()
 	W.flush()
 	W.advance(1)
+	local planned = W.cvars.showPartyPets == "1" and W.cvars.raidFramesDisplayClassColor == "0" and W.cvars.raidFramesDisplayPowerBars == "1"
+		and has(W.status(), "Game's party and raid options: set to Simple at the next reload.")
+	W.fire("PLAYER_LOGOUT")
 	local records = W.env.FlatUICharDB.groupCvars
-	check("give back, party and raid options: Simple wrote the game's party and raid options and kept the game's values",
-		W.cvars.showPartyPets == "0" and W.cvars.raidFramesDisplayClassColor == "1" and W.cvars.raidFramesDisplayPowerBars == "0" and type(records) == "table"
-		and records.showPartyPets ~= nil and records.showPartyPets.game == "1" and has(W.status(), "party and raid options"), W.status())
+	check("give back, party and raid options: Simple writes the game's party and raid options at the next reload, not at login, and keeps the game's values",
+		planned and W.cvars.showPartyPets == "0" and W.cvars.raidFramesDisplayClassColor == "1" and W.cvars.raidFramesDisplayPowerBars == "0" and type(records) == "table"
+		and records.showPartyPets ~= nil and records.showPartyPets.game == "1" and has(W.status(), "party and raid options")
+		and not has(W.status(), "set to Simple at the next reload"), W.status())
 	local said = W.slash("giveback")
-	check("give back, party and raid options: each is the game's own again at once, the records go and the line names them",
-		W.cvars.showPartyPets == "1" and W.cvars.raidFramesDisplayClassColor == "0" and W.cvars.raidFramesDisplayPowerBars == "1" and W.env.FlatUICharDB.groupCvars == nil
+	local waiting = W.cvars.showPartyPets == "0" and has(said, "the game's own party and raid options come back at the next reload out of a fight.")
+	W.fire("PLAYER_LOGOUT")
+	check("give back, party and raid options: each is the game's own again at the next reload, not at once, the records go and the line names them",
+		waiting and W.cvars.showPartyPets == "1" and W.cvars.raidFramesDisplayClassColor == "0" and W.cvars.raidFramesDisplayPowerBars == "1" and W.env.FlatUICharDB.groupCvars == nil
 		and has(said, "party and raid options"), said)
 	local writes = #W.cvarWrites
 	W.fire("PLAYER_ENTERING_WORLD")
 	W.advance(1)
 	check("give back, party and raid options: nothing is written again before a reload", #W.cvarWrites == writes and W.cvars.showPartyPets == "1" and #W.errors == 0, #W.cvarWrites - writes)
+end)
+
+TOC.guard(function()
+	local GROUP = { showPartyPets = "1", raidFramesDisplayClassColor = "0", raidFramesDisplayPowerBars = "1", raidFramesDispelIndicatorType = "0" }
+	local function keep(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local c = {}
+		for k, x in pairs(v) do
+			c[k] = keep(x)
+		end
+		return c
+	end
+	local function writes(W)
+		local n = 0
+		for _, write in ipairs(W.cvarWrites) do
+			if GROUP[write.name] ~= nil then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	local function now(W)
+		local c = {}
+		for name in pairs(GROUP) do
+			c[name] = W.cvars[name]
+		end
+		return c
+	end
+	local function world(cvars, char, prep)
+		local W = newWorld({ cvars = keep(cvars), char = keep(char), saved = { options = { ["unitframes.groupGame"] = "simple" } } })
+		if prep then
+			prep(W)
+		end
+		W.login()
+		W.flush()
+		W.advance(1)
+		return W
+	end
+	local function clamped(W)
+		W.cvarClamp.raidFramesDispelIndicatorType = function() return "2" end
+	end
+	local W = world(GROUP)
+	local login = writes(W)
+	W.fire("PLAYER_ENTERING_WORLD")
+	W.advance(1)
+	W.ns.GroupGameChanged()
+	W.advance(1)
+	check("party and raid options: Simple writes none of the game's options while the session goes on, at login, in a new zone or on a change of the row, and the status says they are set at the next reload",
+		login == 0 and writes(W) == 0 and W.cvars.showPartyPets == "1" and has(W.status(), "Game's party and raid options: set to Simple at the next reload."), login .. " " .. writes(W) .. " " .. W.status())
+	W.combat = true
+	W.fire("PLAYER_LOGOUT")
+	local fight = writes(W)
+	W.combat = false
+	W.fire("PLAYER_LOGOUT")
+	check("party and raid options: a logout in a fight writes nothing; out of a fight the reload writes each once, and the status line goes", fight == 0 and writes(W) == 4 and W.cvars.showPartyPets == "0"
+		and W.cvars.raidFramesDispelIndicatorType == "1" and not has(W.status(), "set to Simple at the next reload") and #W.errors == 0, fight .. " " .. writes(W) .. " " .. W.status())
+	local N = world(GROUP, nil, clamped)
+	N.fire("PLAYER_LOGOUT")
+	local first = writes(N)
+	local rec = N.env.FlatUICharDB.groupCvars and N.env.FlatUICharDB.groupCvars.raidFramesDispelIndicatorType
+	local M = world(now(N), N.env.FlatUICharDB, clamped)
+	local mLogin = writes(M)
+	M.fire("PLAYER_LOGOUT")
+	check("party and raid options: a value the game keeps its own way is kept as refused for the character, and neither the next login nor the next reload writes it again",
+		first == 4 and type(rec) == "table" and rec.refused == "1" and mLogin == 0 and writes(M) == 0 and has(M.status(), "raidFramesDispelIndicatorType: the game kept 2.")
+		and not has(M.status(), "set to Simple at the next reload"), first .. " " .. tostring(rec and rec.refused) .. " " .. mLogin .. " " .. writes(M) .. " " .. M.status())
+	local C = world(now(M), M.env.FlatUICharDB, function(X)
+		X.env.Enum = X.env.Enum or {}
+		X.env.Enum.RaidDispelDisplayType = { DispellableByMe = 3 }
+	end)
+	local cLogin = writes(C)
+	C.fire("PLAYER_LOGOUT")
+	local after = C.env.FlatUICharDB.groupCvars and C.env.FlatUICharDB.groupCvars.raidFramesDispelIndicatorType
+	check("party and raid options: the refusal goes when the value wanted changes, and the new value is written at the next reload, not at login",
+		cLogin == 0 and writes(C) == 1 and C.cvars.raidFramesDispelIndicatorType == "3" and type(after) == "table" and after.refused == nil, cLogin .. " " .. writes(C) .. " " .. tostring(C.cvars.raidFramesDispelIndicatorType))
+end)
+
+TOC.guard(function()
+	local function keep(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local c = {}
+		for k, x in pairs(v) do
+			c[k] = keep(x)
+		end
+		return c
+	end
+	local function casts(W)
+		local n = 0
+		for _, write in ipairs(W.cvarWrites) do
+			if write.name == "nameplateShowCastBars" then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	local function listed(W, path)
+		for _, entry in ipairs(W.ns.ReloadLines()) do
+			if entry[3] == path then
+				return entry
+			end
+		end
+		return nil
+	end
+	local W = newWorld({ cvars = { nameplateShowCastBars = "1" } })
+	W.login()
+	W.advance(1)
+	W.change("nameplates.showCastBars", false)
+	W.advance(1)
+	local line = listed(W, "nameplates.showCastBars")
+	check("cast bars on nameplates: a change writes nothing while the session goes on, the row shows the new value and the reload notice lists it with the game's own value",
+		casts(W) == 0 and W.cvars.nameplateShowCastBars == "1" and W.ns.Get("nameplates.showCastBars") == false and line ~= nil and line[1] == "Cast bars on nameplates" and line[4] == false
+		and line[5] == true and #W.errors == 0, casts(W) .. " " .. tostring(W.ns.Get("nameplates.showCastBars")) .. " " .. tostring(line and line[4]))
+	W.combat = true
+	W.fire("PLAYER_LOGOUT")
+	local fight = casts(W)
+	W.combat = false
+	W.fire("PLAYER_LOGOUT")
+	local book = W.env.FlatUIDB.gameCVars and W.env.FlatUIDB.gameCVars.nameplateShowCastBars
+	check("cast bars on nameplates: a logout in a fight writes nothing; out of a fight the reload writes it once and keeps the game's own value for give back",
+		fight == 0 and casts(W) == 1 and W.cvars.nameplateShowCastBars == "0" and type(book) == "table" and book.game == "1" and book.wrote == "0" and listed(W, "nameplates.showCastBars") == nil
+		and #W.errors == 0, fight .. " " .. casts(W) .. " " .. tostring(W.cvars.nameplateShowCastBars))
+	local N = newWorld({ cvars = { nameplateShowCastBars = "0" }, saved = keep(W.env.FlatUIDB) })
+	N.login()
+	N.advance(1)
+	local said = N.slash("giveback")
+	local waiting = N.cvars.nameplateShowCastBars == "0" and casts(N) == 0
+	N.fire("PLAYER_LOGOUT")
+	check("cast bars on nameplates: give back puts the game's own value back at the next reload, not at once, and the line says so",
+		waiting and casts(N) == 1 and N.cvars.nameplateShowCastBars == "1" and has(said, "game settings changed on Flat UI's pages come back at the next reload out of a fight.") and N.env.FlatUIDB.gameCVars == nil
+		and #N.errors == 0, tostring(waiting) .. " " .. casts(N) .. " " .. said)
+	local U = newWorld({ cvars = { nameplateShowCastBars = "1" } })
+	U.login()
+	U.advance(1)
+	U.change("nameplates.showCastBars", false)
+	U.change("nameplates.showCastBars", true)
+	U.advance(1)
+	local back = listed(U, "nameplates.showCastBars")
+	U.fire("PLAYER_LOGOUT")
+	check("cast bars on nameplates: changed and changed back before the reload, nothing is listed and nothing is written", back == nil and casts(U) == 0 and U.cvars.nameplateShowCastBars == "1",
+		tostring(back) .. " " .. casts(U))
+	local G = newWorld({})
+	G.login()
+	G.advance(1)
+	G.change("unitframes.groupGame", "Simple")
+	G.advance(1)
+	local group = listed(G, "unitframes.groupGame")
+	check("party and raid options: a change of the row shows in the reload notice, as it is set only at the next reload", group ~= nil and group[1] == "Game's party and raid options"
+		and group[4] == "simple" and group[5] == "game", tostring(group and group[4]))
 end)
 
 TOC.guard(function()
@@ -61897,9 +62055,13 @@ TOC.guard(function()
 			and rowText(W, "MainActionBar", 4) == mainBefore and rowText(W, "MainActionBar", 5):find("default=false", 1, true) ~= nil
 			and W.env.FlatUICharDB.layoutGame ~= nil and W.env.FlatUICharDB.layoutGame.name == "Main" and allClean(W), W.em.saves .. " " .. #W.em.saved .. " " .. W.em.active .. " " .. rowText(W, "MainActionBar", 4))
 		check("their own layout: /flatui status lists the layout to give back", has(W.status(), "Edit Mode layout"), W.status())
+		check("their own layout: and says give back names the layout it had, to choose in Edit Mode, and does not promise to put it back", has(W.status(), "names the one you had, to choose in Edit Mode.")
+			or has(W.status(), "and names the Edit Mode layout you had, to choose in Edit Mode."), W.status())
 		local said = W.slash("giveback")
-		check("their own layout, give back: Main is the active layout again, untouched, out of combat, and the line names it", W.em.active == 4 and rowText(W, "MainActionBar", 4) == mainBefore
-			and has(said, "Edit Mode layout") and has(said, "It is safe to turn Flat UI off now.") and W.env.FlatUICharDB.layoutGame == nil and allClean(W), said .. " " .. W.em.active)
+		check("their own layout, give back: no layout is switched, Main is untouched, and the line names Main to choose in Edit Mode", W.em.active == 5 and table.concat(W.em.calls, ",") == "save"
+			and rowText(W, "MainActionBar", 4) == mainBefore and has(said, "Not given back: the Edit Mode layout named Flat UI stays in use; choose Main in Edit Mode to go back to it.")
+			and not has(said, "did not take back Edit Mode layout") and not has(said, "nothing of the game's setup was changed")
+			and has(said, "It is safe to turn Flat UI off now.") and W.env.FlatUICharDB.layoutGame ~= nil and W.env.FlatUICharDB.layoutGame.name == "Main" and allClean(W), said .. " " .. W.em.active)
 		W.drag("Main action bar", 500, 300)
 		W.flush()
 		W.run(0.6)
@@ -62121,8 +62283,8 @@ TOC.guard(function()
 			P.em.saves .. " " .. #payload.layouts)
 		check("bblayout: its row for the bar is not in the default position and holds the spot, and the presets are unchanged", rowText(P, "MainActionBar", 5) == "BOTTOM>UIParent:BOTTOM 0,200 default=false"
 			and rowText(P, "MainActionBar", 1):find("default=true", 1, true) ~= nil and rowText(P, "MainActionBar", 4):find("default=true", 1, true) ~= nil, rowText(P, "MainActionBar", 5))
-		check("bblayout: SetActiveLayout gets the index of the new layout after SaveLayouts, the interface reloads, and the bar is where the layout puts it",
-			table.concat(P.em.calls, ",") == "save,active:5" and P.em.active == 5 and P.reloads == 1 and table.concat(P.em.log, ",") == "save,reload" and atSpot(P, "MainActionBar", SPOT.MainActionBar)
+		check("bblayout: SaveLayouts names the new layout as the one in use and no SetActiveLayout follows, the interface reloads, and the bar is where the layout puts it",
+			table.concat(P.em.calls, ",") == "save" and payload.activeLayout == 5 and P.em.active == 5 and P.reloads == 1 and table.concat(P.em.log, ",") == "save,reload" and atSpot(P, "MainActionBar", SPOT.MainActionBar)
 			and P.env.FlatUICharDB.flatLayout and P.env.FlatUICharDB.flatLayout.tried == true and allClean(P), table.concat(P.em.calls, ",") .. " " .. tostring(P.reloads) .. problems(P))
 		check("bblayout: the record of the write is kept for the Flat UI layout", P.env.FlatUIDB.layoutBefore["2:Flat UI"] ~= nil and P.env.FlatUIDB.layoutBefore["2:Flat UI"].MainActionBar ~= nil, "")
 
@@ -62145,9 +62307,10 @@ TOC.guard(function()
 				X.emApply()
 			end)
 			X.ns.LayoutTextShow = nil
-			check("bblayout: after the reload with a preset still in use the note is cleared, the state is refused, the status says Edit Mode did not keep it, and no second try shows or saves",
+			check("bblayout: after the reload with a preset still in use the note is cleared, the state is refused, the status says Edit Mode keeps the layout but did not switch to it, and no second try shows or saves",
 				X.env.FlatUICharDB.flatLayout.tried == nil and X.ns.LayoutSpots.FlatState() == "refused"
-				and has(X.status(), "Edit Mode did not keep the Flat UI layout, so moved bars go back to the game's spot in a fight.") and not has(X.status(), "is a preset")
+				and has(X.status(), "Edit Mode keeps the layout Flat UI but did not switch to it: choose Flat UI in Edit Mode to keep moved bars in a fight.")
+				and not has(X.status(), "Edit Mode did not keep the Flat UI layout") and not has(X.status(), "is a preset")
 				and not has(X.status(), "The layout is offered as import text") and X.ns.LayoutSpots.ReloadButton() == nil and X.em.saves == 0 and allClean(X), X.status() .. problems(X))
 			check("bblayout: and the bar is marked refused", has(X.status(), "Main action bar: Edit Mode did not take the saved spot"), X.status())
 			check("bblayout: the refusal is saved for the character", X.env.FlatUICharDB.flatLayout.refused == true and X.env.FlatUICharDB.flatLayout.mode == "make", tostring(X.env.FlatUICharDB.flatLayout.refused))
@@ -62171,7 +62334,7 @@ TOC.guard(function()
 				T.emApply()
 			end)
 			check("bblayout: a saved refusal gives no notice, no save and the refused line in a later session", T.ns.LayoutSpots.FlatState() == "refused" and T.ns.LayoutSpots.ReloadButton() == nil and T.em.saves == 0
-				and #T.em.calls == 0 and has(T.status(), "Edit Mode did not keep the Flat UI layout, so moved bars go back to the game's spot in a fight.") and not has(T.status(), "Choose Flat UI in Edit Mode")
+				and #T.em.calls == 0 and has(T.status(), "Edit Mode keeps the layout Flat UI but did not switch to it: choose Flat UI in Edit Mode to keep moved bars in a fight.") and not has(T.status(), "Choose Flat UI in Edit Mode")
 				and T.env.FlatUICharDB.flatLayout.refused == true, T.status())
 			T.fire("PLAYER_ENTERING_WORLD")
 			T.flush()
@@ -62249,7 +62412,7 @@ TOC.guard(function()
 			local EX = mw({ layout = made({ active = 1, flat = true, badName = true }), saved = opt({}, SPOT) })
 			press(EX)
 			check("bblayout: an existing Flat UI layout is written into and none is added", EX.em.saves == 1 and #EX.em.payloads[1].layouts == 5 and #EX.em.saved == 2 and EX.em.saved[2].layoutName == "Flat UI"
-				and rowText(EX, "MainActionBar", 5) == "BOTTOM>UIParent:BOTTOM 0,200 default=false" and table.concat(EX.em.calls, ",") == "save,active:5", EX.em.saves .. " " .. #EX.em.saved)
+				and rowText(EX, "MainActionBar", 5) == "BOTTOM>UIParent:BOTTOM 0,200 default=false" and table.concat(EX.em.calls, ",") == "save" and EX.em.payloads[1].activeLayout == 5, EX.em.saves .. " " .. #EX.em.saved)
 		end
 		do
 			local LV = mw({ layout = PRESET, saved = opt({ ["movers.presetLayout"] = "leave" }, SPOT) })
@@ -62259,7 +62422,8 @@ TOC.guard(function()
 		do
 			local ST = mw({ layout = made({ active = 1, stay = true }), saved = opt({}, SPOT) })
 			press(ST)
-			check("bblayout: a game that keeps the preset in use still gets the list and the request for the layout", ST.em.saves == 1 and table.concat(ST.em.calls, ",") == "save,active:5" and ST.em.active == 1,
+			check("bblayout: a game that keeps the preset in use still gets the list, with the new layout named as the one in use and no SetActiveLayout", ST.em.saves == 1 and table.concat(ST.em.calls, ",") == "save"
+				and ST.em.payloads[1].activeLayout == 5 and ST.em.active == 1,
 				table.concat(ST.em.calls, ","))
 		end
 	end)
@@ -62666,6 +62830,498 @@ TOC.guard(function()
 			local row = { settings = { { setting = SECRET, value = 3 } } }
 			S.ns.LayoutSpots.SetField(row, 13, 2)
 			check("layout field: a value is not added next to a withheld setting id that may be the same field", #row.settings == 1 and rawequal(row.settings[1].setting, SECRET) and row.settings[1].value == 3, #row.settings)
+		end
+	end)
+
+	TOC.guard(function()
+		local FLATIN = { systems = true, bars = true, layouts = { active = 5, flat = true } }
+		local GROUP = { showPartyPets = "1", raidFramesDisplayClassColor = "0", raidFramesDisplayPowerBars = "1" }
+		local SIMPLE = { ["unitframes.enabled"] = true, ["unitframes.groupGame"] = "simple" }
+		local function keep(v)
+			if type(v) ~= "table" or rawequal(v, SECRET) then
+				return v
+			end
+			local c = {}
+			for k, x in pairs(v) do
+				c[k] = keep(x)
+			end
+			return c
+		end
+		local function forever(R)
+			R.env.GetBuildInfo = function() return "1.60.1", "60001", "Oct 1 2026", 16001 end
+		end
+		local function overlayOn(W, button)
+			for _, f in ipairs(W.addonFrames) do
+				local raw = W.rawOf[f]
+				if raw and raw.attributes and raw.attributes.macrotext == "/reload" and raw.scripts and raw.scripts.PreClick and button ~= nil and W.rawOf[raw.parent] == W.rawOf[button] then
+					return f
+				end
+			end
+		end
+		local function preClick(W, overlay)
+			if overlay == nil then
+				return false
+			end
+			W.inReloadClick = true
+			local ok = pcall(W.rawOf[overlay].scripts.PreClick, overlay, "LeftButton", false)
+			W.inReloadClick = false
+			W.flush()
+			return ok
+		end
+		local function typeOf(W, overlay)
+			if overlay == nil then
+				return "none"
+			end
+			return W.rawOf[overlay].attributes.type
+		end
+		local function gone(W)
+			local overlay = overlayOn(W, W.ns.LayoutSpots.ReloadButton())
+			local ok = false
+			if overlay ~= nil then
+				W.inReloadClick = true
+				ok = pcall(W.rawOf[overlay].scripts.PreClick, overlay, "LeftButton", false)
+				W.inReloadClick = false
+			end
+			W.fire("PLAYER_LOGOUT")
+			return ok and typeOf(W, overlay) == "macro"
+		end
+		local function plainReload(W)
+			local button = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+			W.ns.SecureReload(button)
+			W.flush()
+			return overlayOn(W, button)
+		end
+		local function groupWrites(W)
+			local n = 0
+			for _, write in ipairs(W.cvarWrites) do
+				if GROUP[write.name] then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		local function actives(W)
+			local n = 0
+			for _, call in ipairs(W.em.calls) do
+				if call:sub(1, 7) == "active:" then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		local function moved(W)
+			W.slash("move")
+			W.drag("Main action bar", 400, 300)
+			W.flush()
+			W.run(0.6)
+		end
+		local function watchOpen(R)
+			R.opened = 0
+			local em = R.env.EditModeManagerFrame
+			for _, method in ipairs({ "Show", "SetShown", "EnterEditMode" }) do
+				local inner = em[method]
+				if type(inner) == "function" then
+					rawset(em, method, function(self, ...)
+						if not R.byTest and (method ~= "SetShown" or (...) == true) then
+							R.opened = R.opened + 1
+						end
+						return inner(self, ...)
+					end)
+				end
+			end
+			local show = R.env.ShowUIPanel
+			R.env.ShowUIPanel = function(frame, ...)
+				if rawequal(frame, em) then
+					R.opened = R.opened + 1
+				end
+				if show then
+					return show(frame, ...)
+				end
+			end
+		end
+		local function carried(W)
+			return keep({ db = W.env.FlatUIDB, char = W.env.FlatUICharDB, saved = W.em.saved, active = W.em.active,
+				cvars = { showPartyPets = W.cvars.showPartyPets, raidFramesDisplayClassColor = W.cvars.raidFramesDisplayClassColor, raidFramesDisplayPowerBars = W.cvars.raidFramesDisplayPowerBars } })
+		end
+		local function later(carry, layout, options, prep)
+			local W = mwBefore({ layout = layout, saved = carry and keep(carry.db) or opt(options or SIMPLE, SPOT), char = carry and keep(carry.char) or nil,
+				cvars = carry and keep(carry.cvars) or keep(GROUP) }, function(R)
+				if carry then
+					R.em.saved, R.em.active = keep(carry.saved), carry.active
+				end
+				if prep then
+					prep(R)
+				end
+			end)
+			W.run(0.1)
+			W.fire("PLAYER_ENTERING_WORLD")
+			W.flush()
+			W.run(0.6)
+			return W
+		end
+
+		do
+			local E = mw({ layout = FLATIN })
+			moved(E)
+			local before = noticeShown(E)
+			E.manager.editModeActive = true
+			E.blizzard(function()
+				E.env.EditModeManagerFrame:Show()
+			end)
+			E.flush()
+			local hidden = not noticeShown(E)
+			E.manager.editModeActive = false
+			E.blizzard(function()
+				E.env.EditModeManagerFrame:Hide()
+			end)
+			E.flush()
+			check("editmode open: the moved-bars line hides as the Edit Mode window shows, also when the game's entry into Edit Mode stopped with an error, and comes back as it hides",
+				before and hidden and noticeShown(E) and E.em.saves == 0, tostring(before) .. " " .. tostring(hidden) .. " " .. tostring(noticeShown(E)))
+		end
+		do
+			local R = mw({ layout = FLATIN })
+			moved(R)
+			reload(R)
+			R.ns.Set("movers.enabled", false)
+			R.flush()
+			R.run(0.6)
+			check("editmode notice: with Movers off and only a saved bar to give back, the line says Reload gives moved bars back to the Edit Mode layout",
+				noticeShown(R) and R.textFrame("Reload to give moved bars back to the Edit Mode layout.") ~= nil and R.textFrame("Reload to keep moved bars in the Edit Mode layout.") == nil,
+				tostring(noticeShown(R)) .. " " .. tostring(R.ns.LayoutSpots.NoticeText()))
+		end
+		do
+			local B = mw({ layout = FLATIN })
+			moved(B)
+			local quiet, lines = B.ns.LayoutSpots.BeforeReload, #B.out
+			B.combat = true
+			local fight = quiet ~= nil and quiet()
+			B.combat = false
+			B.manager.editModeActive = true
+			local open = quiet ~= nil and quiet()
+			B.manager.editModeActive = false
+			check("before reload: in a fight or with Edit Mode open the quiet save skips, says nothing and never stops the reload", fight == true and open == true and B.em.saves == 0 and #B.out == lines,
+				tostring(fight) .. " " .. tostring(open) .. " " .. B.em.saves .. " " .. outText(B))
+			B.inReloadClick = true
+			local done = quiet ~= nil and quiet()
+			B.inReloadClick = false
+			B.flush()
+			check("before reload: otherwise it saves the bar waiting into the Edit Mode layout once and says nothing", done == true and B.em.saves == 1 and #B.out == lines
+				and B.ns.LayoutSpots.Agrees(B.emRow("MainActionBar"), { point = entry(B, "MainActionBar").point, x = entry(B, "MainActionBar").x, y = entry(B, "MainActionBar").y }) and allClean(B),
+				tostring(done) .. " " .. B.em.saves .. " " .. outText(B) .. problems(B))
+		end
+		do
+			local F = later(nil, FLATIN, nil, forever)
+			moved(F)
+			local overlay = plainReload(F)
+			F.manager.editModeActive = true
+			local first = preClick(F, overlay)
+			local open = first and F.em.saves == 0 and typeOf(F, overlay) == "macro" and not has(outText(F), "Close Edit Mode first.")
+			F.manager.editModeActive = false
+			local second = preClick(F, overlay)
+			check("reload buttons: on Forever a Reload with no save of its own runs the quiet save: with Edit Mode open it saves nothing, says nothing and the /reload still runs",
+				overlay ~= nil and open, tostring(overlay) .. " " .. F.em.saves .. " " .. typeOf(F, overlay) .. " " .. outText(F))
+			check("reload buttons: and with Edit Mode closed it saves the bars waiting once before the /reload, which still runs", second and F.em.saves == 1 and typeOf(F, overlay) == "macro" and allClean(F),
+				F.em.saves .. " " .. typeOf(F, overlay) .. problems(F))
+		end
+		do
+			local G = later(nil, FLATIN, nil, forever)
+			local login = groupWrites(G)
+			moved(G)
+			local overlay = overlayOn(G, G.ns.LayoutSpots.ReloadButton())
+			G.manager.editModeActive = true
+			preClick(G, overlay)
+			local held = typeOf(G, overlay) == nil and groupWrites(G) == 0 and G.cvars.showPartyPets == "1"
+			G.manager.editModeActive = false
+			preClick(G, overlay)
+			check("reload buttons: the line's own Reload writes the game's party and raid options only when its save lets the /reload run: not with Edit Mode open, and right before the /reload when it saves",
+				login == 0 and held and G.em.saves == 1 and typeOf(G, overlay) == "macro" and G.cvars.showPartyPets == "0" and groupWrites(G) == 3 and allClean(G),
+				login .. " " .. tostring(held) .. " " .. G.em.saves .. " " .. tostring(typeOf(G, overlay)) .. " " .. groupWrites(G) .. problems(G))
+		end
+		do
+			local R = later(nil, FLATIN)
+			moved(R)
+			R.inReloadClick = true
+			R.ns.Reload()
+			R.inReloadClick = false
+			R.flush()
+			check("reload buttons: a plain Reload where ReloadUI works saves the bars waiting first, then reloads, and writes none of the game's options on that path",
+				R.em.saves == 1 and table.concat(R.em.log, ",") == "save,reload" and groupWrites(R) == 0 and R.cvars.showPartyPets == "1", table.concat(R.em.log, ",") .. " " .. groupWrites(R))
+		end
+		do
+			local DROPS = { systems = true, bars = true, layouts = { active = 5, flat = true, refuse = true } }
+			local function shifted(carry, by)
+				for _, profile in pairs(carry.db.profiles or {}) do
+					local spot = type(profile) == "table" and type(profile.movers) == "table" and profile.movers.MainActionBar
+					if type(spot) == "table" then
+						spot.y = spot.y + by
+					end
+				end
+				return carry
+			end
+			local ME, OTHER = "Player-1-0001", "Player-1-0002"
+			local function as(guid, prep)
+				return function(R)
+					R.env.UnitGUID = function(unit)
+						if unit == "player" then
+							return guid
+						end
+					end
+					if prep then
+						prep(R)
+					end
+				end
+			end
+			local function markOf(W, guid)
+				return (W.env.FlatUIDB.layoutTried or {})["2:Flat UI|MainActionBar|" .. (guid or ME)]
+			end
+			local function spots(mark)
+				local list = {}
+				for _, spot in ipairs(type(mark) == "table" and mark or {}) do
+					list[#list + 1] = ("%s %s,%s"):format(tostring(spot.point), g(spot.x), g(spot.y))
+				end
+				return table.concat(list, " | ")
+			end
+			local M1 = later(nil, DROPS, {}, as(ME))
+			local offered = noticeShown(M1)
+			reload(M1)
+			local mark = markOf(M1)
+			check("move marks: a saved bar is marked by its layout, its name and the character, with the spot written", offered and M1.em.saves == 1 and spots(mark) == "BOTTOM 0,200"
+				and (M1.env.FlatUIDB.layoutTried or {})["2:Flat UI|MainActionBar"] == nil, tostring(offered) .. " " .. M1.em.saves .. " " .. spots(mark))
+			local M2 = later(shifted(carried(M1), 0.5), DROPS, nil, as(ME))
+			check("move marks: when the game drops the row and the spot is half a unit off in the next session, the bar is refused with no line and nothing saved",
+				not noticeShown(M2) and M2.em.saves == 0 and has(M2.status(), "Main action bar: Edit Mode did not take the saved spot, so it goes back to the game's spot in a fight.") and allClean(M2),
+				tostring(noticeShown(M2)) .. " " .. M2.status())
+			local M3 = later(shifted(carried(M2), 50), DROPS, nil, as(ME))
+			local offered3 = noticeShown(M3)
+			reload(M3)
+			local mark3 = markOf(M3)
+			check("move marks: a move of 50 units is a real move: the line is offered once and the click saves it, with the new spot first among the marks and the older one kept",
+				offered3 and M3.em.saves == 1 and spots(mark3) == "BOTTOM 0,250.5 | BOTTOM 0,200", tostring(offered3) .. " " .. M3.em.saves .. " " .. spots(mark3))
+			local M4 = later(carried(M3), DROPS, nil, as(ME))
+			check("move marks: and when the game drops it again the session after gives no line and saves nothing", not noticeShown(M4) and M4.em.saves == 0, tostring(noticeShown(M4)))
+			local legacy = carried(M1)
+			legacy.db.layoutTried = { ["2:Flat UI|MainActionBar|BOTTOM|0.000|200.000"] = true }
+			local L = later(legacy, DROPS, nil, as(ME))
+			check("move marks: a mark an older version saved for the exact spot is still honoured: no line and nothing saved", not noticeShown(L) and L.em.saves == 0, tostring(noticeShown(L)))
+			local other = carried(M1)
+			other.char = nil
+			local O = later(other, DROPS, nil, as(OTHER))
+			check("move marks: the marks of one character do not hold back another one's layout named Flat UI: the same spot is offered to the other character",
+				noticeShown(O) and O.em.saves == 0 and not has(O.status(), "Main action bar: Edit Mode did not take the saved spot"), tostring(noticeShown(O)) .. " " .. O.status())
+			for _, case in ipairs({ { "dropped by the game", DROPS }, { "kept by the game", FLATIN } }) do
+				local W, seq, offers, clicked = later(nil, case[2], {}, as(ME, forever)), {}, 0, 0
+				for step = 1, 7 do
+					if step > 1 then
+						W = later(shifted(carried(W), step % 2 == 0 and 50 or -50), case[2], nil, as(ME, forever))
+					end
+					local shown = noticeShown(W)
+					seq[#seq + 1] = step .. ":" .. tostring(shown) .. "/" .. W.em.saves
+					if shown then
+						offers = offers + 1
+						clicked = clicked + (gone(W) and 1 or 0)
+					else
+						W.fire("PLAYER_LOGOUT")
+					end
+				end
+				check("move marks: a bar whose spot goes back and forth between two places across seven sessions, " .. case[1] .. ", is offered in the first two and never again, each Reload ending in the /reload with no Flush after it",
+					offers == 2 and clicked == 2 and seq[3] == "3:false/0" and seq[7] == "7:false/0", table.concat(seq, " ") .. " " .. spots(markOf(W)))
+			end
+			local K1 = later(nil, FLATIN, {}, as(ME, forever))
+			local k1 = noticeShown(K1) and gone(K1)
+			local K2 = later(carried(K1), FLATIN, nil, as(ME, forever))
+			local k2 = not noticeShown(K2) and markOf(K2) == nil
+			K2.fire("PLAYER_LOGOUT")
+			local K3 = later(shifted(carried(K2), 50), FLATIN, nil, as(ME, forever))
+			local k3 = noticeShown(K3) and gone(K3)
+			local K4 = later(carried(K3), FLATIN, nil, as(ME, forever))
+			K4.fire("PLAYER_LOGOUT")
+			local K5 = later(shifted(carried(K4), -50), FLATIN, nil, as(ME, forever))
+			check("move marks: a spot the game was seen keeping is no longer held against the bar: moving it back to an earlier spot later is offered again",
+				k1 and k2 and k3 and not noticeShown(K4) and noticeShown(K5) and K5.em.saves == 0, tostring(k1) .. " " .. tostring(k2) .. " " .. tostring(k3) .. " " .. tostring(noticeShown(K5)))
+		end
+		do
+			local PRESET1 = { systems = true, bars = true, layouts = { active = 1 } }
+			local function session(carry)
+				return later(carry, PRESET1, nil, function(R)
+					forever(R)
+					watchOpen(R)
+				end)
+			end
+			local function leave(W, overlay)
+				if overlay then
+					preClick(W, overlay)
+				end
+				W.fire("PLAYER_LOGOUT")
+			end
+			local opened, sets = 0, 0
+			local S1 = session(nil)
+			local fresh = noticeShown(S1) and S1.textFrame("Reload to keep moved bars in a new Edit Mode layout named Flat UI.") ~= nil
+			local quiet = groupWrites(S1) == 0 and #S1.em.calls == 0 and has(S1.status(), "Game's party and raid options: set to Simple at the next reload.")
+			S1.byTest = true
+			S1.editMode(true)
+			S1.byTest = false
+			S1.flush()
+			local hidden = not noticeShown(S1)
+			local overlay1 = plainReload(S1)
+			leave(S1, overlay1)
+			opened, sets = opened + S1.opened, sets + actives(S1)
+			check("timeline: a fresh character's first session offers the Flat UI layout and writes nothing of the game's in the session; a Reload with Edit Mode open saves no layout and still reloads, with the party and raid options written right before it",
+				fresh and quiet and hidden and overlay1 ~= nil and typeOf(S1, overlay1) == "macro" and S1.em.saves == 0 and S1.cvars.showPartyPets == "0" and groupWrites(S1) == 3
+				and not has(outText(S1), "Close Edit Mode first.") and allClean(S1),
+				tostring(fresh) .. " " .. tostring(quiet) .. " " .. tostring(hidden) .. " " .. S1.em.saves .. " " .. groupWrites(S1) .. " " .. outText(S1) .. problems(S1))
+			local S2 = session(carried(S1))
+			local again = noticeShown(S2)
+			local overlay2 = plainReload(S2)
+			leave(S2, overlay2)
+			opened, sets = opened + S2.opened, sets + actives(S2)
+			check("timeline: session 2 offers the line again, as nothing was saved with Edit Mode open, and a Reload of another Flat UI window saves the Flat UI layout once, named as the one in use",
+				again and S2.em.saves == 1 and S2.em.payloads[1].activeLayout == 5 and S2.em.payloads[1].layouts[5].layoutName == "Flat UI" and typeOf(S2, overlay2) == "macro"
+				and groupWrites(S2) == 0 and allClean(S2), tostring(again) .. " " .. S2.em.saves .. " " .. groupWrites(S2) .. problems(S2))
+			local W, back, writes = S2, {}, 0
+			for number = 3, 5 do
+				local N = session(carried(W))
+				if noticeShown(N) or N.em.saves ~= 0 then
+					back[#back + 1] = number .. ":" .. tostring(noticeShown(N)) .. "/" .. N.em.saves
+				end
+				leave(N)
+				writes = writes + groupWrites(N)
+				opened, sets = opened + N.opened, sets + actives(N)
+				W = N
+			end
+			check("timeline: sessions 3 to 5 never show the line again, save nothing and write none of the game's party and raid options", #back == 0 and writes == 0
+				and has(W.status(), "Kept in the Edit Mode layout Flat UI: Main action bar."), table.concat(back, " | ") .. " " .. writes .. " " .. W.status())
+			check("timeline: in five sessions Flat UI never opened Edit Mode and never called SetActiveLayout", opened == 0 and sets == 0, opened .. " " .. sets)
+			local T1 = later(nil, { systems = true, bars = true, layouts = { active = 1, stay = true } }, nil, forever)
+			local overlayT = overlayOn(T1, T1.ns.LayoutSpots.ReloadButton())
+			leave(T1, overlayT)
+			local T2 = later(carried(T1), { systems = true, bars = true, layouts = { active = 1, stay = true } }, nil, forever)
+			local T3 = later(carried(T2), { systems = true, bars = true, layouts = { active = 1, stay = true } }, nil, forever)
+			check("timeline: the line's own Reload saves the Flat UI layout and, as the game keeps the preset in use, asks for it once more right before the /reload; a game that keeps the preset in use even then gives no line in the sessions after, saves nothing, and the status says to choose Flat UI in Edit Mode",
+				overlayT ~= nil and T1.em.saves == 1 and table.concat(T1.em.calls, ",") == "save,active:5" and not noticeShown(T2) and not noticeShown(T3) and T2.em.saves == 0 and T3.em.saves == 0
+				and has(T3.status(), "Edit Mode keeps the layout Flat UI but did not switch to it: choose Flat UI in Edit Mode to keep moved bars in a fight."),
+				T1.em.saves .. " " .. tostring(noticeShown(T2)) .. " " .. tostring(noticeShown(T3)) .. " " .. T3.status())
+		end
+		do
+			local MINE_FLAT = { systems = true, bars = true, layouts = { active = 4, flat = true } }
+			local A = later(nil, MINE_FLAT, {}, forever)
+			local lineA = noticeShown(A) and A.textFrame("Reload to keep moved bars in the Edit Mode layout named Flat UI.") ~= nil
+			local plainA = plainReload(A)
+			local doneA = preClick(A, plainA)
+			local quietA = doneA and A.em.saves == 0 and A.em.active == 4 and typeOf(A, plainA) == "macro" and noticeShown(A)
+			preClick(A, overlayOn(A, A.ns.LayoutSpots.ReloadButton()))
+			check("reload buttons: with another layout chosen in Edit Mode while the layout named Flat UI exists, a plain Reload saves nothing and switches nothing, and the line's own Reload still saves into Flat UI and switches to it",
+				lineA and quietA and A.em.saves == 1 and A.em.active == 5 and allClean(A), tostring(lineA) .. " " .. tostring(quietA) .. " " .. A.em.saves .. " " .. A.em.active .. problems(A))
+			local B = later(nil, { systems = true, bars = true, layouts = { active = 4 } }, {}, forever)
+			local lineB = noticeShown(B) and B.textFrame("Reload to keep moved bars in a new Edit Mode layout named Flat UI.") ~= nil
+			local plainB = plainReload(B)
+			preClick(B, plainB)
+			check("reload buttons: with a layout of the player's own in use, a plain Reload makes no layout named Flat UI and switches nothing, and the line stays for its own Reload",
+				lineB and B.em.saves == 0 and B.em.active == 4 and #B.em.saved == 1 and typeOf(B, plainB) == "macro" and noticeShown(B) and allClean(B),
+				tostring(lineB) .. " " .. B.em.saves .. " " .. B.em.active .. problems(B))
+		end
+		do
+			local P1 = { systems = true, bars = true, layouts = { active = 1 } }
+			local function holds(R)
+				local save = R.env.C_EditMode.SaveLayouts
+				R.env.C_EditMode.SaveLayouts = function(info)
+					local active = R.em.active
+					save(info)
+					R.em.active = active
+				end
+			end
+			local function secure(R)
+				forever(R)
+				holds(R)
+			end
+			local G1 = later(nil, P1, {}, secure)
+			local own = overlayOn(G1, G1.ns.LayoutSpots.ReloadButton())
+			preClick(G1, own)
+			local G2 = later(carried(G1), P1, nil, secure)
+			check("reload buttons: when SaveLayouts leaves the preset in use, the line's own Reload asks for the layout named Flat UI right before its /reload, and the next session is in it with no line",
+				own ~= nil and table.concat(G1.em.calls, ",") == "save,active:5" and G1.em.active == 5 and typeOf(G1, own) == "macro" and G2.em.active == 5 and not noticeShown(G2)
+				and has(G2.status(), "Kept in the Edit Mode layout Flat UI: Main action bar.") and allClean(G1), table.concat(G1.em.calls, ",") .. " " .. G1.em.active .. " " .. G2.status())
+			local H1 = later(nil, P1, {}, secure)
+			local plain = plainReload(H1)
+			preClick(H1, plain)
+			check("reload buttons: so does a plain secure Reload that makes the layout named Flat UI over a preset", table.concat(H1.em.calls, ",") == "save,active:5" and H1.em.active == 5
+				and typeOf(H1, plain) == "macro", table.concat(H1.em.calls, ","))
+			local N1 = later(nil, P1, {}, holds)
+			reload(N1)
+			check("reload buttons: where ReloadUI works, the line's Reload asks for no switch of layout, as the session would go on if the game blocked the reload",
+				table.concat(N1.em.calls, ",") == "save" and N1.em.active == 1 and N1.reloads == 1, table.concat(N1.em.calls, ",") .. " " .. N1.em.active)
+		end
+		do
+			local T = later(nil, FLATIN, {}, function(R)
+				R.cvars.taintLog = "1"
+			end)
+			local before = noticeShown(T)
+			T.editMode(true)
+			T.flush()
+			local hidden = not noticeShown(T)
+			T.editMode(false)
+			T.flush()
+			T.run(0.6)
+			check("editmode open: with the game's taint log on, when no game method is followed, the moved-bars line still hides while Edit Mode is open and comes back as it closes",
+				before and hidden and noticeShown(T) and T.ns.TaintLogging() and T.em.saves == 0, tostring(before) .. " " .. tostring(hidden) .. " " .. tostring(noticeShown(T)))
+		end
+		do
+			local BB = { ["barblock.enabled"] = true, ["barblock.bars1"] = "main,bar2,bar3" }
+			local function stow(names, prep)
+				return function(R)
+					forever(R)
+					for _, name in ipairs(names) do
+						R.rawOf[R.env[name]].shown = false
+					end
+					if prep then
+						prep(R)
+					end
+				end
+			end
+			local Q1 = later(nil, FLATIN, BB, stow({ "PossessActionBar" }))
+			local first = noticeShown(Q1)
+			local clicked = gone(Q1)
+			local petRow = rowText(Q1, "PetActionBar", 5)
+			local Q2 = later(carried(Q1), FLATIN, nil, stow({ "PossessActionBar", "PetActionBar" }))
+			local second = noticeShown(Q2)
+			Q2.rawOf[Q2.env.PetActionBar].shown = true
+			Q2.run(0.6)
+			Q2.flush()
+			Q2.run(0.6)
+			local summoned = noticeShown(Q2)
+			Q2.fire("PLAYER_LOGOUT")
+			local Q3 = later(carried(Q2), FLATIN, nil, stow({ "PossessActionBar" }))
+			check("bar block: a pet bar not seen in a session is held but its spot is not saved into the Edit Mode layout: no line then, none when the pet comes out, and none in the next session with the pet out",
+				first and clicked and not second and not summoned and not noticeShown(Q3) and Q2.em.saves == 0 and Q3.em.saves == 0 and Q2.ns.MoverHeld("PetActionBar").held
+				and rowText(Q3, "PetActionBar", 5) == petRow and petRow:find("default=false", 1, true) ~= nil and allClean(Q3),
+				tostring(first) .. " " .. tostring(clicked) .. " " .. tostring(second) .. " " .. tostring(summoned) .. " " .. tostring(noticeShown(Q3)) .. " " .. petRow .. " | " .. rowText(Q3, "PetActionBar", 5))
+			local stacks = Q3.status():match("In a fight the game still stacks: [^\n]*") or ""
+			check("bar block: and the possess bar, never seen, is not named among the bars the game still stacks in a fight, while the pet bar, seen, still is",
+				stacks:find("Pet bar", 1, true) ~= nil and stacks:find("Possess bar", 1, true) == nil, stacks)
+			local OFF = { systems = true, bars = true, layouts = { active = 5, flat = true }, toggles = { false, false, false, false, false, false, false } }
+			local ON = { systems = true, bars = true, layouts = { active = 5, flat = true }, toggles = { true, true, false, false, false, false, false } }
+			local function switches(R)
+				R.sets = {}
+				R.env.SetActionBarToggles = function(...)
+					R.sets[#R.sets + 1] = { ... }
+				end
+			end
+			local function settled(W)
+				W.fire("SETTINGS_LOADED")
+				W.run(0.6)
+				W.flush()
+				W.run(0.6)
+				W.flush()
+				return W
+			end
+			local S1 = settled(later(nil, OFF, BB, stow({ "PossessActionBar" }, switches)))
+			local said = has(outText(S1), "turns on Action bar 2, Action bar 3 in the game's options at the next reload, for the bar blocks.")
+			local planned = S1.ns.MoverHeld("MultiBarBottomLeft").held and S1.ns.MoverHeld("MultiBarBottomRight").held
+			local line1 = noticeShown(S1)
+			local clicked1 = gone(S1)
+			local S2 = settled(later(carried(S1), ON, nil, stow({ "PossessActionBar" }, switches)))
+			check("bar block: bars the block turns on at the next reload are in the block at once, so the first reload keeps them in the layout and the next login with them on gives no line",
+				said and planned and line1 and clicked1 and #S1.sets == 1 and S1.sets[1][1] == true and S1.sets[1][2] == true and not noticeShown(S2) and S2.em.saves == 0 and #S2.sets == 0,
+				tostring(said) .. " " .. tostring(planned) .. " " .. tostring(line1) .. " " .. #S1.sets .. " " .. tostring(noticeShown(S2)) .. " " .. S2.ns.LayoutSpots.NoticeText())
 		end
 	end)
 
@@ -69616,9 +70272,12 @@ function PT.runMsGame()
 	TOC.guard(function()
 		local W = PT.world()
 		local ns = W.ns
+		local before = W.cvars.nameplateShowCastBars
 		for _, row in ipairs(ROWS) do
 			ns.Set(row[1], row[4])
 		end
+		local waits = before ~= nil and W.cvars.nameplateShowCastBars == before
+		W.fire("PLAYER_LOGOUT")
 		local bad = {}
 		for _, row in ipairs(ROWS) do
 			local stored = W.cvars[row[3]]
@@ -69629,7 +70288,8 @@ function PT.runMsGame()
 				bad[#bad + 1] = row[1] .. " reads " .. tostring(value(W, row))
 			end
 		end
-		check("ms-game: each row writes its CVar as a bool, a number, a share of one or the game's text, and reads it back", #bad == 0, joined(bad))
+		check("ms-game: each row writes its CVar as a bool, a number, a share of one or the game's text, and reads it back, Cast bars on nameplates only at the next reload", #bad == 0 and waits,
+			joined(bad) .. " " .. tostring(waits))
 		local saved = {}
 		for _, row in ipairs(ROWS) do
 			saved[#saved + 1] = W.options()[row[1]] ~= nil and row[1] or nil
@@ -71405,7 +72065,7 @@ function PT.runSetup()
 			end
 		end
 		check("setup report: every tip that names a reload need has the field, past the four that say what lasts through a reload, and the field is on no other row", #R.bad == 0, table.concat(R.bad, " | "))
-		check("setup report: the rows with the field are the 31 switches that take full effect after /reload and the 3 rows that apply after it", R.named == 34 and R.off == 31 and R.change == 3,
+		check("setup report: the rows with the field are the 31 switches that take full effect after /reload and the 4 rows that apply after it", R.named == 35 and R.off == 31 and R.change == 4,
 			R.named .. " " .. R.off .. " " .. R.change)
 	end)
 
@@ -73348,7 +74008,7 @@ function PT.runSetup()
 		end
 
 		do
-			local SAID = "Flat UI: turned on Action bar 4 in the game's options for the look you picked."
+			local SAID = "Flat UI: turns on Action bar 4 in the game's options at the next reload, for the look you picked."
 			local function world(name, opts)
 				local W = OWN.world(name, opts or { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [name] = "Default" } } })
 				W.toggles, W.sets = { true, true, false, false, false, false, false }, {}
@@ -73374,14 +74034,17 @@ function PT.runSetup()
 			W.combat = false
 			W.fire("PLAYER_REGEN_ENABLED")
 			W.advance(1)
+			local queued = #W.sets
+			W.fire("PLAYER_LOGOUT")
 			local set = W.sets[1]
-			check("hidden look, Use it with action bars 4 and 5 off in the game's options: bar 4 is turned on, out of combat only, as the look places it, and the rest stay as they were",
-				raw ~= nil and W.ns.Profile() == "Starcaller" and fight == 0 and #W.sets == 1 and set[1] == true and set[2] == true and set[3] == true and set[4] == false
-				and set[5] == false and set[6] == false and set[7] == false and OWN.told(W, SAID) == 1, tostring(fight) .. " " .. #W.sets .. " " .. table.concat(W.out, " | "))
+			check("hidden look, Use it with action bars 4 and 5 off in the game's options: bar 4 is turned on at the next reload in one call, out of combat only, as the look places it, and the rest stay as they were",
+				raw ~= nil and W.ns.Profile() == "Starcaller" and fight == 0 and queued == 0 and #W.sets == 1 and set[1] == true and set[2] == true and set[3] == true and set[4] == false
+				and set[5] == false and set[6] == false and set[7] == false and OWN.told(W, SAID) == 1, tostring(fight) .. " " .. tostring(queued) .. " " .. #W.sets .. " " .. table.concat(W.out, " | "))
 			local M = world("Mara - Realm")
 			local ok = M.ns.Setup.UseReady("starcaller")
 			M.fire("SETTINGS_LOADED")
 			M.advance(1)
+			M.fire("PLAYER_LOGOUT")
 			check("shared look, Mara picks Starcaller with action bars 4 and 5 off: they stay off, as the shared look keeps the action bars as they are",
 				ok and M.ns.Profile() == "Starcaller" and #M.sets == 0 and OWN.told(M, SAID) == 0, tostring(ok) .. " " .. #M.sets)
 			local E = world("Mara - Realm")
@@ -73432,20 +74095,25 @@ function PT.runSetup()
 			L.advance(3)
 			L.fire("SETTINGS_LOADED")
 			L.advance(1)
+			local queuedL = #L.sets
+			L.fire("PLAYER_LOGOUT")
 			local first = L.sets[1]
-			check("hidden look, a later login already using Starcaller with action bars 4 and 5 off: bar 4 is turned on once, with no card, and the character is marked",
-				use ~= nil and marked == 7 and L.ns.Profile() == "Starcaller" and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
+			check("hidden look, a later login already using Starcaller with action bars 4 and 5 off: bar 4 is turned on once, at the next reload, with no card, and the character is marked",
+				use ~= nil and marked == 7 and L.ns.Profile() == "Starcaller" and queuedL == 0 and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
 				and L.env.FlatUICharDB.ownLookBars == 7 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
 			local R = world(key, { saved = SU.deep(L.env.FlatUIDB), char = SU.deep(L.env.FlatUICharDB) })
 			R.advance(3)
 			R.fire("SETTINGS_LOADED")
 			R.advance(1)
+			R.fire("PLAYER_LOGOUT")
 			check("hidden look, the next login after that with action bars 4 and 5 turned off again: they stay off", R.ns.Profile() == "Starcaller" and #R.sets == 0 and OWN.told(R, SAID) == 0, #R.sets .. " " .. table.concat(R.out, " | "))
 			local S2 = world("Mara - Realm", { saved = SU.deep(M.env.FlatUIDB), char = SU.deep(M.env.FlatUICharDB) })
 			S2.advance(3)
 			S2.fire("SETTINGS_LOADED")
 			S2.advance(1)
-			check("shared look, a later login of Mara using Starcaller: action bars 4 and 5 stay off", S2.ns.Profile() == "Starcaller" and #S2.sets == 0 and S2.env.FlatUICharDB.ownLookBars == nil, #S2.sets)
+			S2.fire("PLAYER_LOGOUT")
+			check("shared look, a later login of Mara using Starcaller: action bars 4 and 5 stay off", S2.ns.Profile() == "Starcaller" and #S2.sets == 0 and S2.env.FlatUICharDB.ownLookBars == nil
+				and OWN.told(S2, SAID) == 0, #S2.sets)
 		end
 
 		do
@@ -73476,18 +74144,97 @@ function PT.runSetup()
 				own ~= nil and W.ns.Setup.Stale(own, "Starcaller") == false, tostring(own and W.ns.Setup.Stale(own, "Starcaller")))
 			W.fire("SETTINGS_LOADED")
 			W.advance(1)
+			W.fire("PLAYER_LOGOUT")
 			local set = W.sets[1]
-			check("hidden look with MoveAnything: action bar 5, which that addon places, is not turned on; action bar 4 is",
-				set ~= nil and set[3] == true and set[4] == false and OWN.told(W, "Flat UI: turned on Action bar 4 in the game's options for the look you picked.") == 1,
+			check("hidden look with MoveAnything: action bar 5, which that addon places, is not turned on; action bar 4 is, at the next reload",
+				set ~= nil and set[3] == true and set[4] == false and OWN.told(W, "Flat UI: turns on Action bar 4 in the game's options at the next reload, for the look you picked.") == 1,
 				tostring(set and set[3]) .. " " .. tostring(set and set[4]) .. " " .. table.concat(W.out, " | "))
 			local said = W.slash("giveback")
-			check("hidden look, give back: the action bar Flat UI turned on is off again, the one it found on stays, and the line says it is safe to turn Flat UI off",
-				W.toggles[3] == false and W.toggles[1] == true and W.toggles[2] == true and W.env.FlatUICharDB.gameBars == nil and has(said, "action bar switches")
+			local waiting = W.toggles[3] == true and has(said, "action bar switches come back at the next reload out of a fight.")
+			W.fire("PLAYER_LOGOUT")
+			check("hidden look, give back: the action bar Flat UI turned on is off again at the next reload, the one it found on stays, and the line says it is safe to turn Flat UI off",
+				waiting and W.toggles[3] == false and W.toggles[1] == true and W.toggles[2] == true and W.env.FlatUICharDB.gameBars == nil and has(said, "action bar switches")
 				and has(said, "It is safe to turn Flat UI off now.") and not has(said, "MoveAnything"), said)
+			local TURNS = "Flat UI: turns on Action bar 4 in the game's options at the next reload, for the look you picked."
+			local told = OWN.told(W, TURNS)
 			W.fire("SETTINGS_LOADED")
 			W.ns.BarTurnOn({ "bar4" })
 			W.advance(1)
-			check("hidden look, give back: nothing turns the bar on again until a reload", W.toggles[3] == false, tostring(W.toggles[3]))
+			W.fire("PLAYER_LOGOUT")
+			check("hidden look, give back: nothing turns the bar on again until a reload", W.toggles[3] == false and OWN.told(W, TURNS) == told and W.env.FlatUICharDB.barsOn == nil,
+				tostring(W.toggles[3]) .. " " .. OWN.told(W, TURNS) .. " " .. told)
+			local function barWorld(opts)
+				local X = OWN.world(key, opts or { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [key] = "Default" } } })
+				X.toggles, X.sets = { true, true, false, false, false, false, false }, {}
+				X.env.GetActionBarToggles = function() return unpack(X.toggles, 1, 7) end
+				X.env.SetActionBarToggles = function(...)
+					X.sets[#X.sets + 1] = { ... }
+					for n = 1, 7 do X.toggles[n] = select(n, ...) == true end
+				end
+				return X
+			end
+			local function used(X)
+				X.advance(3)
+				local useRaw, useFrame = OWN.find(X, "Use it")
+				if useRaw then
+					PT.move(X, PT.centre(X, useFrame))
+					SU.click(useRaw)
+				end
+				X.advance(1)
+				X.fire("SETTINGS_LOADED")
+				X.advance(1)
+				return useRaw ~= nil
+			end
+			local P = barWorld()
+			local proxies = {}
+			P.env.Settings = P.env.Settings or {}
+			P.env.Settings.GetSetting = function(variable)
+				if type(variable) == "string" and variable:find("^PROXY_SHOW_ACTIONBAR_") then
+					return { GetValue = function() return false end }
+				end
+				return nil
+			end
+			P.env.Settings.SetValue = function(variable)
+				proxies[#proxies + 1] = tostring(variable)
+			end
+			local pUsed = used(P)
+			local before = #P.sets
+			P.fire("PLAYER_LOGOUT")
+			check("hidden look: with the game's action bar settings registered, Flat UI never sets them: the bar waits for the reload, which makes one SetActionBarToggles call and marks it for give back",
+				pUsed and #proxies == 0 and before == 0 and #P.sets == 1 and P.sets[1][3] == true and P.sets[1][4] == false and P.env.FlatUICharDB.gameBars ~= nil and P.env.FlatUICharDB.gameBars[3] == true
+				and has(P.status(), "Click path: Flat UI turns on Action bar 4 in the game's options at the next reload."), table.concat(proxies, ",") .. " " .. before .. " " .. #P.sets)
+			local Q = barWorld()
+			local qUsed = used(Q)
+			Q.combat = true
+			Q.fire("PLAYER_LOGOUT")
+			local fight = #Q.sets
+			Q.combat = false
+			Q.fire("PLAYER_LOGOUT")
+			check("hidden look: a logout in a fight switches no bar; the next one out of a fight does, once", qUsed and fight == 0 and #Q.sets == 1 and Q.sets[1][3] == true, fight .. " " .. #Q.sets)
+			local F = barWorld()
+			local fUsed = used(F)
+			F.combat = true
+			F.fire("PLAYER_LOGOUT")
+			local fFight, waits = #F.sets, SU.deep(F.env.FlatUICharDB.barsOn)
+			local G = barWorld({ saved = SU.deep(F.env.FlatUIDB), char = SU.deep(F.env.FlatUICharDB) })
+			G.advance(3)
+			G.fire("SETTINGS_LOADED")
+			G.advance(1)
+			local gBefore = #G.sets
+			G.fire("PLAYER_LOGOUT")
+			check("hidden look: when the session with the bar waiting ends in a fight, the bar still waits in the next session, whose reload turns it on once, with no second line",
+				fUsed and fFight == 0 and type(waits) == "table" and waits[3] == true and gBefore == 0 and #G.sets == 1 and G.sets[1][3] == true and OWN.told(G, TURNS) == 0
+				and G.env.FlatUICharDB.barsOn == nil and type(G.env.FlatUICharDB.gameBars) == "table" and G.env.FlatUICharDB.gameBars[3] == true,
+				tostring(fFight) .. " " .. tostring(waits and waits[3]) .. " " .. gBefore .. " " .. #G.sets .. " " .. table.concat(G.out, " | "))
+			local Y = barWorld()
+			local yUsed = used(Y)
+			Y.toggles[3] = true
+			Y.fire("PLAYER_LOGOUT")
+			local yMarked = Y.env.FlatUICharDB.gameBars ~= nil and Y.env.FlatUICharDB.gameBars[3] ~= nil
+			local ySaid = Y.slash("giveback")
+			Y.fire("PLAYER_LOGOUT")
+			check("hidden look: a bar the player turned on before the reload is not counted as turned on by Flat UI, so give back leaves it on",
+				yUsed and #Y.sets == 1 and Y.sets[1][3] == true and not yMarked and Y.toggles[3] == true and not has(ySaid, "action bar switches"), tostring(yMarked) .. " " .. ySaid)
 		end
 	end)
 end
@@ -73518,6 +74265,27 @@ function PT.runForever()
 		C.ns.OpenPanel()
 		C.ns.Reload()
 		check("useaction: reload: in a fight with no secure button the press says to type /reload and calls nothing", C.reloads == 0 and C.ns.BlockedTotal() == 0 and #C.out >= 1 and C.out[#C.out]:find("/reload", 1, true) ~= nil and #C.violations == 0, table.concat(C.out, "|"))
+	end)
+	TOC.guard(function()
+		local W = PT.world()
+		W.env.GetBuildInfo = function() return "1.60.1", "60001", "Oct 1 2026", 16001 end
+		local ran = {}
+		W.ns.LayoutSpots.BeforeReload = function()
+			ran[#ran + 1] = "layout"
+			return true
+		end
+		W.ns.GroupGameNow = function() ran[#ran + 1] = "group" end
+		W.ns.BarSwitchesNow = function() ran[#ran + 1] = "bars" end
+		W.ns.OpenPanel()
+		local overlay = W.secureFrames and W.secureFrames[1]
+		local ok = overlay ~= nil and pcall(overlay.scripts.PreClick, overlay.proxy, "LeftButton", false)
+		check("useaction: reload: on Forever the options window's secure Reload first saves the Edit Mode layout writes waiting, then the game's party and raid options and bar switches, and keeps its /reload",
+			ok and table.concat(ran, ",") == "layout,group,bars" and overlay.attributes.type == "macro" and #W.violations == 0 and #W.errors == 0, table.concat(ran, ","))
+		W.combat = true
+		ran = {}
+		pcall(overlay.scripts.PreClick, overlay.proxy, "LeftButton", false)
+		W.combat = false
+		check("useaction: reload: and in a fight it writes none of the game's options", #ran <= 1 and ran[2] == nil and (ran[1] == nil or ran[1] == "layout"), table.concat(ran, ","))
 	end)
 end
 
@@ -112444,6 +113212,26 @@ TOC.guard(function()
 		R.login()
 		X.fire(R, "ADDON_ACTION_FORBIDDEN", "FlatUI", "UseAction()")
 		check("taintscan: a world without any of it keeps the old status", #X.saved(R) == 0 and has(R.status(), "Blocked by the game: UseAction() (forbidden)") and R.status():match("Blocked by the game[^\n]*$") ~= nil and #R.errors == 0)
+	end)
+
+	TOC.guard(function()
+		local W = X.world()
+		local member, system = { unit = "player" }, { GetName = function() return "PlayerFrame" end }
+		W.env.CompactPartyFrameMember1 = member
+		W.env.EditModeManagerFrame = { registeredSystemFrames = { system } }
+		W.env.DefaultCompactUnitFrameOptions = { displaySelectionHighlight = true, displayAggroHighlight = true }
+		X.mark(member, "isLootObject", "FlatUI")
+		X.mark(member, "optionTable", "FlatUI")
+		X.mark(W.env.EditModeManagerFrame, "layoutInfo", "FlatUI")
+		X.mark(system, "systemInfo", "FlatUI")
+		X.mark(W.env.DefaultCompactUnitFrameOptions, "displaySelectionHighlight", "FlatUI")
+		X.mark(W.env, "CompactUnitFrame_UpdateCenterStatusIcon", "Other")
+		X.fire(W, "ADDON_ACTION_FORBIDDEN", "FlatUI", "TargetUnit()")
+		check("taintscan: the party frames, the Edit Mode systems and the party and raid frame options the game reads are scanned too, each named with the add-on that changed it",
+			X.tainted(W) == "CompactPartyFrameMember1.isLootObject by FlatUI|CompactPartyFrameMember1.optionTable by FlatUI|CompactUnitFrame_UpdateCenterStatusIcon by Other"
+			.. "|DefaultCompactUnitFrameOptions (1 of 2 keys) by FlatUI|EditModeManagerFrame.layoutInfo by FlatUI|PlayerFrame.systemInfo by FlatUI", X.tainted(W))
+		check("taintscan: and the checked line counts them", has(W.status(), "Checked: 96 buttons, 1 bar, 30 globals, 2 mixins, 3 settings, 1 party or raid frame, 1 Edit Mode system."), W.status())
+		clean(W, "taintscan carriers")
 	end)
 end)
 TOC.guard(function()

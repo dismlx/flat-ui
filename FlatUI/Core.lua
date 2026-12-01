@@ -390,8 +390,9 @@ local function CVarText(name)
 	return nil
 end
 
-function ns.CVarGet(def)
-	local raw = CVarText(def.cvar)
+local later = {}
+
+local function CVarParse(def, raw)
 	if raw == nil then
 		return nil
 	end
@@ -414,6 +415,11 @@ function ns.CVarGet(def)
 		end
 	end
 	return nil
+end
+
+function ns.CVarGet(def)
+	local entry = later[def.cvar]
+	return CVarParse(def, entry and entry.text or CVarText(def.cvar))
 end
 
 local function CVarWrite(def, value)
@@ -468,6 +474,13 @@ function ns.CVarSet(def, value, quiet)
 	if text == nil or type(C_CVar) ~= "table" or type(C_CVar.SetCVar) ~= "function" or CVarText(def.cvar) == nil then
 		return false
 	end
+	if def.later then
+		later[def.cvar] = not Same(CVarParse(def, CVarText(def.cvar)), value) and { text = text, book = true } or nil
+		if type(ns.ReloadNoticeUpdate) == "function" then
+			ns.ReloadNoticeUpdate()
+		end
+		return true, value
+	end
 	local kept
 	ns.OutOfCombat(function()
 		if type(ns.GameWrite) == "function" then
@@ -483,6 +496,44 @@ function ns.CVarSet(def, value, quiet)
 		end
 	end)
 	return true, kept
+end
+
+function ns.CVarAtReload(name)
+	for _, def in pairs(defs) do
+		if def.later and def.cvar == name then
+			return true
+		end
+	end
+	return false
+end
+
+function ns.CVarQueue(name, text)
+	if type(name) == "string" and type(text) == "string" then
+		later[name] = { text = text, book = false }
+	end
+end
+
+function ns.CVarsDrop()
+	for name, entry in pairs(later) do
+		if entry.book then
+			later[name] = nil
+		end
+	end
+end
+
+function ns.CVarsNow()
+	if next(later) == nil or InCombatLockdown() or type(C_CVar) ~= "table" or type(C_CVar.SetCVar) ~= "function" then
+		return
+	end
+	local list = later
+	later = {}
+	for name, entry in pairs(list) do
+		if entry.book and type(ns.GameWrite) == "function" then
+			ns.GameWrite(name, C_CVar.SetCVar, name, entry.text)
+		else
+			pcall(C_CVar.SetCVar, name, entry.text)
+		end
+	end
 end
 
 function ns.RowShown(path)
@@ -2121,6 +2172,11 @@ function ns.ReloadLines()
 				if (field == "off" and was == true and now == false) or (field == "change" and was ~= now) then
 					lines[#lines + 1] = { item.label, field, item.path, now, was }
 				end
+			end
+			local wait = item.later and item.cvar and later[item.cvar]
+			if wait and wait.book and item.path and not seen[item.path] then
+				seen[item.path] = true
+				lines[#lines + 1] = { item.label, "change", item.path, CVarParse(item, wait.text), CVarParse(item, CVarText(item.cvar)) }
 			end
 		end
 	end
