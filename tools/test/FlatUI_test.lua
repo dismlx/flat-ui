@@ -25159,6 +25159,18 @@ TOC.guard(function()
 		and TOC.wartEdge(W, closeBox) == "0.48,0.04,0.06", closeBox and TOC.wartEdge(W, closeBox) or "no box")
 	local icon = wraw(W, B.tab).Icon
 	check("window controls: dark: the selected side tab has a crimson edge and a crimson tint", TOC.wartEdge(W, icon) == "0.78,0.06,0.18", TOC.wartEdge(W, icon))
+	local function selectedTint()
+		for _, t in ipairs(TOC.wartPaints(W, B.tab, "OVERLAY")) do
+			if t.shown then
+				return wc(t.color) .. " " .. tostring(t.blend)
+			end
+		end
+		return "none"
+	end
+	local sidebarChecked = wraw(W, W.env.PaperDollSidebarTab1).states.Checked
+	check("window controls: dark: the selected side tab's tint is crimson at 0.3, blended normally", selectedTint() == "0.784,0.063,0.180,0.3 BLEND", selectedTint())
+	check("window controls: dark: a sidebar tab's ticked texture is crimson at 0.3", wc(wraw(W, sidebarChecked).color) == "0.784,0.063,0.180,0.3",
+		wc(wraw(W, sidebarChecked).color))
 	local shirt, head = W.look(N.CharacterShirtSlot), W.look(N.CharacterHeadSlot)
 	check("window controls: dark: an empty item slot's edge is dim, a filled one keeps its quality edge at full strength",
 		shirt and head and shirt.top.color[4] == 0.55 and head.top.color[4] == 1 and wedge(S, "CharacterHeadSlot") == "0.64,0.21,0.93",
@@ -25200,6 +25212,13 @@ TOC.guard(function()
 	W.change("windows.questPages", false)
 	W.flush()
 	check("window art: dark: with Dark quest pages off the parchment stays", wa(W, B.bg) .. wa(W, B.corner) .. wa(W, B.seal) == "111")
+	B.game = { 0.25, 0.15, 0.05 }
+	W.blizzard(function() W.env.QuestInfo_Display() end)
+	check("window art: dark: with Dark quest pages off the quest header and body keep the game's dark text on the parchment",
+		TOC.wrgb(wraw(W, B.header).textColour) == "0.250,0.150,0.050" and TOC.wrgb(wraw(W, B.body).textColour) == "0.100,0.050,0.000",
+		TOC.wrgb(wraw(W, B.header).textColour) .. " " .. TOC.wrgb(wraw(W, B.body).textColour))
+	B.game = { 0.2, 0.1, 0 }
+	W.blizzard(function() W.env.QuestInfo_Display() end)
 	W.change("windows.questPages", true)
 	W.change("windows.theme", "Flat")
 	W.flush()
@@ -25212,6 +25231,8 @@ TOC.guard(function()
 	check("window controls: Flat: the close button's edge and the radio's box and dot are hidden, the radio's art is back",
 		W.look(closeBox).state == "hb" and W.look(radioBox).state == "hb" and not dot.shown and wa(W, wraw(W, radio).states.Normal) == 1)
 	check("window controls: Flat: the side tab edge is the theme border again", TOC.wartEdge(W, icon) == "0.00,0.00,0.00", TOC.wartEdge(W, icon))
+	check("window controls: Flat: the selected side tab's tint and the sidebar's ticked texture are white at 0.3 again",
+		selectedTint() == "1.000,1.000,1.000,0.3 ADD" and wc(wraw(W, sidebarChecked).color) == "1.000,1.000,1.000,0.3", selectedTint() .. " " .. wc(wraw(W, sidebarChecked).color))
 	check("window controls: Flat: the empty slot's edge is at full strength", W.look(N.CharacterShirtSlot).top.color[4] == 1)
 	check("window controls: Flat: the status bar's fill is back, the trough hidden", wa(W, B.fill) == 1 and W.look(bar).state == "hb")
 	check("window art: Flat: the divider, the page art and the stationery are back, the line hidden",
@@ -25246,6 +25267,21 @@ TOC.guard(function()
 	check("window titles: dark: a title the client withholds keeps the game's text, in grey, with no mirror", not mirror.shown and wa(W, B.title) == 1
 		and TOC.wartColour(wraw(W, B.title)) == "0.54,0.53,0.57", TOC.wartColour(wraw(W, B.title)))
 	check("window titles: dark: no error or violation with a withheld title", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+	wraw(W, B.title).fault.text = nil
+	W.change("windows.theme", "Flat")
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	local was = mirror.shown
+	wraw(W, B.title).fault.text = "secret"
+	W.blizzard(function() B.title:SetText("Jon") end)
+	check("window titles: dark: when the game's title turns withheld the mirror hides and the game's title shows in grey",
+		was and not mirror.shown and wa(W, B.title) == 1 and TOC.wartColour(wraw(W, B.title)) == "0.54,0.53,0.57", tostring(was) .. " " .. TOC.wartColour(wraw(W, B.title)))
+	wraw(W, B.title).fault.text = nil
+	W.blizzard(function() B.title:SetText("Jon") end)
+	W.blizzard(function() B.title:Hide() end)
+	local hid = not mirror.shown
+	W.blizzard(function() B.title:Show() end)
+	check("window titles: dark: the mirror hides when the game hides its title and comes back with it", hid and mirror.shown, tostring(hid) .. " " .. tostring(mirror.shown))
 end)
 TOC.guard(function()
 	local S = TOC.wartScene({ options = { ["windows.theme"] = "dark" } })
@@ -25291,7 +25327,139 @@ TOC.guard(function()
 	W.flush()
 	check("talent slots: Flat: the game's border and round mask are back, no edge of ours", wa(W, border) == 1 and #wraw(W, icon).maskList == 1 and W.look(icon).state == "hb",
 		tostring(wa(W, border)) .. " " .. #wraw(W, icon).maskList .. " " .. tostring(W.look(icon) and W.look(icon).state))
+	local back = wraw(W, talents).Background
+	wraw(W, back).atlas = "talents-background-druid-restoration"
+	W.group = "windows"
+	local bottom = W.win.tex(talents, "BottomBar", "talents-background-bottombar")
+	W.group = was
+	W.seal()
+	W.change("windows.bookArt", true)
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	check("talent slots: dark: with Talent window backdrop on, the class picture and the bottom bar stay", wa(W, back) == 1 and wa(W, bottom) == 1,
+		tostring(wa(W, back)) .. " " .. tostring(wa(W, bottom)))
+	W.change("windows.bookArt", false)
+	W.flush()
+	check("talent slots: dark: with it off, both are transparent", wa(W, back) == 0 and wa(W, bottom) == 0, tostring(wa(W, back)) .. " " .. tostring(wa(W, bottom)))
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("talent slots: Flat: the class picture stays transparent as before, the bottom bar the dark theme faded is back", wa(W, back) == 0 and wa(W, bottom) == 1,
+		tostring(wa(W, back)) .. " " .. tostring(wa(W, bottom)))
 	check("talent slots: no error or violation", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+end)
+function TOC.wartExtras(saved)
+	local bits = {}
+	local S = wscene(saved, nil, function(W)
+		local env = W.env
+		local was = W.group
+		W.group = "windows"
+		local cf = env.CharacterFrame
+		bits.hidden = W.win.tex(cf, nil, "Options_HorizontalDivider", { hidden = true })
+		wraw(W, bits.hidden).IsForbidden = function() return false end
+		wraw(W, bits.hidden).width, wraw(W, bits.hidden).height = 200, 4
+		bits.expand = W.win.button(cf, nil, { width = 24, height = 24 })
+		bits.expandNormal = W.win.state(bits.expand, "Normal", "RedButton-Expand")
+		W.win.state(bits.expand, "Pushed", "RedButton-Expand-Pressed")
+		W.win.state(bits.expand, "Highlight", "RedButton-Highlight")
+		bits.menuText = wraw(W, wraw(W, env.GameMenuFrame).Header).Text
+		wraw(W, bits.menuText).IsForbidden = function() return false end
+		wraw(W, bits.menuText).text = "Game Menu"
+		local letter, lr = W.win.frame(env.OpenMailFrame, nil, { name = "OpenMailBodyText" })
+		lr.inks = { P = { 0.1, 0.1, 0.1 }, H1 = { 0.3, 0.1, 0 }, H2 = { 0.3, 0.1, 0 }, H3 = { 0.3, 0.1, 0 } }
+		lr.SetTextColor = function(_, tag, r, g, b) lr.inks[tag] = { r, g, b } end
+		lr.GetTextColor = function(_, tag) local c = lr.inks[tag] return c[1], c[2], c[3], 1 end
+		bits.letter, bits.lr = letter, lr
+		env.QuestLogQuests_Update = function() end
+		local scroll, sr = W.win.frame(env.UIParent, nil, { name = "QuestScrollFrame" })
+		local head = W.win.frame(scroll, nil, {})
+		bits.headArt = W.win.tex(head, nil, "QuestLog-Header-BG")
+		bits.headText = W.win.font(head, nil, {})
+		wraw(W, bits.headText).textColour = { 1, 0.82, 0, 1 }
+		sr.headerFramePool = { EnumerateActive = function() return pairs({ [head] = true }) end }
+		env.MenuTemplates = { CreateSelectionTextures = function() end }
+		bits.menuItem = W.win.frame(env.UIParent, nil, {})
+		bits.tick = W.win.tex(bits.menuItem, "leftTexture2", nil)
+		bits.model = W.win.frame(env.QuestFrame, nil, { name = "QuestModelScene", width = 200, height = 300 })
+		local book = wraw(W, env.PlayerSpellsFrame).SpellBookFrame
+		local paged, pr = W.win.frame(book, "PagedSpellsFrame", {})
+		local controls = W.win.frame(paged, "PagingControls", {})
+		bits.pageText = W.win.font(controls, "PageText", {})
+		local category = W.win.frame(paged, nil, {})
+		bits.bookHeader = W.win.font(category, "Text", {})
+		local spell = W.win.frame(paged, nil, {})
+		W.win.font(spell, "Name", {})
+		local slot = W.win.button(spell, "Button", { width = 36, height = 36 })
+		bits.spellIcon = W.win.tex(slot, "Icon", nil)
+		W.win.mask(slot, "IconMask", nil, { bits.spellIcon })
+		bits.spellBorder = W.win.tex(slot, "Border", nil)
+		pr.frames = { category, spell }
+		W.group = was
+		W.seal()
+	end)
+	S.bits = bits
+	return S
+end
+TOC.guard(function()
+	local S = TOC.wartExtras({ options = { ["windows.theme"] = "dark" } })
+	local W, B = S.W, S.bits
+	check("window art extras: the scene logs in without an error or a violation", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+	local function lines()
+		local n = 0
+		for _, t in ipairs(wowned(W, W.env.CharacterFrame)) do
+			if t.layer == "ARTWORK" and t.sublevel == 7 and t.shown and t.color and wc(t.color) == "0.478,0.039,0.063,1" then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	local before = lines()
+	W.blizzard(function() B.hidden:Show() end)
+	local shownLines = lines()
+	W.blizzard(function() B.hidden:Hide() end)
+	check("window art: dark: a divider the game hides has no line of ours; shown, its line shows; hidden again, the line goes",
+		wa(W, B.hidden) == 0 and shownLines == before + 1 and lines() == before, tostring(wa(W, B.hidden)) .. " " .. before .. " " .. shownLines .. " " .. lines())
+	local expandBox = wboxes(W, B.expand)[1]
+	check("window controls: dark: a map expand button is a square with a #7A0A10 edge, its red art transparent",
+		expandBox ~= nil and W.look(expandBox) ~= nil and W.look(expandBox).state == "SB" and TOC.wartEdge(W, expandBox) == "0.48,0.04,0.06" and wa(W, B.expandNormal) == 0,
+		expandBox and TOC.wartEdge(W, expandBox) .. " " .. tostring(wa(W, B.expandNormal)) or "no box")
+	local menuMirror = TOC.wartMirror(W, B.menuText)
+	check("window titles: dark: the game menu's header is a mirror reading GAME MENU in grey, the game's header text transparent",
+		menuMirror ~= nil and menuMirror.text == "GAME MENU" and menuMirror.shown and TOC.wrgb(menuMirror.textColour) == "0.541,0.529,0.573" and wa(W, B.menuText) == 0,
+		menuMirror and (tostring(menuMirror.text) .. " " .. tostring(menuMirror.shown)) or "no mirror")
+	check("window art: dark: a letter's body is light and its headings crimson", TOC.wrgb(B.lr.inks.P) == "0.949,0.941,1.000" and TOC.wrgb(B.lr.inks.H1) == "0.784,0.063,0.180"
+		and TOC.wrgb(B.lr.inks.H3) == "0.784,0.063,0.180", TOC.wrgb(B.lr.inks.P) .. " " .. TOC.wrgb(B.lr.inks.H1))
+	W.blizzard(function() B.letter:SetTextColor("P", 0.2, 0.2, 0.2) end)
+	W.fireScript(W.env.OpenMailFrame, "OnShow")
+	W.flush()
+	check("window art: dark: a new letter's body is light again", TOC.wrgb(B.lr.inks.P) == "0.949,0.941,1.000", TOC.wrgb(B.lr.inks.P))
+	W.blizzard(function() W.env.QuestLogQuests_Update() end)
+	check("window art: dark: a quest log header's art is transparent and its text crimson", wa(W, B.headArt) == 0 and TOC.wrgb(wraw(W, B.headText).textColour) == "0.784,0.063,0.180",
+		tostring(wa(W, B.headArt)) .. " " .. TOC.wrgb(wraw(W, B.headText).textColour))
+	W.blizzard(function() W.env.MenuTemplates.CreateSelectionTextures(B.menuItem) end)
+	check("window controls: dark: a menu's tick is crimson", wraw(W, B.tick).desaturated == true and TOC.wrgb(wraw(W, B.tick).vertex, 4) == "0.784,0.063,0.180,1.000",
+		TOC.wrgb(wraw(W, B.tick).vertex, 4))
+	check("window art: dark: the quest giver's model has a square #7A0A10 edge", W.look(B.model) ~= nil and W.look(B.model).state == "SB" and TOC.wartEdge(W, B.model) == "0.48,0.04,0.06",
+		TOC.wartEdge(W, B.model))
+	check("spellbook: dark: a category header is crimson and the page number grey", TOC.wrgb(wraw(W, B.bookHeader).textColour) == "0.784,0.063,0.180"
+		and TOC.wrgb(wraw(W, B.pageText).textColour) == "0.722,0.706,0.745", TOC.wrgb(wraw(W, B.bookHeader).textColour) .. " " .. TOC.wrgb(wraw(W, B.pageText).textColour))
+	check("spell slots: dark: a spell is square with a #7A0A10 edge, its round mask gone and its border transparent",
+		TOC.wartEdge(W, B.spellIcon) == "0.48,0.04,0.06" and #wraw(W, B.spellIcon).maskList == 0 and wa(W, B.spellBorder) == 0,
+		TOC.wartEdge(W, B.spellIcon) .. " " .. #wraw(W, B.spellIcon).maskList .. " " .. tostring(wa(W, B.spellBorder)))
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("window controls: Flat: the expand button's square is hidden and its red art back", W.look(expandBox).state == "hb" and wa(W, B.expandNormal) == 1)
+	check("window titles: Flat: the game menu's mirror is hidden and its header text back", not menuMirror.shown and wa(W, B.menuText) == 1)
+	check("window art: Flat: the letter has the colours the game set last", TOC.wrgb(B.lr.inks.P) == "0.200,0.200,0.200" and TOC.wrgb(B.lr.inks.H1) == "0.300,0.100,0.000",
+		TOC.wrgb(B.lr.inks.P) .. " " .. TOC.wrgb(B.lr.inks.H1))
+	check("window art: Flat: the quest log header's art and gold text are back", wa(W, B.headArt) == 1 and TOC.wrgb(wraw(W, B.headText).textColour) == "1.000,0.820,0.000",
+		TOC.wrgb(wraw(W, B.headText).textColour))
+	check("window art: Flat: the model's edge is hidden", W.look(B.model).state == "hb")
+	check("spellbook: Flat: the category header and the page number are gold again", TOC.wrgb(wraw(W, B.bookHeader).textColour) == "1.000,0.820,0.000"
+		and TOC.wrgb(wraw(W, B.pageText).textColour) == "1.000,0.820,0.000", TOC.wrgb(wraw(W, B.bookHeader).textColour) .. " " .. TOC.wrgb(wraw(W, B.pageText).textColour))
+	check("spell slots: Flat: the round mask and border are back, no edge of ours", #wraw(W, B.spellIcon).maskList == 1 and wa(W, B.spellBorder) == 1 and W.look(B.spellIcon).state == "hb")
+	W.blizzard(function() B.hidden:Show() end)
+	check("window art: Flat: a divider the game shows has no line of ours", lines() == 0 and wa(W, B.hidden) == 1)
+	check("window art extras: no error or violation through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 end)
 
 TOC.guard(function()
@@ -67467,13 +67635,79 @@ function PT.runSetup()
 			and TOC.wrgb(title.textColour) == "0.541,0.529,0.573", tostring(title.text) .. " " .. tostring(title.fontObject) .. " " .. TOC.wrgb(title.textColour))
 		check("own windows: dark: the options and setup window is near-black #070709 with panels in #12080A", ("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("window")) == "0.027,0.027,0.035"
 			and ("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("card")) == "0.071,0.031,0.039", ("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("window")))
+		local frame = PT.window(W)
+		local function glow()
+			local n = 0
+			for _, t in ipairs(wowned(W, frame)) do
+				n = n + ((t.layer == "BACKGROUND" and t.sublevel == -8 and not t.allPoints and t.shown) and 1 or 0)
+			end
+			return n
+		end
+		local function edge()
+			local edges = W.edgesOn(frame)
+			local c = #edges == 4 and edges[1].shown and edges[1].color
+			return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none"
+		end
+		check("own windows: dark: the options window's edge is #7A0A10 with the faint glow round it", edge() == "0.478,0.039,0.063" and glow() > 0, edge() .. " " .. glow())
 		W.change("windows.theme", "Flat")
 		W.flush()
 		check("own titles: Flat: setup's bar title has its own words, font and colour back", title.text == "Flat UI setup" and title.fontObject ~= "GameFontNormalSmall",
 			tostring(title.text) .. " " .. tostring(title.fontObject))
 		check("own windows: Flat: the options window has its own tone again", ("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("window")) == "0.090,0.098,0.082",
 			("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("window")))
+		check("own windows: Flat: the options window has no drawn edge again, as its own look has none, and the glow is hidden", edge() == "none" and glow() == 0,
+			edge() .. " " .. glow())
 		check("own windows: no error or violation through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+	end)
+
+	TOC.guard(function()
+		local W = PT.world({ saved = { options = { ["windows.theme"] = "dark", ["chat.enabled"] = true, ["trinkets.enabled"] = true, ["questlines.enabled"] = true } } })
+		local create = W.env.CreateFrame
+		W.env.CreateFrame = function(...)
+			local frame = create(...)
+			local raw = W.rawOf[frame]
+			if raw then
+				for _, name in ipairs({ "SetResizable", "RegisterForClicks", "SetResizeBounds", "RegisterForDrag", "SetClampedToScreen", "SetToplevel", "SetDontSavePosition" }) do
+					if raw[name] == nil then
+						raw[name] = function() end
+					end
+				end
+			end
+			return frame
+		end
+		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.56" } }) do
+			pcall(W.ns[pair[1]], pair[2])
+		end
+		W.flush()
+		local function find(words)
+			for _, frame in ipairs(W.addonFrames) do
+				for _, fs in ipairs(W.rawOf[frame].fonts or {}) do
+					if fs.text == words then
+						return fs
+					end
+				end
+			end
+		end
+		local titles, missing = {}, {}
+		for _, words in ipairs({ "GEAR", "FINDER", "TRINKETS", "QUEST LINES", "WHAT'S NEW" }) do
+			local fs = find(words)
+			if fs and fs.fontObject == "GameFontNormalSmall" and TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" then
+				titles[#titles + 1] = fs
+			else
+				missing[#missing + 1] = words .. (fs and (" " .. tostring(fs.fontObject) .. " " .. TOC.wrgb(fs.textColour)) or "")
+			end
+		end
+		check("own titles: dark: the gear, finder, trinket queue, quest lines and what's new windows read GEAR, FINDER, TRINKETS, QUEST LINES and WHAT'S NEW in dim grey at GameFontNormalSmall",
+			#titles == 5, table.concat(missing, "|"))
+		W.change("windows.theme", "Flat")
+		W.flush()
+		local words = {}
+		for _, fs in ipairs(titles) do
+			words[#words + 1] = tostring(fs.text) .. (TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" and " grey" or "")
+		end
+		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.56",
+			table.concat(words, "|"))
+		check("own titles: no error or violation in those windows through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	end)
 
 	TOC.guard(function()

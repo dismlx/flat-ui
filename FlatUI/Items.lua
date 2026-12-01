@@ -119,6 +119,10 @@ local function OnTitleColour(frame)
 	end
 end
 
+function Items.Mirror(frame, text, live)
+	Items.mirrored = ns.WindowArtTitle(frame, text, live) == true
+end
+
 function Items.Title(frame, on)
 	local text = TitleOf(frame)
 	if text == nil then
@@ -126,7 +130,8 @@ function Items.Title(frame, on)
 	end
 	local spec = {}
 	local live = on and not refused.titles
-	local mirrored = ns.WindowArtTitle ~= nil and ns.WindowArtTitle(frame, text, live) == true
+	Items.mirrored = false
+	local mirrored = ns.WindowArtTitle ~= nil and ns.EachPart(KEY, "window titles", Items.Mirror, frame, text, live) == true and Items.mirrored
 	if mirrored then
 		live = false
 	end

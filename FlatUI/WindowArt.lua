@@ -16,11 +16,12 @@ local A = { arts = setmetatable({}, { __mode = "k" }), inks = setmetatable({}, {
 	QUEST_BODY = { "QuestInfoDescriptionText", "QuestInfoObjectivesText", "QuestInfoGroupSize", "QuestInfoRewardText", "QuestInfoTimerText",
 		"QuestInfoSpellObjectiveLearnLabel", "QuestInfoQuestType" },
 	REWARD_TEXTS = { "ItemChooseText", "ItemReceiveText", "PlayerTitleText" },
-	MAX_DEPTH = 10, MAX_FRAMES = 1500, PROBE_SIZE = 24, PROBE_LINES = 40 }
+	SHOWN = { "Show", "Hide", "SetShown" }, MAX_DEPTH = 10, MAX_FRAMES = 1500, PROBE_SIZE = 24, PROBE_LINES = 40 }
 local ATLAS = {
-	pages = { "^questbg%-", "^questdetailsbackgrounds", "^questlog%-main%-background", "^questlog%-frame$", "^questlog%-frame%-filigree", "^questlog%-frame%-gradient",
-		"^questlog%-reward%-", "^storyheader%-bg", "^profession%-background", "^professions%-background", "^professions%-qualitypane%-bg",
-		"^talents%-background", "^talents%-inner%-frame", "^spellbook%-page" },
+	pages = { { "^questbg%-", "questPages" }, { "^questdetailsbackgrounds", "questPages" }, { "^questlog%-main%-background" }, { "^questlog%-frame$" },
+		{ "^questlog%-frame%-filigree" }, { "^questlog%-frame%-gradient" }, { "^questlog%-reward%-" }, { "^storyheader%-bg" }, { "^profession%-background" },
+		{ "^professions%-background" }, { "^professions%-qualitypane%-bg" }, { "^talents%-background", nil, "bookArt" }, { "^talents%-inner%-frame", nil, "bookArt" },
+		{ "^spellbook%-page", nil, "bookPages" } },
 	dividers = { "devider", "divider", "^ui%-frame%-btndivmiddle" },
 	buttons = { { "^redbutton%-expand", "up" }, { "^redbutton%-condense", "down" }, { "^questcollapse%-show", "left" }, { "^questcollapse%-hide", "right" } },
 }
@@ -29,13 +30,16 @@ local ART = {
 		{ "art", "@QuestMapFrame.QuestsFrame.Background" }, { "art", "@QuestMapFrame.QuestsFrame.Edge" },
 		{ "art", "@QuestMapFrame.QuestsFrame.BorderFrame.Border" }, { "art", "@QuestMapFrame.QuestsFrame.BorderFrame.TopDetail" },
 		{ "art", "@QuestMapFrame.QuestsFrame.BorderFrame.Shadow" }, { "art", "@QuestMapFrame.QuestsFrame.StoryHeader.Background" },
+		{ "art", "@QuestMapFrame.QuestSessionManagement.BG" }, { "arts", "@QuestMapFrame.DetailsFrame.BackFrame" }, { "art", "@QuestLogCount.Left" },
+		{ "art", "@QuestLogCount.Middle" }, { "art", "@QuestLogCount.Right" }, { "box", "@QuestLogCount" }, { "quiet", "@QuestLogQuestCount" },
 		{ "art", "@QuestMapFrame.QuestsFrame.StoryHeader.HighlightTexture" }, { "art", "@QuestMapFrame.DetailsFrame.BorderFrame.Border" },
 		{ "art", "@QuestMapFrame.DetailsFrame.BorderFrame.TopDetail" }, { "art", "@QuestMapFrame.DetailsFrame.RewardsFrameContainer.RewardsFrame.Top" },
 		{ "art", "@QuestMapFrame.DetailsFrame.RewardsFrameContainer.RewardsFrame.Bottom" },
 		{ "art", "@QuestMapFrame.DetailsFrame.RewardsFrameContainer.RewardsFrame.Background" }, { "art", "@QuestMapFrame.VerticalSeparator" },
 		{ "art", "@QuestMapFrame.DetailsFrame.Bg", "questPages" }, { "art", "@QuestMapFrame.DetailsFrame.SealMaterialBG", "questPages" },
 		{ "rule", "@QuestMapFrame.QuestsFrame.Separator.Divider" }, { "rule", "@QuestMapFrame.QuestsFrame.StoryHeader.Divider" },
-		{ "header", "@QuestMapFrame.QuestsFrame.StoryHeader.Text" }, { "header", "@QuestMapFrame.DetailsFrame.RewardsFrameContainer.RewardsFrame.Label" },
+		{ "header", "@QuestMapFrame.QuestsFrame.StoryHeader.Text" },
+		{ "header", "@QuestMapFrame.DetailsFrame.RewardsFrameContainer.RewardsFrame.Label", "questPages" },
 		{ "quiet", "@QuestMapFrame.QuestsFrame.StoryHeader.Progress" },
 		{ "up", "BorderFrame.MaximizeMinimizeFrame.MaximizeButton" }, { "down", "BorderFrame.MaximizeMinimizeFrame.MinimizeButton" },
 		{ "left", "SidePanelToggle.OpenButton" }, { "right", "SidePanelToggle.CloseButton" },
@@ -46,9 +50,10 @@ local ART = {
 		{ "material", "@QuestFrameGreetingPanel" },
 		{ "art", "@QuestModelScene.ModelBackground" }, { "art", "@QuestModelScene.ModelNameDivider" }, { "art", "@QuestModelScene.ShadowOverlay" },
 		{ "art", "@QuestModelScene.ModelNameBackground" }, { "art", "@QuestModelScene.ModelTextFrame.TextBackground" }, { "art", "@QuestModelScene.Border" },
-		{ "art", "@QuestModelScene.TopBarBg" },
-		{ "header", "@QuestProgressTitleText" }, { "header", "@QuestProgressRequiredItemsText" }, { "header", "@CurrentQuestsText" },
-		{ "header", "@AvailableQuestsText" }, { "body", "@QuestProgressText" }, { "body", "@GreetingText" },
+		{ "art", "@QuestModelScene.TopBarBg" }, { "box", "@QuestModelScene" },
+		{ "header", "@QuestProgressTitleText", "questPages" }, { "header", "@QuestProgressRequiredItemsText", "questPages" },
+		{ "header", "@CurrentQuestsText", "questPages" }, { "header", "@AvailableQuestsText", "questPages" }, { "body", "@QuestProgressText", "questPages" },
+		{ "body", "@GreetingText", "questPages" },
 	},
 	GossipFrame = {
 		{ "art", "Background", "questPages" }, { "material", "GreetingPanel" }, { "bar", "FriendshipStatusBar" },
@@ -56,7 +61,8 @@ local ART = {
 	ItemTextFrame = {
 		{ "art", "@ItemTextFramePageBg", "questPages" }, { "art", "@ItemTextMaterialTopLeft", "questPages" }, { "art", "@ItemTextMaterialTopRight", "questPages" },
 		{ "art", "@ItemTextMaterialBotLeft", "questPages" }, { "art", "@ItemTextMaterialBotRight", "questPages" }, { "bar", "@ItemTextStatusBar" },
-		{ "quiet", "@ItemTextCurrentPage" }, { "left", "@ItemTextPrevPageButton" }, { "right", "@ItemTextNextPageButton" }, { "html", "@ItemTextPageText" },
+		{ "quiet", "@ItemTextCurrentPage" }, { "left", "@ItemTextPrevPageButton" }, { "right", "@ItemTextNextPageButton" },
+		{ "html", "@ItemTextPageText", "questPages" },
 	},
 	MailFrame = {
 		{ "art", "@InboxFrameBg" }, { "art", "@SendStationeryBackgroundLeft" }, { "art", "@SendStationeryBackgroundRight" },
@@ -72,11 +78,14 @@ local ART = {
 		{ "art", "TalentsFrame.Clouds1", nil, "bookArt" }, { "art", "TalentsFrame.Clouds2", nil, "bookArt" },
 		{ "art", "TalentsFrame.AirParticlesClose", nil, "bookArt" }, { "art", "TalentsFrame.AirParticlesFar", nil, "bookArt" },
 		{ "rule", "TalentsFrame.DividerHorizontalLeft" }, { "rule", "TalentsFrame.DividerHorizontalRight" }, { "rule", "TalentsFrame.DividerVerticalLeft" },
-		{ "rule", "TalentsFrame.DividerVerticalRight" },
+		{ "rule", "TalentsFrame.DividerVerticalRight" }, { "art", "TalentsFrame.ClassCurrencyDisplay.Border", nil, "bookArt" },
+		{ "box", "TalentsFrame.ClassCurrencyDisplay.Border", nil, "bookArt" }, { "art", "TalentsFrame.ActiveSpec.MainRing", nil, "bookArt" },
+		{ "art", "TalentsFrame.ActiveSpec.TextBackground", nil, "bookArt" }, { "box", "TalentsFrame.ActiveSpec.Icon", nil, "bookArt" },
 	},
 	GameMenuFrame = { { "title", "Header.Text" } },
 	ColorPickerFrame = { { "title", "Header.Text" } },
 	ChatConfigFrame = { { "title", "Header.Text" } },
+	SettingsPanel = { { "title", "NineSlice.Text" } },
 }
 for index = 1, 4 do
 	ART["StaticPopup" .. index] = { { "rule", "Separator" } }
@@ -142,45 +151,54 @@ function A.Ink(text, role, fresh)
 	end
 end
 
-function A.Text(text, role, group, fresh)
+function A.Wants(spec)
+	return Dark() and On(spec.group) and (spec.need == nil or Opt(spec.need) == true) and not (spec.unless and Opt(spec.unless) == true)
+end
+
+function A.Text(text, role, group, fresh, need)
 	if not K.Usable(text) then
 		return
 	end
-	A.texts[text] = { role = role, group = group }
-	A.Ink(text, Dark() and On(group) and role or nil, fresh)
+	local spec = { role = role, group = group, need = need }
+	A.texts[text] = spec
+	A.Ink(text, A.Wants(spec) and role or nil, fresh)
 end
 
-function A.Html(html, group)
+function A.Repaint(text, spec)
+	A.Ink(text, A.Wants(spec) and spec.role or nil)
+end
+
+function A.Html(html, group, need)
 	if not (K.Usable(html) and type(html.SetTextColor) == "function") then
 		return
 	end
 	local rec = A.html[html]
 	if rec == nil then
-		rec = { group = group, kept = {} }
+		rec = { group = group, need = need, kept = {}, wrote = {} }
 		A.html[html] = rec
 	end
-	local dark = Dark() and On(rec.group)
+	local dark = A.Wants(rec)
 	for tag, role in pairs(A.TAGS) do
 		local r, g, b = A.RGB(dark and role or nil)
 		if r then
-			if rec.kept[tag] == nil and type(html.GetTextColor) == "function" then
+			if type(html.GetTextColor) == "function" then
 				local ok, gr, gg, gb = pcall(html.GetTextColor, html, tag)
-				if ok and ns.Finite(gr) and ns.Finite(gg) and ns.Finite(gb) then
+				if ok and ns.Finite(gr) and ns.Finite(gg) and ns.Finite(gb) and not A.Near(rec.wrote[tag], gr, gg, gb) then
 					rec.kept[tag] = { gr, gg, gb }
 				end
 			end
+			rec.wrote[tag] = { r, g, b }
 			pcall(html.SetTextColor, html, tag, r, g, b)
 		elseif rec.kept[tag] then
 			local was = rec.kept[tag]
-			rec.kept[tag] = nil
+			rec.kept[tag], rec.wrote[tag] = nil, nil
 			pcall(html.SetTextColor, html, tag, was[1], was[2], was[3])
 		end
 	end
 end
 
 function A.PaintArt(region, spec)
-	local fade = Dark() and On(spec.group) and (spec.need == nil or Opt(spec.need) == true) and not (spec.unless and Opt(spec.unless) == true)
-	K.Fade(region, fade)
+	K.Fade(region, A.Wants(spec))
 end
 
 function A.Art(region, group, need, unless)
@@ -200,11 +218,11 @@ end
 
 function A.PaintRule(region, rec)
 	local dark = Dark() and On(rec.group)
-	if dark and rec.line == nil and not InCombatLockdown() then
+	local width, height = K.SizeOf(region)
+	if dark and rec.line == nil and width and not InCombatLockdown() then
 		local parent = K.ParentOf(region)
-		local width, height = K.SizeOf(region)
 		rec.line = false
-		if parent and width and not ns.Forbidden(parent) and type(parent.CreateTexture) == "function" then
+		if parent and not ns.Forbidden(parent) and type(parent.CreateTexture) == "function" then
 			local line = K.Mine(parent:CreateTexture(nil, "ARTWORK", nil, 7))
 			local px = ns.Pixels(parent, 1)
 			if height > width then
@@ -217,13 +235,23 @@ function A.PaintRule(region, rec)
 				line:SetHeight(px)
 			end
 			rec.line = line
+			for _, method in ipairs(A.SHOWN) do
+				ns.Follow(region, method, A.RuleShown)
+			end
 		end
 	end
 	K.Fade(region, dark and rec.line ~= nil and rec.line ~= false)
 	if rec.line then
 		local r, g, b = ns.WindowColour("general.border")
 		rec.line:SetColorTexture(r, g, b, 1)
-		rec.line:SetShown(dark)
+		rec.line:SetShown(dark and K.Shown(region))
+	end
+end
+
+function A.RuleShown(region)
+	local rec = A.rules[region]
+	if rec and rec.line then
+		ns.EachPart(KEY, "dividers", A.PaintRule, region, rec)
 	end
 end
 
@@ -252,7 +280,12 @@ end
 
 function A.TitleChanged(text)
 	local rec = A.mirrors[text]
-	if rec and rec.on then
+	if not (rec and rec.on) then
+		return
+	end
+	if rec.frame and ns.Items and ns.Items.Title then
+		ns.EachPart(KEY, "window titles", ns.Items.Title, rec.frame, true)
+	else
 		ns.EachPart(KEY, "window titles", ns.WindowArtTitle, rec.frame, text, true)
 	end
 end
@@ -272,6 +305,9 @@ function A.Mirror(text)
 	mirror:Hide()
 	ns.Follow(text, "SetText", A.TitleChanged)
 	ns.Follow(text, "SetFormattedText", A.TitleChanged)
+	for _, method in ipairs(A.SHOWN) do
+		ns.Follow(text, method, A.TitleChanged)
+	end
 	return { mirror = mirror }
 end
 
@@ -295,7 +331,7 @@ function ns.WindowArtTitle(frame, text, on)
 		if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
 			rec.mirror:SetTextColor(r, g, b, 1)
 		end
-		rec.mirror:Show()
+		rec.mirror:SetShown(K.Shown(text))
 		K.Fade(text, true, true)
 		return true
 	end
@@ -338,6 +374,14 @@ function A.Material(host, group)
 	end
 end
 
+function A.Arts(frame, group)
+	if not ns.Forbidden(frame) and type(frame.GetRegions) == "function" then
+		for _, region in ipairs({ frame:GetRegions() }) do
+			A.Art(region, group)
+		end
+	end
+end
+
 function A.Entry(root, def, entry)
 	local role, target = entry[1], A.Find(root, entry[2])
 	if target == nil then
@@ -350,10 +394,14 @@ function A.Entry(root, def, entry)
 		A.Rule(target, group)
 	elseif role == "material" then
 		A.Material(target, group)
+	elseif role == "arts" then
+		A.Arts(target, group)
+	elseif role == "box" then
+		K.Style("darkBox", K.IsTexture(target) and K.ParentOf(target) or target, group, { target = target, unless = entry[4] })
 	elseif role == "header" or role == "body" or role == "quiet" then
-		A.Text(target, role, group)
+		A.Text(target, role, group, nil, entry[3])
 	elseif role == "html" then
-		A.Html(target, group)
+		A.Html(target, group, entry[3])
 	elseif role == "title" then
 		A.Header(target, group)
 	elseif role == "bar" then
@@ -377,6 +425,25 @@ end
 function A.Matches(atlas, list)
 	for _, pattern in ipairs(list) do
 		if atlas:find(pattern) then
+			return true
+		end
+	end
+	return false
+end
+
+function A.Page(atlas)
+	for _, entry in ipairs(ATLAS.pages) do
+		if atlas:find(entry[1]) then
+			return entry
+		end
+	end
+	return nil
+end
+
+function A.Kept(frame, region)
+	local own = K.styled[frame] and K.styled[frame].fades
+	for _, item in ipairs(own and own.list or {}) do
+		if item == region then
 			return true
 		end
 	end
@@ -415,9 +482,10 @@ function A.Regions(frame, group)
 	end
 	for _, region in ipairs({ frame:GetRegions() }) do
 		if K.IsTexture(region) and not ns.Own[region] then
-			local atlas = A.Atlas(region)
-			if atlas and A.Matches(atlas, ATLAS.pages) then
-				A.Art(region, group)
+			local atlas = not A.Kept(frame, region) and A.Atlas(region)
+			local page = atlas and A.Page(atlas)
+			if page then
+				A.Art(region, group, page[2], page[3])
 			elseif atlas and A.Matches(atlas, ATLAS.dividers) then
 				A.Rule(region, group)
 			end
@@ -546,6 +614,19 @@ K.Kind("radio", "radio buttons", "checks",
 			local ok, checked = pcall(frame.GetChecked, frame)
 			K.Show(own.dot, dark and ok and not ns.IsSecret(checked) and checked == true)
 		end
+	end)
+
+K.Kind("darkBox", "window boxes", nil,
+	function(frame, own, flag)
+		own.target, own.unless = flag.target, flag.unless
+	end,
+	function(frame, own, on)
+		local dark = on and ns.ThemeDark() and not (own.unless and Opt(own.unless) == true)
+		if dark and not own.made and K.Usable(own.target) and A.Allowed(frame) then
+			own.made = true
+			K.Outlined(own, frame, own.target, "panel", false, "dark")
+		end
+		K.Reveal(own, dark)
 	end)
 
 function A.RadioChanged(frame)
@@ -707,22 +788,23 @@ function A.Tick(frame)
 	end
 end
 
-function A.QuestInfo()
+function A.QuestInfo(_, _, _, _, mapView)
 	if not Dark() then
 		return
 	end
+	local group = mapView == true and "maps" or "npc"
 	for _, name in ipairs(A.QUEST_HEADERS) do
-		A.Text(rawget(_G, name), "header", "npc", true)
+		A.Text(rawget(_G, name), "header", group, true, "questPages")
 	end
 	local rewards = rawget(_G, "QuestInfoRewardsFrame")
-	A.Text(K.Part(rewards, "Header"), "header", "npc", true)
+	A.Text(K.Part(rewards, "Header"), "header", group, true, "questPages")
 	for _, name in ipairs(A.QUEST_BODY) do
-		A.Text(rawget(_G, name), "body", "npc", true)
+		A.Text(rawget(_G, name), "body", group, true, "questPages")
 	end
 	for _, key in ipairs(A.REWARD_TEXTS) do
-		A.Text(K.Part(rewards, key), "body", "npc", true)
+		A.Text(K.Part(rewards, key), "body", group, true, "questPages")
 	end
-	A.Text(K.Part(rawget(_G, "QuestInfoSealFrame"), "Text"), "body", "npc", true)
+	A.Text(K.Part(rawget(_G, "QuestInfoSealFrame"), "Text"), "body", group, true, "questPages")
 end
 
 function A.SetMaterial(frame)
@@ -762,7 +844,7 @@ end
 
 function A.Book()
 	if Dark() then
-		A.Html(rawget(_G, "ItemTextPageText"), "npc")
+		A.Html(rawget(_G, "ItemTextPageText"), "npc", "questPages")
 	end
 end
 
@@ -782,13 +864,13 @@ end
 
 function A.TitleColour(text)
 	if Dark() then
-		A.Text(text, "header", "npc", true)
+		A.Text(text, "header", "npc", true, "questPages")
 	end
 end
 
 function A.BodyColour(text)
 	if Dark() then
-		A.Text(text, "body", "npc", true)
+		A.Text(text, "body", "npc", true, "questPages")
 	end
 end
 
@@ -823,7 +905,7 @@ function ns.WindowArtRefresh()
 		ns.EachPart(KEY, "dividers", A.PaintRule, region, rec)
 	end
 	for text, spec in pairs(A.texts) do
-		ns.EachPart(KEY, "page text", A.Ink, text, Dark() and On(spec.group) and spec.role or nil)
+		ns.EachPart(KEY, "page text", A.Repaint, text, spec)
 	end
 	for html in pairs(A.html) do
 		ns.EachPart(KEY, "page text", A.Html, html)
