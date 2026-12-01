@@ -51445,6 +51445,25 @@ TOC.guard(function()
 	local I = UB.world({ ["unitframes.squarePortrait"] = true, ["unitframes.portraitStyle"] = "icon", ["unitframes.portraitPlayer"] = true }, true)
 	local ip = UB.rec(I, I.player.frame).pic
 	check("unit frames dark: a portrait that already shows the class icon gets no badge", ip ~= nil and (ip.badge == nil or not I.rawOf[ip.badge.frame].shown) and silent(I), why(I))
+	local A = UB.world({ ["unitframes.auraTypeColours"] = false }, true)
+	local AM = A.members[1]
+	A.uf.debuff[AM.frame] = { "Curse" }
+	A.blizzard(function() AM.frame:UpdateAuras() end)
+	local function auraLook()
+		local o = A.look(AM.auras[1].icon)
+		local back = o and o.backdrop and o.backdrop.color
+		return o and ("%s %s %.2f"):format(UB.hex({ o.r, o.g, o.b }), o.backShown and "B" or "b", back and back[4] or -1) or "none"
+	end
+	local crimson = auraLook()
+	A.change("unitframes.auraTypeColours", true)
+	A.flush()
+	local typed = auraLook()
+	A.change("windows.theme", "Flat")
+	A.flush()
+	local flat = auraLook()
+	check("unit frames dark: a frame aura icon has a #C8102E edge and a white 8% backing, a debuff type colour still wins the edge, and Flat takes the backing off",
+		crimson == "c8102e B 0.08" and typed:sub(1, 6) ~= "c8102e" and typed:sub(8) == "B 0.08" and flat:sub(1, 6) == typed:sub(1, 6) and flat:sub(8, 8) ~= "B" and silent(A),
+		crimson .. " / " .. typed .. " / " .. flat .. why(A))
 
 	local ns = W.ns
 	W.change("windows.theme", "Starcaller Dark Side")

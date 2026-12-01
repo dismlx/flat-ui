@@ -2,7 +2,7 @@ local ADDON_NAME, ns = ...
 
 local KEY = "unitframes"
 
-ns.UnitFrameExtra = { after = { apply = {}, layout = {}, picture = {}, tint = {}, rowText = {}, colour = {}, raid = {}, final = {}, refresh = {} },
+ns.UnitFrameExtra = { after = { apply = {}, layout = {}, picture = {}, tint = {}, rowText = {}, colour = {}, raid = {}, final = {}, refresh = {}, aura = {} },
 	before = { layout = {} },
 	switches = { player = "portraitPlayer", target = "portraitTarget", focus = "portraitFocus", pet = "portraitPet", tot = "portraitTot", party = "portraitParty",
 		partypet = "portraitPartypet" } }
@@ -2548,15 +2548,16 @@ end
 local function ColourAura(rec)
 	local r, g, b
 	if Opt("auraTypeColours") ~= true then
-		ns.SetOutlineColour(rec.outline, nil, nil, nil)
-		return
-	end
-	if rec.stealable ~= nil and IsLit(rec.stealable) then
+		r, g, b = nil, nil, nil
+	elseif rec.stealable ~= nil and IsLit(rec.stealable) then
 		r, g, b = COLOUR.stealable[1], COLOUR.stealable[2], COLOUR.stealable[3]
 	elseif rec.border ~= nil then
 		r, g, b = Lit(rec.border)
 	end
 	ns.SetOutlineColour(rec.outline, r, g, b)
+	for _, hook in ipairs(ns.UnitFrameExtra.after.aura) do
+		Run(hook.part, hook.fn, rec, true)
+	end
 end
 
 ns.UnitFrameExtra.texts = setmetatable({}, { __mode = "k" })
@@ -2626,6 +2627,9 @@ local function StyleAura(button, icon, border, stealable)
 		if not on then
 			rec.icon:SetTexCoord(0, 1, 0, 1)
 			rec.crop = nil
+			for _, hook in ipairs(ns.UnitFrameExtra.after.aura) do
+				Run(hook.part, hook.fn, rec, false)
+			end
 		end
 	end
 	if on then

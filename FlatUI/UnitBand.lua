@@ -5,13 +5,13 @@ local KEY = "unitframes"
 local PART = "Dark bars"
 local LOOK = "Dark frame look"
 local K = { DIM = 0.42, FULL = 1, NEAR = 0.02, BADGE = 14, LEAST = 10, SHARE = 0.32, RIM = 1, INSET = 2, MASK = "CircleMaskScalable",
-	GOLD = { 0.851, 0.706, 0.290 }, BODY = { 0.086, 0.086, 0.093 }, PICTURE = { 0.124, 0.124, 0.132 },
+	GOLD = { 0.851, 0.706, 0.290 }, BODY = { 0.086, 0.086, 0.093 }, PICTURE = { 0.124, 0.124, 0.132 }, AURA = { 0.784, 0.063, 0.180 }, AURA_A = 0.08,
 	HOSTILE = { target = true, focus = true, tot = true, boss = true }, BADGED = { player = true, target = true, focus = true },
 	REPAINT = { target = true, focus = true, tot = true, boss = true, party = true, partypet = true },
 	NOTE = "Unit frames: a bar could not take the Starcaller Dark Side band and keeps its flat fill.",
 	BADGE_NOTE = "Unit frames: the class badge could not be drawn on a portrait, which shows without it." }
 local S = { byBar = setmetatable({}, { __mode = "k" }), shift = nil, followed = setmetatable({}, { __mode = "k" }),
-	typed = false, waiting = setmetatable({}, { __mode = "k" }) }
+	typed = false, waiting = setmetatable({}, { __mode = "k" }), auras = setmetatable({}, { __mode = "k" }) }
 
 local Paint, Look
 
@@ -405,6 +405,27 @@ function Look(rec)
 	end
 end
 
+local function Aura(aura, on)
+	local outline = aura.outline
+	if outline == nil then
+		return
+	end
+	if on and Dark() and not Stopped(LOOK) then
+		if outline.r == nil then
+			ns.SetOutlineColour(outline, K.AURA[1], K.AURA[2], K.AURA[3])
+		end
+		ns.SetOutline(outline, true, true)
+		ns.SetOutlineFill(outline, 1, 1, 1, K.AURA_A)
+		ns.SetOutlineThickness(outline, K.RIM)
+		S.auras[aura] = true
+	elseif S.auras[aura] then
+		S.auras[aura] = nil
+		ns.SetOutlineFill(outline, nil, nil, nil, nil)
+		ns.SetOutlineThickness(outline, nil)
+		ns.SetOutline(outline, on, false)
+	end
+end
+
 local function OnPowerType(bar)
 	local known = not ns.IsSecret(bar) and S.byBar[bar] or nil
 	if known ~= nil then
@@ -525,3 +546,4 @@ table.insert(X.after.colour, { part = PART, fn = Raid })
 table.insert(X.after.raid, { part = PART, fn = Paint })
 table.insert(X.after.picture, { part = LOOK, fn = Look })
 table.insert(X.after.layout, { part = LOOK, fn = Look })
+table.insert(X.after.aura, { part = LOOK, fn = Aura })
