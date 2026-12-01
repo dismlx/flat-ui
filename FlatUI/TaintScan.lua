@@ -36,6 +36,12 @@ local GROUP_TABLES = { "DefaultCompactUnitFrameOptions", "DefaultCompactUnitFram
 local GROUP_GLOBALS = { "DefaultCompactUnitFrameSetup", "CompactUnitFrame_UpdateAll", "CompactUnitFrame_UpdateCenterStatusIcon", "CompactUnitFrame_GetRangeAlpha",
 	"CompactUnitFrame_UpdateInRange", "CompactUnitFrame_OnEvent", "CompactUnitFrame_SetUnit", "CompactPartyFrame", "CompactRaidFrameContainer", "EditModeManagerFrame" }
 local MANAGER_FIELDS = { "editModeActive", "layoutInfo", "registeredSystemFrames", "accountSettings" }
+local SNAPPED = { { "StatusTrackingBarManager", { "shownBarIndices" } }, { "MainStatusTrackingBarContainer", { "pendingBarToShowIndex", "snappedToFrame" } },
+	{ "SecondaryStatusTrackingBarContainer", { "pendingBarToShowIndex", "snappedToFrame" } }, { "MainActionBar", { "snappedToFrame" } },
+	{ "MultiBarBottomLeft", { "snappedToFrame" } }, { "MultiBarBottomRight", { "snappedToFrame" } }, { "StanceBar", { "snappedToFrame" } },
+	{ "PossessActionBar", { "snappedToFrame" } } }
+local CACHED = { "SoftTargetIconEnemy", "SoftTargetIconInteract", "SoftTargetIconGameObject", "SoftTargetLowPriorityIcons", "countdownForCooldowns" }
+local CATEGORY_FIELDS = { "currentCategory", "categorySet" }
 local SYSTEM_FIELDS = { "systemInfo", "settingMap", "savedSystemInfo", "flyoutDirection" }
 local TABLE_KEYS_MAX = 200
 local SYSTEMS_MAX = 80
@@ -155,6 +161,22 @@ local function Carriers(result, Add)
 				Add(("%s (%d of %d keys)"):format(name, count, total), table.concat(names, ", "))
 			end
 		end
+	end
+	for _, item in ipairs(SNAPPED) do
+		local owner = Table(item[1])
+		if owner then
+			Each(item[1], owner, item[2])
+		end
+	end
+	local registry = Table("CVarCallbackRegistry")
+	local cache = registry and Field(registry, "cvarValueCache")
+	if cache then
+		Each("CVarCallbackRegistry.cvarValueCache", cache, CACHED)
+	end
+	local panel = Table("SettingsPanel")
+	local categories = panel and Field(panel, "CategoryList")
+	if categories then
+		Each("SettingsPanel.CategoryList", categories, CATEGORY_FIELDS)
 	end
 	local manager = Table("EditModeManagerFrame")
 	if not manager then

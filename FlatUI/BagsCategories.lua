@@ -849,9 +849,7 @@ local function Unsellable(record, link)
 end
 
 local function GiveBack()
-	if type(ClearCursor) == "function" then
-		pcall(ClearCursor)
-	end
+	ns.CursorCall("ClearCursor")
 end
 
 local function DropOnJunk(id, record, link)

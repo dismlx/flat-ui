@@ -257,11 +257,11 @@ local function BuyTokens(popup)
 end
 
 local function SellTradeable(popup)
-	if type(SellCursorItem) ~= "function" or E.Ask(CursorHasItem) ~= true then
+	if E.Ask(CursorHasItem) ~= true then
 		return
 	end
 	local kind, _, link = E.Ask(GetCursorInfo)
-	if not E.Call(SellCursorItem) then
+	if not ns.CursorCall("SellCursorItem") then
 		return
 	end
 	E.HideAlone(popup.which)

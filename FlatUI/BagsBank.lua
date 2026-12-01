@@ -422,7 +422,7 @@ local function Pickup(n)
 			end
 		end
 	end
-	E.Call(Container("PickupContainerItem"), BANK_BAGS, n)
+	ns.CursorCall("PickupContainerItem", BANK_BAGS, n)
 end
 
 local function Click(n)

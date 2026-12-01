@@ -153,6 +153,8 @@ Not confirmed yet, and shown as such: on Forever, Three Kings of Flame may ask f
 
 The **Drink and health macros** page keeps two macros up to date with your bags and your level. **Keep drink and health macros** is on as Flat UI comes. The macros, **Flat UI Drink** and **Flat UI Health**, sit in your account's macro list and are written again out of combat when your bags or your level change. Turned off, they are deleted, but one still on an action bar stays until you drag it off.
 
+Writing them runs none of the game's action button code, so a button of the game's that holds one keeps taking keys and clicks. With the game's action buttons in use, that button may keep the macro's old icon until the game next updates it.
+
 To put one on a bar, pick it under **Put a macro on your cursor**, out of a fight, then click an action button. Chat says "Flat UI: Flat UI Drink is on your cursor: click an action button to put it there." The game's macro window (`/macro`) has them too.
 
 **Say when a macro changes** (on) writes a line in chat when a macro moves to a better drink, food, potion or healthstone, or has none left, as "Flat UI: Flat UI Drink now drinks Morning Glory Dew." It stays quiet at login. It also tells you once when you are down to 5 drinks, or to 5 foods while **Flat UI Health** eats, and again only after you restock above 5.

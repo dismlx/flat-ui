@@ -260,8 +260,8 @@ local function Compare()
 	if not item then
 		return false
 	end
-	if Lifted() and type(ClearCursor) == "function" then
-		pcall(ClearCursor)
+	if Lifted() then
+		ns.CursorCall("ClearCursor")
 	end
 	Call("GearWindowShow", item)
 	return true

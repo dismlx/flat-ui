@@ -257,16 +257,16 @@ local function DeleteNow()
 		Update()
 		return
 	end
-	E.Call(C_Container.PickupContainerItem, shown.bag, shown.slot)
+	ns.CursorCall("PickupContainerItem", shown.bag, shown.slot)
 	local kind, id, link = E.Ask(GetCursorInfo)
 	if kind ~= "item" or id ~= shown.id or link ~= shown.link then
-		E.Call(ClearCursor)
+		ns.CursorCall("ClearCursor")
 		Update()
 		return
 	end
-	E.Call(DeleteCursorItem)
+	ns.CursorCall("DeleteCursorItem")
 	if not CursorEmpty() then
-		E.Call(ClearCursor)
+		ns.CursorCall("ClearCursor")
 		print("Flat UI: the game did not delete the item. Delete it by hand.")
 		Update()
 		return
@@ -280,10 +280,10 @@ local function DeleteNow()
 end
 
 local function Delete()
-	local ok, err = pcall(DeleteNow)
-	if not ok then
+	local ok, err = ns.Unheard("grid", DeleteNow)
+	if not ok and err ~= nil then
 		if not CursorEmpty() then
-			E.Call(ClearCursor)
+			ns.CursorCall("ClearCursor")
 		end
 		error(err, 0)
 	end

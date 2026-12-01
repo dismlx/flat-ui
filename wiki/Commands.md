@@ -329,7 +329,7 @@ Guide: [Troubleshooting](Troubleshooting)
 | `/flatui status` | Says what is styled, and any error |
 | `/flatui check` | Says what the game shows and hides from add-ons where you stand |
 | `/flatui check last` | Prints the lines of the last check again |
-| `/flatui taint` | Checks the click path of the action buttons for values an add-on changed |
+| `/flatui taint` | Checks the click path of the action buttons, and the frames and settings the game reads around it, for values an add-on changed |
 | `/flatui cvar` | Lists each game setting row: its value, default and secure flag |
 | `/flatui cvar check` | Tries whether each of those can be changed, out of combat |
 

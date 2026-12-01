@@ -1872,6 +1872,100 @@ function ns.ClearNote(key, text)
 	end
 end
 
+ns.Unheard, ns.Overheard, ns.CursorCall = (function()
+	local HEARD = {
+		grid = { frames = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" },
+			events = { "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID" }, note = "Item moves: the game kept %s from hearing item drags. /reload puts it back." },
+		slots = { frames = { "ActionBarButtonEventsFrame" }, events = { "ACTIONBAR_SLOT_CHANGED" },
+			note = "Macro writes: the game kept %s from hearing action slot changes. /reload puts it back." },
+	}
+	local overheard, kept = {}, {}
+
+	local function Packed(...)
+		return { n = select("#", ...), ... }
+	end
+
+	local function Hears(frame, event)
+		local ok, yes = pcall(frame.IsEventRegistered, frame, event)
+		if ok and not IsSecret(yes) then
+			return yes == true
+		end
+		return nil
+	end
+
+	local function Kept(kind, name)
+		local list = kept[kind] or {}
+		kept[kind] = list
+		for _, seen in ipairs(list) do
+			if seen == name then
+				return
+			end
+		end
+		if list.said then
+			pcall(ns.ClearNote, "actionbars", list.said)
+		end
+		list[#list + 1] = name
+		list.said = HEARD[kind].note:format(table.concat(list, ", "))
+		pcall(ns.Note, "actionbars", list.said)
+	end
+
+	local function Unheard(kind, fn, ...)
+		local spec = HEARD[kind]
+		local okFight, fight = pcall(InCombatLockdown)
+		if spec == nil or type(fn) ~= "function" or not okFight or IsSecret(fight) or fight == true then
+			return false
+		end
+		local held, loud = {}, false
+		for _, name in ipairs(spec.frames) do
+			local frame = _G[name]
+			if Forbidden(frame) then
+				loud = true
+			else
+				for _, event in ipairs(spec.events) do
+					local hears = Hears(frame, event)
+					if hears then
+						pcall(frame.UnregisterEvent, frame, event)
+						held[#held + 1] = { frame = frame, event = event, name = name }
+					end
+					loud = loud or hears == nil or (hears and Hears(frame, event) ~= false)
+				end
+			end
+		end
+		overheard[kind] = loud
+		local results = Packed(pcall(fn, ...))
+		for _, pair in ipairs(held) do
+			pcall(pair.frame.RegisterEvent, pair.frame, pair.event)
+			if Hears(pair.frame, pair.event) ~= true then
+				Kept(kind, pair.name)
+			end
+		end
+		return unpack(results, 1, results.n)
+	end
+
+	local function Overheard(kind)
+		return overheard[kind] == true
+	end
+
+	local function CursorCall(name, ...)
+		local api, fn = C_Container, nil
+		if type(name) ~= "string" then
+			return false
+		end
+		if type(api) == "table" and not IsSecret(api) then
+			fn = api[name]
+		end
+		if type(fn) ~= "function" then
+			fn = _G[name]
+		end
+		if type(fn) ~= "function" then
+			return false
+		end
+		return Unheard("grid", fn, ...)
+	end
+
+	return Unheard, Overheard, CursorCall
+end)()
+
 function ns.Register(key, module)
 	modules[key] = module
 	status[key] = {}

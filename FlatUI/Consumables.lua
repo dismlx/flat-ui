@@ -326,13 +326,14 @@ end
 local function Call(deleting, fn, ...)
 	local listening = pcall(guard.RegisterEvent, guard, "ACTIONBAR_SLOT_CHANGED")
 	slotSeen, writing = false, true
-	local ok = pcall(fn, ...)
+	local ok = ns.Unheard("slots", fn, ...)
 	writing = false
 	if listening then
 		pcall(guard.UnregisterEvent, guard, "ACTIONBAR_SLOT_CHANGED")
 	end
-	if slotSeen then
-		slotSeen = false
+	local heard = slotSeen and ns.Overheard("slots")
+	slotSeen = false
+	if heard then
 		if deleting then
 			slotDeleted = true
 			Say("slotDelete", "the game updated an action button while Flat UI deleted its macro. Type /reload before a fight, so that button takes keys and clicks again.")
@@ -781,7 +782,7 @@ function ns.ConsumablesPickup(id)
 		return false, "Flat UI: not in a fight. Pick it again after the fight."
 	end
 	local index = Made(kind)
-	if not index or type(PickupMacro) ~= "function" or not pcall(PickupMacro, index) then
+	if not index or not ns.CursorCall("PickupMacro", index) then
 		return false, ("Flat UI: %s is not in your macro list now."):format(NAMES[kind])
 	end
 	return true, ("Flat UI: %s is on your cursor: click an action button to put it there."):format(NAMES[kind])

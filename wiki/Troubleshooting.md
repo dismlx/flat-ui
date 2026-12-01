@@ -34,9 +34,17 @@ A `/reload` starts it again. A part that fails on five different frames stops in
 
 ### Blocked by the game
 
-The game keeps some actions to itself, many of them only in a fight. If the game blocks an action of Flat UI, `/flatui status` lists it under "Blocked by the game:". For a blocked action, Flat UI also checks the click path of the action buttons for values an add-on changed, and `/flatui status` prints what it found, as "Tainted: ... by ..." lines, for the last three blocks.
+The game keeps some actions to itself, many of them only in a fight. If the game blocks an action of Flat UI, `/flatui status` lists it under "Blocked by the game:". For a blocked action, Flat UI also checks for values an add-on changed: the click path of the action buttons, the party and raid frames and their options, the Edit Mode systems, the bars the game's experience and status bars show or wait to show, how the bottom action bars and the status bars snap to each other, the game's stored soft target and cooldown number settings, and the category open in the game's options. `/flatui status` prints what it found, as "Tainted: ... by ..." lines, for the last three blocks.
 
 `/flatui taint` runs the same check now, on the action button under the mouse if there is one.
+
+### Item moves
+
+Flat UI picks items up and puts them down with the cursor in a few places: a slot of its bank window, a drop on a section title or a + slot, **Put pinned items back**, **Make room in full bags**, a swap of the **Trinket queue**, a drop on the **Compare gear** button and **Put a macro on your cursor**. While it does, the game's action bars do not hear it, so none of their code runs as part of Flat UI's, which could make the game block Edit Mode or its party frames. With the game's action buttons in use, their empty slots do not light up for these moves, and a grid your own drag showed can stay up after one, until your next drag ends.
+
+In a fight Flat UI moves no item: what you drop on its windows and buttons stays on the cursor.
+
+If the game will not let one of its bars hear item drags again, `/flatui status` says so under **Action bars**, as "Item moves: the game kept MultiBar5 from hearing item drags. /reload puts it back." Until a `/reload`, that bar's empty slots do not light up while you drag.
 
 ### Other checks
 

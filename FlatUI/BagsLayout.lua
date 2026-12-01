@@ -1926,7 +1926,6 @@ local function Take(st, sec)
 	end
 	local takes = Takes(st, sec)
 	if takes and Fighting() then
-		pcall(ClearCursor)
 		print(FIGHT_LINE)
 		return false
 	end
@@ -1942,7 +1941,7 @@ local function Take(st, sec)
 			Run("pins", Call, B.Pins, "Left", fromId, fromBag, fromSlot)
 		end
 	end
-	pcall(ClearCursor)
+	ns.CursorCall("ClearCursor")
 	return taken
 end
 
@@ -1976,7 +1975,7 @@ function Drop(title)
 	end
 	local id = Holding()
 	if not id then
-		pcall(ClearCursor)
+		ns.CursorCall("ClearCursor")
 		return
 	end
 	if Take(st, sec) then

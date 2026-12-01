@@ -1946,6 +1946,14 @@ local function newFrame(W, parent, opts)
 			f.unitEvents[event] = nil
 		end
 	end
+	if W.opts.eventQueries then
+		function f.IsEventRegistered(_, event)
+			if type(event) ~= "string" then
+				bad(W, "IsEventRegistered: a name is expected")
+			end
+			return f.events[event] == true
+		end
+	end
 	if W.au and not W.au.opts.noUnitEvent then
 		function f.RegisterUnitEvent(_, event, ...)
 			if W.au.fault.RegisterUnitEvent == "error" then
@@ -19514,6 +19522,95 @@ TOC.guard(function()
 	local kept = B.slash("giveback")
 	check("give back, macros: one on an action bar stays, and the line says so plainly", names(B) == "Flat UI Drink"
 		and has(kept, "Not given back: Flat UI Drink is on an action bar or the cursor, so it stays until you drag it off.") and has(kept, "It is safe to turn Flat UI off now."), kept)
+end)
+
+TOC.guard(function()
+	local function macros(W, env)
+		W.macros, W.edits, W.onBar = {}, 0, {}
+		local function find(name)
+			for index, macro in ipairs(W.macros) do
+				if macro.name == name then
+					return index
+				end
+			end
+			return 0
+		end
+		env.GetMacroIndexByName = function(name) return find(name) end
+		env.GetMacroInfo = function(index)
+			local macro = W.macros[index]
+			if macro then
+				return macro.name, macro.icon, macro.body
+			end
+		end
+		env.GetNumMacros = function() return #W.macros, 0 end
+		env.CreateMacro = function(name, icon, body)
+			W.macros[#W.macros + 1] = { name = name, icon = icon, body = body }
+			return #W.macros
+		end
+		env.EditMacro = function(index, name, icon, body)
+			local macro = W.macros[index]
+			if macro then
+				macro.body = body or macro.body
+				W.edits = W.edits + 1
+				W.fire("ACTIONBAR_SLOT_CHANGED", 7)
+			end
+			return index
+		end
+		env.DeleteMacro = function(index)
+			table.remove(W.macros, index)
+		end
+		env.GetActionInfo = function(slot) return W.onBar[slot] and "macro" or nil end
+		env.C_ActionBar = env.C_ActionBar or {}
+		env.C_ActionBar.GetActionText = function(slot) return W.onBar[slot] end
+	end
+	local function world(frame)
+		local saved = { options = { ["consumables.enabled"] = true, ["consumables.drink"] = true, ["consumables.health"] = true } }
+		local W = newWorld({ saved = saved, beforeLoad = macros, eventQueries = true })
+		W.heard = 0
+		if frame then
+			local events = W.B(nil, {}, { name = "ActionBarButtonEventsFrame" })
+			W.env.ActionBarButtonEventsFrame = events
+			W.rawOf[events].events.ACTIONBAR_SLOT_CHANGED = true
+			W.rawOf[events].script = function()
+				W.heard = W.heard + 1
+			end
+			W.eventFrames[#W.eventFrames + 1] = events
+		end
+		W.login()
+		W.advance(3)
+		return W
+	end
+	local function rewrite(W)
+		local index, before = W.env.GetMacroIndexByName("Flat UI Health"), W.edits
+		local macro = W.macros[index]
+		if not macro then
+			return false
+		end
+		W.onBar[7] = "Flat UI Health"
+		macro.body = "old"
+		W.fire("BAG_UPDATE_DELAYED")
+		W.advance(1)
+		return W.edits > before and macro.body ~= "old"
+	end
+	local function stopped(W)
+		local store = W.env.FlatUIDB.consumables
+		return store ~= nil and store.slotWrite ~= nil
+	end
+	local W = world(true)
+	local first = rewrite(W)
+	local heard = W.heard
+	local again = rewrite(W)
+	check("macros: rewriting a macro on a bar reaches no game action button, the events frame hears slot changes again, and Flat UI keeps writing",
+		first and again and heard == 0 and W.heard == 0 and W.rawOf[W.env.ActionBarButtonEventsFrame].events.ACTIONBAR_SLOT_CHANGED == true and not stopped(W)
+		and not has(W.status(), "no longer written"), tostring(first) .. " " .. tostring(again) .. " heard " .. W.heard .. " " .. W.status():sub(1, 200))
+	local N = world(false)
+	local was = rewrite(N)
+	local after = rewrite(N)
+	local Y = world(true)
+	local yes = rewrite(Y) and rewrite(Y)
+	check("macros: the old guard stops writes only when there is no events frame to quiet: without one a slot change inside a write stops them, with one it does not",
+		was and not after and stopped(N) and has(N.status(), "the macros are no longer written") and yes and not stopped(Y),
+		tostring(was) .. " " .. tostring(after) .. " " .. tostring(yes) .. " " .. tostring(stopped(Y)))
 end)
 
 TOC.guard(function()
@@ -73954,6 +74051,64 @@ function PT.runSetup()
 
 		do
 			local key = "Xx Nikkibreanne - Realm"
+			local REASON = "Flat UI: the game placed none of your spells on your bars."
+			local function press(busy)
+				local W = OWN.world(key, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [key] = "Default" } } })
+				local env, slots = W.env, {}
+				local known = { [686] = true, [695] = true, [348] = true, [980] = true, [172] = true, [688] = true }
+				for n = 1, 72 do
+					slots[n] = (n < 25 or n > 48) and { "spell", 500 + n } or false
+				end
+				slots[1], slots[2] = { "spell", 695 }, false
+				W.slots = slots
+				env.GetActionInfo = function(n) local s = slots[n] if s then return s[1], s[2] end end
+				env.HasAction = function(n) return slots[n] and true or false end
+				env.GetCursorInfo = function() if W.held then return W.held[1], W.held[2] end end
+				env.ClearCursor = function() W.held = nil end
+				env.PickupAction = function(n) local held = slots[n] or false slots[n] = W.held or false W.held = held or nil end
+				env.PlaceAction = function() end
+				env.PickupSpell = function(id) W.held = { "spell", id } end
+				if type(env.C_Spell) == "table" then env.C_Spell.PickupSpell = env.PickupSpell end
+				env.IsPlayerSpell = function(id) return known[id] == true end
+				if type(env.C_SpellBook) == "table" then env.C_SpellBook.IsSpellKnown = env.IsPlayerSpell end
+				for _, name in ipairs({ "MultiBarRight", "MultiBarLeft", "MultiBarBottomRight" }) do
+					env[name] = { IsForbidden = function() return false end, IsShown = function() return true end }
+				end
+				W.advance(3)
+				local raw, use = OWN.find(W, "Use it")
+				if use then
+					PT.move(W, PT.centre(W, use))
+					SU.click(raw)
+				end
+				W.advance(1)
+				local offered = OWN.has(W, "1 of your spells is ready for an empty bar button.")
+				local overlay
+				for _, f in ipairs(W.addonFrames) do
+					local r = W.rawOf[f]
+					if r.scripts.PreClick then overlay = r end
+				end
+				if busy then
+					W.held = { "item", 5 }
+				end
+				W.out = {}
+				if overlay then
+					PT.fire(overlay, "PreClick", "LeftButton", false)
+				end
+				return W, offered and overlay ~= nil, overlay and overlay.attributes and overlay.attributes.type
+			end
+			local W, shown, kept = press(false)
+			local stored, now = W.env.FlatUICharDB.readyBarsWhy, OWN.told(W, REASON)
+			local R = OWN.world(key, { saved = W.env.FlatUIDB, char = W.env.FlatUICharDB })
+			local after = OWN.told(R, REASON)
+			local B, plain, cleared = press(true)
+			check("ready bars: a press that picked a spell up but placed none keeps /reload and prints the reason after it, and one that touched nothing clears /reload as before",
+				shown and kept == "macro" and W.slots[2] == false and W.held == nil and stored == REASON and now == 0 and after == 1 and R.env.FlatUICharDB.readyBarsWhy == nil
+				and plain and cleared == nil and OWN.told(B, "Flat UI: put down what the cursor holds first.") == 1 and B.env.FlatUICharDB.readyBarsWhy == nil,
+				table.concat({ tostring(shown), tostring(kept), tostring(stored), tostring(now), tostring(after), tostring(plain), tostring(cleared) }, " "))
+		end
+
+		do
+			local key = "Xx Nikkibreanne - Realm"
 			local W = OWN.world(key, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [key] = "Default" } } })
 			local ns = W.ns
 			ns.Set("setup.newCharacter", "preset:starcaller")
@@ -113239,6 +113394,44 @@ TOC.guard(function()
 		check("taintscan: and the checked line counts them", has(W.status(), "Checked: 96 buttons, 1 bar, 30 globals, 2 mixins, 3 settings, 1 party or raid frame, 1 Edit Mode system."), W.status())
 		clean(W, "taintscan carriers")
 	end)
+
+	TOC.guard(function()
+		local W = X.world()
+		local env, owners, expected = W.env, { MainActionBar = W.game.bar }, {}
+		for _, name in ipairs({ "StatusTrackingBarManager", "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "MultiBarBottomLeft",
+			"MultiBarBottomRight", "StanceBar", "PossessActionBar" }) do
+			owners[name] = {}
+			env[name] = owners[name]
+		end
+		local cache, categories = {}, {}
+		env.CVarCallbackRegistry = { cvarValueCache = cache }
+		env.SettingsPanel.CategoryList = categories
+		local function mark(label, owner, keys)
+			for _, key in ipairs(keys) do
+				X.mark(owner, key, "FlatUI")
+				expected[#expected + 1] = label .. "." .. key .. " by FlatUI"
+			end
+		end
+		mark("StatusTrackingBarManager", owners.StatusTrackingBarManager, { "shownBarIndices" })
+		for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
+			mark(name, owners[name], { "pendingBarToShowIndex", "snappedToFrame" })
+		end
+		for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar", "PossessActionBar" }) do
+			mark(name, owners[name], { "snappedToFrame" })
+		end
+		mark("CVarCallbackRegistry.cvarValueCache", cache, { "SoftTargetIconEnemy", "SoftTargetIconInteract", "SoftTargetIconGameObject", "SoftTargetLowPriorityIcons",
+			"countdownForCooldowns" })
+		mark("SettingsPanel.CategoryList", categories, { "currentCategory", "categorySet" })
+		X.fire(W, "ADDON_ACTION_FORBIDDEN", "FlatUI", "ClearTarget()")
+		local got = {}
+		for _, item in ipairs(X.saved(W)[1] and X.saved(W)[1].tainted or {}) do
+			got[#got + 1] = item.name .. " by " .. item.by
+		end
+		table.sort(got)
+		table.sort(expected)
+		check("taintscan: names the status bars' shown and pending bars, the snapped bars, the cached soft target and countdown settings and the open settings category when issecurevariable says Flat UI wrote them",
+			table.concat(got, "|") == table.concat(expected, "|") and #W.errors == 0 and #W.violations == 0, #got .. " of " .. #expected .. ": " .. table.concat(got, "|"):sub(1, 300))
+	end)
 end)
 TOC.guard(function()
 	local function world() return newWorld({ own = true }) end
@@ -117592,8 +117785,12 @@ TOC.setup(function()
 		C.PickupContainerItem = function(bag, slot)
 			local it = q.bags[bag] and q.bags[bag].slots[slot]
 			if it then
+				local was = q.cursor
 				q.cursor = { bag = bag, slot = slot, id = it.id, link = it.link }
 				W.held = "item"
+				if not was then
+					W.fire("ACTIONBAR_SHOWGRID")
+				end
 			end
 		end
 		env.GetCursorInfo = function()
@@ -117610,10 +117807,15 @@ TOC.setup(function()
 				q.deleted[#q.deleted + 1] = q.cursor.id
 				q.bags[q.cursor.bag].slots[q.cursor.slot] = nil
 				q.cursor, W.held = nil, nil
+				W.fire("ACTIONBAR_HIDEGRID")
 			end
 		end
 		env.ClearCursor = function()
+			local was = q.cursor
 			q.cursor, W.held = nil, nil
+			if was then
+				W.fire("ACTIONBAR_HIDEGRID")
+			end
 		end
 		env.C_Item = env.C_Item or {}
 		env.C_Item.GetItemInfo = function(link)
@@ -118226,6 +118428,319 @@ TOC.guard(function()
 	W.errors = {}
 	W.out = {}
 	clean(W, "make room")
+end)
+
+TOC.guard(function()
+	local CU = { BARS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" },
+		FIGHT = "Flat UI: Bags: an item is put in a section out of combat only." }
+	function CU.bars(W)
+		W.grid = {}
+		for _, name in ipairs(CU.BARS) do
+			local bar = W.env[name]
+			if bar == nil then
+				bar = W.B(nil, {}, { name = name })
+				W.env[name] = bar
+			end
+			local raw = W.rawOf[bar]
+			raw.events.ACTIONBAR_SHOWGRID, raw.events.ACTIONBAR_HIDEGRID = true, true
+			raw.script = function(_, event)
+				W.grid[#W.grid + 1] = name .. " " .. event
+			end
+			W.eventFrames[#W.eventFrames + 1] = bar
+		end
+	end
+	function CU.hearing(W)
+		local n = 0
+		for _, name in ipairs(CU.BARS) do
+			local raw = W.rawOf[W.env[name]]
+			if raw.events.ACTIONBAR_SHOWGRID == true and raw.events.ACTIONBAR_HIDEGRID == true then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	function CU.cursor(W)
+		local env, q = W.env, W.eq
+		q.worn = {}
+		W.calls = {}
+		local function set(c)
+			local was = q.cursor
+			q.cursor = c
+			W.held = c and "item" or nil
+			if c and not was then
+				W.fire("ACTIONBAR_SHOWGRID")
+			elseif was and not c then
+				W.fire("ACTIONBAR_HIDEGRID")
+			end
+		end
+		local function take(from)
+			if from.worn then
+				local it = q.worn[from.worn]
+				q.worn[from.worn] = nil
+				return it
+			end
+			local it = q.bags[from.bag].slots[from.slot]
+			q.bags[from.bag].slots[from.slot] = nil
+			return it
+		end
+		env.C_Container.PickupContainerItem = function(bag, slot)
+			W.calls[#W.calls + 1] = "PickupContainerItem"
+			local b = q.bags[bag]
+			local it = b and b.slots[slot]
+			local c = q.cursor
+			if not c then
+				if it then
+					set({ bag = bag, slot = slot, id = it.id, link = it.link })
+				end
+				return
+			end
+			if not b or slot < 1 or slot > b.size then
+				return
+			end
+			local moving = take(c)
+			if c.worn then
+				q.worn[c.worn] = it
+			elseif it then
+				q.bags[c.bag].slots[c.slot] = it
+			end
+			b.slots[slot] = moving
+			set(nil)
+		end
+		env.PickupInventoryItem = function(slot)
+			W.calls[#W.calls + 1] = "PickupInventoryItem"
+			local c, worn = q.cursor, q.worn[slot]
+			if not c then
+				if worn then
+					set({ worn = slot, id = worn.id, link = worn.link })
+				end
+				return
+			end
+			local moving = take(c)
+			q.worn[slot] = moving
+			if worn and c.bag then
+				q.bags[c.bag].slots[c.slot] = worn
+			end
+			set(nil)
+		end
+		env.ClearCursor = function()
+			W.calls[#W.calls + 1] = "ClearCursor"
+			set(nil)
+		end
+		env.DeleteCursorItem = function()
+			W.calls[#W.calls + 1] = "DeleteCursorItem"
+			if q.cursor then
+				q.deleted[#q.deleted + 1] = q.cursor.id
+				take(q.cursor)
+				set(nil)
+			end
+		end
+		env.GetCursorInfo = function()
+			if q.cursor then
+				return "item", q.cursor.id, q.cursor.link
+			end
+			return nil
+		end
+		env.C_Cursor = env.C_Cursor or {}
+		env.C_Cursor.GetCursorItem = function()
+			local c = q.cursor
+			if not c then
+				return nil
+			end
+			return { bagID = c.bag, slotIndex = c.slot, equipmentSlotIndex = c.worn, IsBagAndSlot = function() return c.bag ~= nil end,
+				IsEquipmentSlot = function() return c.worn ~= nil end }
+		end
+		env.C_Item.IsLocked = function() return q.cursor ~= nil end
+		env.GetInventoryItemID = function(_, slot)
+			return q.worn[slot] and q.worn[slot].id
+		end
+		env.GetInventoryItemLink = function(_, slot)
+			return q.worn[slot] and q.worn[slot].link
+		end
+		env.C_PaperDollInfo = { CursorCanGoInSlot = function() return q.cursor ~= nil end }
+		env.SpellIsTargeting = function() return false end
+	end
+	function CU.world(prep, options)
+		return suiteKit.mwBefore({ beforeLoad = EQ.client, eventQueries = true, saved = { options = options or {} } }, function(W)
+			local env = W.env
+			local create = env.CreateFrame
+			env.CreateFrame = function(kind, name, parent, template)
+				if kind == "ItemButton" then
+					return create("Button", name, parent)
+				end
+				return create(kind, name, parent, template)
+			end
+			CU.cursor(W)
+			CU.bars(W)
+			if prep then
+				prep(W)
+			end
+		end)
+	end
+	function CU.shown(W)
+		return tostring(#W.grid) .. " to the bars: " .. table.concat(W.grid, ", "):sub(1, 160) .. "; " .. CU.hearing(W) .. " hear both"
+	end
+	function CU.sections()
+		return { which = "bags", mine = true, view = "sections", live = true }
+	end
+
+	TOC.guard(function()
+		local W = CU.world(function(X)
+			X.env.BankFrame = X.B(X.env.UIParent, {}, { name = "BankFrame", hidden = true })
+			X.eq.bags[6] = { size = 4, family = 0, slots = { EQ.item(301, 1, 5, 10) } }
+		end)
+		W.fire("BANKFRAME_OPENED")
+		W.flush()
+		local button = W.ns.Bags.Buttons.Bank(6, 1)
+		local raw = button and W.rawOf[button]
+		W.grid = {}
+		if raw and raw.scripts and raw.scripts.OnClick then
+			raw.scripts.OnClick(button, "LeftButton")
+		end
+		local held = W.eq.cursor
+		check("cursor: a click on a Flat UI bank slot picks the item up with no grid event reaching any of the game's action bars, and each bar hears both grid events again afterwards",
+			W.ns.Bags.Bank.Live() == true and raw ~= nil and held ~= nil and held.id == 301 and #W.grid == 0 and CU.hearing(W) == 8, tostring(held and held.id) .. " " .. CU.shown(W))
+	end)
+
+	TOC.guard(function()
+		local W = CU.world()
+		W.eq.bags[0].slots[1] = EQ.item(401, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 1)
+		W.grid = {}
+		local handled = W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local placed = W.env.FlatUIDB.bags and W.env.FlatUIDB.bags.placed
+		check("cursor: an item dropped on a section title is filed and put back with no grid event reaching a game bar",
+			handled == true and placed ~= nil and placed[401] == "consumable" and W.eq.cursor == nil and W.eq.bags[0].slots[1] ~= nil and #W.grid == 0 and CU.hearing(W) == 8,
+			tostring(placed and placed[401]) .. " " .. CU.shown(W))
+	end)
+
+	TOC.guard(function()
+		local W = CU.world()
+		W.eq.bags[0].slots[1] = EQ.item(402, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 1)
+		W.combat = true
+		W.fire("PLAYER_REGEN_DISABLED")
+		W.out, W.calls, W.grid = {}, {}, {}
+		local handled = W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local taken = W.ns.Bags.Layout.Take(CU.sections(), { key = "consumable" })
+		local said = 0
+		for _, line in ipairs(W.out) do
+			if line == CU.FIGHT then
+				said = said + 1
+			end
+		end
+		check("cursor: in a fight a drop on a section title calls no cursor function and prints the fight line",
+			handled == true and taken == false and #W.calls == 0 and said == 2 and W.eq.cursor ~= nil and W.eq.cursor.id == 402 and #W.grid == 0,
+			table.concat(W.calls, ",") .. " / " .. table.concat(W.out, " | "))
+	end)
+	TOC.guard(function()
+		local W = CU.world(function(X)
+			X.env.CharacterFrame = X.B(X.env.UIParent, {}, { name = "CharacterFrame", width = 338, height = 424 })
+		end, { ["chat.enabled"] = true, ["chat.gearCharButton"] = true })
+		local q = W.eq
+		q.bags[0].slots[5] = EQ.item(501, 1, 1, 10)
+		W.ns.Character().bagPins = { ["0:1"] = 501 }
+		W.grid = {}
+		local going = W.ns.Bags.Pins.AfterSort()
+		local pinned = q.bags[0].slots[1] ~= nil and q.bags[0].slots[1].id == 501 and q.bags[0].slots[5] == nil and #W.grid == 0
+		q.worn[13], q.worn[14] = EQ.item(602, 3, 1, 0), EQ.item(601, 3, 1, 0)
+		q.bags[0].slots[3] = EQ.item(601, 3, 1, 0)
+		W.grid = {}
+		W.ns.TrinketQueue.Swap("top", 601, { bag = 0, slot = 3, link = q.bags[0].slots[3].link }, "higher", false)
+		local swapped = q.worn[13] ~= nil and q.worn[13].id == 601 and q.bags[0].slots[3] ~= nil and q.bags[0].slots[3].id == 602 and q.cursor == nil and #W.grid == 0
+		W.ns.GearButtonChanged()
+		W.run(1, 0.1)
+		local gear = W.env.FlatUIGearButton
+		q.bags[0].slots[7] = EQ.item(701, 3, 1, 0)
+		W.env.C_Container.PickupContainerItem(0, 7)
+		W.grid = {}
+		local raw = gear and W.rawOf[gear]
+		if raw and raw.scripts and raw.scripts.OnReceiveDrag then
+			raw.scripts.OnReceiveDrag(gear)
+		end
+		local dropped = raw ~= nil and q.cursor == nil and q.bags[0].slots[7] ~= nil and #W.grid == 0
+		local E = EQ.world(nil, { eventQueries = true })
+		CU.bars(E)
+		local full = {}
+		for slot = 1, 16 do
+			full[slot] = EQ.item(100 + slot, 1, 1, 50)
+		end
+		full[7] = EQ.item(207, 0, 1, 12)
+		EQ.fill(E, full)
+		E.eq.loot = { { name = "Cloth" } }
+		E.rawOf[E.env.LootFrame].shown = true
+		E.fire("LOOT_OPENED")
+		local made = EQ.buttons(E, E.env.LootFrame)
+		E.grid = {}
+		if made[1] then
+			EQ.click(E, made[1])
+		end
+		local room = EQ.ids(E.eq.deleted) == "207" and #E.grid == 0 and CU.hearing(E) == 8
+		check("cursor: pinned items put back after a clean up, Make room, a trinket swap and a drop on the gear button each reach no game bar with a grid event",
+			going == true and pinned and swapped and dropped and room and CU.hearing(W) == 8,
+			("pins %s %s, trinket %s, gear %s, make room %s; %s / %s"):format(tostring(going), tostring(pinned), tostring(swapped), tostring(dropped), tostring(room), CU.shown(W), CU.shown(E)))
+	end)
+
+	TOC.guard(function()
+		local W = CU.world()
+		local raw = W.rawOf[W.env.MultiBar7]
+		raw.RegisterEvent = function() end
+		W.eq.bags[0].slots[1] = EQ.item(403, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 1)
+		W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local line = "Item moves: the game kept MultiBar7 from hearing item drags. /reload puts it back."
+		check("cursor: when the game will not re-register a bar's event, /flatui status says so", has(W.status(), line) and CU.hearing(W) == 7 and raw.events.ACTIONBAR_SHOWGRID == nil,
+			W.line("Action bars") .. " " .. CU.hearing(W))
+		W.eq.bags[0].slots[2] = EQ.item(404, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 2)
+		W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local count = 0
+		for found in W.status():gmatch("Item moves: ") do
+			count = count + 1
+		end
+		check("cursor: and it says it once", count == 1, count)
+	end)
+
+	TOC.guard(function()
+		local NAMES = { "ClearCursor", "PickupContainerItem", "PickupInventoryItem", "PutItemInBag", "PutItemInBackpack", "PickupBagFromSlot", "SplitContainerItem",
+			"DeleteCursorItem", "PickupMacro", "PickupSpell", "PickupAction", "PlaceAction", "PickupItem", "SellCursorItem" }
+		local LEFT = { ["Core.lua"] = true, ["SetupBars.lua"] = true, ["ErrandsRanks.lua"] = true }
+		local HOOK = 'ns.FollowTable(_G.C_Container, "SplitContainerItem", Splitting)'
+		local found, scanned = {}, 0
+		for _, file in ipairs(FILES) do
+			if not LEFT[file] then
+				local handle = io.open(ADDON_DIR .. "/" .. file, "rb")
+				local text = handle and handle:read("*a") or ""
+				if handle then
+					handle:close()
+				end
+				scanned = scanned + 1
+				local number = 0
+				for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+					number = number + 1
+					if line:match("^%s*(.-)%s*$") ~= HOOK then
+						for _, name in ipairs(NAMES) do
+							local at = 1
+							while true do
+								local first, last = line:find("%f[%w_]" .. name .. "%f[^%w_]", at)
+								if not first then
+									break
+								end
+								local before = line:sub(1, first - 1)
+								local routed = before:match('ns%.CursorCall%("$') ~= nil
+								local field = before:match("[%w_]%.$") ~= nil and before:match("C_Container%.$") == nil and before:match("_G%.$") == nil
+								if not routed and not field then
+									found[#found + 1] = file .. ":" .. number .. " " .. name
+								end
+								at = last + 1
+							end
+						end
+					end
+				end
+			end
+		end
+		check("cursor: outside Core.lua, SetupBars.lua and ErrandsRanks.lua no file names a cursor function but through ns.CursorCall, beside the follow of the bag split",
+			scanned > 100 and #found == 0, #found .. ": " .. table.concat(found, ", "):sub(1, 300))
+	end)
 end)
 
 TOC.guard(function()

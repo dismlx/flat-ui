@@ -108,6 +108,7 @@ Drop an item on a section's title, on its + slot or anywhere among its slots, to
 - An item from your bank, or one you wear, goes into a free slot of your bags first. A merchant's item is bought into one, unless the game asks before it buys it.
 - The part you split off a stack with Shift-click also goes into a free slot of your bags, kept in that section, in place of going back on its stack. A click on the **Free slots** title puts it in a free slot without placing it. **Keep in place**, the bank window and the other titles leave it on your cursor, for a free slot or another stack.
 - While an item is on your cursor, every + slot and title that would take it lights in your Highlight colour. One that would not stays unlit and says why in red in its tooltip, as Junk does for a quest item. Nothing lights in a fight.
+- In a fight a drop on a title or a + slot leaves the item on your cursor, and chat says "Flat UI: Bags: an item is put in a section out of combat only."
 - A drop on the section the item would go to anyway keeps it there too, so changing **Equipment**, **Consumables** or **Trade goods** never moves it.
 - An item's tooltip in these windows says when it is placed by hand in its section.
 

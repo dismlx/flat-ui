@@ -1330,9 +1330,7 @@ local function Splitting(bag, slot, amount)
 end
 
 local function Clear()
-	if type(ClearCursor) == "function" then
-		pcall(ClearCursor)
-	end
+	ns.CursorCall("ClearCursor")
 end
 
 local function Let(held)
@@ -1524,8 +1522,7 @@ local function Drop(target)
 			return
 		end
 		local toBag, toSlot = FreeFor(held.id)
-		local pickup = Container("PickupContainerItem")
-		if not toBag or type(pickup) ~= "function" then
+		if not toBag then
 			Let(held)
 			Say(SAY.noRoom:format(name))
 			return
@@ -1534,7 +1531,7 @@ local function Drop(target)
 			Let(held)
 			return
 		end
-		pcall(pickup, toBag, toSlot)
+		ns.CursorCall("PickupContainerItem", toBag, toSlot)
 		if CursorHeld() then
 			Let(held)
 			Say(SAY.notPut:format(name))
@@ -1563,12 +1560,11 @@ end
 local function PutDown(held)
 	local name = Plain(ItemName(held.id))
 	local toBag, toSlot = FreeFor(held.id)
-	local pickup = Container("PickupContainerItem")
-	if not toBag or type(pickup) ~= "function" then
+	if not toBag then
 		Say(SAY.noRoom:format(name))
 		return nil
 	end
-	pcall(pickup, toBag, toSlot)
+	ns.CursorCall("PickupContainerItem", toBag, toSlot)
 	if CursorHeld() then
 		Say(SAY.notPut:format(name))
 		return nil
