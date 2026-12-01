@@ -208,7 +208,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.59.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Game's party and raid options** | As the game has them | Simple sets the game's own options for the party and raid frames: class colours, no power bars, buffs, pets or health numbers, and only the debuffs you can dispel plus the ones the game marks as important. The game keeps these for each character; As the game has them puts this character's own back. Changed at the next reload. Choices: As the game has them, Simple. |
+| **Game's party and raid options** | As the game has them | Simple sets the game's own options for the party and raid frames: class colours, no power bars, buffs, pets or health numbers, and only the debuffs you can dispel plus the ones the game marks as important. The game keeps these for each character; As the game has them puts this character's own back. Applied after a reload. Choices: As the game has them, Simple. A change takes full effect after a reload. |
 | **Raid frame layout** | As set in Edit Mode | Columns of 10 puts the whole raid in columns of ten in group order, groups 1 and 2 in the first column, cells 72 wide and 40 tall with no border, so a 40-player raid is four columns. Flat UI writes it into its Edit Mode layout; As set in Edit Mode puts the earlier settings back. Changed out of combat. Choices: As set in Edit Mode, Columns of 10. |
 | **Out of range opacity** | 50% | How see-through a raid cell is while that member is out of your range, also in a fight. At 50% the game's own fading stays. |
 | **Role icon** | On | The tank, healer or damage icon in the corner of each cell. Role icons for picks which roles keep one. |

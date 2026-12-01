@@ -406,7 +406,7 @@ At either of the last two, each change of target or focus eases the old row out 
 
 ## Size and clicks
 
-These rows are on the **Size and clicks** tab. Apart from the rows under **Clickable area**, they are the game's own settings. Each shows the game's live value, and Flat UI writes nothing until you move it. A row whose setting the game locks or keeps read-only is not offered. On WoW: Forever that is **Cast bars on nameplates**.
+These rows are on the **Size and clicks** tab. Apart from the rows under **Clickable area**, they are the game's own settings. Each shows the game's live value, and Flat UI writes nothing until you move it. A row whose setting the game locks or keeps read-only is not offered. On WoW: Forever that is **Cast bars on nameplates**. Where the game offers that row, Flat UI changes it right before the next reload, and the reload notice names it until then.
 
 ### Clickable area
 

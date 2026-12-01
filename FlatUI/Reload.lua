@@ -86,12 +86,12 @@ function Wanted()
 	return record ~= nil and record.reloadSecure == true
 end
 
-local TASKS = { "GroupGameNow", "BarSwitchesNow" }
+local TASKS = { "GroupGameNow", "BarSwitchesNow", "CVarsNow" }
 
-local function SaveLayout()
+local function SaveLayout(reloading)
 	local spots = ns.LayoutSpots
 	if type(spots) == "table" and type(spots.BeforeReload) == "function" then
-		local ok, err = pcall(spots.BeforeReload)
+		local ok, err = pcall(spots.BeforeReload, reloading)
 		if not ok then
 			geterrorhandler()(err)
 		end
@@ -146,11 +146,11 @@ local function Cover(button)
 			overlay:SetScript("PreClick", function()
 				local before = befores[button]
 				if not before then
-					SaveLayout()
+					SaveLayout(true)
 					RunTasks()
 					return
 				end
-				local ok, go = pcall(before)
+				local ok, go = pcall(before, true)
 				if not InCombatLockdown() then
 					pcall(overlay.SetAttribute, overlay, "type", (ok and go ~= false) and "macro" or nil)
 				end

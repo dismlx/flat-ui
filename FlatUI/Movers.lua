@@ -1045,7 +1045,7 @@ function ApplyEntry(name)
 	end
 	local placed = win.Entry(name, entry)
 	Move(name, frame, placed)
-	if layout then
+	if layout and not (held and held.unseen) then
 		LayoutSpot(name, frame, placed)
 	end
 	if held then
@@ -1475,7 +1475,7 @@ function hold.Valid(spots)
 	for name, spot in pairs(type(spots) == "table" and spots or {}) do
 		local info = BY_NAME[name]
 		if info and info.system and not hold.Off(name) and type(spot) == "table" and spot.point == "BOTTOMLEFT" and Number(spot.x) and Number(spot.y) then
-			clean[name] = { point = "BOTTOMLEFT", x = spot.x, y = spot.y, kind = "hud", held = true }
+			clean[name] = { point = "BOTTOMLEFT", x = spot.x, y = spot.y, kind = "hud", held = true, unseen = spot.unseen == true or nil }
 		end
 	end
 	return clean
@@ -1501,7 +1501,7 @@ function ns.MoverHold(owner, spots)
 	local saved, left = Saved(), false
 	for name, entry in pairs(by) do
 		local was = before[name]
-		if not (was and was.x == entry.x and was.y == entry.y) then
+		if not (was and was.x == entry.x and was.y == entry.y and was.unseen == entry.unseen) then
 			Soon(function()
 				if running and ns.Enabled(KEY) and hold.by[name] then
 					ns.Each(KEY, ApplyEntry, name)
@@ -4151,9 +4151,17 @@ local function EditModeEntered()
 	if running and ns.Enabled(KEY) and ns.Get("movers.editMode") then
 		ns.Try(KEY, Open, "editmode")
 	end
+	local ok, err = pcall(ns.LayoutSpots.EditModeChanged)
+	if not ok then
+		geterrorhandler()(err)
+	end
 end
 
 local function EditModeExited()
+	local ok, err = pcall(ns.LayoutSpots.EditModeChanged)
+	if not ok then
+		geterrorhandler()(err)
+	end
 	if not running then
 		return
 	end

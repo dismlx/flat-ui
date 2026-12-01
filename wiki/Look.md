@@ -50,7 +50,7 @@ A new UI scale, from these rows, from `/flatui scale` or from the game's own opt
 
 ### Giving the game's setup back
 
-Some of what Flat UI does is kept by the game after Flat UI is turned off: the UI scale and other game settings, the action bars turned on in the game's options, its two macros and the Edit Mode layout in use. Flat UI keeps the game's own value the first time it changes each of these. **Give back the game's setup**, in the **The game's setup** section, or `/flatui giveback` puts them back, out of combat (in a fight it waits for the fight's end). The game's party and raid options and the action bars come back at the next reload, as Flat UI writes those only right before a reload:
+Some of what Flat UI does is kept by the game after Flat UI is turned off: the UI scale and other game settings, the action bars turned on in the game's options, its two macros and the Edit Mode layout in use. Flat UI keeps the game's own value the first time it changes each of these. **Give back the game's setup**, in the **The game's setup** section, or `/flatui giveback` puts them back, out of combat (in a fight it waits for the fight's end). The game's party and raid options, the action bars and **Cast bars on nameplates** come back at the next reload made out of a fight, as Flat UI writes those only right before a reload:
 
 - The UI scale, through **Custom UI scale**'s own way back.
 - Item comparison, quest page contrast, in-game navigation, the graphics settings of the quest sparkle, camera distance, combat text, bag clean-up direction, and each game setting you changed on Flat UI's pages, each only while it still holds what Flat UI wrote. A value you changed yourself since is kept.

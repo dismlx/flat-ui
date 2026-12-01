@@ -6,6 +6,7 @@ ns.LayoutSpots = LS
 local TOLERANCE = 0.1
 local MODE_FOR = 0.5
 local NEAR = 2
+local KEEP = 4
 
 local queue, queued, waiting = {}, false, false
 local pending, refused, kept = {}, {}, {}
@@ -202,15 +203,6 @@ local function IdOf(lkey, name, target)
 	return lkey .. "|" .. ("%s|%s|%.3f|%.3f"):format(name, target.point, target.x, target.y)
 end
 
-local function MoveKey(lkey, name)
-	return lkey .. "|" .. name
-end
-
-local function NearMark(mark, target)
-	return type(mark) == "table" and mark.point == target.point and ns.Finite(mark.x) and ns.Finite(mark.y)
-		and math.abs(mark.x - target.x) <= NEAR and math.abs(mark.y - target.y) <= NEAR
-end
-
 local player = nil
 
 local function Player()
@@ -223,11 +215,65 @@ local function Player()
 	return player
 end
 
-local function Mark(id, lkey)
-	local mark = "writer|" .. id .. "|" .. lkey
+local function Owner(lkey)
 	local enum = Enum and Enum.EditModeLayoutType
 	local own = enum and enum.Character ~= nil and tostring(enum.Character) .. ":" or nil
-	local guid = own and lkey:sub(1, #own) == own and Player() or nil
+	return own and lkey:sub(1, #own) == own and Player() or nil
+end
+
+local function MoveKey(lkey, name)
+	local key = lkey .. "|" .. name
+	local guid = Owner(lkey)
+	return guid and (key .. "|" .. guid) or key
+end
+
+local function Near(spot, target)
+	return type(spot) == "table" and spot.point == target.point and ns.Finite(spot.x) and ns.Finite(spot.y)
+		and math.abs(spot.x - target.x) <= NEAR and math.abs(spot.y - target.y) <= NEAR
+end
+
+local function Moves(value)
+	if type(value) ~= "table" then
+		return {}
+	end
+	if value.point ~= nil then
+		return { value }
+	end
+	return value
+end
+
+local function NearMark(value, target)
+	for _, spot in ipairs(Moves(value)) do
+		if Near(spot, target) then
+			return true
+		end
+	end
+	return false
+end
+
+local function Unmark(tried, key, target)
+	local left = {}
+	for _, spot in ipairs(Moves(tried[key])) do
+		if not Near(spot, target) then
+			left[#left + 1] = spot
+		end
+	end
+	tried[key] = #left > 0 and left or nil
+end
+
+local function Remember(tried, key, target)
+	local list = { { point = target.point, x = target.x, y = target.y } }
+	for _, spot in ipairs(Moves(tried[key])) do
+		if #list < KEEP and not Near(spot, target) then
+			list[#list + 1] = spot
+		end
+	end
+	tried[key] = list
+end
+
+local function Mark(id, lkey)
+	local mark = "writer|" .. id .. "|" .. lkey
+	local guid = Owner(lkey)
 	if guid then
 		return mark .. "|" .. guid, mark
 	end
@@ -545,7 +591,10 @@ local function ShowNotice()
 		return
 	end
 	local wanted = next(pending) ~= nil or next(wr.pending) ~= nil or next(wr.unwrite) ~= nil
-	local editing = (wanted or notice ~= nil) and Watch() and ns.EditModeOpen()
+	if wanted or notice ~= nil then
+		Watch()
+	end
+	local editing = (wanted or notice ~= nil) and ns.EditModeOpen()
 	if wanted and not editing and not notice then
 		notice = BuildNotice()
 	end
@@ -736,7 +785,8 @@ local function Flush()
 			if LS.Agrees(row, target) then
 				kept[name] = layoutName
 				if tried then
-					tried[id], tried[key] = nil, nil
+					tried[id] = nil
+					Unmark(tried, key, target)
 				end
 				if pending[name] and not pending[name].release then
 					pending[name] = nil
@@ -1043,7 +1093,19 @@ local function Say(quiet, text)
 	end
 end
 
-local function Save(quiet)
+local function Activate(index)
+	if not (C_EditMode and type(C_EditMode.SetActiveLayout) == "function") then
+		return
+	end
+	local ok, now = pcall(C_EditMode.GetLayouts)
+	local active = ok and type(now) == "table" and now.activeLayout or nil
+	if ns.Finite(active) and active == index then
+		return
+	end
+	pcall(C_EditMode.SetActiveLayout, index)
+end
+
+local function Save(quiet, reloading)
 	if next(pending) == nil and next(wr.pending) == nil and next(wr.unwrite) == nil then
 		return true
 	end
@@ -1064,6 +1126,9 @@ local function Save(quiet)
 	local presetLayout = Foreign(entry, info.activeLayout, count)
 	local makeFlat = presetLayout and flat.want
 	local existing = makeFlat and LS.FlatIndex(info, count) or nil
+	if quiet and makeFlat and (existing or not IsPreset(entry, info.activeLayout, count)) then
+		return true
+	end
 	if makeFlat then
 		local why = LS.CopyRefusal(info, count, entry, existing)
 		if why then
@@ -1175,6 +1240,9 @@ local function Save(quiet)
 		if type(char) == "table" then
 			char.layoutGame = { name = Name(entry), kind = entry.layoutType }
 		end
+		if reloading then
+			Activate(index)
+		end
 		flat.want = false
 		if type(char) == "table" then
 			char.flatLayout = { tried = true }
@@ -1184,7 +1252,7 @@ local function Save(quiet)
 	for name, target in pairs(wrote) do
 		kept[name] = layoutName
 		if tried then
-			tried[MoveKey(lkey, name)] = { point = target.point, x = target.x, y = target.y }
+			Remember(tried, MoveKey(lkey, name), target)
 		end
 	end
 	for id in pairs(wroteBy) do
@@ -1200,15 +1268,15 @@ local function Save(quiet)
 	return true
 end
 
-function LS.Apply()
-	return Save(false)
+function LS.Apply(reloading)
+	return Save(false, reloading == true)
 end
 
-function LS.BeforeReload()
+function LS.BeforeReload(reloading)
 	if InCombatLockdown() or ns.EditModeOpen() then
 		return true
 	end
-	Save(true)
+	Save(true, reloading == true)
 	return true
 end
 
@@ -1375,7 +1443,7 @@ function LS.GiveBack()
 		end
 		return nil, note
 	end
-	if ns.EditModeOpen() or not info then
+	if not info then
 		return "kept", note
 	end
 	if Foreign(entry, info.activeLayout, count) then
@@ -1386,11 +1454,11 @@ function LS.GiveBack()
 		return "kept", note
 	end
 	local choose = ("the Edit Mode layout named Flat UI stays in use; choose %s in Edit Mode to go back to it"):format(game.name)
-	return "kept", note and (note .. ", and " .. choose) or choose
+	return "named", note and (note .. ", and " .. choose) or choose
 end
 
 if ns.GiveBackPart then
-	ns.GiveBackPart(95, "Edit Mode layout", LS.GiveBackHeld, LS.GiveBack)
+	ns.GiveBackPart(95, "Edit Mode layout", LS.GiveBackHeld, LS.GiveBack, true)
 end
 
 function LS.FlatEntry()

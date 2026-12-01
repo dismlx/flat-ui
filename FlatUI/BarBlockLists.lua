@@ -304,8 +304,42 @@ local function Switched(make)
 	return char.gameBars
 end
 
+local function Restore()
+	if turn.restored then
+		return
+	end
+	local char = ns.Character()
+	if type(char) ~= "table" then
+		return
+	end
+	turn.restored = true
+	for toggle, on in pairs(type(char.barsOn) == "table" and char.barsOn or {}) do
+		if on == true and type(toggle) == "number" and toggle >= 1 and toggle <= 7 and not turn.off[toggle] then
+			turn.on[toggle] = true
+		end
+	end
+end
+
+local function Keep()
+	local char = ns.Character()
+	if type(char) ~= "table" then
+		return
+	end
+	local saved = {}
+	for toggle in pairs(turn.on) do
+		saved[toggle] = true
+	end
+	char.barsOn = next(saved) ~= nil and saved or nil
+end
+
+function ns.BarSwitchQueued(toggle)
+	Restore()
+	return turn.on[toggle] == true
+end
+
 local function TurnOn()
 	turn.queued = false
+	Restore()
 	local enabled = ns.Enabled(KEY)
 	if (not enabled and #turn.extra == 0) or Forced() or (ns.GivenBack ~= nil and ns.GivenBack()) then
 		return
@@ -331,6 +365,7 @@ local function TurnOn()
 			names[from[bar]][#names[from[bar]] + 1] = bar.label
 		end
 	end
+	Keep()
 	for _, side in ipairs({ { "block", "the bar blocks" }, { "look", "the look you picked" } }) do
 		local list = names[side[1]]
 		if #list > 0 then
@@ -343,15 +378,17 @@ local function TurnOn()
 end
 
 function ns.BarSwitchesNow()
+	Restore()
 	if (next(turn.on) == nil and next(turn.off) == nil) or InCombatLockdown() or type(SetActionBarToggles) ~= "function" then
 		return
 	end
-	local values = {}
+	local values, was = {}, {}
 	for toggle = 1, 7 do
 		values[toggle] = Shown(toggle)
 		if values[toggle] == nil then
 			return
 		end
+		was[toggle] = values[toggle]
 	end
 	for toggle in pairs(turn.on) do
 		values[toggle] = true
@@ -361,14 +398,21 @@ function ns.BarSwitchesNow()
 	end
 	local on, off = turn.on, turn.off
 	turn.on, turn.off = {}, {}
+	Keep()
 	if not pcall(SetActionBarToggles, unpack(values, 1, 7)) then
 		return
 	end
-	local switched = Switched(next(on) ~= nil)
+	local fresh = {}
+	for toggle in pairs(on) do
+		if was[toggle] == false then
+			fresh[toggle] = true
+		end
+	end
+	local switched = Switched(next(fresh) ~= nil)
 	if not switched then
 		return
 	end
-	for toggle in pairs(on) do
+	for toggle in pairs(fresh) do
 		switched[toggle] = true
 	end
 	for toggle in pairs(off) do
@@ -390,7 +434,9 @@ local function Held()
 end
 
 local function TurnOff()
+	Restore()
 	turn.on = {}
+	Keep()
 	local any, char = false, ns.Character()
 	for toggle in pairs(Switched(false) or {}) do
 		if type(toggle) == "number" and toggle >= 1 and toggle <= 7 and Shown(toggle) == true then
