@@ -41293,6 +41293,69 @@ TOC.guard(function()
 	check("Edit Mode: no violation", allClean(W), problems(W))
 end)
 TOC.guard(function()
+	local function fitWorld(prep)
+		return mwBefore({}, function(W)
+			local ui, m = W.env.UIParent, W.env.EditModeManagerFrame
+			local raw = W.rawOf[m]
+			W.blizzard(function() raw.SetPoint(m, "TOP", ui, "TOP", 0, -100) end)
+			raw.width, raw.height = 510, 342
+			W.fitLayouts = 0
+			W.fitSettings = W.bframe("TestEditModeAccountSettings", { parent = m, point = { "TOP", m, "TOP", 0, -160 }, width = 470, height = 140,
+				fields = { Layout = function() W.fitLayouts = W.fitLayouts + 1 end } })
+			W.fitSave = W.bframe("TestEditModeSaveButton", { parent = m, point = { "BOTTOMRIGHT", m, "BOTTOMRIGHT", -15, 16 }, width = 200, height = 22 })
+			raw.AccountSettings, raw.SaveChangesButton = W.fitSettings, W.fitSave
+			if prep then
+				prep(W)
+			end
+		end)
+	end
+	local function open(W, list)
+		W.rawOf[W.fitSettings].height = list
+		W.manager.editModeActive = true
+		W.blizzard(function() W.env.EditModeManagerFrame:Show() end)
+		W.tick()
+	end
+	local function relay(W, list)
+		W.rawOf[W.fitSettings].height = list
+		W.blizzard(function() W.fitSettings:Layout() end)
+		W.tick()
+	end
+	local function over(W)
+		local _, b, _, h = W.fitSave:GetRect()
+		local _, bottom = W.fitSettings:GetRect()
+		return b + h - bottom
+	end
+	local function tall(W)
+		return W.rawOf[W.env.EditModeManagerFrame].height
+	end
+	local W = fitWorld()
+	open(W, 520)
+	check("Edit Mode window: the game shows it at the height of its basic options while the long Advanced Options list is laid out, and on the next frame it is tall enough, Save and Revert under the list",
+		W.rawOf[W.env.EditModeManagerFrame].shown == true and near(tall(W), 718, 0.01) and over(W) <= 0.01, g(tall(W)) .. " " .. g(over(W)))
+	relay(W, 600)
+	check("Edit Mode window: the options laid out again taller while it is open, with no layout of the window: it grows with them",
+		near(tall(W), 798, 0.01) and over(W) <= 0.01 and W.fitLayouts == 1, g(tall(W)) .. " " .. g(over(W)))
+	relay(W, 100)
+	check("Edit Mode window: shorter options leave the window as the game has it, never smaller", near(tall(W), 798, 0.01), g(tall(W)))
+	check("Edit Mode window: /flatui status counts the times", has(W.status(), "Edit Mode window: made tall enough for its options 2 times."), W.status())
+	check("Edit Mode window: no violation", allClean(W), problems(W))
+	local F = fitWorld()
+	open(F, 140)
+	relay(F, 140)
+	check("Edit Mode window: a window that fits its options is left as the game has it, and nothing is said", near(tall(F), 342, 0.01) and not has(F.status(), "Edit Mode window") and allClean(F), g(tall(F)))
+	local C = fitWorld()
+	C.combat = true
+	open(C, 520)
+	check("Edit Mode window: in a fight nothing is sized", near(tall(C), 342, 0.01) and allClean(C), g(tall(C)))
+	local S = fitWorld(function(W) W.rawOf[W.fitSettings].fault.rect = "secret" end)
+	open(S, 520)
+	check("Edit Mode window: options whose place is withheld leave the window as it is, and nothing raises", near(tall(S), 342, 0.01) and allClean(S), g(tall(S)) .. " " .. problems(S))
+	local H = fitWorld()
+	H.rawOf[H.fitSettings].height = 520
+	H.tick()
+	check("Edit Mode window: while it is closed nothing is sized", near(tall(H), 342, 0.01) and H.rawOf[H.env.EditModeManagerFrame].shown ~= true, g(tall(H)))
+end)
+TOC.guard(function()
 	local saved = opt({}, { UIErrorsFrame = { point = "TOP", x = -304, y = -320, kind = "hud" } })
 	local W = mw({ saved = saved })
 	W.editMode(true)
@@ -69723,6 +69786,38 @@ function PT.runSetup()
 			M.advance(1)
 			check("shared look, Mara picks Starcaller with action bars 4 and 5 off: they stay off, as the shared look keeps the action bars as they are",
 				ok and M.ns.Profile() == "Starcaller" and #M.sets == 0 and OWN.told(M, SAID) == 0, tostring(ok) .. " " .. #M.sets)
+			local E = world("Mara - Realm")
+			local em = E.env.EditModeManagerFrame
+			if type(em) ~= "table" then
+				em = {}
+				E.env.EditModeManagerFrame = em
+			end
+			local opened = {}
+			rawset(em, "Show", function() opened[#opened + 1] = "Show" end)
+			rawset(em, "SetShown", function(_, on) if on then opened[#opened + 1] = "SetShown" end end)
+			local showPanel = E.env.ShowUIPanel
+			E.env.ShowUIPanel = function(frame, ...)
+				if rawequal(frame, em) then
+					opened[#opened + 1] = "ShowUIPanel"
+					return
+				end
+				if showPanel then
+					return showPanel(frame, ...)
+				end
+			end
+			E.env.ToggleGameMenu = function() opened[#opened + 1] = "ToggleGameMenu" end
+			local usedE = E.ns.Setup.UseReady("starcaller")
+			E.fire("SETTINGS_LOADED")
+			E.advance(3)
+			local notice = E.ns.LayoutSpots.ReloadButton()
+			if notice and E.rawOf[notice] then
+				SU.click(E.rawOf[notice])
+				E.advance(1)
+			end
+			pcall(E.ns.LayoutSpots.GiveBack)
+			E.advance(1)
+			check("shared look, Mara picks Starcaller, then the Reload notice and give back: Flat UI never shows Edit Mode or the game menu, so Edit Mode opens only when the player opens it",
+				usedE and #opened == 0 and E.ns.EditModeOpen() == false, table.concat(opened, " "))
 			local key = "Xx Nikkibreanne - Realm"
 			local U = OWN.world(key, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [key] = "Default" } } })
 			U.advance(3)

@@ -1,6 +1,7 @@
 ## 0.5.58
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Edit Mode: the window grows to hold its options again. When the game left it at the height of the basic options while the longer **Advanced Options** list showed, the list ran out below the window, over **Revert All Changes** and **Save**; Flat UI now makes the window tall enough on the next frame, out of combat. Flat UI never opens Edit Mode itself, also not when you pick a ready-made look such as **Starcaller**.
 
 ## 0.5.57
 

@@ -1228,6 +1228,10 @@ function LS.Status()
 	for name in pairs(refused) do
 		lines[#lines + 1] = ("%s: Edit Mode did not take the saved spot, so it goes back to the game's spot in a fight."):format(ns.MoverLabel(name) or name)
 	end
+	local fit = type(ns.EditModeFitStatus) == "function" and ns.EditModeFitStatus() or nil
+	if fit then
+		lines[#lines + 1] = fit .. "."
+	end
 	table.sort(lines)
 	return lines
 end

@@ -168,6 +168,7 @@ CastRank.lua
 Interrupt.lua
 LayoutSpots.lua
 LayoutText.lua
+EditModeFit.lua
 Movers.lua
 MoversMode.lua
 MoversSnap.lua

@@ -3,7 +3,9 @@ local _, ns = ...
 ns.WhatsNewData = {
 	{
 		version = "0.5.58",
-		lines = {},
+		lines = {
+			"Edit Mode: the window grows to hold its options again. When the game left it at the height of the basic options while the longer \001Advanced Options\002 list showed, the list ran out below the window, over \001Revert All Changes\002 and \001Save\002; Flat UI now makes the window tall enough on the next frame, out of combat. Flat UI never opens Edit Mode itself, also not when you pick a ready-made look such as \001Starcaller\002.",
+		},
 		rows = {},
 	},
 	{
