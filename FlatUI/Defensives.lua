@@ -851,6 +851,12 @@ local function ClassColour(unit)
 	local colours = RAID_CLASS_COLORS
 	local colour = Plain(class, "string") and type(colours) == "table" and colours[class] or nil
 	if type(colour) == "table" and Plain(colour.r, "number") and Plain(colour.g, "number") and Plain(colour.b, "number") then
+		if ns.ThemeDark ~= nil and ns.ThemeDark() then
+			local r, g, b = ns.ThemeClassRGB(class)
+			if r then
+				return r, g, b
+			end
+		end
 		return colour.r, colour.g, colour.b
 	end
 end
@@ -1278,7 +1284,13 @@ function D.SampleName(icon, index)
 	icon.name:SetText(caster[1])
 	local colours = RAID_CLASS_COLORS
 	local colour = type(colours) == "table" and colours[caster[2]] or nil
-	if type(colour) == "table" and Plain(colour.r, "number") and Plain(colour.g, "number") and Plain(colour.b, "number") then
+	local tr, tg, tb
+	if ns.ThemeDark ~= nil and ns.ThemeDark() and Plain(caster[2], "string") then
+		tr, tg, tb = ns.ThemeClassTextRGB(caster[2])
+	end
+	if tr then
+		icon.name:SetTextColor(tr, tg, tb)
+	elseif type(colour) == "table" and Plain(colour.r, "number") and Plain(colour.g, "number") and Plain(colour.b, "number") then
 		icon.name:SetTextColor(colour.r, colour.g, colour.b)
 	else
 		icon.name:SetTextColor(1, 1, 1)

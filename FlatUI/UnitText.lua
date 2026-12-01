@@ -75,7 +75,7 @@ local function NameColour(rec)
 			return nil
 		end
 		if player then
-			return ns.ClassColourOf(unit)
+			return ns.ClassTextColourOf(unit)
 		end
 		return X.reaction(unit)
 	elseif mode == "reaction" then
@@ -287,6 +287,9 @@ local function BuildBar(rec, entry, on, spec)
 	end
 	if own then
 		spec.r, spec.g, spec.b = ns.Colour(KEY .. ".barTextColour")
+	elseif ns.ThemeDark ~= nil and ns.ThemeDark() then
+		spec.r, spec.g, spec.b = ns.ThemeTextRGB()
+		own = true
 	end
 	return face ~= nil or flags ~= nil or own
 end
@@ -314,6 +317,8 @@ function X.ownSpec(slot, spec)
 		spec.flags = FLAGS[Opt("barTextOutline")]
 		if Opt("barTextColourOwn") == true then
 			spec.r, spec.g, spec.b = ns.Colour(KEY .. ".barTextColour")
+		elseif ns.ThemeDark ~= nil and ns.ThemeDark() then
+			spec.r, spec.g, spec.b = ns.ThemeTextRGB()
 		end
 	end
 	return spec
@@ -373,7 +378,7 @@ local function Num(value)
 	return call(value)
 end
 
-X.formats = { curmax = "%s / %s", pct = "%.0f%%", curpct = "%s (%.0f%%)", miss = "-%s" }
+X.formats = { curmax = "%s / %s", pct = "%.0f%%", curpct = "%s (%.0f%%)", curpctDark = "%s  %.0f%%", miss = "-%s" }
 
 local function Write(text, mode, unit, role)
 	local from = FROM[role]
@@ -384,7 +389,7 @@ local function Write(text, mode, unit, role)
 	elseif mode == "pct" then
 		text:SetFormattedText(X.formats.pct, from.pct(unit))
 	elseif mode == "curpct" then
-		text:SetFormattedText(X.formats.curpct, Num(from.cur(unit)), from.pct(unit))
+		text:SetFormattedText(ns.ThemeDark ~= nil and ns.ThemeDark() and X.formats.curpctDark or X.formats.curpct, Num(from.cur(unit)), from.pct(unit))
 	else
 		local miss = from.miss(unit)
 		if ns.IsSecret(miss) or (ns.Finite(miss) and miss >= 1) then

@@ -57,6 +57,12 @@ function U.Box(parent, x, y, w, h, r, g, b, a, layer, sub)
 end
 
 function U.Class(class)
+	if ns.ThemeDark ~= nil and ns.ThemeDark() and type(class) == "string" then
+		local r, g, b = ns.ThemeClassRGB(class)
+		if r then
+			return r, g, b
+		end
+	end
 	local colour = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[class] or nil
 	if type(colour) == "table" and type(colour.r) == "number" and not ns.IsSecret(colour.r) and type(colour.g) == "number" and type(colour.b) == "number" then
 		return colour.r, colour.g, colour.b

@@ -120,6 +120,12 @@ function P.ClassHex(class)
 	end
 	local colour = P.Field(RAID_CLASS_COLORS, class)
 	local r, g, b = P.Field(colour, "r"), P.Field(colour, "g"), P.Field(colour, "b")
+	if ns.ThemeDark ~= nil and ns.ThemeDark() then
+		local tr, tg, tb = ns.ThemeClassTextRGB(class)
+		if tr then
+			r, g, b = tr, tg, tb
+		end
+	end
 	if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
 		return P.Hex(r, g, b)
 	end

@@ -93,7 +93,7 @@ local function Key(r, g, b)
 end
 
 local function Trough(rec)
-	if Off() or type(X.joined) ~= "function" or type(X.backColour) ~= "function" or not X.joined(rec) then
+	if Off() or type(X.joined) ~= "function" or type(X.backColour) ~= "function" or not X.joined(rec) or (ns.ThemeDark ~= nil and ns.ThemeDark()) then
 		return nil
 	end
 	local r, g, b = X.backColour()

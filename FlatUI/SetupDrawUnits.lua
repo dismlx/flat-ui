@@ -207,9 +207,31 @@ local function Style(text, spec)
 	ns.TextStyle(text, spec)
 end
 
+local function Dark()
+	return ns.ThemeDark ~= nil and ns.ThemeDark() == true
+end
+
 local function ClassRgb(token)
+	if type(token) == "string" and Dark() and CLASS[token] then
+		local r, g, b = ns.ThemeClassRGB(token)
+		local gr, gg, gb = ns.GameClassRGB(token)
+		if r ~= nil and (r ~= gr or g ~= gg or b ~= gb) then
+			return r, g, b
+		end
+	end
 	local colour = CLASS[token] or CLASS.SHAMAN
 	return colour[1], colour[2], colour[3]
+end
+
+local function ClassTextRgb(token)
+	if type(token) == "string" and Dark() and CLASS[token] then
+		local r, g, b = ns.ThemeClassTextRGB(token)
+		local gr, gg, gb = ns.GameClassRGB(token)
+		if r ~= nil and (r ~= gr or g ~= gg or b ~= gb) then
+			return r, g, b
+		end
+	end
+	return ClassRgb(token)
 end
 
 local function Mute(r, g, b)
@@ -299,7 +321,7 @@ local function Words(mode, numbers)
 	elseif mode == "pct" then
 		return formats.pct:format(numbers.pct)
 	elseif mode == "curpct" then
-		return formats.curpct:format(Num(numbers.cur), numbers.pct)
+		return (Dark() and formats.curpctDark or formats.curpct):format(Num(numbers.cur), numbers.pct)
 	elseif mode == "miss" then
 		return numbers.miss >= 1 and (formats.miss or "-%s"):format(Num(numbers.miss)) or nil
 	end
@@ -364,21 +386,33 @@ local function Plate()
 	return r, g, b, (tonumber(ns.Get("general.backdropAlpha")) or 100) / 100
 end
 
+local DARK_LOOK = { trough = { 0.227, 0.063, 0.125, 0.027, 0.024, 0.039 }, body = { nil, nil, nil, 0.086, 0.086, 0.093 }, picture = { nil, nil, nil, 0.124, 0.124, 0.132 },
+	HOSTILE = { target = true, focus = true, tot = true, boss = true } }
+
 local function Trough()
+	if Dark() then
+		return nil
+	end
 	local r, g, b = Plate()
 	local shade = (0.30 * r + 0.59 * g + 0.11 * b) >= 0.5 and 0 or 1
 	return { shade, shade, shade, LIFT }
 end
 
-local function EdgePaint(outline, shown, back, colour, fill, bars)
+local function EdgePaint(outline, shown, back, colour, fill, bars, tone)
 	if outline == nil then
 		return
 	end
 	ns.SetOutline(outline, shown and true or false, back and true or false)
 	local own = Get("lookOwn") == true
+	local dark = tone ~= nil and Dark() and DARK_LOOK[tone] or nil
 	local r, g, b
 	if colour then
 		r, g, b = colour[1], colour[2], colour[3]
+	elseif dark then
+		r, g, b = dark[1], dark[2], dark[3]
+		if r == nil then
+			r, g, b = ns.WindowColour("general.border")
+		end
 	elseif own then
 		r, g, b = ns.Colour(KEY .. ".lookBorder")
 	else
@@ -388,6 +422,8 @@ local function EdgePaint(outline, shown, back, colour, fill, bars)
 	ns.SetOutlineEdges(outline, (colour ~= nil or ns.Get("general.borderless") ~= true) and not (bars and Get("barBorder") == false))
 	if fill then
 		ns.SetOutlineFill(outline, fill[1], fill[2], fill[3], fill[4] or 1)
+	elseif dark then
+		ns.SetOutlineFill(outline, dark[4], dark[5], dark[6], ns.WindowOpacity(select(4, Plate())))
 	else
 		ns.SetOutlineFill(outline, Plate())
 	end
@@ -863,12 +899,12 @@ local function UnitColour(o)
 	return s.react[1], s.react[2], s.react[3]
 end
 
-local function ByUnit(o, mode, health)
+local function ByUnit(o, mode, health, text)
 	local s = o.s
 	if mode == "reaction" or not (s.player or (health and s.kind == "pet")) then
 		return s.react[1], s.react[2], s.react[3]
 	end
-	return ClassRgb(s.class)
+	return (text and ClassTextRgb or ClassRgb)(s.class)
 end
 
 local function PictureMode(k)
@@ -1103,7 +1139,7 @@ function E.picture(o, g, L)
 			local r, gr, b = Mute(UnitColour(o))
 			colour = { r, gr, b }
 		end
-		EdgePaint(o.outline, L.drawn, true, colour)
+		EdgePaint(o.outline, L.drawn, true, colour, nil, nil, L.on and "picture" or nil)
 		ns.SetOutlineBare(o.outline, L.drawn and g.portraitBorder == "none" and not coloured)
 		Round(o.outline, L.drawn and not L.round and L.radius or nil, t)
 	end
@@ -1194,6 +1230,37 @@ function E.picture(o, g, L)
 	end
 end
 
+local function BandOf(s, role, token, r, g, b)
+	if role == "power" then
+		return token == "MANA" and ns.BandNamed("mana") or ns.BandFrom(r, g, b)
+	elseif s.kind == "player" then
+		return ns.BandNamed("self")
+	elseif s.kind == "pet" then
+		return ns.BandNamed("pet")
+	elseif DARK_LOOK.HOSTILE[s.kind] and s.react == HOSTILE and ns.Get("general.reactionOwn") ~= true then
+		return ns.BandNamed("hostile")
+	end
+	return ns.BandFrom(r, g, b)
+end
+
+local function DarkBand(o, role, frame, fill, pal)
+	local key = role .. "Band"
+	local band = o[key]
+	if pal == nil then
+		if band then
+			ns.BandShow(band, false)
+		end
+		return
+	end
+	if band == nil then
+		band = type(ns.BandMake) == "function" and ns.BandMake(frame, fill) or false
+		o[key] = band
+	end
+	if band then
+		ns.BandPaint(band, pal)
+	end
+end
+
 local function HealthColour(o, g)
 	local k = o.k
 	local r, gr, b = ns.Colour(KEY .. ".healthColour")
@@ -1268,7 +1335,7 @@ function E.bars(o, g, L)
 			colour = s.threat and THREAT or s.debuff
 		end
 		local outline = o[role .. "Outline"]
-		EdgePaint(outline, live and L.on, g.backdrop, colour, lost or trough, true)
+		EdgePaint(outline, live and L.on, g.backdrop, colour, lost or trough, true, "trough")
 		if L.joined then
 			ns.SetOutlineEdges(outline, false)
 		end
@@ -1288,6 +1355,8 @@ function E.bars(o, g, L)
 		Stretch(fill, frame, 0, width, height)
 		Fill(fill, file, r, gr, b, 1)
 		CutFill(frame, fill, radius)
+		local banded = L.on and g.flat and live and width > 0 and lost == nil and not (role == "health" and g.healthByLeft) and not s.offline and Dark()
+		DarkBand(o, role, frame, fill, banded and BandOf(s, role, token, r, gr, b) or nil)
 	end
 	PaintLow(o.low, LowKind(s.kind, g) and LowShown(L.on, g, s, hp), o.lowRadius, t, g.lowHealthPulse)
 	local bar = size.bar
@@ -1356,6 +1425,8 @@ function E.bars(o, g, L)
 				end
 				if g.barTextOwn then
 					spec.r, spec.g, spec.b = ns.Colour(KEY .. ".barTextColour")
+				elseif Dark() then
+					spec.r, spec.g, spec.b = ns.ThemeTextRGB()
 				end
 			end
 			Style(text, spec)
@@ -1459,7 +1530,7 @@ function E.row(o, g, L)
 	elseif L.on and g.nameColour == "custom" then
 		nr, ng, nb = ns.Colour(KEY .. ".nameCustom")
 	elseif L.on and (g.nameColour == "class" or g.nameColour == "reaction") then
-		nr, ng, nb = ByUnit(o, g.nameColour)
+		nr, ng, nb = ByUnit(o, g.nameColour, nil, true)
 	end
 	o.name:SetShown(not L.on or Get(k.name) ~= false)
 	o.name:SetText(s.name)
@@ -1784,7 +1855,7 @@ function E.petTarget(o, g, L)
 	local x = L.width + PET_TARGET.gap
 	local y = math.max(0, L.healthTop + (L.size.health - height) / 2)
 	Box(p.frame, o.root, x, y, width, height)
-	EdgePaint(p.outline, true, g.backdrop, nil, nil, true)
+	EdgePaint(p.outline, true, g.backdrop, nil, nil, true, "trough")
 	Round(p.outline, radius, L.t)
 	local r, gr, b = PET_TARGET.hostile[1], PET_TARGET.hostile[2], PET_TARGET.hostile[3]
 	if ns.Get("general.reactionOwn") == true then
@@ -1856,7 +1927,7 @@ function E.druidMana(o, g, L)
 	local tall = ns.Pixels(o.root, px and px >= 1 and px or DRUID_MANA.height)
 	local top, width, radius = L.bottom + gap, L.size.bar, g.radius
 	Box(d.frame, o.root, L.barsLeft, top, width, tall)
-	EdgePaint(d.outline, true, g.backdrop, nil, nil, true)
+	EdgePaint(d.outline, true, g.backdrop, nil, nil, true, "trough")
 	Round(d.outline, radius, L.t)
 	local r, gr, b = ns.PowerColour("MANA")
 	if r == nil then
@@ -1956,7 +2027,7 @@ function E.draw(o, g)
 	end
 	Box(o.box, o.root, L.bodyLeft, L.bodyTop, L.bodyWidth, L.bodyHeight)
 	o.box:SetShown(L.joined)
-	EdgePaint(o.boxOutline, L.joined, g.backdrop, L.colour, nil, true)
+	EdgePaint(o.boxOutline, L.joined, g.backdrop, L.colour, nil, true, L.on and "body" or nil)
 	ns.SetOutlineBare(o.boxOutline, L.bare)
 	Round(o.boxOutline, L.joined and L.radius or nil, L.t)
 	local shadow = L.on and g.lookShadow
@@ -2332,7 +2403,7 @@ local function PaintCell(cell, s, width, height, g)
 	if aim == "off" and s.focus and on and Get("focusBorder") == true then
 		edge = { ns.Colour(KEY .. ".focusBorderColour") }
 	end
-	EdgePaint(cell.hOutline, on, g.backdrop, edge, nil, true)
+	EdgePaint(cell.hOutline, on, g.backdrop, edge, nil, true, "trough")
 	Round(cell.hOutline, on and g.radius or nil, t)
 	cell.inner = width - 2 * inset
 	local hp = s.health or (on and g.lowHealth and s.low) or FRACTION
@@ -2348,7 +2419,7 @@ local function PaintCell(cell, s, width, height, g)
 		pr, pg, pb = 0, 0, 1
 	end
 	local pfile = cells and g.flat and FileOf("power") or ns.BarFile("game")
-	EdgePaint(cell.pOutline, cells and powerOn, g.backdrop, nil, nil, true)
+	EdgePaint(cell.pOutline, cells and powerOn, g.backdrop, nil, nil, true, "trough")
 	Round(cell.pOutline, cells and powerOn and g.radius or nil, t)
 	Stretch(cell.pFill, cell.power, 0, cell.inner * (s.power or 0.7), powerHeight)
 	Fill(cell.pFill, pfile, Mute(pr, pg, pb))
@@ -2367,7 +2438,7 @@ local function PaintCell(cell, s, width, height, g)
 		if g.nameColour == "custom" then
 			nameSpec.r, nameSpec.g, nameSpec.b = ns.Colour(KEY .. ".nameCustom")
 		elseif g.nameColour == "class" then
-			nameSpec.r, nameSpec.g, nameSpec.b = ClassRgb(s.class)
+			nameSpec.r, nameSpec.g, nameSpec.b = ClassTextRgb(s.class)
 		elseif g.nameColour == "reaction" then
 			nameSpec.r, nameSpec.g, nameSpec.b = FRIENDLY[1], FRIENDLY[2], FRIENDLY[3]
 		end
