@@ -2069,6 +2069,9 @@ local function SweepWindow(def)
 	if def.special then
 		ns.EachPart(KEY, "window details", def.special, root, group)
 	end
+	if ns.WindowArtSweep then
+		ns.EachPart(KEY, "window art", ns.WindowArtSweep, root, def)
+	end
 end
 
 local function SweepAll()
@@ -2244,6 +2247,9 @@ local function InstallHooks()
 	WatchMenus()
 	WatchPushedOut()
 	Watch.Bank()
+	if ns.WindowArtHooks then
+		ns.WindowArtHooks()
+	end
 	HookGlobal("ShowUIPanel", OnShowUIPanel)
 	HookGlobal("HideUIPanel", OnHideUIPanel)
 	HookGlobal("StaticPopup_Show", OnPopup)
@@ -2410,6 +2416,15 @@ local function Refresh()
 	ns.CharacterDurability.Apply()
 	ns.CharacterThorns.Apply()
 	ns.QuestPagesSync()
+	if ns.WindowArtRefresh then
+		ns.WindowArtRefresh()
+	end
+	if ns.SocialTintSync then
+		ns.SocialTintSync()
+	end
+	if ns.CharacterLookSweep then
+		ns.CharacterLookSweep()
+	end
 	ns.GuideSkinRefresh()
 	ns.PolestarSkinRefresh()
 	if ns.Enabled(KEY) and switched then
@@ -2467,6 +2482,11 @@ local function PrintWindows()
 		print(("%s: %s"):format(def.name, WindowState(def)))
 	end
 end
+
+ns.WindowKit = { Kind = Kind, Style = Style, Again = Again, IsOn = IsOn, Part = Part, Held = Held, Field = Field, Usable = Usable, NameOf = NameOf,
+	ParentOf = ParentOf, Shown = Shown, Children = Children, Fade = Fade, Ink = Ink, RegionAt = RegionAt, Outlined = Outlined, Tint = Tint, Box = Box,
+	Show = Show, Reveal = Reveal, Glyph = Glyph, Retint = Retint, Crop = Crop, Uncrop = Uncrop, Unmask = Unmask, HookScript = HookScript, Soon = Soon,
+	State = State, Classify = Classify, Watch = Watch, styled = styled, faded = faded, roots = roots, KINDS = KINDS }
 
 ns.Register(KEY, {
 	label = "Windows",
