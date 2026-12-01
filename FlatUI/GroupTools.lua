@@ -2,7 +2,7 @@ local _, ns = ...
 
 local KEY = "grouptools"
 local MOVER = "FlatUIGroupTools"
-local BOX_W, BOX_H, BOX_Y = 327, 24, -100
+local BOX_W, BOX_H, BOX_Y = 576, 24, -100
 local GAP, INSET = 6, 2
 local FONT = "GameFontHighlightSmall"
 local DIM = { 0.66, 0.68, 0.62 }
@@ -24,12 +24,17 @@ local COLOURS = {
 	{ 1, 0.92, 0 }, { 0.98, 0.57, 0 }, { 0.83, 0.22, 0.9 }, { 0.04, 0.95, 0 },
 	{ 0.7, 0.82, 0.875 }, { 0, 0.71, 1 }, { 1, 0.24, 0.168 }, { 0.98, 0.98, 0.98 },
 }
+local GROUND_SYMBOL = { 6, 4, 3, 7, 1, 2, 5, 8 }
+local GROUND_ORDER = { 8, 4, 1, 7, 2, 3, 6, 5 }
+local SAMPLE_GROUND, GROUND_TICK = 1, 0.5
 local SAMPLE_READY, SAMPLE_TOTAL, SAMPLE_NAME, SAMPLE_CLASS = 4, 5, "Eli", "PRIEST"
 local SAMPLE_WAIT, SAMPLE_ALL = 6, 4
 local KITS = { spell = 1, chimes = 2, bell = 3, warhorn = 4, raid = 5, alarm = 6, whisper = 7 }
 local LIT_ALPHA, SAMPLE_MARK = 0.35, 8
 local LIT = "On your target now: a left-click takes it off."
 local LIT_SAMPLE = "Sample: lit as it is when your target wears it."
+local GROUND_LIT = "On the ground now: a right-click takes it away."
+local GROUND_SAMPLE = "Sample: lit as it is while it lies on the ground."
 local ROLE_WORDS = { { "TANK", "Tank", "Tanks", "No tank" }, { "HEALER", "Healer", "Healers", "No healer" }, { "DAMAGER", "Damage", "Damage" } }
 local ROLE_NAMES = 8
 local SAMPLE_ROLES = {
@@ -44,6 +49,8 @@ local NOT_LEAD = "Only the leader or an assistant can do this."
 local LFG = "Not in a group the dungeon finder made."
 local BATTLEGROUND = "Not in a battleground."
 local NO_POLL = "This client has no role poll."
+local NO_GROUND = "This client has no ground markers."
+local RAID_GROUND = "In a raid only the leader and assistants can place ground markers."
 local LINE_WAITING = "Group tools: the buttons change when the fight ends."
 local WAIT_LINE = "Flat UI: the group tools change when the fight ends."
 local LINE_BROKEN = "Group tools: the game made no secure button, so the buttons stay hidden."
@@ -53,12 +60,16 @@ for marker = 8, 1, -1 do
 	SPECS[#SPECS + 1] = { kind = "mark", row = "marks", group = 1, marker = marker }
 end
 SPECS[#SPECS + 1] = { kind = "clear", row = "marks", group = 1 }
-SPECS[#SPECS + 1] = { kind = "check", row = "readyCheck", group = 2 }
-SPECS[#SPECS + 1] = { kind = "roles", row = "rolePoll", group = 2 }
-SPECS[#SPECS + 1] = { kind = "pull", row = "pull", group = 2 }
+for _, ground in ipairs(GROUND_ORDER) do
+	SPECS[#SPECS + 1] = { kind = "ground", row = "ground", group = 2, ground = ground }
+end
+SPECS[#SPECS + 1] = { kind = "unground", row = "ground", group = 2 }
+SPECS[#SPECS + 1] = { kind = "check", row = "readyCheck", group = 3 }
+SPECS[#SPECS + 1] = { kind = "roles", row = "rolePoll", group = 3 }
+SPECS[#SPECS + 1] = { kind = "pull", row = "pull", group = 3 }
 
 local IsSecret = ns.IsSecret
-local G = { buttons = {}, queued = false, broken = false }
+local G = { buttons = {}, queued = false, broken = false, grounds = {} }
 ns.GroupTools = G
 
 _G["BINDING_NAME_CLICK FlatUIGroupReady:LeftButton"] = "Group tools: Ready check"
@@ -184,6 +195,16 @@ function G.Usable(kind, grouped, raid, lead)
 		end
 		return true
 	end
+	if kind == "ground" or kind == "unground" then
+		if type(PlaceRaidMarker) ~= "function" or type(ClearRaidMarker) ~= "function" or Truth(IsRaidMarkerSystemEnabled) == false then
+			return false, NO_GROUND
+		elseif grouped == false then
+			return false, NO_GROUP
+		elseif raid == true and lead == false then
+			return false, RAID_GROUND
+		end
+		return true
+	end
 	if grouped == false then
 		return false, NO_GROUP
 	elseif lead == false then
@@ -233,6 +254,10 @@ function G.Attributes(entry)
 	elseif entry.kind == "clear" then
 		return { type = "raidtarget", action = "clear", ["*action2"] = "clear-all", ["shift-action2"] = "clear", ["ctrl-action2"] = "clear",
 			["shift-unit*"] = "player", ["ctrl-unit*"] = "focus" }
+	elseif entry.kind == "ground" then
+		return { type = "worldmarker", marker = entry.ground, action = "set", ["*action2"] = "clear" }
+	elseif entry.kind == "unground" then
+		return { type = "worldmarker", action = "clear" }
 	elseif entry.kind == "check" then
 		return { type = "macro", macrotext = "/readycheck" }
 	end
@@ -242,7 +267,8 @@ end
 function G.Icon(panel, spec)
 	local frame = Own(CreateFrame("Frame", nil, panel))
 	frame:SetSize(BOX_H, BOX_H)
-	local entry = { kind = spec.kind, row = spec.row, group = spec.group, marker = spec.marker, frame = frame, usable = true, hover = false }
+	local entry = { kind = spec.kind, row = spec.row, group = spec.group, marker = spec.marker, ground = spec.ground, frame = frame, usable = true,
+		hover = false }
 	entry.outline = ns.Outline(frame, frame)
 	if spec.kind == "pull" then
 		local text = ns.OwnText(frame, "OVERLAY", FONT)
@@ -255,12 +281,12 @@ function G.Icon(panel, spec)
 		local art = Own(frame:CreateTexture(nil, "ARTWORK", nil, 0))
 		art:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -INSET)
 		art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, INSET)
-		if spec.kind == "mark" then
-			local cell = spec.marker - 1
+		if spec.kind == "mark" or spec.kind == "ground" then
+			local cell = (spec.kind == "ground" and GROUND_SYMBOL[spec.ground] or spec.marker) - 1
 			local column, line = cell % 4, math.floor(cell / 4)
 			art:SetTexture(MARKERS)
 			art:SetTexCoord(column * 0.25, column * 0.25 + 0.25, line * 0.25, line * 0.25 + 0.25)
-		elseif spec.kind == "clear" then
+		elseif spec.kind == "clear" or spec.kind == "unground" then
 			art:SetTexture(CLEAR)
 		elseif spec.kind == "check" then
 			art:SetTexture(READY)
@@ -492,8 +518,96 @@ function G.Layout(list)
 			end
 		end
 	end
-	G.panel:SetSize(math.max(1, width), math.max(1, height))
+	G.width = math.max(1, width)
+	G.panel:SetSize(G.width, math.max(1, height))
 	G.laid = key
+end
+
+function G.GroundShown()
+	if not G.panel then
+		return false
+	end
+	local asked, shown = pcall(G.panel.IsShown, G.panel)
+	if not asked or IsSecret(shown) or shown ~= true then
+		return false
+	end
+	for _, entry in ipairs(G.buttons) do
+		if entry.kind == "ground" then
+			local ok, on = pcall(entry.frame.IsShown, entry.frame)
+			if ok and not IsSecret(on) and on == true then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function G.GroundStop()
+	local ticker = G.groundTicker
+	G.groundTicker = nil
+	if ticker and type(ticker.Cancel) == "function" then
+		pcall(ticker.Cancel, ticker)
+	end
+end
+
+function G.GroundWatch()
+	if not G.GroundShown() or type(IsRaidMarkerActive) ~= "function" then
+		G.GroundStop()
+		return
+	end
+	if not G.groundTicker and type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
+		local ok, ticker = pcall(C_Timer.NewTicker, GROUND_TICK, function()
+			ns.Try(KEY, G.GroundTick)
+		end)
+		G.groundTicker = ok and ticker or nil
+	end
+end
+
+function G.GroundTick()
+	if not G.GroundShown() then
+		G.GroundStop()
+		return
+	end
+	if not G.Grounded() then
+		return
+	end
+	for _, entry in ipairs(G.buttons) do
+		if entry.kind == "ground" then
+			G.Shade(entry)
+			if entry.hover and G.Owned(entry) then
+				G.Tip(entry)
+			end
+		end
+	end
+end
+
+function G.Grounded()
+	local grounds, placed, any = {}, {}, false
+	local before = G.groundPlaced or {}
+	if type(IsRaidMarkerActive) == "function" then
+		for index = 1, #GROUND_SYMBOL do
+			local active = Truth(IsRaidMarkerActive, index)
+			if active == nil then
+				active = before[index] == true
+			end
+			if active then
+				grounds[index], placed[index], any = true, true, true
+			end
+		end
+	end
+	G.groundPlaced = placed
+	G.groundSample = not any and Testing()
+	if G.groundSample then
+		grounds[SAMPLE_GROUND] = true
+	end
+	local key = {}
+	for index = 1, #GROUND_SYMBOL do
+		key[index] = grounds[index] and "1" or "0"
+	end
+	key = table.concat(key)
+	local changed = key ~= G.groundKey
+	G.grounds, G.groundKey = grounds, key
+	return changed
 end
 
 function G.Countdown()
@@ -552,7 +666,8 @@ function G.Place()
 	if type(ns.MoverSpot) == "function" then
 		x, y = ns.MoverSpot(MOVER, "TOPLEFT")
 	end
-	local key = x and ("%.2f:%.2f"):format(x, y) or "start"
+	local width = G.width or BOX_W
+	local key = x and ("%.2f:%.2f"):format(x, y) or ("start:%.2f"):format(width)
 	if G.placed == key then
 		return
 	end
@@ -562,7 +677,7 @@ function G.Place()
 	if x then
 		panel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 	else
-		panel:SetPoint("TOPLEFT", UIParent, "TOP", -BOX_W / 2, BOX_Y)
+		panel:SetPoint("TOPLEFT", UIParent, "TOP", -width / 2, BOX_Y)
 	end
 end
 
@@ -581,6 +696,7 @@ function G.Lay()
 			G.panel:Hide()
 		end
 		G.shownKey = G.LayKey(wanted)
+		G.GroundStop()
 		return
 	end
 	if not G.Build() then
@@ -592,6 +708,7 @@ function G.Lay()
 	G.ShowTally()
 	G.Place()
 	G.panel:Show()
+	G.GroundWatch()
 	G.fader.Settle()
 end
 
@@ -627,8 +744,9 @@ function G.Apply()
 end
 
 function G.Shade(entry)
-	local colour = entry.kind == "mark" and COLOURS[entry.marker] or nil
-	local lit = colour ~= nil and entry.marker == G.mark
+	local ground = entry.kind == "ground"
+	local colour = (entry.kind == "mark" and COLOURS[entry.marker]) or (ground and COLOURS[GROUND_SYMBOL[entry.ground]]) or nil
+	local lit = colour ~= nil and ((ground and G.grounds[entry.ground] == true) or (not ground and entry.marker == G.mark))
 	if lit then
 		ns.SetOutlineFill(entry.outline, colour[1], colour[2], colour[3], LIT_ALPHA)
 	elseif entry.hover and entry.usable then
@@ -654,6 +772,7 @@ function G.Paint()
 	end
 	local grouped, raid, lead = G.State()
 	G.Marked()
+	G.Grounded()
 	for _, entry in ipairs(G.buttons) do
 		local usable, why = G.Usable(entry.kind, grouped, raid, lead)
 		entry.usable, entry.why = usable, why
@@ -759,6 +878,14 @@ function G.Lines(entry)
 			lines[#lines + 1] = G.markSample and LIT_SAMPLE or LIT
 		end
 		return title, lines
+	elseif entry.kind == "ground" then
+		local lines = { "Left-click, then click a spot on the ground to place it there.", "Right-click takes it away, also in a fight." }
+		if G.grounds[entry.ground] then
+			lines[#lines + 1] = G.groundSample and GROUND_SAMPLE or GROUND_LIT
+		end
+		return NAMES[GROUND_SYMBOL[entry.ground]] .. " ground marker", lines
+	elseif entry.kind == "unground" then
+		return "Clear ground markers", { "A click takes every ground marker away, also in a fight." }
 	elseif entry.kind == "check" then
 		local lines, check = { "Asks everyone in the group whether they are ready." }, G.check
 		if check then
@@ -1276,6 +1403,10 @@ end
 
 function ns.GroupToolsShown()
 	return ns.Enabled(KEY)
+end
+
+function ns.GroupToolsWidth()
+	return G.panel and G.width or nil
 end
 
 function ns.GroupToolsMoved()

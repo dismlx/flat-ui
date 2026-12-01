@@ -4,6 +4,7 @@ ns.WhatsNewData = {
 	{
 		version = "0.5.58",
 		lines = {
+			"Group tools: new row \001Ground markers\002 (on), under \001Buttons\002 on the \001Group tools\002 page. The bar now has the eight ground markers and a clear for them, after the raid markers, or in a row of their own with \001Markers above the rest\002. Left-click one, then click a spot on the ground to place it; right-click takes it away and the clear takes them all away, also in a fight. A marker on the ground lights up in its colour. In a party anyone can place them, in a raid only the leader and assistants; otherwise they are greyed and the tooltip says why.",
 			"Edit Mode: when the window is shorter than its options, so the longer \001Advanced Options\002 list runs out below it, over \001Revert All Changes\002 and \001Save\002, Flat UI now makes the window tall enough on the next frame, out of combat. Flat UI never opens Edit Mode itself, not even when you pick a ready-made look such as \001Starcaller\002.",
 			"Edit Mode: the notice \"Reload to keep bar changes in the Edit Mode layout.\" no longer comes back after every other reload when Edit Mode does not keep \001Raid frame layout\002 set to \001Columns of 10\002, as \001Starcaller\002 has it: Flat UI now remembers that Edit Mode did not take it until you change that row. The notice also hides while Edit Mode is open, and its \001Reload\002 no longer reloads when nothing could be saved, such as with Edit Mode open; a chat line says why.",
 			"Starcaller Dark Side: the theme now reaches far past windows and bags: unit frames, cast bars, tooltips, chat, the friends list, the cursor ring, the minimap and HUD, the objective tracker, the loot window, and the warlock tools. Changing \001Theme\002 repaints unit frames, cast bars, the HUD, threat, healer mana, party cooldowns, defensives, data panels, swing timers, charges and the cursor ring at once, and switching back to Flat gives every part below its Flat look again, with the game's art, titles, text colours and controls back in its windows.",
@@ -42,7 +43,9 @@ ns.WhatsNewData = {
 			"Character window: in \001Starcaller Dark Side\002 the gear slots have a one pixel edge whatever the border thickness, and empty slots show their picture dimmed and a dim edge from the first time the window opens. The item levels on them, and on the gear slots of the Inspect window, are small (11) while \001Item level size\002 is at its default.",
 			"Character window: in \001Starcaller Dark Side\002 the model stands on the dark backdrop with a soft dark shade along its edges (not over \001Race background on the Character window\002), and its zoom and rotate buttons are small flat squares with a deep red edge and grey icons. The \001Compare gear\002 button's edge is lit crimson while the Gear comparison window is open.",
 		},
-		rows = {},
+		rows = {
+			"grouptools.ground",
+		},
 	},
 	{
 		version = "0.5.57",
