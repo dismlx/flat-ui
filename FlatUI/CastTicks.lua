@@ -3,6 +3,7 @@ local _, ns = ...
 local KEY, ROW, PART, COLOUR_ROW = "castbars", "castbars.ticks", "channel ticks", "castbars.ticksColour"
 local BARS = { "PlayerCastingBarFrame", "OverlayPlayerCastingBarFrame" }
 local POOL, ALPHA, SUBLEVEL, PASSED, EVERY, HOLD = 15, 0.6, 1, 0.25, 0.05, 1.5
+local DARK = { 0, 0, 0, 0.55, 2 }
 local EVENTS = { "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_START" }
 
 local sets = setmetatable({}, { __mode = "k" })
@@ -46,8 +47,13 @@ local function Bar(name)
 	return bar
 end
 
+local function Dark()
+	return ns.CastDark ~= nil and ns.CastDark() == true
+end
+
 local function Tint(set)
-	local hex = ns.Get(COLOUR_ROW)
+	local dark = Dark()
+	local hex = dark and "dark" or ns.Get(COLOUR_ROW)
 	if set.hex == hex then
 		return
 	end
@@ -55,8 +61,12 @@ local function Tint(set)
 	if not (ok and ns.Finite(r) and ns.Finite(g) and ns.Finite(b)) then
 		r, g, b = 1, 1, 1
 	end
+	local alpha = ALPHA
+	if dark then
+		r, g, b, alpha = DARK[1], DARK[2], DARK[3], DARK[4]
+	end
 	for _, mark in ipairs(set.marks) do
-		mark:SetColorTexture(r, g, b, ALPHA)
+		mark:SetColorTexture(r, g, b, alpha)
 	end
 	set.hex = hex
 end
@@ -197,7 +207,7 @@ local function Place(bar, length, step)
 		reverse = read and Plain(value, "boolean") and value
 	end
 	Tint(set)
-	local px = ns.Pixels(bar, 1)
+	local px = ns.Pixels(bar, Dark() and DARK[5] or 1)
 	local used = 0
 	for k = 1, POOL do
 		local at = k * step

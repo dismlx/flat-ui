@@ -276,6 +276,18 @@ function ns.InterruptKnown()
 	return S.full == true
 end
 
+function ns.InterruptName()
+	if not S.full then
+		return nil
+	end
+	for _, ab in ipairs(Abilities()) do
+		if ab.id ~= nil and ab.usable and ab.ready == true then
+			return SpellName(ab.id) or ab.name
+		end
+	end
+	return nil
+end
+
 function ns.InterruptReady(unit)
 	if not S.full or not BarsOn() then
 		return nil

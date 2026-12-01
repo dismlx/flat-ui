@@ -220,10 +220,10 @@ end
 
 local CAST_ROWS = {
 	{ opt = "player", label = "Player", name = "Shadow Bolt", rank = "Rank 3", state = "cast", part = 0.6, game = { 208, 11 }, time = "1.0", total = "2.5",
-		push = "+0.4" },
+		push = "+0.4", darkTicks = 5, dark = { name = "Drain Life", state = "channel", part = 0.64, time = "3.4", icon = "Interface\\Icons\\Spell_Shadow_LifeDrain02" } },
 	{ opt = "pet", label = "Pet", name = "Firebolt", state = "cast", part = 0.45, game = { 195, 13 }, time = "1.4", total = "2.0" },
 	{ opt = "target", label = "Target", name = "Fireball", state = "cast", part = 0.6, game = { 150, 10 }, small = true, time = "1.2", total = "3.5",
-		kick = "ready", aim = "> Jon", aimClass = "WARRIOR" },
+		kick = "ready", aim = "> Jon", aimClass = "WARRIOR", dark = { name = "Fear", icon = "Interface\\Icons\\Spell_Shadow_Possession" } },
 	{ opt = "focus", label = "Focus", name = "Arcane Missiles", state = "channel", part = 0.4, game = { 150, 10 }, small = true, time = "1.8",
 		total = "5.0", kick = "cooling" },
 	{ opt = "target", label = "Target, out of range", name = "Frostbolt", state = "cast", part = 0.35, game = { 150, 10 }, small = true, time = "2.1",
@@ -242,6 +242,14 @@ local CAST_ART = { frame = "ui-castingbar-frame", back = "ui-castingbar-backgrou
 local GAME_PLATE, GAME_SHIELD, GAME_PIP = "ui-castingbar-textbox", "ui-castingbar-shield", "ui-castingbar-pip"
 local CAST_TEXT_WIDTH = 185
 local CAST_LEFT, CAST_LABEL_GAP = 44, 30
+
+local D = {
+	LIFT = { 0.0858, 0.0858, 0.0932 }, RIM = { 0.910, 0.867, 1 }, FLASH = { 0.784, 0.063, 0.180 }, TICK = { 0, 0, 0, 0.55 }, INSET = 34, PAD = 4, GAP = 4,
+	ROOM = 40, QUEUE = 0.1, DIM = 0.42, LOCK = 19244, LOCK_NAME = "Spell Lock", DOT = " · ", FLASH_UP = 0.08, FLASH_END = 0.3, FLICK_FROM = 0.06,
+	FLICK_TO = 0.16, FLICK_END = 0.25, FLICK_LOW = 0.15,
+	SCHOOL = { ["Shadow Bolt"] = "shadow", ["Drain Life"] = "shadow", Fear = "shadow", Firebolt = "fire", Fireball = "fire", Frostbolt = "frost",
+		["Arcane Missiles"] = "arcane", Polymorph = "arcane", ["Shadow Bolt Volley"] = "shadow", Enrage = "physical" },
+}
 
 local castMade = setmetatable({}, { __mode = "k" })
 local castDrawing = {}
@@ -266,9 +274,9 @@ local function NewCastBar(inst, parent, spec)
 		row.queue:SetColorTexture(1, 1, 1, 1)
 		row.queue:Hide()
 	end
-	if spec.ticks then
+	if spec.ticks or spec.darkTicks then
 		row.ticks = {}
-		for k = 1, spec.ticks - 1 do
+		for k = 1, (spec.ticks or spec.darkTicks) - 1 do
 			local mark = NewTexture(bar, "OVERLAY", 1)
 			mark:SetColorTexture(1, 1, 1, 0.6)
 			mark:Hide()
@@ -370,7 +378,7 @@ local function BuildCast(stage)
 	p["castbars.latency"], p["castbars.latencyColour"] = player.latency, player.latency
 	p["castbars.queue"], p["castbars.queueColour"] = player.queue, player.queue
 	for _, row in ipairs(rows) do
-		if row.ticks then
+		if row.spec.ticks then
 			p["castbars.ticks"] = p["castbars.ticks"] or row.bar
 			p["castbars.ticksColour"] = p["castbars.ticksColour"] or row.bar
 		end
@@ -434,7 +442,8 @@ end
 local function CastLook(game)
 	local look = { enabled = not game and G("castbars.enabled") == true }
 	local enabled = look.enabled
-	look.flat = enabled and G("castbars.flat") == true
+	look.dark = enabled and type(ns.ThemeDark) == "function" and ns.ThemeDark() == true
+	look.flat = enabled and (G("castbars.flat") == true or look.dark)
 	look.file = look.flat and ns.BarTexture(G("castbars.texture")) or nil
 	if not look.flat then
 		look.file = ns.BarFile("game")
@@ -461,10 +470,34 @@ local function CastSize(look, opt, game)
 	return w, h
 end
 
+local function DarkBand(row, opt, state, w, part)
+	FillBar(row.fill, row.bar, w, part, false, nil, 1, 1, 1)
+	row.fill:SetAlpha(0)
+	row.inst.grey[row.fill] = nil
+	local band = row.band
+	if band == nil then
+		band = ns.BandMake(row.bar, row.fill, opt == "player" and 0.8 or nil) or false
+		row.band = band
+	end
+	local school = row.school or "crimson"
+	local pal = state == "interrupted" and ns.BandNamed("broken") or (opt == "player" and ns.BandHero(school) or ns.BandNamed(school))
+	if band then
+		ns.BandPaint(band, pal)
+		ns.BandDim(band, state == "shield", D.DIM, 1)
+	end
+	return pal.main[1], pal.main[2], pal.main[3]
+end
+
 local function CastFill(row, look, opt, state, part, w, kick)
 	local inst, enabled = row.inst, look.enabled
 	local r, g, b
-	if look.flat then
+	if row.band and not look.dark then
+		ns.BandShow(row.band, false)
+		row.fill:SetAlpha(1)
+	end
+	if look.dark then
+		r, g, b = DarkBand(row, opt, state, w, part)
+	elseif look.flat then
 		r, g, b = CastFillColour(opt, state, kick)
 		FillBar(row.fill, row.bar, w, part, false, look.file, r, g, b)
 		inst.grey[row.fill] = nil
@@ -494,10 +527,13 @@ end
 
 local function CastName(row, look, name)
 	local spec = row.spec
-	if name then
-		return name
+	if not name then
+		name = spec.rank and look.enabled and G("castbars.rank") == true and (spec.name .. " (" .. spec.rank .. ")") or spec.name or ""
 	end
-	return spec.rank and look.enabled and G("castbars.rank") == true and (spec.name .. " (" .. spec.rank .. ")") or spec.name or ""
+	if look.dark then
+		return ns.ThemeUpper(name)
+	end
+	return name
 end
 
 local function DimTicks(row, part)
@@ -523,8 +559,12 @@ local function PaintTicks(row, look, state, w, part)
 		if not (ok and ns.Finite(r) and ns.Finite(g) and ns.Finite(b)) then
 			r, g, b = 1, 1, 1
 		end
+		local a = 0.6
+		if look.dark then
+			r, g, b, a = D.TICK[1], D.TICK[2], D.TICK[3], D.TICK[4]
+		end
 		for _, mark in ipairs(list) do
-			mark:SetColorTexture(r, g, b, 0.6)
+			mark:SetColorTexture(r, g, b, a)
 		end
 	end
 	for k, mark in ipairs(list) do
@@ -532,7 +572,7 @@ local function PaintTicks(row, look, state, w, part)
 			mark:ClearAllPoints()
 			mark:SetPoint("TOP", row.bar, "TOPLEFT", w * k / n, 0)
 			mark:SetPoint("BOTTOM", row.bar, "BOTTOMLEFT", w * k / n, 0)
-			mark:SetWidth(ns.Pixels(row.bar, 1))
+			mark:SetWidth(ns.Pixels(row.bar, look.dark and 2 or 1))
 		end
 		mark:SetShown(on)
 	end
@@ -569,6 +609,16 @@ local function PlaceQueue(row, look, state, w)
 	if not (ok and ns.Finite(r) and ns.Finite(g) and ns.Finite(b)) then
 		r, g, b = 1, 1, 1
 	end
+	if look.dark then
+		queue:SetColorTexture(1, 1, 1, 0.06)
+		queue:ClearAllPoints()
+		local x = state == "channel" and 0 or w * (1 - D.QUEUE)
+		queue:SetPoint("TOPLEFT", row.bar, "TOPLEFT", x, 0)
+		queue:SetPoint("BOTTOMLEFT", row.bar, "BOTTOMLEFT", x, 0)
+		queue:SetWidth(Max(w * D.QUEUE, 0.01))
+		queue:SetShown(state == "cast" or state == "channel")
+		return
+	end
 	queue:SetColorTexture(r, g, b, 1)
 	local x = w * (1 - QUEUE_SAMPLE / QUEUE_CAST)
 	queue:ClearAllPoints()
@@ -581,7 +631,8 @@ end
 local function ShowTime(row, look, opt, state)
 	if row.time then
 		local timeRow = (opt == "player" or opt == "pet") and "castbars.playerTime" or "castbars.ownTime"
-		row.time:SetShown(look.enabled and G(timeRow) == true and state ~= "interrupted")
+		local mine = look.dark and (opt == "player" or opt == "pet")
+		row.time:SetShown(look.enabled and (G(timeRow) == true or mine) and state ~= "interrupted")
 	end
 end
 
@@ -592,6 +643,12 @@ local function ShowAim(row, look)
 end
 
 local function AimRGB(spec)
+	if spec.aimClass and type(ns.ThemeDark) == "function" and ns.ThemeDark() == true and type(ns.ThemeClassTextRGB) == "function" then
+		local r, g, b = ns.ThemeClassTextRGB(spec.aimClass)
+		if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+			return r, g, b
+		end
+	end
 	if spec.aimClass and type(C_ClassColor) == "table" then
 		local ok, colour = pcall(C_ClassColor.GetClassColor, spec.aimClass)
 		if ok and type(colour) == "table" and ns.Finite(colour.r) and ns.Finite(colour.g) and ns.Finite(colour.b) then
@@ -616,6 +673,122 @@ local function KickLook(row, look)
 	Look(row.kickTime, look.percent, r, g, b, (look.outline == "thin" or look.outline == "thick") and look.outline or "thin")
 end
 
+local function DarkEdge(outline, on)
+	if outline == nil then
+		return
+	end
+	if on then
+		ns.ThemeOutline(outline)
+		ns.SetOutlineThickness(outline, 1)
+		ns.SetOutlineFill(outline, D.LIFT[1], D.LIFT[2], D.LIFT[3], ns.WindowOpacity(ns.OutlineBackdropAlpha(outline)))
+	else
+		ns.SetOutlineFill(outline, nil, nil, nil, nil)
+		ns.SetOutlineThickness(outline, nil)
+		ns.SetOutlineAlpha(outline, nil, nil)
+		outline.themed = nil
+		ns.RepaintOutline(outline)
+	end
+end
+
+local function CueWords()
+	local name = type(ns.InterruptName) == "function" and ns.InterruptName() or nil
+	if ns.IsSecret(name) or type(name) ~= "string" or name == "" then
+		name = nil
+		local api = C_Spell
+		if type(api) == "table" and type(api.GetSpellName) == "function" then
+			local ok, got = pcall(api.GetSpellName, D.LOCK)
+			name = ok and not ns.IsSecret(got) and type(got) == "string" and got ~= "" and got or nil
+		end
+	end
+	return D.DOT .. ns.ThemeUpper(name or D.LOCK_NAME)
+end
+
+local function DarkName(row, look, opt, state, w, kick)
+	local text, bar, small = row.text, row.bar, row.spec.small
+	if not text then
+		return
+	end
+	text:ClearAllPoints()
+	if small then
+		text:SetPoint("LEFT", bar, "LEFT", D.PAD, 0)
+		text:SetJustifyH("LEFT")
+	else
+		text:SetPoint("LEFT", bar, "LEFT", D.INSET, 0)
+		text:SetPoint("RIGHT", bar, "RIGHT", -D.INSET, 0)
+		text:SetJustifyH("CENTER")
+	end
+	local outline = look.outline == "thick" and "thick" or "thin"
+	Look(text, look.percent, look.r or 1, look.g or 1, look.b or 1, outline)
+	local cue = row.cue
+	local want = small and (kick == "ready" or kick == "far") and (state == "cast" or state == "channel") and not look.hideName
+	if want and cue == nil then
+		cue = NewText(bar)
+		row.cue = cue
+	end
+	if cue then
+		cue:ClearAllPoints()
+		cue:SetPoint("LEFT", text, "RIGHT", 0, 0)
+		cue:SetJustifyH("LEFT")
+		cue:SetText(want and CueWords() or "")
+		Look(cue, look.percent, look.r or 1, look.g or 1, look.b or 1, outline)
+		cue:SetShown(want and true or false)
+	end
+	if small then
+		local used = want and cue and cue:GetStringWidth() or 0
+		text:SetWidth(Max(1, w - D.ROOM - D.PAD - (ns.Finite(used) and used or 0)))
+	end
+end
+
+local function DarkIcon(row, look, on, h)
+	local icon, spec = row.icon, row.spec
+	local file = on and spec.dark and spec.dark.icon or SPELL_ICON
+	if row.iconFile ~= file then
+		icon:SetTexture(file)
+		row.iconFile = file
+	end
+	if on then
+		local place = spec.small and look.enabled and G("castbars.iconPos") or "game"
+		icon:SetSize(h, h)
+		if place == "right" then
+			Place(icon, "LEFT", row.bar, "RIGHT", D.GAP, 0)
+		else
+			Place(icon, "RIGHT", row.bar, "LEFT", -D.GAP, 0)
+		end
+		icon:SetShown(place ~= "hidden")
+		if row.iconEdge == nil then
+			row.iconEdge = ns.Outline(row.bar, icon) or false
+		end
+	end
+	if row.iconEdge then
+		DarkEdge(row.iconEdge, on)
+		ns.SetOutline(row.iconEdge, on and icon:IsShown(), true)
+	end
+end
+
+local function DarkRim(row, on, state)
+	if on and row.rim == nil then
+		row.rim = ns.BandRim(row.bar, "castbars", 1.2, 1) or false
+	end
+	if row.rim then
+		local lit = on and row.spec.small and (state == "cast" or state == "channel")
+		ns.BandRimShow(row.rim, lit, D.RIM[1], D.RIM[2], D.RIM[3], 1)
+	end
+end
+
+local function PaintDark(row, look, opt, state, w, h, kick)
+	local on = look.dark == true
+	DarkEdge(row.outline, on)
+	DarkIcon(row, look, on, h)
+	DarkRim(row, on, state)
+	if on then
+		row.spark:Hide()
+		DarkName(row, look, opt, state, w, kick)
+	elseif row.cue then
+		row.cue:Hide()
+	end
+	row.dark = on or nil
+end
+
 local function PaintCastBar(row, look, opt, state, part, w, h, name, kick)
 	local inst, spec, bar = row.inst, row.spec, row.bar
 	local enabled, flat = look.enabled, look.flat
@@ -626,8 +799,9 @@ local function PaintCastBar(row, look, opt, state, part, w, h, name, kick)
 	ShowArt(row.art, not on)
 	row.plate:SetShown(not (on and not G("castbars.textPlate")))
 	GameTexture(inst, row.plate, GAME_PLATE, { 0.3, 0.3, 0.3, 0.7 })
+	row.school = D.SCHOOL[name or spec.name] or row.school
 	local r, g, b = CastFill(row, look, opt, state, part, w, kick)
-	if flat and G("castbars.stateBorder") then
+	if flat and not look.dark and G("castbars.stateBorder") then
 		ns.SetOutlineColour(row.outline, r, g, b)
 	else
 		ns.SetOutlineColour(row.outline, nil, nil, nil)
@@ -692,7 +866,11 @@ local function PaintCastBar(row, look, opt, state, part, w, h, name, kick)
 		if spec.time ~= nil and spec.time ~= "" then
 			row.time:SetText((spec.total and enabled and G("castbars.timeTotal") == true) and (spec.time .. " / " .. spec.total) or spec.time)
 		end
-		Look(row.time, look.percent, nil, nil, nil, look.outline)
+		if look.dark then
+			Look(row.time, look.percent, look.r or 1, look.g or 1, look.b or 1, look.outline == "thick" and "thick" or "thin")
+		else
+			Look(row.time, look.percent, nil, nil, nil, look.outline)
+		end
 	end
 	if row.push then
 		row.pushOn = enabled and G("castbars.pushback") == true
@@ -700,6 +878,9 @@ local function PaintCastBar(row, look, opt, state, part, w, h, name, kick)
 		row.push:SetShown(row.pushOn and spec.push ~= nil)
 		local pr, pg, pb = ns.Colour("castbars.pushbackColour")
 		Look(row.push, look.percent, pr, pg, pb, look.outline)
+	end
+	if look.dark or row.dark then
+		PaintDark(row, look, opt, state, w, h, kick)
 	end
 end
 
@@ -721,8 +902,12 @@ function castDrawing.draw(stage)
 	for index, row in ipairs(inst.rows) do
 		local spec = row.spec
 		local h = sizes[index][2]
+		local d = look.dark and spec.dark or nil
 		Place(row.bar, "TOPLEFT", inst.root, "TOPLEFT", CAST_LEFT, -y)
-		PaintCastBar(row, look, spec.opt, spec.state, spec.part, sizes[index][1], h, nil, spec.kick)
+		PaintCastBar(row, look, spec.opt, d and d.state or spec.state, d and d.part or spec.part, sizes[index][1], h, d and d.name or nil, spec.kick)
+		if d and d.time and row.time then
+			row.time:SetText(d.time)
+		end
 		if row.label then
 			Place(row.label, "LEFT", inst.root, "TOPLEFT", labelX, -(y + h / 2))
 		end
@@ -784,9 +969,53 @@ function DC.CastKick(row, kick, left, state)
 	end
 end
 
+local function Clock()
+	local ok, now = pcall(GetTime)
+	return ok and ns.Finite(now) and now or 0
+end
+
+function DC.CastFlicker(row, now)
+	row.flickerAt = now or Clock()
+end
+
+function DC.CastFlash(row, now)
+	row.flashAt = now or Clock()
+end
+
+local function DarkBeat(row, state, part, now)
+	local was = row.state
+	if state == "interrupted" and was ~= "interrupted" then
+		DC.CastFlicker(row, now)
+	elseif ns.Finite(part) and ((state == "cast" and part >= 1 and (row.part or 0) < 1) or (state == "channel" and part <= 0 and (row.part or 1) > 0))
+		and G("castbars.flash") ~= "off" then
+		DC.CastFlash(row, now)
+	end
+	row.part = part
+	local t = row.flickerAt and now - row.flickerAt
+	if t and (t < 0 or t >= D.FLICK_END) then
+		row.flickerAt, t = nil, nil
+	end
+	ns.SetOutlineAlpha(row.outline, t and t >= D.FLICK_FROM and t < D.FLICK_TO and D.FLICK_LOW or nil, nil)
+	local f = row.flashAt and now - row.flashAt
+	if f and (f < 0 or f >= D.FLASH_END) then
+		row.flashAt, f = nil, nil
+		DarkRim(row, true, state)
+	end
+	if f and row.rim then
+		local alpha = f < D.FLASH_UP and f / D.FLASH_UP or 1 - (f - D.FLASH_UP) / (D.FLASH_END - D.FLASH_UP)
+		ns.BandRimShow(row.rim, true, D.FLASH[1], D.FLASH[2], D.FLASH[3], Max(0, alpha))
+	end
+end
+
 function DC.CastProgress(row, state, part, left, name, total)
 	if not row.look then
 		return
+	end
+	if name then
+		row.school = D.SCHOOL[name] or row.school
+	end
+	if row.look.dark then
+		DarkBeat(row, state, part, Clock())
 	end
 	CastFill(row, row.look, row.opt, state, part, row.w, row.kick)
 	if row.text and (state ~= row.state or name) then
@@ -798,6 +1027,9 @@ function DC.CastProgress(row, state, part, left, name, total)
 		PlaceQueue(row, row.look, state, row.w)
 		ShowTime(row, row.look, row.opt, state)
 		ShowAim(row, row.look)
+		if row.look.dark and not row.flashAt then
+			DarkRim(row, true, state)
+		end
 	elseif state == "channel" then
 		DimTicks(row, part)
 	end

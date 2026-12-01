@@ -9,7 +9,7 @@ local CASTS = {
 	{ id = "castPlayer", game = "PlayerCastingBarFrame", module = "castbars", opt = "player", label = "Cast bar", offset = 0, ticks = 5,
 		names = { channel = "Drain Life" } },
 	{ id = "castTarget", game = "TargetFrameSpellBar", module = "castbars", opt = "target", label = "Target cast bar", unit = "target", offset = 0.8,
-		small = true, kick = "ready", aim = "> You", round = "target", names = { cast = "Fireball", shield = "Polymorph" } },
+		small = true, kick = "ready", aim = "> You", round = "target", names = { cast = "Fireball", shield = "Polymorph" }, darkNames = { cast = "Fear" } },
 	{ id = "castFocus", game = "FocusFrameSpellBar", module = "castbars", opt = "focus", label = "Focus cast bar", unit = "focus", offset = 1.6,
 		small = true, kick = "far", cool = 1.5, aim = "> You", names = { cast = "Frostbolt", shield = "Fear" } },
 	{ id = "castPet", game = "PetCastingBarFrame", module = "castbars", opt = "pet", label = "Pet cast bar", unit = "pet", offset = 2.4,
@@ -22,6 +22,7 @@ local ROUNDS = {
 	enemy = { { "cast", 2.5, 0.5 }, { "shield", 2.5, 0.5 } },
 	target = { { "cast", 1.8, 0 }, { "interrupted", 1, 0.5 }, { "shield", 2.5, 0.5 } },
 	pet = { { "cast", 2, 0.5 } },
+	dark = { { "channel", 5, 0.6 }, { "interrupted", 1, 0.5 } },
 }
 local SWINGS = {
 	{ id = "swingMain", game = "SwingTimerMainHandFrame", hand = "main", label = "Main hand swing timer", offset = 0 },
@@ -88,11 +89,15 @@ local function EditMode()
 	return type(ns.EditModeOpen) == "function" and ns.EditModeOpen() == true
 end
 
+local function Dark()
+	return type(ns.CastDark) == "function" and ns.CastDark() == true
+end
+
 local function CastName(spec, state)
 	if state == "interrupted" then
 		return type(_G.INTERRUPTED) == "string" and _G.INTERRUPTED or "Interrupted"
 	end
-	return spec.names[state]
+	return Dark() and spec.darkNames and spec.darkNames[state] or spec.names[state]
 end
 
 local function KickOf(spec, state, into)
@@ -103,7 +108,12 @@ local function KickOf(spec, state, into)
 end
 
 local function CastStandIn(spec)
-	local round = ROUNDS[spec.round or (spec.opt == "player" and "player" or "enemy")]
+	local function Round()
+		if spec.opt == "player" and Dark() then
+			return ROUNDS.dark
+		end
+		return ROUNDS[spec.round or (spec.opt == "player" and "player" or "enemy")]
+	end
 	local function Shows(holder, state, part, left, into, total)
 		if spec.opt == "player" and state == "interrupted" and holder.row.state ~= "interrupted" and type(ns.CastKickedSample) == "function" then
 			pcall(ns.CastKickedSample)
@@ -122,7 +132,7 @@ local function CastStandIn(spec)
 			ns.DrawCasts.CastKick(holder.row, KickOf(spec, state, into), spec.cool - (into or 0), state)
 		end
 		ns.DrawCasts.CastProgress(holder.row, state, part, left, holder.row.state ~= state and CastName(spec, state) or nil, total)
-		holder.row.bar:SetAlpha(state == "interrupted" and (0.45 + 0.55 * math.abs(math.cos(into * 6))) or 1)
+		holder.row.bar:SetAlpha(state == "interrupted" and not Dark() and (0.45 + 0.55 * math.abs(math.cos(into * 6))) or 1)
 	end
 	TM.StandIn({
 		id = spec.id,
@@ -140,12 +150,12 @@ local function CastStandIn(spec)
 			holder.row.bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
 		end,
 		Paint = function(holder, w, h)
-			local state, part, left, into, total = Phase(round, spec.offset, Now())
+			local state, part, left, into, total = Phase(Round(), spec.offset, Now())
 			ns.DrawCasts.PaintCast(holder.row, spec.opt, state, part, w, h, CastName(spec, state), KickOf(spec, state, into))
 			Shows(holder, state, part, left, into, total)
 		end,
 		Animate = function(holder, _, now)
-			Shows(holder, Phase(round, spec.offset, now))
+			Shows(holder, Phase(Round(), spec.offset, now))
 		end,
 	})
 end

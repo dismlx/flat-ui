@@ -1273,7 +1273,7 @@ end
 local iconTold = false
 local function ApplyCastIcon(bar, option)
 	if option == "player" or option == "pet" then
-		local hide = ns.Enabled("castbars") and ns.Get("castbars.playerIcon") == true and not ns.PartStopped("castbars", "cast marks")
+		local hide = ns.Enabled("castbars") and (ns.Get("castbars.playerIcon") == true or (ns.CastDark ~= nil and ns.CastDark())) and not ns.PartStopped("castbars", "cast marks")
 			and not (ns.Get("castbars.flat") == true and ns.PartStopped("castbars", "flat fill"))
 		local state = castParts[bar]
 		if hide or (state and state.Icon) then
@@ -1363,7 +1363,7 @@ local function ApplyCastParts(bar, option)
 	barOption[bar] = option
 	local state = castParts[bar]
 	local on = ns.Enabled("castbars")
-	local hideSpark, hideShield = on and not ns.Get("castbars.spark"), on and not ns.Get("castbars.shield")
+	local hideSpark, hideShield = on and (not ns.Get("castbars.spark") or (ns.CastDark ~= nil and ns.CastDark())), on and not ns.Get("castbars.shield")
 	if state or hideSpark or hideShield then
 		if not state then
 			state = {}
@@ -1626,7 +1626,7 @@ local function MakeMark(bar, record, name, anchor)
 	return mark
 end
 
-local function PlaceQueue(bar, record, wantQueue, startMs, endMs, width)
+local function PlaceQueue(bar, record, wantQueue, startMs, endMs, width, channel)
 	local queue = record.queue
 	local window = wantQueue and startMs and endMs and endMs > startMs and width and width > 0 and QueueWindow() or nil
 	if not (window and window > 0) then
@@ -1651,14 +1651,38 @@ local function PlaceQueue(bar, record, wantQueue, startMs, endMs, width)
 			return false
 		end
 	end
-	QueueTint(record, queue)
-	local x = (1 - math.min(1, window / (endMs - startMs))) * width
+	local share = math.min(1, window / (endMs - startMs))
+	local x = (1 - share) * width
+	local dark = ns.CastDark ~= nil and ns.CastDark()
+	local mode = dark and (channel and "channel" or "cast") or "flat"
+	if (record.queueMode or "flat") ~= mode then
+		queue:ClearAllPoints()
+		if mode == "cast" then
+			queue:SetPoint("TOPLEFT", record.queueSpacer, "TOPRIGHT", 0, 0)
+			queue:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+		elseif mode == "channel" then
+			queue:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+			queue:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
+		else
+			queue:SetPoint("TOP", record.queueSpacer, "TOPRIGHT", 0, 0)
+			queue:SetPoint("BOTTOM", record.queueSpacer, "BOTTOMRIGHT", 0, 0)
+		end
+		record.queueMode, record.queuePx = mode, nil
+	end
+	if dark then
+		if record.queueHex ~= "dark" then
+			queue:SetColorTexture(1, 1, 1, 0.06)
+			record.queueHex = "dark"
+		end
+	else
+		QueueTint(record, queue)
+	end
 	if record.queueX ~= x then
 		record.queueSpacer:SetWidth(math.max(x, 0.01))
 		record.queueX = x
 	end
-	local px = ns.Pixels(bar, 1)
-	if record.queuePx ~= px then
+	local px = mode == "channel" and math.max(share * width, 0.01) or mode == "flat" and ns.Pixels(bar, 1) or nil
+	if px ~= nil and record.queuePx ~= px then
 		queue:SetWidth(px)
 		record.queuePx = px
 	end
@@ -1709,6 +1733,9 @@ local function Marks(bar, record, wantIcon, wantLatency, wantQueue)
 				record.iconHeight = height
 			end
 			icon:Show()
+			if ns.CastDark ~= nil and ns.CastDark() and ns.CastDarkIcon ~= nil then
+				ns.CastDarkIcon(bar, record, icon)
+			end
 			shown = true
 		end
 	elseif icon then
@@ -1744,7 +1771,7 @@ local function Marks(bar, record, wantIcon, wantLatency, wantQueue)
 	elseif latency then
 		latency:Hide()
 	end
-	if PlaceQueue(bar, record, wantQueue and not channel, startMs, endMs, width) then
+	if PlaceQueue(bar, record, wantQueue and (not channel or (ns.CastDark ~= nil and ns.CastDark())), startMs, endMs, width, channel) then
 		shown = true
 	end
 	record.marks = shown or nil
@@ -1752,9 +1779,10 @@ end
 
 local function PaintMarks(bar, record, state)
 	local option = record.key == "castbars" and record.option
-	local wantIcon = (option == "player" or option == "pet") and ns.Get("castbars.playerIcon")
+	local dark = option and ns.CastDark ~= nil and ns.CastDark()
+	local wantIcon = (option == "player" or option == "pet") and (ns.Get("castbars.playerIcon") or dark)
 	local wantLatency = option == "player" and state ~= "interrupted" and ns.Get("castbars.latency")
-	local wantQueue = option == "player" and state ~= "interrupted" and ns.Get("castbars.queue") == true
+	local wantQueue = option == "player" and state ~= "interrupted" and (ns.Get("castbars.queue") == true or dark)
 	if not wantIcon and not wantLatency and not wantQueue then
 		HideMarks(record)
 	elseif ns.PartStopped("castbars", "cast marks") or not ns.EachPart("castbars", "cast marks", Marks, bar, record, wantIcon, wantLatency, wantQueue) then
@@ -1862,7 +1890,12 @@ local function PaintCast(bar, record)
 	CoverArt(record)
 	record.option = barOption[bar]
 	local state, shield, otherwise = CastState(bar, record)
-	local banded = record.key == "nameplates" and type(ns.PlateCastBand) == "function" and ns.PlateCastBand(bar, record, state, shield, otherwise) == true
+	local banded = false
+	if record.key == "nameplates" then
+		banded = type(ns.PlateCastBand) == "function" and ns.PlateCastBand(bar, record, state, shield, otherwise) == true
+	elseif type(ns.CastBand) == "function" then
+		banded = ns.CastBand(bar, record, state, shield, otherwise) == true
+	end
 	if state == "none" or banded then
 		if record.shown then
 			cover:Hide()
@@ -1871,10 +1904,15 @@ local function PaintCast(bar, record)
 		end
 		record.kick = nil
 		PaintBorder(bar, nil)
-		HideMarks(record)
-		if banded then
+		if banded and record.key == "castbars" then
+			SetFlash(bar, record, "off", 0, 0, 0)
+			PaintMarks(bar, record, state)
+		elseif banded then
+			HideMarks(record)
 			local r, g, b = ns.WindowColour("windows.accent")
 			PaintFlash(bar, record, "cast", r, g, b)
+		else
+			HideMarks(record)
 		end
 		return
 	end
@@ -1924,6 +1962,15 @@ local function PollCast(bar, record)
 		record.kind = nil
 		PaintBorder(bar, nil)
 		HideMarks(record)
+		if record.key == "castbars" and ns.CastBand ~= nil and (record.dark or not record.darkMade) and ns.CastDark() then
+			record.option = barOption[bar]
+			if not record.cover then
+				CastCover(bar, record)
+			end
+			ns.CastBand(bar, record, "hidden")
+		elseif record.dark and ns.CastBand ~= nil then
+			ns.CastBand(bar, record, "hidden")
+		end
 	end
 end
 
@@ -1987,8 +2034,11 @@ function ns.CastFill(key, bar, on)
 	if not on and record.flashTint ~= nil and not forbidden then
 		SetFlash(bar, record, nil)
 	end
-	if not on and record.band and type(ns.PlateCastBand) == "function" and not forbidden then
+	if not on and record.band and type(ns.PlateCastBand) == "function" and record.key == "nameplates" and not forbidden then
 		ns.PlateCastBand(bar, record, "none")
+	end
+	if not on and record.dark and type(ns.CastBand) == "function" and not forbidden then
+		ns.CastBand(bar, record, "off")
 	end
 	if changed then
 		Watch()
@@ -1996,7 +2046,7 @@ function ns.CastFill(key, bar, on)
 end
 
 local function ApplyCastFill(bar)
-	ns.CastFill("castbars", bar, ns.Enabled("castbars") and ns.Get("castbars.flat") and not ns.PartStopped("castbars", "flat fill"))
+	ns.CastFill("castbars", bar, ns.Enabled("castbars") and (ns.Get("castbars.flat") or (ns.CastDark ~= nil and ns.CastDark())) and not ns.PartStopped("castbars", "flat fill"))
 end
 
 do
@@ -2014,7 +2064,7 @@ do
 	end
 
 	local function KickWanted()
-		return ns.Enabled("castbars") and ns.Get("castbars.interrupt") == true and ns.Get("castbars.flat") ~= true
+		return ns.Enabled("castbars") and ns.Get("castbars.interrupt") == true and ns.Get("castbars.flat") ~= true and not (ns.CastDark ~= nil and ns.CastDark())
 			and type(ns.InterruptReady) == "function" and type(ns.InterruptKnown) == "function" and ns.InterruptKnown() == true
 	end
 
@@ -2191,7 +2241,7 @@ do
 	local markFrame, markClock, marking = nil, 0, false
 
 	local function MarksWanted()
-		return ns.Enabled("castbars") and ns.Get("castbars.flat") ~= true and not ns.PartStopped("castbars", MARK_PART)
+		return ns.Enabled("castbars") and ns.Get("castbars.flat") ~= true and not ns.PartStopped("castbars", MARK_PART) and not (ns.CastDark ~= nil and ns.CastDark())
 			and (ns.Get("castbars.latency") == true or ns.Get("castbars.playerIcon") == true or ns.Get("castbars.queue") == true)
 	end
 
@@ -2423,7 +2473,12 @@ do
 	end
 end
 
+function ns.CastOutline(bar)
+	return outlineOf[bar]
+end
+
 local function RefreshCastBars()
+	if ns.CastDarkSync then ns.CastDarkSync(true) end
 	for _, entry in ipairs(CAST_BARS) do
 		local bar = _G[entry[1]]
 		if bar ~= nil and not ns.Forbidden(bar) then
@@ -2435,6 +2490,7 @@ local function RefreshCastBars()
 	if ns.CastBarSizes then ns.CastBarSizes() end
 	if ns.CastTimeSync then ns.CastTimeSync() end
 	if ns.CastTicksSync then ns.CastTicksSync() end
+	if ns.CastDarkSync then ns.CastDarkSync() end
 	if ns.CastRankSync then ns.CastRankSync() end
 	if ns.InterruptSync then ns.InterruptSync() end
 	pcall(ns.CastMarksSync)
