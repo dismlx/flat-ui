@@ -375,7 +375,8 @@ function P.Colours(seconds)
 	local ok, options = pcall(function()
 		local curve = C_CurveUtil.CreateColorCurve()
 		curve:SetType(Enum.LuaCurveType.Step)
-		curve:AddPoint(0, CreateColor(K.AMBER[1], K.AMBER[2], K.AMBER[3], 1))
+		local amber = P.Amber()
+		curve:AddPoint(0, CreateColor(amber[1], amber[2], amber[3], 1))
 		curve:AddPoint(seconds, CreateColor(1, 1, 1, 1))
 		return { textColor = { curve = curve, property = Enum.DurationTextBindingProperty.RemainingDuration } }
 	end)
@@ -397,20 +398,28 @@ function P.InitSlot(slot, button)
 	icon:SetTexCoord(K.CROP, 1 - K.CROP, K.CROP, 1 - K.CROP)
 	slot.icon = icon
 	slot.iconOk = Try(button, "SetIcon", icon)
-	local bar = P.Bar(button, K.GOLD)
-	bar:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -K.BAR_GAP)
-	bar:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -K.BAR_GAP)
-	bar:SetHeight(K.BAR)
+	local height, gap = P.BarSpec()
+	local bar = P.Bar(button, Dark() and K.NIGHT.BAR or K.GOLD)
+	bar:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -gap)
+	bar:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -gap)
+	bar:SetHeight(height)
 	slot.bar = bar
-	slot.barSpec = K.BAR .. ":" .. K.BAR_GAP
+	slot.barSpec = height .. ":" .. gap
 	slot.barOk = Try(button, "SetDurationBar", bar, P.TimeOptions())
 	local text = ns.OwnText(button, "OVERLAY", "NumberFontNormalLarge")
 	if text then
 		text:SetPoint("CENTER", button, "CENTER", 0, 0)
 		slot.text = text
-		local options = P.Colours(math.max(1, WL.Opt("lowTime") or 3))
-		slot.textOk = (options and Try(button, "SetDurationText", text, options)) or Try(button, "SetDurationText", text)
+		slot.textOk = P.SlotText(slot) or Try(button, "SetDurationText", text)
 	end
+end
+
+function P.SlotText(slot)
+	local amber = P.Amber()
+	local options = P.Colours(math.max(1, WL.Opt("lowTime") or 3))
+	local ok = options ~= nil and Try(slot.button, "SetDurationText", slot.text, options)
+	slot.textTone = ok and amber or nil
+	return ok
 end
 
 function P.BuildSlots()
@@ -907,6 +916,9 @@ function P.Paint()
 	for _, slot in pairs(P.slots) do
 		if slot.bar and not WL.Fighting() then
 			slot.bar:SetStatusBarColor(tone[1], tone[2], tone[3], 1)
+			if slot.textTone and slot.textTone ~= P.Amber() then
+				P.SlotText(slot)
+			end
 		end
 	end
 	if P.container then

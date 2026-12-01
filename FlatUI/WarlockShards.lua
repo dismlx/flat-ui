@@ -720,7 +720,7 @@ end
 
 function S.CountTone(n)
 	local frame = S.count
-	if not (frame and frame.flatText and ns.Finite(n)) then
+	if not (frame and frame.flatText) then
 		return
 	end
 	local low = WL.Opt("shardsLow")
@@ -730,7 +730,7 @@ function S.CountTone(n)
 	S.tone = "white"
 	if n == 0 then
 		tone, S.tone = red, "red"
-	elseif low > 0 and n <= low then
+	elseif low > 0 and ns.Finite(n) and n <= low then
 		tone, S.tone = amber, "amber"
 	end
 	frame.flatText:SetTextColor(tone[1], tone[2], tone[3])
