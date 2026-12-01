@@ -112149,6 +112149,26 @@ TOC.guard(function()
 		X.fire(R, "ADDON_ACTION_FORBIDDEN", "FlatUI", "UseAction()")
 		check("taintscan: a world without any of it keeps the old status", #X.saved(R) == 0 and has(R.status(), "Blocked by the game: UseAction() (forbidden)") and R.status():match("Blocked by the game[^\n]*$") ~= nil and #R.errors == 0)
 	end)
+
+	TOC.guard(function()
+		local W = X.world()
+		local member, system = { unit = "player" }, { GetName = function() return "PlayerFrame" end }
+		W.env.CompactPartyFrameMember1 = member
+		W.env.EditModeManagerFrame = { registeredSystemFrames = { system } }
+		W.env.DefaultCompactUnitFrameOptions = { displaySelectionHighlight = true, displayAggroHighlight = true }
+		X.mark(member, "isLootObject", "FlatUI")
+		X.mark(member, "optionTable", "FlatUI")
+		X.mark(W.env.EditModeManagerFrame, "layoutInfo", "FlatUI")
+		X.mark(system, "systemInfo", "FlatUI")
+		X.mark(W.env.DefaultCompactUnitFrameOptions, "displaySelectionHighlight", "FlatUI")
+		X.mark(W.env, "CompactUnitFrame_UpdateCenterStatusIcon", "Other")
+		X.fire(W, "ADDON_ACTION_FORBIDDEN", "FlatUI", "TargetUnit()")
+		check("taintscan: the party frames, the Edit Mode systems and the party and raid frame options the game reads are scanned too, each named with the add-on that changed it",
+			X.tainted(W) == "CompactPartyFrameMember1.isLootObject by FlatUI|CompactPartyFrameMember1.optionTable by FlatUI|CompactUnitFrame_UpdateCenterStatusIcon by Other"
+			.. "|DefaultCompactUnitFrameOptions (1 of 2 keys) by FlatUI|EditModeManagerFrame.layoutInfo by FlatUI|PlayerFrame.systemInfo by FlatUI", X.tainted(W))
+		check("taintscan: and the checked line counts them", has(W.status(), "Checked: 96 buttons, 1 bar, 30 globals, 2 mixins, 3 settings, 1 party or raid frame, 1 Edit Mode system."), W.status())
+		clean(W, "taintscan carriers")
+	end)
 end)
 TOC.guard(function()
 	local function world() return newWorld({ own = true }) end
