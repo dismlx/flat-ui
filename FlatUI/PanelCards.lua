@@ -496,6 +496,8 @@ function Cards.New(entry, view, scroller, width)
 					else
 						cards.Relayout()
 					end
+				elseif each.item == item then
+					Unfold(card)
 				end
 			end
 			for _, each in ipairs(card.paths) do

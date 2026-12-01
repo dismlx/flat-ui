@@ -2336,6 +2336,7 @@ local function Go(entry)
 	if ui.searching or entry ~= ui.current then
 		ui.Remember()
 	end
+	ui.search:ClearFocus()
 	if ui.side then
 		ui.side.Reveal(entry)
 	end
@@ -2709,8 +2710,9 @@ function ui.ToNeed(row)
 		Say(line)
 		return
 	end
-	if ui.searching and row.found and ui.ShowNeeds(row) then
-		Say(line)
+	local picked = ui.searching and row.found and ui.ShowNeeds(row)
+	if picked then
+		Say(Trust and Trust.Prompt and IsText(picked.path) and Trust.Prompt(picked.path, item) or line)
 		return
 	end
 	local entry, need = ns.PanelHome.RowOf(ui.model, path)
@@ -3173,7 +3175,7 @@ end
 function ui.ShowNeeds(row)
 	local view, entry, item = ui.searchView, row.foundEntry, row.item
 	if not (view and ui.view == view and type(entry) == "table" and entry.page and type(item) == "table") then
-		return false
+		return nil
 	end
 	local list, seen = {}, {}
 	for _, path in ipairs(Needed(entry.page, item)) do
@@ -3188,7 +3190,7 @@ function ui.ShowNeeds(row)
 	local listed, add, first = {}, {}, nil
 	for index, pick in ipairs(view.picks) do
 		local each = pick.row.item
-		if each and listed[each] == nil then
+		if each and listed[each] == nil and (row.needRow or not pick.row.needRow) then
 			listed[each] = index
 		end
 	end
@@ -3201,23 +3203,23 @@ function ui.ShowNeeds(row)
 	end
 	if #add == 0 or row.needRow then
 		if not first then
-			return false
+			return nil
 		end
 		Pick(view, first)
 		Flash(view.picks[first].row)
-		return true
+		return view.picks[first].row.item
 	end
 	local typed = ui.search:GetText()
 	if not (IsText(typed) and typed ~= "") then
-		return false
+		return nil
 	end
 	view.needs = { after = item, row = row, screen = (row.top or 0) - view.scroller.offset, list = add }
 	Search(typed)
 	if view.needs and view.needs.first then
-		return true
+		return view.picks[view.needs.first].row.item
 	end
 	view.needs = nil
-	return false
+	return nil
 end
 
 function ui.FreshShown(view)
@@ -3339,11 +3341,11 @@ function ui.Remember()
 			if row and row.needRow and view.needs then
 				row = view.needs.row
 			end
-			state = { words = typed, row = row, offset = view.scroller.offset }
+			state = { words = typed, row = row, item = row and row.item, offset = view.scroller.offset, shape = ui.shape }
 		end
 	elseif ui.current then
 		local view = ui.views[ui.current]
-		state = { entry = ui.current, offset = view and view.scroller.offset or 0 }
+		state = { entry = ui.current, offset = view and view.scroller.offset or 0, shape = ui.shape }
 	end
 	if not state then
 		return
@@ -3374,20 +3376,22 @@ function ui.Back()
 		if ui.searching and view then
 			local at
 			for index, pick in ipairs(view.picks) do
-				if not at and pick.row == state.row then
+				if not at and (pick.row == state.row or (state.item ~= nil and pick.row.item == state.item)) then
 					at = index
 				end
 			end
 			if at then
 				Pick(view, at)
 			end
-			view.scroller.Scroll(state.offset or 0)
+			if state.shape == ui.shape then
+				view.scroller.Scroll(state.offset or 0)
+			end
 		end
 		ui.search:ClearFocus()
 	else
 		Go(state.entry)
 		local view = ui.views[state.entry]
-		if view then
+		if view and state.shape == ui.shape then
 			view.scroller.Scroll(state.offset or 0)
 		end
 	end
@@ -3429,7 +3433,7 @@ function ui.Backspace()
 end
 
 function ui.SearchHint()
-	if InCombatLockdown() then
+	if InCombatLockdown() or not ui.search:HasFocus() then
 		return "Go to opens a result on its page. Click a dimmed result to show what it needs under it."
 	end
 	return "Go to opens a result on its page; Enter opens the one picked. Click a dimmed result to show what it needs under it."
@@ -4357,6 +4361,7 @@ local function BuildKeys(window)
 	end
 	local function Find()
 		ui.search:SetFocus()
+		ShowStrip()
 	end
 	local function Undo()
 		local text, entry = ns.PanelHome.UndoNewest()

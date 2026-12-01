@@ -702,7 +702,7 @@ New.SHOW = {
 
 function New.ShowOf(item)
 	local path = type(item) == "table" and item.path
-	if not IsText(path) or path:find("Sound$") then
+	if not IsText(path) or path:find("[Ss]ound$") then
 		return nil
 	end
 	local best
