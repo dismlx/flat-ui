@@ -1313,6 +1313,7 @@ local function ApplyFill(rec, entry, on)
 				end
 			end
 		end
+		entry.fillR, entry.fillG, entry.fillB = r, g, b
 		local flat, refused = ns.FlatFill(entry.bar, r, g, b, nil, raid, file)
 		if flat == false then
 			ns.Note(KEY, refused and "Unit frames: the game refused a flat fill on a bar, which keeps its default fill."
@@ -1326,6 +1327,7 @@ local function ApplyFill(rec, entry, on)
 	entry.fill = fill
 	Unmask(rec, entry.role, fill, entry.mask, done)
 	Clip(entry, fill, on)
+	entry.flatOn = done
 	return done
 end
 
@@ -3279,6 +3281,10 @@ local function StatusLines()
 		lines[#lines + 1] = cells
 	end
 	cells = ns.PlayerBarStatus and ns.PlayerBarStatus()
+	if cells then
+		lines[#lines + 1] = cells
+	end
+	cells = ns.UnitBandStatus and ns.UnitBandStatus()
 	if cells then
 		lines[#lines + 1] = cells
 	end

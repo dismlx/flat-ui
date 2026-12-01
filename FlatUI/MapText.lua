@@ -1194,7 +1194,7 @@ function P.Ping(_, unit, first, second)
 	if not okName or type(name) ~= "string" or name == "" then
 		return
 	end
-	local r, g, b = ns.ClassColourOf(unit)
+	local r, g, b = ns.ClassTextColourOf(unit)
 	local x, y, offsets = P.Spot(first, second)
 	P.Show(name, r, g, b, x, y, offsets)
 end

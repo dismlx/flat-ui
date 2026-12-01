@@ -181,6 +181,11 @@ local function Fill(jump)
 			end
 		end
 		pcall(bar.SetStatusBarColor, bar, r, g, b, 1)
+		if ns.UnitBandOwn ~= nil then
+			ns.UnitBandOwn(P, bar, nil, not dead and (ns.UnitBandHostile(UNIT) and ns.BandNamed("hostile") or ns.BandFrom(r, g, b)) or nil, P.outline)
+		end
+	elseif ns.UnitBandOwn ~= nil then
+		ns.UnitBandOwn(P, bar, nil, nil, P.outline)
 	end
 	Marker(P)
 	Warn(P)
@@ -643,6 +648,9 @@ local function SampleFill()
 		r, g, b = ns.HealthLeftColour(SAMPLE.share / 100)
 	end
 	bar:SetStatusBarColor(r, g, b, 1)
+	if ns.UnitBandOwn ~= nil then
+		ns.UnitBandOwn(S, bar, nil, not (LeftOn() and type(ns.HealthLeftColour) == "function") and ns.BandNamed("hostile") or nil, S.outline)
+	end
 	Marker(S, true)
 	Warn(S, true)
 end

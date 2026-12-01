@@ -141,7 +141,7 @@ local function Hex(r, g, b)
 end
 
 local function Coloured(unit, name)
-	local r, g, b = ns.ClassColourOf(unit)
+	local r, g, b = ns.ClassTextColourOf(unit)
 	return r and (Hex(r, g, b) .. name .. "|r") or name
 end
 
@@ -149,7 +149,14 @@ local function ClassName(name, class)
 	local colours = RAID_CLASS_COLORS
 	local colour = type(colours) == "table" and not IsSecret(colours) and colours[class] or nil
 	if type(colour) == "table" and not IsSecret(colour) and ns.Finite(colour.r) and ns.Finite(colour.g) and ns.Finite(colour.b) then
-		return Hex(colour.r, colour.g, colour.b) .. name .. "|r"
+		local r, g, b = colour.r, colour.g, colour.b
+		if ns.ThemeDark ~= nil and ns.ThemeDark() then
+			local tr, tg, tb = ns.ThemeClassTextRGB(class)
+			if tr then
+				r, g, b = tr, tg, tb
+			end
+		end
+		return Hex(r, g, b) .. name .. "|r"
 	end
 	return name
 end

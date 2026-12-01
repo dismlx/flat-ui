@@ -196,6 +196,9 @@ local function Paint(d)
 		r, g, b = X.mute(r, g, b)
 	end
 	pcall(d.bar.SetStatusBarColor, d.bar, r, g, b, 1)
+	if ns.UnitBandOwn ~= nil then
+		ns.UnitBandOwn(d, d.bar, nil, ns.BandNamed("mana"), d.outline)
+	end
 	if type(X.ownCorners) == "function" then
 		X.ownCorners(d)
 	end

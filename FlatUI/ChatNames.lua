@@ -393,6 +393,35 @@ local function Registry()
 	return nil
 end
 
+local function Byte(value)
+	return math.max(0, math.min(255, math.floor(value * 255 + 0.5)))
+end
+
+local function Violet(event, name, ...)
+	if ns.IsSecret(event) or ns.IsSecret(name) or type(name) ~= "string" or ns.ThemeDark == nil or not ns.ThemeDark() or not ns.Enabled(KEY) then
+		return nil
+	end
+	local guid = (select(12, ...))
+	if not Plain(guid, "string") or type(GetPlayerInfoByGUID) ~= "function" then
+		return nil
+	end
+	local ok, _, class = pcall(GetPlayerInfoByGUID, guid)
+	if not ok or not Plain(class, "string") then
+		return nil
+	end
+	local gr, gg, gb = ns.GameClassRGB(class)
+	local tr, tg, tb = ns.ThemeClassTextRGB(class)
+	if gr == nil or tr == nil or (tr == gr and tg == gg and tb == gb) then
+		return nil
+	end
+	local code = name:match("^|c(%x%x%x%x%x%x%x%x)")
+	if code == nil or math.abs(Byte(gr) - tonumber(code:sub(3, 4), 16)) > 2 or math.abs(Byte(gg) - tonumber(code:sub(5, 6), 16)) > 2
+		or math.abs(Byte(gb) - tonumber(code:sub(7, 8), 16)) > 2 then
+		return nil
+	end
+	return ("|c%s%02x%02x%02x"):format(code:sub(1, 2), Byte(tr), Byte(tg), Byte(tb)) .. name:sub(11)
+end
+
 local function Drop()
 	N.cache, N.size = {}, 0
 	N.line, N.nameIn, N.nameOut, N.event = nil, nil, nil, nil
@@ -412,6 +441,13 @@ local function SyncNames()
 	if N.missing then
 		N.naming = false
 		return
+	end
+	local violet = ns.ThemeDark ~= nil and ns.ThemeDark() and ns.Enabled(KEY)
+	if violet and not N.violet then
+		N.violet = pcall(add, Violet)
+	elseif not violet and N.violet then
+		pcall(remove, Violet)
+		N.violet = false
 	end
 	local want = Wanted()
 	if want and not N.naming then

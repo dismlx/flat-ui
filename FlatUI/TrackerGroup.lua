@@ -485,6 +485,12 @@ local function ClassLabel(unit)
 		return label
 	end
 	local r, g, b = colour.r, colour.g, colour.b
+	if ns.ThemeDark ~= nil and ns.ThemeDark() then
+		local tr, tg, tb = ns.ThemeClassTextRGB(class)
+		if tr then
+			r, g, b = tr, tg, tb
+		end
+	end
 	if not (ns.Finite(r) and ns.Finite(g) and ns.Finite(b)) then
 		return label
 	end

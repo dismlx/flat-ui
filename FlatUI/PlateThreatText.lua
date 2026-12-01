@@ -604,8 +604,15 @@ end
 local function TargetColour(text, token)
 	if Ask(UnitIsPlayer, token) == true and type(C_ClassColor) == "table" and pcall(function()
 		local _, class = UnitClass(token)
-		local colour = C_ClassColor.GetClassColor(class)
-		text:SetTextColor(colour.r, colour.g, colour.b, 1)
+		local r, g, b
+		if ns.ThemeDark ~= nil and ns.ThemeDark() and not ns.IsSecret(class) and type(class) == "string" then
+			r, g, b = ns.ThemeClassTextRGB(class)
+		end
+		if r == nil then
+			local colour = C_ClassColor.GetClassColor(class)
+			r, g, b = colour.r, colour.g, colour.b
+		end
+		text:SetTextColor(r, g, b, 1)
 	end) then
 		return
 	end

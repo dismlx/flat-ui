@@ -50251,6 +50251,303 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local UB = { share = 0.9 }
+	function UB.hex(c)
+		return c and ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) or "-"
+	end
+	function UB.world(options, dark, before)
+		local saved = { options = { ["unitframes.partyHealthBy"] = "class", ["unitframes.targetHealthBy"] = "reaction" } }
+		for key, value in pairs(options or {}) do
+			saved.options[key] = value
+		end
+		local W = ufWorld({ saved = saved })
+		W.blizzard(function() W.env.PartyFrame:InitializePartyMemberFrames() end)
+		local U, env = W.uf, W.env
+		U.who = { player = { player = true, class = "WARLOCK" }, target = { player = false, class = "WARRIOR", reaction = 2 }, focus = { player = true, class = "MAGE", reaction = 5 },
+			targettarget = { player = true, class = "MAGE", reaction = 5 }, pet = { player = false, class = "WARRIOR", reaction = 5 }, party1 = { player = true, class = "WARLOCK", reaction = 5 },
+			party2 = { player = true, class = "MAGE", reaction = 5 } }
+		env.RAID_CLASS_COLORS = { WARLOCK = setmetatable({ r = 0.58, g = 0.51, b = 0.79, a = 1 }, COLOUR_MT), MAGE = setmetatable({ r = 0.25, g = 0.78, b = 0.92, a = 1 }, COLOUR_MT),
+			WARRIOR = setmetatable({ r = 0.78, g = 0.61, b = 0.43, a = 1 }, COLOUR_MT) }
+		env.UnitIsPlayer = function(unit) return U.who[unit] ~= nil and U.who[unit].player end
+		env.UnitClass = function(unit)
+			local who = U.who[unit]
+			if who == nil then
+				return "Warlock", "WARLOCK", 9
+			end
+			return who.class:sub(1, 1) .. who.class:sub(2):lower(), who.class, 1
+		end
+		env.UnitReaction = function(unit) return U.who[unit] and U.who[unit].reaction or 5 end
+		env.GetClassAtlas = function(class) return "classicon-" .. class:lower() end
+		env.UnitIsConnected = function() return true end
+		env.CurveConstants = { ScaleTo100 = "curve100" }
+		env.BreakUpLargeNumbers = function(v)
+			local text = tostring(v):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+			return (text:gsub("^,", ""))
+		end
+		env.UnitHealth = function() return 3412 end
+		env.UnitHealthMax = function() return 4111 end
+		env.UnitHealthPercent = function(_, _, curve)
+			if type(curve) == "table" and curve.points then
+				local x, lo, hi = UB.share, curve.points[1], curve.points[#curve.points]
+				for _, p in ipairs(curve.points) do
+					if p[1] <= x then
+						lo = p
+					end
+					if p[1] >= x and hi[1] >= p[1] then
+						hi = p
+					end
+				end
+				local t = hi[1] > lo[1] and (x - lo[1]) / (hi[1] - lo[1]) or 0
+				local a, b = lo[2], hi[2]
+				local r, g, bl = a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t
+				return { GetRGB = function() return r, g, bl end }
+			end
+			return 83
+		end
+		W.rawOf[W.player.health].SetValue = function() end
+		env.UnitExists = function() return true end
+		env.UnitIsDeadOrGhost = function() return false end
+		env.C_CurveUtil = { CreateColorCurve = function()
+			local curve = { points = {} }
+			function curve.AddPoint(_, x, colour)
+				curve.points[#curve.points + 1] = { x, colour }
+				table.sort(curve.points, function(a, b) return a[1] < b[1] end)
+			end
+			return curve
+		end }
+		for _, frame in ipairs({ W.player.frame, W.target.frame, W.focus.frame, W.pet.frame }) do
+			W.rawOf[frame].IsMouseOver = function() return true end
+		end
+		if before then
+			before(W)
+		end
+		W.flush()
+		if dark then
+			W.change("windows.theme", "Starcaller Dark Side")
+		end
+		return W
+	end
+	function UB.rec(W, frame)
+		return W.ns.UnitFrameExtra.known(frame)
+	end
+	function UB.band(W, frame, role)
+		local rec = UB.rec(W, frame)
+		local entry = rec and rec.byRole[role]
+		return entry and entry.band or nil
+	end
+	function UB.stops(band)
+		if not band then
+			return "none"
+		end
+		return table.concat({ UB.hex(band.base.vertex), UB.hex(band.mid.vertex), UB.hex(band.tip.vertex), UB.hex(band.spark.vertex), UB.hex(band.bloom.vertex) }, ">")
+	end
+	function UB.main(band)
+		return band and band.mid.shown and UB.hex(band.mid.vertex) or "off"
+	end
+	function UB.hidden(band)
+		if not band then
+			return true
+		end
+		for _, t in ipairs(band.parts) do
+			if t.shown then
+				return false
+			end
+		end
+		return true
+	end
+	function UB.edge(outline)
+		return round(outline.top.color) .. "|" .. round(outline.backdrop.color)
+	end
+	function UB.updating(W)
+		local n = 0
+		for _, frame in ipairs(W.eventFrames) do
+			if frame.onUpdate ~= nil and debug.getinfo(frame.onUpdate, "S").source:find("UnitBand%.lua$") then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	FH.unitBand = UB
+
+	local W = UB.world({}, true)
+	local P, T, Pet, M1, M2 = W.player, W.target, W.pet, W.members[1], W.members[2]
+	local hb = UB.band(W, P.frame, "health")
+	check("unit bars dark: the player health bar takes the violet band, deep #2E1650, main #8758D2, tip #C79BFF, spark #F3E6FF, bloom #A66CFF, over the unchanged flat fill",
+		hb ~= nil and #hb.parts == 5 and UB.stops(hb) == "2e1650>8758d2>c79bff>f3e6ff>a66cff" and hb.mid.shown and hb.spark.shown and hb.bloom.shown and fillOf(W, P.healthFill) == GREEN
+			and silent(W),
+		UB.stops(hb) .. " " .. fillOf(W, P.healthFill) .. why(W))
+	check("unit bars dark: the mana bars of the player, the target and the pet take the blue mana band",
+		UB.stops(UB.band(W, P.frame, "power")) == "13244f>4573d6>9cc0ff>e3eeff>5c8ef0" and UB.main(UB.band(W, T.frame, "power")) == "4573d6" and UB.main(UB.band(W, Pet.frame, "power")) == "4573d6",
+		UB.main(UB.band(W, T.frame, "power")) .. " " .. UB.main(UB.band(W, Pet.frame, "power")))
+	check("unit bars dark: a hostile creature target takes the crimson band, the pet the green band, a party warlock violet #9B59E8 and a party mage the game's mage colour",
+		UB.stops(UB.band(W, T.frame, "health")) == "3a0710>b8202f>ff6b78>ffe2e5>ff3348" and UB.stops(UB.band(W, Pet.frame, "health")) == "0f3a16>3e9a48>9befa2>e6ffe8>5fc96a"
+			and UB.main(UB.band(W, M1.frame, "health")) == "9b59e8" and UB.main(UB.band(W, M2.frame, "health")) == "40c7eb",
+		UB.main(UB.band(W, T.frame, "health")) .. " " .. UB.main(UB.band(W, M1.frame, "health")) .. " " .. UB.main(UB.band(W, M2.frame, "health")))
+	W.uf.power[Pet.power] = "RAGE"
+	W.blizzard(W.env.UnitFrameManaBar_UpdateType, Pet.power)
+	local rage = UB.stops(UB.band(W, Pet.frame, "power"))
+	W.uf.who.target.reaction = 4
+	W.ns.RefreshModule("unitframes")
+	local neutral = UB.main(UB.band(W, T.frame, "health"))
+	check("unit bars dark: a power type the game changes to rage takes a red band from the rage colour, and a neutral target a band whose main stop is its fill colour",
+		rage == "4d0000>ff0000>ff4040>ffd9d9>ff0000" and neutral ~= "b8202f" and neutral ~= "off", rage .. " " .. neutral)
+	W.uf.who.target.reaction = 2
+
+	local rec = UB.rec(W, P.frame)
+	local edge = UB.edge(rec.byRole.health.outline)
+	W.uf.threat[T.flash] = { 1, 0, 0 }
+	W.blizzard(W.env.UnitFrame_UpdateThreatIndicator, T.flash)
+	local threat = colourOf(W, T.box)
+	W.uf.threat[T.flash] = nil
+	W.blizzard(W.env.UnitFrame_UpdateThreatIndicator, T.flash)
+	check("unit bars dark: bar borders are the trough edge #3A1020 round a #07060A trough, and threat still colours the border",
+		edge == "0.23,0.06,0.12|0.03,0.02,0.04" and threat == RED and UB.edge(UB.rec(W, T.frame).byRole.power.outline) == edge, edge .. " " .. threat)
+
+	local healthBand = hb
+	UB.share = 0.10
+	W.blizzard(function() P.health:SetValue(410) end)
+	local low = UB.hex(healthBand.mid.vertex)
+	UB.share = 0.30
+	W.blizzard(function() P.health:SetValue(1233) end)
+	local half = UB.hex(healthBand.mid.vertex)
+	UB.share = 0.90
+	W.blizzard(function() P.health:SetValue(3700) end)
+	local high = UB.hex(healthBand.mid.vertex)
+	local halfWay = UB.hex({ (0xb8 + 0x87) / 510, (0x20 + 0x58) / 510, (0x2f + 0xd2) / 510 })
+	check("unit bars dark: low health turns the player band toward the crimson band, at 10% crimson, at 30% half way, at 90% violet, with no timer or pulse",
+		low == "b8202f" and half == halfWay and high == "8758d2" and UB.updating(W) == 0 and silent(W), low .. " " .. half .. "/" .. halfWay .. " " .. high .. why(W))
+
+	local loss = W.rawOf[P.lossFill].alpha
+	W.blizzard(function() P.loss:Show() end)
+	check("unit bars dark: the game's flashing loss bar on the player health bar stays transparent behind the band", loss == 0 and W.rawOf[P.lossFill].alpha == 0, tostring(loss))
+	check("unit bars dark: the status says the bars are banded and none wait for the end of a fight", has(W.status(), "Unit frames dark bars: on, ") and has(W.status(), " banded, 0 waiting for the end of a fight"),
+		W.status():match("Unit frames dark bars[^\n]*") or "none")
+
+	W.change("windows.theme", "Flat")
+	local F = UB.world({})
+	local same = fillOf(W, P.healthFill) == fillOf(F, F.player.healthFill) and fillOf(W, P.powerFill) == fillOf(F, F.player.powerFill)
+		and fillOf(W, T.healthFill) == fillOf(F, F.target.healthFill) and fillOf(W, Pet.healthFill) == fillOf(F, F.pet.healthFill)
+		and UB.edge(rec.byRole.health.outline) == UB.edge(UB.rec(F, F.player.frame).byRole.health.outline)
+		and UB.edge(UB.rec(W, T.frame).byRole.power.outline) == UB.edge(UB.rec(F, F.target.frame).byRole.power.outline)
+	check("unit bars: Theme back to Flat hides every band and leaves fills and borders as in a world that never had the dark theme",
+		UB.hidden(hb) and UB.hidden(UB.band(W, T.frame, "health")) and UB.hidden(UB.band(W, Pet.frame, "power")) and UB.hidden(UB.band(W, M1.frame, "health")) and same
+			and not has(W.status(), "dark bars") and silent(W) and silent(F),
+		UB.edge(rec.byRole.health.outline) .. " " .. why(W) .. why(F))
+	check("unit bars: the Flat theme makes no band at all", UB.band(F, F.player.frame, "health") == nil and UB.band(F, F.target.frame, "power") == nil)
+end)
+
+TOC.guard(function()
+	local UB = FH.unitBand
+	local W = UB.world({})
+	W.combat = true
+	W.change("windows.theme", "Starcaller Dark Side")
+	local waiting = UB.band(W, W.player.frame, "health") == nil and has(W.status(), "Unit frames dark bars: on, 0 banded") and not has(W.status(), " 0 waiting for the end of a fight")
+	W.combat = false
+	W.fire("PLAYER_REGEN_ENABLED")
+	local band = UB.band(W, W.player.frame, "health")
+	check("unit bars dark: a theme change in a fight makes no band; it is made and shown when the fight ends", waiting and band ~= nil and UB.main(band) == "8758d2" and silent(W),
+		tostring(waiting) .. " " .. UB.main(band) .. why(W))
+
+	local N = UB.world({}, true, function(X) X.env.C_CurveUtil = nil end)
+	local nb = UB.band(N, N.player.frame, "health")
+	UB.share = 0.10
+	N.blizzard(function() N.player.health:SetValue(410) end)
+	check("unit bars dark: without the curve API the player band stays violet and nothing fails", UB.main(nb) == "8758d2" and silent(N), UB.main(nb) .. why(N))
+	UB.share = 0.9
+
+	local L = UB.world({ ["unitframes.lookLostColour"] = true }, true)
+	check("unit bars dark: the dark lost-health look keeps its own health fill and gets no health band, while power still does",
+		UB.hidden(UB.band(L, L.player.frame, "health")) and UB.main(UB.band(L, L.player.frame, "power")) == "4573d6" and silent(L), why(L))
+	local C = UB.world({ ["unitframes.targetHealthBy"] = "custom" }, true)
+	check("unit bars dark: with Health bar colour = Health colour a hostile target keeps a band of its own colour", UB.main(UB.band(C, C.target.frame, "health")) == "2eb84d",
+		UB.main(UB.band(C, C.target.frame, "health")))
+end)
+
+TOC.guard(function()
+	local UB = FH.unitBand
+	local W = UB.world({ ["unitframes.squarePortrait"] = true, ["unitframes.portraitStyle"] = "picture", ["unitframes.nameColour"] = "class", ["unitframes.playerHealthText"] = "curpct",
+		["unitframes.numberStyle"] = "full", ["unitframes.portraitTarget"] = true, ["unitframes.portraitPlayer"] = true }, true, function(X) X.uf.who.target = { player = true, class = "MAGE", reaction = 2 } end)
+	local P, T, M1 = W.player, W.target, W.members[1]
+	local rec = UB.rec(W, T.frame)
+	local pic = rec.pic
+	local badge = pic and pic.badge
+	check("unit frames dark: a player target's portrait has a lifted backing, a #7A0A10 edge and a round gold #D9B44A class badge with a black rim at its lower inner corner",
+		badge and W.rawOf[badge.frame].shown and UB.hex(badge.disc.color) == "d9b44a" and UB.hex(badge.rim.color) == "000000" and badge.icon.atlas == "classicon-mage" and badge.icon.shown
+			and W.rawOf[badge.frame].points[1][1] == "BOTTOMLEFT" and UB.edge(pic.outline) == "0.48,0.04,0.06|0.12,0.12,0.13" and silent(W),
+		tostring(badge and W.rawOf[badge.frame].shown) .. " " .. (pic and UB.edge(pic.outline) or "-") .. why(W))
+	local pp = UB.rec(W, P.frame).pic
+	check("unit frames dark: the player's badge sits at the right of their portrait", pp.badge and W.rawOf[pp.badge.frame].shown and W.rawOf[pp.badge.frame].points[1][1] == "BOTTOMRIGHT" and pp.badge.icon.atlas == "classicon-warlock")
+	local font
+	for _, f in ipairs(W.addonFonts) do
+		local owner = W.rawOf[f.owner]
+		if f.template == "TextStatusBarText" and owner and rawequal(owner.parent, P.health) then
+			font = f
+		end
+	end
+	W.tick(0.2)
+	local row = UB.rec(W, M1.frame).row
+	local rowName = row and (W.rawOf[row.name] or row.name)
+	local name = rowName and rowName.textColour
+	check("unit frames dark: Current and percent reads 3,412  83% in #F2F0FF and a party warlock's name is #B07CFF",
+		font ~= nil and font.text == "3,412  83%" and UB.hex(font.textColour) == "f2f0ff" and UB.hex(name) == "b07cff", (font and tostring(font.text) .. " " .. UB.hex(font.textColour) or "no font") .. " " .. UB.hex(name))
+	W.change("windows.theme", "Flat")
+	W.tick(0.2)
+	check("unit frames: in Flat the badge hides, the portrait backing goes back to the look colour and the text reads 3,412 (83%) without the pale colour",
+		not W.rawOf[badge.frame].shown and pic.outline.fr == nil and font.text == "3,412 (83%)" and UB.hex(font.textColour) ~= "f2f0ff" and UB.hex(rowName.textColour) == "9482c9" and silent(W),
+		tostring(font.text) .. " " .. UB.hex(rowName.textColour) .. why(W))
+	local I = UB.world({ ["unitframes.squarePortrait"] = true, ["unitframes.portraitStyle"] = "icon", ["unitframes.portraitPlayer"] = true }, true)
+	local ip = UB.rec(I, I.player.frame).pic
+	check("unit frames dark: a portrait that already shows the class icon gets no badge", ip ~= nil and (ip.badge == nil or not I.rawOf[ip.badge.frame].shown) and silent(I), why(I))
+
+	local ns = W.ns
+	W.change("windows.theme", "Starcaller Dark Side")
+	local bar = W.env.CreateFrame("StatusBar", nil, W.env.UIParent)
+	local holder = {}
+	local shown = ns.UnitBandOwn(holder, bar, bar:GetStatusBarTexture(), ns.BandNamed("mana"))
+	local main = UB.main(holder.band)
+	local hostile = ns.UnitBandHostile("target")
+	W.change("windows.theme", "Flat")
+	ns.UnitBandOwn(holder, bar, nil, ns.BandNamed("mana"))
+	check("own bars: in the dark theme an own bar takes the band it is given and drops it in Flat; a hostile creature counts as hostile, a player does not",
+		shown and main == "4573d6" and UB.hidden(holder.band) and hostile == false and ns.UnitBandHostile("pet") == false, tostring(shown) .. main .. tostring(hostile))
+	W.uf.who.target = { player = false, class = "WARRIOR", reaction = 2 }
+	check("own bars: a hostile creature counts as hostile for the pet's target bar", ns.UnitBandHostile("target") == true)
+
+	local filters = {}
+	W.env.ChatFrameUtil = { AddSenderNameFilter = function(fn) filters[#filters + 1] = fn end,
+		RemoveSenderNameFilter = function(fn)
+			for i = #filters, 1, -1 do
+				if filters[i] == fn then
+					table.remove(filters, i)
+				end
+			end
+		end }
+	W.env.GetPlayerInfoByGUID = function(guid) if guid == "lock" then return "Warlock", "WARLOCK" end return "Mage", "MAGE" end
+	W.change("windows.theme", "Starcaller Dark Side")
+	ns.ChatNamesSync()
+	local violet = filters[1]
+	local function say(name, guid)
+		if violet == nil then
+			return "none"
+		end
+		return violet("CHAT_MSG_SAY", name, "hi", "Bozo", "", "", "", "", 0, 0, "", 0, 7, guid)
+	end
+	local lock, mage, other = say("|cff9482c9Bozo|r", "lock"), say("|cff40c7ebMagey|r", "mage"), say("|cffff0000Bozo|r", "lock")
+	W.change("windows.theme", "Flat")
+	ns.ChatNamesSync()
+	local kept = false
+	for _, fn in ipairs(filters) do
+		kept = kept or fn == violet
+	end
+	check("chat dark: a warlock's name in the game's warlock colour comes out #B07CFF, a mage's and one another filter coloured are left, and Flat drops the filter",
+		violet ~= nil and not kept and lock == "|cffb07cffBozo|r" and mage == nil and other == nil, tostring(lock) .. " " .. tostring(mage) .. " " .. tostring(other) .. " " .. #filters)
+	local flatHex = ns.DataPanels.ClassHex("WARLOCK")
+	W.change("windows.theme", "Starcaller Dark Side")
+	check("class colour dark: data panels write a warlock's name in #B07CFF and the game's colour in Flat", ns.DataPanels.ClassHex("WARLOCK") == "|cffb07cff" and flatHex == "|cff9482c9",
+		tostring(ns.DataPanels.ClassHex("WARLOCK")) .. " " .. tostring(flatHex))
+end)
+
+TOC.guard(function()
 	local W = ufWorld()
 	W.blizzard(function() W.env.PartyFrame:InitializePartyMemberFrames() end)
 	local frames, textures = #W.addonFrames, #W.addonTextures
