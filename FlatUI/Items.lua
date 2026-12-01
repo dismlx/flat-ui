@@ -428,7 +428,7 @@ local function Place(text, button, entry)
 end
 
 local function Fill(text, record, r, g, b, words)
-	local size = Opt("ilvlSize")
+	local size = GEAR[record.kind] and ns.ThemeStock(KEY .. ".ilvlSize", 11) or Opt("ilvlSize")
 	if record.levelSize ~= size and record.levelFile then
 		if not pcall(text.SetFont, text, record.levelFile, size, "OUTLINE") then
 			Refuse(PART, "Windows: item level stopped, the game refused the font of an item level.")
@@ -762,6 +762,10 @@ function Items.OwnLevel()
 		own.text = text
 	end
 	local colour = Opt("ilvlColour") == "gold" and GOLD or WHITE
+	local qr, qg, qb = ns.ThemeQuietRGB()
+	if Opt("ilvlColour") == "quality" and ns.Finite(qr) and ns.Finite(qg) and ns.Finite(qb) then
+		colour = { qr, qg, qb }
+	end
 	pcall(own.text.SetTextColor, own.text, colour[1], colour[2], colour[3], 1)
 	pcall(own.text.SetText, own.text, AverageWords(level))
 	pcall(own.text.Show, own.text)
