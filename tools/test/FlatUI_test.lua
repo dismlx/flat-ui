@@ -12070,6 +12070,35 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local at = {}
+	for index, file in ipairs(FILES) do
+		at[file] = index
+	end
+	local placed = at["CursorTrail.lua"] and at["CursorTrail.lua"] + 1 == at["CursorRing.lua"] and at["SocialTint.lua"] == at["Windows.lua"] + 1
+		and at["WindowArt.lua"] == at["Items.lua"] + 1 and at["CharacterLook.lua"] == at["CharacterThorns.lua"] + 1 and at["UnitBand.lua"] == at["UnitTrail.lua"] + 1
+		and at["HudTheme.lua"] == at["Hud.lua"] - 1 and at["CastDark.lua"] == at["CastRank.lua"] + 1
+	check("toc: the seven Starcaller Dark Side files sit where their areas need them: the trail before the cursor ring, social tint after Windows.lua, window art after Items.lua, the character look after CharacterThorns.lua, unit bands after UnitTrail.lua, the HUD theme before Hud.lua and the dark cast look after CastRank.lua",
+		placed == true, table.concat(FILES, ","))
+	local handle = io.open(ADDON_DIR .. "/../tools/dev/flatui_map.py", "r")
+	local map = handle and handle:read("*a") or ""
+	if handle then
+		handle:close()
+	end
+	local areas = map:match("\nAREAS = %[(.-)\n%]") or ""
+	local loaded, mapped = {}, {}
+	for _, name in ipairs({ "UnitBand", "CastDark", "WindowArt", "CharacterLook", "SocialTint", "CursorTrail", "HudTheme" }) do
+		if loadfile(ADDON_DIR .. "/" .. name .. ".lua") == nil then
+			loaded[#loaded + 1] = name
+		end
+		if not areas:find("%f[%w]" .. name .. "%f[%W]") then
+			mapped[#mapped + 1] = name
+		end
+	end
+	check("toc: each of the seven new files compiles, so it has at most 200 locals, and is in an area of the code map", #loaded == 0 and #mapped == 0 and areas ~= "",
+		table.concat(loaded, ",") .. " | " .. table.concat(mapped, ","))
+end)
+
+TOC.guard(function()
 	local C = {}
 	C.switch = { "floatingCombatTextCombatDamage_v2", "floatingCombatTextCombatLogPeriodicSpells_v2", "floatingCombatTextPetMeleeDamage_v2", "floatingCombatTextPetSpellDamage_v2" }
 	function C.rows(W)
@@ -24895,10 +24924,10 @@ TOC.guard(function()
 	W.change("windows.theme", "Starcaller Dark Side")
 	W.flush()
 	local dark = spec.resolve({})
-	check("guide skin: Starcaller Dark Side repaints that guide once and its colours follow: near-black, deep red border, red highlight, the arrow's light in deep red",
+	check("guide skin: Starcaller Dark Side repaints that guide once and its colours follow: near-black, deep red border, red highlight, the arrow's light in deep red, the title in the theme's dim grey",
 		P.refresh == refresh + 1 and TOC.wrgb(dark.bg) == "0.027,0.027,0.035" and dark.bg[4] >= 0.94 and TOC.wrgb(dark.windowBorder) == "0.478,0.039,0.063"
 		and TOC.wrgb(dark.accent) == "0.784,0.063,0.180" and TOC.wrgb(dark.glow) == "0.478,0.039,0.063" and TOC.wrgb(dark.pinRing) == "0.478,0.039,0.063"
-		and TOC.wrgb(dark.title) == "0.784,0.063,0.180" and TOC.wrgb(dark.panelAlt) == "0.071,0.031,0.039", P.refresh - refresh .. " " .. TOC.wrgb(dark.accent))
+		and TOC.wrgb(dark.title) == "0.541,0.529,0.573" and TOC.wrgb(dark.panelAlt) == "0.071,0.031,0.039", P.refresh - refresh .. " " .. TOC.wrgb(dark.accent) .. " " .. TOC.wrgb(dark.title))
 	W.flush()
 	check("guide skin: nothing changed, nothing repainted", P.refresh == refresh + 1)
 	local frame = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestWindow", width = 300, height = 200 })
@@ -114184,6 +114213,389 @@ TOC.guard(function()
 		clean2 = clean2 and #W.errors == 0 and #W.violations == 0
 	end
 	check("questlines: throughout: no error and no field written on a game frame", clean2)
+end)
+TOC.guard(function()
+	local E = { worlds = {} }
+	function E.world(dark)
+		local W = newWorld({ saved = { options = dark and { ["windows.theme"] = "dark" } or {} } })
+		W.env.UnitClassBase = function() return "WARLOCK" end
+		W.login()
+		W.env.RAID_CLASS_COLORS = { WARLOCK = setmetatable({ r = 0.58, g = 0.51, b = 0.79, a = 1 }, COLOUR_MT), MAGE = setmetatable({ r = 0.25, g = 0.78, b = 0.92, a = 1 }, COLOUR_MT) }
+		W.e0who = { player = "WARLOCK", target = "MAGE", focus = "WARLOCK" }
+		W.env.UnitClass = function(unit)
+			local class = W.e0who[unit]
+			if class == SECRET then
+				return SECRET, SECRET, 9
+			end
+			return class and (class:sub(1, 1) .. class:sub(2):lower()), class, 9
+		end
+		E.worlds[#E.worlds + 1] = W
+		return W
+	end
+	function E.hex(c)
+		return c and ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) or "-"
+	end
+	function E.stops(pal)
+		return pal and table.concat({ E.hex(pal.deep), E.hex(pal.main), E.hex(pal.tip), E.hex(pal.spark), E.hex(pal.bloom) }, ">") or "nil"
+	end
+	function E.rgb(...)
+		local out = {}
+		for i = 1, select("#", ...) do
+			out[i] = ("%.3f"):format((select(i, ...)))
+		end
+		return table.concat(out, ",")
+	end
+	function E.vertex(t)
+		return E.hex(t.vertex)
+	end
+	function E.bar(W, more)
+		local o = { objectType = "StatusBar", statusBar = true }
+		for k, v in pairs(more or {}) do
+			o[k] = v
+		end
+		local bar = W.B(W.env.UIParent, {}, o)
+		return bar, bar:GetStatusBarTexture()
+	end
+	function E.ok(W)
+		return #W.errors == 0 and #W.violations == 0
+	end
+	function E.why(W)
+		return table.concat(W.errors, "|") .. table.concat(W.violations, "|")
+	end
+
+	local D = E.world(true)
+	local ns = D.ns
+	local fixed = {}
+	for _, name in ipairs({ "self", "mana", "pet", "hostile" }) do
+		fixed[#fixed + 1] = name .. "=" .. E.stops(ns.BandNamed(name))
+	end
+	fixed[#fixed + 1] = "hero=" .. E.stops(ns.BandHero("shadow"))
+	check("theme band: the fixed palettes self, mana, pet, hostile and the hero shadow have the brief's deep, main, tip, spark and bloom",
+		table.concat(fixed, " ") == "self=2e1650>8758d2>c79bff>f3e6ff>a66cff mana=13244f>4573d6>9cc0ff>e3eeff>5c8ef0 pet=0f3a16>3e9a48>9befa2>e6ffe8>5fc96a"
+			.. " hostile=3a0710>b8202f>ff6b78>ffe2e5>ff3348 hero=2a0c4d>7a2bd6>c58bff>f3e6ff>b48cff", table.concat(fixed, " "))
+	check("theme band: the hero band is its own shadow only; every other school is the school's band and the target bar's shadow keeps #24103F",
+		ns.BandHero("fire") == ns.BandNamed("fire") and ns.BandHero("frost") == ns.BandNamed("frost") and E.stops(ns.BandNamed("shadow")):sub(1, 13) == "24103f>7a2bd6"
+			and ns.BandHero("shadow") ~= ns.BandNamed("shadow"), E.stops(ns.BandNamed("shadow")))
+	local violet = ns.BandFrom(0.608, 0.349, 0.910)
+	check("theme band: BandFrom of the warlock violet has a deep shade at 30%, a brighter tip, a near-white spark and a bloom of the same hue",
+		violet ~= nil and near(violet.deep[1], 0.608 * 0.3, 1e-6) and near(violet.deep[3], 0.910 * 0.3, 1e-6) and near(violet.tip[2], 0.349 * 1.38 + 0.25, 1e-6)
+			and violet.tip[1] == 1 and near(violet.spark[2], violet.tip[2] + (1 - violet.tip[2]) * 0.8, 1e-6) and near(violet.bloom[1], 0.608 * 1.39, 1e-6)
+			and violet.bloom[3] == 1 and ns.BandFrom(0.608, 0.349, 0.910) == violet,
+		violet and violet.key or "nil")
+
+	local bar, fill = E.bar(D)
+	local unit = ns.Pixels(bar, 1)
+	local band = ns.BandMake(bar, fill)
+	local heroBar, heroFill = E.bar(D)
+	local hero = ns.BandMake(heroBar, heroFill, 0.8)
+	local oddBar, oddFill = E.bar(D)
+	local odd = { ns.BandMake(oddBar, nil) }
+	local wild = ns.BandMake(oddBar, oddFill, 1.5)
+	local function coords(t)
+		return table.concat(t.texCoord or {}, ",")
+	end
+	check("theme band: BandMake makes five own textures above the fill, with the main stop at 75% unless asked, so nameplates keep 0.75",
+		band ~= nil and band.main == 0.75 and #band.parts == 5 and band.mid.texCoord[1] == 0 and near(band.mid.texCoord[2], 1 / 0.75, 1e-9) and near(band.tip.texCoord[1], -3, 1e-9) and band.tip.texCoord[2] == 1
+			and band.base.layer == "ARTWORK" and band.base.sublevel == 1 and band.spark.sublevel == 5 and ns.Own[band.spark] == true
+			and wild ~= nil and wild.main == 0.75 and odd[1] == nil,
+		band and (band.main .. " " .. coords(band.mid) .. " " .. coords(band.tip)) or "nil")
+	check("theme band: BandMake with a main stop of 0.8 puts the ramp's main colour at 80% of the fill, for the hero cast bar",
+		hero ~= nil and hero.main == 0.8 and near(hero.mid.texCoord[2], 1 / 0.8, 1e-9) and near(hero.tip.texCoord[1], -4, 1e-9) and hero.tip.texCoord[2] == 1,
+		hero and (coords(hero.mid) .. " " .. coords(hero.tip)) or "nil")
+	local spark = band.spark.points
+	local sparkTop
+	for _, p in ipairs(spark) do
+		if p[1] == "TOP" then
+			sparkTop = p
+		end
+	end
+	check("theme band: the spark is 3 px wide and stands 2 px proud of the fill's right edge",
+		near(band.spark.width, 3 * unit, 1e-9) and sparkTop ~= nil and sparkTop[3] == "TOPRIGHT" and near(sparkTop[5], 2 * unit, 1e-9), g(band.spark.width) .. " " .. g(unit))
+
+	ns.BandPaint(band, ns.BandNamed("self"))
+	local lit = band.spark.shown and band.bloom.shown and band.mid.shown and E.vertex(band.mid) == "8758d2" and E.vertex(band.spark) == "f3e6ff"
+	ns.BandSpark(band, false)
+	local off = not band.spark.shown and not band.bloom.shown and band.mid.shown
+	ns.BandShow(band, false)
+	ns.BandShow(band, true)
+	local stillOff = not band.spark.shown and not band.bloom.shown and band.mid.shown
+	ns.BandSpark(band, true)
+	local back = band.spark.shown and band.bloom.shown
+	ns.BandShow(band, false)
+	ns.BandSpark(band, true)
+	local hidden = not band.spark.shown and not band.mid.shown
+	ns.BandShow(band, true)
+	check("theme band: BandSpark off hides the spark and bloom of a shown band and keeps them off through BandShow; on brings them back, and never shows a hidden band",
+		lit and off and stillOff and back and hidden, tostring(lit) .. tostring(off) .. tostring(stillOff) .. tostring(back) .. tostring(hidden))
+
+	local maskA, maskB = D.R(bar), D.R(bar)
+	ns.BandMask(band, maskA, true, false)
+	local three = band.base.masks[maskA] and band.mid.masks[maskA] and band.tip.masks[maskA] and not band.spark.masks[maskA] and not band.bloom.masks[maskA]
+	local adds = band.base.calls.AddMaskTexture
+	ns.BandMask(band, maskA, true, false)
+	local once = band.base.calls.AddMaskTexture == adds
+	ns.BandMask(band, maskA, true, true)
+	local five = band.spark.masks[maskA] and band.bloom.masks[maskA] and band.base.masks[maskA]
+	ns.BandMask(band, maskB, true, false)
+	local swapped = band.base.masks[maskB] and not band.base.masks[maskA] and not band.spark.masks[maskA] and not band.spark.masks[maskB]
+	ns.BandMask(band, maskB, false)
+	local none = not band.base.masks[maskB] and not band.tip.masks[maskB] and next(band.base.masks) == nil
+	ns.BandMask(band, SECRET, true)
+	local secretNone = next(band.base.masks) == nil
+	check("theme band: BandMask clips deep, main and tip, all five only when asked, does nothing twice, takes the old mask off for a new one and off, and ignores a withheld mask",
+		three and once and five and swapped and none and secretNone and E.ok(D), tostring(three) .. tostring(once) .. tostring(five) .. tostring(swapped) .. tostring(none) .. tostring(secretNone))
+
+	local guarded, guardedFill = E.bar(D, { protected = true })
+	local held = ns.BandMake(guarded, guardedFill)
+	held.unit = nil
+	local before = held.spark.calls.SetPoint or 0
+	D.combat = true
+	ns.BandPaint(held, ns.BandNamed("hostile"))
+	local inFight = (held.spark.calls.SetPoint or 0) == before and held.unit == nil and #D.violations == 0
+	D.combat = false
+	ns.BandPaint(held, ns.BandNamed("hostile"))
+	check("theme band: in a fight the band of a protected bar is coloured but not re-anchored; after the fight it is placed",
+		inFight and (held.spark.calls.SetPoint or 0) > before and held.unit ~= nil and E.ok(D), tostring(inFight) .. " " .. E.why(D))
+
+	D.e0share = 0.5
+	local keepCurve, keepRead, keepColour = D.env.C_CurveUtil, D.env.UnitHealthPercent, D.env.CreateColor
+	D.env.CreateColor = function(r, gg, b, a) return { r = r, g = gg, b = b, a = a or 1 } end
+	D.env.C_CurveUtil = { CreateColorCurve = function()
+		local curve = { points = {} }
+		function curve.AddPoint(_, x, colour)
+			curve.points[#curve.points + 1] = { x, colour }
+			table.sort(curve.points, function(a, b) return a[1] < b[1] end)
+		end
+		return curve
+	end }
+	D.env.UnitHealthPercent = function(who, predicted, curve)
+		local x, pts = D.e0share, curve.points
+		local lo, hi = pts[1], pts[#pts]
+		for i = 1, #pts - 1 do
+			if pts[i][1] <= x and x <= pts[i + 1][1] then
+				lo, hi = pts[i], pts[i + 1]
+				break
+			end
+		end
+		local t = hi[1] == lo[1] and 0 or (x - lo[1]) / (hi[1] - lo[1])
+		t = math.max(0, math.min(1, t))
+		local c = { lo[2].r + (hi[2].r - lo[2].r) * t, lo[2].g + (hi[2].g - lo[2].g) * t, lo[2].b + (hi[2].b - lo[2].b) * t }
+		return { GetRGB = function() return c[1], c[2], c[3] end, who = who, predicted = predicted }
+	end
+	local selfPal, hostilePal = ns.BandNamed("self"), ns.BandNamed("hostile")
+	ns.BandPaint(band, selfPal)
+	local shifted = {}
+	for _, share in ipairs({ 0.1, 0.3, 0.9 }) do
+		D.e0share = share
+		shifted[#shifted + 1] = tostring(ns.BandShift(band, "player", selfPal, hostilePal, 20, 40)) .. ":" .. E.vertex(band.base) .. ">" .. E.vertex(band.mid) .. ">" .. E.vertex(band.tip)
+			.. ">" .. E.vertex(band.spark) .. ">" .. E.vertex(band.bloom)
+	end
+	local half = ("%02x"):format(math.floor(((0x87 + 0xb8) / 2) + 0.5))
+	check("theme band: BandShift moves all five stops from the hostile band at 20% health or less to your own band at 40% or more, through the health curve",
+		shifted[1] == "true:3a0710>b8202f>ff6b78>ffe2e5>ff3348" and shifted[3] == "true:2e1650>8758d2>c79bff>f3e6ff>a66cff" and shifted[2]:sub(13, 14) == half
+			and band.key == false, table.concat(shifted, " "))
+	ns.BandPaint(band, selfPal)
+	local repainted = E.vertex(band.mid) == "8758d2"
+	local bad1 = ns.BandShift(band, "player", selfPal, hostilePal, 40, 20)
+	local bad2 = ns.BandShift(band, "player", selfPal, nil, 20, 40)
+	D.env.C_CurveUtil = nil
+	local noApi = ns.BandShift(band, "player", selfPal, hostilePal, 20, 40)
+	check("theme band: after a shift BandPaint repaints the fixed band; without the curve API or with a bad range BandShift answers false and changes nothing",
+		repainted and bad1 == false and bad2 == false and noApi == false and E.vertex(band.mid) == "8758d2" and E.ok(D), tostring(repainted) .. tostring(noApi))
+	D.env.C_CurveUtil, D.env.UnitHealthPercent, D.env.CreateColor = keepCurve, keepRead, keepColour
+
+	local rimBar = E.bar(D)
+	local rim = ns.BandRim(rimBar, "castbars", 1.2, 1)
+	local rimRaw = rim and D.rawOf[rim.frame]
+	local rimTop
+	for _, p in ipairs(rimRaw and rimRaw.points or {}) do
+		if p[1] == "TOPLEFT" then
+			rimTop = p
+		end
+	end
+	local rimUnit = ns.Pixels(rimBar, 1)
+	local made = rim ~= nil and ns.Own[rim.frame] == true and rimRaw.shown == false and rim.outline.kept == true and rim.outline.px == 1.2 and rim.outline.area == "castbars"
+		and rimTop ~= nil and near(rimTop[4], -rimUnit, 1e-9) and near(rimTop[5], rimUnit, 1e-9)
+	ns.BandRimShow(rim, true, 0.910, 0.867, 1, 0.8)
+	local shown = rimRaw.shown == true and rim.outline.r == 0.910 and rim.outline.edges[1].alpha == 0.8
+	for _, edge in ipairs(rim.outline.edges) do
+		edge.SetAlphaFromBoolean = function(_, value, yes, no)
+			edge.fromBoolean = { value, yes, no }
+		end
+	end
+	ns.BandRimShow(rim, true, nil, nil, nil, 0.8, SECRET)
+	local secret = rimRaw.shown == true and rim.outline.edges[2].fromBoolean ~= nil and rim.outline.edges[2].fromBoolean[1] == SECRET and rim.outline.edges[2].fromBoolean[2] == 0
+		and rim.outline.edges[2].fromBoolean[3] == 0.8
+	ns.BandRimShow(rim, true, nil, nil, nil, 1, false)
+	local plain = rim.outline.edges[3].alpha == 1 and rimRaw.shown == true
+	ns.BandRimShow(rim, false)
+	check("theme band: BandRim makes a hidden own frame with a kept outline 1 px outside the bar; BandRimShow colours and shows it, hands a withheld shield to SetAlphaFromBoolean and hides it",
+		made and shown and secret and plain and rimRaw.shown == false and E.ok(D), tostring(made) .. tostring(shown) .. tostring(secret) .. tostring(plain))
+
+	D.env.C_Spell = setmetatable({ GetSpellName = function(id)
+		return ({ [5782] = "Fear", [6213] = "Fear", [6215] = "Fear", [689] = "Drain Life", [11699] = "Drain Life" })[id]
+	end }, { __index = D.env.C_Spell or {} })
+	check("spell school: Drain Life rank 5 (11699) is Shadow through the spell model, Fear rank 3 (6215) through the name of a spell the school table knows, an unknown spell has none",
+		ns.SpellSchool(11699) == "shadow" and ns.SpellSchool(6215) == "shadow" and ns.SpellSchool(424242) == nil and ns.SpellSchool(689) == "shadow",
+		tostring(ns.SpellSchool(11699)) .. " " .. tostring(ns.SpellSchool(6215)))
+
+	local dark = { E.rgb(ns.ClassColourOf("player")), E.rgb(ns.ClassTextColourOf("player")), E.rgb(ns.ClassColour()), E.rgb(ns.ClassTextColour()),
+		E.rgb(ns.ClassColourOf("target")), E.rgb(ns.ClassTextColourOf("target")), E.rgb(ns.GameClassRGB("WARLOCK")) }
+	D.e0who.focus = SECRET
+	local secretDark = { ns.ClassColourOf("focus") }
+	local secretText = { ns.ClassTextColourOf("focus") }
+	D.change("windows.theme", "Flat")
+	local flat = { E.rgb(ns.ClassColourOf("player")), E.rgb(ns.ClassTextColourOf("player")), E.rgb(ns.ClassColour()), E.rgb(ns.ClassTextColour()),
+		E.rgb(ns.ClassColourOf("target")), E.rgb(ns.GameClassRGB("WARLOCK")) }
+	check("class colour: in Starcaller Dark Side a warlock is #9B59E8 and its text #B07CFF, a mage keeps the game's colour, the game colour stays readable; a withheld class answers nothing",
+		table.concat(dark, " ") == "0.608,0.349,0.910 0.690,0.486,1.000 0.608,0.349,0.910 0.690,0.486,1.000 0.250,0.780,0.920 0.250,0.780,0.920 0.580,0.510,0.790"
+			and #secretDark == 0 and #secretText == 0, table.concat(dark, " "))
+	check("class colour: in Flat every lookup is the game's colour, the text one too",
+		table.concat(flat, " ") == "0.580,0.510,0.790 0.580,0.510,0.790 0.580,0.510,0.790 0.580,0.510,0.790 0.250,0.780,0.920 0.580,0.510,0.790", table.concat(flat, " "))
+	D.change("windows.theme", "Starcaller Dark Side")
+
+	local P = { sandbox = setmetatable({ PlateExtra = { show = {}, layout = {}, leave = {}, refresh = {}, status = {} } }, { __index = ns }) }
+	P.sandbox.PlateTint = function() return nil end
+	P.sandbox.BandPaint = function(b, pal)
+		P.got = pal
+		return ns.BandPaint(b, pal)
+	end
+	D.env.UnitIsPlayer = function(u) return u == "nameplate1" end
+	D.env.UnitClassBase = function(u) return u == "nameplate1" and P.class or "WARLOCK" end
+	D.env.UnitReaction = function() return 2 end
+	D.env.UnitIsTapDenied = function() return false end
+	local chunk = assert(loadfile(ADDON_DIR .. "/PlatePaint.lua", "t", D.env))
+	chunk("FlatUI", P.sandbox)
+	function P.paint(class, r, gg, b)
+		P.class, P.got = class, nil
+		local plateBar = D.B(D.env.UIParent, {}, { objectType = "StatusBar", statusBar = true })
+		plateBar:SetStatusBarColor(r, gg, b)
+		local plate = D.B(D.env.UIParent, { unit = "nameplate1", HealthBarsContainer = D.B(nil, { healthBar = plateBar }) })
+		P.sandbox.PlateExtra.show[1](plate, { styleOn = true })
+		D.flush()
+		return P.got
+	end
+	local enemyLock = P.paint("WARLOCK", 0.58, 0.51, 0.79)
+	local enemyMage = P.paint("MAGE", 0.25, 0.78, 0.92)
+	local enemyOdd = P.paint("WARLOCK", 0.9, 0.1, 0.1)
+	check("nameplates dark: an enemy warlock plate the game colours in the warlock colour still takes the violet band now that the class lookup is violet; a mage its own; any other colour the hostile band",
+		enemyLock ~= nil and enemyLock == ns.BandFrom(0.608, 0.349, 0.910) and enemyMage == ns.BandFrom(0.25, 0.78, 0.92) and enemyOdd == ns.BandNamed("hostile") and E.ok(D),
+		(enemyLock and enemyLock.key or "nil") .. " " .. E.why(D))
+
+	local refreshed, keepRefresh = {}, ns.RefreshModule
+	ns.RefreshModule = function(key, ...)
+		refreshed[#refreshed + 1] = key
+		return keepRefresh(key, ...)
+	end
+	local ringCalls, keepRing = 0, ns.CursorRingChanged
+	ns.CursorRingChanged = function()
+		ringCalls = ringCalls + 1
+		error("ring failed", 0)
+	end
+	local okChange = pcall(ns.ThemeChanged)
+	ns.RefreshModule, ns.CursorRingChanged = keepRefresh, keepRing
+	check("theme change: one list refreshes windows, bags, hud, chat, trinkets, nameplates, warlock, unit frames, cast bars, threat, healer mana, party cooldowns, defensives and data panels, and a failing cursor ring does not stop it",
+		okChange and table.concat(refreshed, ",") == "windows,bags,hud,chat,trinkets,nameplates,warlock,unitframes,castbars,threat,healermana,partycd,defensives,datapanels" and ringCalls == 1,
+		table.concat(refreshed, ","))
+
+	local words = { ns.ThemeTitleWords("Map & Quest Log"), ns.ThemeTitleWords("|cff8a8792Bags|r of Jon"), ns.ThemeTitleWords("|TInterface\\Icons\\Inv_Misc_Bag_08:12|t bank"),
+		ns.ThemeTitleWords("|Hitem:6948::|h[Hearthstone]|h") }
+	local secretWords, numberWords = ns.ThemeTitleWords(SECRET), ns.ThemeTitleWords(12)
+	local plainCount = select("#", ns.ThemePlain("|cffaabbccLevel 60|r Warlock"))
+	check("titles: ThemeTitleWords only upper-cases, with no letters spaced out, and leaves colour, texture and link codes as they are; a withheld text gives nothing",
+		words[1] == "MAP & QUEST LOG" and words[2] == "|cff8a8792BAGS|r OF JON" and words[3] == "|TInterface\\Icons\\Inv_Misc_Bag_08:12|t BANK" and words[4] == "|Hitem:6948::|h[HEARTHSTONE]|h"
+			and secretWords == nil and numberWords == nil and ns.ThemeUpper("abc") == "ABC" and ns.ThemePlain("|cffaabbccLevel 60|r Warlock") == "Level 60 Warlock" and plainCount == 1,
+		table.concat(words, " / "))
+
+	check("theme colours: in Starcaller Dark Side titles are #8A8792, headers the accent, body text #F2F0FF, quiet text #B8B4BE and labels #CCC9D1, and the stock cursor ring colour is the accent",
+		E.rgb(ns.WindowTitleRGB()) == "0.541,0.529,0.573" and E.rgb(ns.ThemeHeaderRGB()) == "0.784,0.063,0.180" and E.rgb(ns.ThemeBodyRGB()) == "0.949,0.941,1.000"
+			and E.rgb(ns.ThemeQuietRGB()) == "0.722,0.706,0.745" and E.rgb(ns.ThemeLabelRGB()) == "0.800,0.788,0.820" and E.rgb(ns.ThemeCursorRGB()) == "0.784,0.063,0.180",
+		E.rgb(ns.WindowTitleRGB()) .. " " .. E.rgb(ns.ThemeCursorRGB()))
+	check("theme stock: a row at its default takes the dark value in Starcaller Dark Side, a row you set keeps yours",
+		ns.ThemeStock("windows.titleSize", 85) == 85 and (function()
+			ns.Set("windows.titleSize", 120)
+			local mine = ns.ThemeStock("windows.titleSize", 85)
+			ns.Set("windows.titleSize", 100)
+			return mine == 120
+		end)(), tostring(ns.ThemeStock("windows.titleSize", 85)))
+
+	local holder = D.env.CreateFrame("Frame", nil, D.env.UIParent)
+	local title = holder:CreateFontString(nil, "OVERLAY")
+	title.IsForbidden = function() return false end
+	title:SetFontObject("GameFontHighlight")
+	title:SetText("Gear comparison")
+	title:SetTextColor(1, 0.82, 0, 1)
+	ns.ThemeTitle(title, { dark = "Gear", flat = "Gear comparison" })
+	local darkTitle = title.text == "GEAR" and title.fontObject == "GameFontNormalSmall" and E.rgb(unpack(title.textColour)) == "0.541,0.529,0.573,1.000"
+	local darkWhy = tostring(title.text) .. " " .. tostring(title.fontObject) .. " " .. E.rgb(unpack(title.textColour or {}))
+	local game = holder:CreateFontString(nil, "OVERLAY")
+	game.IsForbidden = function() return false end
+	game:SetText("Character Info")
+	ns.ThemeWords(game, true, ns.ThemeUpper)
+	local upper = game.text == "CHARACTER INFO"
+	ns.ThemeWords(game, true, ns.ThemeUpper)
+	local again = game.calls.SetText == 2
+	D.change("windows.theme", "Flat")
+	local flatTitle = title.text == "Gear comparison" and title.fontObject == "GameFontHighlight" and title.textColour[1] == 1 and title.textColour[2] == 0.82
+	ns.ThemeWords(game, false)
+	local restored = game.text == "Character Info"
+	ns.ThemeWords(game, true, ns.ThemeUpper)
+	game:SetText("Pet")
+	ns.ThemeWords(game, false)
+	D.change("windows.theme", "Starcaller Dark Side")
+	check("titles: an own title takes the dark words, the small font and the grey, and a change of Theme to Flat gives its font, colour and text back",
+		darkTitle and flatTitle, darkWhy .. " / " .. tostring(title.text) .. " " .. tostring(title.fontObject))
+	check("theme words: ThemeWords rewrites a text once, gives the game's text back when it is still ours, and leaves a text the game wrote since",
+		upper and again and restored and game.text == "Pet" and E.ok(D), tostring(upper) .. tostring(again) .. tostring(restored) .. tostring(game.text) .. tostring(game.calls.SetText))
+	local F = E.world(false)
+	local own = F.env.CreateFrame("Frame", nil, F.env.UIParent):CreateFontString(nil, "OVERLAY")
+	own.IsForbidden = function() return false end
+	own:SetText("Gear comparison")
+	F.ns.ThemeTitle(own, { dark = "Gear", flat = "Gear comparison" })
+	check("titles: in Flat ThemeTitle leaves an own title exactly as it was",
+		own.text == "Gear comparison" and own.calls.SetText == 1 and own.fontObject == nil and own.textColour == nil and E.rgb(F.ns.ThemeCursorRGB()) == E.rgb(F.ns.Colour("general.cursorRingColour"))
+			and F.ns.WindowTitleRGB() == nil and F.ns.ThemeQuietRGB() == nil and F.ns.ThemeHeaderRGB() == nil, tostring(own.calls.SetText))
+
+	local hudFrame, winFrame, panelFrame = E.bar(D), E.bar(D), E.bar(D)
+	local hudLine = ns.SetOutlineArea(ns.Outline(hudFrame, hudFrame), "hud")
+	local winLine = ns.SetOutlineArea(ns.Outline(winFrame, winFrame), "windows")
+	local panelLine = ns.ThemeCalm(ns.ThemeOutline(ns.SetOutlineArea(ns.Outline(panelFrame, panelFrame), "hud")), "panel")
+	ns.SetOutlineAlpha(hudLine, nil, 0.2)
+	ns.SetOutlineAlpha(winLine, nil, 0.2)
+	ns.SetOutlineAlpha(panelLine, nil, 0.2)
+	local function back(line)
+		return E.rgb(unpack(line.backdrop.color or {}))
+	end
+	local function edge(line)
+		return E.rgb(unpack(line.top.color or {}))
+	end
+	check("theme paint: in Starcaller Dark Side a HUD outline takes the dark edge and backing but keeps its own backing alpha; a window outline is held at 94%; the panel tone is #12080A",
+		back(hudLine) == "0.027,0.027,0.035,0.200" and edge(hudLine) == "0.478,0.039,0.063,1.000" and back(winLine) == "0.027,0.027,0.035,0.940"
+			and back(panelLine) == "0.071,0.031,0.039,0.940" and edge(panelLine) == "0.478,0.039,0.063,1.000", back(hudLine) .. " " .. back(winLine) .. " " .. back(panelLine))
+
+	local kit = ns.WindowKit
+	local kitOk = type(kit) == "table"
+	for _, name in ipairs({ "Kind", "Style", "Again", "IsOn", "Part", "Held", "Field", "Usable", "NameOf", "ParentOf", "Shown", "Children", "Fade", "Ink", "RegionAt",
+		"Outlined", "Tint", "Box", "Show", "Reveal", "Glyph", "Retint", "Crop", "Uncrop", "Unmask", "HookScript", "Soon", "State", "Classify" }) do
+		kitOk = kitOk and type(kit[name]) == "function"
+	end
+	kitOk = kitOk and type(kit.Watch) == "table" and type(kit.styled) == "table" and type(kit.faded) == "table" and type(kit.roots) == "table" and type(kit.KINDS) == "table"
+	local handed = { art = 0, hooks = 0, social = 0, look = 0 }
+	ns.WindowArtRefresh = function() handed.art = handed.art + 1 end
+	ns.WindowArtHooks = function() handed.hooks = handed.hooks + 1 end
+	ns.SocialTintSync = function() handed.social = handed.social + 1 end
+	ns.CharacterLookSweep = function() handed.look = handed.look + 1 end
+	ns.RefreshModule("windows")
+	ns.WindowArtRefresh, ns.WindowArtHooks, ns.SocialTintSync, ns.CharacterLookSweep = nil, nil, nil, nil
+	ns.RefreshModule("windows")
+	check("windows kit: Windows.lua hands its kit to the area files and a windows refresh calls the window art, social tint and character look hand-offs once each when they exist",
+		kitOk and handed.art == 1 and handed.social == 1 and handed.look == 1 and handed.hooks >= 1 and E.ok(D), handed.art .. handed.social .. handed.look .. handed.hooks .. " " .. E.why(D))
+
+	local clean = true
+	for _, W in ipairs(E.worlds) do
+		clean = clean and #W.errors == 0 and #W.violations == 0 and #W.out == 0
+	end
+	check("theme engine: throughout, no error, no message and no field written on a game frame", clean, E.why(D) .. table.concat(D.out, "|"))
 end)
 TOC.guard(function()
 	local WK = { ICON = 136118 }

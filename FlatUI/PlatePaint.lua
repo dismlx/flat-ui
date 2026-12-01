@@ -140,7 +140,7 @@ local function Choose(unitFrame, bar)
 	end
 	if Call(UnitIsPlayer, unit) == true then
 		local token = Call(UnitClassBase, unit)
-		if Plain(token, "string") and Near(r, g, b, ns.ClassColourOf(unit)) then
+		if Plain(token, "string") and Near(r, g, b, ns.GameClassRGB(token)) then
 			return ns.BandFrom(ns.ThemeClassRGB(token))
 		end
 	end

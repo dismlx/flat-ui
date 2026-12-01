@@ -2,7 +2,8 @@ local ADDON, ns = ...
 
 local MEDIA = "Interface\\AddOns\\" .. (ADDON or "FlatUI") .. "\\Media\\"
 local K = { RAMP = MEDIA .. "Ramp.tga", GLOW = MEDIA .. "Glow.tga", MAIN = 0.75, SPARK = 3, PROUD = 2, BLOOM = 4, DEEP = 0.3, TIP = 1.38, LIFT = 0.25,
-	WHITE = 0.8, GLOW_GAIN = 1.39 }
+	WHITE = 0.8, GLOW_GAIN = 1.39, RIM = 3, STOPS = { { "deep", "base" }, { "main", "mid" }, { "tip", "tip" }, { "spark", "spark" }, { "bloom", "bloom" } },
+	MODEL = { "physical", "holy", "fire", "nature", "frost", "shadow", "arcane" } }
 local ORDER = { { 32, "shadow" }, { 4, "fire" }, { 16, "frost" }, { 64, "arcane" }, { 8, "nature" }, { 2, "holy" }, { 1, "physical" } }
 local WORDS = { { 6, "shadow" }, { 3, "fire" }, { 5, "frost" }, { 7, "arcane" }, { 4, "nature" }, { 2, "holy" }, { 1, "physical" } }
 local SCHOOLS = {
@@ -15,6 +16,10 @@ local SCHOOLS = {
 }
 local FIXED = {
 	hostile = { "3a0710", "b8202f", "ff6b78", "ffe2e5", "ff3348" },
+	self = { "2e1650", "8758d2", "c79bff", "f3e6ff", "a66cff" },
+	mana = { "13244f", "4573d6", "9cc0ff", "e3eeff", "5c8ef0" },
+	pet = { "0f3a16", "3e9a48", "9befa2", "e6ffe8", "5fc96a" },
+	hero = { "2a0c4d", "7a2bd6", "c58bff", "f3e6ff", "b48cff" },
 	shadow = { "24103f", "7a2bd6", "c58bff", "f3e6ff", "b48cff" },
 	crimson = { nil, "c8102e" },
 	broken = { "7a0a10", "7a0a10", "7a0a10" },
@@ -22,6 +27,8 @@ local FIXED = {
 
 local palettes = {}
 local schools = {}
+local shifts = {}
+local named = { built = false, schools = {} }
 
 local function Hex(text)
 	return tonumber(text:sub(1, 2), 16) / 255, tonumber(text:sub(3, 4), 16) / 255, tonumber(text:sub(5, 6), 16) / 255
@@ -109,6 +116,13 @@ function ns.BandNamed(name)
 	return Fixed(name)
 end
 
+function ns.BandHero(school)
+	if school == "shadow" then
+		return Fixed("hero")
+	end
+	return ns.BandNamed(school)
+end
+
 local function FromMask(mask)
 	if not ns.Finite(mask) or mask <= 0 then
 		return nil
@@ -158,6 +172,49 @@ local function FromText(text)
 	return best
 end
 
+local function FromModel(spellID)
+	local model = ns.SpellModel
+	if type(model) ~= "table" or type(model.Find) ~= "function" then
+		return nil
+	end
+	local ok, entry = pcall(model.Find, spellID)
+	local index = ok and type(entry) == "table" and entry.school or nil
+	if ns.Finite(index) and index % 1 == 0 then
+		return K.MODEL[index]
+	end
+	return nil
+end
+
+local function NameOf(spellID)
+	local api = C_Spell
+	local read = type(api) == "table" and api.GetSpellName or nil
+	if type(read) ~= "function" then
+		return nil
+	end
+	local ok, name = pcall(read, spellID)
+	if ok and not ns.IsSecret(name) and type(name) == "string" and name ~= "" then
+		return name
+	end
+	return nil
+end
+
+local function FromName(spellID)
+	if not named.built then
+		named.built = true
+		if type(ns.CombatSpells) == "table" then
+			for id, entry in pairs(ns.CombatSpells) do
+				local school = type(entry) == "table" and FromMask(entry.school) or nil
+				local name = school and NameOf(id)
+				if name and named.schools[name] == nil then
+					named.schools[name] = school
+				end
+			end
+		end
+	end
+	local name = NameOf(spellID)
+	return name and named.schools[name] or nil
+end
+
 function ns.SpellSchool(spellID)
 	if not ns.Finite(spellID) then
 		return nil
@@ -168,6 +225,9 @@ function ns.SpellSchool(spellID)
 	end
 	local entry = type(ns.CombatSpells) == "table" and ns.CombatSpells[spellID] or nil
 	local school = type(entry) == "table" and FromMask(entry.school) or nil
+	if school == nil then
+		school = FromModel(spellID) or FromName(spellID)
+	end
 	if school == nil then
 		local api = C_Spell
 		local read = type(api) == "table" and api.GetSpellDescription or nil
@@ -207,9 +267,13 @@ local function Ramp(texture, left, right)
 	texture:SetTexCoord(left, right, 0, 1)
 end
 
+local function Locked(owner)
+	return InCombatLockdown ~= nil and InCombatLockdown() and type(ns.MaybeProtected) == "function" and ns.MaybeProtected(owner)
+end
+
 local function Place(band)
 	local unit = ns.Pixels(band.owner, 1)
-	if band.unit == unit then
+	if band.unit == unit or Locked(band.owner) then
 		return
 	end
 	band.unit = unit
@@ -223,19 +287,20 @@ local function Place(band)
 	bloom:SetPoint("BOTTOMRIGHT", spark, "BOTTOMRIGHT", K.BLOOM * unit, -K.BLOOM * unit)
 end
 
-function ns.BandMake(owner, fill)
+function ns.BandMake(owner, fill, main)
 	if ns.Forbidden(owner) or fill == nil or ns.IsSecret(fill) then
 		return nil
 	end
+	main = ns.Finite(main) and main > 0 and main < 1 and main or K.MAIN
 	local ok, band = pcall(function()
 		local layer, sub = Layer(fill)
-		local made = { owner = owner, fill = fill, shown = false, key = false }
+		local made = { owner = owner, fill = fill, shown = false, key = false, main = main }
 		made.base = Texture(owner, layer, sub + 1)
 		made.base:SetColorTexture(1, 1, 1, 1)
 		made.mid = Texture(owner, layer, sub + 2)
-		Ramp(made.mid, 0, 1 / K.MAIN)
+		Ramp(made.mid, 0, 1 / main)
 		made.tip = Texture(owner, layer, sub + 3)
-		Ramp(made.tip, -K.MAIN / (1 - K.MAIN), 1)
+		Ramp(made.tip, -main / (1 - main), 1)
 		for _, texture in ipairs({ made.base, made.mid, made.tip }) do
 			texture:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
 			texture:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
@@ -266,9 +331,44 @@ function ns.BandShow(band, on)
 	band.base:SetShown(on)
 	band.mid:SetShown(on)
 	band.tip:SetShown(on)
-	local lit = on and band.lit == true
+	local lit = on and band.lit == true and not band.sparkOff
 	band.spark:SetShown(lit)
 	band.bloom:SetShown(lit)
+end
+
+function ns.BandSpark(band, on)
+	if band == nil then
+		return
+	end
+	band.sparkOff = not on or nil
+	local lit = band.shown == true and band.lit == true and not band.sparkOff
+	band.spark:SetShown(lit)
+	band.bloom:SetShown(lit)
+end
+
+function ns.BandMask(band, mask, on, all)
+	if band == nil then
+		return false
+	end
+	local want = on and mask ~= nil and not ns.IsSecret(mask) and mask or nil
+	all = want ~= nil and all == true
+	if band.mask == want and (band.maskAll or false) == all then
+		return true
+	end
+	if band.mask ~= nil and band.masked then
+		for texture in pairs(band.masked) do
+			pcall(texture.RemoveMaskTexture, texture, band.mask)
+		end
+	end
+	band.mask, band.maskAll, band.masked = want, all, {}
+	if want ~= nil then
+		for index, texture in ipairs(band.parts) do
+			if (index <= 3 or all) and pcall(texture.AddMaskTexture, texture, want) then
+				band.masked[texture] = true
+			end
+		end
+	end
+	return true
 end
 
 function ns.BandPaint(band, pal)
@@ -316,4 +416,118 @@ function ns.BandDim(band, value, dimmed, full)
 			texture:SetAlpha(alpha)
 		end
 	end
+end
+
+local function Curves(from, to, low, high)
+	local id = from.key .. ">" .. to.key .. ":" .. low .. ":" .. high
+	local curves = shifts[id]
+	if curves ~= nil then
+		return curves
+	end
+	curves = {}
+	for index, stop in ipairs(K.STOPS) do
+		local a, b = to[stop[1]], from[stop[1]]
+		if a and b then
+			local curve = C_CurveUtil.CreateColorCurve()
+			curve:AddPoint(0, CreateColor(a[1], a[2], a[3], 1))
+			if low > 0 then
+				curve:AddPoint(low / 100, CreateColor(a[1], a[2], a[3], 1))
+			end
+			curve:AddPoint(high / 100, CreateColor(b[1], b[2], b[3], 1))
+			if high < 100 then
+				curve:AddPoint(1, CreateColor(b[1], b[2], b[3], 1))
+			end
+			curves[index] = curve
+		end
+	end
+	shifts[id] = curves
+	return curves
+end
+
+function ns.BandShift(band, unit, from, to, low, high)
+	if band == nil or type(from) ~= "table" or type(to) ~= "table" or type(from.key) ~= "string" or type(to.key) ~= "string" then
+		return false
+	end
+	if not (ns.Finite(low) and ns.Finite(high) and low >= 0 and high > low and high <= 100) then
+		return false
+	end
+	local api = C_CurveUtil
+	if type(api) ~= "table" or type(api.CreateColorCurve) ~= "function" or type(UnitHealthPercent) ~= "function" or type(CreateColor) ~= "function" then
+		return false
+	end
+	local ok = pcall(function()
+		local curves = Curves(from, to, low, high)
+		for index, stop in ipairs(K.STOPS) do
+			local curve = curves[index]
+			if curve then
+				local texture = band[stop[2]]
+				texture:SetVertexColor(UnitHealthPercent(unit, true, curve):GetRGB())
+			end
+		end
+	end)
+	if ok then
+		band.key = false
+	end
+	return ok
+end
+
+function ns.BandRim(bar, area, px, gap)
+	if ns.Forbidden(bar) then
+		return nil
+	end
+	local ok, rim = pcall(function()
+		local frame = CreateFrame("Frame", nil, bar)
+		ns.Own[frame] = true
+		pcall(frame.EnableMouse, frame, false)
+		local unit = ns.Pixels(bar, 1)
+		local out = (ns.Finite(gap) and gap or 0) * unit
+		frame:SetPoint("TOPLEFT", bar, "TOPLEFT", -out, out)
+		frame:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", out, -out)
+		local okLevel, level = pcall(bar.GetFrameLevel, bar)
+		if okLevel and ns.Finite(level) then
+			pcall(frame.SetFrameLevel, frame, level + K.RIM)
+		end
+		local outline = ns.SetOutlineArea(ns.Outline(frame, frame), area)
+		if outline == nil then
+			frame:Hide()
+			return nil
+		end
+		ns.KeepOutline(outline)
+		ns.SetOutlineThickness(outline, ns.Finite(px) and px or 1)
+		ns.SetOutline(outline, true, false)
+		frame:Hide()
+		return { frame = frame, outline = outline, alpha = 1, secret = false }
+	end)
+	if ok and type(rim) == "table" then
+		return rim
+	end
+	return nil
+end
+
+function ns.BandRimShow(rim, on, r, g, b, alpha, shield)
+	if rim == nil then
+		return
+	end
+	if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+		ns.SetOutlineColour(rim.outline, r, g, b)
+	end
+	alpha = ns.Finite(alpha) and alpha or 1
+	local edges = rim.outline.edges
+	if on and ns.IsSecret(shield) then
+		rim.secret, rim.alpha = true, nil
+		for _, texture in ipairs(edges) do
+			if not (texture.SetAlphaFromBoolean and pcall(texture.SetAlphaFromBoolean, texture, shield, 0, alpha)) then
+				texture:SetAlpha(0)
+			end
+		end
+		rim.frame:Show()
+		return
+	end
+	if rim.secret or rim.alpha ~= alpha then
+		rim.secret, rim.alpha = false, alpha
+		for _, texture in ipairs(edges) do
+			texture:SetAlpha(alpha)
+		end
+	end
+	rim.frame:SetShown(on and true or false)
 end

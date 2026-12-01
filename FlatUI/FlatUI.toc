@@ -24,6 +24,7 @@ Scale.lua
 Sparkle.lua
 SparkleGlow.lua
 CameraZoom.lua
+CursorTrail.lua
 CursorRing.lua
 LavaWalk.lua
 Fonts.lua
@@ -99,10 +100,13 @@ Pulse.lua
 BagSort.lua
 BagKey.lua
 Windows.lua
+SocialTint.lua
 Items.lua
+WindowArt.lua
 ItemMarks.lua
 CharacterDurability.lua
 CharacterThorns.lua
+CharacterLook.lua
 StatTips.lua
 StatTipsMore.lua
 UnitFrames.lua
@@ -123,6 +127,8 @@ UnitPetTarget.lua
 UnitTotems.lua
 UnitHots.lua
 UnitTrail.lua
+UnitBand.lua
+HudTheme.lua
 Hud.lua
 MapButtons.lua
 AuraTime.lua
@@ -165,6 +171,7 @@ HealthColour.lua
 CastTime.lua
 CastTicks.lua
 CastRank.lua
+CastDark.lua
 Interrupt.lua
 LayoutSpots.lua
 LayoutText.lua
