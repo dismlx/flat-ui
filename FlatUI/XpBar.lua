@@ -8,6 +8,18 @@ local EASE_FILL, EASE_GLOW, GLOW_ALPHA, EASE_LEAST = 0.4, 0.8, 0.5, 0.0005
 local EASE_FLASH, FLASH_ALPHA, FLASH_GOLD = 1.0, 0.6, { 1, 0.82, 0 }
 local FLOAT_TIME, FLOAT_RISE, FLOAT_EDGE, FLOAT_WORD, LOSS = 1.2, 10, 16, 1.5, { 1, 0.3, 0.3 }
 local HOVER_LIGHT = 0.07
+local SPARK_FILE = "Interface\\CastingBar\\UI-CastingBar-Spark"
+local REST = { low = 0.45, high = 0.65, solid = 0.7, inset = 0.25, least = 2 }
+local MARK = { flat = 2, dark = 3, light = 0.85, glow = 0.3, wide = 1.5, tall = 2.2, narrowest = 8 }
+local BAND = { tip = 24, spark = 3, glow = 0.45, deep = 0.3, bright = 0.55, white = 0.88, hue = 0.2, wide = 1.5, tall = 2.2, narrowest = 10 }
+local DARK_LOOK = { trough = { 0.027, 0.024, 0.039 }, hairline = { 0.227, 0.063, 0.125 } }
+local PALETTE = {
+	ff94008c = { deep = { 0.180, 0.086, 0.314 }, main = { 0.529, 0.345, 0.824 }, tip = { 0.780, 0.608, 1 }, spark = { 0.953, 0.902, 1 }, bloom = { 0.651, 0.424, 1 } },
+	ff0063e0 = { deep = { 0.075, 0.141, 0.310 }, main = { 0.271, 0.451, 0.839 }, tip = { 0.612, 0.753, 1 }, spark = { 0.890, 0.933, 1 }, bloom = { 0.361, 0.557, 0.941 } },
+}
+local ART_MARK = { 0.9, 0.95, 1 }
+local REST_ICON = { file = "Interface\\CharacterFrame\\UI-StateIcon", least = 12, extra = 6, gap = 3 }
+local RETRY = { wait = 2, most = 3 }
 local TEXT_IN, TEXT_OUT = 0.12, 0.15
 local SAMPLE_EVERY, SAMPLE_STRETCH = 4, 0.04
 local LATER_REP = "Flat UI: your reputations open when the fight ends."
@@ -27,7 +39,7 @@ local EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION
 	"CVAR_UPDATE", "PLAYER_REGEN_ENABLED", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_PET_EXPERIENCE" }
 local OF_PLAYER = { PLAYER_XP_UPDATE = true, UNIT_LEVEL = true, UNIT_PET_EXPERIENCE = true }
 local DIM = "|cffa9ae9f"
-local SAMPLE_XP = { value = 12150, total = 27000, rested = 8000, state = 1 }
+local SAMPLE_XP = { value = 12150, total = 27000, rested = 8000, state = 1, resting = true }
 local SAMPLE_REP = { name = "Stormwind", standing = "Honored", reaction = 6, value = 4200, total = 12000 }
 local SAMPLE_QUEST = 2700
 local SAMPLE_LEVEL = 35
@@ -106,6 +118,50 @@ local function RestedShare(xp)
 	return math.floor(xp.rested / xp.total * 100 + 0.5)
 end
 
+local function Short(value)
+	value = math.floor(value + 0.5)
+	if value < 10000 then
+		return Grouped(value)
+	end
+	local text = ("%.1f"):format(value / 1000):gsub("%.0$", "")
+	return text .. "k"
+end
+
+local function RestedWords(xp)
+	local share = RestedShare(xp)
+	if share <= 0 then
+		return nil
+	end
+	return ("%sRested %s (%d%%)|r"):format(RestedCode(), Short(xp.rested), share)
+end
+
+local function Dark()
+	return ns.ThemeDark ~= nil and ns.ThemeDark() == true
+end
+
+local function Mix(rgb, share)
+	return { rgb[1] + (1 - rgb[1]) * share, rgb[2] + (1 - rgb[2]) * share, rgb[3] + (1 - rgb[3]) * share }
+end
+
+local function Stops(path, r, g, b)
+	local saved = path and ns.Get(path) or nil
+	local known = type(saved) == "string" and PALETTE[saved:lower()] or nil
+	if known then
+		return known
+	end
+	local rgb = { r, g, b }
+	return { deep = { r * BAND.deep, g * BAND.deep, b * BAND.deep }, main = rgb, tip = Mix(rgb, BAND.bright), spark = Mix(rgb, BAND.white), bloom = Mix(rgb, BAND.hue) }
+end
+
+local function Grade(texture, low, lowAlpha, high, highAlpha)
+	if type(_G.CreateColor) ~= "function" or type(texture.SetGradient) ~= "function" then
+		return false
+	end
+	return (pcall(function()
+		texture:SetGradient("HORIZONTAL", _G.CreateColor(low[1], low[2], low[3], lowAlpha), _G.CreateColor(high[1], high[2], high[3], highAlpha))
+	end))
+end
+
 function ns.XpText(value, total, name, mode)
 	local line
 	if mode == "percent" then
@@ -144,19 +200,46 @@ function ns.XpLine(bar, mode)
 	return ns.XpText(value, total, name, mode)
 end
 
+function F.Retry()
+	S.reread = true
+	if S.retry or (S.retries or 0) >= RETRY.most or type(_G.C_Timer) ~= "table" or type(_G.C_Timer.After) ~= "function" then
+		return
+	end
+	S.retry, S.retries = true, (S.retries or 0) + 1
+	if not pcall(_G.C_Timer.After, RETRY.wait, function()
+		S.retry = nil
+		if ns.XpBarRedraw ~= nil then
+			ns.XpBarRedraw()
+		end
+	end) then
+		S.retry = nil
+	end
+end
+
 function F.ReadXp()
 	local okA, value = Ask(_G.UnitXP, "player")
 	local okB, total = Ask(_G.UnitXPMax, "player")
 	local okC, rested = Ask(_G.GetXPExhaustion)
 	local okD, state = Ask(_G.GetRestState)
-	if okA == "secret" or okB == "secret" or okC == "secret" or okD == "secret" then
-		S.reread = true
-		return S.xp
+	local was = S.xp
+	if okA == "secret" or okB == "secret" then
+		F.Retry()
+		return was
 	end
 	if okA ~= "ok" or okB ~= "ok" or not ns.Finite(value) or not ns.Finite(total) then
-		return S.xp
+		return was
 	end
-	if not ns.Finite(state) then
+	if okC == "secret" or okD == "secret" then
+		F.Retry()
+	else
+		S.retries = nil
+	end
+	if okC == "secret" then
+		rested = was and was.rested or 0
+	end
+	if okD == "secret" then
+		state = was and was.state or nil
+	elseif not ns.Finite(state) then
 		state = nil
 	end
 	S.xp = { value = value, total = total, rested = ns.Finite(rested) and rested or 0, state = state }
@@ -478,7 +561,7 @@ function F.NewBar(root, id)
 	frame:SetValue(0)
 	bar.rested = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
 	bar.rested:SetTexture(FILE)
-	bar.quest = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+	bar.quest = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
 	bar.quest:SetTexture(FILE)
 	bar.quest:Hide()
 	bar.ticks = {}
@@ -603,8 +686,13 @@ function F.TipLines(bar)
 		end
 		if xp.rested > 0 then
 			local share = RestedShare(xp)
+			local past = xp.total > 0 and xp.value + xp.rested > xp.total
 			lines[#lines + 1] = RestedCode() .. "Rested: " .. Grouped(math.floor(xp.rested))
-				.. (xp.total > 0 and (" (%d%% of the level)"):format(share) or "") .. "|r"
+				.. (xp.total > 0 and (" (%d%% of the level)"):format(share) or "") .. (past and ", into the next level" or "") .. "|r"
+		end
+		local _, resting = Ask(_G.IsResting)
+		if (sample and xp.resting) or (not sample and resting == true) then
+			lines[#lines + 1] = RestedCode() .. "Resting: rested experience builds up here.|r"
 		end
 		local pet = not sample and F.PetLine() or nil
 		if pet then
@@ -660,13 +748,13 @@ function F.Line(bar)
 			line = Fmt(_G.XP_STATUS_BAR_TEXT, "%s / %s", Grouped(value), Grouped(total))
 		elseif mode ~= "hide" and total > 0 then
 			line = ns.XpText(value, total, nil, mode)
-			local share = (mode == "percent" or mode == "both") and Opt("xpTextRested") == true and Opt("xpRested") == true and RestedShare(xp) or 0
-			if line and share > 0 then
-				line = ("%s  %s+%d%%|r"):format(line, RestedCode(), share)
-			end
 		end
 		if line == "" then
 			line = nil
+		end
+		local rested = line and Opt("xpTextRested") == true and Opt("xpRested") == true and RestedWords(xp) or nil
+		if rested then
+			line = line .. "  " .. rested
 		end
 		local extra
 		if sample then
@@ -849,15 +937,16 @@ function F.Look(bar, index, width, height, gap)
 	frame:ClearAllPoints()
 	frame:SetPoint("TOP", S.frame, "TOP", 0, -(index - 1) * (height + gap))
 	frame:SetSize(width, height)
+	bar.tall = height
 	local art = F.Art()
 	if not art then
-		local file = ns.BarTexture(Opt("xpTexture")) or FILE
+		local file = Dark() and FILE or ns.BarTexture(Opt("xpTexture")) or FILE
 		if bar.file ~= file then
 			bar.file = file
 			frame:SetStatusBarTexture(file)
 		end
 	elseif not bar.back then
-		bar.back = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+		bar.back = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
 		pcall(bar.back.SetAtlas, bar.back, ART.back)
 		bar.back:SetAllPoints(frame)
 	end
@@ -866,15 +955,32 @@ function F.Look(bar, index, width, height, gap)
 	end
 	ns.SetOutline(bar.outline, true, Opt("xpBack") and not art)
 	ns.SetOutlineBare(bar.outline, not Opt("xpFrame"))
+	if Dark() then
+		local trough, hairline = DARK_LOOK.trough, DARK_LOOK.hairline
+		local alpha = ns.OutlineBackdropAlpha(bar.outline)
+		if ns.WindowOpacity ~= nil then
+			alpha = ns.WindowOpacity(alpha)
+		end
+		ns.SetOutlineFill(bar.outline, trough[1], trough[2], trough[3], alpha)
+		ns.SetOutlineColour(bar.outline, hairline[1], hairline[2], hairline[3])
+	else
+		ns.SetOutlineFill(bar.outline, nil, nil, nil, nil)
+		ns.SetOutlineColour(bar.outline, nil, nil, nil)
+	end
 	F.Ticks(bar, width, height)
 end
 
+function F.ColourPath(bar, data)
+	if bar.id == "xp" then
+		return KEY .. "." .. (Opt("xpRested") == true and data and data.state == 1 and "xpRestedColour" or "xpColour")
+	end
+	return Opt("xpRepMode") == "one" and KEY .. ".xpRepColour" or nil
+end
+
 function F.Colour(bar)
-	local colour
 	local data = F.Data(bar)
 	if bar.id == "xp" then
-		colour = Opt("xpRested") == true and data and data.state == 1 and "xpRestedColour" or "xpColour"
-		return ns.Colour(KEY .. "." .. colour)
+		return ns.Colour(F.ColourPath(bar, data))
 	end
 	local rep = data
 	if Opt("xpRepMode") == "one" then
@@ -900,6 +1006,7 @@ function F.EaseEnd(bar, hide)
 	end
 	bar.easing, bar.at, bar.flashing = false, nil, nil
 	bar.frame:SetValue(bar.to or bar.ratio or 0)
+	F.Edge(bar, bar.to or bar.ratio or 0)
 	if bar.gain then
 		bar.gain:Hide()
 	end
@@ -938,6 +1045,7 @@ function F.EaseStep(bar, elapsed)
 	local fill, glow = math.min(bar.t / EASE_FILL, 1), math.min(bar.t / EASE_GLOW, 1)
 	bar.at = bar.from + (bar.to - bar.from) * (1 - (1 - fill) ^ 2)
 	bar.frame:SetValue(bar.at)
+	F.Edge(bar, bar.at)
 	bar.gain:SetAlpha(GLOW_ALPHA * (1 - glow))
 	if fill >= 1 and glow >= 1 then
 		F.EaseEnd(bar, true)
@@ -1212,11 +1320,174 @@ function F.QuestGlow(bar, from, to, width)
 	bar.questAnim:Show()
 end
 
+function F.BandParts(bar)
+	if bar.tip then
+		return
+	end
+	local frame = bar.frame
+	bar.tip = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+	bar.tip:SetTexture(FILE)
+	bar.bloom = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+	bar.bloom:SetTexture(SPARK_FILE)
+	pcall(bar.bloom.SetBlendMode, bar.bloom, "ADD")
+	bar.spark = frame:CreateTexture(nil, "ARTWORK", nil, 3)
+	bar.spark:SetTexture(FILE)
+end
+
+function F.Edge(bar, at)
+	if not bar.banded then
+		return
+	end
+	local reach = (ns.Finite(at) and at or 0) * (bar.bandWidth or 0)
+	local on = reach >= 1
+	bar.tip:SetWidth(math.max(math.min(BAND.tip, reach), 1))
+	bar.tip:SetShown(on)
+	bar.spark:SetShown(on)
+	bar.bloom:SetShown(on)
+end
+
+function F.Unband(bar, r, g, b)
+	if not bar.banded then
+		return
+	end
+	bar.banded = nil
+	bar.tip:Hide()
+	bar.spark:Hide()
+	bar.bloom:Hide()
+	local ok, fill = pcall(bar.frame.GetStatusBarTexture, bar.frame)
+	if ok and fill ~= nil and not ns.IsSecret(fill) then
+		pcall(fill.SetVertexColor, fill, r, g, b, 1)
+	end
+end
+
+function F.Band(bar, stops, width)
+	local ok, fill = pcall(bar.frame.GetStatusBarTexture, bar.frame)
+	if not ok or fill == nil or ns.IsSecret(fill) then
+		F.Unband(bar, stops.main[1], stops.main[2], stops.main[3])
+		return
+	end
+	F.BandParts(bar)
+	Grade(fill, stops.deep, 1, stops.main, 1)
+	local tall = ns.Finite(bar.tall) and bar.tall or 8
+	local tip, spark, bloom = bar.tip, bar.spark, bar.bloom
+	tip:ClearAllPoints()
+	tip:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+	tip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+	tip:SetVertexColor(stops.tip[1], stops.tip[2], stops.tip[3], 1)
+	Grade(tip, stops.main, 1, stops.tip, 1)
+	spark:ClearAllPoints()
+	spark:SetPoint("TOP", fill, "TOPRIGHT", 0, 0)
+	spark:SetPoint("BOTTOM", fill, "BOTTOMRIGHT", 0, 0)
+	spark:SetWidth(BAND.spark)
+	spark:SetVertexColor(stops.spark[1], stops.spark[2], stops.spark[3], 1)
+	bloom:ClearAllPoints()
+	bloom:SetPoint("CENTER", fill, "RIGHT", 0, 0)
+	bloom:SetSize(math.max(BAND.narrowest, tall * BAND.wide), tall * BAND.tall)
+	bloom:SetVertexColor(stops.bloom[1], stops.bloom[2], stops.bloom[3], BAND.glow)
+	bar.banded, bar.bandWidth = true, width
+end
+
+function F.RestParts(bar)
+	if bar.mark then
+		return
+	end
+	bar.markGlow = bar.over:CreateTexture(nil, "ARTWORK", nil, 0)
+	bar.markGlow:SetTexture(SPARK_FILE)
+	pcall(bar.markGlow.SetBlendMode, bar.markGlow, "ADD")
+	bar.mark = bar.over:CreateTexture(nil, "ARTWORK", nil, 4)
+	bar.mark:SetTexture(FILE)
+	bar.restIcon = bar.over:CreateTexture(nil, "OVERLAY", nil, 1)
+	bar.restIcon:SetTexture(REST_ICON.file)
+	bar.restIcon:SetTexCoord(0, 0.5, 0, 0.421875)
+end
+
+function F.RestHide(bar)
+	bar.rested:Hide()
+	if bar.mark then
+		bar.mark:Hide()
+		bar.markGlow:Hide()
+	end
+end
+
+function F.Rested(bar, xp, sample, ratio, width, art, questReach)
+	local stretch = bar.rested
+	local on = Opt("xpRested") == true
+	if not (on and xp and ns.Finite(xp.rested) and xp.rested > 0 and xp.total > 0) then
+		F.RestHide(bar)
+	else
+		F.RestParts(bar)
+		local tall = ns.Finite(bar.tall) and bar.tall or 8
+		local reach = math.max(ratio, math.min((xp.value + xp.rested) / xp.total, 1))
+		local left = ratio * width
+		local inset = questReach > ratio and math.floor(tall * REST.inset + 0.5) or 0
+		if tall - 2 * inset < REST.least then
+			inset = 0
+		end
+		stretch:ClearAllPoints()
+		stretch:SetPoint("TOPLEFT", bar.frame, "TOPLEFT", left, -inset)
+		stretch:SetPoint("BOTTOMLEFT", bar.frame, "BOTTOMLEFT", left, inset)
+		stretch:SetWidth(math.max((reach - ratio) * width, 1))
+		if art and not bar.restedArt then
+			bar.restedArt = true
+			pcall(stretch.SetAtlas, stretch, ART.rested)
+		elseif not art and bar.restedArt then
+			bar.restedArt = nil
+			stretch:SetTexture(FILE)
+		end
+		local rr, rg, rb = ns.Colour(KEY .. ".xpRestedColour")
+		local rested = { rr, rg, rb }
+		local low, high, mark, glow
+		if art then
+			low, high, mark, glow = { 1, 1, 1 }, { 1, 1, 1 }, ART_MARK, BLUE
+		elseif Dark() then
+			local stops = Stops(KEY .. ".xpRestedColour", rr, rg, rb)
+			low, high, mark, glow = stops.deep, stops.main, stops.tip, stops.bloom
+		else
+			low, high, mark, glow = rested, rested, Mix(rested, MARK.light), rested
+		end
+		stretch:SetVertexColor(high[1], high[2], high[3], REST.solid)
+		Grade(stretch, low, REST.low, high, REST.high)
+		stretch:Show()
+		local size = Dark() and MARK.dark or MARK.flat
+		local x = math.max(0, math.min(reach * width - size / 2, width - size))
+		bar.mark:ClearAllPoints()
+		bar.mark:SetPoint("TOPLEFT", bar.frame, "TOPLEFT", x, 0)
+		bar.mark:SetSize(size, tall)
+		bar.mark:SetVertexColor(mark[1], mark[2], mark[3], 1)
+		bar.mark:Show()
+		bar.markGlow:ClearAllPoints()
+		bar.markGlow:SetPoint("CENTER", bar.frame, "TOPLEFT", x + size / 2, -tall / 2)
+		bar.markGlow:SetSize(math.max(MARK.narrowest, tall * MARK.wide), tall * MARK.tall)
+		bar.markGlow:SetVertexColor(glow[1], glow[2], glow[3], MARK.glow)
+		bar.markGlow:Show()
+	end
+	local resting = false
+	if on and xp then
+		if sample then
+			resting = xp.resting == true
+		else
+			local _, now = Ask(_G.IsResting)
+			resting = now == true
+		end
+	end
+	if resting then
+		F.RestParts(bar)
+		local tall = ns.Finite(bar.tall) and bar.tall or 8
+		local side = math.max(REST_ICON.least, tall + REST_ICON.extra)
+		bar.restIcon:ClearAllPoints()
+		bar.restIcon:SetPoint("RIGHT", bar.frame, "LEFT", -REST_ICON.gap, 0)
+		bar.restIcon:SetSize(side, side)
+		bar.restIcon:Show()
+	elseif bar.restIcon then
+		bar.restIcon:Hide()
+	end
+end
+
 function F.Fill(bar, width)
 	local data, sample = F.Data(bar)
 	local ratio = 0
 	if data then
-		local total = bar.id == "xp" and data.total or data.total
+		local total = data.total
 		ratio = total > 0 and math.max(0, math.min(data.value / total, 1)) or 0
 	end
 	local key = F.Key(bar, data, sample)
@@ -1238,41 +1509,26 @@ function F.Fill(bar, width)
 				S.artThere = false
 			end
 		end
+		F.Unband(bar, 1, 1, 1)
 		bar.frame:SetStatusBarColor(1, 1, 1, 1)
 	else
 		local r, g, b = F.Colour(bar)
-		bar.frame:SetStatusBarColor(r, g, b, 1)
+		if Dark() then
+			local stops = Stops(F.ColourPath(bar, data), r, g, b)
+			bar.frame:SetStatusBarColor(stops.main[1], stops.main[2], stops.main[3], 1)
+			F.Band(bar, stops, width)
+		else
+			F.Unband(bar, r, g, b)
+			bar.frame:SetStatusBarColor(r, g, b, 1)
+		end
 	end
+	F.Edge(bar, bar.easing and bar.at or ratio)
 	if real then
 		F.Change(bar, data, sameKey, ratio, width, flash)
 	else
 		bar.raw, bar.rawAt, bar.rawId = nil, nil, nil
 	end
-	local stretch = bar.rested
 	local xp = bar.id == "xp" and data or nil
-	if bar.id == "xp" and Opt("xpRested") and xp and xp.rested > 0 and xp.total > 0 then
-		local reach = math.max(0, math.min((xp.value + xp.rested) / xp.total, 1))
-		local rr, rg, rb = ns.Colour(KEY .. ".xpRestedColour")
-		stretch:ClearAllPoints()
-		stretch:SetPoint("TOPLEFT", bar.frame, "TOPLEFT", 0, 0)
-		stretch:SetPoint("BOTTOMLEFT", bar.frame, "BOTTOMLEFT", 0, 0)
-		stretch:SetWidth(math.max(reach * width, 1))
-		if art and not bar.restedArt then
-			bar.restedArt = true
-			pcall(stretch.SetAtlas, stretch, ART.rested)
-		elseif not art and bar.restedArt then
-			bar.restedArt = nil
-			stretch:SetTexture(FILE)
-		end
-		if art then
-			stretch:SetVertexColor(1, 1, 1, 0.4)
-		else
-			stretch:SetVertexColor(rr, rg, rb, 0.4)
-		end
-		stretch:Show()
-	else
-		stretch:Hide()
-	end
 	local quest = bar.quest
 	local ready, counted, count, seeded = 0, false, 0, false
 	if bar.id == "xp" and Opt("xpQuest") == true and xp ~= nil and xp.total > 0 then
@@ -1285,18 +1541,20 @@ function F.Fill(bar, width)
 			seeded = state.seed == true
 		end
 	end
+	local questReach = 0
 	if ns.Finite(ready) and ready > 0 then
-		local reach = math.max(0, math.min((xp.value + ready) / xp.total, 1))
+		questReach = math.max(0, math.min((xp.value + ready) / xp.total, 1))
 		local qr, qg, qb = ns.Colour(KEY .. ".xpQuestColour")
 		quest:ClearAllPoints()
 		quest:SetPoint("TOPLEFT", bar.frame, "TOPLEFT", 0, 0)
 		quest:SetPoint("BOTTOMLEFT", bar.frame, "BOTTOMLEFT", 0, 0)
-		quest:SetWidth(math.max(reach * width, 1))
+		quest:SetWidth(math.max(questReach * width, 1))
 		quest:SetVertexColor(qr, qg, qb, QUEST_ALPHA)
 		quest:Show()
 	else
 		quest:Hide()
 	end
+	F.Rested(bar, xp, sample, ratio, width, art, questReach)
 	local was = not seeded and bar.readyKey == key and bar.readyWas or nil
 	local countWas = not seeded and bar.readyKey == key and bar.readyCount or nil
 	bar.readyWas, bar.readyKey, bar.readyCount = counted and ready or nil, counted and key or nil, counted and count or nil

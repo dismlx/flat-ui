@@ -1813,7 +1813,10 @@ function Place()
 		end
 	end
 	if not x and W.dropped then
-		x, y, anchor = W.dropped[1], W.dropped[2], "BOTTOMLEFT"
+		local dx, dy = ns.MoverDropped(W.dropped)
+		if Finite(dx) and Finite(dy) then
+			x, y, anchor = dx, dy, "BOTTOMLEFT"
+		end
 	end
 	if not x then
 		x, y, anchor = BOX.x, BOX.y, "TOPLEFT"
@@ -1854,7 +1857,7 @@ function Dropped()
 	if info and type(kit.Commit) == "function" then
 		saved = kit.Commit(NAME, info, left, bottom, width, height) == true
 	end
-	W.dropped = not saved and { left, top } or nil
+	W.dropped = not saved and ns.MoverDrop(left, top) or nil
 	W.placed = nil
 	Place()
 end
@@ -3167,6 +3170,27 @@ function ns.GearWindowMoved()
 		Run(Place)
 	end
 end
+
+function Z.Rescaled()
+	local frame = W.frame
+	if not frame or W.moving or W.sizing then
+		return
+	end
+	W.placed = nil
+	local ok, shown = pcall(frame.IsShown, frame)
+	if not (ok and shown == true) then
+		return
+	end
+	Z.ApplySize()
+	Place()
+	W.dirty = true
+end
+
+ns.OnScaleChanged(function()
+	if W.frame then
+		Run(Z.Rescaled)
+	end
+end)
 
 function ns.GearWindowSync()
 	if not Allowed() then

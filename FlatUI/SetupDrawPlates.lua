@@ -149,7 +149,7 @@ end
 
 function P.Look(friend)
 	local styled = Get("enabled") == true and (not friend or Get("friendly") == true)
-	local o = { styled = styled }
+	local o = { styled = styled, dark = styled and type(ns.ThemeDark) == "function" and ns.ThemeDark() == true }
 	local function Row(key, game)
 		if styled then
 			return Get(key)
@@ -169,7 +169,7 @@ function P.Look(friend)
 	o.nameRow = styled and Get("nameRow") == true
 	o.textShow, o.textSize, o.textOutline = Row("healthText", true), Row("healthTextSize", 100), Row("healthTextOutline", "game")
 	o.face = styled and Get("textFace") ~= "default" and ns.FontFile(Get("textFace")) or nil
-	o.textColour = (styled and Get("healthTextColour") ~= "ffffffff") and Rgb(KEY .. ".healthTextColour") or { 1, 1, 1 }
+	o.textColour = (styled and Get("healthTextColour") ~= "ffffffff") and Rgb(KEY .. ".healthTextColour") or (o.dark and { ns.ThemeTextRGB() }) or { 1, 1, 1 }
 	o.textFormat = Row("healthFormat", "game")
 	o.level, o.levelSize = Row("level", "default"), Row("levelSize", 100)
 	o.levelSquare = o.level ~= "default" and o.level ~= "hidden" and Get("levelShape") == "square"
@@ -183,10 +183,10 @@ function P.Look(friend)
 	o.castHeight, o.castTextSize, o.castIconSize = Row("castHeight", 100), Row("castTextSize", 100), Row("castIconSize", 100)
 	o.castOutline = Row("castTextOutline", "game")
 	o.castColour = (styled and Get("castTextColour") ~= "ffffffff") and Rgb(KEY .. ".castTextColour") or { 1, 1, 1 }
-	o.spark, o.shield, o.castTime = Row("castSpark", true), Row("castShield", true), styled and Get("castTime") == true
+	o.spark, o.shield, o.castTime = Row("castSpark", true) and not o.dark, Row("castShield", true), styled and Get("castTime") == true
 	o.auras = styled and Get("auras") == true
 	o.auraCrop, o.timers, o.stacks = Get("auraCrop") / 100, Row("auraTimers", true), Row("auraStacks", true)
-	o.auraColour = (styled and Get("auraBorderOwn") == true) and Rgb(KEY .. ".auraBorderColour") or nil
+	o.auraColour = (styled and Get("auraBorderOwn") == true) and Rgb(KEY .. ".auraBorderColour") or (o.dark and { ns.WindowColour("windows.accent") }) or nil
 	o.auraAlpha = Row("auraOpacity", 100) / 100
 	o.classOn = styled
 	o.classBorder = Get("classBorder") == true
@@ -296,6 +296,54 @@ function P.BarColour(spec, o)
 	return gameColour
 end
 
+function P.Band(p, key, bar, fill, pal)
+	local band = p[key]
+	if pal == nil then
+		if band then
+			ns.BandShow(band, false)
+		end
+		return
+	end
+	if band == nil then
+		band = type(ns.BandMake) == "function" and ns.BandMake(bar, fill) or false
+		p[key] = band
+	end
+	if band then
+		ns.BandPaint(band, pal)
+	end
+end
+
+function P.HealthBand(spec, o, colour)
+	if not o.dark then
+		return nil
+	end
+	if (Get("targetBar") == true and spec.target) or (spec.threat and Get("threat") == true and Get("threatBar") == true) then
+		return ns.BandFrom(colour[1], colour[2], colour[3])
+	end
+	local reaction = Get("colours") == true and not (spec.player and Get("colourPlayers") ~= "reaction")
+	if not reaction and Get("healthByLeft") == true then
+		return nil
+	end
+	if not reaction and spec.player and Get(spec.friendly and "classColoursFriendly" or "classColoursEnemy") == true then
+		local _, token = P.Player()
+		local r, g, b = ns.ThemeClassRGB(token)
+		if r then
+			return ns.BandFrom(r, g, b)
+		end
+	end
+	if not spec.friendly and ns.Get("general.reactionOwn") ~= true then
+		return ns.BandNamed("hostile")
+	end
+	return ns.BandFrom(colour[1], colour[2], colour[3])
+end
+
+function P.Themed(outline, tone)
+	if outline and not outline.themed then
+		outline.calm, outline.themed = tone, true
+	end
+	return outline
+end
+
 function P.Outline(S, owner, target)
 	local outline = ns.SetOutlineArea(ns.Outline(owner, target), KEY)
 	if outline then
@@ -369,10 +417,10 @@ function P.NewPlate(S, parent)
 	p.f = Frame(parent)
 	p.bar = Frame(p.f)
 	p.band = Tex(p.bar, "BACKGROUND", -8)
-	p.fill = Tex(p.bar, "ARTWORK", 0)
+	p.fill = Tex(p.bar, "BORDER", 0)
 	p.heal, p.absorb, p.healAbsorb, p.over = Tex(p.bar, "ARTWORK", 1), Tex(p.bar, "ARTWORK", 2), Tex(p.bar, "ARTWORK", 3), Tex(p.bar, "ARTWORK", 4)
 	p.lowLine = Tex(p.bar, "ARTWORK", 5)
-	p.outline = P.Outline(S, p.bar, p.bar)
+	p.outline = P.Themed(P.Outline(S, p.bar, p.bar), "trough")
 	p.edges = { Tex(p.bar, "OVERLAY", 5), Tex(p.bar, "OVERLAY", 5), Tex(p.bar, "OVERLAY", 5), Tex(p.bar, "OVERLAY", 5) }
 	p.lowFrame = Frame(p.bar)
 	p.lowFrame:SetAllPoints(p.bar)
@@ -390,12 +438,12 @@ function P.NewPlate(S, parent)
 	p.span:SetPoint("RIGHT", p.lvl, "RIGHT", 0, 0)
 	p.span:SetPoint("TOP", p.bar, "TOP", 0, 0)
 	p.span:SetPoint("BOTTOM", p.bar, "BOTTOM", 0, 0)
-	p.lvlOutline = P.Outline(S, p.lvl, p.span)
+	p.lvlOutline = P.Themed(P.Outline(S, p.lvl, p.span), "trough")
 	p.lvlText, p.mark = Txt(p.lvl, "OVERLAY"), Txt(p.lvl, "OVERLAY")
 	p.iconFrame = Frame(p.f)
 	p.iconArt = Tex(p.iconFrame, "ARTWORK", 0)
 	p.iconArt:SetAllPoints(p.iconFrame)
-	p.iconOutline = P.Outline(S, p.iconFrame, p.iconFrame)
+	p.iconOutline = P.Themed(P.Outline(S, p.iconFrame, p.iconFrame))
 	p.marker = Tex(p.f, "OVERLAY", 3)
 	p.flag, p.buffA, p.buffB = Tex(p.f, "OVERLAY", 3), Tex(p.f, "OVERLAY", 3), Tex(p.f, "OVERLAY", 3)
 	p.rarity = Tex(p.f, "OVERLAY", 3)
@@ -421,7 +469,7 @@ function P.NewPlate(S, parent)
 	p.op = Tex(p.opFrame, "ARTWORK", 0)
 	p.op:SetAllPoints(p.opFrame)
 	p.op:SetTexCoord(P.OP_CROP, 1 - P.OP_CROP, P.OP_CROP, 1 - P.OP_CROP)
-	p.opOutline = P.Outline(S, p.opFrame, p.opFrame)
+	p.opOutline = P.Themed(P.Outline(S, p.opFrame, p.opFrame))
 	local made, swipe = pcall(CreateFrame, "Cooldown", nil, p.opFrame, "CooldownFrameTemplate")
 	if made and type(swipe) == "table" then
 		ns.Own[swipe] = true
@@ -466,7 +514,7 @@ function P.NewPlate(S, parent)
 	p.comboSquares = {}
 	for index = 1, P.COMBO_MAX do
 		local square = Tex(p.combo, "ARTWORK", 0)
-		p.comboSquares[index] = { texture = square, outline = P.Outline(S, p.combo, square), pop = P.ComboPop(square) }
+		p.comboSquares[index] = { texture = square, outline = P.Themed(P.Outline(S, p.combo, square)), pop = P.ComboPop(square) }
 	end
 	p.combo:Hide()
 	p.cast = Frame(p.f)
@@ -474,7 +522,7 @@ function P.NewPlate(S, parent)
 	p.cfill = Tex(p.cbar, "ARTWORK", 0)
 	p.spark = Tex(p.cbar, "OVERLAY", 2)
 	p.spark:SetBlendMode("ADD")
-	p.cOutline = P.Outline(S, p.cbar, p.cbar)
+	p.cOutline = P.Themed(P.Outline(S, p.cbar, p.cbar), "trough")
 	p.cicon, p.shield = Tex(p.cast, "ARTWORK", 1), Tex(p.cast, "ARTWORK", 2)
 	p.ctext, p.ctime = Txt(p.cbar, "OVERLAY"), Txt(p.cbar, "OVERLAY")
 	p.auras = Frame(p.f)
@@ -614,12 +662,20 @@ end
 
 function P.NameColour(spec, o)
 	local mode = o.nameColour
-	if mode == "white" then
+	if mode == "game" and o.dark then
+		return { ns.ThemeTextRGB() }
+	elseif mode == "white" then
 		return { 1, 1, 1 }
 	elseif mode == "custom" then
 		return o.nameCustom
 	elseif mode == "class" and spec.player then
 		local _, token = P.Player()
+		if o.dark then
+			local r, g, b = ns.ThemeClassTextRGB(token)
+			if r then
+				return { r, g, b }
+			end
+		end
 		local colour = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[token]
 		if type(colour) == "table" then
 			return { colour.r, colour.g, colour.b }
@@ -634,7 +690,7 @@ function P.Border(p, spec, o)
 	local r, g, b, px
 	local mark = o.targetOn and (spec.target and "targetColour" or spec.focus and "focusColour")
 	if mark then
-		r, g, b = ns.Colour(KEY .. "." .. mark)
+		r, g, b = ns.ThemePlateRGB(mark)
 		px = Get("targetThickness")
 	end
 	ns.SetOutlineColour(p.lvlOutline, r, g, b)
@@ -713,7 +769,7 @@ function P.TargetFlash(p, spec, o)
 		px = markPx
 	end
 	ns.SetOutlineThickness(p.tflashOutline, px + P.FLASH_GROW)
-	ns.SetOutlineColour(p.tflashOutline, ns.Colour(KEY .. "." .. mark))
+	ns.SetOutlineColour(p.tflashOutline, ns.ThemePlateRGB(mark))
 	if was ~= true and p.tflash then
 		pcall(p.tflash.Stop, p.tflash)
 		pcall(p.tflash.Play, p.tflash)
@@ -1590,10 +1646,19 @@ function P.Cast(p, spec, o, m)
 	ns.SetOutline(p.cOutline, o.cast, o.castBackdrop)
 	local colour = cast.shield and Rgb("castbars.shieldColour") or Rgb("castbars.castColour")
 	p.castColour = colour
-	if o.castFlat then
+	if o.castFlat or o.dark then
 		P.Fill(p.cfill, p.cbar, m.BW, ns.BarTexture(o.castTexture), cast.share, colour)
 	else
 		P.GameFill(p.cfill, p.cbar, m.BW, cast.share, { 1, 0.7, 0 }, P.ATLAS.cast)
+	end
+	P.Band(p, "cBand", p.cbar, p.cfill, o.dark and ns.BandNamed("shadow") or nil)
+	if p.cBand then
+		ns.BandDim(p.cBand, cast.shield == true, 0.42, 1)
+	end
+	if o.dark and not cast.shield then
+		ns.SetOutlineColour(p.cOutline, 0.910, 0.867, 1)
+	else
+		ns.SetOutlineColour(p.cOutline, nil, nil, nil)
 	end
 	local iconX, iconY
 	if style.spellInside then
@@ -1650,7 +1715,7 @@ function P.CastProgress(p, share, left)
 	if not (m and o and p.castColour and p.cast:IsShown()) then
 		return
 	end
-	if o.castFlat then
+	if o.castFlat or o.dark then
 		P.Fill(p.cfill, p.cbar, m.BW, ns.BarTexture(o.castTexture), share, p.castColour)
 	else
 		P.GameFill(p.cfill, p.cbar, m.BW, share, { 1, 0.7, 0 }, P.ATLAS.cast)
@@ -1672,6 +1737,7 @@ function P.Health(p, spec)
 	else
 		P.GameFill(p.fill, p.bar, m.HW, share, colour, P.ATLAS.bar)
 	end
+	P.Band(p, "hBand", p.bar, p.fill, P.HealthBand(spec, o, colour))
 end
 
 function P.Auras(p, spec, o, m)
@@ -1748,6 +1814,7 @@ function P.Plate(p, spec, sets)
 	else
 		P.GameFill(p.fill, p.bar, m.HW, share, colour, P.ATLAS.bar)
 	end
+	P.Band(p, "hBand", p.bar, p.fill, P.HealthBand(spec, o, colour))
 	p.band:ClearAllPoints()
 	p.band:SetPoint("TOPLEFT", p.bar, "TOPLEFT", -2, 3)
 	p.band:SetPoint("BOTTOMRIGHT", p.bar, "BOTTOMRIGHT", 6, -6)

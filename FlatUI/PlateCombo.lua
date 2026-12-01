@@ -225,7 +225,7 @@ local function Make(unitFrame)
 		ns.Own[texture] = true
 		texture:SetSize(size, size)
 		texture:SetColorTexture(1, 1, 1, 1)
-		local outline = ns.SetOutlineArea(ns.Outline(row, texture), KEY)
+		local outline = ns.ThemeOutline(ns.SetOutlineArea(ns.Outline(row, texture), KEY))
 		ns.SetOutline(outline, false, false)
 		squares[index] = { texture = texture, outline = outline, pop = MakePop(texture) }
 	end

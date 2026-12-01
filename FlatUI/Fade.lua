@@ -104,8 +104,13 @@ local function OwnRow(entry)
 	return ok and on == true
 end
 
+local function Others(entry)
+	local own, name = ns.OthersOwn, entry.hover or entry.frames[1]
+	return type(own) == "function" and name ~= nil and own(name) == true
+end
+
 local function Left(entry)
-	return entry.bar == true and ns.HandsOff() and not OwnRow(entry)
+	return (entry.bar == true and ns.HandsOff() and not OwnRow(entry)) or Others(entry)
 end
 
 local function Resolve(name)

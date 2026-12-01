@@ -56,11 +56,11 @@ The wiki also covers [getting started](https://github.com/dismlx/flat-ui/wiki/Ge
 | --- | --- |
 | `FlatUI/` | The addon: plain Lua 5.1, no libraries. |
 | `wiki/` | The wiki, published from `main`. |
-| `tools/test/` | `FlatUI_test.lua`, which runs the addon in a simulated client. |
+| `tools/test/` | `FlatUI_test.lua`, which runs the addon in a simulated client, and `shards.sh`, which runs it in parallel. |
 | `tools/dev/` | The code map and the scripts that make the data files and the wiki's settings pages. |
 | `extras/Provisions/` | Provisions, a small separate addon of consumable buttons. |
 | `media/` | Pictures for this page and CurseForge. |
-| `.github/workflows/` | The release and wiki workflows. |
+| `.github/workflows/` | The checks, release and wiki workflows. |
 
 ### Run the addon outside the game
 
@@ -71,6 +71,16 @@ lua5.4 tools/test/FlatUI_test.lua FlatUI
 ```
 
 The last line must say `N passed, 0 failed`.
+
+On one core the suite takes over half an hour. `tools/test/shards.sh` runs it in parallel: it shares the blocks of checks out over shards (8 unless you give a number), runs as many at once as you have cores, and merges their results into the same `FAIL` lines and last line as the serial run.
+
+```
+tools/test/shards.sh 8 4
+```
+
+The first number is the number of shards, the second how many run at once. The **Checks** workflow runs the same shards on GitHub for each pull request and each push to `main`: one job for the parse, Lua 5.1, comment and made-file checks, eight `suite` jobs, and a `checks` job that merges them. It fails if any check fails, a shard stops, or a block of checks ran in no shard or in two. A newer push to the same branch cancels the older run.
+
+Each `TOC.guard` block at the top level runs in one shard only, so it must not need anything another block makes. A block that only makes helpers or data for other blocks is a `TOC.setup`, which runs in every shard; a wrapper whose own code makes helpers for the blocks inside it is a `TOC.kit`, whose own code runs in every shard while its inner blocks are shared out. `tools/test/FlatUI_test_weights.txt` holds how long each block takes, so the shards come out even; the `checks` job keeps a fresh copy as the `suite-weights` artifact.
 
 ### Code map
 
@@ -150,6 +160,8 @@ The item finder's index of armor and weapons comes from the client tables of bui
 The threat feedback of the nameplates follows what [Threat Plates](https://www.curseforge.com/wow/addons/tidy-plates-threat-plates) by Suicidal Katt and Blacksalsify does: its threat colours and role detection, its warning glow, border colour and threat transparency, its threat value and its target of the enemy. Threat Plates is under the GNU GPL, so none of its code is in Flat UI; Flat UI does the same things in code of its own.
 
 **Questie's tracker** styles the tracker of [Questie](https://github.com/Questie/Questie), the quest helper by Aero, Logon, Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, Cheeq, TechnoHunter, Yttrium and its other authors. Questie's team offers it under the GNU GPL 3 (its LICENSE.md): it was read only to learn the names of its tracker's frames and when it draws them again, and when it draws icons on nameplates (not while its nameplate icons are off, nor inside an instance on this game), and none of its code is in Flat UI.
+
+Parts of the DoT damage band and its skull on the Warlock page are taken from [DoesItDie](https://github.com/swirllyman/DoesItDie) by swirllyman (MIT licence, Copyright (c) 2026 Joe Greive); its licence is in `FlatUI/Licences/DoesItDie.txt`.
 
 The Bags page follows the way well-known bag addons work: one window with sections and a search, the bank and your other characters away from the banker, and quick handling of junk, the bank and clean up. It is code of Flat UI's own, and no other addon's code is in it.
 

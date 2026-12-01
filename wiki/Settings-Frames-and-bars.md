@@ -1,8 +1,8 @@
-Every setting of the **Frames and bars** group of the options window, 542 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Frames and bars](Frames-and-bars) and [Nameplates](Nameplates).
+Every setting of the **Frames and bars** group of the options window, 544 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Frames and bars](Frames-and-bars) and [Nameplates](Nameplates).
 
 Pages: [Unit frames](#unit-frames) · [Nameplates](#nameplates) · [Cast bars](#cast-bars) · [Personal resource display](#personal-resource-display) · [Swing timers](#swing-timers)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 
 ## Unit frames
 
@@ -208,6 +208,8 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
+| **Game's party and raid options** | As the game has them | Simple sets the game's own options for the party and raid frames: class colours, no power bars, buffs, pets or health numbers, and only the debuffs you can dispel plus the ones the game marks as important. The game keeps these for each character; As the game has them puts this character's own back. Changed out of combat. Choices: As the game has them, Simple. |
+| **Raid frame layout** | As set in Edit Mode | Columns of 10 puts the whole raid in columns of ten in group order, groups 1 and 2 in the first column, cells 72 wide and 40 tall with no border, so a 40-player raid is four columns. Flat UI writes it into its Edit Mode layout; As set in Edit Mode puts the earlier settings back. Changed out of combat. Choices: As set in Edit Mode, Columns of 10. |
 | **Out of range opacity** | 50% | How see-through a raid cell is while that member is out of your range, also in a fight. At 50% the game's own fading stays. |
 | **Role icon** | On | The tank, healer or damage icon in the corner of each cell. Role icons for picks which roles keep one. |
 | **Name** | On | The member's name in each cell. |

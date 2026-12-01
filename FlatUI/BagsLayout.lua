@@ -1911,9 +1911,17 @@ function Layout.Size(which)
 	return st.width * st.scale, (st.height or 0) * st.scale
 end
 
+local function SplitHeld()
+	local held = false
+	Run("custom", function()
+		held = Call(B.Custom, "Split") == true
+	end)
+	return held
+end
+
 local function Take(st, sec)
 	local id = Holding()
-	if not (st and sec and id) or sec.block or sec.add or not st.mine or st.view ~= "sections" then
+	if not (st and sec and id) or sec.block or sec.add or not st.mine or st.view ~= "sections" or SplitHeld() then
 		return false
 	end
 	local takes = Takes(st, sec)
@@ -1957,6 +1965,10 @@ function Drop(title)
 	if Takes(st, sec) then
 		Run("custom", function()
 			handled = Call(B.Custom, "DropOn", st, sec) == true
+		end)
+	else
+		Run("custom", function()
+			handled = Call(B.Custom, "PutDown", st, sec.key == FREE) == true
 		end)
 	end
 	if handled then

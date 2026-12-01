@@ -343,7 +343,24 @@ local function Lines(entry)
 		chosen }
 end
 
+local function Holds(ids)
+	local count = type(C_Item) == "table" and C_Item.GetItemCount
+	if type(count) ~= "function" then
+		return true
+	end
+	for _, id in ipairs(type(ids) == "table" and ids or {}) do
+		local ok, held = pcall(count, id, false, false)
+		if ok and Plain(held, "number") and held > 0 then
+			return true
+		end
+	end
+	return false
+end
+
 local function WeaponWanted(entry)
+	if entry.carried == true and not Holds(entry.carry or entry.apply) then
+		return 0
+	end
 	local call = entry.slot == "off" and type(C_PaperDollInfo) == "table" and C_PaperDollInfo.OffhandHasWeapon
 	if type(call) ~= "function" then
 		return nil

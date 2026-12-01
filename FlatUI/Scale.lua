@@ -13,6 +13,7 @@ local direct, reloadNote = false, false
 local pending = false
 local generation = 0
 local told = false
+local before
 
 local function Percent(scale)
 	return math.floor(scale * 100 + 0.5)
@@ -111,6 +112,48 @@ local function Verify()
 	end
 end
 
+local function Watch()
+	local mark = { scale = Current() }
+	before = mark
+	local function Settled(early)
+		if before ~= mark then
+			return
+		end
+		local shown = Current()
+		local moved = shown and mark.scale and math.abs(shown - mark.scale) >= TOLERANCE
+		if early and not moved then
+			return
+		end
+		before = nil
+		if moved then
+			ns.ResizeAll()
+		end
+	end
+	return Settled
+end
+
+function ns.ScaleApplied(value)
+	if result == "refused" and asked and ns.Finite(value) and math.abs(asked - value) < TOLERANCE then
+		return Current() or value
+	end
+	return value
+end
+
+function ns.ScaleGame()
+	local db = FlatUIDB
+	local game = type(db) == "table" and type(db.scaleGame) == "table" and db.scaleGame or nil
+	local use, scale
+	if game then
+		use, scale = game.use, tonumber(game.scale)
+	elseif direct then
+		use, scale = CVarText("useUiScale"), CVarScale()
+	end
+	if use == "1" and ns.Finite(scale) and scale > 0 then
+		return scale
+	end
+	return nil
+end
+
 local function Write(value)
 	if CVarText("useUiScale") == "1" and math.abs((CVarScale() or -1) - value) < TOLERANCE then
 		asked, result, written = value, "ok", true
@@ -121,6 +164,7 @@ local function Write(value)
 		return
 	end
 	Remember()
+	local settled = Watch()
 	asked, result, checking, written, liveWrite = value, nil, false, true, true
 	pcall(C_CVar.SetCVar, "uiscale", ("%.10g"):format(value))
 	if CVarText("useUiScale") ~= "1" then
@@ -129,11 +173,14 @@ local function Write(value)
 	checking = true
 	if C_Timer and C_Timer.After then
 		C_Timer.After(SETTLE, Verify)
+		C_Timer.After(SETTLE, settled)
 		if CVarText("useUiScale") == "1" and math.abs((CVarScale() or -1) - value) < MATCH then
 			Verify()
 		end
+		settled(true)
 	else
 		Verify()
+		settled()
 	end
 end
 
@@ -149,9 +196,15 @@ local function Release()
 	end
 	db.scaleGame = nil
 	if type(C_CVar) == "table" and type(C_CVar.SetCVar) == "function" then
+		local settled = Watch()
 		pcall(C_CVar.SetCVar, "uiscale", game.scale)
 		pcall(C_CVar.SetCVar, "useUiScale", game.use)
 		liveWrite = true
+		if C_Timer and C_Timer.After then
+			C_Timer.After(SETTLE, settled)
+		else
+			settled()
+		end
 	end
 end
 
@@ -171,6 +224,9 @@ end
 local function Apply()
 	pending, told = false, false
 	local value, route = Wanted()
+	if (ns.GivenBack ~= nil and ns.GivenBack()) then
+		value, route = nil, nil
+	end
 	if route == "cvar" then
 		if direct then
 			direct, reloadNote = false, true
@@ -184,6 +240,17 @@ local function Apply()
 	else
 		Release()
 	end
+end
+
+if ns.GiveBackPart then
+	ns.GiveBackPart(10, "UI scale", function()
+		return type(FlatUIDB) == "table" and type(FlatUIDB.scaleGame) == "table"
+	end, function()
+		local had = type(FlatUIDB) == "table" and type(FlatUIDB.scaleGame) == "table"
+		pending = false
+		Apply()
+		return had and "back" or nil
+	end)
 end
 
 local function Queue(changed)
@@ -238,6 +305,9 @@ function ns.ScaleStatus()
 			return "Custom UI scale: off. /reload puts the game's scale back."
 		end
 		return liveWrite and "Custom UI scale: off. /reload to finish." or nil
+	end
+	if (ns.GivenBack ~= nil and ns.GivenBack()) then
+		return "Custom UI scale: the game's own scale is back until a /reload."
 	end
 	local value, route, extra = Wanted()
 	local size = ns.Get("general.pixelSize")
@@ -309,6 +379,7 @@ frame:SetScript("OnEvent", function(_, event)
 		print("Flat UI: Custom scale " .. MovedLine() .. " Turn on Custom UI scale and Scale below 65% to use it.")
 	end
 	if event == "UI_SCALE_CHANGED" then
+		before = nil
 		Verify()
 	end
 	local _, route = Wanted()

@@ -41,6 +41,7 @@ Guide: [Look](Look)
 | --- | --- |
 | `/flatui scale 80` | Sets the UI scale in percent, from 35 to 115. From 65 to 115 it uses **Custom scale** and turns **Pixel-perfect scale** and **Scale below 65%** off. From 35 to 64 it uses **Small scale** with **Scale below 65%** on. Chat says what came of it; in a fight it waits for the fight's end. |
 | `/flatui scale off` | Gives the game its own UI scale back |
+| `/flatui giveback` | Puts back the game's own settings, action bars, macros and Edit Mode layout that Flat UI changed, so Flat UI can be turned off. In a fight it waits for the fight's end. See [Look](Look). |
 
 Turning **Scale below 65%** off needs a reload, so going from a small scale to 65 or more can show the reload notice.
 
@@ -188,6 +189,7 @@ Guide: [Combat text](Combat-text)
 | `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
 | `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive, an interrupt, a lockout and a grounding line while those rows are on |
 | `/flatui announce trace` | Writes a short line in your own chat window for each step of a Grounding Totem announce, its effect on you and your party too, and why a line was or was not sent, until you type it again |
+| `/flatui flourish` | Plays the killing blow flourish once as a sample, out of combat |
 
 ## Group
 
@@ -287,6 +289,16 @@ Guide: [Helpers](Helpers)
 | `/flatui way 45 61` | The same as `/way`, for when another add-on has taken `/way` |
 
 Typed while the world map is open, `/way` waits and goes on, or comes off, as you close the map.
+
+### Warlock
+
+| Command | What it does |
+| --- | --- |
+| `/flatui warlock` | Opens the spell list of the **DoT priority panel**, out of a fight |
+| `/flatui warlock reset` | Puts back the Affliction order: Corruption, Bane of Agony, Siphon Life, Drain Life, Drain Soul and Wrack, those you know |
+| `/flatui warlock test` | Shows the panel, the Soul Shard count and the buttons as samples for 8 seconds |
+| `/flatui warlock summon test` | Writes the summon lines in your own chat window only, never sent |
+| `/flatui warlock check` | Says what the panel and the DoT damage band know now |
 
 ### Quest lines
 

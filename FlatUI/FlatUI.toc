@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI
 ## Notes: Flat UI by JonW. Thin dark borders on the default interface. /flatui
-## Version: 0.5.56
+## Version: 0.5.57
 ## Author: dismlx
 ## X-License: MIT
 ## X-Curse-Project-ID: 1750813
@@ -12,7 +12,10 @@
 
 Config.lua
 Core.lua
+GiveBack.lua
+MoverOthers.lua
 WindowTheme.lua
+ThemeBand.lua
 TestMode.lua
 TestUnits.lua
 TestHud.lua
@@ -37,6 +40,7 @@ PlateQuest.lua
 PlateCombo.lua
 PlateTarget.lua
 PlateMark.lua
+PlatePaint.lua
 PlateSpread.lua
 CombatBurst.lua
 CombatTextSpells.lua
@@ -45,6 +49,8 @@ ScrollText.lua
 CombatCues.lua
 PetCues.lua
 AvoidAnnounce.lua
+KillFlourishArt.lua
+KillFlourish.lua
 Bars.lua
 ActionBars.lua
 OwnBars.lua
@@ -107,6 +113,7 @@ UnitFrameLooks.lua
 UnitFrameHead.lua
 UnitText.lua
 UnitParts.lua
+UnitPartyBars.lua
 UnitExtras.lua
 UnitFrameSpots.lua
 UnitGroupMarks.lua
@@ -124,6 +131,7 @@ XpBar.lua
 QuestCount.lua
 QuestieSkin.lua
 GuideSkin.lua
+GuideSkinPolestar.lua
 MapText.lua
 ErrorFilter.lua
 ScreenText.lua
@@ -136,6 +144,7 @@ Chat.lua
 ChatText.lua
 ChatTips.lua
 ChatLinks.lua
+ChatNames.lua
 ItemCompare.lua
 ChatHistory.lua
 SpellData.lua
@@ -166,6 +175,7 @@ Hide.lua
 BarBlock.lua
 BarBlockLists.lua
 BarBlockButtons.lua
+UnitGroupGame.lua
 Blocks.lua
 MountKey.lua
 Tooltip.lua
@@ -184,6 +194,16 @@ QuestLinesData.lua
 QuestLines.lua
 QuestLinesCard.lua
 QuestLinesWindow.lua
+WarlockData.lua
+WarlockDotParse.lua
+WarlockDotTrack.lua
+WarlockDotLearn.lua
+WarlockDotMarker.lua
+WarlockPanel.lua
+WarlockPicker.lua
+WarlockShards.lua
+WarlockSummon.lua
+Warlock.lua
 Bags.lua
 BagsData.lua
 BagsCategories.lua

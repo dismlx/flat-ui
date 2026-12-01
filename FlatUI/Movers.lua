@@ -28,7 +28,7 @@ local HOW = "Every frame can be moved here. Drag a handle or a window's title. C
 local BAG_GRIP = { left = 44, level = 2 }
 local centre = { snap = 8, size = 14, alpha = 0.6, snapped = 1, ticked = {}, rows = { [0] = "BOTTOM", [0.5] = "CENTER", [1] = "TOP" } }
 
-local OTHER_MOVERS = { "MoveAny", "MoveAnything", "BlizzMove", "EditModeExpanded", "TweaksForever" }
+local OTHER_MOVERS = { "MoveAny", "BlizzMove", "EditModeExpanded", "TweaksForever" }
 
 local FRACTION = {
 	TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 },
@@ -83,6 +83,20 @@ local LIST = {
 		gate = "AbsorbsTargetShown", changed = "AbsorbsMoved" },
 	{ name = "FlatUICharges", label = "Charges", point = "CENTER", kind = "hud", own = true, noScale = true, width = 160, height = 90, x = 0, y = -200,
 		gate = "ChargesShown", changed = "ChargesMoved" },
+	{ name = "FlatUIWarlockDots", label = "Warlock: DoT priority", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 423, height = 105, x = 0, y = 330,
+		gate = "WarlockShownDots", changed = "WarlockMoved" },
+	{ name = "FlatUIWarlockShards", label = "Warlock: Soul Shard count", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 71, height = 33, x = -260, y = 330,
+		gate = "WarlockShownShards", changed = "WarlockMoved" },
+	{ name = "FlatUIWarlockLifeTap", label = "Warlock: Life Tap", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 39, height = 38, x = -200, y = 330,
+		gate = "WarlockShownLifeTap", changed = "WarlockMoved" },
+	{ name = "FlatUIWarlockStones", label = "Warlock: stones", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 71, height = 70, x = -260, y = 252,
+		gate = "WarlockShownStones", changed = "WarlockMoved" },
+	{ name = "FlatUIWarlockSummons", label = "Warlock: summons", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 180, height = 33, x = 300, y = 252,
+		gate = "WarlockShownSummons", changed = "WarlockMoved" },
+	{ name = "FlatUIWarlockPet", label = "Warlock: your demon's abilities", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 143, height = 33, x = 300, y = 292,
+		gate = "WarlockShownPet", changed = "WarlockMoved" },
+	{ name = "FlatUIWarlockDebuffs", label = "Warlock: your debuffs on the target", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 216, height = 33, x = 300, y = 330,
+		gate = "WarlockShownDebuffs", changed = "WarlockMoved" },
 	{ name = "FlatUIPartyRaid", label = "Party cooldowns: raid group", point = "CENTER", kind = "hud", own = true, noScale = true, width = 220, height = 150, x = -420, y = 0,
 		gate = "PartyRaidShown", changed = "PartyRaidMoved" },
 	{ name = "FlatUIEnemyTarget", label = "Enemy cooldowns: target", point = "CENTER", kind = "hud", own = true, noScale = true, width = 200, height = 30, x = 0, y = 220,
@@ -115,6 +129,8 @@ local LIST = {
 		gate = "PetTargetShown", changed = "PetTargetMoved", widthOf = "PetTargetWidth", start = "PetTargetStart" },
 	{ name = "FlatUITotems", label = "Your totems", point = "TOPRIGHT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "TotemBarRow",
 		changed = "TotemBarMoved" },
+	{ name = "FlatUIKillFlourish", label = "Killing blow flourish", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 64, height = 64, x = 0, y = 200,
+		gate = "KillFlourishShown", start = "KillFlourishStart" },
 	{ name = "FlatUIHitTable", label = "Hit table", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "HitTableRow",
 		changed = "HitTableMoved" },
 	{ name = "FlatUIGear", label = "Gear comparison", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 460, height = 420,
@@ -285,8 +301,13 @@ hold.off = { MainActionBar = true, MultiBarBottomLeft = true, MultiBarBottomRigh
 	MainStatusTrackingBarContainer = true, SecondaryStatusTrackingBarContainer = true,
 	MicroMenuContainer = true, BagsBar = true, MainMenuBarVehicleLeaveButton = true }
 hold.xp = { MainStatusTrackingBarContainer = true, SecondaryStatusTrackingBarContainer = true }
+function hold.Others(name)
+	return type(ns.OthersOwn) == "function" and ns.OthersOwn(name) == true
+end
 function hold.Off(name)
-	if hold.off[name] ~= true then
+	if hold.Others(name) then
+		return true
+	elseif hold.off[name] ~= true then
 		return false
 	end
 	if hold.xp[name] == true and ns.XpOwn ~= nil and ns.XpOwn() then
@@ -768,6 +789,48 @@ function ns.MoverSpot(name, point)
 		return nil
 	end
 	return PointAt(point, left, bottom, width, height)
+end
+
+local REFIT_SKIP = { BagsWindowMoved = true, BankWindowMoved = true, GearWindowMoved = true, TrinketWindowMoved = true, QuestLinesMoved = true, TrackersMoved = true,
+	CooldownsMoved = true, PulseMoved = true, AbsorbsMoved = true, DefensivesMoved = true, OwnBuffsMoved = true, GroupToolsMoved = true, PingBarMoved = true,
+	ConsumeBarMoved = true, ThreatListMoved = true, HealerManaMoved = true, DataPanelsMoved = true, BarBlockMoved = true, BarBlockMoved2 = true, BarBlockMoved3 = true }
+
+function ns.MoverRefit()
+	local done, failed = {}, nil
+	for _, info in ipairs(LIST) do
+		local call = info.own and info.changed and not REFIT_SKIP[info.changed] and info.changed
+		if call and not done[call] and type(ns[call]) == "function" then
+			done[call] = true
+			local ok, err = pcall(ns[call])
+			if not ok and not failed then
+				failed = err
+			end
+		end
+	end
+	if failed then
+		geterrorhandler()(failed)
+	end
+end
+
+ns.OnScaleChanged(ns.MoverRefit)
+
+function ns.MoverDrop(x, y)
+	local sw, sh = ScreenSize()
+	return { x, y, sw, sh }
+end
+
+function ns.MoverDropped(spot)
+	if type(spot) ~= "table" or not (Number(spot[1]) and Number(spot[2])) then
+		return nil
+	end
+	local x, y, was, wasTall = spot[1], spot[2], spot[3], spot[4]
+	local sw, sh = ScreenSize()
+	if not (sw and Number(was) and Number(wasTall) and was > 0 and wasTall > 0) then
+		return x, y
+	end
+	local fx = x < was / 3 and 0 or x > was * 2 / 3 and 1 or 0.5
+	local fy = y < wasTall / 3 and 0 or y > wasTall * 2 / 3 and 1 or 0.5
+	return sw * fx + x - was * fx, sh * fy + y - wasTall * fy
 end
 
 function ns.MoverSaved(name)
@@ -2842,6 +2905,9 @@ function win.Unscale(frame)
 end
 
 function win.Gate(name, frame)
+	if hold.Others(name) then
+		return nil, "another addon places it"
+	end
 	local okFrame, isFrame = pcall(frame.IsObjectType, frame, "Frame")
 	if not okFrame or ns.IsSecret(isFrame) or isFrame ~= true then
 		return nil, "it is not a frame"
@@ -3480,7 +3546,7 @@ end
 
 function win.SizeWindow(name, frame)
 	local saved = Saved()
-	if ns.Forbidden(frame) or (saved and type(saved[name]) == "table") or (win.drag and win.drag.name == name) then
+	if ns.Forbidden(frame) or (saved and type(saved[name]) == "table") or (win.drag and win.drag.name == name) or hold.Others(name) then
 		return
 	end
 	local own = original[frame]
@@ -4173,6 +4239,23 @@ function ns.SpotsChanged(was)
 	end
 end
 
+function hold.FightAtLoad()
+	if not InCombatLockdown() or not ns.Enabled(KEY) then
+		return
+	end
+	local labels = {}
+	for name in pairs(hold.Names()) do
+		local info, frame = BY_NAME[name], GameFrame(name)
+		if not (info and info.own) and not hold.Off(name) and frame and not ns.Forbidden(frame) and ns.MaybeProtected(frame) then
+			labels[#labels + 1] = Describe(name) and Describe(name).label or name
+		end
+	end
+	if #labels > 0 then
+		table.sort(labels)
+		print(("Flat UI: you came in during a fight, so %s %s into place when it ends."):format(table.concat(labels, ", "), #labels == 1 and "moves" or "move"))
+	end
+end
+
 local function Start()
 	conflict = OtherMover()
 	if conflict then
@@ -4184,6 +4267,10 @@ local function Start()
 	Watch()
 	ApplyAll()
 	UpdateDriver()
+	if type(ns.OthersTell) == "function" then
+		pcall(ns.OthersTell)
+	end
+	pcall(hold.FightAtLoad)
 end
 
 local function Refresh()
@@ -4237,7 +4324,7 @@ local function Status()
 	table.sort(lines)
 	local unused = {}
 	for name in pairs(Saved() or {}) do
-		if hold.Off(name) then
+		if hold.Off(name) and not hold.Others(name) then
 			unused[#unused + 1] = Describe(name).label
 		end
 	end

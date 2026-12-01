@@ -106,6 +106,7 @@ Drop an item on a section's title, on its + slot or anywhere among its slots, to
 
 - With **Drop slot in each section** on (as Flat UI comes), each section ends in an empty slot with a +. Click it with an item on your cursor, or drop the item on it.
 - An item from your bank, or one you wear, goes into a free slot of your bags first. A merchant's item is bought into one, unless the game asks before it buys it.
+- The part you split off a stack with Shift-click also goes into a free slot of your bags, kept in that section, in place of going back on its stack. A click on the **Free slots** title puts it in a free slot without placing it. **Keep in place**, the bank window and the other titles leave it on your cursor, for a free slot or another stack.
 - While an item is on your cursor, every + slot and title that would take it lights in your Highlight colour. One that would not stays unlit and says why in red in its tooltip, as Junk does for a quest item. Nothing lights in a fight.
 - A drop on the section the item would go to anyway keeps it there too, so changing **Equipment**, **Consumables** or **Trade goods** never moves it.
 - An item's tooltip in these windows says when it is placed by hand in its section.
@@ -231,6 +232,7 @@ With Flat UI's bank window:
 
 - **Open the bags at the banker** (on) opens your bags with it.
 - **Deposit and Take out** (on) adds two buttons. **Deposit** puts the items of your bags that match the search in the bank, one at a time, out of combat. **Take out** does the same the other way. While one runs, its button reads "Stop (12)" and counts down; click it to stop. At the banker, a section's right-click menu also puts the whole section in the bank, or takes it out in the bank window, with no search.
+- Shift-click a stack to split it with the game's split box, out of combat, as at the game's bank. The part you split off goes on your cursor.
 - Point at a bank bag slot to light that bag's items and see how full it is. Each bank bag shows its free slots in its corner. Click one to show only that bag until you click it again, and drag it to pick it up.
 
 ### Other characters

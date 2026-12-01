@@ -1949,6 +1949,9 @@ local function Refresh()
 	if type(ns.ChatLinksSync) == "function" then
 		ns.ChatLinksSync()
 	end
+	if type(ns.ChatNamesSync) == "function" then
+		ns.ChatNamesSync()
+	end
 	if type(ns.ChatHistorySync) == "function" then
 		ns.ChatHistorySync()
 	end

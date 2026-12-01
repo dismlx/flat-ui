@@ -659,9 +659,9 @@ local function Dropped(w)
 	if saved then
 		w.dropped = nil
 	elseif CORNERS[which] == "BOTTOMRIGHT" then
-		w.dropped = { left + width, bottom }
+		w.dropped = ns.MoverDrop(left + width, bottom)
 	else
-		w.dropped = { left, bottom + height }
+		w.dropped = ns.MoverDrop(left, bottom + height)
 	end
 	w.placed = nil
 	Window.Place(which)
@@ -1999,7 +1999,7 @@ local function Make(which)
 	frame:Hide()
 	local w = { which = which, frame = frame, icons = {}, rules = {}, plates = {}, offset = 0 }
 	windows[which] = w
-	w.outline = ns.ThemeOutline(ns.Outline(frame, frame), true)
+	w.outline = ns.ThemeCalm(ns.ThemeOutline(ns.Outline(frame, frame), false), "window")
 	MakeBar(w)
 	MakeView(w)
 	MakeFoot(w)
@@ -2067,6 +2067,7 @@ function Hiding(w, quiet)
 		Layout.CloseMenu(w.which)
 		return
 	end
+	Call(Buttons, "CloseSplit", w.which)
 	w.open, w.drag, w.slack = false, nil, nil
 	if w.float then
 		pcall(w.float.group.Stop, w.float.group)
@@ -2139,7 +2140,7 @@ function Window.Place(which)
 	if not (Finite(x) and Finite(y)) then
 		x, y = nil, nil
 		if w.dropped then
-			x, y = w.dropped[1], w.dropped[2]
+			x, y = ns.MoverDropped(w.dropped)
 		end
 	end
 	if not (Finite(x) and Finite(y)) then
@@ -2491,6 +2492,15 @@ function ns.BagsWindowMoved()
 		Run("window", Window.Place, "bags")
 	end
 end
+
+ns.OnScaleChanged(function()
+	for which, w in pairs(windows) do
+		if w.frame and not w.moving then
+			w.placed = nil
+			Run("window", Window.Place, which)
+		end
+	end
+end)
 
 function ns.BankWindowMoved()
 	local w = windows.bank

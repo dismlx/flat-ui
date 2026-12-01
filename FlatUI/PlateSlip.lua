@@ -701,6 +701,7 @@ local function NewCopy(parent, strata, level)
 	copy.mark:Hide()
 	local outline = ns.Outline(frame, bar)
 	copy.outline = outline and ns.SetOutlineArea(outline, KEY) or nil
+	ns.ThemeOutline(ns.ThemeCalm(copy.outline, "trough"))
 	ns.SetOutline(copy.outline, true, true)
 	if copy.outline and copy.outline.holder then
 		NoMouse(copy.outline.holder)
@@ -925,6 +926,18 @@ local function Tint(copy, r, g, b)
 		copy.r, copy.g, copy.b = r, g, b
 		copy.bar:SetStatusBarColor(r, g, b, 1)
 	end
+	local dark = ns.ThemeDark() and type(ns.BandMake) == "function"
+	if dark and copy.band == nil then
+		local fill = ns.FillRegion(copy.bar)
+		copy.band = fill and ns.BandMake(copy.bar, fill) or false
+	end
+	if copy.band then
+		if dark then
+			ns.BandPaint(copy.band, ns.BandFrom(r, g, b))
+		else
+			ns.BandShow(copy.band, false)
+		end
+	end
 end
 
 local function Border(copy)
@@ -936,7 +949,7 @@ local function Border(copy)
 	local r, g, b, px
 	if owner ~= nil and ns.Enabled(KEY) and Opt("health") == true and Opt("target") == true and type(ns.PlateUnitFrame) == "function" then
 		if owner == ns.PlateUnitFrame("target") then
-			r, g, b = ns.Colour(KEY .. ".targetColour")
+			r, g, b = ns.ThemePlateRGB("targetColour")
 		elseif owner == ns.PlateUnitFrame("focus") then
 			r, g, b = ns.Colour(KEY .. ".focusColour")
 		end

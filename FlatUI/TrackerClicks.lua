@@ -220,17 +220,34 @@ local function Short(id)
 	return ok and not IsSecret(short) and short == true
 end
 
-local function Buff(entry)
+local function Chosen(entry)
 	local families, of = Families(entry)
-	local family = Whole(entry.seen) and of[entry.seen] or nil
+	local last = type(ns.TrackerBestLast) == "function" and ns.TrackerBestLast(entry) == true
+	local family = not last and Whole(entry.seen) and of[entry.seen] or nil
 	if not Castable(family) then
 		family = nil
 		for _, each in ipairs(families) do
-			if not family and Castable(each) then
+			if (last or not family) and Castable(each) then
 				family = each
 			end
 		end
 	end
+	return family
+end
+
+function ns.TrackerBuffChoice(entry)
+	if type(entry) ~= "table" then
+		return nil
+	end
+	local family = Chosen(entry)
+	if not family then
+		return nil
+	end
+	return family.name, Newest(family)
+end
+
+local function Buff(entry)
+	local family = Chosen(entry)
 	if not family then
 		return nil
 	elseif Short(Newest(family)) then
@@ -393,6 +410,9 @@ local function Fixable(entry, reading, how, record)
 end
 
 local function Find(id)
+	if id ~= nil and type(ns.TrackerEntryById) == "function" then
+		return ns.TrackerEntryById(id)
+	end
 	for _, entry in ipairs(id and type(ns.TrackerEntries) == "function" and ns.TrackerEntries() or {}) do
 		if entry.id == id then
 			return entry

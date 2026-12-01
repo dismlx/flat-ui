@@ -1,8 +1,8 @@
-Every setting of the **Combat** group of the options window, 368 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 399 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
-Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
+Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 
 ## Cooldowns
 
@@ -241,6 +241,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
 | **Add a check** |  | A shaman's imbue, a rogue's poison, a sharpening stone or an oil on a weapon. |
 | **Add a stance or form** |  |  |
 | **Add class trackers** |  | A buff, stance, form or totem is added only when you know its spell, an item only when it is in your bags. /flatui tracker class adds them all. |
+| **Missing class buffs** | On | Shows a buff your class keeps up while it is missing, without adding a tracker: Demon Armor (Demon Skin before it), Inner Fire, Arcane Intellect, Mark of the Wild, a paladin's aura, a hunter's aspect and the like, once you know the spell; a warlock's stone or a rogue's poison while one is in your bags. Its icon has a red edge and its name under it, such as Demon Armor missing. In a fight it shows only while it is known to be missing; out of combat a click casts it, as Click to apply allows. A tracker of your own for the same buff takes its place. |
 | **Remove a tracker** |  | Out of combat the row shows as samples for 4 seconds without it. Bring back a tracker puts it back until you reload. |
 | **Bring back a tracker** |  | Trackers removed since you logged in or reloaded, the last five, back in their old place with their own settings. /flatui tracker back brings the last one back. |
 
@@ -338,7 +339,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **When missing** | Red icon | Out of combat, a change shows every tracker as missing for a few seconds. Choices: Red icon, Red icon that pulses, Red icon and the word Missing. |
+| **When missing** | Red icon | Out of combat, a change shows every tracker as missing for a few seconds. Red icon and its name writes, for example, Demon Armor missing under the icon. Choices: Red icon, Red icon that pulses, Red icon and the word Missing, Red icon and its name. |
 | **Sound when it drops** | On |  |
 | **Sound when it comes** | Off | For a buff or debuff tracker, in the kit of Sound. |
 | **Sound when it stacks** | Off | For a buff or debuff tracker, in the kit of Sound. |
@@ -518,6 +519,68 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **Sound when the last charge goes** | None | Plays as a buff leaves you on its last charge before its time is up. Only while the game shows your buffs: in a fight it may hide them. Out of combat, a pick plays it once. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |
+
+## Warlock
+
+### General
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Warlock tools** | On | For a warlock: the DoT priority panel, the damage your DoTs still have to do on health bars, a Soul Shard count, a Life Tap button, buttons for stones and summons, and summon lines for your group. A character of another class sees none of it. /flatui warlock opens the spell list. |
+
+**DoT priority**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **DoT priority panel** | On | A row of large icons, one for each spell you choose, in your order: lit while it is on your target, dim with a red dashed edge while it is not, and the next one to cast larger with a gold edge. A channel lights violet with its bar draining while you channel it. Shown while you have an enemy targeted. Click it out of a fight to choose and order the spells. |
+| **Spells on the panel** |  | Every DoT, curse and channel you know, each with On and its place, or Off. Picking one puts it on the panel or takes it off. |
+| **Move a spell earlier** |  | One place earlier on the panel, so it comes up sooner as the next to cast. |
+| **Move a spell later** |  | One place later on the panel. |
+| **Falling off under** | 3 s | A DoT with less time left than this pulses, and its edge, bar and seconds turn amber. In a fight the game keeps the time to itself: the bar and seconds are the game's own, and the pulse follows Flat UI's count from your cast. |
+| **Icon size** | 64 px | The next one to cast is a quarter larger. |
+| **Shadow Trance over the panel** | On | A large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds left inside it. The game draws it, so it also shows in a fight. |
+| **Your debuffs over the target frame** | On | A row of your other debuffs on your target, such as a curse, Fear or Banish, with their time left. Spells on the panel are left out. The game draws it, so it also shows in a fight. /flatui move places it. |
+
+**Damage still to come**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **DoT damage on health bars** | On | A band on your target's and your focus's health bar as wide as the damage your DoTs still have to do. Where the health ends inside the band, your DoTs will finish the enemy. Worked out from your casts and their ticks; after each fight it learns how hard they really hit. |
+| **On nameplates too** | On | The same band, thinner, on each enemy nameplate with your DoTs. Needs **DoT damage on health bars** on. |
+| **Skull when your DoTs will finish it** | On | On the target frame and at the right end of the DoT priority panel, only while the damage to come is at least the health left. The game compares the two, so it works in a fight. |
+
+### Shards and summons
+
+**Soul Shards**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Soul Shard count** | On | How many Soul Shards are in your bags, as a large number. Red at none. /flatui move places it. |
+| **Amber at or under** | 3 | 0 means never amber. Needs **Soul Shard count** on. |
+
+**Life Tap**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Life Tap button** | On | A button that casts your highest Life Tap, with how many times you can cast it at your health now: amber at 2 or fewer, red at none. While the game keeps your health to itself it shows no number. /flatui move places it. |
+| **Keep this much health for Life Tap** | 0% | The count leaves this share of your most health aside. |
+| **Life Tap count on action buttons** | Off | The same count in the lower right of each action button that holds Life Tap, for the rank on that button. |
+
+**Buttons**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Stones** | On | Healthstone, Soulstone, Spellstone and Firestone, two by two, each with how many you carry. A click uses the stone you carry, or makes one at the highest rank you know if you carry none; a right-click always makes one. Dim while you cannot cast it, such as with no Soul Shard. Buttons change out of a fight only. |
+| **Summons** | On | A button for each demon you can summon and for Ritual of Summoning, in a row that starts at your pet frame. Dim while you cannot cast it. |
+| **Your demon's abilities** | On | Up to four buttons for the main abilities of the demon you have out, such as Sacrifice and Torment, or Spell Lock and Devour Magic. A demon brought out in a fight gets its buttons as the fight ends. |
+| **Button size** | 32 px | Of the stones, the summons and your demon's abilities. |
+
+**Summoning**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Say who you summon** | On | As your Ritual of Summoning starts, one line in your party or raid chat: Summoning Ann to The Commons, Ironforge, click the portal please. Once a cast, never while the game holds chat. |
+| **Whisper the one you summon** | On | At the same time, a whisper to them: Mira is summoning you to The Commons, Ironforge. |
 
 ## Enemy cooldowns
 
@@ -730,3 +793,25 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
 | **Announce your interrupts** | Off | Interrupted Shadow Bolt each time the game names you or your pet as the one who stopped an enemy's cast, sent to the chat this names, at most one line a second. It works in any role, never claims another player's interrupt, and sends nothing while the game keeps the name secret, alone, in a battleground or arena, outside a dungeon or raid while Only in dungeons and raids is on, or while the game closes chat to interface mods. Your group's chat, Party chat only and Raid chat only work as in Send to; Only me writes the line in your own chat window. Off at first. Choices: Off, Your group's chat, Party chat only, Raid chat only, Only me. |
 | **Announce when you are interrupted** | Only me | Kicked by Fizzle (Kick): Nature locked 5 s as an enemy's interrupt stops your cast or channel and locks you out of a school, with the name, the interrupt, the school and the seconds as far as the game gives them, or Interrupted by Fizzle when another unit stops your cast and the game shows no lockout, as after a stun or a kick whose lockout the game keeps hidden. It works in any role, at most one line a second, and sends nothing for a cast you stop yourself by moving or pressing Escape, or while the game keeps the interrupter secret and shows no lockout. Only me, the default, writes the line in your own chat window wherever you are, alone, in the world, in a battleground or an arena, and sends nothing to anyone. Your group's chat, Party chat only and Raid chat only work as in Send to, in an arena too, and send nothing alone, in a battleground, outside a dungeon, raid or arena while Only in dungeons and raids is on, or while the game closes chat to interface mods. Choices: Off, Your group's chat, Party chat only, Raid chat only, Only me. |
 | **Announce grounded spells** | Only me | For a shaman: Grounded Polymorph from Fizzle as your Grounding Totem takes an enemy's spell. The totem takes one harmful spell cast at you or a party member near it every 10 seconds, and its effect on that player goes as it does, so a line is sent when that effect leaves you or a party member early, or the totem goes early, while one harmful enemy spell that is not an area spell finished casting at that moment. An enemy's cast is seen only while that enemy is your target or focus or shows a nameplate, so turn on enemy nameplates. Grounded a spell from Fizzle when the game hides the spell or two could have been taken. Nothing is sent when no enemy cast was seen, or when the totem went for another reason, such as a new air totem, its time running out or your death. Any role, moving or not, at most one line a second, and the same chats and places as Announce when you are interrupted; Only me is the default. /flatui announce trace shows each step in your own chat window. Choices: Off, Your group's chat, Party chat only, Raid chat only, Only me. |
+
+### Killing blow flourish
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Killing blow flourish** | Off | A short soul harvest plays when you, your pet or your damage over time kill an enemy you were fighting: the enemy's portrait darkens, a crimson line is pulled into it, and its soul flies to your portrait. By your target frame it stays low, under your cast bar, so the middle of the screen stays clear; where there is no room there, it plays smaller at its own spot. One plays at a time; a pack that dies together shows one. /flatui flourish plays a sample. |
+
+**When it plays**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Shard trail on Drain Soul kills** | On | When a kill during Drain Soul, or soon after Shadowburn, gives you a Soul Shard, the soul turns crimson and flies to your shard count, such as the Soul Shard tracker. Warlocks only. |
+| **Enemy players** | Off | Also play it for enemy players you kill. |
+| **Small flourish for kills off your target** | On | A smaller harvest between your frames when your damage over time, or a spell that hits many, kills something you are not targeting. /flatui move places it. |
+| **Skip grey mobs** | Off | No flourish for enemies too low to give experience. |
+
+**Look**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Size** | 100% | Scales the harvest. By your target frame it still never climbs above your cast bar or a quarter of the screen's height. |
+| **Sound** | None | Plays as the ring spreads, at most once every 2 seconds, and once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |

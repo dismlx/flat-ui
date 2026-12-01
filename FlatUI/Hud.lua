@@ -884,7 +884,8 @@ function headerGap.Apply(cluster, border, bare)
 	if wanted then
 		headerGap.Listen()
 	end
-	if not wanted or not bare or not headerGap.Ready() or (ns.EditModeOpen and ns.EditModeOpen()) then
+	local others = type(ns.OthersOwn) == "function" and ns.OthersOwn("MinimapCluster.ZoneTextButton") == true
+	if not wanted or not bare or others or not headerGap.Ready() or (ns.EditModeOpen and ns.EditModeOpen()) then
 		headerGap.Release(plate)
 		return
 	end

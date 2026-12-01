@@ -76,7 +76,7 @@ Real nameplates are not forced on screen, so threat colours show on the sample p
 
 ### Flat UI's own frames
 
-- **Combat text** and **combat alerts**, such as Low health and Low mana, and the **cooldown pulse**.
+- **Combat text** and **combat alerts**, such as Low health and Low mana, the **cooldown pulse**, and the **killing blow flourish** every 3 seconds while it is on, by the target frame or at its own spot, with the shard trail every other time for a warlock.
 - **Flat UI's action buttons**: every 5 seconds, a cast fill, an interrupt flash followed by **Proc glow**, an aim pulse and a sample cooldown sweep in **Sweep colour** that ends with **Flash when ready**, on up to four buttons of your bars. With **Moving** off they hold still at a moment that shows each effect.
 - **Cooldown icons**, with sweeps that loop, **Defensives on you**, **Your buffs** and **Absorb shields**.
 - **Party cooldowns**, on your real rows or on sample rows, and **Enemy cooldowns** on the target and focus bars.
@@ -85,6 +85,7 @@ Real nameplates are not forced on screen, so threat colours show on the sample p
 - The **hit table**, the sample text of empty **data panel** slots, and the **experience bar**: a sample bar while your real one has nothing to show, and sample gains rising from it. Your real numbers stay as they are.
 - **Group tools**, the **ping bar**, the **consumables bar**, the **cursor ring** and the **lava tick timer**.
 - The **Next step card** of **Quest lines**, with a sample Dungeon Set 2 step, whatever you follow.
+- **Warlock**: the DoT priority panel with Corruption on, Bane of Agony falling off and pulsing, Siphon Life next and Drain Life channelling, the Shadow Trance icon over it, the Soul Shard count at 2 and the stones, summons and demon buttons as look-alikes that cast nothing.
 - The new spell ranks line, and the **reload notice** as a dimmed sample while nothing needs a reload.
 - **Charges**: a sample Lightning Shield with 3 charges that uses one every 2 seconds and is then cast again, or with **Orb style** at **Spell art** a sample Maelstrom Weapon gaining a stack each second up to 5 (Lightning Shield again while the **Proc alerts** art builds up Maelstrom Weapon's stacks), while no buff with charges is on you.
 - The minimap's text lines with sample values, as "45.2, 61.8" for the coordinates, "Durability 42%", the frame rate and the clock, while the real line has nothing to show, and the name of a sample ping, "Bex", every 5 seconds.

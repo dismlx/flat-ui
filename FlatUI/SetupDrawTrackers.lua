@@ -425,7 +425,7 @@ function U.ApplyCell(cell, spec)
 	for _, edge in ipairs(cell.rim) do
 		edge:SetShown(low or missing)
 	end
-	cell.word:SetShown(missing and spec.missing == "word")
+	cell.word:SetShown(missing and (spec.missing == "word" or spec.missing == "label"))
 	U.Pulse(cell, shape == "icon" and cell.tex or part.back, missing and spec.missing == "pulse")
 	cell.width, cell.height = width, height
 	return width, height
@@ -826,6 +826,7 @@ local function DrawProc(s)
 	local soft = s.soft ~= nil and (read("trackers.glowStyle") ~= "game" or not s.glowFile)
 	s.glowTex:SetShown(not soft)
 	if s.soft then
+		ns.ProcGlowSoftFit(s.soft)
 		U.Show(s.soft.frame, glow and soft)
 		ns.ProcGlowTint(s.soft, r, g, b)
 		s.soft.frame:SetAlpha(s.soft.high)

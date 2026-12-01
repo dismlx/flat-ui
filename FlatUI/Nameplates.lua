@@ -223,7 +223,7 @@ local function Apply(unitFrame)
 		ns.SetFaded(castBar.Border, castBorder)
 	end
 	if castBar and ns.CastFill then
-		ns.CastFill(KEY, castBar, (active[unitFrame] and on and Opt("castFlat") and not ns.PartStopped(KEY, "cast bar fill")) and true or false)
+		ns.CastFill(KEY, castBar, (active[unitFrame] and on and (Opt("castFlat") or ns.ThemeDark()) and not ns.PartStopped(KEY, "cast bar fill")) and true or false)
 	end
 	if not plates[unitFrame] then
 		plates[unitFrame] = own
@@ -252,7 +252,7 @@ local function Mark(unitFrame, mark, target, focus, kinds)
 	end
 	local r, g, b, px
 	if mark and unitFrame == target then
-		r, g, b = ns.Colour(KEY .. ".targetColour")
+		r, g, b = ns.ThemePlateRGB("targetColour")
 		px = Opt("targetThickness")
 	elseif mark and unitFrame == focus then
 		r, g, b = ns.Colour(KEY .. ".focusColour")
@@ -349,6 +349,8 @@ local function AuraLook()
 	local look = { crop = Opt("auraCrop") / 100, timers = Opt("auraTimers"), stacks = Opt("auraStacks") }
 	if Opt("auraBorderOwn") then
 		look.r, look.g, look.b = ns.Colour(KEY .. ".auraBorderColour")
+	elseif ns.ThemeDark() then
+		look.r, look.g, look.b = ns.WindowColour("windows.accent")
 	end
 	look.stock = look.timers and look.stacks
 	look.key = ("%s:%s:%s:%s:%s:%s"):format(look.crop, tostring(look.timers), tostring(look.stacks), tostring(look.r), tostring(look.g), tostring(look.b))
@@ -1048,8 +1050,13 @@ local function Texts(unitFrame, own, on)
 	local health = Strings(healthBar, HEALTH_TEXTS)
 	local font, base = BlizzardFont(options), Size(options, "healthBarFontHeight")
 	local face = on and Opt("textFace") ~= "default" and ns.FontFile(Opt("textFace")) or nil
-	SetText(own, "name", Strings(unitFrame, NAME_TEXT), on and Opt("nameSize") or 100, on and Opt("nameOutline") or "game", base, font, face)
-	SetText(own, "healthText", health, on and Opt("healthTextSize") or 100, on and Opt("healthTextOutline") or "game", base, font, face)
+	local nameOutline, healthOutline = on and Opt("nameOutline") or "game", on and Opt("healthTextOutline") or "game"
+	if on and ns.ThemeDark() then
+		nameOutline = nameOutline == "game" and "thin" or nameOutline
+		healthOutline = healthOutline == "game" and "thin" or healthOutline
+	end
+	SetText(own, "name", Strings(unitFrame, NAME_TEXT), on and Opt("nameSize") or 100, nameOutline, base, font, face)
+	SetText(own, "healthText", health, on and Opt("healthTextSize") or 100, healthOutline, base, font, face)
 	SetText(own, "levelText", Strings(level, LEVEL_TEXT), on and Opt("levelSize") or 100, "game", Size(options, "levelFontHeight"))
 	local hide = on and not Opt("healthText")
 	if hide or own.textHidden then
@@ -1740,7 +1747,11 @@ function ns.PlateStackSet(def, value)
 	end
 	local want = value == true
 	ns.OutOfCombat(function()
-		pcall(api.SetCVarBitfield, STACK.cvar, index, want)
+		if ns.GameWrite then
+			ns.GameWrite(STACK.cvar, api.SetCVarBitfield, STACK.cvar, index, want)
+		else
+			pcall(api.SetCVarBitfield, STACK.cvar, index, want)
+		end
 		local now = ns.PlateStackGet(def)
 		if now ~= nil and now ~= want then
 			print(("Flat UI: the game kept %s %s."):format(def.label or def.key, ns.CVarShown(def, now)))
@@ -1796,6 +1807,12 @@ do
 		end
 	end
 end
+
+ns.OnScaleChanged(function()
+	if ns.Enabled(KEY) and not ns.IsStopped(KEY) then
+		QueueLayout()
+	end
+end)
 
 ns.Register(KEY, {
 	label = "Nameplates",

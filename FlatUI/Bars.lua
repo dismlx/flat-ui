@@ -1862,7 +1862,8 @@ local function PaintCast(bar, record)
 	CoverArt(record)
 	record.option = barOption[bar]
 	local state, shield, otherwise = CastState(bar, record)
-	if state == "none" then
+	local banded = record.key == "nameplates" and type(ns.PlateCastBand) == "function" and ns.PlateCastBand(bar, record, state, shield, otherwise) == true
+	if state == "none" or banded then
 		if record.shown then
 			cover:Hide()
 			record.dim:Hide()
@@ -1871,6 +1872,10 @@ local function PaintCast(bar, record)
 		record.kick = nil
 		PaintBorder(bar, nil)
 		HideMarks(record)
+		if banded then
+			local r, g, b = ns.WindowColour("windows.accent")
+			PaintFlash(bar, record, "cast", r, g, b)
+		end
 		return
 	end
 	if state == "withheld" and not (CreateColor and cover.SetVertexColorFromBoolean) then
@@ -1981,6 +1986,9 @@ function ns.CastFill(key, bar, on)
 	end
 	if not on and record.flashTint ~= nil and not forbidden then
 		SetFlash(bar, record, nil)
+	end
+	if not on and record.band and type(ns.PlateCastBand) == "function" and not forbidden then
+		ns.PlateCastBand(bar, record, "none")
 	end
 	if changed then
 		Watch()
@@ -2255,7 +2263,7 @@ do
 			ns.Note("castbars", "Cast bars: the game refused a mark on one cast bar, which keeps its default look.")
 			return nil
 		end
-		set = { unit = unit, icon = icon, cast = cast, channel = channel, shown = {}, widths = {} }
+		set = { unit = unit, bar = bar, icon = icon, cast = cast, channel = channel, shown = {}, widths = {} }
 		if unit == "player" then
 			local spacer = NewMark(bar, 0, function(mark)
 				mark:SetColorTexture(0, 0, 0, 0)
@@ -2270,6 +2278,9 @@ do
 				mark:SetPoint("BOTTOM", spacer, "BOTTOMRIGHT", 0, 0)
 				mark:SetWidth(ns.Pixels(bar, 1))
 			end) or nil
+			if set.queue then
+				set.widths.queuePx = ns.Pixels(bar, 1)
+			end
 		end
 		sets[bar] = set
 		return set
@@ -2282,6 +2293,11 @@ do
 			return
 		end
 		QueueTint(set, set.queue)
+		if not set.widths.queuePx then
+			local px = ns.Pixels(set.bar, 1)
+			set.queue:SetWidth(px)
+			set.widths.queuePx = px
+		end
 		local x = (1 - math.min(1, window / (endMs - startMs))) * width
 		if set.widths.queue ~= x then
 			set.queueSpacer:SetWidth(math.max(x, 0.01))
@@ -2385,7 +2401,10 @@ do
 			local bar = _G[entry[1]]
 			if bar ~= nil and not ns.IsSecret(bar) and not ns.Forbidden(bar) then
 				if wanted then
-					MakeSet(bar, entry[2])
+					local set = MakeSet(bar, entry[2])
+					if set then
+						set.widths.queuePx = nil
+					end
 				else
 					HideSet(sets[bar])
 				end
@@ -2421,7 +2440,7 @@ local function RefreshCastBars()
 	pcall(ns.CastMarksSync)
 end
 
-ns.Register("castbars", { label = "Cast bars", Start = RefreshCastBars, Refresh = RefreshCastBars })
+ns.Register("castbars", { label = "Cast bars", Start = RefreshCastBars, Refresh = RefreshCastBars, Resized = RefreshCastBars })
 
 local pollFrame
 local polling = false

@@ -911,7 +911,10 @@ function U.Place()
 		end
 	end
 	if not x and W.dropped then
-		x, y, anchor = W.dropped[1], W.dropped[2], "BOTTOMLEFT"
+		local dx, dy = ns.MoverDropped(W.dropped)
+		if Finite(dx) and Finite(dy) then
+			x, y, anchor = dx, dy, "BOTTOMLEFT"
+		end
 	end
 	if not x then
 		x, y = U.Start(BOX.x, BOX.y)
@@ -981,7 +984,7 @@ function U.Dropped()
 	if info and type(kit.Commit) == "function" then
 		saved = kit.Commit(NAME, info, left, bottom, width, height) == true
 	end
-	W.dropped = not saved and { left, bottom + height } or nil
+	W.dropped = not saved and ns.MoverDrop(left, bottom + height) or nil
 	W.placed = nil
 	U.Place()
 end
@@ -1521,6 +1524,13 @@ function ns.TrinketWindowStart(x, y)
 	end
 	return x, y
 end
+
+ns.OnScaleChanged(function()
+	if W.frame and not W.moving then
+		W.placed = nil
+		Run(U.Place)
+	end
+end)
 
 function ns.TrinketWindowMoved()
 	W.placed, W.dropped = nil, nil

@@ -206,7 +206,8 @@ The rest of this section is about Flat UI's own bar.
 
 - **Bar border** (on) and **Bar background** (on): the empty part of each bar is its background, inside a thin border, so a bar at low experience still reads as a bar from end to end.
 - **Dividers**: **None** (the default), **4**, **10** or **20**.
-- **Experience colour** fills the bar. With **Rested experience** (on), a stretch shows how far your rested experience reaches, and the fill takes **Rested colour** while you are rested.
+- **Experience colour** fills the bar. With **Rested experience** (on), the fill takes **Rested colour** while you are rested, as the game's bar turns blue, and a rested stretch runs from the end of the fill to where your rested experience ends. The stretch is a see-through **Rested colour** that stays dimmer than the fill, with a small light mark at its end, so the two read apart at a glance and the fill's edge stays the brightest. When your rested experience reaches into the next level, the mark sits at the end of the bar and the text and tooltip give the full amount. The stretch lies over the quest stretch and is drawn narrower while there is one, so both show. While you are in an inn or a city, a small resting icon sits left of the bar.
+- In **Starcaller Dark Side** (the **Theme** row of the **Windows** page), Flat UI's experience and reputation bars sit in a near-black trough with a fine dark crimson edge, and each fill is a glowing band: dark at its start, bright at its tip, with a light spark and a soft glow at the edge. With the colours as Flat UI comes, experience is violet and rested experience blue; colours of your own are drawn the same way. **Bar texture** gives way to the band.
 - **Reputation fill** is **By standing** (the default) or **One colour**, with **Reputation colour**.
 - **Bar texture** sets the fill's texture.
 - **Bar art**: **Flat fill** (the default) or **The game's modern art**, which fills the experience bar with the game's purple, blue while you are rested, and the reputation bar with its standing's red, orange, yellow, green or blue, on the game's dark bar background. **Bar texture**, **Experience colour** and the standing colours then give way to it, and **Bar background** off leaves out the dark background. The tooltip, the quest stretch, the gains and the text work as before. Where the game has no such art, the bar keeps its flat fill and `/flatui status` says so.
@@ -214,13 +215,13 @@ The rest of this section is about Flat UI's own bar.
 ### Text
 
 - **Bar text**: **As the game has it** (the default), **Percent**, **Value and percent**, **Amount to go** or **Hidden**. Large numbers read as the game writes them, as 12,150 / 27,000.
-- **Rested share in the text** (on): with **Percent** or **Value and percent**, the text ends with your rested share in **Rested colour**, as "+30%", while you are rested.
+- **Rested amount in the text** (on): while you have rested experience, the text ends with it in **Rested colour**, as "Rested 12.4k (31%)": the amount and the share of the level it covers, past 100% when it reaches into the next level. With every **Bar text** but **Hidden**.
 - **Bar text shows**: **On mouse-over** (the default) fades the text in as the mouse comes over the bar. **Always** keeps it there. **As the game has it** shows it on mouse-over and also whenever the game would show its own bar text, as its experience bar text setting or the character window does.
 - **Bar text place**: **On the bar** (the default), **Above the bar** or **Right of the bar**, at **Bar text size** (105%).
 
 ### Tooltip and clicks
 
-**Tooltip** (on) shows your experience, rested experience and standing as you point at a bar. The experience tooltip says what is left under its first line, as "To level: 14,850 (55%)", and the rested line reads as "Rested: 8,000 (30% of the level)". The reputation tooltip reads as "4,200 / 12,000 (35%)" and "To Revered: 7,800". While a hunter's pet is out and still below their level, the experience tooltip shows its experience too.
+**Tooltip** (on) shows your experience, rested experience and standing as you point at a bar. The experience tooltip says what is left under its first line, as "To level: 14,850 (55%)", and the rested line reads as "Rested: 8,000 (30% of the level)", with "into the next level" after it when it reaches past this one. While you are resting, a line says that rested experience builds up there. The reputation tooltip reads as "4,200 / 12,000 (35%)" and "To Revered: 7,800". While a hunter's pet is out and still below their level, the experience tooltip shows its experience too.
 
 **Clicks on the bar** (on):
 

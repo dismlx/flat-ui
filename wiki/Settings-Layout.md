@@ -1,8 +1,8 @@
-Every setting of the **Layout** group of the options window, 122 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Layout](Layout).
+Every setting of the **Layout** group of the options window, 123 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Layout](Layout).
 
 Pages: [Movers](#movers) · [Fading](#fading) · [Hidden frames](#hidden-frames) · [Tooltip position](#tooltip-position)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 
 ## Movers
 
@@ -10,10 +10,11 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.56.
 | --- | --- | --- |
 | **Move frames** | On | Type /flatui move to show the handles. |
 | **Move the game's own frames** | On | Player frame, minimap and the rest. Edit Mode still works; a frame moved here stays where you put it. Action bars stay where the game puts them while Leave the game's action bars alone is on, but for the bars of a block of the Bar block page. |
-| **Bars on a preset layout** | Copy into a Flat UI layout | A preset cannot hold moved bars. The Reload button can copy it into a layout named Flat UI. Choices: Copy into a Flat UI layout, Leave the preset. |
+| **Moved bars in Edit Mode** | Copy into a Flat UI layout | Flat UI never changes a preset or a layout of yours. The Reload button can copy the layout in use into one named Flat UI that keeps moved bars. Choices: Copy into a Flat UI layout, Leave the layout as it is. |
 | **Edit Mode layout as text** |  |  |
 | **Show handles in Edit Mode** | Off |  |
 | **Keep moved frames in place** | On | Puts a frame back when the game moves it. |
+| **Leave frames MoveAnything moves** | On | Frames that addon moves, sizes or hides for this character stay as it has them: Flat UI does not move, size, hide or fade them, and ready-made looks leave out their spots. Off, Flat UI places them too. |
 
 **Centre**
 

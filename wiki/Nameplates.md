@@ -19,6 +19,17 @@ Nameplate bars take the borders and backgrounds of the **Flat UI** page at first
 - **Background colour**, seen where a bar is empty.
 - **Background opacity** (85%). At 0% the background is clear.
 
+### Starcaller Dark Side
+
+With **Theme** on the **Windows** page set to **Starcaller Dark Side**, Flat UI's nameplates take its bar look, and they go back to their own look with **Flat**, both at once:
+
+- Health and cast bars are a glowing band: a deep shade at the start, the main colour three quarters along and a bright tip at the moving end, where a thin near-white spark with a soft glow in the bar's colour stands just past the bar. The empty part is a near-black trough with a thin dark red edge.
+- Health is crimson on hostile enemies, the class colour on players coloured by class (warlocks violet) and the bar's own colour otherwise: neutral, friendly, tapped, and the colours of **Colour health bars by threat** and **Colour the target's health bar**, so threat still reads. With **Colour health bars by health left** on, the bar keeps its flat fill.
+- Cast bars take the colour of the spell's school, such as violet for Shadow and orange for Fire, and the theme's crimson when the school is not known; an interrupted cast turns dark red. A cast you can interrupt has a pale edge; one you cannot is dimmed, with the game's grey shield. Interrupt readiness does not colour the fill, and the finish flash is crimson.
+- Your target's border and **Target mark** are crimson while **Target colour** and **Target mark colour** are at their white defaults. Auras have a crimson edge unless **Own aura border colour** is on.
+- Names with **Name colour** as the game has it, and white health text, are a warm white, and names, health text and spell names with the game's outline get a thin black outline. With **Name colour** set to class colour, a warlock's name is a light violet.
+- The level box, class icon, Overpower icon and combo point squares take the theme's edges. Threat, low health, focus, mouseover, Elite and Rare colours stay as you set them.
+
 ### Seeing your changes
 
 - Every tab of **Nameplates** has a preview band at the top that draws a sample nameplate with that tab's rows. On the **Threat** tab it draws one sample for each threat state, with its ring, threat value, the enemy's target and its fade. Pointing at a threat row brackets the sample it changes.

@@ -899,7 +899,11 @@ local function WriteNumbers(on)
 	if type(write) ~= "function" then
 		return
 	end
-	pcall(write, "countdownForCooldowns", on and "1" or "0")
+	if ns.GameWrite then
+		ns.GameWrite("countdownForCooldowns", write, "countdownForCooldowns", on and "1" or "0")
+	else
+		pcall(write, "countdownForCooldowns", on and "1" or "0")
+	end
 	Preview(KEY .. ".cdFont")
 end
 

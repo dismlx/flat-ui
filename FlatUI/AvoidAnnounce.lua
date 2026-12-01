@@ -1483,6 +1483,22 @@ local function Test()
 	end
 end
 
+function ns.AnnounceSend(text, chatType, target)
+	local info = C_ChatInfo
+	local fn = type(info) == "table" and not IsSecret(info) and info.SendChatMessage or nil
+	if type(fn) ~= "function" then
+		fn = _G.SendChatMessage
+	end
+	if type(fn) ~= "function" then
+		return false, "the game gives no way to send a chat line"
+	end
+	local ok, err = pcall(fn, text, chatType, nil, target)
+	if not ok then
+		return false, tostring(err)
+	end
+	return true
+end
+
 function ns.AnnounceKicksChanged()
 	Run(Apply)
 	if type(ns.CastLandSync) == "function" then

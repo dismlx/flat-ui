@@ -1,6 +1,6 @@
 local ADDON_NAME, ns = ...
 
-local MODULE_ORDER = { "nameplates", "combattext", "actionbars", "resource", "ownbuffs", "swing", "castbars", "cooldowns", "trackers", "defensives", "absorbs", "charges", "partycd", "enemycd", "windows", "bags", "unitframes", "hud", "chat", "trinkets", "movers", "barblock", "blocks", "tooltip", "errands", "questlines", "datapanels", "threat", "pulse", "healermana", "consumables", "consumebar", "mount", "grouptools", "pingbar", "fonts", "fade", "hide" }
+local MODULE_ORDER = { "nameplates", "combattext", "actionbars", "resource", "ownbuffs", "swing", "castbars", "cooldowns", "trackers", "defensives", "absorbs", "charges", "partycd", "enemycd", "windows", "bags", "unitframes", "hud", "chat", "trinkets", "movers", "barblock", "blocks", "tooltip", "errands", "questlines", "warlock", "datapanels", "threat", "pulse", "healermana", "consumables", "consumebar", "mount", "grouptools", "pingbar", "killflourish", "fonts", "fade", "hide" }
 local LEGACY_MODULES = { "nameplates", "actionbars", "resource", "swing", "castbars" }
 local MAX_FAILURES = 5
 local MAX_PART_FAILURES = 3
@@ -470,7 +470,11 @@ function ns.CVarSet(def, value, quiet)
 	end
 	local kept
 	ns.OutOfCombat(function()
-		pcall(C_CVar.SetCVar, def.cvar, text)
+		if type(ns.GameWrite) == "function" then
+			ns.GameWrite(def.cvar, C_CVar.SetCVar, def.cvar, text)
+		else
+			pcall(C_CVar.SetCVar, def.cvar, text)
+		end
 		local now = ns.CVarGet(def)
 		kept = now
 		refused[def.cvar] = not Same(now, value) or nil
@@ -1305,7 +1309,7 @@ local function PaintNow(outline)
 	if r == nil then
 		shown = shown and (outline.kept or not ns.Borderless())
 		if dark then
-			r, g, b = ns.WindowColour("general.border")
+			r, g, b = ns.ThemeEdgeRGB(outline)
 		elseif area then
 			r, g, b = ns.Colour(area .. "." .. prefix .. "Border")
 		else
@@ -1329,7 +1333,7 @@ local function PaintNow(outline)
 	if outline.fr ~= nil then
 		br, bg, bb, ba = outline.fr, outline.fg, outline.fb, outline.fa
 	elseif dark then
-		br, bg, bb = ns.WindowColour("general.backdrop")
+		br, bg, bb = ns.ThemeBackRGB(outline)
 		ba = ns.WindowOpacity(outline.backAlpha or ns.OutlineBackdropAlpha(outline))
 	elseif area and ns.Get(area .. "." .. prefix .. "Back") ~= nil then
 		br, bg, bb = ns.Colour(area .. "." .. prefix .. "Back")
@@ -1609,6 +1613,39 @@ function ns.OutOfCombat(fn)
 	end
 end
 
+local scaleSignal = { subs = {}, pending = false }
+
+function ns.OnScaleChanged(fn)
+	if type(fn) == "function" then
+		scaleSignal.subs[#scaleSignal.subs + 1] = fn
+	end
+end
+
+function scaleSignal.Pass()
+	ns.OutOfCombat(function()
+		scaleSignal.pending = false
+		for _, fn in ipairs(scaleSignal.subs) do
+			local ok, err = pcall(fn)
+			if not ok and not scaleSignal.failed then
+				scaleSignal.failed = true
+				geterrorhandler()(err)
+			end
+		end
+	end)
+end
+
+function ns.ScaleSignal()
+	if scaleSignal.pending then
+		return
+	end
+	scaleSignal.pending = true
+	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+		C_Timer.After(0, scaleSignal.Pass)
+	else
+		scaleSignal.Pass()
+	end
+end
+
 function ns.ResizeAll()
 	if resizePending then
 		return
@@ -1624,6 +1661,7 @@ function ns.ResizeAll()
 				ns.Try(key, modules[key].Resized)
 			end
 		end
+		ns.ScaleSignal()
 	end)
 end
 
@@ -2149,6 +2187,14 @@ function ns.StatusLines()
 	if scale then
 		lines[#lines + 1] = scale
 	end
+	local others = ns.OthersStatus and ns.OthersStatus()
+	if others then
+		lines[#lines + 1] = others
+	end
+	local given = ns.GiveBackStatus and ns.GiveBackStatus()
+	if given then
+		lines[#lines + 1] = given
+	end
 	local sparkle = ns.SparkleStatus and ns.SparkleStatus()
 	if sparkle then
 		lines[#lines + 1] = sparkle
@@ -2302,8 +2348,16 @@ local function UnitsHere(options)
 	if type(ns.ScaleWanted) == "function" then
 		local ok, scale = ns.Viewing(type(options) == "table" and options or {}, ns.ScaleWanted)
 		if ok and Finite(scale) and scale > 0 then
+			if type(ns.ScaleApplied) == "function" then
+				local applied = ns.ScaleApplied(scale)
+				scale = Finite(applied) and applied > 0 and applied or scale
+			end
 			return ScreenUnits(width, height, scale)
 		end
+	end
+	local game = type(ns.ScaleGame) == "function" and ns.ScaleGame() or nil
+	if Finite(game) and game > 0 then
+		return ScreenUnits(width, height, game)
 	end
 	return width, height
 end
@@ -3479,6 +3533,13 @@ SlashCmdList["FLATUI"] = function(msg)
 		end
 		return
 	end
+	if text == "giveback" and type(ns.GiveBackCommand) == "function" then
+		local ok, err = pcall(ns.GiveBackCommand)
+		if not ok then
+			geterrorhandler()(err)
+		end
+		return
+	end
 	if verb and verb:lower() == "lava" and type(ns.LavaCommand) == "function" then
 		local ok, err = pcall(ns.LavaCommand, rest)
 		if not ok then
@@ -3632,6 +3693,7 @@ SlashCmdList["FLATUI"] = function(msg)
 		print("/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you")
 		print("/flatui cvar - each game setting row: value, default, secure flag")
 		print("/flatui cvar check - whether each of those can be changed, out of combat")
+		print("/flatui giveback - puts back the game's own settings, action bars and Edit Mode layout Flat UI changed, so Flat UI can be turned off")
 		for _, key in ipairs(MODULE_ORDER) do
 			for _, line in ipairs(modules[key] and modules[key].help or {}) do
 				print(line)

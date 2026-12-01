@@ -568,6 +568,13 @@ function W.Build()
 	return frame
 end
 
+ns.OnScaleChanged(function()
+	local frame = W.frame
+	if frame and frame:IsShown() and not W.fighting then
+		W.Update()
+	end
+end)
+
 function W.At(object, y, x)
 	object:ClearAllPoints()
 	object:SetPoint("TOPLEFT", W.frame, "TOPLEFT", x or PAD, -y)
