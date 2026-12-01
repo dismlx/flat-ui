@@ -2,6 +2,11 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.59",
+		lines = {},
+		rows = {},
+	},
+	{
 		version = "0.5.58",
 		lines = {
 			"Group tools: new row \001Ground markers\002 (on), under \001Buttons\002 on the \001Group tools\002 page. The bar now has the eight ground markers and a clear for them, after the raid markers, or in a row of their own with \001Markers above the rest\002. Left-click one, then click a spot on the ground to place it; right-click takes it away and the clear takes them all away, also in a fight. A marker on the ground lights up in its colour. In a party anyone can place them, in a raid only the leader and assistants; otherwise they are greyed and the tooltip says why.",
@@ -197,16 +202,5 @@ ns.WhatsNewData = {
 		rows = {
 			"panel.newMarks",
 		},
-	},
-	{
-		version = "0.5.53",
-		lines = {
-			"Combat text: \001Announce grounded spells\002 now catches the spells your Grounding Totem takes. The totem takes one harmful spell cast at you or a party member near it every 10 seconds and stays up unless that spell does damage, so the line now comes as the totem's effect, the Grounding Totem Effect buff, leaves you or a party member early, also while you move, and not only as the totem dies. When the game hides the spell in a fight, or two spells could have been taken, it says \"Grounded a spell from Fizzle\"; nothing is sent when no enemy cast at your side was seen at that moment. An enemy's cast is seen only while that enemy is your target or focus or shows a nameplate, so turn on enemy nameplates for it.",
-			"Combat text: \001Announce when you are interrupted\002 and \001Announce grounded spells\002 now start at \001Only me\002; a saved \001Off\002 stays off. With \001Only me\002 their lines show in your own chat window wherever you are: alone, in the world, in a battleground or an arena. Their group chats now also reach your arena team; a battleground still gets nothing.",
-			"Combat text: new command /flatui announce trace writes a short line in your own chat window for each step of a Grounding Totem announce, until you type it again: the totem going up or down, its effect seen, gone or hidden by the game, the enemy casts heard, and why a line was or was not sent. /flatui announce says whether it is on.",
-			"Combat text: /flatui announce test also shows \"Grounded a spell from Fizzle\", and says that \001Announce when you are interrupted\002 and \001Announce grounded spells\002 at \001Only me\002 show in your own chat window, in a group or not.",
-			"Proc alerts: while a shaman's Clearcasting is up, Chain Lightning, Earth Shock, Flame Shock and Frost Shock glow on your action buttons, with \001Glow on the action button\002 on (off at first, under \001Glow\002 on the \001Proc alerts\002 tab of \001Trackers\002). Lightning Bolt and the other spells stay dark, so the glow points at the casts that make the most of the free mana.",
-		},
-		rows = {},
 	},
 }
