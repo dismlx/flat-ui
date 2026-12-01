@@ -148,13 +148,15 @@ function ns.GiveBackNow()
 		return false
 	end
 	state.given = true
-	local back, kept, notes = {}, {}, {}
+	local back, kept, notes, later = {}, {}, {}, {}
 	for _, part in ipairs(state.parts) do
 		local ok, result, note = pcall(part.back)
 		if not ok or result == "kept" then
 			kept[#kept + 1] = part.label
 		elseif result == "back" then
 			back[#back + 1] = part.label
+		elseif result == "later" then
+			later[#later + 1] = part.label
 		end
 		if ok and type(note) == "string" then
 			notes[#notes + 1] = note
@@ -166,12 +168,14 @@ function ns.GiveBackNow()
 	local parts = {}
 	if #back > 0 then
 		parts[#parts + 1] = ("gave back the game's own %s."):format(Joined(back))
-	elseif #kept == 0 then
+	elseif #later == 0 and #kept == 0 then
 		parts[#parts + 1] = "nothing of the game's setup was changed, so there is nothing to give back."
 	end
-	if #kept > 0 then
-		local text = ("the game did not take back %s; set it in the game's options."):format(Joined(kept))
-		parts[#parts + 1] = #parts == 0 and text or (text:gsub("^%l", string.upper))
+	for _, line in ipairs({ { later, "the game's own %s come back at the next reload." }, { kept, "the game did not take back %s; set it in the game's options." } }) do
+		if #line[1] > 0 then
+			local text = line[2]:format(Joined(line[1]))
+			parts[#parts + 1] = #parts == 0 and text or (text:gsub("^%l", string.upper))
+		end
 	end
 	if #notes > 0 then
 		local text = Joined(notes)
