@@ -555,11 +555,14 @@ local function Make(entry)
 	end
 end
 
-local function Place(entry)
+local function Place(rec, entry)
 	local own = entry.own
 	local pos = Opt(entry.role == "health" and "healthTextPos" or "powerTextPos")
 	if ANCHOR[pos] == nil then
 		pos = "centre"
+	end
+	if entry.role == "health" and rec.nameInBar == true then
+		pos = "right"
 	end
 	if own.pos ~= pos then
 		own.pos = pos
@@ -629,7 +632,7 @@ local function Fill(job)
 		Leave(own)
 		return
 	end
-	Place(entry)
+	Place(rec, entry)
 	if hover then
 		Enter(own)
 	else
@@ -710,7 +713,7 @@ local function Settle(rec, entry, on)
 		end
 	else
 		live[entry] = rec
-		Place(entry)
+		Place(rec, entry)
 		ns.TextStyle(entry.own.text, entry.textSpec)
 		Fill({ rec = rec, entry = entry })
 	end

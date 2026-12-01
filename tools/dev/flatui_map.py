@@ -1290,7 +1290,7 @@ AREAS = [
         PanelTabs PanelHome PanelPreview PanelNew WhatsNewData WhatsNew TestMode TestUnits TestHud"""),
     ("setup", "Setup", "SetupSteps SetupProfiles SetupStops Setup SetupWalk SetupWelcome SetupBars"),
     ("unitframes", "Unit frames", """ClassData UnitFrames UnitFramePortrait UnitFrameLevel UnitFrameCells UnitFrameLooks
-        UnitFrameHead UnitText UnitParts UnitExtras UnitFrameSpots UnitTrail UnitGroupMarks UnitDruidMana UnitManaRule UnitPetTarget UnitTotems UnitHots HealthColour
+        UnitFrameHead UnitText UnitParts UnitPartyBars UnitExtras UnitFrameSpots UnitTrail UnitGroupMarks UnitDruidMana UnitManaRule UnitPetTarget UnitTotems UnitHots HealthColour
         PetFrameSize UnitGroupGame"""),
     ("nameplates", "Nameplates, combat text and cast bars", """Nameplates PlateThreat PlateColours PlateThreatLook PlateText
         PlateClick PlateThreatText PlateSlip PlateOverpower PlateQuest PlateCombo PlateTarget PlateMark PlatePaint PlateSpread CombatBurst CombatTextSpells CombatText ScrollText CombatCues PetCues AvoidAnnounce KillFlourishArt KillFlourish Bars CastTime CastTicks CastRank

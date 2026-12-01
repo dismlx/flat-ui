@@ -913,6 +913,29 @@ local function Settings(root)
 	return g
 end
 
+local function PartyDown(L, s)
+	L.stretchDown = L.on and s.kind == "party" and (not L.power or L.powerFaded) or false
+	L.stretchLeft = L.on and s.kind == "party" and L.none == true or false
+	if not L.stretchDown then
+		return
+	end
+	L.nameInBar = L.nameTop ~= nil and not L.rowOn
+	if L.nameInBar then
+		L.healthTop = L.nameTop
+	end
+	L.healthBottom = L.powerTop + L.size.power
+	L.bottom = L.healthBottom
+	L.size = { bar = L.size.bar, health = L.healthBottom - L.healthTop, power = L.size.power }
+end
+
+local function PartyLeft(L, start, apart)
+	if L.stretchLeft then
+		L.size = { bar = L.size.bar + L.side + apart, health = L.size.health, power = L.size.power }
+		L.barsLeft, L.cell = start, false
+	end
+	return L.size.bar
+end
+
 local function Layout(o, g)
 	local k, s = o.k, o.s
 	local size = SIZE[k.group]
@@ -959,10 +982,11 @@ local function Layout(o, g)
 	L.healthBottom = y + size.health
 	L.powerTop = L.healthBottom + drop
 	L.bottom = L.power and (L.powerTop + size.power) or L.healthBottom
+	PartyDown(L, s)
 	L.picTop = L.healthTop
 	if L.tall then
 		L.picTop = L.rowTop + inside
-	elseif not L.rowOn and not L.large and not L.boss and not L.nameless then
+	elseif not L.rowOn and not L.large and not L.boss and not L.nameless and not L.nameInBar then
 		L.picTop = L.nameTop + inside
 	end
 	L.side = math.max(L.bottom - L.picTop, 4)
@@ -973,6 +997,7 @@ local function Layout(o, g)
 	elseif L.cell then
 		L.barsLeft = start + L.side + apart
 	end
+	bar = PartyLeft(L, start, apart)
 	if L.rowOn and L.joined and L.cell and not L.tall then
 		L.rowLeft, L.rowWidth = start, L.side + apart + bar
 	elseif L.rowOn and L.joined then
@@ -1337,6 +1362,9 @@ function E.bars(o, g, L)
 			local at, offset = "CENTER", 0
 			if mode ~= "game" and L.on then
 				local pos = Get(role .. "TextPos")
+				if role == "health" and L.nameInBar then
+					pos = "right"
+				end
 				at = pos == "left" and "LEFT" or pos == "right" and "RIGHT" or "CENTER"
 				offset = pos == "left" and 3 or pos == "right" and -3 or 0
 			end
@@ -1412,7 +1440,9 @@ function E.row(o, g, L)
 			Solid(o.rMark, rr, rg, rb, 1)
 		end
 	else
-		if L.nameTop ~= nil then
+		if L.nameInBar then
+			Box(row, o.root, L.barsLeft + ROW.pad, L.healthTop + (size.health - NAMEH) / 2, (size.bar - 2 * ROW.pad) * 0.6, NAMEH)
+		elseif L.nameTop ~= nil then
 			Box(row, o.root, L.barsLeft, L.nameTop, size.bar, NAMEH)
 		end
 		for _, texture in ipairs({ o.rBase, o.rGrad, o.rFill, o.rMark }) do

@@ -287,6 +287,14 @@ local function NotHealer(rec)
 	return rec.kind == "party" and Opt("partyPowerFor") == "healer" and NOT_HEALER[X.role(X.unitOf(rec))] == true
 end
 
+function X.powerHidden(rec)
+	local row = POWER_ROWS[rec.kind]
+	if row == nil or rec.parts.power == nil or Off(POWER) or not X.active(rec) then
+		return false
+	end
+	return Opt(row) == false or Empty(rec) or NotHealer(rec)
+end
+
 local function Power(rec, on)
 	local row, bar = POWER_ROWS[rec.kind], rec.parts.power
 	if row == nil or bar == nil then

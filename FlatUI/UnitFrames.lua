@@ -858,7 +858,7 @@ function ROW.none(rec)
 end
 
 function ROW.named(rec, rowOn)
-	return not rowOn and rec.parts.nameText ~= nil and not LARGE[rec.kind] and not ROW.none(rec)
+	return not rowOn and rec.parts.nameText ~= nil and not LARGE[rec.kind] and not ROW.none(rec) and rec.nameInBar ~= true
 end
 
 local function RowOn(rec)
@@ -968,7 +968,8 @@ local function LayoutKey(rec)
 	local rowOn = RowOn(rec)
 	local level, pvp = Rooms(rec, rowOn)
 	return table.concat({ tostring(ns.Pixels(rec.frame, ns.Get("general.thickness"))), tostring(rowOn), level, pvp, tostring(Opt("smallTextSize")), tostring(Opt("portraitSize")), tostring(ROW.at(rec)), tostring(Opt("powerWidth")), tostring(Opt("nameRoom")), tostring(Opt("powerSpace")),
-		tostring(Opt("frameStyle")), tostring(FRAME.want(rec)), tostring(FRAME.cell(rec)), tostring(FRAME.powerOn(rec)), tostring(FRAME.gap(rec)) }, ":")
+		tostring(Opt("frameStyle")), tostring(FRAME.want(rec)), tostring(FRAME.cell(rec)), tostring(FRAME.powerOn(rec)), tostring(FRAME.gap(rec)),
+		tostring(ns.UnitFrameExtra.barsKey and ns.UnitFrameExtra.barsKey(rec)) }, ":")
 end
 
 function FRAME.place(rec, g, rowOn)
@@ -3412,6 +3413,8 @@ ns.UnitFrameExtra.outline = ShowOutline
 ns.UnitFrameExtra.colourOutline = ColourOutline
 ns.UnitFrameExtra.colour = Colour
 ns.UnitFrameExtra.joined = FRAME.joined
+ns.UnitFrameExtra.wantJoined = FRAME.want
+ns.UnitFrameExtra.gap = FRAME.gap
 ns.UnitFrameExtra.tapped = FRAME.tapped
 ns.UnitFrameExtra.reaction = FRAME.reaction
 ns.UnitFrameExtra.body = function(rec)
