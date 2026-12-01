@@ -246,6 +246,7 @@ Guide: [Chat and windows](Chat-and-windows)
 | `/flatui copy` | Opens a box with the last 50 chat lines heard, ready to copy |
 | `/flatui copy 200` | The same with up to 200 lines |
 | `/flatui windows` | Lists each window and whether it is styled |
+| `/flatui windows art` | Lists the game art still shown in the open windows |
 
 ## Bags and items
 

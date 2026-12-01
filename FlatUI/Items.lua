@@ -119,6 +119,10 @@ local function OnTitleColour(frame)
 	end
 end
 
+function Items.Mirror(frame, text, live)
+	Items.mirrored = ns.WindowArtTitle(frame, text, live) == true
+end
+
 function Items.Title(frame, on)
 	local text = TitleOf(frame)
 	if text == nil then
@@ -126,6 +130,11 @@ function Items.Title(frame, on)
 	end
 	local spec = {}
 	local live = on and not refused.titles
+	Items.mirrored = false
+	local mirrored = ns.WindowArtTitle ~= nil and ns.EachPart(KEY, "window titles", Items.Mirror, frame, text, live) == true and Items.mirrored
+	if mirrored then
+		live = false
+	end
 	if live then
 		spec.percent = Opt("titleSize")
 		local r, g, b = ns.WindowTitleRGB()
@@ -419,7 +428,7 @@ local function Place(text, button, entry)
 end
 
 local function Fill(text, record, r, g, b, words)
-	local size = Opt("ilvlSize")
+	local size = GEAR[record.kind] and ns.ThemeStock(KEY .. ".ilvlSize", 11) or Opt("ilvlSize")
 	if record.levelSize ~= size and record.levelFile then
 		if not pcall(text.SetFont, text, record.levelFile, size, "OUTLINE") then
 			Refuse(PART, "Windows: item level stopped, the game refused the font of an item level.")
@@ -753,6 +762,10 @@ function Items.OwnLevel()
 		own.text = text
 	end
 	local colour = Opt("ilvlColour") == "gold" and GOLD or WHITE
+	local qr, qg, qb = ns.ThemeQuietRGB()
+	if Opt("ilvlColour") == "quality" and ns.Finite(qr) and ns.Finite(qg) and ns.Finite(qb) then
+		colour = { qr, qg, qb }
+	end
 	pcall(own.text.SetTextColor, own.text, colour[1], colour[2], colour[3], 1)
 	pcall(own.text.SetText, own.text, AverageWords(level))
 	pcall(own.text.Show, own.text)

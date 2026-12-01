@@ -328,17 +328,22 @@ end
 
 function LS.SetField(row, field, value)
 	if type(field) == "number" and type(row.settings) == "table" then
+		local hidden = false
 		for index, entry in ipairs(row.settings) do
-			if type(entry) == "table" and entry.setting == field then
-				if value == nil then
-					table.remove(row.settings, index)
-				else
-					entry.value = value
+			if type(entry) == "table" then
+				if ns.IsSecret(entry.setting) then
+					hidden = true
+				elseif entry.setting == field then
+					if value == nil then
+						table.remove(row.settings, index)
+					else
+						entry.value = value
+					end
+					return
 				end
-				return
 			end
 		end
-		if value ~= nil then
+		if value ~= nil and not hidden then
 			row.settings[#row.settings + 1] = { setting = field, value = value }
 		end
 		return
@@ -489,13 +494,34 @@ local function BuildNotice()
 	return { frame = frame, button = button, text = text }
 end
 
+local watching = false
+
+local function EditModeTurned()
+	LS.EditModeChanged()
+end
+
+local function Watch()
+	if watching then
+		return true
+	end
+	local manager = EditModeManagerFrame
+	if type(manager) ~= "table" then
+		return false
+	end
+	local entered = ns.Follow(manager, "EnterEditMode", EditModeTurned) == true
+	local exited = ns.Follow(manager, "ExitEditMode", EditModeTurned) == true
+	watching = entered and exited
+	return watching
+end
+
 local function ShowNotice()
 	if InCombatLockdown() then
 		ns.OutOfCombat(ShowNotice)
 		return
 	end
 	local wanted = next(pending) ~= nil or next(wr.pending) ~= nil or next(wr.unwrite) ~= nil
-	if wanted and not notice then
+	local editing = (wanted or notice ~= nil) and Watch() and ns.EditModeOpen()
+	if wanted and not editing and not notice then
 		notice = BuildNotice()
 	end
 	if notice then
@@ -506,7 +532,8 @@ local function ShowNotice()
 				notice.frame:SetWidth(math.max(330, math.ceil(width) + 90))
 			end
 		end
-		notice.frame:SetShown(wanted or notice.saved == true)
+		notice.held = editing and wanted
+		notice.frame:SetShown(not editing and (wanted or notice.saved == true))
 	end
 end
 
@@ -622,6 +649,7 @@ local function Flush()
 	LS.Invalidate()
 	if ns.EditModeOpen() then
 		flat.recheck = flat.recheck or again
+		ShowNotice()
 		return
 	end
 	local info, count, entry = Load()
@@ -757,8 +785,11 @@ local function Flush()
 				changed = true
 			end
 		else
-			if was ~= nil then
+			local kind, old, sign = Refusal(was), RefusedSign(was), SignOf(wr.list[id])
+			if was ~= nil and (not kind or (old and sign and old ~= sign)) then
 				tried[mark] = nil
+			end
+			if was ~= nil and (not kind or wr.refused[id]) then
 				wr.kept[id] = true
 			end
 			wr.refused[id] = nil
@@ -781,7 +812,7 @@ local function Flush()
 		end
 	end
 	flat.want = copyNow and any
-	if changed or flat.want ~= wasWant then
+	if changed or flat.want ~= wasWant or (notice and notice.held) then
 		Changed()
 	end
 end
@@ -818,6 +849,10 @@ function LS.Recheck()
 		queued = true
 		Soon(Flush)
 	end
+end
+
+function LS.EditModeChanged()
+	ShowNotice()
 end
 
 function LS.Unwrite(id, forget)
@@ -992,6 +1027,7 @@ function LS.Apply()
 	local info, count, entry = Load()
 	local records = Records()
 	if not info or not records then
+		print("Edit Mode has no layouts to save into right now.")
 		return false
 	end
 	local presetLayout = Foreign(entry, info.activeLayout, count)
@@ -1227,6 +1263,10 @@ function LS.Status()
 	end
 	for name in pairs(refused) do
 		lines[#lines + 1] = ("%s: Edit Mode did not take the saved spot, so it goes back to the game's spot in a fight."):format(ns.MoverLabel(name) or name)
+	end
+	local fit = type(ns.EditModeFitStatus) == "function" and ns.EditModeFitStatus() or nil
+	if fit then
+		lines[#lines + 1] = fit .. "."
 	end
 	table.sort(lines)
 	return lines

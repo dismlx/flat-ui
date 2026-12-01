@@ -186,6 +186,7 @@ function U.MakeBar(frame)
 	V.title = U.Label(bar, "GameFontHighlight")
 	V.title:SetPoint("LEFT", bar, "LEFT", K.PAD, 0)
 	V.title:SetText(T.TITLE)
+	ns.ThemeTitle(V.title, { dark = "QUEST LINES", flat = T.TITLE })
 	local close = U.Own(CreateFrame("Button", nil, bar))
 	close:SetSize(K.CLOSE, K.CLOSE)
 	close:SetPoint("RIGHT", bar, "RIGHT", -6, 0)
@@ -736,6 +737,7 @@ function P.Paint()
 		return
 	end
 	V.title:SetText(L.sample and T.SAMPLE or T.TITLE)
+	ns.ThemeTitle(V.title, { dark = "QUEST LINES", flat = L.sample and T.SAMPLE or T.TITLE })
 	local line = L.D.lines[V.key or "set2"]
 	V.about:SetText(line.about)
 	U.Colour(V.about, TONE.dim)

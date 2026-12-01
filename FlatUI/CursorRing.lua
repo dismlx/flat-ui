@@ -1,6 +1,7 @@
 local ADDON_NAME, ns = ...
 
 local TEXTURE = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\Ring.tga"
+local FINE = { FILE = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\RingFine.tga", ALPHA = 0.6 }
 local MODES = { always = true, combat = true, shake = true }
 local FIGHT_EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
 local CAST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED",
@@ -38,6 +39,8 @@ local shake = { turns = {} }
 local grow
 local grownScale = 1
 local previewUntil
+local trail = { on = false }
+local swipeFiles = {}
 
 local function Mode()
 	local mode = ns.Get("general.cursorRing")
@@ -94,6 +97,20 @@ local function Follow(frame)
 	lastX, lastY, lastScale = x, y, scale
 	frame:ClearAllPoints()
 	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+	if trail.on and ns.CursorTrailDrop ~= nil then
+		local okSize, width = pcall(frame.GetWidth, frame)
+		local okLevel, level = pcall(frame.GetFrameLevel, frame)
+		if okSize and ns.Finite(width) then
+			ns.CursorTrailDrop(x / scale * grownScale, y / scale * grownScale, width * grownScale, (shownAlpha or 0) * FINE.ALPHA, trail.r, trail.g, trail.b,
+				okLevel and level or nil)
+		end
+	end
+end
+
+local function TrailClear()
+	if ns.CursorTrailClear ~= nil then
+		ns.CursorTrailClear()
+	end
 end
 
 local Stop
@@ -208,6 +225,7 @@ local function Hidden(frame)
 	Settle(frame)
 	frame:Hide()
 	frame:SetScript("OnUpdate", nil)
+	TrailClear()
 end
 
 local function Tick(frame)
@@ -222,6 +240,9 @@ local function Tick(frame)
 	if now ~= looking then
 		looking = now
 		lastX = nil
+		if now then
+			TrailClear()
+		end
 		Settle(frame)
 		if Unseen() then
 			fade, fadeAlpha = nil, 0
@@ -283,14 +304,20 @@ local function Look()
 	if ns.Finite(size) and size > 0 then
 		ring:SetSize(size, size)
 	end
+	local dark = ns.ThemeDark ~= nil and ns.ThemeDark() == true
+	art:SetTexture(dark and FINE.FILE or TEXTURE)
 	local r, g, b
 	if ns.Get("general.cursorRingClass") == true then
 		r, g, b = ns.ClassColour()
 	end
 	if not r then
-		r, g, b = ns.Colour("general.cursorRingColour")
+		r, g, b = ns.ThemeCursorRGB()
 	end
-	art:SetVertexColor(r, g, b, 1)
+	art:SetVertexColor(r, g, b, dark and FINE.ALPHA or 1)
+	trail.on, trail.r, trail.g, trail.b = dark, r, g, b
+	if not dark then
+		TrailClear()
+	end
 end
 
 local function GcdExists()
@@ -327,6 +354,7 @@ local function Swipe(kind)
 	end
 	if type(cooldown.SetSwipeTexture) == "function" then
 		pcall(cooldown.SetSwipeTexture, cooldown, TEXTURE)
+		swipeFiles[kind] = TEXTURE
 	end
 	if kind == "gcd" then
 		cooldown:ClearAllPoints()
@@ -344,6 +372,11 @@ local function SwipeLook(kind, path)
 	local r, g, b = ns.Colour(path)
 	if type(cooldown.SetSwipeColor) == "function" then
 		pcall(cooldown.SetSwipeColor, cooldown, r, g, b, 1)
+	end
+	local file = trail.on and FINE.FILE or TEXTURE
+	if swipeFiles[kind] ~= nil and swipeFiles[kind] ~= file then
+		pcall(cooldown.SetSwipeTexture, cooldown, file)
+		swipeFiles[kind] = file
 	end
 	if kind == "gcd" then
 		local size = ns.Get("general.cursorRingSize")
@@ -600,6 +633,7 @@ function Stop(err)
 	fade = nil
 	pcall(Listen, false)
 	pcall(Progress, false)
+	pcall(TrailClear)
 	if ring then
 		pcall(ring.SetScript, ring, "OnUpdate", nil)
 		pcall(ring.Hide, ring)

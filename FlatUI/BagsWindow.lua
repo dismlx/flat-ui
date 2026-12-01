@@ -273,6 +273,12 @@ local function ClassRGB(class)
 		return nil
 	end
 	local r, g, b = colour.r, colour.g, colour.b
+	if ns.ThemeDark ~= nil and ns.ThemeDark() then
+		local tr, tg, tb = ns.ThemeClassTextRGB(class)
+		if tr then
+			r, g, b = tr, tg, tb
+		end
+	end
 	if Finite(r) and Finite(g) and Finite(b) then
 		return r, g, b
 	end
@@ -789,7 +795,14 @@ function TitleLine(w)
 	local c = CharacterOf(key)
 	local text = ClassHex(c and c.class) .. Plain(Named(key, c)) .. "|r"
 	local parts = {}
-	if which == "bank" then
+	local dark = ns.ThemeDark()
+	if dark then
+		local r, g, b = ns.WindowTitleRGB()
+		if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+			text = ("|cff%02x%02x%02x%s|r  ·  "):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5),
+				ns.ThemeTitleWords(which == "bank" and "BANK" or "BAGS")) .. text
+		end
+	elseif which == "bank" then
 		parts[#parts + 1] = Word("BANK", "Bank")
 	end
 	if not live and c then

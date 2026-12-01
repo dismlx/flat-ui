@@ -251,10 +251,11 @@ local function Cast(bar, game)
 	end
 	local shown = X.ask(tot, "IsShown") == true
 	local beside = moved[tot] == true and shown and not Off(TOT) and Opt("totSpot") == "beside"
+	local dark = job == JOBS.target and type(ns.CastDark) == "function" and ns.CastDark() == true
 	if game then
 		cast[bar] = nil
 	end
-	if cast[bar] == nil and not beside then
+	if cast[bar] == nil and not beside and not dark then
 		return
 	end
 	if InCombatLockdown() and type(ns.MaybeProtected) == "function" and ns.MaybeProtected(bar) then
@@ -267,7 +268,7 @@ local function Cast(bar, game)
 		end
 		return
 	end
-	if not beside then
+	if not beside and not dark then
 		local list = cast[bar]
 		cast[bar] = nil
 		pcall(Anchor, bar, list)
@@ -279,7 +280,7 @@ local function Cast(bar, game)
 		return
 	end
 	local small = math.abs(p[4] - CAST.small) < 0.5 or math.abs(p[4] - CAST.padSmall) < 0.5
-	if p[5] >= CAST.far then
+	if p[5] >= CAST.far and not dark then
 		return
 	end
 	local auras = X.path(parent, "TargetFrameContent", "TargetFrameContentContextual", "Auras")
@@ -288,6 +289,11 @@ local function Cast(bar, game)
 	local spot
 	if below ~= nil and below[1][1] == "TOPLEFT" and X.ask(auras, "IsShown") == true and X.number(tall) and tall > 1 then
 		spot = { { "TOPLEFT", auras, "BOTTOMLEFT", CAST.auraX, CAST.auraY } }
+	elseif dark then
+		local pic = X.path(parent, "TargetFrameContainer", "Portrait")
+		local wide = pic ~= nil and X.ask(pic, "GetWidth") or nil
+		wide = X.number(wide) and wide > 0 and wide or 58
+		spot = { { "TOPRIGHT", parent, "BOTTOMRIGHT", -(wide + GAP.tot), small and CAST.smallY or CAST.y } }
 	else
 		spot = { { "TOPLEFT", parent, "BOTTOMLEFT", small and CAST.small or CAST.x, small and CAST.smallY or CAST.y } }
 	end

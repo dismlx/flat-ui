@@ -42,7 +42,7 @@ local status = {}
 local outlines = setmetatable({}, { __mode = "k" })
 local running
 local AREAS = { nameplates = true, actionbars = true, unitframes = true, hud = true, chat = true }
-local THEMED = { windows = true, bags = true }
+local THEMED = { windows = "window", bags = "window", hud = "part", actionbars = "part", cooldowns = "part", consumebar = "part", trackers = "part", ownbuffs = "part" }
 local PREFIXES = { look = true, tip = true }
 local SUFFIXES = { Own = true, Border = true, Back = true, BackAlpha = true }
 local own = setmetatable({}, { __mode = "k" })
@@ -796,17 +796,17 @@ function ns.RestoreFill(bar)
 	return true
 end
 
-function ns.ClassColour()
-	return ns.ClassColourOf("player")
-end
-
-function ns.ClassColourOf(unit)
+local function ClassRGB(unit, text)
 	if unit == nil or UnitClass == nil or RAID_CLASS_COLORS == nil then
 		return nil
 	end
 	local ok, _, class = pcall(UnitClass, unit)
 	if not ok or IsSecret(class) or type(class) ~= "string" then
 		return nil
+	end
+	local lookup = text and ns.ThemeClassTextRGB or ns.ThemeClassRGB
+	if type(lookup) == "function" then
+		return lookup(class)
 	end
 	local colour = RAID_CLASS_COLORS[class]
 	if colour == nil or IsSecret(colour) or type(colour) ~= "table" then
@@ -817,6 +817,22 @@ function ns.ClassColourOf(unit)
 		return nil
 	end
 	return r, g, b
+end
+
+function ns.ClassColourOf(unit)
+	return ClassRGB(unit, false)
+end
+
+function ns.ClassTextColourOf(unit)
+	return ClassRGB(unit, true)
+end
+
+function ns.ClassColour()
+	return ns.ClassColourOf("player")
+end
+
+function ns.ClassTextColour()
+	return ns.ClassTextColourOf("player")
 end
 
 local function Plain(value)
@@ -1333,8 +1349,10 @@ local function PaintNow(outline)
 	if outline.fr ~= nil then
 		br, bg, bb, ba = outline.fr, outline.fg, outline.fb, outline.fa
 	elseif dark then
-		br, bg, bb = ns.ThemeBackRGB(outline)
-		ba = ns.WindowOpacity(outline.backAlpha or ns.OutlineBackdropAlpha(outline))
+		local tone
+		br, bg, bb, tone = ns.ThemeBackRGB(outline)
+		local alpha = outline.backAlpha or ns.OutlineBackdropAlpha(outline)
+		ba = tone or ((outline.themed or THEMED[outline.area] == "window") and ns.WindowOpacity(alpha) or alpha)
 	elseif area and ns.Get(area .. "." .. prefix .. "Back") ~= nil then
 		br, bg, bb = ns.Colour(area .. "." .. prefix .. "Back")
 		ba = outline.backAlpha or ns.Get(area .. "." .. prefix .. "BackAlpha") / 100
@@ -2618,6 +2636,9 @@ local function Apply(wasSpots)
 	end
 	if loggedIn and ns.CursorRingChanged then
 		ns.CursorRingChanged("general.cursorRing")
+	end
+	if loggedIn and ns.ThemeTitlesRepaint then
+		pcall(ns.ThemeTitlesRepaint)
 	end
 	if loggedIn and ns.LavaChanged then
 		ns.LavaChanged("general.lavaTimer")

@@ -198,7 +198,7 @@ local function TargetText(unit)
 		if Ask(UnitCanAttack, "player", unit) == true then
 			r, g, b = YOU_RED[1], YOU_RED[2], YOU_RED[3]
 		else
-			r, g, b = ns.ClassColourOf("player")
+			r, g, b = ns.ClassTextColourOf("player")
 		end
 	else
 		name = Ask(UnitName, target)
@@ -206,7 +206,7 @@ local function TargetText(unit)
 			return nil
 		end
 		if Ask(UnitIsPlayer, target) == true then
-			r, g, b = ns.ClassColourOf(target)
+			r, g, b = ns.ClassTextColourOf(target)
 		end
 		if not r then
 			r, g, b = ns.ReactionColour(target)
@@ -328,7 +328,7 @@ local function TargetedBy(unit)
 			local name = Ask(UnitName, member)
 			if Plain(name, "string") and name ~= "" then
 				if #names < BY_MOST then
-					local r, g, b = ns.ClassColourOf(member)
+					local r, g, b = ns.ClassTextColourOf(member)
 					names[#names + 1] = r and (Hex(r, g, b) .. name .. "|r") or name
 				else
 					more = more + 1
@@ -436,7 +436,7 @@ local function ClassLine(tooltip, data, unit)
 	if not Plain(className, "string") or className == "" then
 		return
 	end
-	local r, g, b = ns.ClassColourOf(unit)
+	local r, g, b = ns.ClassTextColourOf(unit)
 	local index = r and ClassIndex(data, className)
 	local line = index and LeftLine(tooltip, index)
 	if line then
@@ -583,7 +583,7 @@ local function CasterName(src)
 		return said
 	end
 	local function Coloured(unit, text)
-		local cr, cg, cb = ns.ClassColourOf(unit)
+		local cr, cg, cb = ns.ClassTextColourOf(unit)
 		if Plain(cr, "number") and Plain(cg, "number") and Plain(cb, "number") then
 			return Hex(cr, cg, cb) .. text .. "|r"
 		end
@@ -593,7 +593,7 @@ local function CasterName(src)
 	local r, g, b
 	if Ask(UnitIsUnit, src, "player") == true then
 		name = "You"
-		r, g, b = ns.ClassColourOf("player")
+		r, g, b = ns.ClassTextColourOf("player")
 	elseif Ask(UnitIsUnit, src, "pet") == true then
 		local mine = Coloured("player", "your pet")
 		return name and (mine .. " (" .. name .. ")") or mine
@@ -609,7 +609,7 @@ local function CasterName(src)
 		if ownerName then
 			return Coloured(owner, ownerName) .. "'s pet (" .. name .. ")"
 		elseif Ask(UnitIsPlayer, src) == true then
-			r, g, b = ns.ClassColourOf(src)
+			r, g, b = ns.ClassTextColourOf(src)
 		end
 	end
 	if not r and name ~= "You" then

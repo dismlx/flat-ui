@@ -317,12 +317,20 @@ local function RaidRow(layout)
 end
 
 local function Find(row, setting)
+	local hidden = false
 	for _, item in ipairs(row.settings) do
-		if type(item) == "table" and ns.Finite(item.setting) and item.setting == setting then
-			return item
+		if type(item) == "table" then
+			if ns.IsSecret(item.setting) then
+				hidden = true
+			elseif ns.Finite(item.setting) and item.setting == setting then
+				if ns.IsSecret(item.value) then
+					return nil, true
+				end
+				return item, false
+			end
 		end
 	end
-	return nil
+	return nil, hidden
 end
 
 local function Differs(item, want)
@@ -330,19 +338,34 @@ local function Differs(item, want)
 end
 
 local function WantedFor(layout)
-	if raid.off or not RaidOn() then
-		return false
+	if not RaidOn() then
+		return nil
 	end
 	local row = RaidRow(layout)
 	if not row then
 		return false
 	end
+	local unknown = false
 	for _, field in ipairs(FIELDS) do
-		if Differs(Find(row, FieldId(field)), FieldValue(field)) then
+		local item, hidden = Find(row, FieldId(field))
+		if hidden then
+			unknown = true
+		elseif Differs(item, FieldValue(field)) then
 			return true
 		end
 	end
+	if unknown then
+		return nil
+	end
 	return false
+end
+
+local function Sign()
+	local parts = {}
+	for index, field in ipairs(FIELDS) do
+		parts[index] = tostring(FieldId(field)) .. "=" .. tostring(FieldValue(field))
+	end
+	return table.concat(parts, ",")
 end
 
 local function WriteTo(layout, note)
@@ -357,8 +380,8 @@ local function WriteTo(layout, note)
 	local changed = false
 	for _, field in ipairs(FIELDS) do
 		local id, want = FieldId(field), FieldValue(field)
-		local item = Find(row, id)
-		if Differs(item, want) then
+		local item, hidden = Find(row, id)
+		if not hidden and Differs(item, want) then
 			local before = item and ns.Finite(item.value) and item.value or nil
 			LS.SetField(row, id, want)
 			if type(note) == "function" then
@@ -377,11 +400,12 @@ local function Call(name, ...)
 	end
 end
 
-local function SyncRaid()
+local function SyncRaid(forget)
 	local on = RaidOn()
+	local was = raid.mode
 	raid.mode = on
 	if not on then
-		Call("Unwrite", WRITER)
+		Call("Unwrite", WRITER, forget == true or was == true)
 	end
 	Call("Recheck")
 end
@@ -389,7 +413,7 @@ end
 function ns.RaidLayoutChanged()
 	raid.off = false
 	ns.ClearNote(KEY, LINES.refused)
-	SyncRaid()
+	SyncRaid(true)
 end
 
 local function Check()
@@ -434,7 +458,7 @@ local function Soon(fn)
 end
 
 if ns.LayoutSpots and type(ns.LayoutSpots.AddWriter) == "function" then
-	ns.LayoutSpots.AddWriter(WRITER, { label = "Raid frame layout", Wanted = WantedFor, Write = WriteTo })
+	ns.LayoutSpots.AddWriter(WRITER, { label = "Raid frame layout", Wanted = WantedFor, Write = WriteTo, Sign = Sign })
 end
 
 local X = ns.UnitFrameExtra

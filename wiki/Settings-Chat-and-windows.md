@@ -1,8 +1,8 @@
-Every setting of the **Chat and windows** group of the options window, 138 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
+Every setting of the **Chat and windows** group of the options window, 139 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
 
 Pages: [Chat](#chat) · [Tooltips](#tooltips) · [Windows](#windows)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.58.
 
 ## Chat
 
@@ -19,7 +19,8 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 | **Chat window background** | On |  |
 | **Chat window opacity** | 60% | Replaces the opacity in the chat window settings. Needs **Chat window background** on. |
 | **Chat tabs** | On |  |
-| **Chat tab opacity** | Selected 100%, others 60% | How bright the tab names are. Choices: As the game has it, Selected 100%, others 60%, All 100%. Needs **Chat tabs** on. |
+| **Chat tab opacity** | Selected 100%, others 60% | How bright the tabs and their names are. Choices: As the game has it, Selected 100%, others 60%, All 100%. Needs **Chat tabs** on. |
+| **Tab colour by what the window shows** | On | Each chat tab takes the colour of what its window is for, in your own chat colours: a strip along its bottom and a faint tint, brighter on the chosen tab. Whispers come first, then guild, officer, raid, instance and party, then channels (one channel in its own colour), then any other kind such as loot, then say, yell, emote or system; the combat log has a red of its own. A window that shows most kinds of chat, as the main one does, stays plain. The tab names are plain light text in place of gold. Needs **Chat tabs** on. |
 | **Chat button background** | On |  |
 | **Chat window border** | On | Needs **Chat window background** on. |
 
@@ -220,7 +221,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Theme** | Flat | Starcaller Dark Side gives the game's windows, Flat UI's own windows (bags and bank, gear comparison, item finder, trinket queue, What's new, copy boxes) and the options window near-black backgrounds and deep red borders, with titles, the chosen tab, highlights and ticked check boxes in a deep red, and a faint red glow round each window that brightens a little while you point at it. Flat UI's nameplates take its bar look too: a glowing band on health and cast bars in a near-black trough, a crimson border on your target and crimson edges on auras. Your colours below and the options window's accent stay as you set them, for Flat. Choices: Flat, Starcaller Dark Side. |
+| **Theme** | Flat | Starcaller Dark Side gives the game's windows, Flat UI's own windows (bags and bank, gear comparison, item finder, trinket queue, What's new, copy boxes) and the options window near-black backgrounds and deep red borders, with small uppercase titles in a dim grey, the chosen tab, highlights and ticked check boxes in a deep red, and a faint red glow round each window that brightens a little while you point at it. It also reaches unit frames, cast bars, tooltips, chat, the friends list, the cursor ring, the minimap and HUD, the objective tracker, the loot window and the warlock tools. Flat UI's nameplates take its bar look too: a glowing band on health and cast bars in a near-black trough, a crimson border on your target and crimson edges on auras. Your colours below and the options window's accent stay as you set them, for Flat. Own title colour still colours the titles. Choices: Flat, Starcaller Dark Side. |
 | **Window opacity** | 80% |  |
 | **Button and slot colour** | #1E1E1E |  |
 | **Highlight colour** | #D9D9D9 |  |

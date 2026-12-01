@@ -10930,11 +10930,12 @@ local PAGES = {
 		S("healermana.barHeight", "number", 16, "Bar height", "Also the height of text.", { min = 10, max = 30, step = 1, unit = " px" }),
 	} },
 	{ key = "grouptools", label = "Group tools", rows = {
-		S("grouptools.enabled", "bool", false, "Show the group tools", "A row of buttons: the eight raid markers and a clear for your target, a ready check, a role poll and a pull countdown. /flatui move places it."),
+		S("grouptools.enabled", "bool", false, "Show the group tools", "A row of buttons: the eight raid markers and a clear for your target, the eight ground markers and a clear for them, a ready check, a role poll and a pull countdown. /flatui move places it."),
 		"When it shows",
 		S("grouptools.show", "choice", "group", "Show", "A button you cannot use now is greyed, and its tooltip says why.", { choices = { { "group", "In a group" }, { "lead", "As the leader or an assistant" }, { "always", "In a group or alone" } } }),
 		"Buttons",
 		S("grouptools.marks", "bool", true, "Raid markers", "Left-click puts a marker on your target or takes it off, right-click takes it off. Shift-click marks yourself and Ctrl-click your focus, also in a fight; Shift- or Ctrl-right-click takes theirs off. The marker your target wears lights up in its colour. In a raid only the leader and assistants can mark."),
+		S("grouptools.ground", "bool", true, "Ground markers", "Left-click a marker, then click a spot on the ground to place it there; right-click takes it away, and the clear button takes them all away, also in a fight. A marker on the ground lights up in its colour. In a party anyone can place them, in a raid only the leader and assistants."),
 		S("grouptools.readyCheck", "bool", true, "Ready check", "Only the leader or an assistant can start one. During a check it shows how many are ready, and flashes as the last one answers ready; its tooltip names who is not, in class colours. The result stays 8 seconds."),
 		S("grouptools.rolePoll", "bool", true, "Role poll", "Asks everyone to pick a role. Only the leader or an assistant can start one. Once anyone in the group has picked a role, an amber number in its corner counts the members with no role, grey while you cannot start a poll. Its tooltip lists who has which role in class colours, who has none, and in a party a missing tank or healer."),
 		S("grouptools.pull", "bool", true, "Pull countdown", "Left-click counts down for the group, right-click stops it. Only the leader or an assistant can start one. While a countdown runs, it counts the seconds left, the last three in red, and flashes at 0."),
@@ -11425,8 +11426,9 @@ local PAGES = {
 		S("chat.frames", "bool", true, "Chat window background"),
 		S("chat.opacity", "number", 60, "Chat window opacity", "Replaces the opacity in the chat window settings.", { min = 0, max = 100, step = 5, unit = "%", needs = "chat.frames" }),
 		S("chat.tabs", "bool", true, "Chat tabs"),
-		S("chat.tabOpacity", "choice", "clear", "Chat tab opacity", "How bright the tab names are.", { needs = "chat.tabs",
+		S("chat.tabOpacity", "choice", "clear", "Chat tab opacity", "How bright the tabs and their names are.", { needs = "chat.tabs",
 			choices = { { "game", "As the game has it" }, { "clear", "Selected 100%, others 60%" }, { "full", "All 100%" } } }),
+		S("chat.tabByWindow", "bool", true, "Tab colour by what the window shows", "Each chat tab takes the colour of what its window is for, in your own chat colours: a strip along its bottom and a faint tint, brighter on the chosen tab. Whispers come first, then guild, officer, raid, instance and party, then channels (one channel in its own colour), then any other kind such as loot, then say, yell, emote or system; the combat log has a red of its own. A window that shows most kinds of chat, as the main one does, stays plain. The tab names are plain light text in place of gold.", { needs = "chat.tabs" }),
 		S("chat.buttons", "bool", true, "Chat button background"),
 		S("chat.frameBorder", "bool", true, "Chat window border", nil, { needs = "chat.frames" }),
 		"Chat input",
@@ -11946,7 +11948,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.57" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.58" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -12067,6 +12069,35 @@ TOC.guard(function()
 		return W.hooks == 10 and #(W.globalHooks or {}) == 10
 	end)(), W.hooks .. " " .. table.concat(W.globalHooks or {}, ","))
 	check("login: the default Custom UI scale with Scale below 65% writes the small scale of 60% once", W.setScaleCalls == 1 and near(W.scale(), 0.6), W.setScaleCalls .. " " .. tostring(W.scale()))
+end)
+
+TOC.guard(function()
+	local at = {}
+	for index, file in ipairs(FILES) do
+		at[file] = index
+	end
+	local placed = at["CursorTrail.lua"] and at["CursorTrail.lua"] + 1 == at["CursorRing.lua"] and at["SocialTint.lua"] == at["Windows.lua"] + 1
+		and at["WindowArt.lua"] == at["Items.lua"] + 1 and at["CharacterLook.lua"] == at["CharacterThorns.lua"] + 1 and at["UnitBand.lua"] == at["UnitTrail.lua"] + 1
+		and at["HudTheme.lua"] == at["Hud.lua"] - 1 and at["CastDark.lua"] == at["CastRank.lua"] + 1
+	check("toc: the seven Starcaller Dark Side files sit where their areas need them: the trail before the cursor ring, social tint after Windows.lua, window art after Items.lua, the character look after CharacterThorns.lua, unit bands after UnitTrail.lua, the HUD theme before Hud.lua and the dark cast look after CastRank.lua",
+		placed == true, table.concat(FILES, ","))
+	local handle = io.open(ADDON_DIR .. "/../tools/dev/flatui_map.py", "r")
+	local map = handle and handle:read("*a") or ""
+	if handle then
+		handle:close()
+	end
+	local areas = map:match("\nAREAS = %[(.-)\n%]") or ""
+	local loaded, mapped = {}, {}
+	for _, name in ipairs({ "UnitBand", "CastDark", "WindowArt", "CharacterLook", "SocialTint", "CursorTrail", "HudTheme" }) do
+		if loadfile(ADDON_DIR .. "/" .. name .. ".lua") == nil then
+			loaded[#loaded + 1] = name
+		end
+		if not areas:find("%f[%w]" .. name .. "%f[%W]") then
+			mapped[#mapped + 1] = name
+		end
+	end
+	check("toc: each of the seven new files compiles, so it has at most 200 locals, and is in an area of the code map", #loaded == 0 and #mapped == 0 and areas ~= "",
+		table.concat(loaded, ",") .. " | " .. table.concat(mapped, ","))
 end)
 
 TOC.guard(function()
@@ -19882,6 +19913,24 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local W = newWorld({ saved = { options = { ["windows.theme"] = "dark" } } })
+	W.login()
+	local parts = W.buttons.ActionButton3.parts
+	local back = W.backdropOn(parts.icon)
+	local dark = back and back.color and { back.color[1], back.color[2], back.color[3], back.color[4] }
+	check("action bars, Starcaller Dark Side: every button has a deep red edge one pixel wide and a near-black backing",
+		ringOf(W, parts.icon, 1, 0.478, 0.039, 0.063) and dark ~= nil and ("%.3f,%.3f,%.3f"):format(dark[1], dark[2], dark[3]) == "0.027,0.027,0.035" and #W.violations == 0,
+		dark and ("%.3f,%.3f,%.3f"):format(dark[1], dark[2], dark[3]) or "no backdrop")
+	W.change("windows.theme", "Flat")
+	W.flush()
+	local flat = back.color
+	local pr, pg, pb = W.ns.Colour("general.backdrop")
+	check("action bars: back to Flat: black edges and the page backing again, and the dark theme kept the page's backing alpha on the buttons",
+		ringOf(W, parts.icon, 1, 0, 0, 0) and near(flat[1], pr) and near(flat[2], pg) and near(flat[3], pb) and near(flat[4], dark[4]) and #W.violations == 0,
+		("%.3f,%.3f,%.3f,%.3f"):format(flat[1], flat[2], flat[3], flat[4]) .. " dark alpha " .. tostring(dark[4]))
+end)
+
+TOC.guard(function()
 	local W = newWorld()
 	W.login()
 	local ns = W.ns
@@ -21999,6 +22048,7 @@ do local PROBES = {
 	{ "chat.opacity", 30, held("chat.opacity"), "60/60", "30/30" },
 	{ "chat.tabs", false, held("chat.tabs"), "true/true", "false/false" },
 	{ "chat.tabOpacity", "All 100%", held("chat.tabOpacity"), "clear/Selected 100%, others 60%", "full/All 100%", from = "Selected 100%, others 60%" },
+	{ "chat.tabByWindow", false, held("chat.tabByWindow"), "true/true", "false/false" },
 	{ "chat.buttons", false, held("chat.buttons"), "true/true", "false/false" },
 	{ "chat.editbox", false, held("chat.editbox"), "true/true", "false/false" },
 	{ "chat.tooltips", false, held("chat.tooltips"), "true/true", "false/false" },
@@ -22184,7 +22234,7 @@ do local PROBES = {
 		"enemycd.platePlace", "enemycd.tooltips", "enemycd.soundMinimum", "threat.view", "threat.follow", "threat.grow", "threat.barTexture", "threat.mine",
 		"threat.keepMine", "threat.animate", "threat.warn", "threat.warnAt", "threat.lost", "threat.others", "threat.otherTanks", "threat.warnSound",
 		"threat.slipAt", "threat.lostSound", "healermana.grow", "healermana.barTexture", "healermana.mine", "healermana.lowAt", "healermana.drinking", "healermana.range",
-		"healermana.readyAt", "healermana.readySound", "grouptools.readySound", "grouptools.markColours", "grouptools.fade", "pingbar.enabled", "pingbar.show", "pingbar.ping",
+		"healermana.readyAt", "healermana.readySound", "grouptools.readySound", "grouptools.ground", "grouptools.markColours", "grouptools.fade", "pingbar.enabled", "pingbar.show", "pingbar.ping",
 		"pingbar.attack", "pingbar.warning", "pingbar.onMyWay", "pingbar.assist", "pingbar.cooldown", "pingbar.size", "pingbar.spacing", "pingbar.layout",
 		"pingbar.colours", "pingbar.keys", "pingbar.fade", "windows.theme", "windows.bookPages", "windows.questPages", "windows.guideSkin", "windows.polestarSkin", "windows.bagKey",
 		"windows.durabilitySlots", "windows.thorns", "windows.thornsZero", "windows.statTips", "bags.enabled", "bags.view", "bags.columns", "bags.bankColumns",
@@ -22435,6 +22485,216 @@ for _, row in ipairs(ALL) do
 	end
 end
 check("probes: every setting of the panel has one", #missingProbe == 0, table.concat(missingProbe, " ")) end
+
+TOC.guard(function()
+	local SYMBOL = { 6, 4, 3, 7, 1, 2, 5, 8 }
+	local COLOUR = { [1] = { 1, 0.92, 0 }, [8] = { 0.98, 0.98, 0.98 }, [6] = { 0, 0.71, 1 } }
+	local function world(options)
+		local all = { ["grouptools.enabled"] = true, ["grouptools.show"] = "always" }
+		for key, value in pairs(options or {}) do
+			all[key] = value
+		end
+		local W = newWorld({ saved = { options = all } })
+		local env = W.env
+		W.grouped, W.raid, W.lead, W.active = true, false, true, {}
+		env.IsInGroup = function() return W.grouped end
+		env.IsInRaid = function() return W.raid end
+		env.UnitIsGroupLeader = function() return W.lead end
+		env.UnitIsGroupAssistant = function() return false end
+		env.IsEveryoneAssistant = function() return false end
+		env.PlaceRaidMarker = function() end
+		env.ClearRaidMarker = function() end
+		env.IsRaidMarkerSystemEnabled = function() return true end
+		env.IsRaidMarkerActive = function(index) return W.active[index] == true end
+		env.C_Timer.NewTicker = function(delay, fn)
+			local ticker = { delay = delay, fn = fn }
+			function ticker.Cancel() ticker.cancelled = true end
+			return ticker
+		end
+		W.login()
+		W.flush()
+		return W, W.ns.GroupTools
+	end
+	local function of(G, kind)
+		local list = {}
+		for _, entry in ipairs(G.buttons) do
+			if entry.kind == kind then
+				list[#list + 1] = entry
+			end
+		end
+		return list
+	end
+	local function shown(W, entry)
+		return W.rawOf[entry.frame].shown == true and W.rawOf[entry.cover].shown == true
+	end
+	local function at(W, entry)
+		local p = W.rawOf[entry.frame].points[1]
+		return p and p[4], p and -p[5]
+	end
+	local function tick(G)
+		local ticker = G.groundTicker
+		if ticker and not ticker.cancelled then
+			ticker.fn()
+		end
+	end
+	local function lit(entry, colour)
+		local o = entry.outline
+		return o.fa == 0.35 and o.fr == colour[1] and o.fg == colour[2] and o.fb == colour[3]
+	end
+
+	local W, G = world()
+	local grounds, unground = of(G, "ground"), of(G, "unground")[1]
+	local order, cells, attrs, okAttrs = {}, {}, {}, true
+	for index, entry in ipairs(grounds) do
+		order[index] = entry.ground
+		local tc = W.rawOf[entry.art].texCoord
+		local cell = SYMBOL[entry.ground] - 1
+		cells[#cells + 1] = tc and tc[1] == (cell % 4) * 0.25 and tc[3] == math.floor(cell / 4) * 0.25 and tc[2] == tc[1] + 0.25 and tc[4] == tc[3] + 0.25 or false
+		local a = W.rawOf[entry.cover].attributes
+		okAttrs = okAttrs and a.type == "worldmarker" and a.marker == entry.ground and a.action == "set" and a["*action2"] == "clear" and a["shift-unit*"] == nil
+	end
+	local function all(list)
+		for _, value in ipairs(list) do
+			if value ~= true then
+				return false
+			end
+		end
+		return #list > 0
+	end
+	check("grouptools: eight ground markers in the order the game shows them, skull, cross, square, moon, triangle, diamond, circle and star", table.concat(order, ",") == "8,4,1,7,2,3,6,5", table.concat(order, ","))
+	check("grouptools: each ground marker shows the symbol of its index: 1 square, 2 triangle, 3 diamond, 4 cross, 5 star, 6 circle, 7 moon, 8 skull", #cells == 8 and all(cells))
+	check("grouptools: a ground marker places with a left-click and clears with a right-click through the secure worldmarker action", okAttrs)
+	local ua = W.rawOf[unground.cover].attributes
+	check("grouptools: the clear button clears every ground marker, with either button", ua.type == "worldmarker" and ua.action == "clear" and ua.marker == nil and ua["*action2"] == nil
+		and W.rawOf[unground.art].file == "Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+	local clicks = W.rawOf[grounds[1].cover].clicks or {}
+	check("grouptools: the ground marker buttons take left and right clicks on release", table.concat(clicks, ",") == "LeftButtonUp,RightButtonUp", table.concat(clicks, ","))
+	local allShown = true
+	for _, entry in ipairs(grounds) do
+		allShown = allShown and shown(W, entry)
+	end
+	check("grouptools: the ground markers and their clear show by default", allShown and shown(W, unground))
+	local clear = of(G, "clear")[1]
+	local cx, cy = at(W, clear)
+	local gx, gy = at(W, grounds[1])
+	local ux = at(W, unground)
+	local rx, ry = at(W, of(G, "check")[1])
+	check("grouptools: in a row the ground markers follow the raid markers after a gap, and the rest follows them", cy == 0 and gy == 0 and ry == 0 and gx == cx + 24 + 3 + 6
+		and ux == gx + 8 * 27 and rx == ux + 27 + 6, ("%s %s %s %s"):format(tostring(cx), tostring(gx), tostring(ux), tostring(rx)))
+	local box = W.ns.MoverKit.BY_NAME.FlatUIGroupTools
+	local start = W.rawOf[G.panel].points[1]
+	check("grouptools: the bar is as wide as its buttons and the mover box matches", W.rawOf[G.panel].width == 576 and box.width == 576 and box.widthOf == "GroupToolsWidth"
+		and W.ns.GroupToolsWidth() == 576 and start ~= nil and start[4] + 288 == W.env.UIParent:GetWidth() / 2, tostring(start and start[4]))
+	W.ns.Set("grouptools.layout", "rows")
+	W.flush()
+	gx, gy = at(W, grounds[1])
+	ux = at(W, unground)
+	rx, ry = at(W, of(G, "check")[1])
+	local mx, my = at(W, of(G, "mark")[1])
+	check("grouptools: with the markers above the rest the ground markers get their own row under the raid markers", mx == 0 and my == 0 and gx == 0 and gy == 27 and ux == 8 * 27
+		and rx == 0 and ry == 54, ("%s,%s %s,%s"):format(tostring(gx), tostring(gy), tostring(rx), tostring(ry)))
+	W.ns.Set("grouptools.layout", "column")
+	W.flush()
+	cx, cy = at(W, clear)
+	gx, gy = at(W, grounds[1])
+	local ux2, uy = at(W, unground)
+	rx, ry = at(W, of(G, "check")[1])
+	check("grouptools: in a column the ground markers follow the raid markers", cx == 0 and gx == 0 and ux2 == 0 and gy == cy + 33 and uy == gy + 8 * 27 and ry == uy + 33,
+		("%s %s %s %s"):format(tostring(cy), tostring(gy), tostring(uy), tostring(ry)))
+	W.ns.Set("grouptools.layout", "row")
+	W.flush()
+
+	local watch = G.groundTicker
+	check("grouptools: the bar watches the ground for placed markers while the ground markers show", watch ~= nil and not watch.cancelled and watch.delay == 0.5)
+	W.active[4] = true
+	tick(G)
+	local cross = grounds[2]
+	check("grouptools: a placed ground marker lights up in its colour", cross.ground == 4 and lit(cross, { 1, 0.24, 0.168 }) and not lit(grounds[1], COLOUR[8]))
+	G.Enter(cross)
+	local tipped = G.Lines(cross)
+	local _, lines = G.Lines(cross)
+	check("grouptools: its tooltip names it and says a right-click takes it away", tipped == "Cross ground marker" and lines[#lines] == "On the ground now: a right-click takes it away.", tostring(tipped) .. " | " .. table.concat(lines, " | "))
+	G.Leave(cross)
+	W.active[4] = nil
+	tick(G)
+	check("grouptools: and goes dark once it is cleared", not lit(cross, { 1, 0.24, 0.168 }) and cross.outline.fa == nil)
+	W.active[4] = true
+	tick(G)
+	W.env.IsRaidMarkerActive = function(index)
+		if index == 4 or index == 8 then
+			return SECRET
+		end
+		return W.active[index] == true
+	end
+	local quiet = pcall(tick, G)
+	check("grouptools: a secret answer keeps a lit ground marker lit and a dark one dark", quiet and lit(cross, { 1, 0.24, 0.168 }) and not lit(grounds[1], COLOUR[8]))
+	W.env.IsRaidMarkerActive = function(index) return W.active[index] == true end
+	W.active[4] = nil
+	tick(G)
+	W.ns.TestMode.On("slash")
+	W.flush()
+	tick(G)
+	local square = grounds[3]
+	G.Enter(square)
+	local _, sampled = G.Lines(square)
+	G.Leave(square)
+	check("grouptools: in test mode with nothing placed the Square ground marker is lit as a sample", square.ground == 1 and lit(square, COLOUR[6]) and not lit(cross, { 1, 0.24, 0.168 })
+		and sampled[#sampled] == "Sample: lit as it is while it lies on the ground.", table.concat(sampled, " | "))
+	W.ns.TestMode.Off("slash")
+	W.flush()
+	tick(G)
+	check("grouptools: and dark again once test mode is off", not lit(square, COLOUR[6]))
+
+	W.grouped = false
+	G.Paint()
+	check("grouptools: alone the ground markers are greyed and say why", grounds[1].usable == false and grounds[1].why == "You are not in a group." and unground.usable == false
+		and W.rawOf[grounds[1].art].desaturated == true)
+	W.grouped, W.raid, W.lead = true, true, false
+	G.Paint()
+	check("grouptools: in a raid without lead the ground markers are greyed and say only the leader and assistants can place them", grounds[3].usable == false
+		and grounds[3].why == "In a raid only the leader and assistants can place ground markers.")
+	W.raid = false
+	G.Paint()
+	check("grouptools: in a party anyone can place them", grounds[3].usable == true and unground.usable == true and W.rawOf[grounds[3].art].desaturated == false)
+	W.env.IsRaidMarkerSystemEnabled = function() return false end
+	G.Paint()
+	check("grouptools: a client with the marker system off greys them and says so", grounds[1].usable == false and grounds[1].why == "This client has no ground markers.")
+	W.env.IsRaidMarkerSystemEnabled = nil
+	W.env.PlaceRaidMarker = nil
+	G.Paint()
+	check("grouptools: a client without PlaceRaidMarker greys them and says so", grounds[1].usable == false and grounds[1].why == "This client has no ground markers.")
+	clean(W, "grouptools: ground markers")
+
+	local C = world()
+	local CG = C.ns.GroupTools
+	local cg = of(CG, "ground")
+	local cu = of(CG, "unground")[1]
+	local watched = CG.groundTicker
+	C.combat = true
+	C.fire("PLAYER_REGEN_DISABLED")
+	C.ns.Set("grouptools.ground", false)
+	C.flush()
+	check("grouptools: turning ground markers off in a fight leaves the secure buttons as they are until it ends", shown(C, cg[1]) and shown(C, cu) and #C.violations == 0, table.concat(C.violations, " | "))
+	C.combat = false
+	C.fire("PLAYER_REGEN_ENABLED")
+	C.flush()
+	local gone = true
+	for _, entry in ipairs(cg) do
+		gone = gone and C.rawOf[entry.frame].shown == false and C.rawOf[entry.cover].shown == false
+	end
+	local narrow = C.rawOf[CG.panel].points[1]
+	check("grouptools: and hides them with their clear once it ends", gone and C.rawOf[cu.cover].shown == false and C.rawOf[CG.panel].width == 327 and #C.violations == 0)
+	check("grouptools: the narrower bar stays centred and the mover box follows its width", C.ns.GroupToolsWidth() == 327 and narrow ~= nil and narrow[4] + 163.5 == C.env.UIParent:GetWidth() / 2,
+		tostring(narrow and narrow[4]))
+	check("grouptools: with no ground markers the bar stops watching the ground", watched ~= nil and watched.cancelled == true and CG.groundTicker == nil)
+	clean(C, "grouptools: ground markers in a fight")
+
+	local O = world({ ["grouptools.ground"] = false })
+	local og = of(O.ns.GroupTools, "ground")
+	check("grouptools: with ground markers off they are not on the bar and nothing watches the ground", O.rawOf[og[1].frame].shown == false and O.rawOf[og[1].cover].shown == false
+		and O.ns.GroupTools.groundTicker == nil and O.rawOf[O.ns.GroupTools.panel].width == 327)
+	clean(O, "grouptools: ground markers off")
+end)
 
 TOC.guard(function()
 	local S = scene()
@@ -24659,7 +24919,7 @@ local W_PROBES = {
 		S.W.win.updateBags()
 		return tostring(wraw(S.W, slot.NewItemTexture).shown) .. tostring(wraw(S.W, slot.flash).shown)
 	end, "truetrue", "falsefalse", prep = IP.glow, saved = { options = { ["bags.enabled"] = false } } },
-	{ "windows.theme", "Starcaller Dark Side", function(S) return wedge(S, "CharacterFrame") .. "|" .. wedge(S, "ContainerFrame1") end, "0.00,0.00,0.00|0.00,0.00,0.00", "0.48,0.04,0.06|0.48,0.04,0.06", from = "Flat" },
+	{ "windows.theme", "Starcaller Dark Side", function(S) return wedge(S, "CharacterFrame") .. "|" .. wedge(S, "ContainerFrame1") end, "0.00,0.00,0.00|0.00,0.00,0.00", "0.24,0.04,0.06|0.24,0.04,0.06", from = "Flat" },
 	{ "windows.questPages", false, function(S) return tostring(S.W.cvars.questTextContrast) end, "4", "0", prep = function(W) W.cvars.questTextContrast = "0" end },
 	{ "windows.durabilitySlots", "Off", function(S) return TOC.wfont(S, "^%d+%%$") end, "shown 10%,shown 40%", "hidden 10%,hidden 40%", from = "At 50% or less",
 		prep = function(W) W.env.GetInventoryItemDurability = function(slot) if slot == 5 then return 10, 100 elseif slot == 1 then return 40, 100 end return 100, 100 end end },
@@ -24895,10 +25155,10 @@ TOC.guard(function()
 	W.change("windows.theme", "Starcaller Dark Side")
 	W.flush()
 	local dark = spec.resolve({})
-	check("guide skin: Starcaller Dark Side repaints that guide once and its colours follow: near-black, deep red border, red highlight, the arrow's light in deep red",
+	check("guide skin: Starcaller Dark Side repaints that guide once and its colours follow: near-black, deep red border, red highlight, the arrow's light in deep red, the title in the theme's dim grey",
 		P.refresh == refresh + 1 and TOC.wrgb(dark.bg) == "0.027,0.027,0.035" and dark.bg[4] >= 0.94 and TOC.wrgb(dark.windowBorder) == "0.478,0.039,0.063"
 		and TOC.wrgb(dark.accent) == "0.784,0.063,0.180" and TOC.wrgb(dark.glow) == "0.478,0.039,0.063" and TOC.wrgb(dark.pinRing) == "0.478,0.039,0.063"
-		and TOC.wrgb(dark.title) == "0.784,0.063,0.180" and TOC.wrgb(dark.panelAlt) == "0.071,0.031,0.039", P.refresh - refresh .. " " .. TOC.wrgb(dark.accent))
+		and TOC.wrgb(dark.title) == "0.541,0.529,0.573" and TOC.wrgb(dark.panelAlt) == "0.071,0.031,0.039", P.refresh - refresh .. " " .. TOC.wrgb(dark.accent) .. " " .. TOC.wrgb(dark.title))
 	W.flush()
 	check("guide skin: nothing changed, nothing repainted", P.refresh == refresh + 1)
 	local frame = W.win.frame(W.env.UIParent, nil, { name = "PolestarTestWindow", width = 300, height = 200 })
@@ -25019,6 +25279,685 @@ TOC.guard(function()
 	W.change("windows.theme", "Starcaller Dark Side")
 	W.flush()
 	check("guide windows: and deep red again", TOC.wrgb(texture.vertex, 4) == "0.784,0.063,0.180,1.000" and texture.desaturated == true and #W.errors == 0 and #W.violations == 0)
+end)
+
+function TOC.wartScene(saved)
+	local bits = {}
+	local S = wscene(saved, nil, function(W)
+		local cf = W.env.CharacterFrame
+		local title = wraw(W, wraw(W, cf).TitleContainer).TitleText
+		wraw(W, title).IsForbidden = function() return false end
+		wraw(W, title).text = "Jon"
+		bits.title = title
+		local was = W.group
+		W.group = "windows"
+		local bar, br = W.win.frame(cf, nil, { name = "FlatUITestStatusBar", objectType = "StatusBar", width = 120, height = 12 })
+		local fill = W.win.tex(bar, nil, nil)
+		W.win.tex(bar, "Border", "UI-Character-Skills-BarBorder")
+		br.colour = { 0, 0.6, 0.1 }
+		br.GetStatusBarTexture = function() return fill end
+		br.GetMinMaxValues = function() return 0, 100 end
+		br.GetStatusBarColor = function() return br.colour[1], br.colour[2], br.colour[3], 1 end
+		br.SetStatusBarColor = function(_, r, g, b) br.colour = { r, g, b } end
+		bits.bar, bits.fill = bar, fill
+		local rule = W.win.tex(cf, nil, "Options_HorizontalDivider")
+		wraw(W, rule).width, wraw(W, rule).height = 200, 4
+		bits.rule = rule
+		local panel = W.env.QuestFrameDetailPanel
+		bits.bg = W.win.tex(panel, "Bg", "QuestBG-Parchment")
+		bits.corner = W.win.tex(panel, "MaterialTopLeft", nil)
+		bits.seal = W.win.tex(panel, "SealMaterialBG", nil)
+		bits.header = W.win.font(panel, nil, { name = "QuestInfoTitleHeader" })
+		bits.body = W.win.font(panel, nil, { name = "QuestInfoDescriptionText" })
+		bits.stationery = W.win.tex(W.env.OpenMailFrame, nil, nil, { name = "OpenStationeryBackgroundLeft" })
+		W.env.QuestInfo_Display = function()
+			bits.header:SetTextColor(bits.game[1], bits.game[2], bits.game[3], 1)
+			bits.body:SetTextColor(0.1, 0.05, 0, 1)
+		end
+		bits.game = { 0.2, 0.1, 0 }
+		local tab = W.env.CharacterFrameModeTab2
+		wraw(W, wraw(W, tab).SelectedTexture).shown = true
+		bits.tab = tab
+		W.group = was
+		W.seal()
+	end)
+	S.bits = bits
+	return S
+end
+function TOC.wartMirror(W, title)
+	for _, region in ipairs(wraw(W, wraw(W, title).owner).regions) do
+		local r = wraw(W, region) or region
+		if r.addon and r.kind == "FontString" then
+			return r
+		end
+	end
+end
+function TOC.wartColour(raw)
+	local c = raw.textColour or { 1, 1, 1 }
+	return string.format("%.2f,%.2f,%.2f", c[1], c[2], c[3])
+end
+function TOC.wartTouched(W)
+	local frames, regions = wtouched(W)
+	local out = {}
+	for _, name in ipairs(frames) do
+		out[#out + 1] = "frame " .. name
+	end
+	for _, name in ipairs(regions) do
+		out[#out + 1] = "region " .. name
+	end
+	table.sort(out)
+	return table.concat(out, " ")
+end
+function TOC.wartEdge(W, target)
+	local o = W.look(target)
+	return o and string.format("%.2f,%.2f,%.2f", o.r, o.g, o.b) or "none"
+end
+function TOC.wartPaints(W, owner, layer)
+	local out = {}
+	for _, t in ipairs(wowned(W, owner)) do
+		if t.layer == layer and t.color then
+			out[#out + 1] = t
+		end
+	end
+	return out
+end
+TOC.guard(function()
+	local S = TOC.wartScene({ options = { ["windows.theme"] = "dark", ["general.thickness"] = 2 } })
+	local W, N, B = S.W, S.N, S.bits
+	local touched = TOC.wartTouched(W)
+	check("window art: the scene logs in without an error or a violation", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+	check("window art: Starcaller Dark Side: the Character, Quest and Gossip windows and a bag have the calm #3D0A0E outer edge",
+		wedge(S, "CharacterFrame") .. "|" .. wedge(S, "QuestFrame") .. "|" .. wedge(S, "GossipFrame") .. "|" .. wedge(S, "ContainerFrame1") == "0.24,0.04,0.06|0.24,0.04,0.06|0.24,0.04,0.06|0.24,0.04,0.06",
+		wedge(S, "CharacterFrame") .. "|" .. wedge(S, "QuestFrame") .. "|" .. wedge(S, "GossipFrame") .. "|" .. wedge(S, "ContainerFrame1"))
+	local darkThick = W.look(N.CharacterFrame).thick
+	local title = B.title
+	local mirror = TOC.wartMirror(W, title)
+	check("window titles: dark: the Character title is a mirror reading the name in capitals, dim grey, in GameFontNormalSmall, and the game's TitleText is transparent",
+		mirror ~= nil and mirror.text == "JON" and mirror.shown and mirror.fontObject == "GameFontNormalSmall" and TOC.wrgb(mirror.textColour) == "0.541,0.529,0.573" and wa(W, title) == 0,
+		mirror and (tostring(mirror.text) .. " " .. tostring(mirror.shown) .. " " .. tostring(mirror.fontObject) .. " " .. TOC.wrgb(mirror.textColour)) or "no mirror")
+	W.blizzard(function() title:SetText("Jon the Brave") end)
+	check("window titles: dark: a new title from the game is copied into the mirror", mirror and mirror.text == "JON THE BRAVE", mirror and tostring(mirror.text))
+	local track = wraw(W, wraw(W, N.FriendsFrame).ScrollBar).Track
+	local thumb = wraw(W, track).Thumb
+	local rail, knob = TOC.wartPaints(W, track, "BORDER")[1], TOC.wartPaints(W, thumb, "OVERLAY")[1]
+	local flatTrack = TOC.wartPaints(W, track, "BACKGROUND")[1]
+	check("window controls: dark: the scroll bar is a thin rail of #07060A, two wide, with a crimson thumb four wide at full strength; the full-width tints are hidden",
+		rail ~= nil and knob ~= nil and rail.shown and knob.shown and wc(rail.color) == "0.027,0.024,0.039,1" and rail.width == 2 and wc(knob.color) == "0.784,0.063,0.180,1" and knob.width == 4
+		and flatTrack ~= nil and not flatTrack.shown and not TOC.wartPaints(W, thumb, "ARTWORK")[1].shown,
+		rail and (wc(rail.color) .. " " .. tostring(rail.width)) or "no rail")
+	local closeBox = wboxes(W, N.CharacterFrameCloseButton)[1]
+	check("window controls: dark: a close button has a square edge of #7A0A10", closeBox ~= nil and W.look(closeBox) ~= nil and W.look(closeBox).state == "SB"
+		and TOC.wartEdge(W, closeBox) == "0.48,0.04,0.06", closeBox and TOC.wartEdge(W, closeBox) or "no box")
+	local icon = wraw(W, B.tab).Icon
+	check("window controls: dark: the selected side tab has a crimson edge and a crimson tint", TOC.wartEdge(W, icon) == "0.78,0.06,0.18", TOC.wartEdge(W, icon))
+	local function selectedTint()
+		for _, t in ipairs(TOC.wartPaints(W, B.tab, "OVERLAY")) do
+			if t.shown then
+				return wc(t.color) .. " " .. tostring(t.blend)
+			end
+		end
+		return "none"
+	end
+	local sidebarChecked = wraw(W, W.env.PaperDollSidebarTab1).states.Checked
+	check("window controls: dark: the selected side tab's tint is crimson at 0.3, blended normally", selectedTint() == "0.784,0.063,0.180,0.3 BLEND", selectedTint())
+	check("window controls: dark: a sidebar tab's ticked texture is crimson at 0.3", wc(wraw(W, sidebarChecked).color) == "0.784,0.063,0.180,0.3",
+		wc(wraw(W, sidebarChecked).color))
+	local shirt, head = W.look(N.CharacterShirtSlot), W.look(N.CharacterHeadSlot)
+	check("window controls: dark: an empty item slot's edge is dim, a filled one keeps its quality edge at full strength",
+		shirt and head and shirt.top.color[4] == 0.55 and head.top.color[4] == 1 and wedge(S, "CharacterHeadSlot") == "0.64,0.21,0.93",
+		shirt and head and (tostring(shirt.top.color[4]) .. " " .. tostring(head.top.color[4])) or "none")
+	local radio = W.win.radio
+	local radioBox = wboxes(W, radio)[1]
+	local dot = TOC.wartPaints(W, radio, "OVERLAY")[1]
+	check("window controls: dark: a 16 unit radio has a square box and its own art is transparent, no dot while it is not ticked",
+		radioBox ~= nil and W.look(radioBox).state == "SB" and wa(W, wraw(W, radio).states.Normal) == 0 and dot ~= nil and not dot.shown)
+	W.blizzard(function() radio:SetChecked(true) end)
+	W.flush()
+	check("window controls: dark: ticked, the radio shows a crimson dot", dot ~= nil and dot.shown and wc(dot.color) == "0.784,0.063,0.180,1", dot and wc(dot.color) or "no dot")
+	local bar = B.bar
+	check("window controls: dark: a status bar in a window has its fill transparent, the band shown and a trough of #07060A with a #3A1020 edge",
+		wa(W, B.fill) == 0 and W.look(bar) ~= nil and W.look(bar).state == "SB" and TOC.wartEdge(W, bar) == "0.23,0.06,0.12" and wcolour(wfill(W, bar)) == "0.027,0.024,0.039,0.94",
+		TOC.wartEdge(W, bar) .. " " .. wcolour(wfill(W, bar)))
+	local bands = 0
+	for _, t in ipairs(wowned(W, bar)) do
+		bands = bands + ((t.shown and t.vertex and t.vertex[2] > 0.3) and 1 or 0)
+	end
+	check("window controls: dark: the band takes the bar's own green", bands >= 1, bands)
+	check("window art: dark: a divider in a window is transparent and a one pixel deep red line stands in its place",
+		wa(W, B.rule) == 0 and (function()
+			for _, t in ipairs(wowned(W, N.CharacterFrame)) do
+				if t.layer == "ARTWORK" and t.sublevel == 7 and t.shown and t.color and wc(t.color) == "0.478,0.039,0.063,1" then
+					return true
+				end
+			end
+			return false
+		end)())
+	check("window art: dark: the quest page Bg, Material corner and seal are transparent with Dark quest pages on",
+		wa(W, B.bg) .. wa(W, B.corner) .. wa(W, B.seal) == "000", wa(W, B.bg) .. wa(W, B.corner) .. wa(W, B.seal))
+	check("window art: dark: an open letter's stationery is transparent", wa(W, B.stationery) == 0)
+	W.blizzard(function() W.env.QuestInfo_Display() end)
+	check("window art: dark: QuestInfo_Display leaves the header crimson and the body light, after the game set its own colours",
+		TOC.wrgb(wraw(W, B.header).textColour) == "0.784,0.063,0.180" and TOC.wrgb(wraw(W, B.body).textColour) == "0.949,0.941,1.000",
+		TOC.wrgb(wraw(W, B.header).textColour) .. " " .. TOC.wrgb(wraw(W, B.body).textColour))
+	check("window art: dark: status says what the theme did to the game's windows", has(W.status(), "Starcaller Dark Side windows: "), W.status())
+	W.change("windows.questPages", false)
+	W.flush()
+	check("window art: dark: with Dark quest pages off the parchment stays", wa(W, B.bg) .. wa(W, B.corner) .. wa(W, B.seal) == "111")
+	B.game = { 0.25, 0.15, 0.05 }
+	W.blizzard(function() W.env.QuestInfo_Display() end)
+	check("window art: dark: with Dark quest pages off the quest header and body keep the game's dark text on the parchment",
+		TOC.wrgb(wraw(W, B.header).textColour) == "0.250,0.150,0.050" and TOC.wrgb(wraw(W, B.body).textColour) == "0.100,0.050,0.000",
+		TOC.wrgb(wraw(W, B.header).textColour) .. " " .. TOC.wrgb(wraw(W, B.body).textColour))
+	B.game = { 0.2, 0.1, 0 }
+	W.blizzard(function() W.env.QuestInfo_Display() end)
+	W.change("windows.questPages", true)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("window art: Flat: every game window has its black edge back", wedge(S, "CharacterFrame") .. "|" .. wedge(S, "ContainerFrame1") == "0.00,0.00,0.00|0.00,0.00,0.00")
+	check("window art: Flat: the window edge takes General thickness again", darkThick ~= nil and W.look(N.CharacterFrame).thick > darkThick,
+		tostring(darkThick) .. " " .. tostring(W.look(N.CharacterFrame).thick))
+	check("window titles: Flat: the mirror is hidden and the game's title is back", mirror ~= nil and not mirror.shown and wa(W, title) == 1)
+	check("window controls: Flat: the scroll bar is the black track and the quarter thumb again, the rail and the solid thumb hidden",
+		not rail.shown and not knob.shown and flatTrack.shown and TOC.wartPaints(W, thumb, "ARTWORK")[1].shown)
+	check("window controls: Flat: the close button's edge and the radio's box and dot are hidden, the radio's art is back",
+		W.look(closeBox).state == "hb" and W.look(radioBox).state == "hb" and not dot.shown and wa(W, wraw(W, radio).states.Normal) == 1)
+	check("window controls: Flat: the side tab edge is the theme border again", TOC.wartEdge(W, icon) == "0.00,0.00,0.00", TOC.wartEdge(W, icon))
+	check("window controls: Flat: the selected side tab's tint and the sidebar's ticked texture are white at 0.3 again",
+		selectedTint() == "1.000,1.000,1.000,0.3 ADD" and wc(wraw(W, sidebarChecked).color) == "1.000,1.000,1.000,0.3", selectedTint() .. " " .. wc(wraw(W, sidebarChecked).color))
+	check("window controls: Flat: the empty slot's edge is at full strength", W.look(N.CharacterShirtSlot).top.color[4] == 1)
+	check("window controls: Flat: the status bar's fill is back, the trough hidden", wa(W, B.fill) == 1 and W.look(bar).state == "hb")
+	check("window art: Flat: the divider, the page art and the stationery are back, the line hidden",
+		wa(W, B.rule) .. wa(W, B.bg) .. wa(W, B.corner) .. wa(W, B.seal) .. wa(W, B.stationery) == "11111")
+	check("window art: Flat: the quest header and body have the game's last colours", TOC.wrgb(wraw(W, B.header).textColour) == "0.200,0.100,0.000"
+		and TOC.wrgb(wraw(W, B.body).textColour) == "0.100,0.050,0.000", TOC.wrgb(wraw(W, B.header).textColour))
+	check("window art: Flat: status says nothing about the theme", not has(W.status(), "Starcaller Dark Side windows"))
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	B.game = { 0.3, 0.2, 0.1 }
+	W.blizzard(function() W.env.QuestInfo_Display() end)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("window art: Flat again: the header has the colour the game set last, not the first one", TOC.wrgb(wraw(W, B.header).textColour) == "0.300,0.200,0.100",
+		TOC.wrgb(wraw(W, B.header).textColour))
+	check("window art: no more Blizzard frame had its alpha, visibility or Show and Hide touched, and no more Blizzard region was shown or hidden, through both themes",
+		TOC.wartTouched(W) == touched and #W.errors == 0 and #W.violations == 0, TOC.wartTouched(W) .. "|" .. table.concat(W.errors, "|"))
+end)
+TOC.guard(function()
+	local S = TOC.wartScene({ options = { ["windows.theme"] = "dark" } })
+	local W, B = S.W, S.bits
+	local mirror = TOC.wartMirror(W, B.title)
+	W.change("windows.titleOwn", true)
+	W.flush()
+	check("window titles: dark: Own title colour still wins: no mirror, the game's title in the chosen colour", mirror ~= nil and not mirror.shown and wa(W, B.title) == 1
+		and TOC.wartColour(wraw(W, B.title)) == "1.00,0.82,0.00", TOC.wartColour(wraw(W, B.title)))
+	W.change("windows.titleOwn", false)
+	wraw(W, B.title).fault.text = "secret"
+	W.change("windows.theme", "Flat")
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	check("window titles: dark: a title the client withholds keeps the game's text, in grey, with no mirror", not mirror.shown and wa(W, B.title) == 1
+		and TOC.wartColour(wraw(W, B.title)) == "0.54,0.53,0.57", TOC.wartColour(wraw(W, B.title)))
+	check("window titles: dark: no error or violation with a withheld title", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+	wraw(W, B.title).fault.text = nil
+	W.change("windows.theme", "Flat")
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	local was = mirror.shown
+	wraw(W, B.title).fault.text = "secret"
+	W.blizzard(function() B.title:SetText("Jon") end)
+	check("window titles: dark: when the game's title turns withheld the mirror hides and the game's title shows in grey",
+		was and not mirror.shown and wa(W, B.title) == 1 and TOC.wartColour(wraw(W, B.title)) == "0.54,0.53,0.57", tostring(was) .. " " .. TOC.wartColour(wraw(W, B.title)))
+	wraw(W, B.title).fault.text = nil
+	W.blizzard(function() B.title:SetText("Jon") end)
+	W.blizzard(function() B.title:Hide() end)
+	local hid = not mirror.shown
+	W.blizzard(function() B.title:Show() end)
+	check("window titles: dark: the mirror hides when the game hides its title and comes back with it", hid and mirror.shown, tostring(hid) .. " " .. tostring(mirror.shown))
+end)
+TOC.guard(function()
+	local S = TOC.wartScene({ options = { ["windows.theme"] = "dark" } })
+	local W = S.W
+	local talents = wraw(W, wN(S, "PlayerSpellsFrame")).TalentsFrame
+	check("talent slots: the scene has a talents page", talents ~= nil)
+	if talents == nil then
+		return
+	end
+	local was = W.group
+	W.group = "windows"
+	local button, br = W.win.button(talents, nil, { width = 40, height = 40 })
+	local icon = W.win.tex(button, "Icon", nil)
+	W.win.mask(button, "IconMask", "talents-node-circle-mask", { icon })
+	local border = W.win.tex(button, "StateBorder", "talents-node-circle-yellow")
+	br.visualState = 6
+	br.ApplyVisualState = function(self, state) br.visualState = state end
+	wraw(W, talents).EnumerateAllTalentButtons = function()
+		local given = false
+		return function()
+			if not given then
+				given = true
+				return button
+			end
+		end
+	end
+	W.group = was
+	W.seal()
+	W.change("windows.theme", "Flat")
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	local edge = function() return TOC.wartEdge(W, icon) end
+	check("talent slots: dark: a bought talent is a square with a crimson edge, its round mask gone and the game's state border transparent",
+		edge() == "0.78,0.06,0.18" and wa(W, border) == 0 and #wraw(W, icon).maskList == 0, edge() .. " " .. tostring(wa(W, border)) .. " " .. #wraw(W, icon).maskList)
+	W.blizzard(function() button:ApplyVisualState(4) end)
+	W.flush()
+	check("talent slots: dark: a locked talent has a dim deep red edge", edge() == "0.48,0.04,0.06" and W.look(icon).top.color[4] == 0.5, edge())
+	W.blizzard(function() button:ApplyVisualState(8) end)
+	W.flush()
+	check("talent slots: dark: a refund error keeps the game's red state border and hides ours", wa(W, border) == 1 and not W.look(icon).top.shown)
+	W.blizzard(function() button:ApplyVisualState(6) end)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("talent slots: Flat: the game's border and round mask are back, no edge of ours", wa(W, border) == 1 and #wraw(W, icon).maskList == 1 and W.look(icon).state == "hb",
+		tostring(wa(W, border)) .. " " .. #wraw(W, icon).maskList .. " " .. tostring(W.look(icon) and W.look(icon).state))
+	local back = wraw(W, talents).Background
+	wraw(W, back).atlas = "talents-background-druid-restoration"
+	W.group = "windows"
+	local bottom = W.win.tex(talents, "BottomBar", "talents-background-bottombar")
+	W.group = was
+	W.seal()
+	W.change("windows.bookArt", true)
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	check("talent slots: dark: with Talent window backdrop on, the class picture and the bottom bar stay", wa(W, back) == 1 and wa(W, bottom) == 1,
+		tostring(wa(W, back)) .. " " .. tostring(wa(W, bottom)))
+	W.change("windows.bookArt", false)
+	W.flush()
+	check("talent slots: dark: with it off, both are transparent", wa(W, back) == 0 and wa(W, bottom) == 0, tostring(wa(W, back)) .. " " .. tostring(wa(W, bottom)))
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("talent slots: Flat: the class picture stays transparent as before, the bottom bar the dark theme faded is back", wa(W, back) == 0 and wa(W, bottom) == 1,
+		tostring(wa(W, back)) .. " " .. tostring(wa(W, bottom)))
+	check("talent slots: no error or violation", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+end)
+function TOC.wartExtras(saved)
+	local bits = {}
+	local S = wscene(saved, nil, function(W)
+		local env = W.env
+		local was = W.group
+		W.group = "windows"
+		local cf = env.CharacterFrame
+		bits.hidden = W.win.tex(cf, nil, "Options_HorizontalDivider", { hidden = true })
+		wraw(W, bits.hidden).IsForbidden = function() return false end
+		wraw(W, bits.hidden).width, wraw(W, bits.hidden).height = 200, 4
+		bits.expand = W.win.button(cf, nil, { width = 24, height = 24 })
+		bits.expandNormal = W.win.state(bits.expand, "Normal", "RedButton-Expand")
+		W.win.state(bits.expand, "Pushed", "RedButton-Expand-Pressed")
+		W.win.state(bits.expand, "Highlight", "RedButton-Highlight")
+		bits.menuText = wraw(W, wraw(W, env.GameMenuFrame).Header).Text
+		wraw(W, bits.menuText).IsForbidden = function() return false end
+		wraw(W, bits.menuText).text = "Game Menu"
+		local letter, lr = W.win.frame(env.OpenMailFrame, nil, { name = "OpenMailBodyText" })
+		lr.inks = { P = { 0.1, 0.1, 0.1 }, H1 = { 0.3, 0.1, 0 }, H2 = { 0.3, 0.1, 0 }, H3 = { 0.3, 0.1, 0 } }
+		lr.SetTextColor = function(_, tag, r, g, b) lr.inks[tag] = { r, g, b } end
+		lr.GetTextColor = function(_, tag) local c = lr.inks[tag] return c[1], c[2], c[3], 1 end
+		bits.letter, bits.lr = letter, lr
+		env.QuestLogQuests_Update = function() end
+		local scroll, sr = W.win.frame(env.UIParent, nil, { name = "QuestScrollFrame" })
+		local head = W.win.frame(scroll, nil, {})
+		bits.headArt = W.win.tex(head, nil, "QuestLog-Header-BG")
+		bits.headText = W.win.font(head, nil, {})
+		wraw(W, bits.headText).textColour = { 1, 0.82, 0, 1 }
+		sr.headerFramePool = { EnumerateActive = function() return pairs({ [head] = true }) end }
+		env.MenuTemplates = { CreateSelectionTextures = function() end }
+		bits.menuItem = W.win.frame(env.UIParent, nil, {})
+		bits.tick = W.win.tex(bits.menuItem, "leftTexture2", nil)
+		bits.model = W.win.frame(env.QuestFrame, nil, { name = "QuestModelScene", width = 200, height = 300 })
+		local book = wraw(W, env.PlayerSpellsFrame).SpellBookFrame
+		local paged, pr = W.win.frame(book, "PagedSpellsFrame", {})
+		local controls = W.win.frame(paged, "PagingControls", {})
+		bits.pageText = W.win.font(controls, "PageText", {})
+		local category = W.win.frame(paged, nil, {})
+		bits.bookHeader = W.win.font(category, "Text", {})
+		local spell = W.win.frame(paged, nil, {})
+		W.win.font(spell, "Name", {})
+		local slot = W.win.button(spell, "Button", { width = 36, height = 36 })
+		bits.spellIcon = W.win.tex(slot, "Icon", nil)
+		W.win.mask(slot, "IconMask", nil, { bits.spellIcon })
+		bits.spellBorder = W.win.tex(slot, "Border", nil)
+		pr.frames = { category, spell }
+		W.group = was
+		W.seal()
+	end)
+	S.bits = bits
+	return S
+end
+TOC.guard(function()
+	local S = TOC.wartExtras({ options = { ["windows.theme"] = "dark" } })
+	local W, B = S.W, S.bits
+	check("window art extras: the scene logs in without an error or a violation", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+	local function lines()
+		local n = 0
+		for _, t in ipairs(wowned(W, W.env.CharacterFrame)) do
+			if t.layer == "ARTWORK" and t.sublevel == 7 and t.shown and t.color and wc(t.color) == "0.478,0.039,0.063,1" then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	local before = lines()
+	W.blizzard(function() B.hidden:Show() end)
+	local shownLines = lines()
+	W.blizzard(function() B.hidden:Hide() end)
+	check("window art: dark: a divider the game hides has no line of ours; shown, its line shows; hidden again, the line goes",
+		wa(W, B.hidden) == 0 and shownLines == before + 1 and lines() == before, tostring(wa(W, B.hidden)) .. " " .. before .. " " .. shownLines .. " " .. lines())
+	local expandBox = wboxes(W, B.expand)[1]
+	check("window controls: dark: a map expand button is a square with a #7A0A10 edge, its red art transparent",
+		expandBox ~= nil and W.look(expandBox) ~= nil and W.look(expandBox).state == "SB" and TOC.wartEdge(W, expandBox) == "0.48,0.04,0.06" and wa(W, B.expandNormal) == 0,
+		expandBox and TOC.wartEdge(W, expandBox) .. " " .. tostring(wa(W, B.expandNormal)) or "no box")
+	local menuMirror = TOC.wartMirror(W, B.menuText)
+	check("window titles: dark: the game menu's header is a mirror reading GAME MENU in grey, the game's header text transparent",
+		menuMirror ~= nil and menuMirror.text == "GAME MENU" and menuMirror.shown and TOC.wrgb(menuMirror.textColour) == "0.541,0.529,0.573" and wa(W, B.menuText) == 0,
+		menuMirror and (tostring(menuMirror.text) .. " " .. tostring(menuMirror.shown)) or "no mirror")
+	check("window art: dark: a letter's body is light and its headings crimson", TOC.wrgb(B.lr.inks.P) == "0.949,0.941,1.000" and TOC.wrgb(B.lr.inks.H1) == "0.784,0.063,0.180"
+		and TOC.wrgb(B.lr.inks.H3) == "0.784,0.063,0.180", TOC.wrgb(B.lr.inks.P) .. " " .. TOC.wrgb(B.lr.inks.H1))
+	W.blizzard(function() B.letter:SetTextColor("P", 0.2, 0.2, 0.2) end)
+	W.fireScript(W.env.OpenMailFrame, "OnShow")
+	W.flush()
+	check("window art: dark: a new letter's body is light again", TOC.wrgb(B.lr.inks.P) == "0.949,0.941,1.000", TOC.wrgb(B.lr.inks.P))
+	W.blizzard(function() W.env.QuestLogQuests_Update() end)
+	check("window art: dark: a quest log header's art is transparent and its text crimson", wa(W, B.headArt) == 0 and TOC.wrgb(wraw(W, B.headText).textColour) == "0.784,0.063,0.180",
+		tostring(wa(W, B.headArt)) .. " " .. TOC.wrgb(wraw(W, B.headText).textColour))
+	W.blizzard(function() W.env.MenuTemplates.CreateSelectionTextures(B.menuItem) end)
+	check("window controls: dark: a menu's tick is crimson", wraw(W, B.tick).desaturated == true and TOC.wrgb(wraw(W, B.tick).vertex, 4) == "0.784,0.063,0.180,1.000",
+		TOC.wrgb(wraw(W, B.tick).vertex, 4))
+	check("window art: dark: the quest giver's model has a square #7A0A10 edge", W.look(B.model) ~= nil and W.look(B.model).state == "SB" and TOC.wartEdge(W, B.model) == "0.48,0.04,0.06",
+		TOC.wartEdge(W, B.model))
+	check("spellbook: dark: a category header is crimson and the page number grey", TOC.wrgb(wraw(W, B.bookHeader).textColour) == "0.784,0.063,0.180"
+		and TOC.wrgb(wraw(W, B.pageText).textColour) == "0.722,0.706,0.745", TOC.wrgb(wraw(W, B.bookHeader).textColour) .. " " .. TOC.wrgb(wraw(W, B.pageText).textColour))
+	check("spell slots: dark: a spell is square with a #7A0A10 edge, its round mask gone and its border transparent",
+		TOC.wartEdge(W, B.spellIcon) == "0.48,0.04,0.06" and #wraw(W, B.spellIcon).maskList == 0 and wa(W, B.spellBorder) == 0,
+		TOC.wartEdge(W, B.spellIcon) .. " " .. #wraw(W, B.spellIcon).maskList .. " " .. tostring(wa(W, B.spellBorder)))
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("window controls: Flat: the expand button's square is hidden and its red art back", W.look(expandBox).state == "hb" and wa(W, B.expandNormal) == 1)
+	check("window titles: Flat: the game menu's mirror is hidden and its header text back", not menuMirror.shown and wa(W, B.menuText) == 1)
+	check("window art: Flat: the letter has the colours the game set last", TOC.wrgb(B.lr.inks.P) == "0.200,0.200,0.200" and TOC.wrgb(B.lr.inks.H1) == "0.300,0.100,0.000",
+		TOC.wrgb(B.lr.inks.P) .. " " .. TOC.wrgb(B.lr.inks.H1))
+	check("window art: Flat: the quest log header's art and gold text are back", wa(W, B.headArt) == 1 and TOC.wrgb(wraw(W, B.headText).textColour) == "1.000,0.820,0.000",
+		TOC.wrgb(wraw(W, B.headText).textColour))
+	check("window art: Flat: the model's edge is hidden", W.look(B.model).state == "hb")
+	check("spellbook: Flat: the category header and the page number are gold again", TOC.wrgb(wraw(W, B.bookHeader).textColour) == "1.000,0.820,0.000"
+		and TOC.wrgb(wraw(W, B.pageText).textColour) == "1.000,0.820,0.000", TOC.wrgb(wraw(W, B.bookHeader).textColour) .. " " .. TOC.wrgb(wraw(W, B.pageText).textColour))
+	check("spell slots: Flat: the round mask and border are back, no edge of ours", #wraw(W, B.spellIcon).maskList == 1 and wa(W, B.spellBorder) == 1 and W.look(B.spellIcon).state == "hb")
+	W.blizzard(function() B.hidden:Show() end)
+	check("window art: Flat: a divider the game shows has no line of ours", lines() == 0 and wa(W, B.hidden) == 1)
+	check("window art extras: no error or violation through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+end)
+
+function TOC.charScene(saved)
+	local bits = {}
+	local S = wscene(saved, nil, function(W)
+		local env, names = W.env, W.win.names
+		W.items.equipped[1] = "item:head"
+		W.items.class["item:head"], W.items.level["item:head"], W.items.quality["item:head"] = 4, 200, 4
+		W.items.bag["0:1"] = { hyperlink = "item:bag1", quality = 4, hasNoValue = false, stackCount = 1 }
+		W.items.class["item:bag1"], W.items.level["item:bag1"], W.items.quality["item:bag1"] = 4, 215, 4
+		local was = W.group
+		W.group = "windows"
+		for _, name in ipairs({ "CharacterLevelText", "PetCharacterLevelText" }) do
+			wraw(W, env[name]).IsForbidden = function() return false end
+		end
+		wraw(W, env.CharacterLevelText).text = "Level 9 |cffff7c0aDruid|r"
+		wraw(W, env.CharacterLevelText).textColour = { 1, 0.82, 0, 1 }
+		bits.level = "Level 10 |cffff7c0aDruid|r"
+		env.PaperDollFrame_SetLevel = function() env.CharacterLevelText:SetText(bits.level) end
+		bits.pet = "Level 7 |cff19ff19Beast|r"
+		env.PaperDollFrame_SetPetLevel = function() env.PetCharacterLevelText:SetText(bits.pet) end
+		local list = W.win.frame(names.CharacterStatsPaneScrollBox, "ScrollBox", {})
+		W.win.watchable(list)
+		local target = W.win.frame(list, "ScrollTarget", {})
+		local header = W.win.frame(target, nil, { width = 197, height = 40 })
+		W.win.tex(header, "Background", "UI-Character-Info-Title")
+		local title = W.win.font(header, "Title")
+		wraw(W, title).IsForbidden = function() return false end
+		wraw(W, title).text = "General"
+		bits.header, bits.title, bits.list, bits.rows = header, title, list, {}
+		for index, value in ipairs({ "|cff19ff1936|r", "12" }) do
+			local row = W.win.frame(target, nil, { width = 187, height = 23 })
+			local back = W.win.tex(row, "Background", "UI-Character-Info-Line-Bounce2")
+			wraw(W, back).shown = index == 1
+			local label, number = W.win.font(row, "Label"), W.win.font(row, "Value")
+			wraw(W, label).textColour = { 1, 0.82, 0, 1 }
+			wraw(W, number).IsForbidden = function() return false end
+			wraw(W, number).text = value
+			bits.rows[index] = { row = row, back = back, label = label, value = number }
+		end
+		bits.buttons = {}
+		for _, button in ipairs(wraw(W, wraw(W, env.CharacterModelScene).ControlFrame).children) do
+			bits.buttons[#bits.buttons + 1] = { button = button, icon = W.win.tex(button, "Icon", nil) }
+		end
+		wraw(W, names.CharacterShirtSlot).backgroundTextureName = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt"
+		wraw(W, env.CharacterFrame).GetRect = function() return 100, 200, 631, 484 end
+		W.group = was
+		W.seal()
+	end)
+	S.bits = bits
+	return S
+end
+function TOC.charTint(W, owner)
+	for _, t in ipairs(wtints(W, owner, "BACKGROUND")) do
+		if t.color and wc(t.color) == "1.000,1.000,1.000,0.04" then
+			return t
+		end
+	end
+end
+function TOC.charVignette(W)
+	local out = {}
+	for _, t in ipairs(wowned(W, W.env.CharacterModelScene)) do
+		if t.layer == "BACKGROUND" and t.sublevel == 2 then
+			out[#out + 1] = t
+		end
+	end
+	return out
+end
+function TOC.charShown(list)
+	local n = 0
+	for _, t in ipairs(list) do
+		n = n + (t.shown and 1 or 0)
+	end
+	return n .. "/" .. #list
+end
+function TOC.charLevelFont(W, owner)
+	for _, t in ipairs(W.addonFonts) do
+		if t.owner == owner and t.font then
+			return g(t.font[2])
+		end
+	end
+	return "none"
+end
+function TOC.charAverage(W)
+	for _, t in ipairs(W.addonFonts) do
+		if t.owner == W.env.PaperDollLevelInfo and t.shown then
+			return TOC.wrgb(t.textColour)
+		end
+	end
+	return "none"
+end
+TOC.guard(function()
+	local S = TOC.charScene({ options = { ["windows.theme"] = "dark", ["general.thickness"] = 3, ["windows.ilvlCharacter"] = true, ["windows.ilvlBags"] = true } })
+	local W, N, B = S.W, S.N, S.bits
+	check("charlook: the scene logs in without an error or a violation", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|") .. table.concat(W.violations, "|"))
+	local level = wraw(W, W.env.CharacterLevelText)
+	check("charlook: dark: the level line loses the class colour code and is quiet grey at 85 percent",
+		level.text == "Level 9 Druid" and TOC.wrgb(level.textColour) == "0.722,0.706,0.745" and level.font ~= nil and math.abs(level.font[2] - 10.2) < 0.01,
+		tostring(level.text) .. " " .. TOC.wrgb(level.textColour) .. " " .. tostring(level.font and level.font[2]))
+	W.blizzard(function() W.env.PaperDollFrame_SetLevel() end)
+	check("charlook: dark: a new level line from the game is plain grey at once", level.text == "Level 10 Druid" and TOC.wrgb(level.textColour) == "0.722,0.706,0.745", tostring(level.text))
+	local pet = wraw(W, W.env.PetCharacterLevelText)
+	W.blizzard(function() W.env.PaperDollFrame_SetPetLevel() end)
+	check("charlook: dark: the pet's level line from the game is plain grey too", pet.text == "Level 7 Beast" and TOC.wrgb(pet.textColour) == "0.722,0.706,0.745", tostring(pet.text) .. " " .. TOC.wrgb(pet.textColour))
+	check("charlook: dark: the average item level under it is quiet grey", TOC.charAverage(W) == "0.722,0.706,0.745", TOC.charAverage(W))
+	local box = wboxes(W, B.header)[1]
+	local title = wraw(W, B.title)
+	check("charlook: dark: a stat header has no bar, its plate transparent, its title crimson and uppercase",
+		box ~= nil and W.state(box) == "hb" and wa(W, wraw(W, B.header).Background) == 0 and title.text == "GENERAL" and TOC.wrgb(title.textColour) == "0.784,0.063,0.180",
+		(box and W.state(box) or "no box") .. " " .. tostring(title.text) .. " " .. TOC.wrgb(title.textColour))
+	W.blizzard(function()
+		B.title:SetText("Attributes")
+		B.list:Update()
+	end)
+	local inside = title.text
+	W.flush()
+	check("charlook: dark: a header the list lays out again is left alone inside the game's update and uppercase on the next frame", inside == "Attributes" and title.text == "ATTRIBUTES",
+		tostring(inside) .. " " .. tostring(title.text))
+	local one, two = B.rows[1], B.rows[2]
+	local lift1, lift2 = TOC.charTint(W, one.row), TOC.charTint(W, two.row)
+	check("charlook: dark: a stat line's label is light grey, its stripe transparent, and only the striped line has a faint white lift",
+		TOC.wrgb(wraw(W, one.label).textColour) == "0.800,0.788,0.820" and wa(W, one.back) == 0 and lift1 ~= nil and lift1.shown and lift2 ~= nil and not lift2.shown,
+		TOC.wrgb(wraw(W, one.label).textColour) .. " " .. tostring(lift1 and lift1.shown) .. " " .. tostring(lift2 and lift2.shown))
+	check("charlook: dark: a bonus in the game's green is the theme's soft green, a plain value is left as it is",
+		wraw(W, one.value).text == "|cff8fd18a36|r" and wraw(W, two.value).text == "12", tostring(wraw(W, one.value).text))
+	W.blizzard(function()
+		two.back:Show()
+		B.list:Update()
+	end)
+	W.flush()
+	check("charlook: dark: a line the game stripes later gets the lift on the next frame", lift2 ~= nil and lift2.shown)
+	local head, shirt = W.look(N.CharacterHeadSlot), W.look(N.CharacterShirtSlot)
+	local frameThick = W.look(N.CharacterFrame).thick
+	check("charlook: dark: the gear slots have a one pixel edge like the window, with general thickness at 3",
+		head ~= nil and shirt ~= nil and head.thick == frameThick and shirt.thick == frameThick, tostring(head and head.thick) .. " " .. tostring(frameThick))
+	local bag = W.look(N.ContainerFrame1Item1)
+	check("charlook: dark: a bag slot keeps the general thickness", bag ~= nil and bag.thick > frameThick, tostring(bag and bag.thick))
+	local shirtIcon, headIcon = wraw(W, wraw(W, N.CharacterShirtSlot).icon), wraw(W, wraw(W, N.CharacterHeadSlot).icon)
+	check("charlook: dark: an empty slot's picture is dimmed to 0.3, a filled one is not, and the empty edge is dim",
+		shirtIcon.alpha == 0.3 and headIcon.alpha == 1 and shirt.top.color[4] == 0.55, g(shirtIcon.alpha) .. " " .. g(headIcon.alpha))
+	local kit = W.ns.WindowKit
+	local shirtOwn, headOwn = kit.styled[N.CharacterShirtSlot].slot, kit.styled[N.CharacterHeadSlot].slot
+	local shirtWas, headWas, shirtFile = shirtOwn.empty, headOwn.empty, shirtIcon.file
+	shirtOwn.empty, headOwn.empty, shirtIcon.file = nil, nil, 136525
+	local emptyAsked, filledAsked = kit.Watch.Empty(N.CharacterShirtSlot, shirtOwn), kit.Watch.Empty(N.CharacterHeadSlot, headOwn)
+	shirtOwn.empty, headOwn.empty, shirtIcon.file = shirtWas, headWas, shirtFile
+	check("charlook: dark: before the game has given a slot its picture, a gear slot showing a file number is empty when nothing is worn there and filled when something is",
+		emptyAsked == true and filledAsked == false, tostring(emptyAsked) .. " " .. tostring(filledAsked))
+	local shirtId = wraw(W, N.CharacterShirtSlot).slotId
+	W.items.equipped[shirtId] = "item:shirt"
+	W.updateSlot("CharacterShirtSlot", { quality = 1 })
+	check("charlook: dark: equipping the slot brings its picture back at once", shirtIcon.alpha == 1, g(shirtIcon.alpha))
+	W.items.equipped[shirtId] = nil
+	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
+	check("charlook: dark: emptying it dims it again", shirtIcon.alpha == 0.3, g(shirtIcon.alpha))
+	W.items.equipped[shirtId] = "item:shirt"
+	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
+	check("charlook: dark: a slot the game still reports as worn is not dimmed, whatever picture it shows", shirtIcon.alpha == 1, g(shirtIcon.alpha))
+	W.items.equipped[shirtId] = nil
+	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
+	local bagSize = TOC.charLevelFont(W, N.ContainerFrame1Item1)
+	check("charlook: dark: item levels on the gear slots are 11 while the size row is at its default, bag item levels keep the row's size",
+		TOC.charLevelFont(W, N.CharacterHeadSlot) == "11" and bagSize ~= "11" and bagSize ~= "none",
+		TOC.charLevelFont(W, N.CharacterHeadSlot) .. " " .. TOC.charLevelFont(W, N.ContainerFrame1Item1))
+	local shades = TOC.charVignette(W)
+	check("charlook: dark: the model stands on four soft dark shades of ours along its edges", TOC.charShown(shades) == "4/4", TOC.charShown(shades))
+	local buttons = {}
+	for _, item in ipairs(B.buttons) do
+		local r = wraw(W, item.button)
+		local square = wboxes(W, item.button)[1]
+		buttons[#buttons + 1] = g(wa(W, r.states.Normal)) .. g(wa(W, r.states.Pushed)) .. (square and W.state(square) or ".") .. tostring(wraw(W, item.icon).desaturated)
+	end
+	check("charlook: dark: the zoom and rotate buttons are flat squares with an edge, their grey art transparent and their icons greyed",
+		#buttons == 5 and table.concat(buttons, ",") == ("00SBtrue,"):rep(4) .. "00SBtrue", table.concat(buttons, ","))
+	local hovers = {}
+	for _, item in ipairs(B.buttons) do
+		local list = wtints(W, item.button, "HIGHLIGHT")
+		hovers[#hovers + 1] = #list == 1 and list[1].color and wc(list[1].color) or tostring(#list)
+	end
+	check("charlook: dark: each zoom button lights with the accent at 0.25 under the pointer", table.concat(hovers, ",") == ("0.784,0.063,0.180,0.25,"):rep(4) .. "0.784,0.063,0.180,0.25",
+		table.concat(hovers, ","))
+	W.change("windows.ilvlSize", 16)
+	W.flush()
+	check("charlook: dark: a size row the player set is kept on the gear slots and the bags", TOC.charLevelFont(W, N.CharacterHeadSlot) == "16" and TOC.charLevelFont(W, N.ContainerFrame1Item1) == "16",
+		TOC.charLevelFont(W, N.CharacterHeadSlot) .. " " .. TOC.charLevelFont(W, N.ContainerFrame1Item1))
+	W.change("windows.ilvlSize", 15)
+	W.change("windows.raceArt", true)
+	W.flush()
+	check("charlook: dark: with the race background on, the shades are hidden", TOC.charShown(shades) == "0/4", TOC.charShown(shades))
+	W.change("windows.raceArt", false)
+	W.change("windows.ilvlColour", "Gold")
+	W.flush()
+	check("charlook: dark: the average item level is gold when gold is chosen", TOC.charAverage(W) == "1.000,0.820,0.000", TOC.charAverage(W))
+	W.change("windows.ilvlColour", "Item quality colour")
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("charlook: Flat: the level line has the game's text, colour and size back", level.text == "Level 10 |cffff7c0aDruid|r" and TOC.wrgb(level.textColour) == "1.000,0.820,0.000"
+		and level.font ~= nil and level.font[2] == 12, tostring(level.text) .. " " .. TOC.wrgb(level.textColour) .. " " .. tostring(level.font and level.font[2]))
+	check("charlook: Flat: the average item level is white again", TOC.charAverage(W) == "1.000,1.000,1.000", TOC.charAverage(W))
+	check("charlook: Flat: the stat header has its bar, the game's words and colour back", W.state(box) == "SB" and title.text == "Attributes" and TOC.wrgb(title.textColour) == "1.000,1.000,1.000",
+		W.state(box) .. " " .. tostring(title.text) .. " " .. TOC.wrgb(title.textColour))
+	check("charlook: Flat: the stat line has its gold label, stripe and green back and no lift",
+		TOC.wrgb(wraw(W, one.label).textColour) == "1.000,0.820,0.000" and wa(W, one.back) == 1 and wraw(W, one.value).text == "|cff19ff1936|r" and not lift1.shown and not lift2.shown,
+		TOC.wrgb(wraw(W, one.label).textColour) .. " " .. tostring(wraw(W, one.value).text))
+	check("charlook: Flat: the gear slots take the general thickness again and no picture is dimmed",
+		W.look(N.CharacterHeadSlot).thick == bag.thick and shirtIcon.alpha == 1, tostring(W.look(N.CharacterHeadSlot).thick) .. " " .. g(shirtIcon.alpha))
+	check("charlook: Flat: item levels on the gear slots and the bags take the row's 15", TOC.charLevelFont(W, N.CharacterHeadSlot) == "15"
+		and TOC.charLevelFont(W, N.ContainerFrame1Item1) == "15", TOC.charLevelFont(W, N.CharacterHeadSlot) .. " " .. TOC.charLevelFont(W, N.ContainerFrame1Item1))
+	check("charlook: Flat: the shades are hidden", TOC.charShown(shades) == "0/4", TOC.charShown(shades))
+	buttons = {}
+	for _, item in ipairs(B.buttons) do
+		local r = wraw(W, item.button)
+		buttons[#buttons + 1] = g(wa(W, r.states.Normal)) .. g(wa(W, r.states.Pushed)) .. W.state(wboxes(W, item.button)[1]) .. tostring(wraw(W, item.icon).desaturated)
+	end
+	check("charlook: Flat: the zoom buttons have their art back, the square hidden and the icon in colour", table.concat(buttons, ",") == ("11hbfalse,"):rep(4) .. "11hbfalse", table.concat(buttons, ","))
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	check("charlook: dark again: the level line, the header and the slots take the look again",
+		level.text == "Level 10 Druid" and title.text == "ATTRIBUTES" and shirtIcon.alpha == 0.3 and W.look(N.CharacterHeadSlot).thick == frameThick and TOC.charShown(shades) == "4/4",
+		tostring(level.text) .. " " .. tostring(title.text) .. " " .. g(shirtIcon.alpha))
+	W.change("windows.slots", false)
+	W.flush()
+	check("charlook: dark: with flat item slots off, no slot picture is dimmed", shirtIcon.alpha == 1, g(shirtIcon.alpha))
+	wraw(W, B.title).text = SECRET
+	W.blizzard(function() B.list:Update() end)
+	W.flush()
+	check("charlook: dark: a header whose title the game withholds is left as it is, with no error", rawequal(title.text, SECRET) and #W.errors == 0, table.concat(W.errors, "|"))
+	check("charlook: no error or violation through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|") .. table.concat(W.violations, "|"))
+end)
+TOC.guard(function()
+	local S = TOC.charScene({ options = { ["windows.theme"] = "dark" } })
+	local W, N = S.W, S.N
+	W.ns.GearWindowOpen = function() return true end
+	W.showPanel(N.CharacterFrame)
+	W.frame(40)
+	local button = W.env.FlatUIGearButton
+	check("charlook: dark: the Compare gear button's edge is crimson while the Gear comparison window is open", button ~= nil and wedge(S, "FlatUIGearButton") == "0.78,0.06,0.18",
+		button and wedge(S, "FlatUIGearButton") or "no button")
+	W.ns.GearWindowOpen = function() return false end
+	W.frame(40)
+	check("charlook: dark: and deep red when it is closed", wedge(S, "FlatUIGearButton") == "0.48,0.04,0.06", wedge(S, "FlatUIGearButton"))
+	W.ns.GearWindowOpen = function() return true end
+	W.change("windows.theme", "Flat")
+	W.flush()
+	W.frame(40)
+	check("charlook: Flat: the open window does not light the edge, it keeps the general border", wedge(S, "FlatUIGearButton") == "0.00,0.00,0.00", wedge(S, "FlatUIGearButton"))
+	W.combat = true
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	local shirtIcon = wraw(W, wraw(W, N.CharacterShirtSlot).icon)
+	local shirtId = wraw(W, N.CharacterShirtSlot).slotId
+	W.items.equipped[shirtId] = "item:shirt"
+	W.updateSlot("CharacterShirtSlot", { quality = 1 })
+	local filled = shirtIcon.alpha
+	W.items.equipped[shirtId] = nil
+	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
+	check("charlook: in a fight: a slot update brightens and dims the slot picture at once", filled == 1 and shirtIcon.alpha == 0.3, g(filled) .. " " .. g(shirtIcon.alpha))
+	W.combat = false
+	check("charlook: in a fight: no error, violation or blocked call", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|") .. table.concat(W.violations, "|"))
+	local F = TOC.charScene({})
+	local FW, FB = F.W, F.bits
+	local frow = FB.rows[1]
+	check("charlook: Flat at login: no shades are made on the model and the stat list is untouched", #TOC.charVignette(FW) == 0 and #FW.errors == 0 and #FW.violations == 0
+		and TOC.wrgb(wraw(FW, frow.label).textColour) == "1.000,0.820,0.000" and wa(FW, frow.back) == 1 and wraw(FW, frow.value).text == "|cff19ff1936|r"
+		and wraw(FW, FB.title).text == "General" and TOC.charTint(FW, frow.row) == nil,
+		TOC.wrgb(wraw(FW, frow.label).textColour) .. " " .. g(wa(FW, frow.back)) .. " " .. tostring(wraw(FW, frow.value).text) .. " " .. tostring(wraw(FW, FB.title).text))
+	check("charlook: CharacterLook.lua compiles", loadfile(ADDON_DIR .. "/CharacterLook.lua") ~= nil)
 end)
 
 TOC.guard(function()
@@ -33801,11 +34740,32 @@ TOC.guard(function()
 			and cdHolder(W) == nil)
 		W.slash("cooldown add 408")
 		W.slash("cooldown remove 1856")
+		local madeLine, freshLines = W.ns.Outline, {}
+		W.ns.Outline = function(...)
+			local line = madeLine(...)
+			if line and freshLines[line] == nil then
+				freshLines[line] = line.area or false
+				line.area = nil
+			end
+			return line
+		end
 		W.change("cooldowns.enabled", true)
 		W.flush()
+		W.ns.Outline = madeLine
+		local lineAreas, lineCount, linesRight = {}, 0, true
+		for line, was in pairs(freshLines) do
+			lineCount = lineCount + 1
+			lineAreas[#lineAreas + 1] = tostring(line.area)
+			linesRight = linesRight and line.area == "cooldowns"
+			if line.area == nil then
+				line.area = was or nil
+			end
+		end
 		check("page on later: the row is made from the list, in the viewer world", cdOnScreen(W) == 2 and cdRowIcons(W) == "136175,132298", cdRowIcons(W))
 		check("page on later: and the items of the cooldown manager are styled", W.look(items[1].icon).state == "Sb" and W.look(items[5].icon).state == "Sb" and W.look(items[6].icon) == nil, W.state(items[1].icon))
 		check("page on later: the status counts the two icons and the five items in use", W.line("Cooldowns") == "Cooldowns: on, 7 styled", W.line("Cooldowns"))
+		check("page on later: the outline of each icon and item belongs to Cooldowns, whatever was running when it was made, so Starcaller Dark Side gives it the theme's edge",
+			lineCount == 7 and linesRight, lineCount .. " " .. table.concat(lineAreas, ","))
 		check("page on later: the sweep of the icon of the spell on cooldown is drawn", cdIcons(W)[2].cooldown.cd.sweep ~= nil and cdIcons(W)[2].texture.desaturated == true)
 		local frames, textures = #W.addonFrames, #W.addonTextures
 		W.change("cooldowns.enabled", false)
@@ -38894,11 +39854,19 @@ local function mworld(opts)
 		W.fire("ADDON_LOADED", "Blizzard_PlayerSpells")
 	end
 
-	local manager = bframe("EditModeManagerFrame", { fields = { editModeActive = false, layoutInfo = { activeLayout = 1 } }, hidden = true })
-	W.manager = W.rawOf[manager]
-	function W.editMode(active)
+	local function turnEditMode(active)
 		W.manager.editModeActive = active
 		W.registry:TriggerEvent(active and "EditMode.Enter" or "EditMode.Exit")
+	end
+	local manager = bframe("EditModeManagerFrame", { fields = { editModeActive = false, layoutInfo = { activeLayout = 1 },
+		EnterEditMode = function() turnEditMode(true) end, ExitEditMode = function() turnEditMode(false) end }, hidden = true })
+	W.manager = W.rawOf[manager]
+	function W.editMode(active)
+		if W.manager.forbidden then
+			turnEditMode(active)
+			return
+		end
+		manager[active and "EnterEditMode" or "ExitEditMode"](manager)
 	end
 	W.minimap = bframe("MinimapCluster", { point = { "TOPRIGHT", ui, "TOPRIGHT", 0, 0 }, width = 192, height = 192, system = true })
 	W.minimapChild = bframe("MinimapClusterChild", { parent = W.minimap, point = { "TOPRIGHT", W.minimap, "TOPRIGHT", -10, -10 }, width = 100, height = 100 })
@@ -40067,6 +41035,172 @@ TOC.guard(function()
 	o = W.look(frame)
 	check("bags: Flat: the bag window edge is the border colour again", o ~= nil and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) == "0.000,0.000,0.000" and #W.violations == 0,
 		(o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none") .. table.concat(W.violations, "|"))
+end)
+
+TOC.guard(function()
+	local CR = {}
+	function CR.world(options)
+		local saved = { ["general.cursorRing"] = "always", ["general.cursorRingShake"] = false, ["general.cursorRingCast"] = false, ["general.cursorRingGcd"] = false }
+		for key, value in pairs(options or {}) do
+			saved[key] = value
+		end
+		local W = mw({ saved = opt(saved) })
+		W.env.IsMouselooking = function() return W.looking == true end
+		return W
+	end
+	function CR.parts(W)
+		local ring, trail
+		for _, f in ipairs(W.addonFrames) do
+			local raw = W.rawOf[f] or f
+			if raw.strata == "TOOLTIP" then
+				local art = raw.regions and raw.regions[1]
+				if raw.allPoints == W.env.UIParent then
+					trail = raw
+				elseif art and type(art.file) == "string" and art.file:find("Ring") then
+					ring = raw
+				end
+			end
+		end
+		return ring, trail
+	end
+	function CR.ghosts(W)
+		local _, trail = CR.parts(W)
+		local list = {}
+		for _, t in ipairs(trail and trail.regions or {}) do
+			if t.shown then
+				list[#list + 1] = t
+			end
+		end
+		table.sort(list, function(a, b) return a.alpha > b.alpha end)
+		return list, trail
+	end
+	function CR.move(W, frames, dx)
+		for _ = 1, frames do
+			W.cursor = { W.cursor[1] + (dx or 12), W.cursor[2] + 4 }
+			W.update(0.016)
+		end
+	end
+	function CR.rgba(t)
+		return t and t.vertex and ("%.3f,%.3f,%.3f,%.2f"):format(t.vertex[1], t.vertex[2], t.vertex[3], t.vertex[4] or 1) or "none"
+	end
+
+	local F = CR.world({ ["general.cursorRingColour"] = "ffb991e4" })
+	local ring = CR.parts(F)
+	CR.move(F, 10)
+	local _, flatTrail = CR.parts(F)
+	check("cursor ring, Flat: the ring is Ring.tga in the ring colour at full alpha, and moving the pointer makes no trail and no new frame",
+		ring ~= nil and ring.regions[1].file:find("\\Ring.tga", 1, true) ~= nil and CR.rgba(ring.regions[1]) == "0.725,0.569,0.894,1.00" and flatTrail == nil and #F.violations == 0,
+		ring and CR.rgba(ring.regions[1]) or "no ring")
+
+	local D = CR.world({ ["windows.theme"] = "dark" })
+	ring = CR.parts(D)
+	local art = ring and ring.regions[1]
+	check("cursor ring, Starcaller Dark Side: the ring is the fine ring in #C8102E at 60%, in the TOOLTIP strata, and takes no mouse",
+		art ~= nil and art.file:find("\\RingFine.tga", 1, true) ~= nil and CR.rgba(art) == "0.784,0.063,0.180,0.60" and ring.strata == "TOOLTIP" and ring.mouse == false,
+		CR.rgba(art))
+	local own = CR.world({ ["windows.theme"] = "dark", ["general.cursorRingColour"] = "ff33cc66" })
+	local cls = CR.world({ ["windows.theme"] = "dark", ["general.cursorRingClass"] = true })
+	cls.env.UnitClass = function() return "Warlock", "WARLOCK", 9 end
+	cls.env.RAID_CLASS_COLORS = { WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
+	cls.change("windows.theme", "Flat")
+	cls.change("windows.theme", "Starcaller Dark Side")
+	local cr, cg, cb = cls.ns.ClassColour()
+	local ownArt, clsArt = CR.parts(own).regions[1], CR.parts(cls).regions[1]
+	check("cursor ring, Starcaller Dark Side: a ring colour of your own and class colour still win, on the fine ring, and a warlock's class colour is the violet",
+		cr ~= nil and CR.rgba(ownArt) == "0.200,0.800,0.400,0.60" and CR.rgba(clsArt) == ("%.3f,%.3f,%.3f,0.60"):format(cr, cg, cb) and CR.rgba(clsArt) == "0.608,0.349,0.910,0.60"
+			and clsArt.file:find("RingFine", 1, true) ~= nil,
+		CR.rgba(ownArt) .. " " .. CR.rgba(clsArt) .. " " .. tostring(cr))
+
+	CR.move(D, 8)
+	local ghosts, trail = CR.ghosts(D)
+	local fading = #ghosts >= 2 and #ghosts <= 6
+	for index = 2, #ghosts do
+		fading = fading and ghosts[index].alpha < ghosts[index - 1].alpha and ghosts[index].width < ghosts[index - 1].width
+	end
+	local fine = true
+	for _, t in ipairs(trail and trail.regions or {}) do
+		fine = fine and t.file:find("RingFine", 1, true) ~= nil and t.layer == "OVERLAY"
+	end
+	check("cursor trail: moving the pointer leaves fine rings behind it, each fainter and smaller than the one before, never more than six",
+		fading and fine and #(trail and trail.regions or {}) == 6 and ghosts[1].alpha <= 0.3 and CR.rgba(ghosts[1]) == "0.784,0.063,0.180,1.00", #ghosts .. " live")
+	check("cursor trail: the trail takes no mouse, sits in the TOOLTIP strata just under the ring and lies on the screen",
+		trail ~= nil and trail.mouse == false and trail.strata == "TOOLTIP" and trail.allPoints == D.env.UIParent and #D.violations == 0)
+	D.run(0.25, 0.016)
+	ghosts, trail = CR.ghosts(D)
+	check("cursor trail: a still pointer leaves nothing after a quarter of a second", #ghosts == 0 and trail.scripts.OnUpdate == nil, #ghosts .. " live")
+
+	CR.move(D, 4)
+	local before = #CR.ghosts(D)
+	D.looking = true
+	D.update(0.016)
+	ghosts = CR.ghosts(D)
+	check("cursor trail: turning the camera with the mouse hides the ring and clears the trail at once", before > 0 and #ghosts == 0 and ring.alpha == 0, before .. " then " .. #ghosts)
+	D.looking = false
+	D.update(0.016)
+
+	CR.move(D, 4)
+	local shownBefore = #CR.ghosts(D)
+	D.uiInner.shown = false
+	CR.move(D, 6)
+	local hiddenNow = #CR.ghosts(D)
+	D.run(1, 0.1)
+	D.uiInner.shown = true
+	CR.move(D, 1)
+	ghosts = CR.ghosts(D)
+	local fresh = true
+	for _, t in ipairs(ghosts) do
+		fresh = fresh and t.alpha > 0.2
+	end
+	check("cursor trail: with the interface hidden no ring is dropped; shown again, the old trail is gone on the first frame and the trail starts afresh",
+		shownBefore > 0 and hiddenNow == shownBefore and #ghosts <= 1 and fresh, shownBefore .. " " .. hiddenNow .. " " .. #ghosts)
+
+	CR.move(D, 4)
+	D.change("windows.theme", "Flat")
+	ghosts = CR.ghosts(D)
+	local fr, fg, fb = D.ns.Colour("general.cursorRingColour")
+	check("cursor ring: a change of Theme to Flat gives Ring.tga and the ring colour back and clears the trail",
+		art.file:find("\\Ring.tga", 1, true) ~= nil and CR.rgba(art) == ("%.3f,%.3f,%.3f,1.00"):format(fr, fg, fb) and #ghosts == 0, CR.rgba(art) .. " " .. #ghosts)
+	CR.move(D, 6)
+	check("cursor ring: in Flat moving the pointer drops no ring", #CR.ghosts(D) == 0)
+	D.change("windows.theme", "Starcaller Dark Side")
+	check("cursor ring: back to Starcaller Dark Side the fine ring returns", art.file:find("RingFine", 1, true) ~= nil and CR.rgba(art) == "0.784,0.063,0.180,0.60", CR.rgba(art))
+
+	local S = CR.world({ ["windows.theme"] = "dark", ["general.cursorRingCast"] = true, ["general.cursorRingGcd"] = true })
+	function CR.swipes(W)
+		local list = {}
+		for _, f in ipairs(W.addonFrames) do
+			local raw = W.rawOf[f] or f
+			local file = raw.cd and raw.cd.swipeFile or raw.swipeFile
+			if type(file) == "string" and file:find("Ring", 1, true) then
+				list[#list + 1] = file
+			end
+		end
+		return list
+	end
+	local darkSwipes = CR.swipes(S)
+	local fineAll = #darkSwipes >= 1
+	for _, file in ipairs(darkSwipes) do
+		fineAll = fineAll and file:find("\\RingFine.tga", 1, true) ~= nil
+	end
+	S.change("windows.theme", "Flat")
+	local flatSwipes = CR.swipes(S)
+	local plainAll = #flatSwipes == #darkSwipes
+	for _, file in ipairs(flatSwipes) do
+		plainAll = plainAll and file:find("\\Ring.tga", 1, true) ~= nil
+	end
+	S.change("windows.theme", "Starcaller Dark Side")
+	local againSwipes = CR.swipes(S)
+	check("cursor ring, Starcaller Dark Side: the cast and global cooldown progress on the ring use the fine ring; Flat gives them Ring.tga back, and dark the fine ring again",
+		fineAll and plainAll and #againSwipes == #darkSwipes and againSwipes[1]:find("RingFine", 1, true) ~= nil and #S.violations == 0 and #S.errors == 0,
+		table.concat(darkSwipes, ",") .. " | " .. table.concat(flatSwipes, ","))
+
+	local C = CR.world({ ["windows.theme"] = "dark" })
+	C.combat = true
+	C.env.InCombatLockdown = function() return true end
+	CR.move(C, 6)
+	check("cursor trail: in a fight the trail works and nothing protected is touched", #CR.ghosts(C) >= 2 and #C.violations == 0 and #C.errors == 0,
+		table.concat(C.violations, "|") .. table.concat(C.errors, "|"))
+	clean(D, "cursor ring and trail")
 end)
 
 TOC.guard(function()
@@ -41291,6 +42425,69 @@ TOC.guard(function()
 	W.editMode(false)
 	check("Edit Mode: and they close then", #W.shownHandles() == 0)
 	check("Edit Mode: no violation", allClean(W), problems(W))
+end)
+TOC.guard(function()
+	local function fitWorld(prep)
+		return mwBefore({}, function(W)
+			local ui, m = W.env.UIParent, W.env.EditModeManagerFrame
+			local raw = W.rawOf[m]
+			W.blizzard(function() raw.SetPoint(m, "TOP", ui, "TOP", 0, -100) end)
+			raw.width, raw.height = 510, 342
+			W.fitLayouts = 0
+			W.fitSettings = W.bframe("TestEditModeAccountSettings", { parent = m, point = { "TOP", m, "TOP", 0, -160 }, width = 470, height = 140,
+				fields = { Layout = function() W.fitLayouts = W.fitLayouts + 1 end } })
+			W.fitSave = W.bframe("TestEditModeSaveButton", { parent = m, point = { "BOTTOMRIGHT", m, "BOTTOMRIGHT", -15, 16 }, width = 200, height = 22 })
+			raw.AccountSettings, raw.SaveChangesButton = W.fitSettings, W.fitSave
+			if prep then
+				prep(W)
+			end
+		end)
+	end
+	local function open(W, list)
+		W.rawOf[W.fitSettings].height = list
+		W.manager.editModeActive = true
+		W.blizzard(function() W.env.EditModeManagerFrame:Show() end)
+		W.tick()
+	end
+	local function relay(W, list)
+		W.rawOf[W.fitSettings].height = list
+		W.blizzard(function() W.fitSettings:Layout() end)
+		W.tick()
+	end
+	local function over(W)
+		local _, b, _, h = W.fitSave:GetRect()
+		local _, bottom = W.fitSettings:GetRect()
+		return b + h - bottom
+	end
+	local function tall(W)
+		return W.rawOf[W.env.EditModeManagerFrame].height
+	end
+	local W = fitWorld()
+	open(W, 520)
+	check("Edit Mode window: the game shows it at the height of its basic options while the long Advanced Options list is laid out, and on the next frame it is tall enough, Save and Revert under the list",
+		W.rawOf[W.env.EditModeManagerFrame].shown == true and near(tall(W), 718, 0.01) and over(W) <= 0.01, g(tall(W)) .. " " .. g(over(W)))
+	relay(W, 600)
+	check("Edit Mode window: the options laid out again taller while it is open, with no layout of the window: it grows with them",
+		near(tall(W), 798, 0.01) and over(W) <= 0.01 and W.fitLayouts == 1, g(tall(W)) .. " " .. g(over(W)))
+	relay(W, 100)
+	check("Edit Mode window: shorter options leave the window as the game has it, never smaller", near(tall(W), 798, 0.01), g(tall(W)))
+	check("Edit Mode window: /flatui status counts the times", has(W.status(), "Edit Mode window: made tall enough for its options 2 times."), W.status())
+	check("Edit Mode window: no violation", allClean(W), problems(W))
+	local F = fitWorld()
+	open(F, 140)
+	relay(F, 140)
+	check("Edit Mode window: a window that fits its options is left as the game has it, and nothing is said", near(tall(F), 342, 0.01) and not has(F.status(), "Edit Mode window") and allClean(F), g(tall(F)))
+	local C = fitWorld()
+	C.combat = true
+	open(C, 520)
+	check("Edit Mode window: in a fight nothing is sized", near(tall(C), 342, 0.01) and allClean(C), g(tall(C)))
+	local S = fitWorld(function(W) W.rawOf[W.fitSettings].fault.rect = "secret" end)
+	open(S, 520)
+	check("Edit Mode window: options whose place is withheld leave the window as it is, and nothing raises", near(tall(S), 342, 0.01) and allClean(S), g(tall(S)) .. " " .. problems(S))
+	local H = fitWorld()
+	H.rawOf[H.fitSettings].height = 520
+	H.tick()
+	check("Edit Mode window: while it is closed nothing is sized", near(tall(H), 342, 0.01) and H.rawOf[H.env.EditModeManagerFrame].shown ~= true, g(tall(H)))
 end)
 TOC.guard(function()
 	local saved = opt({}, { UIErrorsFrame = { point = "TOP", x = -304, y = -320, kind = "hud" } })
@@ -50221,6 +51418,431 @@ TOC.guard(function()
 	check("unit frames: and the game was never given a field to hold, a script or a call", silent(W), why(W))
 end)
 
+TOC.kit(function()
+	local UB = { share = 0.9 }
+	function UB.hex(c)
+		return c and ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) or "-"
+	end
+	function UB.world(options, dark, before)
+		local saved = { options = { ["unitframes.partyHealthBy"] = "class", ["unitframes.targetHealthBy"] = "reaction" } }
+		for key, value in pairs(options or {}) do
+			saved.options[key] = value
+		end
+		local W = ufWorld({ saved = saved })
+		W.blizzard(function() W.env.PartyFrame:InitializePartyMemberFrames() end)
+		local U, env = W.uf, W.env
+		U.who = { player = { player = true, class = "WARLOCK" }, target = { player = false, class = "WARRIOR", reaction = 2 }, focus = { player = true, class = "MAGE", reaction = 5 },
+			targettarget = { player = true, class = "MAGE", reaction = 5 }, pet = { player = false, class = "WARRIOR", reaction = 5 }, party1 = { player = true, class = "WARLOCK", reaction = 5 },
+			party2 = { player = true, class = "MAGE", reaction = 5 } }
+		env.RAID_CLASS_COLORS = { WARLOCK = setmetatable({ r = 0.58, g = 0.51, b = 0.79, a = 1 }, COLOUR_MT), MAGE = setmetatable({ r = 0.25, g = 0.78, b = 0.92, a = 1 }, COLOUR_MT),
+			WARRIOR = setmetatable({ r = 0.78, g = 0.61, b = 0.43, a = 1 }, COLOUR_MT) }
+		env.UnitIsPlayer = function(unit) return U.who[unit] ~= nil and U.who[unit].player end
+		env.UnitClass = function(unit)
+			local who = U.who[unit]
+			if who == nil then
+				return "Warlock", "WARLOCK", 9
+			end
+			return who.class:sub(1, 1) .. who.class:sub(2):lower(), who.class, 1
+		end
+		env.UnitReaction = function(unit) return U.who[unit] and U.who[unit].reaction or 5 end
+		env.GetClassAtlas = function(class) return "classicon-" .. class:lower() end
+		env.UnitIsConnected = function() return true end
+		env.CurveConstants = { ScaleTo100 = "curve100" }
+		env.BreakUpLargeNumbers = function(v)
+			local text = tostring(v):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+			return (text:gsub("^,", ""))
+		end
+		env.UnitHealth = function() return 3412 end
+		env.UnitHealthMax = function() return 4111 end
+		env.UnitHealthPercent = function(_, _, curve)
+			if type(curve) == "table" and curve.points then
+				local x, lo, hi = UB.share, curve.points[1], curve.points[#curve.points]
+				for _, p in ipairs(curve.points) do
+					if p[1] <= x then
+						lo = p
+					end
+					if p[1] >= x and hi[1] >= p[1] then
+						hi = p
+					end
+				end
+				local t = hi[1] > lo[1] and (x - lo[1]) / (hi[1] - lo[1]) or 0
+				local a, b = lo[2], hi[2]
+				local r, g, bl = a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t
+				return { GetRGB = function() return r, g, bl end }
+			end
+			return 83
+		end
+		W.rawOf[W.player.health].SetValue = function() end
+		env.UnitExists = function() return true end
+		env.UnitIsDeadOrGhost = function() return false end
+		env.C_CurveUtil = { CreateColorCurve = function()
+			local curve = { points = {} }
+			function curve.AddPoint(_, x, colour)
+				curve.points[#curve.points + 1] = { x, colour }
+				table.sort(curve.points, function(a, b) return a[1] < b[1] end)
+			end
+			return curve
+		end }
+		for _, frame in ipairs({ W.player.frame, W.target.frame, W.focus.frame, W.pet.frame }) do
+			W.rawOf[frame].IsMouseOver = function() return true end
+		end
+		if before then
+			before(W)
+		end
+		W.flush()
+		if dark then
+			W.change("windows.theme", "Starcaller Dark Side")
+		end
+		return W
+	end
+	function UB.rec(W, frame)
+		return W.ns.UnitFrameExtra.known(frame)
+	end
+	function UB.band(W, frame, role)
+		local rec = UB.rec(W, frame)
+		local entry = rec and rec.byRole[role]
+		return entry and entry.band or nil
+	end
+	function UB.stops(band)
+		if not band then
+			return "none"
+		end
+		return table.concat({ UB.hex(band.base.vertex), UB.hex(band.mid.vertex), UB.hex(band.tip.vertex), UB.hex(band.spark.vertex), UB.hex(band.bloom.vertex) }, ">")
+	end
+	function UB.main(band)
+		return band and band.mid.shown and UB.hex(band.mid.vertex) or "off"
+	end
+	function UB.hidden(band)
+		if not band then
+			return true
+		end
+		for _, t in ipairs(band.parts) do
+			if t.shown then
+				return false
+			end
+		end
+		return true
+	end
+	function UB.edge(outline)
+		return round(outline.top.color) .. "|" .. round(outline.backdrop.color)
+	end
+	function UB.updating(W)
+		local n = 0
+		for _, frame in ipairs(W.eventFrames) do
+			if frame.onUpdate ~= nil and debug.getinfo(frame.onUpdate, "S").source:find("UnitBand%.lua$") then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	FH.unitBand = UB
+end)
+
+TOC.guard(function()
+	local UB = FH.unitBand
+
+	local W = UB.world({}, true)
+	local P, T, Pet, M1, M2 = W.player, W.target, W.pet, W.members[1], W.members[2]
+	local hb = UB.band(W, P.frame, "health")
+	check("unit bars dark: the player health bar takes the violet band, deep #2E1650, main #8758D2, tip #C79BFF, spark #F3E6FF, bloom #A66CFF, over the unchanged flat fill",
+		hb ~= nil and #hb.parts == 5 and UB.stops(hb) == "2e1650>8758d2>c79bff>f3e6ff>a66cff" and hb.mid.shown and hb.spark.shown and hb.bloom.shown and fillOf(W, P.healthFill) == GREEN
+			and silent(W),
+		UB.stops(hb) .. " " .. fillOf(W, P.healthFill) .. why(W))
+	check("unit bars dark: the mana bars of the player, the target and the pet take the blue mana band",
+		UB.stops(UB.band(W, P.frame, "power")) == "13244f>4573d6>9cc0ff>e3eeff>5c8ef0" and UB.main(UB.band(W, T.frame, "power")) == "4573d6" and UB.main(UB.band(W, Pet.frame, "power")) == "4573d6",
+		UB.main(UB.band(W, T.frame, "power")) .. " " .. UB.main(UB.band(W, Pet.frame, "power")))
+	check("unit bars dark: a hostile creature target takes the crimson band, the pet the green band, a party warlock violet #9B59E8 and a party mage the game's mage colour",
+		UB.stops(UB.band(W, T.frame, "health")) == "3a0710>b8202f>ff6b78>ffe2e5>ff3348" and UB.stops(UB.band(W, Pet.frame, "health")) == "0f3a16>3e9a48>9befa2>e6ffe8>5fc96a"
+			and UB.main(UB.band(W, M1.frame, "health")) == "9b59e8" and UB.main(UB.band(W, M2.frame, "health")) == "40c7eb",
+		UB.main(UB.band(W, T.frame, "health")) .. " " .. UB.main(UB.band(W, M1.frame, "health")) .. " " .. UB.main(UB.band(W, M2.frame, "health")))
+	W.uf.power[Pet.power] = "RAGE"
+	W.blizzard(W.env.UnitFrameManaBar_UpdateType, Pet.power)
+	local rage = UB.stops(UB.band(W, Pet.frame, "power"))
+	W.uf.who.target.reaction = 4
+	W.ns.RefreshModule("unitframes")
+	local neutral = UB.main(UB.band(W, T.frame, "health"))
+	check("unit bars dark: a power type the game changes to rage takes a red band from the rage colour, and a neutral target a band whose main stop is its fill colour",
+		rage == "4d0000>ff0000>ff4040>ffd9d9>ff0000" and neutral ~= "b8202f" and neutral ~= "off", rage .. " " .. neutral)
+	W.uf.who.target.reaction = 2
+
+	local rec = UB.rec(W, P.frame)
+	local edge = UB.edge(rec.byRole.health.outline)
+	W.uf.threat[T.flash] = { 1, 0, 0 }
+	W.blizzard(W.env.UnitFrame_UpdateThreatIndicator, T.flash)
+	local threat = colourOf(W, T.box)
+	W.uf.threat[T.flash] = nil
+	W.blizzard(W.env.UnitFrame_UpdateThreatIndicator, T.flash)
+	check("unit bars dark: bar borders are the trough edge #3A1020 round a #07060A trough, and threat still colours the border",
+		edge == "0.23,0.06,0.12|0.03,0.02,0.04" and threat == RED and UB.edge(UB.rec(W, T.frame).byRole.power.outline) == edge, edge .. " " .. threat)
+
+	local healthBand = hb
+	UB.share = 0.10
+	W.blizzard(function() P.health:SetValue(410) end)
+	local low = UB.hex(healthBand.mid.vertex)
+	UB.share = 0.30
+	W.blizzard(function() P.health:SetValue(1233) end)
+	local half = UB.hex(healthBand.mid.vertex)
+	UB.share = 0.90
+	W.blizzard(function() P.health:SetValue(3700) end)
+	local high = UB.hex(healthBand.mid.vertex)
+	local halfWay = UB.hex({ (0xb8 + 0x87) / 510, (0x20 + 0x58) / 510, (0x2f + 0xd2) / 510 })
+	check("unit bars dark: low health turns the player band toward the crimson band, at 10% crimson, at 30% half way, at 90% violet, with no timer or pulse",
+		low == "b8202f" and half == halfWay and high == "8758d2" and UB.updating(W) == 0 and silent(W), low .. " " .. half .. "/" .. halfWay .. " " .. high .. why(W))
+
+	local loss = W.rawOf[P.lossFill].alpha
+	W.blizzard(function() P.loss:Show() end)
+	check("unit bars dark: the game's flashing loss bar on the player health bar stays transparent behind the band", loss == 0 and W.rawOf[P.lossFill].alpha == 0, tostring(loss))
+	check("unit bars dark: the status says the bars are banded and none wait for the end of a fight", has(W.status(), "Unit frames dark bars: on, ") and has(W.status(), " banded, 0 waiting for the end of a fight"),
+		W.status():match("Unit frames dark bars[^\n]*") or "none")
+
+	W.change("windows.theme", "Flat")
+	local F = UB.world({})
+	local same = fillOf(W, P.healthFill) == fillOf(F, F.player.healthFill) and fillOf(W, P.powerFill) == fillOf(F, F.player.powerFill)
+		and fillOf(W, T.healthFill) == fillOf(F, F.target.healthFill) and fillOf(W, Pet.healthFill) == fillOf(F, F.pet.healthFill)
+		and UB.edge(rec.byRole.health.outline) == UB.edge(UB.rec(F, F.player.frame).byRole.health.outline)
+		and UB.edge(UB.rec(W, T.frame).byRole.power.outline) == UB.edge(UB.rec(F, F.target.frame).byRole.power.outline)
+	check("unit bars: Theme back to Flat hides every band and leaves fills and borders as in a world that never had the dark theme",
+		UB.hidden(hb) and UB.hidden(UB.band(W, T.frame, "health")) and UB.hidden(UB.band(W, Pet.frame, "power")) and UB.hidden(UB.band(W, M1.frame, "health")) and same
+			and not has(W.status(), "dark bars") and silent(W) and silent(F),
+		UB.edge(rec.byRole.health.outline) .. " " .. why(W) .. why(F))
+	check("unit bars: the Flat theme makes no band at all", UB.band(F, F.player.frame, "health") == nil and UB.band(F, F.target.frame, "power") == nil)
+end)
+
+TOC.guard(function()
+	local UB = FH.unitBand
+	local W = UB.world({})
+	W.combat = true
+	W.change("windows.theme", "Starcaller Dark Side")
+	local waiting = UB.band(W, W.player.frame, "health") == nil and has(W.status(), "Unit frames dark bars: on, 0 banded") and not has(W.status(), " 0 waiting for the end of a fight")
+	W.combat = false
+	W.fire("PLAYER_REGEN_ENABLED")
+	local band = UB.band(W, W.player.frame, "health")
+	check("unit bars dark: a theme change in a fight makes no band; it is made and shown when the fight ends", waiting and band ~= nil and UB.main(band) == "8758d2" and silent(W),
+		tostring(waiting) .. " " .. UB.main(band) .. why(W))
+
+	local N = UB.world({}, true, function(X) X.env.C_CurveUtil = nil end)
+	local nb = UB.band(N, N.player.frame, "health")
+	UB.share = 0.10
+	N.blizzard(function() N.player.health:SetValue(410) end)
+	check("unit bars dark: without the curve API the player band stays violet and nothing fails", UB.main(nb) == "8758d2" and silent(N), UB.main(nb) .. why(N))
+	UB.share = 0.9
+
+	local L = UB.world({ ["unitframes.lookLostColour"] = true }, true)
+	check("unit bars dark: the dark lost-health look keeps its own health fill and gets no health band, while power still does",
+		UB.hidden(UB.band(L, L.player.frame, "health")) and UB.main(UB.band(L, L.player.frame, "power")) == "4573d6" and silent(L), why(L))
+	local C = UB.world({ ["unitframes.targetHealthBy"] = "custom" }, true)
+	check("unit bars dark: with Health bar colour = Health colour a hostile target keeps a band of its own colour", UB.main(UB.band(C, C.target.frame, "health")) == "2eb84d",
+		UB.main(UB.band(C, C.target.frame, "health")))
+end)
+
+TOC.guard(function()
+	local UB = FH.unitBand
+	local W = UB.world({ ["unitframes.squarePortrait"] = true, ["unitframes.portraitStyle"] = "picture", ["unitframes.nameColour"] = "class", ["unitframes.playerHealthText"] = "curpct",
+		["unitframes.numberStyle"] = "full", ["unitframes.portraitTarget"] = true, ["unitframes.portraitPlayer"] = true }, true, function(X) X.uf.who.target = { player = true, class = "MAGE", reaction = 2 } end)
+	local P, T, M1 = W.player, W.target, W.members[1]
+	local rec = UB.rec(W, T.frame)
+	local pic = rec.pic
+	local badge = pic and pic.badge
+	check("unit frames dark: a player target's portrait has a lifted backing, a #7A0A10 edge and a round gold #D9B44A class badge with a black rim at its lower inner corner",
+		badge and W.rawOf[badge.frame].shown and UB.hex(badge.disc.color) == "d9b44a" and UB.hex(badge.rim.color) == "000000" and badge.icon.atlas == "classicon-mage" and badge.icon.shown
+			and W.rawOf[badge.frame].points[1][1] == "BOTTOMLEFT" and UB.edge(pic.outline) == "0.48,0.04,0.06|0.12,0.12,0.13" and silent(W),
+		tostring(badge and W.rawOf[badge.frame].shown) .. " " .. (pic and UB.edge(pic.outline) or "-") .. why(W))
+	local pp = UB.rec(W, P.frame).pic
+	check("unit frames dark: the player's badge sits at the right of their portrait", pp.badge and W.rawOf[pp.badge.frame].shown and W.rawOf[pp.badge.frame].points[1][1] == "BOTTOMRIGHT" and pp.badge.icon.atlas == "classicon-warlock")
+	local font
+	for _, f in ipairs(W.addonFonts) do
+		local owner = W.rawOf[f.owner]
+		if f.template == "TextStatusBarText" and owner and rawequal(owner.parent, P.health) then
+			font = f
+		end
+	end
+	W.tick(0.2)
+	local row = UB.rec(W, M1.frame).row
+	local rowName = row and (W.rawOf[row.name] or row.name)
+	local name = rowName and rowName.textColour
+	check("unit frames dark: Current and percent reads 3,412  83% in #F2F0FF and a party warlock's name is #B07CFF",
+		font ~= nil and font.text == "3,412  83%" and UB.hex(font.textColour) == "f2f0ff" and UB.hex(name) == "b07cff", (font and tostring(font.text) .. " " .. UB.hex(font.textColour) or "no font") .. " " .. UB.hex(name))
+	W.change("windows.theme", "Flat")
+	W.tick(0.2)
+	check("unit frames: in Flat the badge hides, the portrait backing goes back to the look colour and the text reads 3,412 (83%) without the pale colour",
+		not W.rawOf[badge.frame].shown and pic.outline.fr == nil and font.text == "3,412 (83%)" and UB.hex(font.textColour) ~= "f2f0ff" and UB.hex(rowName.textColour) == "9482c9" and silent(W),
+		tostring(font.text) .. " " .. UB.hex(rowName.textColour) .. why(W))
+	local I = UB.world({ ["unitframes.squarePortrait"] = true, ["unitframes.portraitStyle"] = "icon", ["unitframes.portraitPlayer"] = true }, true)
+	local ip = UB.rec(I, I.player.frame).pic
+	check("unit frames dark: a portrait that already shows the class icon gets no badge", ip ~= nil and (ip.badge == nil or not I.rawOf[ip.badge.frame].shown) and silent(I), why(I))
+	local A = UB.world({ ["unitframes.auraTypeColours"] = false }, true)
+	local AM = A.members[1]
+	A.uf.debuff[AM.frame] = { "Curse" }
+	A.blizzard(function() AM.frame:UpdateAuras() end)
+	local function auraLook()
+		local o = A.look(AM.auras[1].icon)
+		local back = o and o.backdrop and o.backdrop.color
+		return o and ("%s %s %.2f"):format(UB.hex({ o.r, o.g, o.b }), o.backShown and "B" or "b", back and back[4] or -1) or "none"
+	end
+	local crimson = auraLook()
+	A.change("unitframes.auraTypeColours", true)
+	A.flush()
+	local typed = auraLook()
+	A.change("windows.theme", "Flat")
+	A.flush()
+	local flat = auraLook()
+	check("unit frames dark: a frame aura icon has a #C8102E edge and a white 8% backing, a debuff type colour still wins the edge, and Flat takes the backing off",
+		crimson == "c8102e B 0.08" and typed:sub(1, 6) ~= "c8102e" and typed:sub(8) == "B 0.08" and flat:sub(1, 6) == typed:sub(1, 6) and flat:sub(8, 8) ~= "B" and silent(A),
+		crimson .. " / " .. typed .. " / " .. flat .. why(A))
+	A.combat = true
+	A.fire("PLAYER_REGEN_DISABLED")
+	A.change("windows.theme", "Starcaller Dark Side")
+	A.flush()
+	local fightDark = auraLook()
+	A.change("windows.theme", "Flat")
+	A.flush()
+	local fightFlat = auraLook()
+	A.combat = false
+	A.fire("PLAYER_REGEN_ENABLED")
+	A.flush()
+	check("unit frames dark: a theme change in a fight gives a frame aura icon the white 8% backing for Starcaller Dark Side and takes it off for Flat at once, keeping the type colour",
+		fightDark:sub(8) == "B 0.08" and fightDark:sub(1, 6) == typed:sub(1, 6) and fightFlat:sub(8, 8) ~= "B" and fightFlat:sub(1, 6) == typed:sub(1, 6) and silent(A),
+		fightDark .. " / " .. fightFlat .. why(A))
+
+	local ns = W.ns
+	W.change("windows.theme", "Starcaller Dark Side")
+	local bar = W.env.CreateFrame("StatusBar", nil, W.env.UIParent)
+	local holder = {}
+	local shown = ns.UnitBandOwn(holder, bar, bar:GetStatusBarTexture(), ns.BandNamed("mana"))
+	local main = UB.main(holder.band)
+	local hostile = ns.UnitBandHostile("target")
+	W.change("windows.theme", "Flat")
+	ns.UnitBandOwn(holder, bar, nil, ns.BandNamed("mana"))
+	check("own bars: in the dark theme an own bar takes the band it is given and drops it in Flat; a hostile creature counts as hostile, a player does not",
+		shown and main == "4573d6" and UB.hidden(holder.band) and hostile == false and ns.UnitBandHostile("pet") == false, tostring(shown) .. main .. tostring(hostile))
+	W.uf.who.target = { player = false, class = "WARRIOR", reaction = 2 }
+	check("own bars: a hostile creature counts as hostile for the pet's target bar", ns.UnitBandHostile("target") == true)
+
+	local filters = {}
+	W.env.ChatFrameUtil = { AddSenderNameFilter = function(fn) filters[#filters + 1] = fn end,
+		RemoveSenderNameFilter = function(fn)
+			for i = #filters, 1, -1 do
+				if filters[i] == fn then
+					table.remove(filters, i)
+				end
+			end
+		end }
+	W.env.GetPlayerInfoByGUID = function(guid) if guid == "lock" then return "Warlock", "WARLOCK" end return "Mage", "MAGE" end
+	W.change("windows.theme", "Starcaller Dark Side")
+	ns.ChatNamesSync()
+	local violet = filters[1]
+	local function say(name, guid)
+		if violet == nil then
+			return "none"
+		end
+		return violet("CHAT_MSG_SAY", name, "hi", "Bozo", "", "", "", "", 0, 0, "", 0, 7, guid)
+	end
+	local lock, mage, other = say("|cff9482c9Bozo|r", "lock"), say("|cff40c7ebMagey|r", "mage"), say("|cffff0000Bozo|r", "lock")
+	W.change("windows.theme", "Flat")
+	ns.ChatNamesSync()
+	local kept = false
+	for _, fn in ipairs(filters) do
+		kept = kept or fn == violet
+	end
+	check("chat dark: a warlock's name in the game's warlock colour comes out #B07CFF, a mage's and one another filter coloured are left, and Flat drops the filter",
+		violet ~= nil and not kept and lock == "|cffb07cffBozo|r" and mage == nil and other == nil, tostring(lock) .. " " .. tostring(mage) .. " " .. tostring(other) .. " " .. #filters)
+	local flatHex = ns.DataPanels.ClassHex("WARLOCK")
+	W.change("windows.theme", "Starcaller Dark Side")
+	check("class colour dark: data panels write a warlock's name in #B07CFF and the game's colour in Flat", ns.DataPanels.ClassHex("WARLOCK") == "|cffb07cff" and flatHex == "|cff9482c9",
+		tostring(ns.DataPanels.ClassHex("WARLOCK")) .. " " .. tostring(flatHex))
+end)
+
+TOC.guard(function()
+	local UB = FH.unitBand
+	local J = UB.world({ ["unitframes.frameStyle"] = "one" }, true)
+	local jr = UB.rec(J, J.player.frame)
+	local jo = jr.byRole.health.outline
+	local body = jr.body and jr.body.outline
+	local dark = { fill = tostring(jo.fr), edge = UB.edge(jo), body = body and body.fr and UB.hex({ body.fr, body.fg, body.fb }) or "-" }
+	J.change("windows.theme", "Flat")
+	check("unit frames dark: a joined frame has no white 8% over the bar trough, which is #07060A with the #3A1020 edge, and its body is lifted; Flat puts the white 8% back",
+		jr.joined == true and dark.fill == "nil" and dark.edge == "0.23,0.06,0.12|0.03,0.02,0.04" and dark.body == "161618" and jo.fa == 0.08 and (jo.fr == 1 or jo.fr == 0)
+			and body.fr ~= 0.086 and silent(J),
+		tostring(jr.joined) .. " " .. dark.fill .. " " .. dark.edge .. " " .. dark.body .. " " .. tostring(jo.fa) .. why(J))
+
+	local D = UB.world({}, true, function(X) X.uf.who.player.class = "DRUID" end)
+	local d = UB.rec(D, D.player.frame).druidMana
+	local druid = d and UB.main(d.band) or "none"
+	local druidEdge = d and d.outline and UB.edge(d.outline) or "-"
+	D.change("windows.theme", "Flat")
+	check("unit bars dark: the druid mana bar takes the mana band in the trough, and Flat hides the band", druid == "4573d6" and druidEdge == "0.23,0.06,0.12|0.03,0.02,0.04" and UB.hidden(d.band)
+		and silent(D), druid .. " " .. druidEdge .. why(D))
+
+	local seen = {}
+	local Pt = UB.world({ ["unitframes.petTarget"] = true }, false, function(X)
+		X.uf.who.pettarget = { player = false, class = "WARRIOR", reaction = 2 }
+		X.env.RegisterUnitWatch = function(button) button:Show() end
+		X.env.UnregisterUnitWatch = function(button) button:Hide() end
+		local real = X.ns.UnitBandOwn
+		X.ns.UnitBandOwn = function(holder, ...)
+			seen[#seen + 1] = holder
+			return real(holder, ...)
+		end
+	end)
+	Pt.change("windows.theme", "Starcaller Dark Side")
+	local pet = seen[#seen]
+	local petMain = pet and UB.main(pet.band) or "none"
+	Pt.change("windows.theme", "Flat")
+	check("unit bars dark: the pet's target bar takes the crimson band for a hostile creature, and Flat hides it", petMain == "b8202f" and pet ~= nil and UB.hidden(pet.band) and silent(Pt),
+		petMain .. " " .. #seen .. why(Pt))
+
+	local V = UB.world({}, true)
+	local stage = V.env.CreateFrame("Frame", nil, V.env.UIParent)
+	local drawing = V.ns.SetupDrawings["mock-player"]
+	drawing.build(stage)
+	drawing.draw(stage)
+	local o = drawing.itemsOf(stage)[1]
+	local preview = o and UB.main(o.healthBand) or "none"
+	V.change("windows.theme", "Flat")
+	drawing.draw(stage)
+	check("setup preview dark: the player in the unit frame drawing takes the violet band, and Flat hides it", preview == "8758d2" and (o.healthBand == nil or UB.hidden(o.healthBand)) and silent(V),
+		preview .. why(V))
+
+	local R = UB.world({}, true)
+	local ns, env = R.ns, R.env
+	local line = { IsForbidden = function() return false end, SetTextColor = function(self, r, g, b) self.colour = { r, g, b } end }
+	local tip = { IsForbidden = function() return false end, GetLeftLine = function() return line end, AddLine = function() end, Show = function() end }
+	env.Enum = env.Enum or {}
+	env.Enum.TooltipDataType = env.Enum.TooltipDataType or { Item = 0, Spell = 1, Unit = 2 }
+	env.Enum.TooltipDataLineType = env.Enum.TooltipDataLineType or { UnitName = 17 }
+	env.UnitTokenFromGUID = function(guid) return guid == "lock" and "party1" or nil end
+	local function reads()
+		line.colour = nil
+		ns.ChatTipLines(tip, { type = env.Enum.TooltipDataType.Unit, guid = "lock", lines = { { type = 0, leftText = "Level 60 Warlock", lineIndex = 2 } } })
+		return UB.hex({ ns.ThreatList.Colour({ sample = { true, "WARLOCK" } }) }) .. " " .. UB.hex({ ns.HealerMana.Colour(nil, { "Bozo", "WARLOCK" }) }) .. " " .. UB.hex(line.colour)
+	end
+	local darkReads = reads()
+	R.change("windows.theme", "Flat")
+	local flatReads = reads()
+	check("class colour dark: threat and healer mana bars of a warlock take the bar violet #9B59E8 and the tooltip class line the name violet #B07CFF; Flat keeps the game's colour",
+		darkReads == "9b59e8 9b59e8 b07cff" and flatReads == "9482c9 9482c9 9482c9" and silent(R), darkReads .. " / " .. flatReads .. why(R))
+
+	local G = UB.world({ ["unitframes.squarePortrait"] = true, ["unitframes.portraitStyle"] = "picture", ["unitframes.portraitPlayer"] = true, ["unitframes.corners"] = "soft" }, true)
+	local gp = UB.rec(G, G.player.frame).pic
+	local gb = gp and gp.badge
+	local size, side = gb and G.rawOf[gb.frame].width or 0, gp and gp.side or 0
+	local tb = UB.band(G, G.target.frame, "health")
+	local te = UB.rec(G, G.target.frame).byRole.health
+	local cutShort = tb ~= nil and tb.mask ~= nil and tb.maskAll == true and G.rawOf[te.slot].height < G.rawOf[te.bar].height
+	G.rawOf[te.bar].height = G.rawOf[te.slot].height
+	G.ns.RefreshModule("unitframes")
+	check("unit frames dark: the badge is about a third of the portrait's side; with rounded corners the target's spark and glow are clipped only while its box is shorter than its bar",
+		gb ~= nil and side > 0 and math.abs(size - math.max(G.ns.Pixels(gp.frame, 10), side * 0.32)) < 0.01 and cutShort and tb.mask ~= nil and tb.maskAll == false and silent(G),
+		tostring(size) .. " " .. tostring(side) .. " " .. tostring(cutShort) .. " " .. tostring(tb and tb.maskAll) .. why(G))
+	for _ = 1, 3 do
+		G.ns.EachPart("unitframes", "Dark frame look", function() error("stopped for the check", 0) end, {})
+	end
+	G.ns.RefreshModule("unitframes")
+	check("unit frames dark: a stopped Dark frame look takes the lifted backing, the theme edge and the badge off the portrait",
+		G.ns.PartStopped("unitframes", "Dark frame look") and gp.outline.fr == nil and not gp.outline.themed and not G.rawOf[gb.frame].shown,
+		tostring(gp.outline.fr) .. " " .. tostring(gp.outline.themed))
+end)
+
 TOC.guard(function()
 	local W = ufWorld()
 	W.blizzard(function() W.env.PartyFrame:InitializePartyMemberFrames() end)
@@ -56442,6 +58064,533 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local TK = { BACK = "0.027,0.027,0.035", EDGE = "0.478,0.039,0.063", CRIMSON = "0.784,0.063,0.180", NEARBLACK = string.format("%.3f,%.3f,%.3f", 15 / 255, 15 / 255, 15 / 255),
+		FLAT_EDGE = "0.000,0.000,0.000", EXTRA = { "FriendsTooltip", "GameNoHeaderTooltip", "GameSmallHeaderTooltip", "SettingsTooltip", "QuickKeybindTooltip" } }
+	function TK.dark(more)
+		local options = { ["windows.theme"] = "dark" }
+		for k, v in pairs(more or {}) do
+			options[k] = v
+		end
+		return { options = options }
+	end
+	function TK.rgb(c)
+		return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none"
+	end
+	function TK.edge(W, f)
+		local o = W.look(f)
+		return o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none"
+	end
+	function TK.glow(W, f)
+		local n, shown, alpha = 0, 0, nil
+		for _, t in ipairs(W.addonTextures) do
+			if t.owner == f and t.layer == "BACKGROUND" and t.sublevel == -8 and #t.points == 2 then
+				n = n + 1
+				alpha = t.alpha
+				if t.shown then
+					shown = shown + 1
+				end
+			end
+		end
+		return n, shown, alpha
+	end
+	function TK.wrong(W, alpha, names)
+		local list = {}
+		for _, name in ipairs(names or TIPS) do
+			local f = W.tips[name] and W.tips[name].frame or W.env[name]
+			local back = W.backdropOn(f)
+			local n, shown, a = TK.glow(W, f)
+			if not (back and back.shown and back.color and TK.rgb(back.color) == TK.BACK and near(back.color[4], alpha) and TK.edge(W, f) == TK.EDGE and n == 4 and shown == 4
+				and near(a, 0.22)) then
+				list[#list + 1] = name .. " " .. (back and back.color and (TK.rgb(back.color) .. "@" .. tostring(back.color[4])) or "none") .. " " .. TK.edge(W, f) .. " glow " .. n .. "/" .. shown
+					.. "@" .. tostring(a)
+			end
+		end
+		return list
+	end
+	function TK.fill(back)
+		local grad = back and back.gradient
+		if grad and grad[2].r == grad[3].r and grad[2].g == grad[3].g and grad[2].b == grad[3].b and grad[2].a == grad[3].a then
+			return { grad[2].r, grad[2].g, grad[2].b, grad[2].a }
+		end
+		return back and not grad and back.color or nil
+	end
+	function TK.flat(W)
+		local list = {}
+		for _, name in ipairs(TIPS) do
+			local f = W.tips[name].frame
+			local fill = TK.fill(W.backdropOn(f))
+			local _, shown = TK.glow(W, f)
+			if not (fill and TK.rgb(fill) == TK.NEARBLACK and near(fill[4], 0.7) and TK.edge(W, f) == TK.FLAT_EDGE and shown == 0) then
+				list[#list + 1] = name .. " " .. (fill and (TK.rgb(fill) .. "@" .. tostring(fill[4])) or "none") .. " " .. TK.edge(W, f) .. " glow " .. shown
+			end
+		end
+		return list
+	end
+	function TK.extras(W)
+		local made = {}
+		for _, name in ipairs(TK.EXTRA) do
+			local t, tr = W.B(W.env.UIParent, nil, { name = name, hidden = true, width = 200, height = 100 })
+			tr.fname = name
+			W.env[name] = t
+			local slice, sr = W.B(t, nil, {})
+			tr.NineSlice = slice
+			local pieces = {}
+			for _, key in ipairs(PIECES) do
+				local p = W.R(slice, nil, {})
+				sr.regions[#sr.regions + 1] = p
+				sr[key] = p
+				pieces[#pieces + 1] = p
+			end
+			made[name] = { frame = t, raw = tr, pieces = pieces }
+		end
+		return made
+	end
+
+	local D = started({ saved = TK.dark() })
+	local wrong = TK.wrong(D, 0.94)
+	check("tooltips: Starcaller Dark Side: all six tooltips are #070709 at 94% with a #7A0A10 edge and a red glow at 22%", #wrong == 0 and #D.errors == 0 and #D.violations == 0,
+		table.concat(wrong, "; ") .. table.concat(D.errors, "|"))
+	local game = D.tips.GameTooltip.frame
+	D.rawOf[game].IsMouseOver = function() return true end
+	D.blizzard(function() game:Show() end)
+	D.frame(10)
+	local _, _, over = TK.glow(D, game)
+	D.rawOf[game].IsMouseOver = function() return false end
+	D.frame(10)
+	local _, _, rest = TK.glow(D, game)
+	check("tooltips: Starcaller Dark Side: the glow is 42% while the mouse is over the tooltip and 22% again after", near(over, 0.42) and near(rest, 0.22), tostring(over) .. " " .. tostring(rest))
+	D.change("chat.tipOpacity", 100)
+	local full = TK.wrong(D, 1)
+	D.change("chat.tipShading", "Lighter at the top")
+	local shaded = D.backdropOn(game).gradient ~= nil
+	D.change("chat.tipShading", "Flat")
+	D.change("chat.tipOpacity", 70)
+	check("tooltips: Starcaller Dark Side: Tooltip opacity 100 gives 100%, and the shading still applies", #full == 0 and shaded, table.concat(full, "; "))
+	D.change("windows.theme", "Flat")
+	D.flush()
+	local flat = TK.flat(D)
+	check("tooltips: back to Flat: near black at 70%, the plain edge and no glow, with no reload", #flat == 0 and #D.errors == 0 and #D.violations == 0, table.concat(flat, "; "))
+	local F = started()
+	local glows = 0
+	for _, name in ipairs(TIPS) do
+		glows = glows + TK.glow(F, F.tips[name].frame)
+	end
+	check("tooltips: Flat from the start: the tooltips are as before and no glow is made", #TK.flat(F) == 0 and glows == 0 and F.line("Chat and tooltips") == "Chat and tooltips: on, 13 styled",
+		glows .. " " .. tostring(F.line("Chat and tooltips")))
+
+	local Q = started({ saved = TK.dark() })
+	Q.mob("Creature-elite", "elite")
+	Q.fill("GameTooltip", 0, { 0.64, 0.21, 0.93 })
+	local item = TK.edge(Q, Q.tips.GameTooltip.frame)
+	Q.hideTip("GameTooltip")
+	local plain = TK.edge(Q, Q.tips.GameTooltip.frame)
+	Q.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-elite" })
+	local elite = TK.edge(Q, Q.tips.GameTooltip.frame)
+	Q.hideTip("GameTooltip")
+	check("tooltips: Starcaller Dark Side: an item keeps its quality edge and an Elite its gold, and the hidden tooltip has the #7A0A10 edge again",
+		item == "0.640,0.210,0.930" and elite == "1.000,0.820,0.000" and plain == TK.EDGE and TK.edge(Q, Q.tips.GameTooltip.frame) == TK.EDGE, item .. " " .. elite .. " " .. plain)
+	local O = started({ saved = TK.dark({ ["chat.tipOwn"] = true, ["chat.tipBorder"] = "ff00ff00" }) })
+	O.fill("GameTooltip", 1, nil)
+	local own = TK.edge(O, O.tips.GameTooltip.frame)
+	O.hideTip("GameTooltip")
+	check("tooltips: Starcaller Dark Side: Own border colour still wins over the theme edge", own == "0.000,1.000,0.000" and TK.edge(O, O.tips.GameTooltip.frame) == "0.000,1.000,0.000"
+		and #O.errors == 0, own)
+
+	local C = started()
+	function TK.owned(W)
+		local n = 0
+		for _, name in ipairs(TIPS) do
+			n = n + #wowned(W, W.tips[name].frame)
+		end
+		return n
+	end
+	local textures = TK.owned(C)
+	C.combat = true
+	C.change("windows.theme", "Starcaller Dark Side")
+	C.flush()
+	local made = TK.owned(C) == textures
+	local back = C.backdropOn(C.tips.GameTooltip.frame)
+	local painted = back and TK.rgb(back.color) == TK.BACK and TK.edge(C, C.tips.GameTooltip.frame) == TK.EDGE
+	C.endCombat()
+	C.flush()
+	local n, shown = TK.glow(C, C.tips.GameTooltip.frame)
+	check("tooltips: a theme change in a fight makes nothing on the tooltips and repaints them at once, and the glow comes after the fight", made and painted and n == 4 and shown == 4 and #C.violations == 0
+		and #C.errors == 0, tostring(made) .. " " .. tostring(painted) .. " " .. n .. "/" .. shown .. " " .. table.concat(C.violations, "|"))
+
+	local X = world({ saved = TK.dark() })
+	local extra = TK.extras(X)
+	X.login()
+	X.flush()
+	local skinned = TK.wrong(X, 0.94, TK.EXTRA)
+	local faded = true
+	for _, name in ipairs(TK.EXTRA) do
+		for _, piece in ipairs(extra[name].pieces) do
+			faded = faded and X.rawOf[piece].alpha == 0
+		end
+	end
+	check("tooltips: Starcaller Dark Side: the friends, options, key binding and header-less tooltips take the palette and the glow, with the game's art faded",
+		#skinned == 0 and faded and #X.errors == 0 and #X.violations == 0, table.concat(skinned, "; ") .. table.concat(X.errors, "|"))
+	X.change("windows.theme", "Flat")
+	X.flush()
+	local back2 = true
+	for _, name in ipairs(TK.EXTRA) do
+		local _, lit = TK.glow(X, extra[name].frame)
+		back2 = back2 and X.state(extra[name].frame) == "hb" and lit == 0
+		for _, piece in ipairs(extra[name].pieces) do
+			back2 = back2 and X.rawOf[piece].alpha == 1
+		end
+	end
+	check("tooltips: back to Flat: the friends, options, key binding and header-less tooltips have the game's art back", back2 and #X.errors == 0 and #X.violations == 0)
+	local Y = world()
+	local yextra = TK.extras(Y)
+	Y.login()
+	Y.flush()
+	local none = true
+	for _, name in ipairs(TK.EXTRA) do
+		none = none and Y.state(yextra[name].frame) == "." and Y.rawOf[yextra[name].pieces[1]].alpha == 1
+	end
+	check("tooltips: Flat: the friends, options, key binding and header-less tooltips are left to the game and the status count is unchanged",
+		none and Y.line("Chat and tooltips") == "Chat and tooltips: on, 13 styled" and #Y.errors == 0, tostring(Y.line("Chat and tooltips")))
+end)
+
+TOC.guard(function()
+	local BK = { HOSTILE = "0.722,0.125,0.184", WARLOCK = "0.608,0.349,0.910", TROUGH = "0.027,0.024,0.039", TROUGH_EDGE = "0.227,0.063,0.125" }
+	function BK.mid(W, bar)
+		for _, t in ipairs(W.addonTextures) do
+			if t.owner == bar and t.layer == "ARTWORK" and t.sublevel == 2 then
+				return t
+			end
+		end
+	end
+	function BK.main(W, bar)
+		local t = BK.mid(W, bar)
+		if not (t and t.shown) then
+			return "hidden"
+		end
+		return ("%.3f,%.3f,%.3f"):format(t.vertex[1], t.vertex[2], t.vertex[3])
+	end
+	function BK.units(W)
+		local who = {}
+		local env = W.env
+		env.UnitIsPlayer = function(u) local w = who[u] return w ~= nil and w.class ~= nil end
+		env.UnitClassBase = function(u) local w = who[u] return w and w.class end
+		env.UnitReaction = function(u) local w = who[u] return w and w.reaction end
+		env.UnitIsTapDenied = function() return false end
+		env.UnitSelectionColor = function(u) local c = who[u] and who[u].colour or { 1, 1, 1 } return c[1], c[2], c[3], 1 end
+		env.UnitClass = function(u) local w = who[u] return w and w.class, w and w.class end
+		env.RAID_CLASS_COLORS = { WARLOCK = setmetatable({ r = 0.58, g = 0.51, b = 0.79, a = 1 }, COLOUR_MT) }
+		W.mob("Creature-hostile", "normal", { token = "nameplate11" })
+		W.mob("Player-lock", "normal", { token = "nameplate12" })
+		W.mob("Creature-friend", "normal", { token = "nameplate13" })
+		who.nameplate11 = { reaction = 2, colour = { 1, 0, 0 } }
+		who.nameplate12 = { class = "WARLOCK", reaction = 5 }
+		who.nameplate13 = { reaction = 5, colour = { 0, 1, 0 } }
+		return who
+	end
+	local W = started({ saved = { options = { ["windows.theme"] = "dark" } } })
+	local who = BK.units(W)
+	local bar = W.tips.GameTooltip.bar
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	local hostile = BK.main(W, bar)
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Player-lock" })
+	local lock = BK.main(W, bar)
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-friend" })
+	local friend = BK.main(W, bar)
+	local o = W.look(bar)
+	local trough = o and W.backdropOn(bar)
+	check("tooltip health bar: Starcaller Dark Side: a hostile mob shows the crimson band, a warlock the violet band and a friendly NPC its reaction colour, over a #07060A trough with a #3A1020 edge",
+		hostile == BK.HOSTILE and lock == BK.WARLOCK and friend == "0.000,1.000,0.000" and o ~= nil and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) == BK.TROUGH_EDGE
+		and trough ~= nil and trough.color ~= nil and ("%.3f,%.3f,%.3f"):format(trough.color[1], trough.color[2], trough.color[3]) == BK.TROUGH and #W.errors == 0 and #W.violations == 0,
+		hostile .. " " .. lock .. " " .. friend .. " " .. (o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none") .. table.concat(W.errors, "|"))
+	who.nameplate12.class = SECRET
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Player-lock" })
+	local withheld = BK.main(W, bar)
+	who.nameplate12.class = "WARLOCK"
+	who.nameplate11.reaction = SECRET
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	local secretReaction = BK.main(W, bar)
+	who.nameplate11.reaction = 2
+	check("tooltip health bar: a withheld class or reaction leaves the flat fill with no band", withheld == "hidden" and secretReaction == "hidden" and #W.errors == 0,
+		withheld .. " " .. secretReaction)
+	W.change("chat.barHide", true)
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	local hidden = BK.main(W, bar)
+	W.change("chat.barHide", false)
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	W.change("windows.theme", "Flat")
+	W.flush()
+	o = W.look(bar)
+	check("tooltip health bar: hidden with the bar, and back to Flat: no band, the fill and the plain border as before", hidden == "hidden" and BK.main(W, bar) == "hidden" and o ~= nil
+		and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) == "0.000,0.000,0.000" and #W.errors == 0, hidden .. " " .. BK.main(W, bar))
+	local F = started()
+	BK.units(F)
+	F.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	check("tooltip health bar: Flat makes no band", BK.mid(F, F.tips.GameTooltip.bar) == nil and #F.errors == 0)
+end)
+
+TOC.guard(function()
+	local CK = { BACK = "0.027,0.027,0.035", EDGE = "0.478,0.039,0.063", CRIMSON = "0.784,0.063,0.180" }
+	function CK.edge(W, f)
+		local o = W.look(f)
+		return o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none"
+	end
+	function CK.hover(W, tab)
+		for _, t in ipairs(wowned(W, tab)) do
+			if t.layer == "HIGHLIGHT" then
+				return t
+			end
+		end
+	end
+	local W = started({ saved = { options = { ["windows.theme"] = "dark" } } })
+	local one, two = W.windows[1], W.windows[2]
+	local c = W.backdropOn(one.bg).color
+	check("chat window: Starcaller Dark Side: #070709 at the chat opacity, no 94% floor, with a #7A0A10 edge", ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) == CK.BACK and near(c[4], 0.6)
+		and CK.edge(W, one.bg) == CK.EDGE and #W.errors == 0 and #W.violations == 0, ("%.3f,%.3f,%.3f@%s"):format(c[1], c[2], c[3], tostring(c[4])) .. " " .. CK.edge(W, one.bg))
+	local plate, plateTwo = childOf(W, one.tab), childOf(W, two.tab)
+	local hover = CK.hover(W, one.tab)
+	local pb = W.backdropOn(plate).color
+	check("chat tabs: Starcaller Dark Side: the chosen tab is lit #C8102E, the others #7A0A10 on #070709, and the mouse over tints in #C8102E",
+		CK.edge(W, plate) == CK.CRIMSON and CK.edge(W, plateTwo) == CK.EDGE and ("%.3f,%.3f,%.3f"):format(pb[1], pb[2], pb[3]) == CK.BACK and hover ~= nil
+		and ("%.3f,%.3f,%.3f"):format(hover.color[1], hover.color[2], hover.color[3]) == CK.CRIMSON and near(hover.color[4], 0.25) and #wowned(W, one.tab) == 6,
+		CK.edge(W, plate) .. " " .. CK.edge(W, plateTwo))
+	W.rawOf[two.tab].selectedColorTable = { r = 1, g = 0.5, b = 1 }
+	W.game("FCFTab_UpdateColors", two.tab, true)
+	check("chat tabs: Starcaller Dark Side: a whisper tab keeps the colour the game gave it", CK.edge(W, plateTwo) == "1.000,0.500,1.000", CK.edge(W, plateTwo))
+	check("chat input box: Starcaller Dark Side: the input box has the #7A0A10 edge and makes nothing more", CK.edge(W, one.box) == CK.EDGE and #wowned(W, one.box) == 5, CK.edge(W, one.box))
+	W.ns.Set("chat.lookOwn", true)
+	W.ns.Set("chat.lookBorder", "ff00ff00")
+	W.ns.RefreshModule("chat")
+	W.flush()
+	local own = CK.edge(W, one.bg)
+	W.ns.Set("chat.lookOwn", false)
+	W.ns.RefreshModule("chat")
+	W.flush()
+	check("chat window: Starcaller Dark Side: Own border and background still sets the window edge", own == "0.000,1.000,0.000" and CK.edge(W, one.bg) == CK.EDGE, own)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	c = W.backdropOn(one.bg).color
+	hover = CK.hover(W, one.tab)
+	check("chat window, tabs and input box: back to Flat: near black at the chat opacity, plain edges, and the chosen tab and the mouse over in the highlight colour",
+		near(c[1], 15 / 255, 1e-3) and near(c[4], 0.6) and edge(W, one.bg) == PLAIN and edge(W, plate) == ACCENT_EDGE and edge(W, plateTwo) == "1.00,0.50,1.00" and edge(W, one.box) == PLAIN
+		and near(hover.color[1], ACCENT, 1e-3) and #W.errors == 0 and #W.violations == 0, edge(W, one.bg) .. " " .. edge(W, plate))
+end)
+
+TOC.guard(function()
+	local FK = { CRIMSON = "0.784,0.063,0.180", TINT = "0.478,0.039,0.063", BLUE = "0.510,0.773,1.000", TAG = "0.345,0.667,0.867", TEXT = "1.000,0.353,0.431" }
+	function FK.rgb(c)
+		return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none"
+	end
+	function FK.region(W, owner, more)
+		local p, pr = W.Rr(owner, nil, more)
+		pr.IsForbidden = function() return false end
+		local o = W.rawOf[owner]
+		o.regions[#o.regions + 1] = p
+		return p, pr
+	end
+	function FK.build(W)
+		local env, ui = W.env, W.env.UIParent
+		env.FRIENDS_BUTTON_TYPE_BNET = 2
+		env.FRIENDS_BNET_NAME_COLOR = setmetatable({ r = 0.510, g = 0.773, b = 1, a = 1 }, COLOUR_MT)
+		env.FRIENDS_BNET_BACKGROUND_COLOR = setmetatable({ r = 0, g = 0.694, b = 0.941, a = 0.05 }, COLOUR_MT)
+		local F = { rows = {} }
+		local tip = W.B(ui, nil, { name = "FriendsTooltip", hidden = true })
+		env.FriendsTooltip = tip
+		F.header = FK.region(W, tip, { kind = "FontString", name = "FriendsTooltipHeader" })
+		F.text = FK.region(W, tip, { kind = "FontString", name = "FriendsTooltipBroadcastText" })
+		F.icon = FK.region(W, tip, { name = "FriendsTooltipBroadcastIcon" })
+		env.FriendsTooltipHeader, env.FriendsTooltipBroadcastText, env.FriendsTooltipBroadcastIcon = F.header, F.text, F.icon
+		for i, kind in ipairs({ "bnet", "wow", "offline" }) do
+			local b, br = W.B(ui, nil, { name = "FriendsListButton" .. i, objectType = "Button" })
+			br.background = FK.region(W, b, { layer = "BACKGROUND" })
+			br.name = FK.region(W, b, { kind = "FontString" })
+			br.OnEnter = function()
+				W.rawOf[F.header]:SetTextColor(0.510, 0.773, 1)
+				W.rawOf[F.text]:SetTextColor(0.345, 0.667, 0.867)
+			end
+			F.rows[kind] = { button = b, raw = br, back = br.background, name = br.name }
+		end
+		env.FriendsFrame_UpdateFriendButton = function(button, data)
+			local r = W.rawOf[button]
+			r.buttonType = data.buttonType
+			if data.kind == "bnet" then
+				r.background:SetColorTexture(0, 0.694, 0.941, 0.05)
+				r.name:SetTextColor(0.510, 0.773, 1)
+			elseif data.kind == "wow" then
+				r.background:SetColorTexture(1, 0.82, 0, 0.05)
+				r.name:SetTextColor(1, 0.82, 0)
+			else
+				r.background:SetColorTexture(0.588, 0.588, 0.588, 0.05)
+				r.name:SetTextColor(0.5, 0.5, 0.5)
+			end
+		end
+		local inv, ir = W.B(ui, nil, { name = "FriendsFrameFriendInviteButton1", objectType = "Button" })
+		ir.Background = FK.region(W, inv, { layer = "BACKGROUND" })
+		ir.Name = FK.region(W, inv, { kind = "FontString" })
+		F.invite = { button = inv, back = ir.Background, name = ir.Name }
+		env.FriendsFrame_UpdateFriendInviteButton = function(button)
+			W.rawOf[button].Background:SetColorTexture(0, 0.694, 0.941, 0.05)
+			W.rawOf[button].Name:SetTextColor(0.510, 0.773, 1)
+		end
+		local frame, fr = W.B(ui, nil, { name = "FriendsFrameBattlenetFrame" })
+		env.FriendsFrameBattlenetFrame = frame
+		F.art, F.artRaw = FK.region(W, frame, { layer = "BACKGROUND" })
+		F.artRaw.file = "Interface\\FriendsFrame\\battlenet-friends-main"
+		fr.Tag = FK.region(W, frame, { kind = "FontString", layer = "ARTWORK" })
+		F.tag = fr.Tag
+		env.FriendsFrame_CheckBattlenetStatus = function()
+			W.rawOf[F.tag]:SetText("Jon|cff416380#1234|r")
+			W.rawOf[F.tag]:SetTextColor(0.345, 0.667, 0.867)
+		end
+		return F
+	end
+	function FK.paint(W, F)
+		W.game("FriendsFrame_UpdateFriendButton", F.rows.bnet.button, { buttonType = 2, kind = "bnet" })
+		W.game("FriendsFrame_UpdateFriendButton", F.rows.wow.button, { buttonType = 1, kind = "wow" })
+		W.game("FriendsFrame_UpdateFriendButton", F.rows.offline.button, { buttonType = 2, kind = "offline" })
+		W.game("FriendsFrame_UpdateFriendInviteButton", F.invite.button)
+		W.game("FriendsFrame_CheckBattlenetStatus")
+	end
+	function FK.row(W, row)
+		local back, name = W.rawOf[row.back], W.rawOf[row.name]
+		return FK.rgb(back.color) .. "@" .. ("%.2f"):format(back.color[4]) .. " " .. FK.rgb(name.textColour)
+	end
+	function FK.make(saved)
+		local W = world({ saved = saved })
+		local F = FK.build(W)
+		W.login()
+		W.flush()
+		FK.paint(W, F)
+		return W, F
+	end
+
+	local W, F = FK.make({ options = { ["windows.theme"] = "dark" } })
+	local bnet, wow, offline = FK.row(W, F.rows.bnet), FK.row(W, F.rows.wow), FK.row(W, F.rows.offline)
+	check("friends: Starcaller Dark Side: an online Battle.net row is tinted #7A0A10 at 18% and its name #C8102E; a WoW friend and an offline row keep the game's colours",
+		bnet == FK.TINT .. "@0.18 " .. FK.CRIMSON and wow == "1.000,0.820,0.000@0.05 1.000,0.820,0.000" and offline == "0.588,0.588,0.588@0.05 0.500,0.500,0.500"
+		and #W.errors == 0 and #W.violations == 0, bnet .. " | " .. wow .. " | " .. offline .. " " .. table.concat(W.errors, "|"))
+	W.blizzard(function() F.rows.bnet.button:OnEnter() end)
+	local art, tag = W.rawOf[F.art], W.rawOf[F.tag]
+	local icon = W.rawOf[F.icon]
+	check("friends: Starcaller Dark Side: the header art is tinted, the BattleTag crimson, and the tooltip header and broadcast crimson",
+		art.desaturated == true and FK.rgb(art.vertex) == FK.TINT and FK.rgb(tag.textColour) == FK.CRIMSON and tag.text == "Jon|cff7a0a10#1234|r"
+		and FK.rgb(W.rawOf[F.header].textColour) == FK.CRIMSON and FK.rgb(W.rawOf[F.text].textColour) == FK.TEXT and icon.desaturated == true and FK.rgb(icon.vertex) == FK.CRIMSON,
+		tostring(art.desaturated) .. " " .. FK.rgb(art.vertex) .. " " .. FK.rgb(tag.textColour) .. " " .. tostring(tag.text))
+	local invite = FK.row(W, F.invite)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	local inviteFlat = FK.row(W, F.invite)
+	W.game("FriendsFrame_UpdateFriendInviteButton", F.invite.button)
+	check("friends: a Battle.net invite row is tinted #7A0A10 at 18% with a #C8102E name in Starcaller Dark Side, and has the game's blue back in Flat",
+		invite == FK.TINT .. "@0.18 " .. FK.CRIMSON and inviteFlat == "0.000,0.694,0.941@0.05 " .. FK.BLUE and FK.row(W, F.invite) == inviteFlat
+		and #W.errors == 0 and #W.violations == 0, invite .. " | " .. inviteFlat)
+	bnet = FK.row(W, F.rows.bnet)
+	check("friends: back to Flat: the game's blue on the row, the header and the tooltip, with no reload",
+		bnet == "0.000,0.694,0.941@0.05 " .. FK.BLUE and art.desaturated == false and FK.rgb(art.vertex) == "1.000,1.000,1.000" and FK.rgb(tag.textColour) == FK.TAG
+		and tag.text == "Jon|cff416380#1234|r" and FK.rgb(W.rawOf[F.text].textColour) == FK.TAG and icon.desaturated == false and #W.errors == 0 and #W.violations == 0,
+		bnet .. " " .. tostring(tag.text))
+	local H = world({ saved = { options = { ["windows.theme"] = "dark" } } })
+	local HF = FK.build(H)
+	H.rawOf[HF.art].file = 136235
+	local own = FK.region(H, H.env.FriendsFrameBattlenetFrame, { layer = "BACKGROUND" })
+	H.ns.Own[own] = true
+	H.login()
+	H.flush()
+	FK.paint(H, HF)
+	check("friends: header art the game hands back as a file number is still found, and the addon's own backdrop next to it is left alone",
+		H.rawOf[HF.art].desaturated == true and FK.rgb(H.rawOf[HF.art].vertex) == FK.TINT and H.rawOf[own].desaturated ~= true
+		and FK.rgb(H.rawOf[own].vertex) == "1.000,1.000,1.000" and #H.errors == 0 and #H.violations == 0, tostring(H.rawOf[HF.art].desaturated))
+	local O, OF = FK.make({ options = { ["windows.theme"] = "dark", ["windows.social"] = false } })
+	local L, LF = FK.make({ options = {} })
+	check("friends: Friends, channels and raid off, or the Flat theme: nothing is painted", FK.row(O, OF.rows.bnet) == "0.000,0.694,0.941@0.05 " .. FK.BLUE
+		and FK.row(L, LF.rows.bnet) == "0.000,0.694,0.941@0.05 " .. FK.BLUE and O.rawOf[OF.tag].text == "Jon|cff416380#1234|r" and #O.errors == 0 and #L.errors == 0)
+	local S, SF = FK.make({ options = { ["windows.theme"] = "dark" } })
+	S.rawOf[SF.rows.bnet.name].fault.textColour = "secret"
+	S.game("FriendsFrame_UpdateFriendButton", SF.rows.bnet.button, { buttonType = 2, kind = "bnet" })
+	local secretName = S.rawOf[SF.rows.bnet.back].color
+	S.rawOf[SF.rows.bnet.name].fault.textColour = nil
+	S.game("FriendsFrame_UpdateFriendButton", SF.rows.bnet.button, { buttonType = SECRET, kind = "bnet" })
+	local secretType = S.rawOf[SF.rows.bnet.back].color
+	check("friends: a withheld name colour or button type leaves the row as the game drew it, and nothing is written on the game's frames",
+		FK.rgb(secretName) == "0.000,0.694,0.941" and FK.rgb(secretType) == "0.000,0.694,0.941" and #S.errors == 0 and #S.violations == 0, FK.rgb(secretName) .. " " .. FK.rgb(secretType))
+end)
+
+TOC.guard(function()
+	local function sized(saved, system)
+		local W = world({ saved = saved })
+		W.uiInner.width, W.uiInner.height = 1920, 1080
+		W.rawOf[W.env.ChatFrame1ButtonFrame].width = 29
+		local frame, box = W.env.ChatFrame1, W.env.ChatFrame1EditBox
+		W.rawOf[box].height = 40
+		W.blizzard(function()
+			box:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", -5, -2)
+			box:SetPoint("RIGHT", frame, "RIGHT", 8, 0)
+		end)
+		if system then
+			W.env.Enum.EditModeChatFrameSetting = { WidthHundreds = 0, WidthTensAndOnes = 1, HeightHundreds = 2, HeightTensAndOnes = 3 }
+			rawset(frame, "UpdateSystem", function() end)
+			rawset(frame, "SetPointBase", function() end)
+			rawset(frame, "IsSystemSettingDefault", function(_, key)
+				if W.chosen == "secret" then
+					return SECRET
+				end
+				return not (W.chosen and key == 2)
+			end)
+		end
+		W.login()
+		W.flush()
+		return W
+	end
+	local corner = { ChatFrame1 = { point = "BOTTOMLEFT", x = 0, y = 0 } }
+	local W = sized({ options = { ["windows.theme"] = "dark" }, movers = corner })
+	local raw = W.windows[1].raw
+	local fit = near(raw.width, 360) and near(raw.height, 375)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("chat size: Starcaller Dark Side with the chat in the bottom left corner: the window, its tabs and the room for the buttons fill 21.2% by 37.8% of the screen, and Flat gives the game's size back",
+		fit and raw.width == 430 and raw.height == 120 and #W.errors == 0 and #W.violations == 0, tostring(raw.width) .. "x" .. tostring(raw.height) .. " " .. table.concat(W.errors, "|"))
+	local A = sized({ options = { ["windows.theme"] = "dark", ["chat.inputPlace"] = "above" }, movers = corner })
+	check("chat size: with the input box above the window the window leaves room for the box, so it stays inside the same area", near(A.windows[1].raw.height, 366)
+		and near(A.windows[1].raw.width, 360) and #A.errors == 0, tostring(A.windows[1].raw.height) .. " " .. table.concat(A.errors, "|"))
+	local M = sized({ options = { ["windows.theme"] = "dark" }, movers = { ChatFrame1 = { point = "BOTTOMLEFT", x = 20, y = 40 } } })
+	local N = sized({ options = {}, movers = corner })
+	check("chat size: the chat away from the corner, or the Flat theme, keeps the game's size", M.windows[1].raw.width == 430 and M.windows[1].raw.height == 120
+		and N.windows[1].raw.width == 430 and N.windows[1].raw.height == 120 and #M.errors == 0 and #N.errors == 0)
+	local E = sized({ options = { ["windows.theme"] = "dark" }, movers = { ChatFrame1 = { point = "BOTTOMLEFT", x = 0, y = 0 } } }, true)
+	local frame, er = E.env.ChatFrame1, E.windows[1].raw
+	local fitted = near(er.width, 360) and near(er.height, 375)
+	E.chosen = true
+	E.blizzard(function()
+		frame:SetSize(500, 200)
+		frame:UpdateSystem()
+	end)
+	E.flush()
+	local kept = er.width == 500 and er.height == 200
+	E.chosen = false
+	E.blizzard(function()
+		frame:SetSize(430, 120)
+		frame:UpdateSystem()
+	end)
+	E.flush()
+	check("chat size: a size saved in Edit Mode stays when Edit Mode puts its layout back, and a layout with the game's size is fitted again",
+		fitted and kept and near(er.width, 360) and near(er.height, 375) and #E.errors == 0 and #E.violations == 0,
+		tostring(er.width) .. "x" .. tostring(er.height) .. " " .. table.concat(E.errors, "|"))
+	E.spots().ChatFrame1 = { point = "BOTTOMLEFT", x = 20, y = 40 }
+	E.blizzard(function() frame:SetPointBase("BOTTOMLEFT", E.env.UIParent, "BOTTOMLEFT", 20, 40) end)
+	E.flush()
+	local away = er.width == 430 and er.height == 120
+	E.spots().ChatFrame1 = { point = "BOTTOMLEFT", x = 0, y = 0 }
+	E.blizzard(function() frame:SetPointBase("BOTTOMLEFT", E.env.UIParent, "BOTTOMLEFT", 0, 0) end)
+	E.flush()
+	check("chat size: moving the chat off the corner gives the game's size back at once, and moving it back fits it again", away and near(er.width, 360)
+		and near(er.height, 375) and #E.errors == 0 and #E.violations == 0, tostring(er.width) .. "x" .. tostring(er.height))
+	E.chosen = "secret"
+	E.blizzard(function() frame:UpdateSystem() end)
+	E.flush()
+	check("chat size: a withheld Edit Mode answer counts as the game's size, and nothing is written on the chat window", near(er.width, 360) and near(er.height, 375)
+		and #E.errors == 0 and #E.violations == 0)
+end)
+
+TOC.guard(function()
 	local W = started()
 	W.game("FCF_OpenTemporaryWindow")
 	W.flush()
@@ -56552,6 +58701,243 @@ TOC.guard(function()
 	local F = started({ forbidden = { ChatFrame2 = true } })
 	check("chat tab opacity: a forbidden window is skipped and the other tab is styled", T.look(F, F.windows[1]) == "i1.0" and F.rawOf[F.windows[2].label].ignoreParentAlpha == nil
 		and #F.violations == 0 and #F.errors == 0)
+end)
+
+TOC.guard(function()
+	local K = {}
+	K.INFO = { WHISPER = { 1, 0.5, 1 }, BN_WHISPER = { 0, 1, 0.96 }, OFFICER = { 0.25, 0.75, 0.25 }, GUILD = { 0.25, 1, 0.25 }, RAID = { 1, 0.5, 0 },
+		RAID_WARNING = { 1, 0.28, 0 }, PARTY = { 0.67, 0.67, 1 }, INSTANCE_CHAT = { 1, 0.5, 0.2 }, SAY = { 1, 1, 1 }, YELL = { 1, 0.25, 0.25 }, EMOTE = { 1, 0.5, 0.25 },
+		SYSTEM = { 1, 1, 0 }, LOOT = { 0, 0.67, 0 }, CHANNEL = { 1, 0.75, 0.75 }, CHANNEL1 = { 1, 0.75, 0.75 }, CHANNEL2 = { 1, 0.8, 0.6 }, CHANNEL3 = { 0.6, 0.8, 1 } }
+	K.GENERAL = { "SYSTEM", "SAY", "EMOTE", "YELL", "WHISPER", "BN_WHISPER", "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "GUILD", "OFFICER", "LOOT" }
+	function K.world(spec)
+		spec = spec or {}
+		spec.windows = spec.windows or 9
+		local W = world(spec)
+		W.env.ChatTypeInfo = {}
+		for key, c in pairs(K.INFO) do
+			W.env.ChatTypeInfo[key] = { r = c[1], g = c[2], b = c[3] }
+		end
+		W.messages = { K.GENERAL, {}, { "GUILD" }, { "PARTY", "GUILD", "BN_WHISPER", "WHISPER" }, {}, { "SAY", "PARTY" }, { "PARTY", "RAID" }, { "SYSTEM", "LOOT" }, { "GUILD", "OFFICER" } }
+		W.channels = { { "General", 1, "Trade", 2 }, {}, {}, {}, { "Trade", 2 }, {}, {}, {}, {} }
+		W.channelIds = { General = 1, Trade = 2 }
+		W.env.GetChatWindowMessages = function(id) return unpack(W.messages[id] or {}) end
+		W.env.GetChatWindowChannels = function(id) return unpack(W.channels[id] or {}) end
+		W.env.GetChannelName = function(name) return W.channelIds[name] or 0 end
+		W.env.COMBATLOG = W.windows[2].frame
+		local function edit(list, value, add, step)
+			for i = #list - step + 1, 1, -step do
+				if list[i] == value then
+					for _ = 1, step do
+						table.remove(list, i)
+					end
+				end
+			end
+			if add then
+				list[#list + 1] = value
+				if step == 2 then
+					list[#list + 1] = 0
+				end
+			end
+		end
+		W.env.AddChatWindowMessages = function(id, group) edit(W.messages[id], group, true, 1) end
+		W.env.RemoveChatWindowMessages = function(id, group) edit(W.messages[id], group, false, 1) end
+		W.env.AddChatWindowChannel = function(id, name) edit(W.channels[id], name, true, 2) end
+		W.env.RemoveChatWindowChannel = function(id, name) edit(W.channels[id], name, false, 2) end
+		for i, w in ipairs(W.windows) do
+			W.rawOf[w.frame].GetID = function() return i end
+		end
+		if not spec.later then
+			W.login()
+			W.flush()
+		end
+		return W
+	end
+	function K.part(W, w, layer, sublevel)
+		for _, t in ipairs(wowned(W, w.tab)) do
+			if t.layer == layer and t.sublevel == sublevel then
+				return t
+			end
+		end
+		return nil
+	end
+	function K.look(W, w)
+		local strip, tint = K.part(W, w, "ARTWORK", 7), K.part(W, w, "BACKGROUND", -6)
+		if not (strip and tint and strip.shown and tint.shown) then
+			return (strip or tint) and "hidden" or "none"
+		end
+		return string.format("%.2f,%.2f,%.2f/%.2f/%.2f", strip.color[1], strip.color[2], strip.color[3], strip.color[4], tint.color[4])
+	end
+	function K.want(key, selected)
+		local c = K.INFO[key] or key
+		return string.format("%.2f,%.2f,%.2f/%.2f/%.2f", c[1], c[2], c[3], selected and 1 or 0.7, selected and 0.22 or 0.1)
+	end
+	function K.all(W)
+		local out = {}
+		for _, w in ipairs(W.windows) do
+			out[#out + 1] = K.look(W, w)
+		end
+		return table.concat(out, " ")
+	end
+	function K.label(W, w)
+		local c = W.rawOf[w.label].textColour
+		return c and string.format("%.2f,%.2f,%.2f", c[1], c[2], c[3]) or "none"
+	end
+	local COMBAT = { 0.85, 0.3, 0.25 }
+	local W = K.world()
+	local wanted = table.concat({ "none", K.want(COMBAT), K.want("GUILD"), K.want("WHISPER"), K.want("CHANNEL2"), K.want("PARTY"), K.want("RAID"), K.want("LOOT"), K.want("GUILD") }, " ")
+	check("chat tab colours: each tab takes the colour of what its window shows: none for the General window, its own red for the combat log, guild, one channel's own colour, party and a kind of its own such as loot",
+		K.all(W) == wanted, K.all(W))
+	check("chat tab colours: with mixed kinds the narrow one wins: whisper over guild and party, raid over party, guild over officer, party over say", K.look(W, W.windows[4]) == K.want("WHISPER")
+		and K.look(W, W.windows[7]) == K.want("RAID") and K.look(W, W.windows[9]) == K.want("GUILD") and K.look(W, W.windows[6]) == K.want("PARTY"))
+	check("chat tab colours: the General window, with most kinds of chat, has no strip or tint made at all, and a coloured tab has its two own textures beside the box",
+		K.part(W, W.windows[1], "ARTWORK", 7) == nil and #wowned(W, W.windows[1].tab) == 6 and #wowned(W, W.windows[3].tab) == 8)
+	local strip = K.part(W, W.windows[3], "ARTWORK", 7)
+	local tint = K.part(W, W.windows[3], "BACKGROUND", -6)
+	local plate = childOf(W, W.windows[3].tab)
+	check("chat tab colours: the strip lies along the bottom edge of the tab's box and the tint covers the box, on the tab itself", strip.height == 3 and #strip.points == 2 and tint.allPoints == plate,
+		tostring(strip.height) .. " " .. #strip.points)
+	check("chat tab colours: on an unchosen tab they follow Chat tab opacity as the box does", near(strip.alpha, 0.6) and strip.ignoreParentAlpha == true and near(tint.alpha, 0.6), tostring(strip.alpha))
+	W.game("FCFTab_UpdateColors", W.windows[1].tab, false)
+	W.game("FCFTab_UpdateColors", W.windows[3].tab, true)
+	check("chat tab colours: the chosen tab is brighter, with a full strip and a stronger tint", K.look(W, W.windows[3]) == K.want("GUILD", true) and near(strip.alpha, 1), K.look(W, W.windows[3]))
+	local plain = true
+	for _, w in ipairs(W.windows) do
+		plain = plain and K.label(W, w) == "1.00,1.00,1.00"
+	end
+	W.blizzard(function() W.windows[3].label:SetTextColor(1, 0.82, 0) end)
+	W.game("FCFTab_UpdateColors", W.windows[3].tab, true)
+	check("chat tab colours: every tab name is plain light text, and gold the game gives the chosen tab is plain again at once", plain and K.label(W, W.windows[3]) == "1.00,1.00,1.00", K.label(W, W.windows[3]))
+	W.env.ChatTypeInfo.GUILD.r, W.env.ChatTypeInfo.GUILD.g, W.env.ChatTypeInfo.GUILD.b = 0.2, 0.4, 0.6
+	W.fire("UPDATE_CHAT_COLOR", "GUILD", 0.2, 0.4, 0.6)
+	W.flush()
+	check("chat tab colours: a chat colour the player changes recolours the tab", K.look(W, W.windows[3]) == K.want({ 0.2, 0.4, 0.6 }, true), K.look(W, W.windows[3]))
+	W.game("AddChatWindowMessages", 6, "WHISPER")
+	W.flush()
+	local added = K.look(W, W.windows[6]) == K.want("WHISPER")
+	W.game("RemoveChatWindowMessages", 6, "WHISPER")
+	W.game("RemoveChatWindowMessages", 6, "PARTY")
+	W.flush()
+	local removed = K.look(W, W.windows[6]) == K.want("SAY")
+	W.game("RemoveChatWindowChannel", 5, "Trade")
+	W.flush()
+	local gone = K.look(W, W.windows[5]) == "hidden"
+	W.game("AddChatWindowChannel", 5, "General")
+	W.flush()
+	check("chat tab colours: message groups and channels changed in the chat settings recolour the tab, and a window left with nothing hides its colour", added and removed and gone
+		and K.look(W, W.windows[5]) == K.want("CHANNEL1"), K.all(W))
+	W.channelIds.General = 3
+	W.fire("CHANNEL_UI_UPDATE")
+	W.flush()
+	local moved = K.look(W, W.windows[5]) == K.want("CHANNEL3")
+	W.messages[8] = { "PARTY" }
+	W.fire("UPDATE_CHAT_WINDOWS")
+	W.flush()
+	check("chat tab colours: a channel with a new number takes that number's colour, and the windows the game sends again are read again", moved and K.look(W, W.windows[8]) == K.want("PARTY"), K.all(W))
+	clean(W, "chat tab colours")
+
+	local T = K.world()
+	T.game("FCF_OpenTemporaryWindow")
+	local temp = T.windows[10]
+	T.rawOf[temp.frame].isTemporary, T.rawOf[temp.frame].chatType = true, "WHISPER"
+	T.rawOf[temp.frame].GetID = function() return 11 end
+	T.rawOf[temp.tab].selectedColorTable = { r = 1, g = 0.5, b = 1 }
+	T.flush()
+	local whisper = K.look(T, temp) == K.want("WHISPER") and K.label(T, temp) == "1.00,1.00,1.00"
+	T.rawOf[temp.frame].chatType = "BN_WHISPER"
+	T.fire("UPDATE_CHAT_COLOR", "BN_WHISPER", 0, 1, 0.96)
+	T.flush()
+	check("chat tab colours: a whisper window the game opens has the whisper colour on its tab and a plain name, and a Battle.net whisper window its own", whisper and K.look(T, temp) == K.want("BN_WHISPER"),
+		K.look(T, temp))
+	T.change("chat.tabByWindow", false)
+	local off = true
+	for i, w in ipairs(T.windows) do
+		local look = K.look(T, w)
+		off = off and (look == "none" or look == "hidden") and K.label(T, w) == (i == 10 and "1.00,0.50,1.00" or "1.00,0.82,0.00")
+	end
+	local box = edge(T, childOf(T, T.windows[1].tab)) == ACCENT_EDGE and edge(T, childOf(T, T.windows[3].tab)) == PLAIN
+	T.game("FCFTab_UpdateColors", T.windows[3].tab, false)
+	check("chat tab colours off: the strips and tints hide, each name has the game's colour back, the whisper tab its own, and the boxes are as before",
+		off and box and K.look(T, T.windows[3]) == "hidden", K.all(T) .. " " .. K.label(T, T.windows[3]) .. " " .. K.label(T, T.windows[10]))
+	T.change("chat.tabByWindow", true)
+	local back = K.look(T, T.windows[3]) == K.want("GUILD") and K.label(T, T.windows[3]) == "1.00,1.00,1.00"
+	T.change("chat.tabs", false)
+	check("chat tab colours: on again they come back, and with Chat tabs off they hide and the names have the game's colour", back and K.look(T, T.windows[3]) == "hidden"
+		and K.label(T, T.windows[3]) == "1.00,0.82,0.00" and T.ns.Def("chat.tabByWindow").needs == "tabs" and T.ns.Def("chat.tabByWindow").default == true)
+	clean(T, "chat tab colours off")
+
+	local N = K.world({ saved = { options = { ["chat.tabByWindow"] = false } } })
+	local untouched, count = true, 0
+	for _, w in ipairs(N.windows) do
+		untouched = untouched and (N.rawOf[w.label].calls.SetTextColor or 0) == 0
+		count = count + #wowned(N, w.tab)
+	end
+	check("chat tab colours: off from the start nothing is made and no name is coloured, as before", untouched and count == 6 * #N.windows and #N.errors == 0, count)
+
+	local M = K.world()
+	local three = M.windows[3]
+	M.rawOf[three.frame].shown = false
+	M.ns.ChatTabNamed(three.frame)
+	M.flush()
+	local lit = K.label(M, three) ~= "1.00,1.00,1.00" and K.look(M, three) == K.want("GUILD")
+	M.game("FCFTab_UpdateColors", M.windows[1].tab, false)
+	M.game("FCFTab_UpdateColors", three.tab, true)
+	check("chat tab colours: the light for a line that names you shows over the colour, and the name is plain again once the tab is chosen", lit and K.label(M, three) == "1.00,1.00,1.00"
+		and K.look(M, three) == K.want("GUILD", true), K.label(M, three))
+	clean(M, "chat tab colours named")
+
+	local S = K.world({ later = true })
+	S.env.ChatTypeInfo.GUILD.r = SECRET
+	S.messages[6] = { SECRET, "PARTY" }
+	S.channels[5] = { SECRET, 2 }
+	S.env.GetChatWindowMessages = function(id)
+		if id == 7 then
+			error("withheld", 0)
+		end
+		return unpack(S.messages[id] or {})
+	end
+	S.rawOf[S.windows[8].frame].GetID = function() return SECRET end
+	S.login()
+	S.flush()
+	S.rawOf[S.windows[9].frame].isTemporary, S.rawOf[S.windows[9].frame].chatType = true, SECRET
+	S.messages[9] = {}
+	S.channelIds.Trade = SECRET
+	S.channels[4] = { "Trade", 2 }
+	S.messages[4] = {}
+	S.fire("UPDATE_CHAT_WINDOWS")
+	S.flush()
+	check("chat tab colours: a colour, a kind, a channel, a window number or a list the game withholds gives no colour and raises nothing",
+		K.look(S, S.windows[3]) == "none" and K.look(S, S.windows[6]) == K.want("PARTY") and K.look(S, S.windows[5]) == "none" and K.look(S, S.windows[7]) == "none"
+		and K.look(S, S.windows[8]) == "none" and K.look(S, S.windows[9]) == "hidden" and K.look(S, S.windows[4]) == K.want("CHANNEL"), K.all(S))
+	clean(S, "chat tab colours withheld")
+
+	local E = K.world({ later = true })
+	E.messages = { K.GENERAL, {}, { "OFFICER" }, { "SAY", "EMOTE", "YELL", "WHISPER", "PARTY" }, { "SAY", "EMOTE", "YELL", "PARTY" }, {}, {}, { "GUILD" }, {} }
+	E.channels = { {}, {}, {}, {}, {}, { "Trade", 2, "General", 1 }, { "Trade", 2 }, {}, {} }
+	E.env.ChatTypeInfo.CHANNEL = { r = 0.5, g = 0.6, b = 0.7 }
+	E.login()
+	E.flush()
+	local edges = K.look(E, E.windows[3]) == K.want("OFFICER") and K.look(E, E.windows[4]) == "none" and K.look(E, E.windows[5]) == K.want("PARTY")
+		and K.look(E, E.windows[6]) == K.want({ 0.5, 0.6, 0.7 }) and K.look(E, E.windows[7]) == K.want("CHANNEL2")
+	E.channelIds.Trade = 3
+	E.fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", "2. Trade", "", "", 0, 3, "Trade")
+	E.flush()
+	check("chat tab colours: officer chat alone has the officer colour, five broad kinds stay plain and four do not, two channels have the plain channel colour, and a channel notice reads the new number",
+		edges and K.look(E, E.windows[7]) == K.want("CHANNEL3") and K.look(E, E.windows[6]) == K.want({ 0.5, 0.6, 0.7 }), K.all(E))
+	E.change("chat.tabOpacity", "As the game has it")
+	local game = K.part(E, E.windows[8], "ARTWORK", 7)
+	local gameTint = K.part(E, E.windows[8], "BACKGROUND", -6)
+	check("chat tab colours: with Chat tab opacity as the game has it the strip and tint follow the tab's own alpha", game.ignoreParentAlpha == false and near(game.alpha, 1)
+		and gameTint.ignoreParentAlpha == false and near(gameTint.alpha, 1) and K.look(E, E.windows[8]) == K.want("GUILD"), tostring(game.ignoreParentAlpha) .. " " .. tostring(game.alpha))
+	E.change("chat.tabOpacity", "Selected 100%, others 60%")
+	E.change("windows.theme", "Starcaller Dark Side")
+	E.flush()
+	local dark = K.label(E, E.windows[8]) == "0.95,0.94,1.00" and K.label(E, E.windows[1]) == "0.95,0.94,1.00" and K.look(E, E.windows[8]) == K.want("GUILD")
+	local darkLabel = K.label(E, E.windows[8])
+	E.change("windows.theme", "Flat")
+	E.flush()
+	check("chat tab colours: in Starcaller Dark Side the plain names take the theme's text colour and the colours stay, and Flat gives the plain light names back", dark
+		and K.label(E, E.windows[8]) == "1.00,1.00,1.00" and K.look(E, E.windows[8]) == K.want("GUILD"), darkLabel .. " " .. K.label(E, E.windows[8]))
+	clean(E, "chat tab colours edges")
 end)
 
 TOC.guard(function()
@@ -58078,6 +60464,50 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local UB = FH.unitBand
+	local Q = { tint = {} }
+	Q.X = xWorld({ prep = function(X)
+		local env = X.W.env
+		local game = env.CompactUnitFrame_UpdateHealthColor
+		env.CompactUnitFrame_UpdateHealthColor = function(frame)
+			game(frame)
+			local c = Q.tint[frame.unit]
+			if c then
+				frame.healthBar:SetStatusBarColor(c[1], c[2], c[3])
+			end
+		end
+	end })
+	local W, X = Q.X.W, Q.X
+	local env = W.env
+	env.RAID_CLASS_COLORS = { WARLOCK = setmetatable({ r = 0.58, g = 0.51, b = 0.79, a = 1 }, COLOUR_MT), MAGE = setmetatable({ r = 0.25, g = 0.78, b = 0.92, a = 1 }, COLOUR_MT) }
+	env.UnitIsPlayer = function(unit) return unit == "raid1" or unit == "raid2" end
+	env.UnitClass = function(unit)
+		if unit == "raid2" then
+			return "Mage", "MAGE", 8
+		end
+		return "Warlock", "WARLOCK", 9
+	end
+	env.UnitPowerType = function() return 0, "MANA" end
+	Q.tint.raid1, Q.tint.raid2 = { 0.58, 0.51, 0.79 }, { 0.25, 0.78, 0.92 }
+	local A = X.raidFrame("CompactRaidGroup1Member1", "raid", nil, { unit = "raid1" })
+	local M = X.raidFrame("CompactRaidGroup1Member2", "raid", nil, { unit = "raid2" })
+	for _, R in ipairs({ A, M }) do
+		W.blizzard(function() env.CompactUnitFrame_SetUpFrame(R.frame) end)
+		W.blizzard(function() env.CompactUnitFrame_UpdatePowerColor(R.frame) end)
+		X.update(R)
+	end
+	W.change("windows.theme", "Starcaller Dark Side")
+	local lock, mage, mana = UB.main(UB.band(W, A.frame, "health")), UB.main(UB.band(W, M.frame, "health")), UB.main(UB.band(W, A.frame, "power"))
+	Q.tint.raid1 = { 0.2, 0.9, 0.3 }
+	X.update(A)
+	local after = UB.main(UB.band(W, A.frame, "health"))
+	W.change("windows.theme", "Flat")
+	check("raid cell dark: a warlock in the game's warlock colour takes the violet #9B59E8 band, a mage the game's mage colour, mana the blue band, a new colour from the game is followed, and Flat hides them",
+		lock == "9b59e8" and mage == "40c7eb" and mana == "4573d6" and after == "33e64d" and UB.hidden(UB.band(W, A.frame, "health")) and UB.hidden(UB.band(W, A.frame, "power")) and quiet(W),
+		table.concat({ lock, mage, mana, after }, " ") .. why(W))
+end)
+
+TOC.guard(function()
 	local Q = {}
 	local W = FH.ufWorld()
 	local P, T = W.player, W.target
@@ -58669,6 +61099,28 @@ check("all on again: the same frames are styled, nothing is made twice and no ho
 		and #W.addonTextures == madeTextures, W.hooks .. " " .. hooks .. " " .. #W.addonFrames .. " " .. madeFrames)
 check("status: the frames styled are counted once each", has(W.status(), "Minimap and HUD: on, 25 styled"), W.line("Minimap and HUD"))
 clean(W, "tracker, loot, alerts, timers and the rest")
+
+TOC.guard(function()
+	local K = login({ saved = { options = { ["windows.theme"] = "dark" } } })
+	local KW = K.W
+	local function backIs(target, c)
+		local t = KW.backdropOn(target)
+		return t ~= nil and t.color ~= nil and near(t.color[1], c[1], 1e-3) and near(t.color[2], c[2], 1e-3) and near(t.color[3], c[3], 1e-3)
+	end
+	local DEEP, NEAR_BLACK, CALM = { 0.478, 0.039, 0.063 }, { 0.027, 0.027, 0.035 }, { 0.239, 0.039, 0.055 }
+	check("loot, Starcaller Dark Side: the loot window has the calm edge on near-black; a card and its slot keep the colour of the item",
+		edgeIs(KW, K.loot, CALM) and backIs(K.loot, NEAR_BLACK) and edgeIs(KW, K.card.frame, GREEN) and edgeIs(KW, K.card.item, GREEN), tostring(KW.look(K.loot) and KW.look(K.loot).r))
+	check("loot roll, Starcaller Dark Side: the roll frame has a deep red edge on near-black and its icon keeps the colour of the item",
+		edgeIs(KW, K.roll, DEEP) and backIs(K.roll, NEAR_BLACK) and edgeIs(KW, K.roll.IconFrame, GREEN), tostring(KW.look(K.roll) and KW.look(K.roll).r))
+	KW.blizzard(function() KW.env.GroupLootFrame_SetupItemDisplay(K.roll) end)
+	check("loot roll, Starcaller Dark Side: when the game colours the roll again the icon follows the new item colour and the frame keeps the deep red edge",
+		edgeIs(KW, K.roll, DEEP) and edgeIs(KW, K.roll.IconFrame, BLUE) and K.rollBorder.alpha == 0)
+	KW.change("windows.theme", "Flat")
+	KW.flush()
+	check("loot, back to Flat: the roll frame and the loot window have black edges again, and the card and the icon keep the item colours",
+		edgeIs(KW, K.roll, { 0, 0, 0 }) and edgeIs(KW, K.loot, { 0, 0, 0 }) and edgeIs(KW, K.card.frame, GREEN) and edgeIs(KW, K.roll.IconFrame, BLUE)
+			and #KW.violations == 0 and #KW.errors == 0)
+end)
 
 TOC.guard(function()
 	local D = login()
@@ -59659,7 +62111,7 @@ TOC.guard(function()
 		press(P)
 		check("bblayout: with Edit Mode open nothing is saved, the click says so, and no copy is offered", P.em.saves == 0 and #P.em.calls == 0 and openEntry == nil and openWhy == "editmode"
 			and has(outText(P), "Close Edit Mode first.") and (P.reloads or 0) == 0, P.em.saves .. outText(P))
-		P.manager.editModeActive = false
+		P.editMode(false)
 		reload(P)
 		local payload = P.em.payloads[1]
 		local last = payload and payload.layouts[#payload.layouts]
@@ -59903,6 +62355,318 @@ TOC.guard(function()
 		L.run(0.1)
 		check("bblayout: with Leave an Unwrite is dropped and nothing is saved", L.ns.LayoutSpots.Unwrite("dummy") == true and (L.flush() or true) and (L.run(0.1) or true) and L.ns.LayoutSpots.WriterState("dummy") == nil
 			and L.em.saves == 1, tostring(L.ns.LayoutSpots.WriterState("dummy")))
+	end)
+
+	TOC.guard(function()
+		local FLATIN = { systems = true, bars = true, layouts = { active = 5, flat = true } }
+		local LINE = "Reload to keep bar changes in the Edit Mode layout."
+		local WANT = { [13] = 2, [14] = 1, [15] = 10, [10] = 0, [11] = 4, [12] = 0 }
+		local ORDER = { 13, 14, 15, 10, 11, 12 }
+		local function keep(v)
+			if type(v) ~= "table" or rawequal(v, SECRET) then
+				return v
+			end
+			local c = {}
+			for k, x in pairs(v) do
+				c[k] = keep(x)
+			end
+			return c
+		end
+		local function held(except)
+			local list = {}
+			for _, id in ipairs(ORDER) do
+				if id ~= except then
+					list[#list + 1] = { setting = id, value = WANT[id] }
+				end
+			end
+			return list
+		end
+		local function raidWorld(game, carry, raidRow, more, options)
+			return mwBefore({ layout = FLATIN, saved = carry and keep(carry.db) or opt(options or { ["unitframes.enabled"] = true, ["unitframes.raidLayout"] = "columns" }),
+				char = carry and keep(carry.char) or nil }, function(R)
+				if carry then
+					R.em.saved, R.em.active = keep(carry.saved), carry.active
+				end
+				R.raidRow = keep(raidRow or (carry and carry.raid) or {})
+				local em = R.env.C_EditMode
+				local get, save = em.GetLayouts, em.SaveLayouts
+				em.GetLayouts = function()
+					local info = get()
+					for _, layout in ipairs(info.layouts) do
+						layout.systems[#layout.systems + 1] = { system = 3, systemIndex = 5, settings = keep(R.raidRow) }
+					end
+					return info
+				end
+				em.SaveLayouts = function(info)
+					local active = info.layouts[info.activeLayout]
+					for _, layout in ipairs(info.layouts) do
+						for index = #layout.systems, 1, -1 do
+							local row = layout.systems[index]
+							if row.system == 3 and row.systemIndex == 5 then
+								if layout == active then
+									R.raidSaved = keep(row.settings)
+								end
+								table.remove(layout.systems, index)
+							end
+						end
+					end
+					if game == "refuses" then
+						error("SaveLayouts refused", 0)
+					end
+					save(info)
+					if game == "keeps" then
+						R.raidRow = keep(R.raidSaved)
+					end
+				end
+				if more then
+					more(R)
+				end
+			end)
+		end
+		local function session(W)
+			W.run(0.1)
+			W.fire("EDIT_MODE_LAYOUTS_UPDATED")
+			W.flush()
+			W.run(0.1)
+			W.ns.LayoutSpots.Recheck()
+			W.flush()
+			W.run(0.1)
+			W.fire("PLAYER_ENTERING_WORLD")
+			W.flush()
+			W.run(0.1)
+		end
+		local function carried(W)
+			return { db = W.env.FlatUIDB, char = W.env.FlatUICharDB, saved = W.em.saved, active = W.em.active, raid = W.raidRow }
+		end
+		local function mark(W, id)
+			local head = "writer|" .. (id or "raidLayout") .. "|"
+			for key, value in pairs(W.env.FlatUIDB.layoutTried or {}) do
+				if type(key) == "string" and key:sub(1, #head) == head then
+					return value
+				end
+			end
+			return nil
+		end
+		local function savedValue(W, id)
+			for _, item in ipairs(W.raidSaved or {}) do
+				if item.setting == id then
+					return item.value
+				end
+			end
+			return nil
+		end
+		local function state(W)
+			return tostring(W.ns.LayoutSpots.WriterState("raidLayout")) .. " " .. tostring(mark(W)) .. " " .. tostring(noticeShown(W))
+		end
+
+		for _, game in ipairs({ "drops", "refuses" }) do
+			local S = raidWorld(game)
+			session(S)
+			check("raidlayout: " .. game .. ": the first session offers Columns of 10 with the bar changes line and writes nothing yet", noticeShown(S) and S.textFrame(LINE) ~= nil
+				and S.ns.LayoutSpots.WriterState("raidLayout") == "pending" and S.raidSaved == nil and allClean(S), state(S) .. problems(S))
+			reload(S)
+			local all = true
+			for _, id in ipairs(ORDER) do
+				all = all and savedValue(S, id) == WANT[id]
+			end
+			check("raidlayout: " .. game .. ": the click writes the six raid fields of the Flat UI layout once", all and mark(S) ~= nil and allClean(S), state(S) .. problems(S))
+			local back, kept, refusedAll = {}, true, true
+			for number = 2, 5 do
+				local N = raidWorld(game, carried(S))
+				session(N)
+				if noticeShown(N) or N.em.saves ~= 0 then
+					back[#back + 1] = number .. ":" .. state(N)
+				end
+				local value = mark(N)
+				kept = kept and type(value) == "string" and value:sub(1, 8) == "refused|"
+				refusedAll = refusedAll and N.ns.LayoutSpots.WriterState("raidLayout") == "refused" and has(N.status(), "Raid frame layout: Edit Mode did not take it.") and allClean(N)
+				S = N
+			end
+			check("raidlayout: " .. game .. ": in the four sessions after it the line never comes back and nothing is saved", #back == 0, table.concat(back, " | "))
+			check("raidlayout: " .. game .. ": the refusal mark is kept in every one of them", kept, state(S))
+			check("raidlayout: " .. game .. ": and the writer is refused in each, with the status line", refusedAll, state(S) .. " " .. S.status())
+			S.ns.Set("unitframes.raidLayout", "game")
+			S.ns.RaidLayoutChanged()
+			S.flush()
+			S.run(0.1)
+			check("raidlayout: " .. game .. ": turning the row to As set in Edit Mode forgets the refusal", mark(S) == nil, state(S))
+		end
+		do
+			local gate = { off = false, sign = "s1", writes = 0 }
+			local gated = {
+				label = "Gated writer",
+				Wanted = function()
+					return not gate.off
+				end,
+				Write = function(layout, note)
+					gate.writes = gate.writes + 1
+					local row = layout.systems[1]
+					note("MainActionBar", row, "isInDefaultPosition", row.isInDefaultPosition)
+					row.isInDefaultPosition = false
+					return true
+				end,
+				Sign = function()
+					return gate.sign
+				end,
+			}
+			local function gworld(carry)
+				local W = carry and raidWorld("keeps", carry) or mw({ layout = FLATIN })
+				W.ns.LayoutSpots.AddWriter("gated", gated)
+				session(W)
+				return W
+			end
+			local G = gworld()
+			check("writer refusal: a writer is offered with the line", noticeShown(G) and G.ns.LayoutSpots.WriterState("gated") == "pending", tostring(G.ns.LayoutSpots.WriterState("gated")))
+			reload(G)
+			local M = gworld(carried(G))
+			check("writer refusal: still wanted in the next session it is refused with no line", not noticeShown(M) and M.ns.LayoutSpots.WriterState("gated") == "refused"
+				and mark(M, "gated") == "refused|s1" and gate.writes == 1, tostring(mark(M, "gated")) .. " " .. tostring(M.ns.LayoutSpots.WriterState("gated")))
+			gate.off = true
+			M.ns.LayoutSpots.Recheck()
+			M.flush()
+			M.run(0.1)
+			check("writer refusal: a writer that then says it is not wanted does not wipe the refusal mark", mark(M, "gated") == "refused|s1" and not noticeShown(M),
+				tostring(mark(M, "gated")) .. " " .. tostring(M.ns.LayoutSpots.WriterState("gated")))
+			gate.off = false
+			local T = gworld(carried(M))
+			check("writer refusal: so the session after it gives no line and the writer stays refused", not noticeShown(T) and T.ns.LayoutSpots.WriterState("gated") == "refused"
+				and mark(T, "gated") == "refused|s1" and gate.writes == 1 and T.em.saves == 0, tostring(mark(T, "gated")) .. " " .. tostring(T.ns.LayoutSpots.WriterState("gated")))
+			gate.off, gate.sign = true, "s2"
+			T.ns.LayoutSpots.Recheck()
+			T.flush()
+			T.run(0.1)
+			check("writer refusal: a changed sign with the layout holding the values clears the mark", mark(T, "gated") == nil and not noticeShown(T), tostring(mark(T, "gated")))
+		end
+		do
+			local K = raidWorld("keeps")
+			session(K)
+			reload(K)
+			local N = raidWorld("keeps", carried(K))
+			session(N)
+			check("raidlayout: a game that keeps the fields: the next session has no line and the writer is kept", not noticeShown(N) and N.ns.LayoutSpots.WriterState("raidLayout") == "kept"
+				and N.em.saves == 0 and allClean(N), state(N) .. problems(N))
+		end
+		do
+			local list = held(13)
+			list[#list + 1] = { setting = 13, value = SECRET }
+			local V = raidWorld("keeps", nil, list)
+			session(V)
+			check("raidlayout: a withheld value of a field it writes gives no line and saves nothing", not noticeShown(V) and V.ns.LayoutSpots.WriterState("raidLayout") ~= "pending"
+				and V.em.saves == 0 and allClean(V), state(V) .. problems(V))
+			local hidden = held(13)
+			table.insert(hidden, 1, { setting = SECRET, value = 2 })
+			local H = raidWorld("keeps", nil, hidden)
+			session(H)
+			check("raidlayout: a withheld setting id gives no line and saves nothing", not noticeShown(H) and H.ns.LayoutSpots.WriterState("raidLayout") ~= "pending"
+				and H.em.saves == 0 and allClean(H), state(H) .. problems(H))
+			local O = raidWorld("keeps", nil, { { setting = 13, value = SECRET } })
+			session(O)
+			reload(O)
+			local rest = true
+			for _, id in ipairs(ORDER) do
+				if id ~= 13 then
+					rest = rest and savedValue(O, id) == WANT[id]
+				end
+			end
+			check("raidlayout: the click writes the other fields and leaves the withheld one as the game has it", rest and rawequal(savedValue(O, 13), SECRET) and allClean(O), state(O) .. problems(O))
+		end
+		do
+			local F = raidWorld("keeps", nil, nil, function(R)
+				R.env.GetBuildInfo = function() return "1.60.1", "60001", "Oct 1 2026", 16001 end
+			end)
+			session(F)
+			local overlay
+			for _, f in ipairs(F.addonFrames) do
+				local raw = F.rawOf[f]
+				if raw and raw.attributes and raw.attributes.macrotext == "/reload" and raw.scripts and raw.scripts.PreClick then
+					overlay = f
+				end
+			end
+			check("raidlayout: on Forever the line shows with the secure Reload", noticeShown(F) and overlay ~= nil and F.rawOf[overlay].attributes.type == "macro", state(F))
+			F.editMode(true)
+			F.flush()
+			F.run(0.1)
+			check("raidlayout: the line hides while Edit Mode is open and the writer still waits", not noticeShown(F) and F.ns.LayoutSpots.WriterState("raidLayout") == "pending" and F.em.saves == 0, state(F))
+			F.editMode(false)
+			F.flush()
+			F.run(0.1)
+			check("raidlayout: and shows again when Edit Mode closes", noticeShown(F) and F.ns.LayoutSpots.WriterState("raidLayout") == "pending", state(F))
+			F.manager.editModeActive = true
+			F.inReloadClick = true
+			local ok = overlay ~= nil and pcall(F.rawOf[overlay].scripts.PreClick, overlay, "LeftButton", false)
+			F.inReloadClick = false
+			F.flush()
+			check("raidlayout: a Reload click while Edit Mode is open says so, saves nothing and turns the /reload of that click off", ok and has(outText(F), "Close Edit Mode first.")
+				and F.em.saves == 0 and F.rawOf[overlay].attributes.type == nil and allClean(F), tostring(overlay and F.rawOf[overlay].attributes.type) .. outText(F) .. problems(F))
+			F.manager.editModeActive = false
+			F.inReloadClick = true
+			ok = pcall(F.rawOf[overlay].scripts.PreClick, overlay, "LeftButton", false)
+			F.inReloadClick = false
+			F.flush()
+			check("raidlayout: with Edit Mode closed the next click saves once and the /reload runs", ok and F.em.saves == 1 and F.rawOf[overlay].attributes.type == "macro" and allClean(F),
+				tostring(F.rawOf[overlay].attributes.type) .. " " .. F.em.saves .. problems(F))
+		end
+		do
+			local F = raidWorld("keeps", nil, nil, function(R)
+				R.env.GetBuildInfo = function() return "1.60.1", "60001", "Oct 1 2026", 16001 end
+			end)
+			session(F)
+			local overlay
+			for _, f in ipairs(F.addonFrames) do
+				local raw = F.rawOf[f]
+				if raw and raw.attributes and raw.attributes.macrotext == "/reload" and raw.scripts and raw.scripts.PreClick then
+					overlay = f
+				end
+			end
+			local open, errors = F.ns.EditModeOpen, #F.errors
+			F.ns.EditModeOpen = function()
+				error("Apply broke", 0)
+			end
+			F.inReloadClick = true
+			local ok = overlay ~= nil and pcall(F.rawOf[overlay].scripts.PreClick, overlay, "LeftButton", false)
+			F.inReloadClick = false
+			F.ns.EditModeOpen = open
+			F.flush()
+			check("raidlayout: a Reload click whose save raises says so in chat, passes the error on and turns the /reload of that click off", ok and F.rawOf[overlay].attributes.type == nil
+				and has(outText(F), "the Edit Mode layout could not be saved, so the game did not reload.") and #F.errors == errors + 1 and has(F.errors[#F.errors] or "", "Apply broke") and F.em.saves == 0,
+				tostring(overlay and F.rawOf[overlay].attributes.type) .. " " .. outText(F))
+			local get = F.env.C_EditMode.GetLayouts
+			F.env.C_EditMode.GetLayouts = function()
+				error("no layouts", 0)
+			end
+			local applied = F.ns.LayoutSpots.Apply()
+			F.env.C_EditMode.GetLayouts = get
+			check("raidlayout: a save with no Edit Mode layouts to read says so in chat and saves nothing", applied == false and has(outText(F), "Edit Mode has no layouts to save into right now.")
+				and F.em.saves == 0, tostring(applied) .. " " .. outText(F))
+		end
+		do
+			local M = raidWorld("keeps", nil, nil, nil, { ["unitframes.enabled"] = true, ["unitframes.raidLayout"] = "columns", ["movers.enabled"] = false })
+			session(M)
+			check("raidlayout: with Movers off the line shows", noticeShown(M) and M.ns.LayoutSpots.WriterState("raidLayout") == "pending" and M.registrants("EditMode.Enter") == 1, state(M) .. " " .. M.registrants("EditMode.Enter"))
+			M.editMode(true)
+			check("raidlayout: with Movers off the line hides as Edit Mode opens", not noticeShown(M) and M.ns.LayoutSpots.WriterState("raidLayout") == "pending", state(M))
+			M.ns.LayoutSpots.Recheck()
+			M.flush()
+			M.run(0.1)
+			check("raidlayout: with Movers off a pass while Edit Mode is open keeps it hidden", not noticeShown(M) and M.em.saves == 0, state(M))
+			M.editMode(false)
+			check("raidlayout: with Movers off the line comes back as Edit Mode closes, with no other pass", noticeShown(M) and M.ns.LayoutSpots.WriterState("raidLayout") == "pending" and allClean(M), state(M) .. problems(M))
+		end
+		do
+			local list = held(13)
+			table.insert(list, 1, { setting = SECRET, value = 7 })
+			list[#list + 1] = { setting = 13, value = 1 }
+			local S = raidWorld("keeps", nil, list)
+			session(S)
+			check("raidlayout: a withheld setting id before a field it writes still offers that field", noticeShown(S) and S.ns.LayoutSpots.WriterState("raidLayout") == "pending", state(S))
+			reload(S)
+			local first = S.raidSaved and S.raidSaved[1]
+			check("raidlayout: the click writes that field past the withheld one and leaves the withheld one as it was", savedValue(S, 13) == WANT[13] and first ~= nil
+				and rawequal(first.setting, SECRET) and first.value == 7 and #S.raidSaved == 7 and allClean(S), state(S) .. " " .. tostring(S.raidSaved and #S.raidSaved) .. problems(S))
+			local row = { settings = { { setting = SECRET, value = 3 } } }
+			S.ns.LayoutSpots.SetField(row, 13, 2)
+			check("layout field: a value is not added next to a withheld setting id that may be the same field", #row.settings == 1 and rawequal(row.settings[1].setting, SECRET) and row.settings[1].value == 3, #row.settings)
+		end
 	end)
 
 	TOC.guard(function()
@@ -64213,8 +66977,8 @@ function PT.runSearchProfiles()
 		local same0 = PT.world()
 		local first = PT.world({ firstStart = true })
 		check("new: a login at the same version and a new install save no newFrom", same0.env.FlatUIDB.newFrom == nil and (first.env.FlatUIDB == nil or first.env.FlatUIDB.newFrom == nil))
-		local again = PT.world(from("0.5.53", { saved = { newFrom = "0.5.51" } }))
-		check("new: a second update while marks remain keeps the older from", again.env.FlatUIDB.newFrom == "0.5.51" and again.env.FlatUIDB.seenVersion == TOC.Version,
+		local again = PT.world(from("0.5.55", { saved = { newFrom = "0.5.53" } }))
+		check("new: a second update while marks remain keeps the older from", again.env.FlatUIDB.newFrom == "0.5.53" and again.env.FlatUIDB.seenVersion == TOC.Version,
 			tostring(again.env.FlatUIDB.newFrom))
 
 		local data = ns.WhatsNewData
@@ -64235,13 +66999,13 @@ function PT.runSearchProfiles()
 			end
 			if data[index + 1] and not ns.WhatsNew.Newer(section.version, data[index + 1].version) then ordered = false end
 		end
-		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, panel.newMarks is in 0.5.54 and combattext.petMissing in 0.5.52",
-			allSettings and ordered and #data == 6 and has("0.5.54", "panel.newMarks") and has("0.5.52", "combattext.petMissing") and not has("0.5.52", "panel.newMarks"), joined(versions))
+		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, panel.newMarks is in 0.5.54 and killflourish.enabled in 0.5.57",
+			allSettings and ordered and #data == 6 and has("0.5.54", "panel.newMarks") and has("0.5.57", "killflourish.enabled") and not has("0.5.57", "panel.newMarks"), joined(versions))
 
 		ns.OpenPanel()
-		PT.goPage(W, "combattextYou")
-		check("new: a new row shows New after its name and an old row none", PT.row(W, "Pet missing warning  New") ~= nil and PT.row(W, "Announce blocks, dodges and parries") ~= nil
-			and not tagged(W, "Announce blocks, dodges and parries"))
+		PT.goPage(W, "chatText")
+		check("new: a new row shows New after its name and an old row none", PT.row(W, "Colour by who is speaking  New") ~= nil and PT.row(W, "Chat text shadow") ~= nil
+			and not tagged(W, "Chat text shadow"))
 		local named = false
 		for _, text in ipairs(PT.navTexts(W)) do named = named or PT.plain(text):find("New", 1, true) ~= nil end
 		for _, text in ipairs(PT.tabTexts(W)) do named = named or PT.plain(text):find("New", 1, true) ~= nil end
@@ -64257,21 +67021,21 @@ function PT.runSearchProfiles()
 			if PT.shown(W, raw) and type(text) == "string" and text:find("^More choices %(%d+, %d+ new%)") then more = text end
 		end
 		check("new: More choices counts the new rare rows", more ~= nil, tostring(more))
-		PT.goPage(W, "unitframesIcons")
-		local bar = PT.row(W, "Movable totem bar  New")
+		PT.goPage(W, "trackers")
+		local bar = PT.row(W, "Missing class buffs  New")
 		PT.press(W, PT.control(bar))
 		ns.RefreshPanel()
-		PT.press(W, PT.control(rowOf(W, "Movable totem bar")))
+		PT.press(W, PT.control(rowOf(W, "Missing class buffs")))
 		ns.RefreshPanel()
-		check("new: changing a row clears its mark for good", bar ~= nil and db.newSeen ~= nil and db.newSeen["unitframes.totemBar"] == true and ns.Get("unitframes.totemBar") == true
-			and PT.row(W, "Movable totem bar") ~= nil and not tagged(W, "Movable totem bar"))
+		check("new: changing a row clears its mark for good", bar ~= nil and db.newSeen ~= nil and db.newSeen["trackers.classBuffs"] == true and ns.Get("trackers.classBuffs") == true
+			and PT.row(W, "Missing class buffs") ~= nil and not tagged(W, "Missing class buffs"))
 
 		PT.ns = ns
 		local box = PT.searchBox(W)
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -64289,7 +67053,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -64306,7 +67070,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 67 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 54 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -64337,8 +67101,18 @@ function PT.runSearchProfiles()
 		clean(W, "new settings")
 		PT.ns = nil
 
+		local function held(W, path)
+			local data = W.ns.WhatsNewData
+			local oldest = data[#data]
+			oldest.rows = oldest.rows or {}
+			oldest.rows[#oldest.rows + 1] = path
+			W.ns.PanelNew.batch = nil
+		end
 		local B = PT.world(from("0.5.51", { trackers = true, combatText = true }))
 		local bns = B.ns
+		held(B, "unitframes.totemBar")
+		held(B, "unitframes.totemBarSize")
+		held(B, "unitframes.totemBarEmpty")
 		B.au.unit.player = { guid = "Player-1-0001", player = true, class = "SHAMAN", race = "Troll", name = "Mine" }
 		bns.PanelLook.Store(true).preview = "on"
 		bns.OpenPanel()
@@ -64404,13 +67178,6 @@ function PT.runSearchProfiles()
 		B.out = {}
 		clean(B, "new settings, band")
 
-		local function held(W, path)
-			local data = W.ns.WhatsNewData
-			local oldest = data[#data]
-			oldest.rows = oldest.rows or {}
-			oldest.rows[#oldest.rows + 1] = path
-			W.ns.PanelNew.batch = nil
-		end
 		local F = PT.world(from("0.5.48", { trackers = true, saved = { options = { ["defensives.enabled"] = true } } }))
 		local fns = F.ns
 		held(F, "defensives.time")
@@ -64469,10 +67236,10 @@ function PT.runSearchProfiles()
 		PT.press(O, PT.lastByText(O, "Off"))
 		ons.RefreshPanel()
 		local offStored = O.env.FlatUIDB.panel.newMarks == "off" and O.env.FlatUIDB.profiles[ons.Profile()].options["panel.newMarks"] == nil
-		PT.goPage(O, "combattextYou")
-		local noTag = PT.row(O, "Pet missing warning") ~= nil and not tagged(O, "Pet missing warning")
+		PT.goPage(O, "chatText")
+		local noTag = PT.row(O, "Colour by who is speaking") ~= nil and not tagged(O, "Colour by who is speaking")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "67 new settings") == 0
+		local noLink = #PT.byText(O, "54 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -64483,9 +67250,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "67 new settings")[1]
+		local link = PT.byText(H, "54 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 67 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 54 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -64493,19 +67260,19 @@ function PT.runSearchProfiles()
 		local nns = N.ns
 		quiet(N)
 		local labels = {}
-		for _, version in ipairs({ "0.5.52", "0.5.53", "0.5.50" }) do
+		for _, version in ipairs({ "0.5.56", "0.5.53", "0.5.50" }) do
 			nns.OpenWhatsNew(version)
 			N.flush()
 			labels[#labels + 1] = PT.plain(nns.WhatsNew.optionsLabel:GetText())
 		end
-		nns.OpenWhatsNew("0.5.52")
+		nns.OpenWhatsNew("0.5.56")
 		N.flush()
 		local optionsRaw = N.rawOf[nns.WhatsNew.options]
 		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
 		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
 		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
-		check("new: What's new reads See the 15 new settings on 0.5.52, See the 3 updated settings on 0.5.53 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.52",
-			joined(labels) == "See the 15 new settings, See the 3 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.52",
+		check("new: What's new reads See the 5 new settings on 0.5.56, See the 3 updated settings on 0.5.53 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.56",
+			joined(labels) == "See the 5 new settings, See the 3 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.56",
 			joined(labels))
 		N.out = {}
 		clean(N, "new settings, what's new button")
@@ -64519,13 +67286,13 @@ function PT.runSearchProfiles()
 		local step
 		for number, each in ipairs(sns.SETUP_STEPS) do
 			for _, r in ipairs(each.rows or {}) do
-				if r[1] == "unitframes.totemBar" then step = number end
+				if r[1] == "chat.who" then step = number end
 			end
 		end
 		SS.showAll[step] = true
 		SS.Go(SS.PageOf(step))
 		S.flush()
-		local draftRow = PT.row(S, "Movable totem bar")
+		local draftRow = PT.row(S, "Colour by who is speaking")
 		PT.press(S, PT.control(draftRow))
 		S.flush()
 		local tags = 0
@@ -64536,9 +67303,9 @@ function PT.runSearchProfiles()
 		end
 		local account, kept = copy(S.env.FlatUIDB), copy(saved)
 		account.setup, kept.setup = nil, nil
-		check("new: setup shows no New, and a draft change of Movable totem bar writes no newSeen and nothing outside the setup draft",
-			draftRow ~= nil and SS.draft.values["unitframes.totemBar"] ~= nil and tags == 0 and S.env.FlatUIDB.newSeen == nil and saved.newSeen == nil
-			and same(account, kept), tostring(draftRow) .. " " .. tostring(SS.draft and SS.draft.values["unitframes.totemBar"]) .. " " .. (function()
+		check("new: setup shows no New, and a draft change of Colour by who is speaking writes no newSeen and nothing outside the setup draft",
+			draftRow ~= nil and SS.draft.values["chat.who"] ~= nil and tags == 0 and S.env.FlatUIDB.newSeen == nil and saved.newSeen == nil
+			and same(account, kept), tostring(draftRow) .. " " .. tostring(SS.draft and SS.draft.values["chat.who"]) .. " " .. (function()
 				local keys = {}
 				for key, value in pairs(account) do
 					if not same(value, kept[key]) then keys[#keys + 1] = tostring(key) end
@@ -67062,7 +69829,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 75 and rows == 1860 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 75 and rows == 1862 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -67165,6 +69932,105 @@ function PT.runSetup()
 		O.ns.OpenPanel()
 		check("setup: and the options window comes back as it was", PT.title(O) == "Flat UI" and PT.searchBox(O) ~= nil and PT.shown(O, PT.searchBox(O)) and PT.page(O, "Move frames") ~= nil)
 		clean(O, "setup leave")
+	end)
+
+	TOC.guard(function()
+		local W = PT.open({ saved = { options = { ["windows.theme"] = "dark" } } })
+		local function find(words)
+			for _, raw in ipairs(PT.frames(W)) do
+				for _, fs in ipairs(raw.fonts) do
+					if fs.text == words then
+						return fs
+					end
+				end
+			end
+		end
+		local bar = find("OPTIONS")
+		check("own titles: dark: the options window's bar title reads OPTIONS in dim grey at GameFontNormalSmall", bar ~= nil and bar.fontObject == "GameFontNormalSmall"
+			and TOC.wrgb(bar.textColour) == "0.541,0.529,0.573", bar and (tostring(bar.fontObject) .. " " .. TOC.wrgb(bar.textColour)) or "none")
+		W.ns.OpenSetup()
+		local title = find("SETUP")
+		if title == nil then
+			check("own titles: dark: setup's bar title reads SETUP", false)
+			return
+		end
+		check("own titles: dark: setup's bar title reads SETUP in dim grey at GameFontNormalSmall", title.text == "SETUP" and title.fontObject == "GameFontNormalSmall"
+			and TOC.wrgb(title.textColour) == "0.541,0.529,0.573", tostring(title.text) .. " " .. tostring(title.fontObject) .. " " .. TOC.wrgb(title.textColour))
+		check("own windows: dark: the options and setup window is near-black #070709 with panels in #12080A", ("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("window")) == "0.027,0.027,0.035"
+			and ("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("card")) == "0.071,0.031,0.039", ("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("window")))
+		local frame = PT.window(W)
+		local function glow()
+			local n = 0
+			for _, t in ipairs(wowned(W, frame)) do
+				n = n + ((t.layer == "BACKGROUND" and t.sublevel == -8 and not t.allPoints and t.shown) and 1 or 0)
+			end
+			return n
+		end
+		local function edge()
+			local edges = W.edgesOn(frame)
+			local c = #edges == 4 and edges[1].shown and edges[1].color
+			return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none"
+		end
+		check("own windows: dark: the options window's edge is #7A0A10 with the faint glow round it", edge() == "0.478,0.039,0.063" and glow() > 0, edge() .. " " .. glow())
+		W.change("windows.theme", "Flat")
+		W.flush()
+		check("own titles: Flat: setup's bar title has its own words, font and colour back", title.text == "Flat UI setup" and title.fontObject ~= "GameFontNormalSmall",
+			tostring(title.text) .. " " .. tostring(title.fontObject))
+		check("own windows: Flat: the options window has its own tone again", ("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("window")) == "0.090,0.098,0.082",
+			("%.3f,%.3f,%.3f"):format(W.ns.PanelLook.Colour("window")))
+		check("own windows: Flat: the options window has no drawn edge again, as its own look has none, and the glow is hidden", edge() == "none" and glow() == 0,
+			edge() .. " " .. glow())
+		check("own windows: no error or violation through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
+	end)
+
+	TOC.guard(function()
+		local W = PT.world({ saved = { options = { ["windows.theme"] = "dark", ["chat.enabled"] = true, ["trinkets.enabled"] = true, ["questlines.enabled"] = true } } })
+		local create = W.env.CreateFrame
+		W.env.CreateFrame = function(...)
+			local frame = create(...)
+			local raw = W.rawOf[frame]
+			if raw then
+				for _, name in ipairs({ "SetResizable", "RegisterForClicks", "SetResizeBounds", "RegisterForDrag", "SetClampedToScreen", "SetToplevel", "SetDontSavePosition" }) do
+					if raw[name] == nil then
+						raw[name] = function() end
+					end
+				end
+			end
+			return frame
+		end
+		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.56" } }) do
+			pcall(W.ns[pair[1]], pair[2])
+		end
+		W.flush()
+		local function find(words)
+			for _, frame in ipairs(W.addonFrames) do
+				for _, fs in ipairs(W.rawOf[frame].fonts or {}) do
+					if fs.text == words then
+						return fs
+					end
+				end
+			end
+		end
+		local titles, missing = {}, {}
+		for _, words in ipairs({ "GEAR", "FINDER", "TRINKETS", "QUEST LINES", "WHAT'S NEW" }) do
+			local fs = find(words)
+			if fs and fs.fontObject == "GameFontNormalSmall" and TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" then
+				titles[#titles + 1] = fs
+			else
+				missing[#missing + 1] = words .. (fs and (" " .. tostring(fs.fontObject) .. " " .. TOC.wrgb(fs.textColour)) or "")
+			end
+		end
+		check("own titles: dark: the gear, finder, trinket queue, quest lines and what's new windows read GEAR, FINDER, TRINKETS, QUEST LINES and WHAT'S NEW in dim grey at GameFontNormalSmall",
+			#titles == 5, table.concat(missing, "|"))
+		W.change("windows.theme", "Flat")
+		W.flush()
+		local words = {}
+		for _, fs in ipairs(titles) do
+			words[#words + 1] = tostring(fs.text) .. (TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" and " grey" or "")
+		end
+		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.56",
+			table.concat(words, "|"))
+		check("own titles: no error or violation in those windows through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	end)
 
 	TOC.guard(function()
@@ -67484,7 +70350,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1481 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1482 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -68013,7 +70879,7 @@ function PT.runSetup()
 			end
 		end
 		W.au.unit.player.class = "SHAMAN"
-		check("setup: every drawn setting of every built step changes its drawing", drawn == 962 and #failed == 0, joined(failed) .. " " .. drawn)
+		check("setup: every drawn setting of every built step changes its drawing", drawn == 963 and #failed == 0, joined(failed) .. " " .. drawn)
 		clean(W, "setup drawings")
 	end)
 
@@ -69484,7 +72350,7 @@ function PT.runSetup()
 				OWN.has(W, CARD) and tap(W, "Use it", true) ~= nil and tap(W, "Not now", true) ~= nil and #W.out == 0 and W.ns.Profile() == "Default", table.concat(W.out, " | "))
 			tap(W, "Not now")
 			check("hidden look, Not now: the card goes, the character is marked, chat points at /flatui profiles and the tile stays there",
-				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 6 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
+				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 7 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
 				and W.ns.Profile() == "Default" and OWN.lists(W):find("profiles", 1, true) ~= nil, tostring(W.env.FlatUICharDB.ownLookSeen))
 			local again = OWN.world(key, { saved = SU.deep(W.env.FlatUIDB), char = SU.deep(W.env.FlatUICharDB) })
 			again.advance(3)
@@ -69502,11 +72368,13 @@ function PT.runSetup()
 				same = same and U.ns.Get(path) == value
 			end
 			check("hidden look, Use it: the card goes and Starcaller is made and in use with the look's values, as from its tile",
-				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 6 and OWN.told(U, "Flat UI: using Starcaller.") == 1
+				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 7 and OWN.told(U, "Flat UI: using Starcaller.") == 1
 				and U.env.FlatUICharDB.setupOffered == true, table.concat(U.out, " | "))
-			check("hidden look: the theme, fonts, faded experience bar, no clock, the target of target shown, half pet and a name row kept for the target",
+			check("hidden look: the theme, fonts, faded experience bar, no clock, the target of target shown, half pet, a name row kept for the target, the fine calm cursor ring and the tracker background",
 				U.ns.Get("windows.theme") == "dark" and U.ns.Get("unitframes.nameFace") == "arial" and U.ns.Get("unitframes.barTextFace") == "arial"
-				and U.ns.Get("unitframes.barTextOutline") == "thin" and U.ns.Get("fade.xpBar") == true and U.ns.Get("fade.alpha") == 0 and U.ns.Get("hud.btnClock") == false and U.ns.Get("unitframes.tot") == true
+				and U.ns.Get("general.cursorRing") == "always" and U.ns.Get("general.cursorRingShake") == false and U.ns.Get("general.cursorRingCast") == false
+				and U.ns.Get("general.cursorRingGcd") == false and U.ns.Get("hud.trackerPanel") == true
+				and U.ns.Get("unitframes.barTextOutline") == "thick" and U.ns.Get("fade.xpBar") == true and U.ns.Get("fade.alpha") == 0 and U.ns.Get("hud.btnClock") == false and U.ns.Get("unitframes.tot") == true
 				and U.ns.Get("unitframes.petSizePct") == 50 and U.ns.Get("unitframes.lookNoPowerText") == true and U.ns.Get("unitframes.strip") == true
 				and U.ns.Get("unitframes.playerName") == false and U.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame ~= nil)
 			local old = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["unitframes.strip"] = false, ["unitframes.petSizePct"] = 75, ["chat.opacity"] = 40,
@@ -69519,7 +72387,7 @@ function PT.runSetup()
 			local stored = O.env.FlatUIDB.profiles.Starcaller
 			check("hidden look, a Starcaller profile from an older version: the card shows and Use it brings the look's new values and positions, keeping a value of its own",
 				shown and not OWN.has(O, CARD) and O.ns.Profile() == "Starcaller" and #O.ns.Profiles() == 2 and O.ns.Get("unitframes.strip") == true and O.ns.Get("unitframes.petSizePct") == 50
-				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 6,
+				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 7,
 				tostring(shown) .. " " .. tostring(O.ns.Get("unitframes.strip")) .. " " .. tostring(O.ns.Get("chat.opacity")))
 			local flat = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "flat", ["chat.opacity"] = 40 }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
 			local T = OWN.world(key, { saved = flat, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 3 } })
@@ -69528,7 +72396,7 @@ function PT.runSetup()
 			tap(T, "Use it")
 			T.advance(1)
 			check("hidden look, a Starcaller profile seen at version 3 with the Flat theme: the card shows and Use it gives it the dark theme",
-				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 6,
+				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 7,
 				tostring(offered) .. " " .. tostring(T.ns.Get("windows.theme")))
 			local four = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["barblock.bars1"] = "main,bar2", ["barblock.perRow"] = "4",
 				["barblock.size"] = 70, ["hide.bar3"] = true }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
@@ -69539,7 +72407,7 @@ function PT.runSetup()
 			B4.advance(1)
 			check("hidden look, a Starcaller profile seen at version 4 with the small four-a-row bars: the card shows and Use it gives one row of twelve at size 70, with bar 3 in the block and shown",
 				asked and B4.ns.Get("barblock.bars1") == "main,bar2,bar3" and B4.ns.Get("barblock.perRow") == "12" and B4.ns.Get("barblock.size") == 70 and B4.ns.Get("hide.bar3") == false
-				and B4.env.FlatUICharDB.ownLookSeen == 6,
+				and B4.env.FlatUICharDB.ownLookSeen == 7,
 				tostring(asked) .. " " .. tostring(B4.ns.Get("barblock.bars1")) .. " " .. tostring(B4.ns.Get("barblock.perRow")) .. " " .. tostring(B4.ns.Get("barblock.size")))
 			local fiveSpots = { PlayerFrame = { point = "BOTTOM", x = -312, y = 208, scale = 1.8 }, TargetFrame = { point = "BOTTOM", x = 312, y = 208, scale = 1.8 },
 				FlatUIBarBlock = { point = "BOTTOM", x = 0, y = 60 }, MultiBarLeft = { point = "RIGHT", x = -42, y = 0, scale = 0.7 } }
@@ -69551,9 +72419,9 @@ function PT.runSetup()
 			tap(V5, "Use it")
 			V5.advance(1)
 			local moved = V5.env.FlatUIDB.profiles.Starcaller.movers
-			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -323, 93 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 6",
+			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -323, 93 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 7",
 				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -323, 1e-6) and near(moved.PlayerFrame.y, 93, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
-				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 6,
+				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 7,
 				tostring(card5) .. " " .. tostring(moved.PlayerFrame.x) .. " " .. tostring(moved.PlayerFrame.y))
 			local mine = SU.deep(fiveSpots)
 			mine.PlayerFrame = { point = "BOTTOM", x = -400, y = 150, scale = 1.5 }
@@ -69566,6 +72434,38 @@ function PT.runSetup()
 			check("hidden look, a Starcaller profile whose player frame they moved themselves: Use it keeps their spot and still moves the bar block",
 				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 59, 1e-6),
 				tostring(kept.PlayerFrame.x) .. " " .. tostring(kept.FlatUIBarBlock.y))
+			local fiveLook = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["unitframes.portraitStyle"] = "none" },
+				movers = { PlayerCastingBarFrame = { point = "BOTTOM", x = 0, y = 336 } } } }, profileOf = { [key] = "Starcaller" } }
+			local V55 = OWN.world(key, { saved = fiveLook, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 5 } })
+			V55.advance(3)
+			tap(V55, "Use it")
+			V55.advance(1)
+			local bar5 = V55.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
+			check("hidden look, a Starcaller profile seen at version 5 with that version's portrait style and cast bar spot: Use it gives the face portrait and the cast bar at BOTTOM 30, 265 at 2.0",
+				V55.ns.Get("unitframes.portraitStyle") == "picture" and bar5 ~= nil and bar5.point == "BOTTOM" and near(bar5.x, 30, 1e-6) and near(bar5.y, 265, 1e-6) and near(bar5.scale, 2.0, 1e-6)
+				and V55.env.FlatUICharDB.ownLookSeen == 7,
+				tostring(V55.ns.Get("unitframes.portraitStyle")) .. " " .. tostring(bar5 and bar5.x) .. " " .. tostring(bar5 and bar5.y) .. " " .. tostring(bar5 and bar5.scale))
+			local sixOptions = { ["windows.theme"] = "dark", ["unitframes.barTextOutline"] = "thin", ["unitframes.playerHealthText"] = "cur", ["unitframes.targetHealthText"] = "pct",
+				["unitframes.targetHealthBy"] = "reaction", ["unitframes.portraitStyle"] = "icon", ["castbars.playerWidth"] = 266, ["combattext.petLowColour"] = "ffff3333",
+				["combattext.petMissingColour"] = "ff33ccff" }
+			local six = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = sixOptions, movers = { PlayerCastingBarFrame = { point = "BOTTOM", x = 0, y = 265 } } } },
+				profileOf = { [key] = "Starcaller" } }
+			local V7 = OWN.world(key, { saved = six, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 6 } })
+			V7.advance(3)
+			local card7 = OWN.has(V7, CARD)
+			tap(V7, "Use it")
+			V7.advance(1)
+			local cast = V7.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
+			local G7 = V7.ns.Get
+			check("hidden look, a Starcaller profile seen at version 6: the card shows and Use it brings the thick bar text, value and percent, the class band, the face portrait, the full numbers, the hero cast bar at BOTTOM 30, 265 at 2.0 with the target bar size, the pet alert colour and the calm ring, and marks version 7",
+				card7 and G7("unitframes.barTextOutline") == "thick" and G7("unitframes.playerHealthText") == "curpct" and G7("unitframes.targetHealthBy") == "class"
+				and G7("unitframes.portraitStyle") == "picture" and G7("unitframes.numberStyle") == "full" and G7("castbars.playerMatch") == "own" and G7("castbars.playerWidth") == 400
+				and G7("castbars.playerHeight") == 26 and G7("castbars.targetSize") == true and G7("castbars.targetWidth") == 87 and G7("castbars.targetHeight") == 18
+				and G7("combattext.petLowColour") == "ffff6b6b" and G7("general.cursorRing") == "always" and G7("hud.trackerPanel") == true
+				and cast ~= nil and cast.point == "BOTTOM" and near(cast.x, 30, 1e-6) and near(cast.y, 265, 1e-6) and near(cast.scale, 2.0, 1e-6) and V7.env.FlatUICharDB.ownLookSeen == 7,
+				tostring(card7) .. " " .. tostring(G7("unitframes.barTextOutline")) .. " " .. tostring(cast and cast.x) .. " " .. tostring(cast and cast.scale))
+			check("hidden look, a Starcaller profile seen at version 6: Use it keeps the target health text and pet missing colour they chose themselves",
+				G7("unitframes.targetHealthText") == "pct" and G7("combattext.petMissingColour") == "ff33ccff", tostring(G7("unitframes.targetHealthText")) .. " " .. tostring(G7("combattext.petMissingColour")))
 		end
 
 		do
@@ -69720,6 +72620,38 @@ function PT.runSetup()
 			M.advance(1)
 			check("shared look, Mara picks Starcaller with action bars 4 and 5 off: they stay off, as the shared look keeps the action bars as they are",
 				ok and M.ns.Profile() == "Starcaller" and #M.sets == 0 and OWN.told(M, SAID) == 0, tostring(ok) .. " " .. #M.sets)
+			local E = world("Mara - Realm")
+			local em = E.env.EditModeManagerFrame
+			if type(em) ~= "table" then
+				em = {}
+				E.env.EditModeManagerFrame = em
+			end
+			local opened = {}
+			rawset(em, "Show", function() opened[#opened + 1] = "Show" end)
+			rawset(em, "SetShown", function(_, on) if on then opened[#opened + 1] = "SetShown" end end)
+			local showPanel = E.env.ShowUIPanel
+			E.env.ShowUIPanel = function(frame, ...)
+				if rawequal(frame, em) then
+					opened[#opened + 1] = "ShowUIPanel"
+					return
+				end
+				if showPanel then
+					return showPanel(frame, ...)
+				end
+			end
+			E.env.ToggleGameMenu = function() opened[#opened + 1] = "ToggleGameMenu" end
+			local usedE = E.ns.Setup.UseReady("starcaller")
+			E.fire("SETTINGS_LOADED")
+			E.advance(3)
+			local notice = E.ns.LayoutSpots.ReloadButton()
+			if notice and E.rawOf[notice] then
+				SU.click(E.rawOf[notice])
+				E.advance(1)
+			end
+			pcall(E.ns.LayoutSpots.GiveBack)
+			E.advance(1)
+			check("shared look, Mara picks Starcaller, then the Reload notice and give back: Flat UI never shows Edit Mode or the game menu, so Edit Mode opens only when the player opens it",
+				usedE and #opened == 0 and E.ns.EditModeOpen() == false, table.concat(opened, " "))
 			local key = "Xx Nikkibreanne - Realm"
 			local U = OWN.world(key, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [key] = "Default" } } })
 			U.advance(3)
@@ -69738,8 +72670,8 @@ function PT.runSetup()
 			L.advance(1)
 			local first = L.sets[1]
 			check("hidden look, a later login already using Starcaller with action bars 4 and 5 off: bar 4 is turned on once, with no card, and the character is marked",
-				use ~= nil and marked == 6 and L.ns.Profile() == "Starcaller" and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
-				and L.env.FlatUICharDB.ownLookBars == 6 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
+				use ~= nil and marked == 7 and L.ns.Profile() == "Starcaller" and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
+				and L.env.FlatUICharDB.ownLookBars == 7 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
 			local R = world(key, { saved = SU.deep(L.env.FlatUIDB), char = SU.deep(L.env.FlatUICharDB) })
 			R.advance(3)
 			R.fire("SETTINGS_LOADED")
@@ -73868,7 +76800,26 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = TK.up()
+		local madeLine, freshLines = W.ns.Outline, {}
+		W.ns.Outline = function(...)
+			local line = madeLine(...)
+			if line and freshLines[line] == nil then
+				freshLines[line] = line.area or false
+				line.area = nil
+			end
+			return line
+		end
 		local out = W.slash("tracker add Lightning Shield")
+		W.ns.Outline = madeLine
+		local lineAreas, lineCount, linesRight = {}, 0, true
+		for line, was in pairs(freshLines) do
+			lineCount = lineCount + 1
+			lineAreas[#lineAreas + 1] = tostring(line.area)
+			linesRight = linesRight and line.area == "trackers"
+			if line.area == nil then
+				line.area = was or nil
+			end
+		end
 		local list = TK.list(W)
 		local e = list and list[1]
 		local ids = e and table.concat(e.spells, ",") or ""
@@ -73876,6 +76827,8 @@ TOC.guard(function()
 			and e.names[1] == "Lightning Shield" and #e.names == 1 and ids == "905,324,325" and type(e.id) == "string" and #e.id == 6 and e.id:find("^[a-z0-9]+$"), ids)
 		check("add: the chat says Added Lightning Shield.", out == "Added Lightning Shield.", out)
 		check("add: the layout was asked for, so the icon is there", W.ns.TrackerFrame(e) ~= nil)
+		check("add: the icon's outline belongs to Trackers, whatever was running when it was made, so Starcaller Dark Side gives it the theme's edge",
+			lineCount >= 1 and linesRight, lineCount .. " " .. table.concat(lineAreas, ","))
 		local again = W.slash("tracker add Lightning Shield")
 		check("add: the same command again says it is already tracked and changes nothing", again == "Lightning Shield is already tracked." and #TK.list(W) == 1 and TK.list(W) == list, again)
 		local byId = W.slash("tracker add 325")
@@ -83245,6 +86198,34 @@ TOC.guard(function()
 	end
 	local shown = count()
 	check("own buffs: out of combat the seal shows as an icon, and the buff the list does not name does not, as Buffs shown says", shown == 1 and B.icons[1].cooldown.cd.sweep ~= nil and B.icons[1].cooldown.cd.sweep.duration == 30 and DF.ok(W), shown .. " " .. #B.icons .. " " .. tostring(B.icons[1].cooldown.cd.sweep) .. " " .. tostring(B.seen) .. " " .. DF.why(W))
+	check("own buffs: each icon's outline belongs to Your buffs and takes the aura tone, so Starcaller Dark Side gives it the #C8102E edge on white 8% and Flat keeps the general border",
+		B.icons[1].outline ~= nil and B.icons[1].outline.area == "ownbuffs" and B.icons[1].outline.calm == "aura", tostring(B.icons[1].outline and B.icons[1].outline.area) .. " " .. tostring(B.icons[1].outline and B.icons[1].outline.calm))
+	local CB = newWorld({ saved = { options = { ["consumebar.enabled"] = true } } })
+	CB.login()
+	CB.flush()
+	local bar = CB.ns.ConsumeBar
+	local madeLine, freshLines = CB.ns.Outline, {}
+	CB.ns.Outline = function(...)
+		local line = madeLine(...)
+		if line and freshLines[line] == nil then
+			freshLines[line] = line.area or false
+			line.area = nil
+		end
+		return line
+	end
+	local cbBuilt = bar.Build()
+	pcall(bar.Entry, #bar.entries + 1)
+	local cbPlus = cbBuilt and not bar.plus and bar.Plus()
+	CB.ns.Outline = madeLine
+	local cbAreas, cbCount, cbRight, cbLift = {}, 0, cbPlus ~= nil and cbPlus ~= false, 0
+	for line in pairs(freshLines) do
+		cbCount = cbCount + 1
+		cbAreas[#cbAreas + 1] = tostring(line.area)
+		cbRight = cbRight and line.area == "consumebar"
+		cbLift = cbLift + (line.calm == "lift" and 1 or 0)
+	end
+	check("consumables bar: each button's outline and the + button's belong to the Consumables bar, whatever was running when they were made, so Starcaller Dark Side gives them the theme's edge, and a button takes the lifted white 7% backing",
+		cbCount == 2 and cbRight and cbLift == 1 and #CB.errors == 0, cbCount .. " " .. table.concat(cbAreas, ",") .. " " .. table.concat(CB.errors, " | "):sub(1, 300))
 	W.change("ownbuffs.which", "Every buff you cast")
 	W.advance(0.3)
 	check("own buffs: Every buff you cast shows both", count() == 2)
@@ -90206,6 +93187,34 @@ TOC.guard(function()
 		local W = FH.chatStarted()
 		local ns = W.ns
 		T.env(W)
+		W.env.UnitClass = function(token)
+			if T.units[token] ~= nil then
+				return "Warlock", "WARLOCK", 9
+			end
+		end
+		W.env.RAID_CLASS_COLORS = { WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
+		local game = W.tips.GameTooltip
+		local name = game.lineRaw
+		local function rgb(c)
+			return c and ("%.2f,%.2f,%.2f"):format(c[1], c[2], c[3]) or "none"
+		end
+		T.units.mouseover = "player"
+		ns.Set("windows.theme", "dark")
+		ns.Set("chat.unitBorder", "class")
+		ns.Set("chat.nameClass", true)
+		T.unit(W, "GameTooltip", "mouseover", { r = 1, g = 0, b = 0 })
+		local darkName, darkEdge = rgb(name.textColour), T.edge(W, game.frame)
+		ns.Set("windows.theme", "flat")
+		T.unit(W, "GameTooltip", "mouseover", { r = 1, g = 0, b = 0 })
+		check("ms-chat: Starcaller Dark Side: a warlock's name line takes the class text colour #B07CFF and the border the warlock band violet; Flat gives the game's class colour to both",
+			darkName == "0.69,0.49,1.00" and darkEdge == "0.61,0.35,0.91" and rgb(name.textColour) == "0.53,0.53,0.93" and T.edge(W, game.frame) == "0.53,0.53,0.93"
+			and #W.errors == 0 and #W.violations == 0, darkName .. " " .. darkEdge .. " " .. rgb(name.textColour) .. " " .. table.concat(W.errors, "|"))
+	end)
+
+	TOC.guard(function()
+		local W = FH.chatStarted()
+		local ns = W.ns
+		T.env(W)
 		local sets = 0
 		W.tips.ItemRefTooltip.raw.scale = 0.9
 		local base = {}
@@ -91934,6 +94943,144 @@ TOC.guard(function()
 		R.W.change("hud.shape", "Square")
 		check("ms-hud: shape: a mask the game refuses is said in the status, the map stays round and nothing is raised",
 			has(R.W.status(), "the game refused the square mask, so the minimap stays round") and M.disc(R.W).shown and R.compass.alpha == 0 and M.clean(R.W), R.W.status())
+	end)
+
+	TOC.guard(function()
+		local HD = { DEEP = "0.478,0.039,0.063", ACCENT = "0.784,0.063,0.180", CALM = "0.239,0.039,0.055", PANEL = "0.071,0.031,0.039", GREY = "0.541,0.529,0.573",
+			GOLD = "1.000,0.820,0.000", ORANGE = "1.000,0.700,0.000", BLACK = "0.000,0.000,0.000" }
+		function HD.rgb(c) return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none" end
+		function HD.edge(W, target) local o = W.look(target) return o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none" end
+		function HD.back(W, target) local t = W.backdropOn(target) return t and HD.rgb(t.color) or "none" end
+		function HD.glow(W, owner)
+			local made, lit = 0, 0
+			local want = W.rawOf[owner] or owner
+			for _, t in ipairs(W.addonTextures) do
+				if (W.rawOf[t.owner] or t.owner) == want and t.layer == "BACKGROUND" and t.sublevel == -8 and #t.points == 2 then
+					made = made + 1
+					lit = lit + (t.shown and 1 or 0)
+				end
+			end
+			return made, lit
+		end
+		function HD.login(options)
+			local saved = { options = { ["charges.enabled"] = false, ["hud.shape"] = "square", ["hud.trackerPanel"] = true, ["general.thickness"] = 2 } }
+			for key, value in pairs(options or {}) do
+				saved.options[key] = value
+			end
+			return FH.hudLogin({ saved = saved, extra = function(H, set, W)
+				M.extra(H, set, W, {})
+				H.pvp = {}
+				H.zoneRaw.textColour = { 1, 0.82, 0, 1 }
+				H.trackerBarRaw.tint = { 0.26, 0.42, 1, 1 }
+				H.trackerBarRaw.GetStatusBarColor = function() return unpack(H.trackerBarRaw.tint, 1, 4) end
+				set("C_PvP", { GetZonePVPInfo = function() return H.pvp.kind end })
+				set("Minimap_Update", function()
+					if H.pvp.kind == "contested" then
+						H.zone:SetTextColor(1, 0.7, 0)
+					else
+						H.zone:SetTextColor(1, 0.82, 0)
+					end
+				end)
+			end })
+		end
+		function HD.mapUpdate(H, kind)
+			H.pvp.kind = kind
+			H.W.blizzard(function() H.W.env.Minimap_Update() end)
+		end
+
+		local H = HD.login({ ["windows.theme"] = "dark" })
+		local W = H.W
+		local made, lit = HD.glow(W, H.map)
+		check("hud, Starcaller Dark Side: the square minimap has a deep red edge and the faint red glow; the header and the tracking box have deep red edges on near-black",
+			M.outline(W, H).color and HD.rgb(M.outline(W, H).color) == HD.DEEP and made == 4 and lit == 4 and HD.edge(W, H.header) == HD.DEEP and HD.back(W, H.header) == "0.027,0.027,0.035"
+				and HD.edge(W, H.trackButton) == HD.DEEP, HD.rgb(M.outline(W, H).color) .. " glow " .. made .. "/" .. lit .. " " .. HD.edge(W, H.header))
+		check("hud, Starcaller Dark Side: the backpack is lit in #C8102E, the other bags deep red",
+			HD.edge(W, H.bags.MainMenuBarBackpackButton.btn) == HD.ACCENT and HD.edge(W, H.bags.CharacterBag0Slot.btn) == HD.DEEP and HD.edge(W, H.bags.KeyRingButton.btn) == HD.DEEP,
+			HD.edge(W, H.bags.MainMenuBarBackpackButton.btn))
+		check("hud auras, Starcaller Dark Side: buffs have a #C8102E edge; a Magic debuff keeps blue; a weapon enchant keeps purple",
+			HD.edge(W, H.buff.icon) == HD.ACCENT and HD.edge(W, H.debuff.icon) == "0.200,0.600,1.000" and HD.edge(W, H.enchant.icon) == "0.640,0.210,0.930",
+			HD.edge(W, H.buff.icon) .. " " .. HD.edge(W, H.debuff.icon) .. " " .. HD.edge(W, H.enchant.icon))
+		check("hud micro, Starcaller Dark Side: micro buttons sit on #12080A with a deep red edge",
+			HD.edge(W, H.micro.CharacterMicroButton.btn) == HD.DEEP and HD.back(W, H.micro.CharacterMicroButton.btn) == HD.PANEL, HD.back(W, H.micro.CharacterMicroButton.btn))
+		local atLogin = HD.rgb(H.zoneRaw.textColour)
+		HD.mapUpdate(H, "contested")
+		local contested = HD.rgb(H.zoneRaw.textColour)
+		HD.mapUpdate(H, nil)
+		check("hud zone, Starcaller Dark Side: after the game's Minimap_Update a zone with no PvP type is dim grey and a contested zone keeps its orange",
+			atLogin == HD.GREY and contested == HD.ORANGE and HD.rgb(H.zoneRaw.textColour) == HD.GREY, atLogin .. " " .. contested .. " " .. HD.rgb(H.zoneRaw.textColour))
+		made, lit = HD.glow(W, H.tracker)
+		check("tracker, Starcaller Dark Side: with Tracker background on the panel is a window with the faint red glow; headings are grey; progress bars are crimson",
+			HD.edge(W, H.nine) == HD.DEEP and made == 4 and lit == 4 and HD.rgb(H.headerRaw.textColour) == HD.GREY and HD.rgb(H.modRaw.textColour) == HD.GREY
+				and H.trackerFill.color ~= nil and HD.rgb(H.trackerFill.color) == HD.ACCENT,
+			HD.edge(W, H.nine) .. " glow " .. made .. "/" .. lit .. " " .. HD.rgb(H.headerRaw.textColour) .. " " .. HD.rgb(H.trackerFill.color))
+		local loot, header = W.look(W.env.LootFrame), W.look(H.header)
+		made, lit = HD.glow(W, W.env.LootFrame)
+		check("loot window, Starcaller Dark Side: the window has the calm edge one pixel wide, the near-black backdrop and the faint red glow",
+			loot ~= nil and HD.edge(W, W.env.LootFrame) == HD.CALM and near(loot.thick * 2, header.thick) and loot.backShown and made == 4 and lit == 4,
+			loot and (HD.edge(W, W.env.LootFrame) .. " " .. tostring(loot.thick) .. "/" .. tostring(header.thick) .. " glow " .. made .. "/" .. lit) or "no outline")
+		check("hud, Starcaller Dark Side: nothing raised and nothing written in the game's frames", #W.violations == 0 and #W.errors == 0, table.concat(W.violations, "|"))
+
+		W.change("windows.theme", "Flat")
+		W.flush()
+		local mapMade, mapLit = HD.glow(W, H.map)
+		local trackMade, trackLit = HD.glow(W, H.tracker)
+		loot, header = W.look(W.env.LootFrame), W.look(H.header)
+		check("hud: back to Flat: black edges on the map, the header, the bags, the buffs and the micro buttons, the page backdrop, and no glow is seen",
+			HD.rgb(M.outline(W, H).color) == HD.BLACK and HD.edge(W, H.header) == HD.BLACK and HD.edge(W, H.bags.MainMenuBarBackpackButton.btn) == HD.BLACK
+				and HD.edge(W, H.buff.icon) == HD.BLACK and HD.edge(W, H.micro.CharacterMicroButton.btn) == HD.BLACK and HD.back(W, H.micro.CharacterMicroButton.btn) ~= HD.PANEL
+				and HD.edge(W, H.debuff.icon) == "0.200,0.600,1.000" and mapLit == 0 and trackLit == 0 and mapMade == 4 and trackMade == 4,
+			HD.edge(W, H.bags.MainMenuBarBackpackButton.btn) .. " " .. HD.edge(W, H.buff.icon) .. " " .. mapLit .. " " .. trackLit)
+		check("hud: back to Flat: the zone name, the tracker headings and the tracker bars are as the game has them, and the loot window keeps the page's border thickness",
+			HD.rgb(H.zoneRaw.textColour) == HD.GOLD and HD.rgb(H.headerRaw.textColour) == "1.000,1.000,1.000" and HD.rgb(H.trackerFill.color) == "1.000,1.000,1.000"
+				and HD.edge(W, W.env.LootFrame) == HD.BLACK and near(loot.thick, header.thick),
+			HD.rgb(H.zoneRaw.textColour) .. " " .. HD.rgb(H.headerRaw.textColour) .. " " .. HD.rgb(H.trackerFill.color))
+		HD.mapUpdate(H, "contested")
+		HD.mapUpdate(H, nil)
+		check("hud: back to Flat: the game's Minimap_Update keeps its own colour", HD.rgb(H.zoneRaw.textColour) == HD.GOLD and #W.violations == 0 and #W.errors == 0)
+
+		local F = HD.login()
+		local zoneCalls = F.zoneRaw.calls.SetTextColor or 0
+		HD.mapUpdate(F, nil)
+		local fMap = select(1, HD.glow(F.W, F.map))
+		local fTrack = select(1, HD.glow(F.W, F.tracker))
+		local fLoot = select(1, HD.glow(F.W, F.W.env.LootFrame))
+		check("hud, Flat: Flat UI makes no glow, writes no text colour and leaves the zone name to the game",
+			fMap == 0 and fTrack == 0 and fLoot == 0 and zoneCalls == 0 and (F.zoneRaw.calls.SetTextColor or 0) == 1 and (F.headerRaw.calls.SetTextColor or 0) == 0
+				and HD.rgb(F.zoneRaw.textColour) == HD.GOLD and #F.W.violations == 0,
+			fMap .. " " .. fTrack .. " " .. fLoot .. " " .. zoneCalls)
+		check("hud, Flat: the tracker bar fill is white and the edges are the page's", HD.rgb(F.trackerFill.color) == "1.000,1.000,1.000" and HD.edge(F.W, F.buff.icon) == HD.BLACK
+			and HD.edge(F.W, F.bags.MainMenuBarBackpackButton.btn) == HD.BLACK and HD.rgb(M.outline(F.W, F).color) == HD.BLACK)
+
+		HD.BLUE = "0.260,0.420,1.000"
+		local T = HD.login({ ["windows.theme"] = "dark" })
+		T.W.change("hud.trackerTexture", "Stripes")
+		local darkTint, darkFile = HD.rgb(T.trackerBarRaw.tint), T.trackerFill.file
+		T.W.change("windows.theme", "Flat")
+		T.W.flush()
+		local flatTint, flatFile = HD.rgb(T.trackerBarRaw.tint), T.trackerFill.file
+		T.W.change("hud.trackerTexture", "Flat")
+		local solidTint = HD.rgb(T.trackerBarRaw.tint)
+		check("tracker, Starcaller Dark Side: with a texture file the bar is crimson; back to Flat it keeps the file and has the game's blue again, also once the texture is solid",
+			darkTint == HD.ACCENT and darkFile == M.STRIPES and flatTint == HD.BLUE and flatFile == M.STRIPES and solidTint == HD.BLUE and #T.W.violations == 0 and #T.W.errors == 0,
+			darkTint .. " " .. flatTint .. " " .. solidTint .. " " .. tostring(flatFile))
+		local P = HD.login({ ["windows.theme"] = "dark" })
+		P.W.change("hud.trackerTexture", "Stripes")
+		P.W.change("hud.trackerBars", false)
+		local offTint, offFile = HD.rgb(P.trackerBarRaw.tint), P.trackerFill.file
+		P.W.change("hud.trackerBars", true)
+		check("tracker, Starcaller Dark Side: Tracker bars off gives the bar the game's picture and blue, and on again it is crimson",
+			offTint == HD.BLUE and offFile ~= M.STRIPES and HD.rgb(P.trackerBarRaw.tint) == HD.ACCENT and P.trackerFill.file == M.STRIPES, offTint .. " " .. tostring(offFile))
+
+		local B = HD.login({ ["windows.theme"] = "dark" })
+		B.W.change("general.borderless", true)
+		B.W.flush()
+		local _, mapLitOff = HD.glow(B.W, B.map)
+		local _, trackLitOff = HD.glow(B.W, B.tracker)
+		B.W.change("general.borderless", false)
+		B.W.flush()
+		local _, mapLitOn = HD.glow(B.W, B.map)
+		check("hud, Starcaller Dark Side: with Borderless the minimap, which has no edge then, has no glow; the tracker panel keeps its glow; Borderless off gives the map its glow back",
+			mapLitOff == 0 and trackLitOff == 4 and mapLitOn == 4, mapLitOff .. " " .. trackLitOff .. " " .. mapLitOn)
 	end)
 
 	TOC.guard(function()
@@ -95083,6 +98230,365 @@ TOC.guard(function()
 		fight.on = false
 		local S = world({ ["swing.idle"] = "show" })
 		check("swing idle: a saved Always stays Always", shown(S.msSwing[FH.SWING[1]]) == true)
+	end)
+	TOC.guard(function()
+		local D = { PALE = "0.910,0.867,1.000", EDGE = FH.hex("ff7a0a10"), LIFT = "0.086,0.086,0.093" }
+		function D.world(options, before)
+			options = options or {}
+			options["windows.theme"] = options["windows.theme"] or "dark"
+			options["castbars.playerMatch"] = options["castbars.playerMatch"] or "own"
+			if options["castbars.ticks"] == nil then
+				options["castbars.ticks"] = false
+			end
+			return FH.cast(options, nil, function(X)
+				M.dress(X)
+				if before then
+					before(X)
+				end
+			end)
+		end
+		function D.band(W, name)
+			local out = {}
+			local list = FH.covers(W, W.fills.cast[name].bar)
+			for index = 2, #list do
+				local t = list[index]
+				local key = ({ "base", "mid", "tip", "bloom", "spark" })[t.sublevel]
+				if key then
+					out[key] = t
+				end
+			end
+			for _, t in ipairs(W.addonTextures) do
+				if out.spark and t.points[1] and t.points[1][2] == out.spark then
+					out.bloom = t
+				end
+			end
+			return out
+		end
+		function D.cue(W, name)
+			local bar, found = W.fills.cast[name].bar, {}
+			for _, t in ipairs(W.addonFonts) do
+				if t.owner == bar and t.shown == true and t.wordWrap == false and type(t.text) == "string" and t.text ~= "" then
+					found[#found + 1] = t.text
+				end
+			end
+			table.sort(found)
+			return table.concat(found, "|")
+		end
+		function D.rim(W, name)
+			local raw = W.rawOf[W.fills.cast[name].bar]
+			for _, frame in ipairs(raw.children or {}) do
+				local look = W.look(frame)
+				if look and look.r and frame.allPoints == nil then
+					look.visible = frame.shown ~= false and look.shown
+					return look
+				end
+			end
+			return { visible = false, edges = { {} } }
+		end
+		function D.queue(W, name)
+			local bar = W.fills.cast[name].bar
+			for _, t in ipairs(W.addonTextures) do
+				if t.owner == bar and t.layer == "OVERLAY" and t.sublevel == 2 and t.color and near(t.color[4], 0.06, 1e-6) then
+					return t
+				end
+			end
+			return nil
+		end
+
+		local F = M.world()
+		M.start(F, "cast")
+		check("castdark: in the Flat theme the look is off, each bar has only its cover and no line is added to the status",
+			F.ns.CastDark() == false and #FH.covers(F, FH.bar(F, PLAYER)) == 1 and #FH.covers(F, FH.bar(F, TARGET)) == 1 and not has(F.status(), "Starcaller") and FH.plain(F), FH.why(F))
+
+		local W = D.world({ ["castbars.flat"] = false })
+		W.fills.cast[PLAYER].inner.spellID = 686
+		W.fills.cast[PLAYER].textRaw.text = "Shadow Bolt"
+		W.fills.castStart(PLAYER, "cast")
+		W.frame(2)
+		local b = D.band(W, PLAYER)
+		check("castdark: with Flat fill off the dark theme still bands the player bar, and the flat cover is hidden", W.ns.CastDark() == true and b.base ~= nil
+			and FH.cover(W, FH.bar(W, PLAYER)).shown == false and FH.plain(W), FH.why(W))
+		check("castdark: a Shadow Bolt on the player bar is deep #2A0C4D, main #7A2BD6 from 80%, tip #C58BFF", b.base and FH.rgb(b.base.vertex) == FH.hex("ff2a0c4d")
+			and FH.rgb(b.mid.vertex) == FH.hex("ff7a2bd6") and FH.rgb(b.tip.vertex) == FH.hex("ffc58bff") and near(b.mid.texCoord[2], 1.25, 1e-6) and near(b.tip.texCoord[1], -4, 1e-6),
+			b.mid and table.concat(b.mid.texCoord or {}, ","))
+		check("castdark: its spark is #F3E6FF and shown, with a #B48CFF bloom", b.spark and b.spark.shown == true and FH.rgb(b.spark.vertex) == FH.hex("fff3e6ff")
+			and b.bloom and FH.rgb(b.bloom.vertex) == FH.hex("ffb48cff"))
+		local look = W.look(FH.bar(W, PLAYER))
+		local back = W.backdropOn(FH.bar(W, PLAYER))
+		check("castdark: the trough is #070709 lifted by white at 6% with a #7A0A10 edge", look and FH.rgb(look.edges[1].color) == D.EDGE and back and FH.rgb(back.color) == "0.086,0.086,0.093",
+			(look and FH.rgb(look.edges[1].color) or "-") .. " " .. (back and FH.rgb(back.color) or "-"))
+		check("castdark: the spell name is the game's text in capitals, white and outlined, and the game's Text is faded",
+			D.cue(W, PLAYER) == "SHADOW BOLT" and W.fills.cast[PLAYER].textRaw.alpha == 0, D.cue(W, PLAYER))
+		local mirror
+		for _, t in ipairs(W.addonFonts) do
+			if t.owner == FH.bar(W, PLAYER) and t.text == "SHADOW BOLT" then
+				mirror = t
+			end
+		end
+		check("castdark: the name is centred inside the bar with an OUTLINE font", mirror and mirror.justify == "CENTER" and mirror.font and mirror.font[3] == "OUTLINE"
+			and FH.rgb(mirror.textColour) == "1.000,1.000,1.000" and #mirror.points == 2, mirror and tostring(mirror.font and mirror.font[3]))
+		check("castdark: the status says the look is on", has(W.status(), "Starcaller Dark Side look: on, 1 cast bars banded"), W.status())
+		W.fills.cast[PLAYER].textRaw.fault.text = "secret"
+		W.frame(1)
+		check("castdark: a withheld spell name leaves the game's Text shown and hides the capitals", D.cue(W, PLAYER) == "" and W.fills.cast[PLAYER].textRaw.alpha == 1 and FH.plain(W), D.cue(W, PLAYER) .. FH.why(W))
+		W.fills.cast[PLAYER].textRaw.fault.text = nil
+		W.fills.castInterrupt(PLAYER)
+		W.frame(1)
+		check("castdark: an interrupt snaps the band to #7A0A10 at once", FH.rgb(D.band(W, PLAYER).base.vertex) == D.EDGE and FH.rgb(D.band(W, PLAYER).tip.vertex) == D.EDGE)
+		W.frame(5)
+		local dip = W.look(FH.bar(W, PLAYER)).edges[1].color[4]
+		W.frame(10)
+		local after = W.look(FH.bar(W, PLAYER)).edges[1].color[4]
+		check("castdark: the edge dips once and comes back within 0.25 s", near(dip, 0.15, 1e-6) and near(after, 1, 1e-6), tostring(dip) .. " " .. tostring(after))
+
+		local P = D.world(nil, function(X)
+			for _, name in ipairs({ PLAYER, PET }) do
+				X.fills.cast[name].inner.spellID = 133
+			end
+		end)
+		for _, case in ipairs({ { 133, "fire", "ffb8340f", "ffff8a3d" }, { 116, "frost", "ff2a6fd6", "ff9fd4ff" }, { 5143, "arcane", "ffa23bd1", "fff08cff" },
+			{ 585, "holy", "ffb88a1a", "ffffe08a" }, { 99999999, "unknown", "ffc8102e", nil } }) do
+			P.fills.cast[PET].inner.spellID = case[1]
+			P.fills.castStart(PET, "cast")
+			P.frame(2)
+			local pb = D.band(P, PET)
+			check("castdark: a " .. case[2] .. " cast on the pet bar has main " .. case[3] .. (case[4] and (" and tip " .. case[4]) or " as the theme crimson"),
+				pb.mid and FH.rgb(pb.mid.vertex) == FH.hex(case[3]) and (case[4] == nil or FH.rgb(pb.tip.vertex) == FH.hex(case[4])) and near(pb.mid.texCoord[2], 1 / 0.75, 1e-6),
+				pb.mid and FH.rgb(pb.mid.vertex) or "-")
+			P.fills.castHide(PET)
+			P.frame(1)
+		end
+
+		local T = D.world(nil, function(X)
+			X.fills.cast[TARGET].inner.spellID = 5782
+			X.fills.cast[TARGET].textRaw.text = "Fear"
+			X.fills.cast[TARGET].iconRaw.width, X.fills.cast[TARGET].iconRaw.height = 20, 20
+		end)
+		T.ns.InterruptReady = function() return true end
+		T.ns.InterruptName = function() return "Spell Lock" end
+		T.fills.castStart(TARGET, "cast")
+		T.frame(2)
+		local tb = D.band(T, TARGET)
+		check("castdark: the target's Fear is #24103F > #7A2BD6 > #C58BFF at 75%, not the cast colour or a readiness colour",
+			tb.base and FH.rgb(tb.base.vertex) == FH.hex("ff24103f") and FH.rgb(tb.mid.vertex) == FH.hex("ff7a2bd6") and near(tb.mid.texCoord[2], 1 / 0.75, 1e-6)
+			and FH.cover(T, FH.bar(T, TARGET)).shown == false, tb.base and FH.rgb(tb.base.vertex) or "-")
+		check("castdark: with Spell Lock ready the target name reads FEAR · SPELL LOCK", D.cue(T, TARGET) == " · SPELL LOCK|FEAR", D.cue(T, TARGET))
+		local rim = D.rim(T, TARGET)
+		check("castdark: an interruptible target cast has the pale #E8DDFF edge round the band", rim.visible and FH.rgb(rim.edges[1].color) == D.PALE, rim and FH.rgb(rim.edges[1].color) or "no rim")
+		T.ns.InterruptReady = function() return false end
+		T.frame(1)
+		check("castdark: on cooldown there is no cue", D.cue(T, TARGET) == "FEAR", D.cue(T, TARGET))
+		T.fills.castInterruptible(TARGET, true)
+		T.frame(2)
+		local dimmed = true
+		for _, t in pairs(D.band(T, TARGET)) do
+			dimmed = dimmed and near(t.alpha, 0.42, 1e-6)
+		end
+		check("castdark: a cast that cannot be interrupted dims the band to 0.42 and hides the pale edge, and the game's shield shows",
+			dimmed and not D.rim(T, TARGET).visible and T.fills.cast[TARGET].shieldRaw.shown == true and FH.plain(T), FH.why(T))
+		local icon = T.fills.cast[TARGET].iconRaw
+		local iconEdge = T.look(T.fills.cast[TARGET].icon)
+		check("castdark: the target icon is a square at the bar height, 4 left of the bar, with a #7A0A10 edge", icon.points[1][1] == "RIGHT" and icon.points[1][3] == "LEFT"
+			and icon.points[1][4] == -4 and near(icon.width, 11, 1e-6) and near(icon.height, 11, 1e-6) and iconEdge and FH.rgb(iconEdge.edges[1].color) == D.EDGE,
+			tostring(icon.points[1] and icon.points[1][4]) .. " " .. tostring(icon.width))
+		T.change("windows.theme", "Flat")
+		T.frame(2)
+		local gone = true
+		for _, t in pairs(D.band(T, TARGET)) do
+			gone = gone and t.shown == false
+		end
+		check("castdark: Theme back to Flat hides the band, the edge and the capitals and gives back the game's Text and icon place",
+			gone and not D.rim(T, TARGET).visible and D.cue(T, TARGET) == "" and T.fills.cast[TARGET].textRaw.alpha == 1 and icon.points[1][4] == -5 and near(icon.width, 20, 1e-6)
+			and FH.plain(T), FH.why(T))
+		check("castdark: and the cover is drawn again with Flat fill", FH.cover(T, FH.bar(T, TARGET)).shown == true and not has(T.status(), "Starcaller Dark Side look"))
+
+		local R = D.world({ ["castbars.iconPos"] = "right" }, function(X)
+			X.fills.cast[TARGET].inner.spellID = 5782
+			X.fills.cast[TARGET].textRaw.text = "Fear"
+			X.fills.cast[TARGET].iconRaw.width, X.fills.cast[TARGET].iconRaw.height = 20, 20
+		end)
+		local ri = R.fills.cast[TARGET].iconRaw
+		local home = { "RIGHT", FH.bar(R, TARGET), "LEFT", -5, 0 }
+		local function spot()
+			local p = ri.points[1]
+			return #ri.points .. " " .. tostring(p and p[1]) .. " " .. tostring(p and p[3]) .. " " .. tostring(p and p[4]) .. " " .. tostring(p and p[5]) .. " " .. tostring(ri.width) .. "x" .. tostring(ri.height)
+		end
+		R.fills.castStart(TARGET, "cast")
+		R.frame(2)
+		check("castdark: with the target icon on the right the dark theme leaves it at the right of the bar", #ri.points == 1 and ri.points[1][1] == "LEFT" and ri.points[1][3] == "RIGHT"
+			and ri.points[1][4] == 5 and near(ri.width, 20, 1e-6), spot())
+		R.change("castbars.iconPos", "Left of the bar")
+		R.frame(2)
+		check("castdark: setting it back to the game's place in the dark theme makes the square 4 left of the bar", #ri.points == 1 and ri.points[1][1] == "RIGHT" and ri.points[1][3] == "LEFT"
+			and ri.points[1][4] == -4 and near(ri.width, 11, 1e-6) and FH.plain(R), spot() .. FH.why(R))
+		R.change("castbars.iconPos", "Right of the bar")
+		R.frame(2)
+		check("castdark: and the right again puts it right of the bar at its own size", #ri.points == 1 and ri.points[1][1] == "LEFT" and ri.points[1][3] == "RIGHT"
+			and ri.points[1][4] == 5 and near(ri.width, 20, 1e-6) and near(ri.height, 20, 1e-6), spot())
+		R.change("castbars.iconPos", "Left of the bar")
+		R.frame(2)
+		R.change("windows.theme", "Flat")
+		R.frame(2)
+		check("castdark: after those changes Flat gives back the game's own icon place and size", #ri.points == 1 and ri.points[1][1] == home[1] and ri.points[1][2] == home[2]
+			and ri.points[1][3] == home[3] and ri.points[1][4] == home[4] and ri.points[1][5] == home[5] and near(ri.width, 20, 1e-6) and near(ri.height, 20, 1e-6)
+			and FH.plain(R), spot() .. FH.why(R))
+
+		local Q = D.world({ ["castbars.flat"] = false }, function(X)
+			X.msInfo.player = { kind = "cast", name = "Shadow Bolt", icon = 136197, start = 1000, stop = 3000 }
+			local inner = X.fills.cast[PLAYER].inner
+			inner.EnergyGlow = X.Rr(X.fills.cast[PLAYER].bar, nil)
+			inner.InterruptShakeAnim = { Stop = function() X.shakeStops = (X.shakeStops or 0) + 1 end }
+			inner.PlayInterruptAnims = function() end
+		end)
+		Q.fills.castStart(PLAYER, "cast")
+		Q.frame(2)
+		local zone = D.queue(Q, PLAYER)
+		check("castdark: the spell queue window is a white 6% zone that reaches the right end of a cast", zone and zone.shown and zone.points[2] ~= nil and zone.points[2][1] == "BOTTOMRIGHT"
+			and zone.points[2][2] == FH.bar(Q, PLAYER), zone and tostring(zone.points[2] and zone.points[2][1]) or "no zone")
+		local mark
+		for _, t in ipairs(M.marks(Q, PLAYER)) do
+			if t.texCoord then
+				mark = t
+			end
+		end
+		check("castdark: the player's spell icon shows, square, 4 left of the bar", mark and mark.shown and mark.points[1][4] == -4 and Q.look(mark) and FH.rgb(Q.look(mark).edges[1].color) == D.EDGE,
+			mark and tostring(mark.points[1][4]) or "no icon")
+		check("castdark: the game's glow textures are silenced with vertex alpha 0", select(4, Q.fills.cast[PLAYER].inner.EnergyGlow:GetVertexColor()) == 0)
+		Q.blizzard(function() Q.fills.cast[PLAYER].bar:PlayInterruptAnims() end)
+		check("castdark: the game's shake is stopped right after it plays", Q.shakeStops == 1, tostring(Q.shakeStops))
+		Q.msInfo.player = { kind = "channel", name = "Drain Life", icon = 136169, start = 1000, stop = 6000 }
+		Q.fills.castStart(PLAYER, "channel")
+		Q.frame(2)
+		zone = D.queue(Q, PLAYER)
+		check("castdark: on a channel the zone sits at the left end, where the fill drains to", zone and zone.shown and zone.points[1][1] == "TOPLEFT" and zone.points[1][2] == FH.bar(Q, PLAYER)
+			and zone.width > 0 and zone.width < 208, zone and tostring(zone.width) or "no zone")
+		Q.fills.castFinish(PLAYER)
+		Q.frame(3)
+		local flash = D.rim(Q, PLAYER)
+		check("castdark: finishing flashes the edge crimson", flash.visible and FH.rgb(flash.edges[1].color) == FH.hex("ffc8102e"), FH.rgb(flash.edges[1].color))
+		Q.frame(25)
+		check("castdark: and the flash is gone within 0.3 s", not D.rim(Q, PLAYER).visible)
+		Q.change("windows.theme", "Flat")
+		check("castdark: back in Flat the glow textures are white again and the shake is left alone", select(4, Q.fills.cast[PLAYER].inner.EnergyGlow:GetVertexColor()) == 1 and FH.plain(Q), FH.why(Q))
+		Q.blizzard(function() Q.fills.cast[PLAYER].bar:PlayInterruptAnims() end)
+		check("castdark: the shake hook does nothing in Flat", Q.shakeStops == 1)
+		local back2 = Q.backdropOn(FH.bar(Q, PLAYER))
+		check("castdark: the trough is the general backdrop again", back2 and FH.rgb(back2.color) ~= D.LIFT, back2 and FH.rgb(back2.color) or "-")
+		local Z = D.world({ ["castbars.flat"] = false, ["windows.theme"] = "Flat" }, function(X)
+			X.msInfo.player = { kind = "cast", name = "Shadow Bolt", icon = 136197, start = 1000, stop = 3000 }
+		end)
+		Z.fills.castStart(PLAYER, "cast")
+		Z.frame(2)
+		local zl, ql, zb = Z.look(FH.bar(Z, PLAYER)), Q.look(FH.bar(Q, PLAYER)), Z.backdropOn(FH.bar(Z, PLAYER))
+		check("castdark: back in Flat the trough's fill, alpha, edge colour and thickness match a bar that never had the dark theme", Z.ns.CastDark() == false and zl and ql and zb and back2
+			and FH.rgb(back2.color) == FH.rgb(zb.color) and near(back2.color[4], zb.color[4], 1e-6) and FH.rgb(ql.edges[1].color) == FH.rgb(zl.edges[1].color)
+			and near(ql.edges[1].color[4], zl.edges[1].color[4], 1e-6) and near(ql.thick, zl.thick, 1e-9),
+			(zb and FH.rgb(zb.color) or "-") .. " " .. (ql and FH.rgb(ql.edges[1].color) or "-") .. " " .. tostring(ql and ql.thick) .. "/" .. tostring(zl and zl.thick))
+		local markLook = mark and Q.look(mark)
+		check("castdark: and the player's spell icon is back at 5 left of the bar with its dark edge hidden", mark and mark.points[1][4] == -5 and (markLook == nil or markLook.hidden),
+			mark and tostring(mark.points[1][4]) .. " " .. tostring(markLook and markLook.state) or "no icon")
+
+		local C = D.world(nil, function(X)
+			X.fills.cast[TARGET].inner.protected = true
+			X.combat = true
+		end)
+		C.combat = true
+		C.fills.castStart(TARGET, "cast")
+		C.frame(2)
+		check("castdark: nothing is made on a protected bar in a fight and nothing protected is called", next(D.band(C, TARGET)) == nil and #C.violations == 0,
+			table.concat(C.violations, "|"))
+		C.combat = false
+		C.fire("PLAYER_REGEN_ENABLED")
+		C.flush()
+		C.frame(2)
+		check("castdark: when the fight ends the band is made", D.band(C, TARGET).base ~= nil and FH.plain(C), FH.why(C))
+
+		local V = D.world({ ["windows.theme"] = "Flat" })
+		V.fills.castStart(TARGET, "cast")
+		V.frame(2)
+		V.fills.castHide(TARGET)
+		V.frame(1)
+		V.combat = true
+		V.change("windows.theme", "Starcaller Dark Side")
+		V.fills.castStart(TARGET, "cast")
+		V.frame(2)
+		local waited = tonumber(tostring(V.status()):match("(%d+) waited for the end of a fight"))
+		V.frame(10)
+		local later = tonumber(tostring(V.status()):match("(%d+) waited for the end of a fight"))
+		check("castdark: the status counts each bar that waits for the end of the fight once, not once a frame", next(D.band(V, TARGET)) == nil and waited ~= nil and waited >= 1
+			and waited <= 2 and later == waited and #V.violations == 0, tostring(waited) .. " " .. tostring(later) .. " " .. table.concat(V.violations, "|"))
+
+		local E = D.world(nil, function(X)
+			X.fills.cast[TARGET].inner.protected = true
+			X.fills.cast[TARGET].inner.spellID = 5782
+			X.fills.cast[TARGET].textRaw.text = "Fear"
+		end)
+		E.ns.InterruptReady = function() return true end
+		E.ns.InterruptName = function() return "Spell Lock" end
+		E.frame(2)
+		E.combat = true
+		E.fills.castStart(TARGET, "cast")
+		E.frame(2)
+		local eb = D.band(E, TARGET)
+		check("castdark: a protected target bar gets its band ready before a fight, so a first cast in a fight is banded at once with its rim and capitals",
+			eb.base ~= nil and eb.base.shown == true and FH.rgb(eb.mid.vertex) == FH.hex("ff7a2bd6") and FH.cover(E, FH.bar(E, TARGET)).shown == false and D.rim(E, TARGET).visible
+			and D.cue(E, TARGET) == " · SPELL LOCK|FEAR" and #E.violations == 0 and FH.plain(E), table.concat(E.violations, "|") .. " " .. D.cue(E, TARGET) .. FH.why(E))
+
+		local K = D.world({ ["castbars.ticks"] = true }, function(X)
+			local c = X.fills.cast[PLAYER]
+			local timeText, timeRaw = X.Rr(c.bar, nil, { kind = "FontString" })
+			c.inner.CastTimeText, c.timeRaw = timeText, timeRaw
+			X.ns.SpellModel = { Find = function(id)
+				if id == 689 then
+					return { ranks = { { ct = -1 } }, parts = { { n = 5 } } }, 1
+				end
+				return nil
+			end }
+			X.env.UnitChannelInfo = function(unit)
+				if unit == "player" and X.channel then
+					return "Drain Life", "", 136169, 1000, 6000, false, nil, 689
+				end
+			end
+		end)
+		check("castdark: time left shows on the player bar with Cast time on your bars off, so the game's own seconds are faded",
+			K.ns.Get("castbars.playerTime") == false and K.fills.cast[PLAYER].timeRaw.alpha == 0, tostring(K.fills.cast[PLAYER].timeRaw.alpha))
+		K.channel = true
+		K.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+		K.frame(1)
+		local cuts, wide = 0, true
+		for _, t in ipairs(K.addonTextures) do
+			if t.owner == FH.bar(K, PLAYER) and t.shown and t.color and t.color[1] == 0 and near(t.color[4], 0.55, 1e-6) then
+				cuts = cuts + 1
+				wide = wide and near(t.width, K.ns.Pixels(FH.bar(K, PLAYER), 2), 1e-9)
+			end
+		end
+		check("castdark: channel ticks are 2 px dark cuts, black at 55%", cuts == 4 and wide, tostring(cuts))
+		K.change("windows.theme", "Flat")
+		K.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+		K.frame(1)
+		local white = 0
+		for _, t in ipairs(K.addonTextures) do
+			if t.owner == FH.bar(K, PLAYER) and t.shown and t.color and t.color[1] == 1 and near(t.color[4], 0.6, 1e-6) then
+				white = white + 1
+			end
+		end
+		check("castdark: back in Flat the ticks are white at 60% again and the game's seconds are back", white == cuts and K.fills.cast[PLAYER].timeRaw.alpha == 1 and FH.plain(K), FH.why(K))
+	end)
+	TOC.guard(function()
+		local U = FH.ufWorld()
+		local bar, frame = U.env.TargetFrameSpellBar, U.env.TargetFrame
+		local raw = U.rawOf[bar]
+		raw.points = { { "TOPLEFT", frame, "BOTTOMLEFT", 43, 5 } }
+		U.change("windows.theme", "Starcaller Dark Side")
+		U.flush()
+		local p = raw.points[1]
+		check("castdark: in Starcaller Dark Side the target cast bar sits right under the target frame, its right end at the portrait", #raw.points == 1 and p[1] == "TOPRIGHT"
+			and p[2] == frame and p[3] == "BOTTOMRIGHT" and p[4] < 0 and p[5] == 5, p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
+		U.change("windows.theme", "Flat")
+		U.flush()
+		p = raw.points[1]
+		check("castdark: back in Flat the game's spot is put back", #raw.points == 1 and p[1] == "TOPLEFT" and p[2] == frame and p[3] == "BOTTOMLEFT" and p[4] == 43 and p[5] == 5
+			and #U.violations == 0 and #U.errors == 0, p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
 	end)
 end)
 TOC.guard(function()
@@ -102351,6 +105857,114 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
+		local W = newWorld({ saved = { options = { ["windows.theme"] = "dark" } } })
+		W.login()
+		W.flush()
+		local stage = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+		stage:SetSize(658, 204)
+		local d = W.ns.SetupDrawings["mock-cast-bar"]
+		d.build(stage)
+		d.draw(stage)
+		local rgb, hex = L.rgb, L.hex
+		local function fonts(bar)
+			local out = {}
+			for _, t in ipairs(W.addonFonts) do
+				if t.owner == bar and t.shown ~= false and type(t.text) == "string" and t.text ~= "" then
+					out[#out + 1] = t
+				end
+			end
+			return out
+		end
+		local function band(bar, fill)
+			local out = {}
+			for _, t in ipairs(W.addonTextures) do
+				if t.owner == bar and t.points[1] and t.points[1][2] == fill and t.points[1][1] == "TOPLEFT" and t.sublevel and t.sublevel >= 1 and t.sublevel <= 3 then
+					out[t.sublevel] = t
+				end
+			end
+			return out
+		end
+		local fill, text, bar = d.parts["castbars.flat"], d.parts["castbars.playerText"], d.parts["castbars.playerMatch"]
+		local b = band(bar, fill)
+		check("sdcast: in Starcaller Dark Side the player row channels DRAIN LIFE, centred and outlined", text.text == "DRAIN LIFE" and text.justify == "CENTER"
+			and select(3, text.GetFont()) == "OUTLINE", tostring(text.text))
+		check("sdcast: its fill is the violet band from #2A0C4D through #7A2BD6 at 80% to #C58BFF, over a hidden flat fill", b[1] and rgb(b[1].vertex) == hex("ff2a0c4d")
+			and rgb(b[2].vertex) == hex("ff7a2bd6") and rgb(b[3].vertex) == hex("ffc58bff") and b[1].shown and fill.alpha == 0, b[1] and rgb(b[1].vertex) or "no band")
+		local cuts = 0
+		for _, t in ipairs(W.addonTextures) do
+			if t.owner == bar and t.shown and t.layer == "OVERLAY" and t.sublevel == 1 and t.color and t.color[1] == 0 and near(t.color[4], 0.55, 1e-6) then
+				cuts = cuts + 1
+			end
+		end
+		check("sdcast: it has the channel's tick cuts, black at 55%", cuts == 4, cuts)
+		local zone = d.parts["castbars.queue"]
+		check("sdcast: the queue window is a white 6% zone at the end the channel drains to", zone.shown and near(zone.color[4], 0.06, 1e-6) and zone.points[1][1] == "TOPLEFT" and zone.points[1][4] == 0)
+		local look = W.look(bar)
+		check("sdcast: the trough edge is #7A0A10", look and rgb(look.edges[1].color) == hex("ff7a0a10"), look and rgb(look.edges[1].color) or "-")
+		local target = d.parts["castbars.interrupt"]
+		local words = {}
+		for _, t in ipairs(fonts(target)) do
+			words[#words + 1] = t.text
+		end
+		table.sort(words)
+		local joined = table.concat(words, "|")
+		check("sdcast: the target row reads FEAR · SPELL LOCK", has(joined, "FEAR") and has(joined, " · SPELL LOCK"), joined)
+		local rimLit, shieldRim = false, false
+		local shielded = d.parts["castbars.shield"].owner
+		for _, frame in ipairs(W.rawOf[target].children or {}) do
+			local l = W.look(frame)
+			if l and frame.allPoints == nil and frame.shown ~= false and rgb(l.edges[1].color) == "0.910,0.867,1.000" then
+				rimLit = true
+			end
+		end
+		for _, frame in ipairs(W.rawOf[shielded].children or {}) do
+			local l = W.look(frame)
+			if l and frame.allPoints == nil and frame.shown ~= false and rgb(l.edges[1].color) == "0.910,0.867,1.000" then
+				shieldRim = true
+			end
+		end
+		local dim = true
+		for _, t in ipairs(W.addonTextures) do
+			if t.owner == shielded and t.points[1] and t.points[1][1] == "TOPLEFT" and t.sublevel and t.sublevel >= 1 and t.sublevel <= 3 and t.points[1][2] ~= shielded and t.vertex and t.texCoord then
+				dim = dim and near(t.alpha, 0.42, 1e-6)
+			end
+		end
+		check("sdcast: the target row has the pale edge, the Polymorph row is dimmed with no edge", rimLit and not shieldRim and dim, tostring(rimLit) .. " " .. tostring(shieldRim) .. " " .. tostring(dim))
+		W.ns.Set("windows.theme", "flat")
+		d.draw(stage)
+		check("sdcast: in the Flat theme the player row is Shadow Bolt again in the cast colour, with the band hidden", text.text == "Shadow Bolt" and fill.alpha == 1
+			and rgb(fill.color) == hex("ffe6b333") and b[1].shown == false and #W.violations == 0 and #W.errors == 0, tostring(text.text))
+		local plain = true
+		for _, t in ipairs(fonts(target)) do
+			plain = plain and t.text ~= " · SPELL LOCK"
+		end
+		look = W.look(bar)
+		check("sdcast: and no cue, and the trough edge is no longer the theme's", plain and look and rgb(look.edges[1].color) ~= hex("ff7a0a10"), look and rgb(look.edges[1].color) or "-")
+
+		local DC = W.ns.DrawCasts
+		local holder = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+		W.ns.Set("windows.theme", "dark")
+		local row = DC.Cast(holder, { opt = "player", shield = true, time = "", name = "Shadow Bolt", ticks = 5 })
+		DC.PaintCast(row, "player", "channel", 0.6, 208, 18, "Drain Life")
+		DC.CastProgress(row, "channel", 0.5, 2, "Drain Life", 5)
+		local tb = band(row.bar, row.fill)
+		check("test: in Starcaller Dark Side the cast bar sample channels Drain Life in the violet band", row.text.text == "DRAIN LIFE" and tb[2] and rgb(tb[2].vertex) == hex("ff7a2bd6"),
+			tostring(row.text.text))
+		DC.CastProgress(row, "interrupted", 1, 0, "Interrupted", 1)
+		local edge = W.look(row.bar)
+		local first = edge.edges[1].color[4]
+		W.advance(0.1)
+		DC.CastProgress(row, "interrupted", 1, 0, nil, 1)
+		local mid = W.look(row.bar).edges[1].color[4]
+		W.advance(0.3)
+		DC.CastProgress(row, "interrupted", 1, 0, nil, 1)
+		local after = W.look(row.bar).edges[1].color[4]
+		check("test: an interrupt snaps the band to #7A0A10 and dips the edge once", rgb(tb[1].vertex) == hex("ff7a0a10") and near(first, 1, 1e-6) and near(mid, 0.15, 1e-6) and near(after, 1, 1e-6),
+			tostring(first) .. " " .. tostring(mid) .. " " .. tostring(after))
+		check("sdcast: the dark drawing has no violation, error or message", #W.violations == 0 and #W.errors == 0 and #W.out == 0, table.concat(W.violations, "|") .. table.concat(W.errors, "|"))
+	end)
+
+	TOC.guard(function()
 		local w = L.setup("mock-resource")
 		local W, ns, d, stage = w.W, w.W.ns, w.drawing, w.stage
 		local rgb, hex = L.rgb, L.hex
@@ -103533,7 +107147,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W, ns, drawing, stage, from = D.run("mock-chat", {
-			{ "chat.enabled", false }, { "chat.frames", false }, { "chat.opacity", 20 }, { "chat.tabs", false }, { "chat.buttons", false },
+			{ "chat.enabled", false }, { "chat.frames", false }, { "chat.opacity", 20 }, { "chat.tabs", false }, { "chat.tabByWindow", false }, { "chat.buttons", false },
 			{ "chat.frameBorder", false }, { "chat.editbox", false }, { "chat.inputPlace", "above" }, { "chat.inputIdle", 80 }, { "chat.inputFocus", "accent" },
 			{ "chat.lookOwn", true, { ["chat.lookBorder"] = "ffff0000", ["chat.lookBack"] = "ff304050", ["chat.lookBackAlpha"] = 40 } },
 			{ "chat.lookBorder", "ff00ff00", { ["chat.lookOwn"] = true } }, { "chat.lookBack", "ff804020", { ["chat.lookOwn"] = true } },
@@ -103708,6 +107322,49 @@ TOC.guard(function()
 		ns.Set("chat.tipScale", 100)
 		drawing.draw(stage)
 		check("sdchat: tooltip: no violation or error", #W.violations == 0 and #W.errors == 0, table.concat(W.violations, " | "))
+	end)
+
+	TOC.guard(function()
+		local W, ns, drawing, stage, from = D.run("mock-tooltip", {})
+		local item, player = drawing.parts.item, drawing.parts.player
+		local bar = drawing.parts["chat.health"]
+		local function lit(r, g, b)
+			local n = 0
+			for _, t in ipairs(W.addonTextures) do
+				if t.owner == bar and t.shown and t.vertex and math.abs(t.vertex[1] - r) < 1e-3 and math.abs(t.vertex[2] - g) < 1e-3 and math.abs(t.vertex[3] - b) < 1e-3 then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		ns.Set("windows.theme", "dark")
+		drawing.draw(stage)
+		local textures = #W.addonTextures
+		drawing.draw(stage)
+		check("sdchat: tooltip: Starcaller Dark Side: the three boxes are #070709 at 94%, the plain edge is #7A0A10, an item keeps its quality edge, and the enemy bar shows the crimson band",
+			D.shown(W, from, 0.027, 0.027, 0.035, 0.94) == 3 and D.same(D.edge(W, from, player).color, 0.478, 0.039, 0.063) and D.same(D.edge(W, from, item).color, 0.64, 0.21, 0.93)
+			and lit(0.722, 0.125, 0.184) >= 1 and #W.addonTextures == textures and #W.violations == 0 and #W.errors == 0,
+			D.shown(W, from, 0.027, 0.027, 0.035, 0.94) .. " " .. D.list(D.edge(W, from, player).color) .. " " .. lit(0.722, 0.125, 0.184))
+		ns.Set("windows.theme", "flat")
+		drawing.draw(stage)
+		check("sdchat: tooltip: back to Flat: near black at 70 percent, the plain border and no band", D.shown(W, from, 15 / 255, 15 / 255, 15 / 255, 0.7) == 3
+			and D.same(D.edge(W, from, player).color, 0, 0, 0) and lit(0.722, 0.125, 0.184) == 0 and #W.violations == 0 and #W.errors == 0, D.list(D.edge(W, from, player).color))
+		W.env.UnitClass = function() return "Warlock", "WARLOCK", 9 end
+		W.env.RAID_CLASS_COLORS = { WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
+		local title = W.env.UnitName and W.env.UnitName("player") or "Priestly"
+		ns.Set("chat.nameClass", true)
+		ns.Set("chat.tipOwn", true)
+		ns.Set("chat.tipBorder", "ff336699")
+		ns.Set("windows.theme", "dark")
+		drawing.draw(stage)
+		local darkName = D.font(W, from, title)
+		local darkColour = darkName and darkName.textColour
+		local darkEdge, itemEdge = D.edge(W, from, player).color, D.edge(W, from, item).color
+		ns.Set("windows.theme", "flat")
+		drawing.draw(stage)
+		check("sdchat: tooltip: Starcaller Dark Side: the player's name takes the class text colour #B07CFF and Own border colour sets the plain edge while the item keeps its quality edge; Flat keeps Own border colour too",
+			D.same(darkColour, 0.690, 0.486, 1) and D.same(darkEdge, 0.2, 0.4, 0.6) and D.same(itemEdge, 0.64, 0.21, 0.93) and D.same(D.edge(W, from, player).color, 0.2, 0.4, 0.6)
+			and #W.violations == 0 and #W.errors == 0, (darkColour and D.list(darkColour) or "none") .. " " .. D.list(darkEdge) .. " " .. D.list(itemEdge) .. " " .. D.list(D.edge(W, from, player).color))
 	end)
 
 	TOC.guard(function()
@@ -114183,6 +117840,447 @@ TOC.guard(function()
 	check("questlines: throughout: no error and no field written on a game frame", clean2)
 end)
 TOC.guard(function()
+	local E = { worlds = {} }
+	function E.world(dark)
+		local W = newWorld({ saved = { options = dark and { ["windows.theme"] = "dark" } or {} } })
+		W.env.UnitClassBase = function() return "WARLOCK" end
+		W.login()
+		W.env.RAID_CLASS_COLORS = { WARLOCK = setmetatable({ r = 0.58, g = 0.51, b = 0.79, a = 1 }, COLOUR_MT), MAGE = setmetatable({ r = 0.25, g = 0.78, b = 0.92, a = 1 }, COLOUR_MT) }
+		W.e0who = { player = "WARLOCK", target = "MAGE", focus = "WARLOCK" }
+		W.env.UnitClass = function(unit)
+			local class = W.e0who[unit]
+			if class == SECRET then
+				return SECRET, SECRET, 9
+			end
+			return class and (class:sub(1, 1) .. class:sub(2):lower()), class, 9
+		end
+		E.worlds[#E.worlds + 1] = W
+		return W
+	end
+	function E.hex(c)
+		return c and ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) or "-"
+	end
+	function E.stops(pal)
+		return pal and table.concat({ E.hex(pal.deep), E.hex(pal.main), E.hex(pal.tip), E.hex(pal.spark), E.hex(pal.bloom) }, ">") or "nil"
+	end
+	function E.rgb(...)
+		local out = {}
+		for i = 1, select("#", ...) do
+			out[i] = ("%.3f"):format((select(i, ...)))
+		end
+		return table.concat(out, ",")
+	end
+	function E.vertex(t)
+		return E.hex(t.vertex)
+	end
+	function E.bar(W, more)
+		local o = { objectType = "StatusBar", statusBar = true }
+		for k, v in pairs(more or {}) do
+			o[k] = v
+		end
+		local bar = W.B(W.env.UIParent, {}, o)
+		return bar, bar:GetStatusBarTexture()
+	end
+	function E.ok(W)
+		return #W.errors == 0 and #W.violations == 0
+	end
+	function E.why(W)
+		return table.concat(W.errors, "|") .. table.concat(W.violations, "|")
+	end
+
+	local D = E.world(true)
+	local ns = D.ns
+	local fixed = {}
+	for _, name in ipairs({ "self", "mana", "pet", "hostile" }) do
+		fixed[#fixed + 1] = name .. "=" .. E.stops(ns.BandNamed(name))
+	end
+	fixed[#fixed + 1] = "hero=" .. E.stops(ns.BandHero("shadow"))
+	check("theme band: the fixed palettes self, mana, pet, hostile and the hero shadow have the brief's deep, main, tip, spark and bloom",
+		table.concat(fixed, " ") == "self=2e1650>8758d2>c79bff>f3e6ff>a66cff mana=13244f>4573d6>9cc0ff>e3eeff>5c8ef0 pet=0f3a16>3e9a48>9befa2>e6ffe8>5fc96a"
+			.. " hostile=3a0710>b8202f>ff6b78>ffe2e5>ff3348 hero=2a0c4d>7a2bd6>c58bff>f3e6ff>b48cff", table.concat(fixed, " "))
+	check("theme band: the hero band is its own shadow only; every other school is the school's band and the target bar's shadow keeps #24103F",
+		ns.BandHero("fire") == ns.BandNamed("fire") and ns.BandHero("frost") == ns.BandNamed("frost") and E.stops(ns.BandNamed("shadow")):sub(1, 13) == "24103f>7a2bd6"
+			and ns.BandHero("shadow") ~= ns.BandNamed("shadow"), E.stops(ns.BandNamed("shadow")))
+	local violet = ns.BandFrom(0.608, 0.349, 0.910)
+	check("theme band: BandFrom of the warlock violet has a deep shade at 30%, a brighter tip, a near-white spark and a bloom of the same hue",
+		violet ~= nil and near(violet.deep[1], 0.608 * 0.3, 1e-6) and near(violet.deep[3], 0.910 * 0.3, 1e-6) and near(violet.tip[2], 0.349 * 1.38 + 0.25, 1e-6)
+			and violet.tip[1] == 1 and near(violet.spark[2], violet.tip[2] + (1 - violet.tip[2]) * 0.8, 1e-6) and near(violet.bloom[1], 0.608 * 1.39, 1e-6)
+			and violet.bloom[3] == 1 and ns.BandFrom(0.608, 0.349, 0.910) == violet,
+		violet and violet.key or "nil")
+
+	local bar, fill = E.bar(D)
+	local unit = ns.Pixels(bar, 1)
+	local band = ns.BandMake(bar, fill)
+	local heroBar, heroFill = E.bar(D)
+	local hero = ns.BandMake(heroBar, heroFill, 0.8)
+	local oddBar, oddFill = E.bar(D)
+	local odd = { ns.BandMake(oddBar, nil) }
+	local wild = ns.BandMake(oddBar, oddFill, 1.5)
+	local function coords(t)
+		return table.concat(t.texCoord or {}, ",")
+	end
+	check("theme band: BandMake makes five own textures above the fill, with the main stop at 75% unless asked, so nameplates keep 0.75",
+		band ~= nil and band.main == 0.75 and #band.parts == 5 and band.mid.texCoord[1] == 0 and near(band.mid.texCoord[2], 1 / 0.75, 1e-9) and near(band.tip.texCoord[1], -3, 1e-9) and band.tip.texCoord[2] == 1
+			and band.base.layer == "ARTWORK" and band.base.sublevel == 1 and band.spark.sublevel == 5 and ns.Own[band.spark] == true
+			and wild ~= nil and wild.main == 0.75 and odd[1] == nil,
+		band and (band.main .. " " .. coords(band.mid) .. " " .. coords(band.tip)) or "nil")
+	check("theme band: BandMake with a main stop of 0.8 puts the ramp's main colour at 80% of the fill, for the hero cast bar",
+		hero ~= nil and hero.main == 0.8 and near(hero.mid.texCoord[2], 1 / 0.8, 1e-9) and near(hero.tip.texCoord[1], -4, 1e-9) and hero.tip.texCoord[2] == 1,
+		hero and (coords(hero.mid) .. " " .. coords(hero.tip)) or "nil")
+	local spark = band.spark.points
+	local sparkTop
+	for _, p in ipairs(spark) do
+		if p[1] == "TOP" then
+			sparkTop = p
+		end
+	end
+	check("theme band: the spark is 3 px wide and stands 2 px proud of the fill's right edge",
+		near(band.spark.width, 3 * unit, 1e-9) and sparkTop ~= nil and sparkTop[3] == "TOPRIGHT" and near(sparkTop[5], 2 * unit, 1e-9), g(band.spark.width) .. " " .. g(unit))
+
+	ns.BandPaint(band, ns.BandNamed("self"))
+	local lit = band.spark.shown and band.bloom.shown and band.mid.shown and E.vertex(band.mid) == "8758d2" and E.vertex(band.spark) == "f3e6ff"
+	ns.BandSpark(band, false)
+	local off = not band.spark.shown and not band.bloom.shown and band.mid.shown
+	ns.BandShow(band, false)
+	ns.BandShow(band, true)
+	local stillOff = not band.spark.shown and not band.bloom.shown and band.mid.shown
+	ns.BandSpark(band, true)
+	local back = band.spark.shown and band.bloom.shown
+	ns.BandShow(band, false)
+	ns.BandSpark(band, true)
+	local hidden = not band.spark.shown and not band.mid.shown
+	ns.BandShow(band, true)
+	check("theme band: BandSpark off hides the spark and bloom of a shown band and keeps them off through BandShow; on brings them back, and never shows a hidden band",
+		lit and off and stillOff and back and hidden, tostring(lit) .. tostring(off) .. tostring(stillOff) .. tostring(back) .. tostring(hidden))
+
+	local maskA, maskB = D.R(bar), D.R(bar)
+	ns.BandMask(band, maskA, true, false)
+	local three = band.base.masks[maskA] and band.mid.masks[maskA] and band.tip.masks[maskA] and not band.spark.masks[maskA] and not band.bloom.masks[maskA]
+	local adds = band.base.calls.AddMaskTexture
+	ns.BandMask(band, maskA, true, false)
+	local once = band.base.calls.AddMaskTexture == adds
+	ns.BandMask(band, maskA, true, true)
+	local five = band.spark.masks[maskA] and band.bloom.masks[maskA] and band.base.masks[maskA]
+	ns.BandMask(band, maskB, true, false)
+	local swapped = band.base.masks[maskB] and not band.base.masks[maskA] and not band.spark.masks[maskA] and not band.spark.masks[maskB]
+	ns.BandMask(band, maskB, false)
+	local none = not band.base.masks[maskB] and not band.tip.masks[maskB] and next(band.base.masks) == nil
+	ns.BandMask(band, SECRET, true)
+	local secretNone = next(band.base.masks) == nil
+	check("theme band: BandMask clips deep, main and tip, all five only when asked, does nothing twice, takes the old mask off for a new one and off, and ignores a withheld mask",
+		three and once and five and swapped and none and secretNone and E.ok(D), tostring(three) .. tostring(once) .. tostring(five) .. tostring(swapped) .. tostring(none) .. tostring(secretNone))
+
+	local guarded, guardedFill = E.bar(D, { protected = true })
+	local held = ns.BandMake(guarded, guardedFill)
+	held.unit = nil
+	local before = held.spark.calls.SetPoint or 0
+	D.combat = true
+	ns.BandPaint(held, ns.BandNamed("hostile"))
+	local inFight = (held.spark.calls.SetPoint or 0) == before and held.unit == nil and #D.violations == 0
+	D.combat = false
+	ns.BandPaint(held, ns.BandNamed("hostile"))
+	check("theme band: in a fight the band of a protected bar is coloured but not re-anchored; after the fight it is placed",
+		inFight and (held.spark.calls.SetPoint or 0) > before and held.unit ~= nil and E.ok(D), tostring(inFight) .. " " .. E.why(D))
+
+	D.e0share = 0.5
+	local keepCurve, keepRead, keepColour = D.env.C_CurveUtil, D.env.UnitHealthPercent, D.env.CreateColor
+	D.env.CreateColor = function(r, gg, b, a) return { r = r, g = gg, b = b, a = a or 1 } end
+	D.env.C_CurveUtil = { CreateColorCurve = function()
+		local curve = { points = {} }
+		function curve.AddPoint(_, x, colour)
+			curve.points[#curve.points + 1] = { x, colour }
+			table.sort(curve.points, function(a, b) return a[1] < b[1] end)
+		end
+		return curve
+	end }
+	D.env.UnitHealthPercent = function(who, predicted, curve)
+		local x, pts = D.e0share, curve.points
+		local lo, hi = pts[1], pts[#pts]
+		for i = 1, #pts - 1 do
+			if pts[i][1] <= x and x <= pts[i + 1][1] then
+				lo, hi = pts[i], pts[i + 1]
+				break
+			end
+		end
+		local t = hi[1] == lo[1] and 0 or (x - lo[1]) / (hi[1] - lo[1])
+		t = math.max(0, math.min(1, t))
+		local c = { lo[2].r + (hi[2].r - lo[2].r) * t, lo[2].g + (hi[2].g - lo[2].g) * t, lo[2].b + (hi[2].b - lo[2].b) * t }
+		return { GetRGB = function() return c[1], c[2], c[3] end, who = who, predicted = predicted }
+	end
+	local selfPal, hostilePal = ns.BandNamed("self"), ns.BandNamed("hostile")
+	ns.BandPaint(band, selfPal)
+	local shifted = {}
+	for _, share in ipairs({ 0.1, 0.3, 0.9 }) do
+		D.e0share = share
+		shifted[#shifted + 1] = tostring(ns.BandShift(band, "player", selfPal, hostilePal, 20, 40)) .. ":" .. E.vertex(band.base) .. ">" .. E.vertex(band.mid) .. ">" .. E.vertex(band.tip)
+			.. ">" .. E.vertex(band.spark) .. ">" .. E.vertex(band.bloom)
+	end
+	local half = ("%02x"):format(math.floor(((0x87 + 0xb8) / 2) + 0.5))
+	check("theme band: BandShift moves all five stops from the hostile band at 20% health or less to your own band at 40% or more, through the health curve",
+		shifted[1] == "true:3a0710>b8202f>ff6b78>ffe2e5>ff3348" and shifted[3] == "true:2e1650>8758d2>c79bff>f3e6ff>a66cff" and shifted[2]:sub(13, 14) == half
+			and band.key == false, table.concat(shifted, " "))
+	ns.BandPaint(band, selfPal)
+	local repainted = E.vertex(band.mid) == "8758d2"
+	local bad1 = ns.BandShift(band, "player", selfPal, hostilePal, 40, 20)
+	local bad2 = ns.BandShift(band, "player", selfPal, nil, 20, 40)
+	D.env.C_CurveUtil = nil
+	local noApi = ns.BandShift(band, "player", selfPal, hostilePal, 20, 40)
+	check("theme band: after a shift BandPaint repaints the fixed band; without the curve API or with a bad range BandShift answers false and changes nothing",
+		repainted and bad1 == false and bad2 == false and noApi == false and E.vertex(band.mid) == "8758d2" and E.ok(D), tostring(repainted) .. tostring(noApi))
+	D.env.C_CurveUtil, D.env.UnitHealthPercent, D.env.CreateColor = keepCurve, keepRead, keepColour
+
+	local rimBar = E.bar(D)
+	local rim = ns.BandRim(rimBar, "castbars", 1.2, 1)
+	local rimRaw = rim and D.rawOf[rim.frame]
+	local rimTop
+	for _, p in ipairs(rimRaw and rimRaw.points or {}) do
+		if p[1] == "TOPLEFT" then
+			rimTop = p
+		end
+	end
+	local rimUnit = ns.Pixels(rimBar, 1)
+	local made = rim ~= nil and ns.Own[rim.frame] == true and rimRaw.shown == false and rim.outline.kept == true and rim.outline.px == 1.2 and rim.outline.area == "castbars"
+		and rimTop ~= nil and near(rimTop[4], -rimUnit, 1e-9) and near(rimTop[5], rimUnit, 1e-9)
+	ns.BandRimShow(rim, true, 0.910, 0.867, 1, 0.8)
+	local shown = rimRaw.shown == true and rim.outline.r == 0.910 and rim.outline.edges[1].alpha == 0.8
+	for _, edge in ipairs(rim.outline.edges) do
+		edge.SetAlphaFromBoolean = function(_, value, yes, no)
+			edge.fromBoolean = { value, yes, no }
+		end
+	end
+	ns.BandRimShow(rim, true, nil, nil, nil, 0.8, SECRET)
+	local secret = rimRaw.shown == true and rim.outline.edges[2].fromBoolean ~= nil and rim.outline.edges[2].fromBoolean[1] == SECRET and rim.outline.edges[2].fromBoolean[2] == 0
+		and rim.outline.edges[2].fromBoolean[3] == 0.8
+	ns.BandRimShow(rim, true, nil, nil, nil, 1, false)
+	local plain = rim.outline.edges[3].alpha == 1 and rimRaw.shown == true
+	ns.BandRimShow(rim, false)
+	check("theme band: BandRim makes a hidden own frame with a kept outline 1 px outside the bar; BandRimShow colours and shows it, hands a withheld shield to SetAlphaFromBoolean and hides it",
+		made and shown and secret and plain and rimRaw.shown == false and E.ok(D), tostring(made) .. tostring(shown) .. tostring(secret) .. tostring(plain))
+
+	D.env.C_Spell = setmetatable({ GetSpellName = function(id)
+		return ({ [5782] = "Fear", [6213] = "Fear", [6215] = "Fear", [689] = "Drain Life", [11699] = "Drain Life" })[id]
+	end }, { __index = D.env.C_Spell or {} })
+	check("spell school: Drain Life rank 5 (11699) is Shadow through the spell model, Fear rank 3 (6215) through the name of a spell the school table knows, an unknown spell has none",
+		ns.SpellSchool(11699) == "shadow" and ns.SpellSchool(6215) == "shadow" and ns.SpellSchool(424242) == nil and ns.SpellSchool(689) == "shadow",
+		tostring(ns.SpellSchool(11699)) .. " " .. tostring(ns.SpellSchool(6215)))
+
+	local dark = { E.rgb(ns.ClassColourOf("player")), E.rgb(ns.ClassTextColourOf("player")), E.rgb(ns.ClassColour()), E.rgb(ns.ClassTextColour()),
+		E.rgb(ns.ClassColourOf("target")), E.rgb(ns.ClassTextColourOf("target")), E.rgb(ns.GameClassRGB("WARLOCK")) }
+	D.e0who.focus = SECRET
+	local secretDark = { ns.ClassColourOf("focus") }
+	local secretText = { ns.ClassTextColourOf("focus") }
+	D.change("windows.theme", "Flat")
+	local flat = { E.rgb(ns.ClassColourOf("player")), E.rgb(ns.ClassTextColourOf("player")), E.rgb(ns.ClassColour()), E.rgb(ns.ClassTextColour()),
+		E.rgb(ns.ClassColourOf("target")), E.rgb(ns.GameClassRGB("WARLOCK")) }
+	check("class colour: in Starcaller Dark Side a warlock is #9B59E8 and its text #B07CFF, a mage keeps the game's colour, the game colour stays readable; a withheld class answers nothing",
+		table.concat(dark, " ") == "0.608,0.349,0.910 0.690,0.486,1.000 0.608,0.349,0.910 0.690,0.486,1.000 0.250,0.780,0.920 0.250,0.780,0.920 0.580,0.510,0.790"
+			and #secretDark == 0 and #secretText == 0, table.concat(dark, " "))
+	check("class colour: in Flat every lookup is the game's colour, the text one too",
+		table.concat(flat, " ") == "0.580,0.510,0.790 0.580,0.510,0.790 0.580,0.510,0.790 0.580,0.510,0.790 0.250,0.780,0.920 0.580,0.510,0.790", table.concat(flat, " "))
+	D.change("windows.theme", "Starcaller Dark Side")
+
+	local P = { sandbox = setmetatable({ PlateExtra = { show = {}, layout = {}, leave = {}, refresh = {}, status = {} } }, { __index = ns }) }
+	P.sandbox.PlateTint = function() return nil end
+	P.sandbox.BandPaint = function(b, pal)
+		P.got = pal
+		return ns.BandPaint(b, pal)
+	end
+	D.env.UnitIsPlayer = function(u) return u == "nameplate1" end
+	D.env.UnitClassBase = function(u) return u == "nameplate1" and P.class or "WARLOCK" end
+	D.env.UnitReaction = function() return 2 end
+	D.env.UnitIsTapDenied = function() return false end
+	local chunk = assert(loadfile(ADDON_DIR .. "/PlatePaint.lua", "t", D.env))
+	chunk("FlatUI", P.sandbox)
+	function P.paint(class, r, gg, b)
+		P.class, P.got = class, nil
+		local plateBar = D.B(D.env.UIParent, {}, { objectType = "StatusBar", statusBar = true })
+		plateBar:SetStatusBarColor(r, gg, b)
+		local plate = D.B(D.env.UIParent, { unit = "nameplate1", HealthBarsContainer = D.B(nil, { healthBar = plateBar }) })
+		P.sandbox.PlateExtra.show[1](plate, { styleOn = true })
+		D.flush()
+		return P.got
+	end
+	local enemyLock = P.paint("WARLOCK", 0.58, 0.51, 0.79)
+	local enemyMage = P.paint("MAGE", 0.25, 0.78, 0.92)
+	local enemyOdd = P.paint("WARLOCK", 0.9, 0.1, 0.1)
+	check("nameplates dark: an enemy warlock plate the game colours in the warlock colour still takes the violet band now that the class lookup is violet; a mage its own; any other colour the hostile band",
+		enemyLock ~= nil and enemyLock == ns.BandFrom(0.608, 0.349, 0.910) and enemyMage == ns.BandFrom(0.25, 0.78, 0.92) and enemyOdd == ns.BandNamed("hostile") and E.ok(D),
+		(enemyLock and enemyLock.key or "nil") .. " " .. E.why(D))
+
+	local refreshed, keepRefresh = {}, ns.RefreshModule
+	ns.RefreshModule = function(key, ...)
+		refreshed[#refreshed + 1] = key
+		return keepRefresh(key, ...)
+	end
+	local ringCalls, keepRing = 0, ns.CursorRingChanged
+	ns.CursorRingChanged = function()
+		ringCalls = ringCalls + 1
+		error("ring failed", 0)
+	end
+	local okChange = pcall(ns.ThemeChanged)
+	ns.RefreshModule, ns.CursorRingChanged = keepRefresh, keepRing
+	check("theme change: one list refreshes windows, bags, hud, chat, trinkets, nameplates, warlock, unit frames, cast bars, threat, healer mana, party cooldowns, defensives, data panels, swing timers and charges, and a failing cursor ring does not stop it",
+		okChange and table.concat(refreshed, ",") == "windows,bags,hud,chat,trinkets,nameplates,warlock,unitframes,castbars,threat,healermana,partycd,defensives,datapanels,swing,charges" and ringCalls == 1,
+		table.concat(refreshed, ","))
+
+	local words = { ns.ThemeTitleWords("Map & Quest Log"), ns.ThemeTitleWords("|cff8a8792Bags|r of Jon"), ns.ThemeTitleWords("|TInterface\\Icons\\Inv_Misc_Bag_08:12|t bank"),
+		ns.ThemeTitleWords("|Hitem:6948::|h[Hearthstone]|h") }
+	local secretWords, numberWords = ns.ThemeTitleWords(SECRET), ns.ThemeTitleWords(12)
+	local plainCount = select("#", ns.ThemePlain("|cffaabbccLevel 60|r Warlock"))
+	check("titles: ThemeTitleWords only upper-cases, with no letters spaced out, and leaves colour, texture and link codes as they are; a withheld text gives nothing",
+		words[1] == "MAP & QUEST LOG" and words[2] == "|cff8a8792BAGS|r OF JON" and words[3] == "|TInterface\\Icons\\Inv_Misc_Bag_08:12|t BANK" and words[4] == "|Hitem:6948::|h[HEARTHSTONE]|h"
+			and secretWords == nil and numberWords == nil and ns.ThemeUpper("abc") == "ABC" and ns.ThemePlain("|cffaabbccLevel 60|r Warlock") == "Level 60 Warlock" and plainCount == 1,
+		table.concat(words, " / "))
+	local named = { ns.ThemeUpper("level |cnIQ4:Sword|r ok"), ns.ThemeUpper("a |Wbc|w d"), ns.ThemePlain("|cnPURE_GREEN_COLOR:(+5)|r Stamina") }
+	check("titles: named colour codes and no-break codes stay as they are when upper-cased, and ThemePlain takes named colour codes out too",
+		named[1] == "LEVEL |cnIQ4:SWORD|r OK" and named[2] == "A |WBC|w D" and named[3] == "(+5) Stamina" and ns.ThemeTitleFont == "GameFontNormalSmall", table.concat(named, " / "))
+
+	check("theme colours: in Starcaller Dark Side titles are #8A8792, headers the accent, body text #F2F0FF, quiet text #B8B4BE and labels #CCC9D1, and the stock cursor ring colour is the accent",
+		E.rgb(ns.WindowTitleRGB()) == "0.541,0.529,0.573" and E.rgb(ns.ThemeHeaderRGB()) == "0.784,0.063,0.180" and E.rgb(ns.ThemeBodyRGB()) == "0.949,0.941,1.000"
+			and E.rgb(ns.ThemeQuietRGB()) == "0.722,0.706,0.745" and E.rgb(ns.ThemeLabelRGB()) == "0.800,0.788,0.820" and E.rgb(ns.ThemeCursorRGB()) == "0.784,0.063,0.180",
+		E.rgb(ns.WindowTitleRGB()) .. " " .. E.rgb(ns.ThemeCursorRGB()))
+	check("theme stock: a row at its default takes the dark value in Starcaller Dark Side, a row you set keeps yours",
+		ns.ThemeStock("windows.titleSize", 85) == 85 and (function()
+			ns.Set("windows.titleSize", 120)
+			local mine = ns.ThemeStock("windows.titleSize", 85)
+			ns.Set("windows.titleSize", 100)
+			return mine == 120
+		end)(), tostring(ns.ThemeStock("windows.titleSize", 85)))
+
+	local holder = D.env.CreateFrame("Frame", nil, D.env.UIParent)
+	local title = holder:CreateFontString(nil, "OVERLAY")
+	title.IsForbidden = function() return false end
+	title:SetFontObject("GameFontHighlight")
+	title:SetText("Gear comparison")
+	title:SetTextColor(1, 0.82, 0, 1)
+	ns.ThemeTitle(title, { dark = "Gear", flat = "Gear comparison" })
+	local darkTitle = title.text == "GEAR" and title.fontObject == "GameFontNormalSmall" and E.rgb(unpack(title.textColour)) == "0.541,0.529,0.573,1.000"
+	local darkWhy = tostring(title.text) .. " " .. tostring(title.fontObject) .. " " .. E.rgb(unpack(title.textColour or {}))
+	local game = holder:CreateFontString(nil, "OVERLAY")
+	game.IsForbidden = function() return false end
+	game:SetText("Character Info")
+	ns.ThemeWords(game, true, ns.ThemeUpper)
+	local upper = game.text == "CHARACTER INFO"
+	ns.ThemeWords(game, true, ns.ThemeUpper)
+	local again = game.calls.SetText == 2
+	D.change("windows.theme", "Flat")
+	local flatTitle = title.text == "Gear comparison" and title.fontObject == "GameFontHighlight" and title.textColour[1] == 1 and title.textColour[2] == 0.82
+	ns.ThemeWords(game, false)
+	local restored = game.text == "Character Info"
+	ns.ThemeWords(game, true, ns.ThemeUpper)
+	game:SetText("Pet")
+	ns.ThemeWords(game, false)
+	D.change("windows.theme", "Starcaller Dark Side")
+	local sized = holder:CreateFontString(nil, "OVERLAY")
+	sized.IsForbidden = function() return false end
+	sized:SetFontObject("GameFontHighlight")
+	sized:SetFont("Fonts\\ARIALN.TTF", 15, "OUTLINE")
+	sized:SetText("Item finder")
+	ns.ThemeTitle(sized, { dark = "Finder", flat = "Item finder" })
+	local bare = holder:CreateFontString(nil, "OVERLAY")
+	bare.IsForbidden = function() return false end
+	bare:SetText("Bags")
+	ns.ThemeTitle(bare)
+	bare:SetText("Bags of Jon")
+	ns.ThemeTitle(bare)
+	local bareDark = bare.text
+	ns.Set("windows.titleOwn", true)
+	ns.ThemeTitlesRepaint()
+	local ownR, ownG, ownB = ns.Colour("windows.titleColour")
+	local ownColour = E.rgb(sized.textColour[1], sized.textColour[2], sized.textColour[3]) == E.rgb(ownR, ownG, ownB)
+	ns.Set("windows.titleOwn", false)
+	ns.ThemeTitlesRepaint()
+	local greyAgain = E.rgb(sized.textColour[1], sized.textColour[2], sized.textColour[3]) == "0.541,0.529,0.573"
+	D.change("windows.theme", "Flat")
+	local sizedBack = sized.fontObject == "GameFontHighlight" and type(sized.font) == "table" and sized.font[1] == "Fonts\\ARIALN.TTF" and sized.font[2] == 15 and sized.font[3] == "OUTLINE"
+		and sized.text == "Item finder"
+	local bareBack = bare.text
+	D.change("windows.theme", "Starcaller Dark Side")
+	check("titles: an own title with its own font size gets that size back in Flat, a title you chose a colour for keeps it in the dark, and a title registered without words follows the window's newest text",
+		sizedBack and ownColour and greyAgain and bareDark == "BAGS OF JON" and bareBack == "Bags of Jon" and E.ok(D),
+		tostring(sizedBack) .. tostring(ownColour) .. tostring(greyAgain) .. " " .. tostring(bareDark) .. " " .. tostring(bareBack) .. " " .. E.why(D))
+	check("titles: an own title takes the dark words, the small font and the grey, and a change of Theme to Flat gives its font, colour and text back",
+		darkTitle and flatTitle, darkWhy .. " / " .. tostring(title.text) .. " " .. tostring(title.fontObject))
+	check("theme words: ThemeWords rewrites a text once, gives the game's text back when it is still ours, and leaves a text the game wrote since",
+		upper and again and restored and game.text == "Pet" and E.ok(D), tostring(upper) .. tostring(again) .. tostring(restored) .. tostring(game.text) .. tostring(game.calls.SetText))
+	local F = E.world(false)
+	local own = F.env.CreateFrame("Frame", nil, F.env.UIParent):CreateFontString(nil, "OVERLAY")
+	own.IsForbidden = function() return false end
+	own:SetText("Gear comparison")
+	F.ns.ThemeTitle(own, { dark = "Gear", flat = "Gear comparison" })
+	check("titles: in Flat ThemeTitle leaves an own title exactly as it was",
+		own.text == "Gear comparison" and own.calls.SetText == 1 and own.fontObject == nil and own.textColour == nil and E.rgb(F.ns.ThemeCursorRGB()) == E.rgb(F.ns.Colour("general.cursorRingColour"))
+			and F.ns.WindowTitleRGB() == nil and F.ns.ThemeQuietRGB() == nil and F.ns.ThemeHeaderRGB() == nil, tostring(own.calls.SetText))
+
+	local hudFrame, winFrame, panelFrame = E.bar(D), E.bar(D), E.bar(D)
+	local hudLine = ns.SetOutlineArea(ns.Outline(hudFrame, hudFrame), "hud")
+	local winLine = ns.SetOutlineArea(ns.Outline(winFrame, winFrame), "windows")
+	local panelLine = ns.ThemeCalm(ns.ThemeOutline(ns.SetOutlineArea(ns.Outline(panelFrame, panelFrame), "hud")), "panel")
+	ns.SetOutlineAlpha(hudLine, nil, 0.2)
+	ns.SetOutlineAlpha(winLine, nil, 0.2)
+	ns.SetOutlineAlpha(panelLine, nil, 0.2)
+	local function back(line)
+		return E.rgb(unpack(line.backdrop.color or {}))
+	end
+	local function edge(line)
+		return E.rgb(unpack(line.top.color or {}))
+	end
+	check("theme paint: in Starcaller Dark Side a HUD outline takes the dark edge and backing but keeps its own backing alpha; a window outline is held at 94%; the panel tone is #12080A",
+		back(hudLine) == "0.027,0.027,0.035,0.200" and edge(hudLine) == "0.478,0.039,0.063,1.000" and back(winLine) == "0.027,0.027,0.035,0.940"
+			and back(panelLine) == "0.071,0.031,0.039,0.940" and edge(panelLine) == "0.478,0.039,0.063,1.000", back(hudLine) .. " " .. back(winLine) .. " " .. back(panelLine))
+	local tintFrame = E.bar(D)
+	local tinted = ns.SetOutlineArea(ns.Outline(tintFrame, tintFrame), "hud")
+	ns.SetOutlineColour(tinted, 0.2, 0.6, 1)
+	local centre, centreOk = {}, true
+	for _, key in ipairs({ "cooldowns", "consumebar", "trackers", "ownbuffs" }) do
+		local cell = E.bar(D)
+		local line = ns.SetOutlineArea(ns.Outline(cell, cell), key)
+		ns.SetOutlineAlpha(line, nil, 0.07)
+		centre[#centre + 1] = key .. "=" .. edge(line) .. "/" .. back(line)
+		centreOk = centreOk and edge(line) == "0.478,0.039,0.063,1.000" and back(line) == "0.027,0.027,0.035,0.070"
+	end
+	local flatFrame = F.env.CreateFrame("Frame", nil, F.env.UIParent)
+	local flatHud = F.ns.SetOutlineArea(F.ns.Outline(flatFrame, flatFrame), "hud")
+	local flatCell = F.ns.SetOutlineArea(F.ns.Outline(flatFrame, flatFrame), "cooldowns")
+	local border = E.rgb(F.ns.BorderRGB()) .. ",1.000"
+	check("theme paint: in Starcaller Dark Side a HUD outline with its own colour keeps it, the cooldown, consumable, tracker and own buff cells take the dark edge and keep their own backing alpha; in Flat HUD and cooldown outlines keep the general border",
+		edge(tinted) == "0.200,0.600,1.000,1.000" and centreOk and edge(flatHud) == border and edge(flatCell) == border,
+		edge(tinted) .. " " .. table.concat(centre, " ") .. " " .. edge(flatHud) .. " " .. edge(flatCell) .. " " .. border)
+	local liftFrame, auraFrame = E.bar(D), E.bar(D)
+	local lift = ns.ThemeCalm(ns.SetOutlineArea(ns.Outline(liftFrame, liftFrame), "consumebar"), "lift")
+	local aura = ns.ThemeCalm(ns.SetOutlineArea(ns.Outline(auraFrame, auraFrame), "ownbuffs"), "aura")
+	local flatAura = F.ns.ThemeCalm(F.ns.SetOutlineArea(F.ns.Outline(flatFrame, flatFrame), "ownbuffs"), "aura")
+	local flatBack = E.rgb(F.ns.Colour("general.backdrop"))
+	check("theme paint: in Starcaller Dark Side the lift tone gives a cell a white 7% backing under the dark edge and the aura tone gives an icon a #C8102E edge on white 8%; in Flat both keep the general look",
+		back(lift) == "1.000,1.000,1.000,0.070" and edge(lift) == "0.478,0.039,0.063,1.000" and back(aura) == "1.000,1.000,1.000,0.080" and edge(aura) == "0.784,0.063,0.180,1.000"
+			and edge(flatAura) == border and back(flatAura):sub(1, #flatBack) == flatBack,
+		back(lift) .. " " .. edge(lift) .. " " .. back(aura) .. " " .. edge(aura) .. " " .. edge(flatAura) .. " " .. back(flatAura))
+
+	local kit = ns.WindowKit
+	local kitOk = type(kit) == "table"
+	for _, name in ipairs({ "Kind", "Style", "Again", "IsOn", "Part", "Held", "Field", "Usable", "NameOf", "ParentOf", "Shown", "Children", "Fade", "Ink", "RegionAt",
+		"Outlined", "Tint", "Box", "Show", "Reveal", "Glyph", "Retint", "Crop", "Uncrop", "Unmask", "HookScript", "Soon", "State", "Classify" }) do
+		kitOk = kitOk and type(kit[name]) == "function"
+	end
+	kitOk = kitOk and type(kit.Watch) == "table" and type(kit.styled) == "table" and type(kit.faded) == "table" and type(kit.roots) == "table" and type(kit.KINDS) == "table"
+	local handed = { art = 0, hooks = 0, social = 0, look = 0 }
+	ns.WindowArtRefresh = function() handed.art = handed.art + 1 end
+	ns.WindowArtHooks = function() handed.hooks = handed.hooks + 1 end
+	ns.SocialTintSync = function() handed.social = handed.social + 1 end
+	ns.CharacterLookSweep = function() handed.look = handed.look + 1 end
+	ns.RefreshModule("windows")
+	ns.WindowArtRefresh, ns.WindowArtHooks, ns.SocialTintSync, ns.CharacterLookSweep = nil, nil, nil, nil
+	ns.RefreshModule("windows")
+	check("windows kit: Windows.lua hands its kit to the area files and a windows refresh calls the window art, social tint and character look hand-offs once each when they exist",
+		kitOk and handed.art == 1 and handed.social == 1 and handed.look == 1 and handed.hooks >= 1 and E.ok(D), handed.art .. handed.social .. handed.look .. handed.hooks .. " " .. E.why(D))
+
+	local clean = true
+	for _, W in ipairs(E.worlds) do
+		clean = clean and #W.errors == 0 and #W.violations == 0 and #W.out == 0
+	end
+	check("theme engine: throughout, no error, no message and no field written on a game frame", clean, E.why(D) .. table.concat(D.out, "|"))
+end)
+TOC.guard(function()
 	local WK = { ICON = 136118 }
 	WK.BOOK = {
 		{ 25311, "Corruption", 136118 }, { 11713, "Bane of Agony", 136139 }, { 25309, "Immolate", 135817 }, { 11700, "Drain Life", 136169 },
@@ -114706,6 +118804,169 @@ TOC.guard(function()
 	local backTint = dBand and table.concat(D.rawOf[dBand.segs[1]].bar.tint or {}, ",") or ""
 	check("warlock: band: a change of Theme back to Flat repaints the band in the school colour and drops the skull's rim",
 		has(backTint, "0.62,0.32,1,0.45") and dShade.alpha == 0 and not dSkull.desaturated and dSkull.width == 24 and WK.ok(D), backTint .. " " .. WK.why(D))
+
+	local X = WK.world({ options = { ["unitframes.enabled"] = false, ["windows.theme"] = "dark" }, prep = function(Z)
+		Z.au.itemCount[6265] = 0
+	end })
+	worlds[#worlds + 1] = X
+	X.WL.Toggle("immolate", true)
+	WK.debuffs(X, { [25311] = WK.aura(X, 25311, 12) })
+	X.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-X", 11700)
+	WK.step(X, 0.2)
+	function WK.hx(t)
+		local out = {}
+		for index, v in ipairs(t or {}) do
+			out[index] = string.format("%.3f", v)
+		end
+		return table.concat(out, ",")
+	end
+	function WK.look(W, key)
+		local rec = WK.rec(W, key)
+		local r = function(obj) return W.rawOf[obj] end
+		local tint = r(rec.tint)
+		local edge = rec.dashed and r(rec.dashes[1]) or r(rec.edges[1])
+		return { rec = rec, edge = WK.hx(edge.color), back = WK.hx(r(rec.back).color), tint = tint.shown and WK.hx(tint.color) or "off", glow = r(rec.glow).shown == true,
+			bar = WK.hx(r(rec.bar).bar.tint), barH = r(rec.bar).height, barY = r(rec.bar).points[1] and r(rec.bar).points[1][5], width = r(rec.frame).width,
+			alpha = r(rec.frame).alpha, chan = WK.hx(r(rec.chan).bar.tint) }
+	end
+	function WK.cell(W, look)
+		local edge = W.rawOf[look.edges[1]]
+		return WK.hx(W.rawOf[look.back].color) .. "/" .. (edge.shown and WK.hx(edge.color) or "off")
+	end
+	local on, nx, miss, ch = WK.look(X, "corruption"), WK.look(X, "agony"), WK.look(X, "immolate"), WK.look(X, "drainlife")
+	check("warlock: dark: a DoT that is on has a 1.2 px #9A8FB0 edge over white at 10%, and a 3 px #8FD18A time bar 2 px under it",
+		on.rec.edges == on.rec.sets[1.2] and on.edge == "0.604,0.561,0.690,1.000" and on.back == "1.000,1.000,1.000,0.100" and on.tint == "off" and not on.glow
+		and on.bar == "0.561,0.820,0.541,1.000" and on.barH == 3 and on.barY == -2 and WK.ok(X), on.edge .. " " .. on.back .. " " .. on.bar .. " " .. tostring(on.barH) .. " " .. WK.why(X))
+	check("warlock: dark: the next to cast is 22% larger with a 3 px #FFD166 edge and #FFD166 at 18% over it, with no glow",
+		nx.rec.edges == nx.rec.sets[3] and nx.edge == "1.000,0.820,0.400,1.000" and nx.tint == "1.000,0.820,0.400,0.180" and not nx.glow and nx.width == 78
+		and nx.bar == "1.000,0.820,0.400,1.000", nx.edge .. " " .. nx.tint .. " " .. tostring(nx.width) .. " " .. nx.bar)
+	check("warlock: dark: a missing one has a dashed #C23A6B edge, 4 on and 3 off, #C23A6B at 22% and no time bar",
+		WK.dashed(X, miss.rec) and miss.edge == "0.761,0.227,0.420,1.000" and miss.rec.dashSpec == "64:4:3:1.2" and miss.tint == "0.761,0.227,0.420,0.220" and miss.alpha == 0.75
+		and X.rawOf[miss.rec.bar].alpha == 0, miss.edge .. " " .. tostring(miss.rec.dashSpec) .. " " .. miss.tint)
+	check("warlock: dark: a channel being cast has a 3 px #6FD3FF edge, #6FD3FF at 18% and a #6FD3FF channel bar, with no glow",
+		ch.rec.st.state == "channelling" and ch.rec.edges == ch.rec.sets[3] and ch.edge == "0.435,0.827,1.000,1.000" and ch.tint == "0.435,0.827,1.000,0.180"
+		and ch.chan == "0.435,0.827,1.000,1.000" and not ch.glow, ch.edge .. " " .. ch.tint .. " " .. ch.chan)
+	local pop = X.WL.Panel.popLook
+	local function pr(obj) return X.rawOf[obj] end
+	local popDark = pop ~= nil and pr(pop.void).shown and WK.hx(pr(pop.void).vertex) == "0.071,0.024,0.110,0.700" and WK.hx(pr(pop.shade).vertex) == "0.165,0.059,0.239,0.950"
+		and pr(pop.back).shown and WK.hx(pr(pop.back).color) == "0.102,0.039,0.149,1.000" and pr(pop.edges[1]).shown and WK.hx(pr(pop.edges[1]).color) == "0.231,0.086,0.322,1.000"
+		and pr(pop.base[1]).shown and WK.hx(pr(pop.base[1]).color) == "0.353,0.118,0.471,0.350"
+		and pr(pop.cd).allPoints == pop.ring and WK.hx(pr(pop.cd).cd.swipeColour) == "0.478,0.169,0.702,1.000"
+	check("warlock: dark: the Shadow Trance pop has a #1A0A26 backing, a 1.5 px #3B1652 edge, a two-step void shadow, and a 3 px ring outside it in #5A1E78 at 35% with the live #7A2BB3 ring on it",
+		popDark and WK.ok(X), pop and (WK.hx(pr(pop.shade).vertex) .. " " .. WK.hx(pr(pop.cd).cd.swipeColour)) or "no pop")
+	local auraLook = X.WL.Panel.auraLooks and X.WL.Panel.auraLooks[1]
+	check("warlock: dark: your debuffs on the target are square with white at 8% behind and a 1 px #C8102E edge",
+		auraLook ~= nil and #X.WL.Panel.auraLooks == 10 and WK.cell(X, auraLook) == "1.000,1.000,1.000,0.080/0.784,0.063,0.180,1.000", auraLook and WK.cell(X, auraLook) or "none")
+	function WK.slotLook(W, slot)
+		local raw = W.rawOf[slot.bar]
+		local curve = (W.rawOf[slot.button] or {}).durationText
+		local point = curve and curve.curve and curve.curve.points[1]
+		local low = point and string.format("%.3f,%.3f,%.3f", point[2].r, point[2].g, point[2].b) or "none"
+		return WK.hx(raw.bar.tint) .. "/" .. tostring(raw.height) .. "/" .. tostring(raw.points[1] and raw.points[1][5]) .. "/" .. low
+	end
+	local slotLooks, slotCount = {}, 0
+	for key, slot in pairs(X.WL.Panel.slots) do
+		slotCount = slotCount + 1
+		slotLooks[#slotLooks + 1] = key .. "=" .. WK.slotLook(X, slot)
+	end
+	local darkSlot = "0.561,0.820,0.541,1.000/3/-2/1.000,0.820,0.400"
+	local slotsDark = slotCount > 0
+	for _, line in ipairs(slotLooks) do
+		slotsDark = slotsDark and line:find("=" .. darkSlot, 1, true) ~= nil
+	end
+	check("warlock: dark: the bars under the game's own icons in a fight are #8FD18A, 3 px and 2 px under the icon, and their seconds turn #FFD166 when low",
+		slotsDark and WK.ok(X), table.concat(slotLooks, " ") .. " " .. WK.why(X))
+	X.beginFight()
+	local late = {}
+	X.WL.Panel.InitSlot(late, X.env.CreateFrame("Button", nil, X.env.UIParent))
+	local lateBar = X.rawOf[late.bar]
+	X.endFight()
+	WK.step(X, 0.2)
+	check("warlock: dark: an icon the game first builds in a fight gets the dark bar at once, #8FD18A, 3 px and 2 px under it",
+		WK.hx(lateBar.bar.tint) == "0.561,0.820,0.541,1.000" and lateBar.height == 3 and lateBar.points[1][5] == -2 and late.barSpec == "3:2" and WK.ok(X),
+		WK.hx(lateBar.bar.tint) .. " " .. tostring(lateBar.height) .. " " .. tostring(late.barSpec))
+	local Sx = X.WL.Shards
+	local countRaw, boxRaw = X.rawOf[Sx.count.flatText], X.rawOf[Sx.box]
+	local zeroTone = WK.hx(countRaw.textColour)
+	X.au.itemCount[6265] = 2
+	X.fire("BAG_UPDATE_DELAYED")
+	local twoTone = WK.hx(countRaw.textColour)
+	X.au.itemCount[6265] = 5
+	X.fire("BAG_UPDATE_DELAYED")
+	check("warlock: dark: the Soul Shard count sits in a #C23A6B box at 25%, red #FF6B6B at none, amber #FFD166 when low and white otherwise",
+		boxRaw.shown and WK.hx(boxRaw.color) == "0.761,0.227,0.420,0.250" and zeroTone == "1.000,0.420,0.420" and twoTone == "1.000,0.820,0.400" and WK.hx(countRaw.textColour) == "1.000,1.000,1.000",
+		zeroTone .. " " .. twoTone .. " " .. WK.hx(boxRaw.color))
+	local tapLook = Sx.tap and Sx.tap.look
+	local tapText = tapLook and X.rawOf[tapLook.count]
+	local tapEdge = tapLook and X.rawOf[tapLook.edges[1]].points
+	local tapCell = tapLook and WK.cell(X, tapLook) or "none"
+	X.wk.health = 1000
+	X.fire("UNIT_HEALTH", "player")
+	local tapAmber = tapText and WK.hx(tapText.textColour)
+	X.wk.health = 500
+	X.fire("UNIT_HEALTH", "player")
+	local tapRed = tapText and tapText.text .. ":" .. WK.hx(tapText.textColour)
+	check("warlock: dark: Life Tap has #5AC878 at 20% behind a 1.8 px #5AC878 edge, its count amber #FFD166 at 2 or fewer and red #FF6B6B at 0",
+		tapCell == "0.353,0.784,0.471,0.200/0.353,0.784,0.471,1.000" and tapEdge ~= nil and tapEdge[2][5] == -1.8 and tapAmber == "1.000,0.820,0.400" and tapRed == "0:1.000,0.420,0.420",
+		tapCell .. " " .. tostring(tapAmber) .. " " .. tostring(tapRed))
+	local stoneCell = WK.cell(X, Sx.stones[1].look)
+	local summonCell = WK.cell(X, Sx.summons[1].look)
+	local petCell = WK.cell(X, Sx.pets[1].look)
+	check("warlock: dark: stone and summon cells are white at 7% with a 1 px #7A0A10 edge, the demon's buttons white at 6%",
+		stoneCell == "1.000,1.000,1.000,0.070/0.478,0.039,0.063,1.000" and summonCell == stoneCell and petCell == "1.000,1.000,1.000,0.060/0.478,0.039,0.063,1.000" and WK.ok(X),
+		stoneCell .. " " .. summonCell .. " " .. petCell .. " " .. WK.why(X))
+	X.change("windows.theme", "Flat")
+	WK.step(X, 0.3)
+	on, nx, miss, ch = WK.look(X, "corruption"), WK.look(X, "agony"), WK.look(X, "immolate"), WK.look(X, "drainlife")
+	local flatPanel = on.rec.edges == on.rec.thin and on.edge == "0.000,0.000,0.000,1.000" and on.back == "0.000,0.000,0.000,0.700" and on.tint == "off" and on.bar == "1.000,0.820,0.000,1.000"
+		and on.barH == 6 and on.barY == -3 and nx.rec.edges == nx.rec.bold and nx.edge == "1.000,0.820,0.000,1.000" and nx.glow and nx.tint == "off" and nx.width == 80
+		and WK.dashed(X, miss.rec) and miss.edge == "0.900,0.200,0.200,1.000" and miss.rec.dashSpec == "64:6:4:2" and miss.alpha == 0.45 and miss.tint == "off"
+		and ch.rec.edges == ch.rec.bold and ch.edge == "0.620,0.320,1.000,1.000" and ch.glow and ch.chan == "0.620,0.320,1.000,1.000"
+	local flatPop = not pr(pop.void).shown and not pr(pop.back).shown and not pr(pop.edges[1]).shown and not pr(pop.base[1]).shown
+		and WK.hx(pr(pop.shade).vertex) == "0.220,0.040,0.340,0.950" and pr(pop.cd).allPoints == pop.inner
+		and WK.hx(pr(pop.cd).cd.swipeColour) == "0.620,0.320,1.000,1.000"
+	local flatCells = WK.cell(X, Sx.stones[1].look) == "0.000,0.000,0.000,0.700/off" and WK.cell(X, tapLook) == "0.000,0.000,0.000,0.700/off" and not boxRaw.shown
+		and WK.cell(X, auraLook) == "1.000,1.000,1.000,0.080/off" and not X.rawOf[auraLook.back].shown and tapText.text .. ":" .. WK.hx(tapText.textColour) == "0:0.900,0.200,0.200"
+	check("warlock: a change of Theme back to Flat puts the panel, the pop, the debuff row and the buttons back to their Flat look",
+		flatPanel and flatPop and flatCells and WK.ok(X), tostring(flatPanel) .. tostring(flatPop) .. tostring(flatCells) .. " " .. on.edge .. " " .. nx.edge .. " " .. miss.edge .. " " .. WK.why(X))
+	local flatSlots, flatSlotLooks = slotCount > 0, {}
+	for key, slot in pairs(X.WL.Panel.slots) do
+		local line = WK.slotLook(X, slot)
+		flatSlotLooks[#flatSlotLooks + 1] = key .. "=" .. line
+		flatSlots = flatSlots and line == "1.000,0.820,0.000,1.000/6/-3/1.000,0.700,0.200"
+	end
+	check("warlock: and the bars under the game's own icons go back to gold, 6 px and 3 px under the icon, with amber seconds when low",
+		flatSlots and WK.ok(X), table.concat(flatSlotLooks, " ") .. " " .. WK.why(X))
+	local Y = WK.world()
+	worlds[#worlds + 1] = Y
+	local yRec = Y.WL.Panel.recs[1]
+	local yPop = Y.WL.Panel.popLook
+	local yHidden = not Y.rawOf[yRec.tint].shown and next(yRec.sets) == nil and not Y.rawOf[yPop.void].shown and not Y.rawOf[yPop.back].shown and not Y.rawOf[Y.WL.Shards.box].shown
+		and not Y.rawOf[Y.WL.Shards.stones[1].look.edges[1]].shown and not Y.rawOf[Y.WL.Panel.auraLooks[1].edges[1]].shown and Y.rawOf[yPop.cd].allPoints == Y.WL.Panel.popButton
+	check("warlock: in Flat no dark part is made or shown: no tint, no extra edge sets, no void, backing or ring on the pop, no shard box and no cell or debuff edge",
+		yHidden and WK.ok(Y), tostring(yHidden) .. " " .. WK.why(Y))
+	local LD = WK.world({ options = { ["unitframes.enabled"] = false, ["windows.theme"] = "dark" } })
+	worlds[#worlds + 1] = LD
+	WK.debuffs(LD, { [25311] = WK.aura(LD, 25311, 2.5) })
+	local lowRec = WK.rec(LD, "corruption")
+	local lowText = lowRec and WK.hx(LD.rawOf[lowRec.text].textColour) or "none"
+	check("warlock: dark: out of a fight a DoT about to fall off shows its seconds in #FFD166",
+		lowRec ~= nil and lowRec.st.low and lowText == "1.000,0.820,0.400" and WK.ok(LD), lowText .. " " .. WK.states(LD) .. " " .. WK.why(LD))
+	LD.au.unitAuras.target = nil
+	LD.fire("UNIT_AURA", "target", {})
+	WK.step(LD, 3)
+	LD.beginFight()
+	LD.fire("UNIT_AURA", "target", {})
+	WK.step(LD, 0.3)
+	LD.fire("UNIT_SPELLCAST_SENT", "player", "Mob", "Cast-5-1-1-A", 25311)
+	LD.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-5-1-1-A", 25311)
+	WK.step(LD, 15.7)
+	local fadingDark = WK.rec(LD, "corruption")
+	local warnDark = fadingDark and LD.rawOf[fadingDark.warn[1]]
+	check("warlock: dark: in a fight a DoT about to fall off shows its warn edge over the game's own icon in #FFD166",
+		fadingDark ~= nil and fadingDark.st.low and fadingDark.warnOn and warnDark.shown and WK.hx(warnDark.color) == "1.000,0.820,0.400,1.000" and WK.ok(LD),
+		WK.states(LD) .. " " .. (warnDark and WK.hx(warnDark.color) or "none") .. " " .. WK.why(LD))
+	LD.endFight()
 
 	local N = WK.world({ options = { ["unitframes.enabled"] = false } })
 	worlds[#worlds + 1] = N

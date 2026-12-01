@@ -625,7 +625,7 @@ function C.Entry(index)
 	if not icon then
 		return nil
 	end
-	ns.SetOutline(icon.outline, true, true)
+	ns.SetOutline(ns.ThemeCalm(ns.SetOutlineArea(icon.outline, KEY), "lift"), true, true)
 	local top = Own(CreateFrame("Frame", nil, icon.frame))
 	top:SetAllPoints(icon.frame)
 	top:SetFrameLevel(icon.frame:GetFrameLevel() + 3)
@@ -696,7 +696,7 @@ function C.Plus()
 	local button = Own(CreateFrame("Button", nil, C.panel))
 	button:RegisterForClicks("LeftButtonUp")
 	local plus = { frame = button, plus = true }
-	plus.outline = ns.Outline(button, button)
+	plus.outline = ns.SetOutlineArea(ns.Outline(button, button), KEY)
 	ns.SetOutline(plus.outline, true, true)
 	plus.text = Text(button, K.PLUS_FONT, "CENTER", 0, 0)
 	if plus.text then

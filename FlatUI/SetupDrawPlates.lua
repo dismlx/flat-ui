@@ -1375,6 +1375,12 @@ function P.ThreatTarget(p, spec, o, m, on)
 	end
 	local colour = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[class]
 	colour = type(colour) == "table" and { colour.r, colour.g, colour.b } or { 1, 1, 1 }
+	if ns.ThemeDark ~= nil and ns.ThemeDark() and type(class) == "string" then
+		local tr, tg, tb = ns.ThemeClassTextRGB(class)
+		if tr then
+			colour = { tr, tg, tb }
+		end
+	end
 	local percent = Get("threatValueSize")
 	P.Text(text, P.FONT * m.v, percent, "game", colour, o.face)
 	text:SetText(("[%s]"):format(name))

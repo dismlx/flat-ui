@@ -16,8 +16,15 @@ local K = {
 	TIP_CAST = "Click: cast it.", TIP_TAP = "Click: cast Life Tap. You can cast it %d more times at your health now.", TIP_TAP_PLAIN = "Click: cast Life Tap.",
 	STATUS = "Warlock: Soul Shards: %d. Stones: %s.", STONE_PART = "%s %d",
 	WAIT = "Warlock: the buttons change as the fight ends.",
+	BACK = { 0, 0, 0 }, BACK_A = 0.7, WHITE_TEXT = { 1, 1, 1 },
+	NIGHT = { CELL = { 1, 1, 1 }, CELL_A = 0.07, PET_A = 0.06, TAP = { 0.353, 0.784, 0.471 }, TAP_A = 0.2, TAP_PX = 1.8, EDGE_PX = 1,
+		BOX = { 0.761, 0.227, 0.42 }, BOX_A = 0.25, RED = { 1, 0.42, 0.42 }, AMBER = { 1, 0.82, 0.4 } },
 }
 S.K = K
+
+local function Dark()
+	return ns.ThemeDark ~= nil and ns.ThemeDark() == true
+end
 
 local function Own(object)
 	ns.Own[object] = true
@@ -112,11 +119,61 @@ function S.Placed()
 	end
 end
 
-function S.Look(button, size)
-	local look = { button = button }
+function S.Edges(button, px)
+	local list = {}
+	for index = 1, 4 do
+		local edge = Own(button:CreateTexture(nil, "OVERLAY", nil, 5))
+		edge:Hide()
+		list[index] = edge
+	end
+	list[1]:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+	list[1]:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", 0, -px)
+	list[2]:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, px)
+	list[2]:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+	list[3]:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+	list[3]:SetPoint("BOTTOMRIGHT", button, "BOTTOMLEFT", px, 0)
+	list[4]:SetPoint("TOPLEFT", button, "TOPRIGHT", -px, 0)
+	list[4]:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+	return list
+end
+
+function S.Dress(look)
+	local N = K.NIGHT
+	if not Dark() then
+		look.back:SetColorTexture(K.BACK[1], K.BACK[2], K.BACK[3], K.BACK_A)
+		for _, edge in ipairs(look.edges) do
+			edge:Hide()
+		end
+		return
+	end
+	local back, alpha = N.CELL, N.CELL_A
+	local r, g, b = ns.WindowColour("general.border")
+	if look.kind == "pet" then
+		alpha = N.PET_A
+	elseif look.kind == "tap" then
+		back, alpha = N.TAP, N.TAP_A
+		r, g, b = N.TAP[1], N.TAP[2], N.TAP[3]
+	end
+	look.back:SetColorTexture(back[1], back[2], back[3], alpha)
+	for _, edge in ipairs(look.edges) do
+		edge:SetColorTexture(r, g, b, 1)
+		edge:Show()
+	end
+end
+
+function S.DressAll()
+	for _, look in pairs(S.looks) do
+		S.Dress(look)
+	end
+	S.CountTone(S.shards)
+end
+
+function S.Look(button, size, kind)
+	local look = { button = button, kind = kind or "cell" }
 	look.back = Own(button:CreateTexture(nil, "BACKGROUND"))
 	look.back:SetAllPoints(button)
-	look.back:SetColorTexture(0, 0, 0, 0.7)
+	look.back:SetColorTexture(K.BACK[1], K.BACK[2], K.BACK[3], K.BACK_A)
+	look.edges = S.Edges(button, look.kind == "tap" and K.NIGHT.TAP_PX or K.NIGHT.EDGE_PX)
 	look.icon = Own(button:CreateTexture(nil, "ARTWORK"))
 	look.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
 	look.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
@@ -149,10 +206,11 @@ function S.Look(button, size)
 	look.auto:Hide()
 	button:SetSize(size, size)
 	S.looks[button] = look
+	S.Dress(look)
 	return look
 end
 
-function S.Secure(name, parent, size)
+function S.Secure(name, parent, size, kind)
 	if WL.Fighting() then
 		return nil
 	end
@@ -162,7 +220,7 @@ function S.Secure(name, parent, size)
 	end
 	Own(button)
 	button:RegisterForClicks("AnyUp", "AnyDown")
-	local look = S.Look(button, size)
+	local look = S.Look(button, size, kind)
 	button:SetScript("OnEnter", function()
 		S.Tip(button)
 	end)
@@ -174,9 +232,9 @@ function S.Secure(name, parent, size)
 	return button, look
 end
 
-function S.Plain(parent, size)
+function S.Plain(parent, size, kind)
 	local button = Own(CreateFrame("Frame", nil, parent))
-	local look = S.Look(button, size)
+	local look = S.Look(button, size, kind)
 	return button, look
 end
 
@@ -445,7 +503,7 @@ function S.ApplyPet()
 	for index = 1, K.PET_MAX do
 		local rec = S.pets[index]
 		if not rec then
-			local button, look = S.Secure("FlatUIWarlockPet" .. index, holder, size)
+			local button, look = S.Secure("FlatUIWarlockPet" .. index, holder, size, "pet")
 			if not button then
 				return
 			end
@@ -509,14 +567,17 @@ function S.Taps(id)
 	return math.max(0, math.floor((health - most * keep / 100) / cost))
 end
 
-function S.TapColour(text, n)
-	if n == 0 then
-		text:SetTextColor(K.RED[1], K.RED[2], K.RED[3])
-	elseif n <= 2 then
-		text:SetTextColor(K.AMBER[1], K.AMBER[2], K.AMBER[3])
-	else
-		text:SetTextColor(1, 1, 1)
+function S.Tones()
+	if Dark() then
+		return K.NIGHT.RED, K.NIGHT.AMBER, K.WHITE_TEXT
 	end
+	return K.RED, K.AMBER, K.WHITE_TEXT
+end
+
+function S.TapColour(text, n)
+	local red, amber, white = S.Tones()
+	local tone = n == 0 and red or n <= 2 and amber or white
+	text:SetTextColor(tone[1], tone[2], tone[3])
 end
 
 function S.ApplyTap()
@@ -532,7 +593,7 @@ function S.ApplyTap()
 	holder = S.Holder(K.TAP, K.TAP_SIZE, K.TAP_SIZE)
 	holder:Show()
 	if not S.tap then
-		local button, look = S.Secure("FlatUIWarlockLifeTapButton", holder, K.TAP_SIZE)
+		local button, look = S.Secure("FlatUIWarlockLifeTapButton", holder, K.TAP_SIZE, "tap")
 		if not button then
 			return
 		end
@@ -624,6 +685,10 @@ function S.ApplyCount()
 		if text then
 			text:SetPoint("LEFT", icon, "RIGHT", 6, 0)
 		end
+		local box = Own(frame:CreateTexture(nil, "BACKGROUND"))
+		box:SetAllPoints(frame)
+		box:Hide()
+		S.box = box
 		frame.flatIcon, frame.flatText = icon, text
 		frame:EnableMouse(true)
 		frame:SetScript("OnEnter", function()
@@ -650,17 +715,29 @@ function S.PaintCount(value)
 	local n = value or Count(D.SHARD)
 	S.shards = n
 	frame.flatText:SetText(tostring(n))
+	S.CountTone(n)
+end
+
+function S.CountTone(n)
+	local frame = S.count
+	if not (frame and frame.flatText) then
+		return
+	end
 	local low = WL.Opt("shardsLow")
 	low = ns.Finite(low) and low or 3
+	local red, amber, white = S.Tones()
+	local tone = white
+	S.tone = "white"
 	if n == 0 then
-		frame.flatText:SetTextColor(K.RED[1], K.RED[2], K.RED[3])
-		S.tone = "red"
-	elseif low > 0 and n <= low then
-		frame.flatText:SetTextColor(K.AMBER[1], K.AMBER[2], K.AMBER[3])
-		S.tone = "amber"
-	else
-		frame.flatText:SetTextColor(1, 1, 1)
-		S.tone = "white"
+		tone, S.tone = red, "red"
+	elseif low > 0 and ns.Finite(n) and n <= low then
+		tone, S.tone = amber, "amber"
+	end
+	frame.flatText:SetTextColor(tone[1], tone[2], tone[3])
+	if S.box then
+		local box = K.NIGHT.BOX
+		S.box:SetColorTexture(box[1], box[2], box[3], K.NIGHT.BOX_A)
+		S.box:SetShown(Dark())
 	end
 end
 
@@ -725,6 +802,7 @@ function S.Apply()
 		S.Queue()
 		return
 	end
+	S.DressAll()
 	S.Placed()
 	S.ApplyStones()
 	S.ApplySummons()
@@ -814,7 +892,7 @@ function S.SampleLook()
 		S.sample = frame
 		S.sampleParts = {}
 		local size = S.Size()
-		local function Row(name, list)
+		local function Row(name, list, kind)
 			local x, y = S.Spot(name)
 			local holder = Own(CreateFrame("Frame", nil, frame))
 			holder:SetSize(1, 1)
@@ -824,7 +902,7 @@ function S.SampleLook()
 				holder:SetPoint("BOTTOM", UIParent, "BOTTOM", K.SPOTS[name][1], K.SPOTS[name][2])
 			end
 			for index, item in ipairs(list) do
-				local button, look = S.Plain(holder, size)
+				local button, look = S.Plain(holder, size, kind)
 				button:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", item.x or (index - 1) * (size + K.GAP), item.y or 0)
 				look.icon:SetTexture(item.icon or 134400)
 				if look.count and item.count then
@@ -846,7 +924,7 @@ function S.SampleLook()
 		end
 		Row(K.SUMMONS, summons)
 		local demon = WL.SpellIcon(697)
-		Row(K.PET, { { icon = demon }, { icon = demon }, { icon = demon } })
+		Row(K.PET, { { icon = demon }, { icon = demon }, { icon = demon } }, "pet")
 	end
 	S.sample:Show()
 end

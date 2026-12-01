@@ -374,6 +374,7 @@ chat.spellThreat	0.5.19
 chat.spellTips	0.5.9
 chat.spellTotal	0.5.20
 chat.spellWhen	0.5.19
+chat.tabByWindow	0.5.58
 chat.tabOpacity	0.4.86
 chat.tabs	0.4.82
 chat.targetLine	0.5.6
@@ -840,6 +841,7 @@ general.thickness	0.4.82
 general.whatsNew	0.5.43
 grouptools.enabled	0.5.8
 grouptools.fade	0.5.36
+grouptools.ground	0.5.58
 grouptools.layout	0.5.8
 grouptools.markColours	0.5.35
 grouptools.marks	0.5.8

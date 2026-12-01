@@ -1803,7 +1803,7 @@ local function Acquire(parent)
 		rim[index] = edge
 	end
 	local record = { frame = frame, parent = parent, texture = texture, cooldown = cooldown, top = top, count = count, word = word, rim = rim,
-		outline = ns.Outline(frame, frame), shape = "icon", parts = {}, refused = {}, groups = {}, tint = "red" }
+		outline = ns.SetOutlineArea(ns.Outline(frame, frame), KEY), shape = "icon", parts = {}, refused = {}, groups = {}, tint = "red" }
 	pcall(frame.SetMouseClickEnabled, frame, false)
 	pcall(frame.SetMouseMotionEnabled, frame, false)
 	record.motion = false

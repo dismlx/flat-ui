@@ -1,8 +1,8 @@
-Every setting of the **Group** group of the options window, 86 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Group](Group).
+Every setting of the **Group** group of the options window, 87 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Group](Group).
 
 Pages: [Party cooldowns](#party-cooldowns) · [Threat list](#threat-list) · [Healer mana](#healer-mana) · [Group tools](#group-tools) · [Ping bar](#ping-bar)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.58.
 
 ## Party cooldowns
 
@@ -137,7 +137,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Show the group tools** | On | A row of buttons: the eight raid markers and a clear for your target, a ready check, a role poll and a pull countdown. /flatui move places it. |
+| **Show the group tools** | On | A row of buttons: the eight raid markers and a clear for your target, the eight ground markers and a clear for them, a ready check, a role poll and a pull countdown. /flatui move places it. |
 
 **When it shows**
 
@@ -150,6 +150,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **Raid markers** | On | Left-click puts a marker on your target or takes it off, right-click takes it off. Shift-click marks yourself and Ctrl-click your focus, also in a fight; Shift- or Ctrl-right-click takes theirs off. The marker your target wears lights up in its colour. In a raid only the leader and assistants can mark. |
+| **Ground markers** | On | Left-click a marker, then click a spot on the ground to place it there; right-click takes it away, and the clear button takes them all away, also in a fight. A marker on the ground lights up in its colour. In a party anyone can place them, in a raid only the leader and assistants. |
 | **Ready check** | On | Only the leader or an assistant can start one. During a check it shows how many are ready, and flashes as the last one answers ready; its tooltip names who is not, in class colours. The result stays 8 seconds. |
 | **Sound when all are ready** | None | Plays once as the last member answers ready, with the tick's flash. Picking one plays it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. Needs **Ready check** on. |
 | **Role poll** | On | Asks everyone to pick a role. Only the leader or an assistant can start one. Once anyone in the group has picked a role, an amber number in its corner counts the members with no role, grey while you cannot start a poll. Its tooltip lists who has which role in class colours, who has none, and in a party a missing tank or healer. |
@@ -163,7 +164,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
 | **Button size** | 24 |  |
 | **Spacing** | 3 |  |
 | **Layout** | In a row | Choices: In a row, Markers above the rest, In a column. |
-| **Borders in the marker's colour** | On | Star yellow, circle orange, diamond purple, triangle green, moon silver-blue, square blue, cross red and skull white, as in the game's menu. |
+| **Borders in the marker's colour** | On | Star yellow, circle orange, diamond purple, triangle green, moon silver-blue, square blue, cross red and skull white, as in the game's menu, for the raid and the ground markers. |
 | **Fade until you point at it** | Off | The buttons stay faint until the mouse comes over one, and fade again a second after it leaves; they still take clicks. Full during a ready check or a countdown, also in a fight. |
 
 ## Ping bar

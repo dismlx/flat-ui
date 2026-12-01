@@ -117,8 +117,17 @@ local function Cover(button)
 			overlay:SetAttribute("macrotext", "/reload")
 			overlay:SetAttribute("useOnKeyDown", false)
 			overlay:SetScript("PreClick", function()
-				if befores[button] then
-					pcall(befores[button])
+				local before = befores[button]
+				if not before then
+					return
+				end
+				local ok, go = pcall(before)
+				if not InCombatLockdown() then
+					pcall(overlay.SetAttribute, overlay, "type", (ok and go ~= false) and "macro" or nil)
+				end
+				if not ok then
+					print("Flat UI: the Edit Mode layout could not be saved, so the game did not reload.")
+					geterrorhandler()(go)
 				end
 			end)
 			overlay:SetScript("OnEnter", function(_, ...)

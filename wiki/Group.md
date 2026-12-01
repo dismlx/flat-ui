@@ -203,11 +203,11 @@ A title too wide for the window, with a large **Bar height** or a narrow **Bar w
 
 ## Group tools
 
-**Group tools** adds a row of buttons for your group: the eight raid markers, Skull first, and a clear for your target, then a ready check, a role poll and a pull countdown. `/flatui move` places the row.
+**Group tools** adds a row of buttons for your group: the eight raid markers, Skull first, and a clear for your target, the eight ground markers and a clear for them, then a ready check, a role poll and a pull countdown. `/flatui move` places the row.
 
 ### When it shows
 
-**Show** (**In a group**) can also be **As the leader or an assistant** or **In a group or alone**. A button you cannot use now is greyed, and its tooltip says why, as "Only the leader or an assistant can do this." Under **Buttons**, **Raid markers**, **Ready check**, **Role poll** and **Pull countdown** (all on) turn each part of the row on or off.
+**Show** (**In a group**) can also be **As the leader or an assistant** or **In a group or alone**. A button you cannot use now is greyed, and its tooltip says why, as "Only the leader or an assistant can do this." Under **Buttons**, **Raid markers**, **Ground markers**, **Ready check**, **Role poll** and **Pull countdown** (all on) turn each part of the row on or off.
 
 The buttons are protected by the game, so the row shows, hides or changes only out of a fight. A change made in a fight waits for its end, and with the options window open, chat says "Flat UI: the group tools change when the fight ends."
 
@@ -219,6 +219,13 @@ The buttons are protected by the game, so the row shows, hides or changes only o
 - The button of the marker your target wears lights up in that marker's colour, also in a fight, and its tooltip says a left-click takes it off.
 - The tooltips of the markers and the clear name the game's own marker keys where you bound them.
 - In a raid, only the leader and assistants can mark.
+
+### Ground markers
+
+- **Ground markers** (on) adds the game's eight ground markers after the raid markers, in the same order, Skull first, and a clear for them.
+- Left-click a marker, then click a spot on the ground to place it there. Right-click takes it away, and the clear button, with either button, takes every ground marker away. All of it works in a fight too.
+- A marker that lies on the ground lights up in its colour, as the raid marker your target wears does, and its tooltip says a right-click takes it away. The row checks the ground twice a second while it shows.
+- In a party anyone can place them; in a raid, only the leader and assistants. Alone, or in a raid without lead, the ground markers are greyed and the tooltip says why.
 
 ### Ready check
 
@@ -247,8 +254,8 @@ Under **Flat UI** in the game's Key Bindings, you can bind **Group tools: Ready 
 ### Look
 
 - **Button size** (24) and **Spacing** (3).
-- **Layout** (**In a row**) can also be **Markers above the rest** or **In a column**.
-- **Borders in the marker's colour** (on): each marker's border takes its colour, star yellow, circle orange, diamond purple, triangle green, moon silver-blue, square blue, cross red and skull white.
+- **Layout** (**In a row**) can also be **Markers above the rest**, where the ground markers take a row of their own under the raid markers, or **In a column**.
+- **Borders in the marker's colour** (on): each raid and ground marker's border takes its colour, star yellow, circle orange, diamond purple, triangle green, moon silver-blue, square blue, cross red and skull white.
 - **Fade until you point at it** (off): the buttons stay faint (30%) until the mouse comes over one, come back to full at once, and fade again a second after the mouse leaves. They still take clicks. They stay full during a real ready check or countdown, and while its "Go" shows, in a fight too.
 
 ### Trying it out
@@ -257,7 +264,7 @@ In test mode:
 
 - the tick shows a sample tally of 4/5, with a sample Eli not ready, for 6 seconds, then 5/5 in green with the flash for 4 seconds, again and again. **Sound when all are ready** plays once each time test mode comes on;
 - the pull button counts down from **Countdown length**, again and again, red at the end and flashing with "Go" at each 0;
-- the Skull is lit as a sample target's marker;
+- the Skull is lit as a sample target's marker, and the Square ground marker as a sample marker on the ground;
 - the role poll's tooltip lists sample roles, and its count reads 1 for the sample Kai.
 
 The sample tally and countdown hold still while the test mode bar's **Moving** is off. The samples keep nothing full, so you can try **Fade until you point at it** there.

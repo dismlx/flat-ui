@@ -39,7 +39,7 @@ local hooked = {}
 local postCall = false
 local barOutline
 local BT = { PART = "tooltip health text", EVERY = 0.1, FORMATS = { curmax = "%s / %s", pct = "%.0f%%", curpct = "%s (%.0f%%)" },
-	SIZE = { 70, 130 }, LEAST = 5 }
+	SIZE = { 70, 130 }, LEAST = 5, HOSTILE = 3 }
 
 local function Opt(key)
 	return ns.Get(KEY .. "." .. key)
@@ -70,6 +70,35 @@ local function IsShown(region)
 	return ok and not ns.IsSecret(shown) and shown == true
 end
 
+X.DARK_TIPS = { "FriendsTooltip", "GameNoHeaderTooltip", "GameSmallHeaderTooltip", "SettingsTooltip", "QuickKeybindTooltip" }
+X.FIT = { NAME = "ChatFrame1", WIDE = 0.212, TALL = 0.378, RIGHT = 15, REACH = 64, TOP = 3, TAB = 32, BOX = 32, BOX_GAP = 2, GAP = 3, MIN_W = 250, MIN_H = 120,
+	MOST = 800, NEAR = 0.5, SIZE = { "WidthHundreds", "WidthTensAndOnes", "HeightHundreds", "HeightTensAndOnes" } }
+
+function X.Dark()
+	return type(ns.ThemeDark) == "function" and ns.ThemeDark() == true
+end
+
+function X.Accent()
+	if type(ns.WindowColour) == "function" then
+		return ns.WindowColour("windows.accent")
+	end
+	return ns.Colour("windows.accent")
+end
+
+function X.Backdrop()
+	if type(ns.WindowColour) == "function" then
+		return ns.WindowColour("general.backdrop")
+	end
+	return ns.Colour("general.backdrop")
+end
+
+function X.Themed(outline, glow)
+	if outline ~= nil and type(ns.ThemeOutline) == "function" then
+		return ns.ThemeOutline(outline, glow)
+	end
+	return outline
+end
+
 local function Plate(prefix, hidden)
 	ns.SetHidden(Global(prefix .. "Background"), hidden)
 	for _, part in ipairs(BORDER) do
@@ -79,12 +108,17 @@ end
 
 local function PaintWindow(record)
 	local on = On("frames")
-	local r, g, b = ns.Colour("general.backdrop")
+	local r, g, b = X.Backdrop()
 	local alpha = Opt("opacity") / 100
 	if record.hovered then
 		alpha = math.max(alpha, HOVER_ALPHA)
 	end
 	ns.SetOutlineFill(record.outline, r, g, b, alpha)
+	local er, eg, eb
+	if X.Dark() and Opt("lookOwn") == true then
+		er, eg, eb = ns.Colour(KEY .. ".lookBorder")
+	end
+	ns.SetOutlineColour(record.outline, er, eg, eb)
 	ns.SetOutlineEdges(record.outline, Opt("frameBorder") ~= false)
 	ns.SetOutline(record.outline, on and alpha > 0, on and alpha > 0)
 end
@@ -102,7 +136,7 @@ local function StyleWindow(frame, name)
 	if frames and not record.outline then
 		local background = Global(name .. "Background")
 		if background then
-			record.outline = ns.Outline(frame, background)
+			record.outline = X.Themed(ns.Outline(frame, background))
 			ns.Count(KEY)
 		end
 	end
@@ -132,7 +166,7 @@ local function SelectedColour(tab)
 			return r, g, b
 		end
 	end
-	return ns.Colour("windows.accent")
+	return X.Accent()
 end
 
 local TAB_OTHER = { clear = 0.6, full = 1 }
@@ -283,10 +317,17 @@ local function PaintTab(tab, record)
 		r, g, b = NamedColour()
 	end
 	ns.SetOutlineColour(record.outline, r, g, b)
-	local hr, hg, hb = ns.Colour("windows.accent")
+	if X.Dark() then
+		local br, bg, bb = X.Backdrop()
+		ns.SetOutlineFill(record.outline, br, bg, bb, ns.OutlineBackdropAlpha(record.outline))
+	else
+		ns.SetOutlineFill(record.outline, nil, nil, nil, nil)
+	end
+	local hr, hg, hb = X.Accent()
 	record.hover:SetColorTexture(hr, hg, hb, 0.25)
 	record.hover:SetShown(on)
 	PaintNamed(tab, record, r, g, b)
+	X.KinPaint(tab, record, on)
 end
 
 local function StyleTab(tab, selected)
@@ -306,7 +347,7 @@ local function StyleTab(tab, selected)
 		local hover = tab:CreateTexture(nil, "HIGHLIGHT", nil, 0)
 		ns.Own[hover] = true
 		hover:SetAllPoints(plate)
-		record = { outline = ns.Outline(tab, plate, true), hover = hover, plate = plate }
+		record = { outline = X.Themed(ns.Outline(tab, plate, true)), hover = hover, plate = plate }
 		tabs[tab] = record
 		ns.Count(KEY)
 	end
@@ -316,6 +357,234 @@ local function StyleTab(tab, selected)
 		record.selected = IsShown(tab.ActiveMiddle)
 	end
 	PaintTab(tab, record)
+end
+
+X.KIN = { HIGH = 3, STRIP = { 1, 0.7 }, TINT = { 0.22, 0.1 }, MOST = 5, COMBAT = { 0.85, 0.3, 0.25 },
+	FIRST = { "WHISPER", "BN_WHISPER", "GUILD", "OFFICER", "RAID", "RAID_WARNING", "INSTANCE_CHAT", "BATTLEGROUND", "PARTY", "PARTY_LEADER" },
+	LAST = { "SAY", "YELL", "EMOTE", "SYSTEM" },
+	BROAD = { SAY = true, EMOTE = true, YELL = true, WHISPER = true, PARTY = true, RAID = true, GUILD = true, SYSTEM = true },
+	FOLLOW = { "AddChatWindowMessages", "RemoveChatWindowMessages", "AddChatWindowChannel", "RemoveChatWindowChannel" },
+	EVENTS = { "UPDATE_CHAT_COLOR", "UPDATE_CHAT_WINDOWS", "CHANNEL_UI_UPDATE", "CHAT_MSG_CHANNEL_NOTICE" } }
+
+function X.KinSet(...)
+	local set = {}
+	for _, list in ipairs({ ... }) do
+		for _, group in ipairs(list) do
+			set[group] = true
+		end
+	end
+	return set
+end
+
+X.KIN.SKIP = X.KinSet(X.KIN.FIRST, X.KIN.LAST)
+
+function X.KinWanted()
+	return On("tabs") and Opt("tabByWindow") == true
+end
+
+function X.KinColour(key)
+	local info = Global("ChatTypeInfo")
+	info = info and type(key) == "string" and info[key] or nil
+	if not Usable(info) then
+		return nil
+	end
+	local r, g, b = info.r, info.g, info.b
+	if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+		return { r, g, b }
+	end
+	return nil
+end
+
+function ns.ChatTabKin(key)
+	local colour = key == "COMBAT_LOG" and X.KIN.COMBAT or X.KinColour(key)
+	if colour then
+		return colour[1], colour[2], colour[3]
+	end
+	return nil
+end
+
+function X.KinPack(ok, ...)
+	return ok, select("#", ...), { ... }
+end
+
+function X.KinRead(name, id, step)
+	local list, fn = {}, _G[name]
+	if type(fn) ~= "function" then
+		return list
+	end
+	local ok, n, got = X.KinPack(pcall(fn, id))
+	if not ok then
+		return list
+	end
+	for i = 1, n, step do
+		local value = got[i]
+		if not ns.IsSecret(value) and type(value) == "string" then
+			list[#list + 1] = value
+		end
+	end
+	return list
+end
+
+function X.KinChannel(name)
+	if type(GetChannelName) ~= "function" then
+		return nil
+	end
+	local ok, id = pcall(GetChannelName, name)
+	if ok and ns.Finite(id) and id > 0 then
+		return X.KinColour("CHANNEL" .. math.floor(id))
+	end
+	return nil
+end
+
+function X.KinPick(groups, channels)
+	local K = X.KIN
+	local has, broad = {}, 0
+	for _, group in ipairs(groups) do
+		if not has[group] then
+			has[group] = true
+			broad = broad + (K.BROAD[group] and 1 or 0)
+		end
+	end
+	if broad >= K.MOST then
+		return nil
+	end
+	for _, group in ipairs(K.FIRST) do
+		local colour = has[group] and X.KinColour(group)
+		if colour then
+			return colour
+		end
+	end
+	if #channels > 0 then
+		return #channels == 1 and X.KinChannel(channels[1]) or X.KinColour("CHANNEL")
+	end
+	for _, group in ipairs(groups) do
+		local colour = not K.SKIP[group] and X.KinColour(group)
+		if colour then
+			return colour
+		end
+	end
+	for _, group in ipairs(K.LAST) do
+		local colour = has[group] and X.KinColour(group)
+		if colour then
+			return colour
+		end
+	end
+	return nil
+end
+
+function X.KinCombatLog(frame)
+	if type(IsCombatLog) == "function" then
+		local ok, log = pcall(IsCombatLog, frame)
+		if ok and not ns.IsSecret(log) then
+			return log == true
+		end
+	end
+	local log = Global("COMBATLOG")
+	return log ~= nil and rawequal(log, frame)
+end
+
+function X.KinOf(tab)
+	local ok, name = pcall(tab.GetName, tab)
+	local base = ok and not ns.IsSecret(name) and type(name) == "string" and name:match("^(.+)Tab$")
+	local frame = base and Global(base)
+	if not frame or ns.Forbidden(frame) then
+		return nil
+	end
+	if X.KinCombatLog(frame) then
+		return X.KIN.COMBAT
+	end
+	local temporary, kind = frame.isTemporary, frame.chatType
+	if not ns.IsSecret(temporary) and temporary == true and not ns.IsSecret(kind) and type(kind) == "string" then
+		return X.KinColour(kind)
+	end
+	local okId, id = pcall(frame.GetID, frame)
+	if not okId or not ns.Finite(id) then
+		return nil
+	end
+	return X.KinPick(X.KinRead("GetChatWindowMessages", id, 1), X.KinRead("GetChatWindowChannels", id, 2))
+end
+
+function X.KinText()
+	if type(ns.ThemeDark) == "function" and ns.ThemeDark() == true and type(ns.ThemeTextRGB) == "function" then
+		local r, g, b = ns.ThemeTextRGB()
+		if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+			return r, g, b
+		end
+	end
+	local plain = HIGHLIGHT_FONT_COLOR
+	if Usable(plain) and ns.Finite(plain.r) and ns.Finite(plain.g) and ns.Finite(plain.b) then
+		return plain.r, plain.g, plain.b
+	end
+	return 1, 1, 1
+end
+
+function X.KinLabel(tab, record, want)
+	if record.labelSet or not (want or record.kinLabel) then
+		return
+	end
+	local ok, label = pcall(tab.GetFontString, tab)
+	if not ok or not Usable(label) then
+		return
+	end
+	if want then
+		pcall(label.SetTextColor, label, X.KinText())
+		record.kinLabel = true
+	else
+		record.kinLabel = nil
+		pcall(label.SetTextColor, label, LabelColour(tab))
+	end
+end
+
+function X.KinPaint(tab, record, on)
+	local want = on and Opt("tabByWindow") == true
+	local colour = want and X.KinOf(tab) or nil
+	local kin = record.kin
+	if colour and not kin and record.plate then
+		kin = { strip = tab:CreateTexture(nil, "ARTWORK", nil, 7), tint = tab:CreateTexture(nil, "BACKGROUND", nil, -6) }
+		ns.Own[kin.strip], ns.Own[kin.tint] = true, true
+		kin.tint:SetAllPoints(record.plate)
+		kin.strip:SetPoint("BOTTOMLEFT", record.plate, "BOTTOMLEFT", 0, 0)
+		kin.strip:SetPoint("BOTTOMRIGHT", record.plate, "BOTTOMRIGHT", 0, 0)
+		kin.strip:SetHeight(X.KIN.HIGH)
+		record.kin = kin
+	end
+	if kin then
+		if colour then
+			local which = record.selected and 1 or 2
+			kin.strip:SetColorTexture(colour[1], colour[2], colour[3], X.KIN.STRIP[which])
+			kin.tint:SetColorTexture(colour[1], colour[2], colour[3], X.KIN.TINT[which])
+			local other = TAB_OTHER[Opt("tabOpacity")]
+			local alpha = other and ((record.selected or record.named or Alerting(tab)) and 1 or other) or nil
+			Bright(kin.strip, alpha)
+			Bright(kin.tint, alpha)
+		end
+		kin.strip:SetShown(colour ~= nil)
+		kin.tint:SetShown(colour ~= nil)
+	end
+	record.kinColour = colour
+	X.KinLabel(tab, record, want)
+end
+
+function X.KinLater()
+	if X.kinQueued then
+		return
+	end
+	X.kinQueued = true
+	local function run()
+		X.kinQueued = nil
+		if ns.IsStopped(KEY) then
+			return
+		end
+		local wanted = X.KinWanted()
+		for tab, record in pairs(tabs) do
+			if wanted or record.kin or record.kinLabel then
+				ns.Each(KEY, StyleTab, tab)
+			end
+		end
+	end
+	if not (type(C_Timer) == "table" and type(C_Timer.After) == "function" and pcall(C_Timer.After, 0, run)) then
+		run()
+	end
 end
 
 local function PaintBox(record)
@@ -328,7 +597,7 @@ local function PaintBox(record)
 	if on and record.active then
 		local mode = Opt("inputFocus")
 		if mode == "accent" then
-			r, g, b = ns.Colour("windows.accent")
+			r, g, b = X.Accent()
 		elseif mode ~= "plain" then
 			r, g, b = record.r, record.g, record.b
 		end
@@ -469,7 +738,7 @@ local function StyleBox(box, name)
 		if not On("editbox") then
 			return
 		end
-		record = { outline = ns.Outline(box, box, true), parts = {} }
+		record = { outline = X.Themed(ns.Outline(box, box, true)), parts = {} }
 		for _, suffix in ipairs(BOX_ART) do
 			record.parts[#record.parts + 1] = Global(name .. "EditBox" .. suffix)
 		end
@@ -720,21 +989,60 @@ function ns.TipShades(colour, shading)
 	end
 end
 
-local function PaintFill(outline, on, label)
-	if not on then
-		return nil
-	end
+function ns.TipFill(label)
 	local colour = TIP_COLOURS[Opt("tipBackground")] or TIP_COLOURS.nearblack
-	ns.SetOutlineFill(outline, colour[1], colour[2], colour[3], Opt("tipOpacity") / 100)
+	local alpha = Opt("tipOpacity") / 100
+	if X.Dark() then
+		local r, g, b = X.Backdrop()
+		colour = { r, g, b }
+		if type(ns.WindowOpacity) == "function" then
+			alpha = ns.WindowOpacity(alpha)
+		end
+	end
 	local top, bottom = nil, nil
 	if not label then
 		top, bottom = ns.TipShades(colour, Opt("tipShading"))
 	end
+	return colour[1], colour[2], colour[3], alpha, top, bottom
+end
+
+local function PaintFill(outline, on, label)
+	if not on then
+		return nil
+	end
+	local r, g, b, a, top, bottom = ns.TipFill(label)
+	ns.SetOutlineFill(outline, r, g, b, a)
 	return ns.SetOutlineShade(outline, top, bottom)
 end
 
+function X.TipOn(record)
+	return On("tooltips") and (not record.darkOnly or X.Dark())
+end
+
+function X.TipEdge(outline, r, g, b)
+	if r == nil and X.Dark() and Opt("tipOwn") == true then
+		r, g, b = ns.Colour(KEY .. ".tipBorder")
+	end
+	ns.SetOutlineColour(outline, r, g, b)
+end
+
+function X.TipGlow(record)
+	local outline = record.outline
+	if outline == nil or outline.glow ~= nil or record.glowQueued or not (X.Dark() and X.TipOn(record)) then
+		return
+	end
+	record.glowQueued = true
+	ns.OutOfCombat(function()
+		record.glowQueued = nil
+		if outline.glow == nil and X.Dark() then
+			X.Themed(outline, true)
+		end
+	end)
+end
+
 local function PaintTooltip(tooltip, record)
-	local on = On("tooltips")
+	local on = X.TipOn(record)
+	X.TipGlow(record)
 	Pieces(tooltip, on)
 	ns.SetOutline(record.outline, on, on)
 	shadeRefused[tooltip] = PaintFill(record.outline, on) == false or nil
@@ -756,19 +1064,19 @@ local function PaintTooltip(tooltip, record)
 	else
 		keep = Opt("quality")
 	end
-	if not (on and keep) then
-		ns.SetOutlineColour(record.outline, nil, nil, nil)
+	if not (on and keep and record.edged) then
+		X.TipEdge(record.outline)
 	end
 end
 
-local function BuildTooltip(tooltip)
-	if tips[tooltip] or ns.Forbidden(tooltip) or not On("tooltips") or not Usable(tooltip.NineSlice) then
+local function BuildTooltip(tooltip, darkOnly)
+	if tips[tooltip] or ns.Forbidden(tooltip) or not X.TipOn({ darkOnly = darkOnly }) or not Usable(tooltip.NineSlice) then
 		return
 	end
-	local record = { outline = ns.Outline(tooltip, tooltip, true, "tip") }
+	local record = { outline = X.Themed(ns.Outline(tooltip, tooltip, true, "tip"), X.Dark()), darkOnly = darkOnly or nil }
 	local header = tooltip.CompareHeader
 	if Usable(header) and not ns.Forbidden(header) then
-		record.header = ns.Outline(header, header, nil, "tip")
+		record.header = X.Themed(ns.Outline(header, header, nil, "tip"))
 		record.plate = ns.RegionWithAtlas(header, COMPARE_PLATE)
 		if not record.plate then
 			ns.Note(KEY, "Chat and tooltips: the default label above a comparison tooltip was not found and is still shown.")
@@ -779,18 +1087,18 @@ local function BuildTooltip(tooltip)
 	PaintTooltip(tooltip, record)
 end
 
-local function Tooltip(tooltip)
+local function Tooltip(tooltip, darkOnly)
 	if ns.Forbidden(tooltip) then
 		return
 	end
 	local record = tips[tooltip]
 	if record then
 		PaintTooltip(tooltip, record)
-	elseif On("tooltips") and not queued[tooltip] then
+	elseif X.TipOn({ darkOnly = darkOnly }) and not queued[tooltip] then
 		queued[tooltip] = true
 		ns.OutOfCombat(function()
 			queued[tooltip] = nil
-			ns.Each(KEY, BuildTooltip, tooltip)
+			ns.Each(KEY, BuildTooltip, tooltip, darkOnly)
 		end)
 	end
 end
@@ -798,9 +1106,9 @@ end
 local function Backdrop(tooltip, style)
 	local record = Usable(tooltip) and tips[tooltip]
 	if record then
-		Pieces(tooltip, On("tooltips"))
+		Pieces(tooltip, X.TipOn(record))
 		if not ns.IsSecret(style) and style == nil then
-			ns.SetOutlineColour(record.outline, nil, nil, nil)
+			X.TipEdge(record.outline)
 		end
 	end
 end
@@ -854,7 +1162,7 @@ end
 
 local function Filled(tooltip, data)
 	local record = Usable(tooltip) and tips[tooltip]
-	if not (record and On("tooltips")) then
+	if not (record and X.TipOn(record)) then
 		return
 	end
 	local word, border = Opt("kindWord"), Opt("kindBorder")
@@ -881,8 +1189,9 @@ local function Filled(tooltip, data)
 		r, g, b = unit[1], unit[2], unit[3]
 		record.byKind, record.byUnit = false, true
 	end
+	record.edged = r ~= nil or nil
 	if border or Opt("quality") or record.byUnit then
-		ns.SetOutlineColour(record.outline, r, g, b)
+		X.TipEdge(record.outline, r, g, b)
 	end
 end
 
@@ -1044,7 +1353,11 @@ local function UnitLine(tooltip, lineData)
 	end
 	local line = tooltip.TextLeft1
 	if names and cr and Usable(line) then
-		pcall(line.SetTextColor, line, cr, cg, cb)
+		local tr, tg, tb = ns.ClassTextColourOf(token)
+		if not tr then
+			tr, tg, tb = cr, cg, cb
+		end
+		pcall(line.SetTextColor, line, tr, tg, tb)
 	end
 	if record and mode ~= "plain" then
 		local r, g, b = cr, cg, cb
@@ -1551,6 +1864,7 @@ local function PaintBar(bar)
 	elseif ns.RestoreFill(bar) == false then
 		ns.Note(KEY, "Chat and tooltips: the game refused to put back the default fill of the tooltip health bar.")
 	end
+	BT.Band()
 end
 
 local function BuildBar(bar)
@@ -1558,8 +1872,88 @@ local function BuildBar(bar)
 		return
 	end
 	barOutline = ns.Outline(bar, bar)
+	if barOutline and type(ns.ThemeCalm) == "function" then
+		X.Themed(ns.ThemeCalm(barOutline, "trough"))
+	end
 	ns.Count(KEY)
 	PaintBar(bar)
+end
+
+function BT.Plain(fn, ...)
+	if type(fn) ~= "function" then
+		return nil, true
+	end
+	local ok, value = pcall(fn, ...)
+	if not ok or ns.IsSecret(value) then
+		return nil, false
+	end
+	return value, true
+end
+
+function BT.Palette()
+	if not (X.band and X.Dark() and On("health") and Opt("barHide") ~= true and X.bar.hidden ~= true) then
+		return nil
+	end
+	local token = X.bandToken
+	if type(token) == "string" then
+		local player, plain = BT.Plain(UnitIsPlayer, token)
+		if not plain then
+			return nil
+		end
+		if player == true then
+			local class = BT.Plain(UnitClassBase, token)
+			if type(class) ~= "string" then
+				return nil
+			end
+			return ns.BandFrom(ns.ThemeClassRGB(class))
+		end
+		local denied, readDenied = BT.Plain(UnitIsTapDenied, token)
+		local reaction, readReaction = BT.Plain(UnitReaction, token, "player")
+		if not (readDenied and readReaction) then
+			return nil
+		end
+		if denied ~= true and ns.Finite(reaction) and reaction <= BT.HOSTILE then
+			return ns.BandNamed("hostile")
+		end
+	end
+	local colour = X.barColour
+	if colour then
+		return ns.BandFrom(colour[1], colour[2], colour[3])
+	end
+	local bar = BT.Bar()
+	local ok, r, g, b = false, nil, nil, nil
+	if bar then
+		ok, r, g, b = pcall(bar.GetStatusBarColor, bar)
+	end
+	if ok and ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+		return ns.BandFrom(r, g, b)
+	end
+	return nil
+end
+
+function BT.Band()
+	if X.band then
+		ns.BandPaint(X.band, BT.Palette())
+	end
+end
+
+function BT.MakeBand(bar)
+	if X.band ~= nil or X.bandQueued or not (X.Dark() and On("health")) or type(ns.BandMake) ~= "function" then
+		return
+	end
+	X.bandQueued = true
+	ns.OutOfCombat(function()
+		X.bandQueued = nil
+		if X.band ~= nil or ns.Forbidden(bar) or not X.Dark() then
+			return
+		end
+		local fill = ns.FillRegion(bar)
+		X.band = fill and ns.BandMake(bar, fill) or false
+		if not X.band then
+			ns.Note(KEY, "Chat and tooltips: the tooltip health bar could not take the band and keeps its flat fill.")
+		end
+		ns.Each(KEY, BT.Band)
+	end)
 end
 
 function BT.Mode()
@@ -1577,6 +1971,13 @@ function BT.Size(text)
 		height = BAR_HEIGHT
 	end
 	ns.TextStyle(text, { percent = math.max(BT.SIZE[1], math.min(BT.SIZE[2], (height + 1) * 10)), flags = "OUTLINE" })
+	if X.Dark() and type(ns.ThemeTextRGB) == "function" then
+		pcall(text.SetTextColor, text, ns.ThemeTextRGB())
+		X.barTextDark = true
+	elseif X.barTextDark then
+		pcall(text.SetTextColor, text, 1, 1, 1)
+		X.barTextDark = nil
+	end
 end
 
 function BT.Token(data)
@@ -1734,6 +2135,7 @@ function BT.Pick(tooltip, data)
 		return
 	end
 	X.barColour = nil
+	X.bandToken = X.Dark() and IsData(data, "Unit") and BT.Token(data) or nil
 	local token = BT.Tinted() and IsData(data, "Unit") and BT.Token(data)
 	if token then
 		local r, g, b
@@ -1752,6 +2154,7 @@ function BT.Pick(tooltip, data)
 		end
 	end
 	BT.Tint()
+	BT.Band()
 end
 
 function BT.Hook(bar)
@@ -1787,6 +2190,8 @@ local function HealthBar()
 		X.barColour = nil
 	end
 	BT.Tint()
+	BT.MakeBand(bar)
+	BT.Band()
 end
 
 local function Sizes()
@@ -1895,6 +2300,148 @@ local function ChatLater()
 	end
 end
 
+function X.FitWanted()
+	if not (X.Dark() and On("frames") and ns.Get("movers.enabled") == true and ns.Get("movers.systems") == true) then
+		return false
+	end
+	local spots = type(ns.Spots) == "function" and ns.Spots() or nil
+	local spot = type(spots) == "table" and spots[X.FIT.NAME] or nil
+	return type(spot) == "table" and spot.point == "BOTTOMLEFT" and spot.x == 0 and spot.y == 0
+end
+
+function X.Height(region, fallback)
+	if not Usable(region) then
+		return fallback
+	end
+	local ok, height = pcall(region.GetHeight, region)
+	return ok and ns.Finite(height) and height > 0 and height or fallback
+end
+
+function X.Overhang(frame)
+	local F = X.FIT
+	local back = Global(F.NAME .. "Background")
+	if not back then
+		return F.RIGHT
+	end
+	local okB, right = pcall(back.GetRight, back)
+	local okF, edge = pcall(frame.GetRight, frame)
+	if okB and okF and ns.Finite(right) and ns.Finite(edge) and right > edge and right - edge < F.REACH then
+		return right - edge
+	end
+	return F.RIGHT
+end
+
+function X.Chosen(frame)
+	local keys = type(Enum) == "table" and Enum.EditModeChatFrameSetting
+	local ok, same = pcall(function() return frame.IsSystemSettingDefault end)
+	if type(keys) ~= "table" or not ok or ns.IsSecret(same) or type(same) ~= "function" then
+		return false
+	end
+	for _, name in ipairs(X.FIT.SIZE) do
+		local key = keys[name]
+		if key ~= nil then
+			local okKey, plain = pcall(same, frame, key)
+			if okKey and not ns.IsSecret(plain) and plain == false then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function X.FitSize(frame)
+	local parent = Global("UIParent")
+	if not parent then
+		return nil
+	end
+	local okW, wide = pcall(parent.GetWidth, parent)
+	local okH, tall = pcall(parent.GetHeight, parent)
+	if not (okW and okH and ns.Finite(wide) and ns.Finite(tall) and wide > 0 and tall > 0) then
+		return nil
+	end
+	local F = X.FIT
+	local width = math.floor(wide * F.WIDE + 0.5) - X.Overhang(frame)
+	local buttons = Global(F.NAME .. "ButtonFrame")
+	if buttons and IsShown(buttons) then
+		local ok, size = pcall(buttons.GetWidth, buttons)
+		if ok and ns.Finite(size) and size > 0 then
+			width = width - size - F.GAP
+		end
+	end
+	local top = F.TOP + X.Height(Global(F.NAME .. "Tab"), F.TAB)
+	if Opt("inputPlace") == "above" then
+		top = math.max(top, F.BOX_GAP + X.Height(frame.editBox, F.BOX))
+	end
+	local height = math.floor(tall * F.TALL + 0.5) - top
+	return math.max(F.MIN_W, math.min(F.MOST, width)), math.max(F.MIN_H, math.min(F.MOST, height))
+end
+
+function X.Fit()
+	local frame = Global(X.FIT.NAME)
+	if not frame or ns.Forbidden(frame) or (type(ns.EditModeOpen) == "function" and ns.EditModeOpen()) then
+		return
+	end
+	local okW, w = pcall(frame.GetWidth, frame)
+	local okH, h = pcall(frame.GetHeight, frame)
+	if not (okW and okH and ns.Finite(w) and ns.Finite(h)) then
+		return
+	end
+	local fit, near = X.fit, X.FIT.NEAR
+	if X.Chosen(frame) then
+		X.fit = nil
+		return
+	end
+	if X.FitWanted() then
+		local tw, th = X.FitSize(frame)
+		if not tw then
+			return
+		end
+		if not fit then
+			fit = {}
+			X.fit = fit
+		end
+		if not (fit.tw and math.abs(w - fit.tw) <= near and math.abs(h - fit.th) <= near) then
+			fit.w, fit.h = w, h
+		end
+		fit.tw, fit.th = tw, th
+		if (math.abs(w - tw) > near or math.abs(h - th) > near) and not pcall(frame.SetSize, frame, tw, th) then
+			error("SetSize refused for the chat window", 0)
+		end
+	elseif fit then
+		X.fit = nil
+		if math.abs(w - fit.tw) <= near and math.abs(h - fit.th) <= near and not pcall(frame.SetSize, frame, fit.w, fit.h) then
+			error("SetSize refused for the chat window", 0)
+		end
+	end
+end
+
+function X.FitLater()
+	if X.fitQueued or not (X.fit or X.FitWanted()) then
+		return
+	end
+	X.fitQueued = true
+	ns.OutOfCombat(function()
+		X.fitQueued = nil
+		if not ns.IsStopped(KEY) then
+			ns.Each(KEY, X.Fit)
+		end
+	end)
+end
+
+function X.FitHook()
+	local frame = Global(X.FIT.NAME)
+	if X.fitHooked or not frame or ns.Forbidden(frame) or type(frame.UpdateSystem) ~= "function" or not (X.Dark() and On("frames")) then
+		return
+	end
+	local function later()
+		if not (type(C_Timer) == "table" and type(C_Timer.After) == "function" and pcall(C_Timer.After, 0, X.FitLater)) then
+			X.FitLater()
+		end
+	end
+	X.fitHooked = ns.Follow(frame, "UpdateSystem", later) and true or nil
+	ns.Follow(frame, "SetPointBase", later)
+end
+
 local showHooked, hideHooked, registered = false, false, false
 
 local function Hooks()
@@ -1904,6 +2451,9 @@ local function Hooks()
 	Follow("FCF_StartAlertFlash", TabAlert)
 	Follow("FCF_StopAlertFlash", TabAlert)
 	Follow("FCF_OpenTemporaryWindow", ChatLater)
+	for _, name in ipairs(X.KIN.FOLLOW) do
+		Follow(name, X.KinLater)
+	end
 	Follow("SharedTooltip_SetBackdropStyle", Backdrop)
 	ns.Each(KEY, FollowData)
 	local game = Global("GameTooltip")
@@ -1939,6 +2489,14 @@ local function Refresh()
 			ns.Each(KEY, Tooltip, tooltip)
 		end
 	end
+	for _, name in ipairs(X.DARK_TIPS) do
+		local tooltip = Global(name)
+		if tooltip and (tips[tooltip] or X.Dark()) then
+			ns.Each(KEY, Tooltip, tooltip, true)
+		end
+	end
+	ns.Each(KEY, X.FitHook)
+	X.FitLater()
 	Fonts()
 	ns.Each(KEY, FadeWatch)
 	if not X.queued then
@@ -2021,3 +2579,6 @@ local function Status()
 end
 
 ns.Register(KEY, { label = "Chat and tooltips", Start = Refresh, Refresh = Refresh, Status = Status })
+for _, event in ipairs(X.KIN.EVENTS) do
+	ns.AddEvent(KEY, event, X.KinLater)
+end
