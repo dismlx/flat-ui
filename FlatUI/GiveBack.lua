@@ -166,11 +166,12 @@ function ns.GiveBackNow()
 	local parts = {}
 	if #back > 0 then
 		parts[#parts + 1] = ("gave back the game's own %s."):format(Joined(back))
-	else
+	elseif #kept == 0 then
 		parts[#parts + 1] = "nothing of the game's setup was changed, so there is nothing to give back."
 	end
 	if #kept > 0 then
-		parts[#parts + 1] = ("The game did not take back %s; set it in the game's options."):format(Joined(kept))
+		local text = ("the game did not take back %s; set it in the game's options."):format(Joined(kept))
+		parts[#parts + 1] = #parts == 0 and text or (text:gsub("^%l", string.upper))
 	end
 	if #notes > 0 then
 		local text = Joined(notes)

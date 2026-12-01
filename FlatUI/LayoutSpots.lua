@@ -5,6 +5,7 @@ ns.LayoutSpots = LS
 
 local TOLERANCE = 0.1
 local MODE_FOR = 0.5
+local NEAR = 2
 
 local queue, queued, waiting = {}, false, false
 local pending, refused, kept = {}, {}, {}
@@ -199,6 +200,15 @@ end
 
 local function IdOf(lkey, name, target)
 	return lkey .. "|" .. ("%s|%s|%.3f|%.3f"):format(name, target.point, target.x, target.y)
+end
+
+local function MoveKey(lkey, name)
+	return lkey .. "|" .. name
+end
+
+local function NearMark(mark, target)
+	return type(mark) == "table" and mark.point == target.point and ns.Finite(mark.x) and ns.Finite(mark.y)
+		and math.abs(mark.x - target.x) <= NEAR and math.abs(mark.y - target.y) <= NEAR
 end
 
 local player = nil
@@ -450,8 +460,20 @@ function LS.NoticeText()
 		end
 		return "Reload to keep moved bars in a new Edit Mode layout named Flat UI."
 	end
-	if next(pending) == nil and (next(wr.pending) ~= nil or next(wr.unwrite) ~= nil) then
+	local moved, back = false, false
+	for _, item in pairs(pending) do
+		if item.release then
+			back = true
+		else
+			moved = true
+		end
+	end
+	local writers = next(wr.pending) ~= nil or next(wr.unwrite) ~= nil
+	if not moved and not back and writers then
 		return "Reload to keep bar changes in the Edit Mode layout."
+	end
+	if back and not moved and not writers then
+		return "Reload to give moved bars back to the Edit Mode layout."
 	end
 	return "Reload to keep moved bars in the Edit Mode layout."
 end
@@ -494,24 +516,27 @@ local function BuildNotice()
 	return { frame = frame, button = button, text = text }
 end
 
-local watching = false
+local WATCHED = { "EnterEditMode", "ExitEditMode", "Show", "Hide" }
+local watched = {}
 
 local function EditModeTurned()
 	LS.EditModeChanged()
 end
 
 local function Watch()
-	if watching then
+	if watched.EnterEditMode and watched.ExitEditMode and watched.Show and watched.Hide then
 		return true
 	end
 	local manager = EditModeManagerFrame
 	if type(manager) ~= "table" then
 		return false
 	end
-	local entered = ns.Follow(manager, "EnterEditMode", EditModeTurned) == true
-	local exited = ns.Follow(manager, "ExitEditMode", EditModeTurned) == true
-	watching = entered and exited
-	return watching
+	for _, method in ipairs(WATCHED) do
+		if not watched[method] then
+			watched[method] = ns.Follow(manager, method, EditModeTurned) == true
+		end
+	end
+	return watched.EnterEditMode == true and watched.ExitEditMode == true
 end
 
 local function ShowNotice()
@@ -707,17 +732,17 @@ local function Flush()
 		local row = LS.Entry(entry, frame)
 		local target = Target(frame, item.spot)
 		if row and target and not refused[name] then
-			local id = IdOf(lkey, name, target)
+			local id, key = IdOf(lkey, name, target), MoveKey(lkey, name)
 			if LS.Agrees(row, target) then
 				kept[name] = layoutName
 				if tried then
-					tried[id] = nil
+					tried[id], tried[key] = nil, nil
 				end
 				if pending[name] and not pending[name].release then
 					pending[name] = nil
 					changed = true
 				end
-			elseif tried and tried[id] then
+			elseif tried and (tried[id] or NearMark(tried[key], target)) then
 				refused[name] = true
 				kept[name] = nil
 			else
@@ -1012,22 +1037,28 @@ function LS.CopyRefusal(info, count, entry, existing)
 	return nil
 end
 
-function LS.Apply()
+local function Say(quiet, text)
+	if not quiet then
+		print(text)
+	end
+end
+
+local function Save(quiet)
 	if next(pending) == nil and next(wr.pending) == nil and next(wr.unwrite) == nil then
 		return true
 	end
 	if InCombatLockdown() then
-		print("Reload is for after the fight.")
+		Say(quiet, "Reload is for after the fight.")
 		return false
 	end
 	if ns.EditModeOpen() then
-		print("Close Edit Mode first.")
+		Say(quiet, "Close Edit Mode first.")
 		return false
 	end
 	local info, count, entry = Load()
 	local records = Records()
 	if not info or not records then
-		print("Edit Mode has no layouts to save into right now.")
+		Say(quiet, "Edit Mode has no layouts to save into right now.")
 		return false
 	end
 	local presetLayout = Foreign(entry, info.activeLayout, count)
@@ -1036,7 +1067,7 @@ function LS.Apply()
 	if makeFlat then
 		local why = LS.CopyRefusal(info, count, entry, existing)
 		if why then
-			print(why)
+			Say(quiet, why)
 			return false
 		end
 	end
@@ -1122,7 +1153,7 @@ function LS.Apply()
 			end
 			SaveRefusal()
 			flat.want = false
-			print("Edit Mode did not take the Flat UI layout.")
+			Say(quiet, "Edit Mode did not take the Flat UI layout.")
 		else
 			for name in pairs(wrote) do
 				refused[name] = true
@@ -1134,7 +1165,7 @@ function LS.Apply()
 					triedNow[Mark(id, lkey)] = "refused|" .. (SignOf(wr.list[id]) or "")
 				end
 			end
-			print("Edit Mode did not take the saved bar positions.")
+			Say(quiet, "Edit Mode did not take the saved bar positions.")
 		end
 		Changed()
 		return false
@@ -1144,7 +1175,6 @@ function LS.Apply()
 		if type(char) == "table" then
 			char.layoutGame = { name = Name(entry), kind = entry.layoutType }
 		end
-		pcall(C_EditMode.SetActiveLayout, index)
 		flat.want = false
 		if type(char) == "table" then
 			char.flatLayout = { tried = true }
@@ -1154,7 +1184,7 @@ function LS.Apply()
 	for name, target in pairs(wrote) do
 		kept[name] = layoutName
 		if tried then
-			tried[IdOf(lkey, name, target)] = true
+			tried[MoveKey(lkey, name)] = { point = target.point, x = target.x, y = target.y }
 		end
 	end
 	for id in pairs(wroteBy) do
@@ -1167,6 +1197,18 @@ function LS.Apply()
 		notice.saved = true
 	end
 	Changed()
+	return true
+end
+
+function LS.Apply()
+	return Save(false)
+end
+
+function LS.BeforeReload()
+	if InCombatLockdown() or ns.EditModeOpen() then
+		return true
+	end
+	Save(true)
 	return true
 end
 
@@ -1242,12 +1284,15 @@ function LS.Status()
 		table.sort(labels)
 		lines[#lines + 1] = ("Kept in the Edit Mode layout %s: %s."):format(layoutName, table.concat(labels, ", "))
 	end
-	if flat.state == "refused" then
+	if flat.state == "refused" and flat.existing then
+		lines[#lines + 1] = "Edit Mode keeps the layout Flat UI but did not switch to it: choose Flat UI in Edit Mode to keep moved bars in a fight."
+	elseif flat.state == "refused" then
 		lines[#lines + 1] = "Edit Mode did not keep the Flat UI layout, so moved bars go back to the game's spot in a fight."
-		if type(ns.LayoutTextShow) == "function" then
-			lines[#lines + 1] = "The layout is offered as import text under Movers, Edit Mode layout as text."
-		end
-	elseif flat.state == "elsewhere" and not preset and flat.presetName and ns.Get("movers.presetLayout") == "make" then
+	end
+	if flat.state == "refused" and type(ns.LayoutTextShow) == "function" then
+		lines[#lines + 1] = "The layout is offered as import text under Movers, Edit Mode layout as text."
+	end
+	if flat.state == "elsewhere" and not preset and flat.presetName and ns.Get("movers.presetLayout") == "make" then
 		lines[#lines + 1] = ("Edit Mode layout %s is %s. Choose Flat UI in Edit Mode to keep moved bars in a fight."):format(flat.presetName, flat.mine and "your own" or "a preset")
 	end
 	if preset and flat.state ~= "refused" then
@@ -1337,18 +1382,11 @@ function LS.GiveBack()
 		char.layoutGame = nil
 		return nil, note
 	end
-	local index = Find(info, count, game)
-	if not index or not (C_EditMode and type(C_EditMode.SetActiveLayout) == "function") then
+	if not Find(info, count, game) then
 		return "kept", note
 	end
-	pcall(C_EditMode.SetActiveLayout, index)
-	local ok, now = pcall(C_EditMode.GetLayouts)
-	if ok and type(now) == "table" and now.activeLayout == index then
-		char.layoutGame = nil
-		LS.Invalidate()
-		return "back", note
-	end
-	return "kept", note
+	local choose = ("the Edit Mode layout named Flat UI stays in use; choose %s in Edit Mode to go back to it"):format(game.name)
+	return "kept", note and (note .. ", and " .. choose) or choose
 end
 
 if ns.GiveBackPart then

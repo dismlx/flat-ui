@@ -61898,8 +61898,9 @@ TOC.guard(function()
 			and W.env.FlatUICharDB.layoutGame ~= nil and W.env.FlatUICharDB.layoutGame.name == "Main" and allClean(W), W.em.saves .. " " .. #W.em.saved .. " " .. W.em.active .. " " .. rowText(W, "MainActionBar", 4))
 		check("their own layout: /flatui status lists the layout to give back", has(W.status(), "Edit Mode layout"), W.status())
 		local said = W.slash("giveback")
-		check("their own layout, give back: Main is the active layout again, untouched, out of combat, and the line names it", W.em.active == 4 and rowText(W, "MainActionBar", 4) == mainBefore
-			and has(said, "Edit Mode layout") and has(said, "It is safe to turn Flat UI off now.") and W.env.FlatUICharDB.layoutGame == nil and allClean(W), said .. " " .. W.em.active)
+		check("their own layout, give back: no layout is switched, Main is untouched, and the line names Main to choose in Edit Mode", W.em.active == 5 and table.concat(W.em.calls, ",") == "save"
+			and rowText(W, "MainActionBar", 4) == mainBefore and has(said, "Not given back: the Edit Mode layout named Flat UI stays in use; choose Main in Edit Mode to go back to it.")
+			and has(said, "It is safe to turn Flat UI off now.") and W.env.FlatUICharDB.layoutGame ~= nil and W.env.FlatUICharDB.layoutGame.name == "Main" and allClean(W), said .. " " .. W.em.active)
 		W.drag("Main action bar", 500, 300)
 		W.flush()
 		W.run(0.6)
@@ -62121,8 +62122,8 @@ TOC.guard(function()
 			P.em.saves .. " " .. #payload.layouts)
 		check("bblayout: its row for the bar is not in the default position and holds the spot, and the presets are unchanged", rowText(P, "MainActionBar", 5) == "BOTTOM>UIParent:BOTTOM 0,200 default=false"
 			and rowText(P, "MainActionBar", 1):find("default=true", 1, true) ~= nil and rowText(P, "MainActionBar", 4):find("default=true", 1, true) ~= nil, rowText(P, "MainActionBar", 5))
-		check("bblayout: SetActiveLayout gets the index of the new layout after SaveLayouts, the interface reloads, and the bar is where the layout puts it",
-			table.concat(P.em.calls, ",") == "save,active:5" and P.em.active == 5 and P.reloads == 1 and table.concat(P.em.log, ",") == "save,reload" and atSpot(P, "MainActionBar", SPOT.MainActionBar)
+		check("bblayout: SaveLayouts names the new layout as the one in use and no SetActiveLayout follows, the interface reloads, and the bar is where the layout puts it",
+			table.concat(P.em.calls, ",") == "save" and payload.activeLayout == 5 and P.em.active == 5 and P.reloads == 1 and table.concat(P.em.log, ",") == "save,reload" and atSpot(P, "MainActionBar", SPOT.MainActionBar)
 			and P.env.FlatUICharDB.flatLayout and P.env.FlatUICharDB.flatLayout.tried == true and allClean(P), table.concat(P.em.calls, ",") .. " " .. tostring(P.reloads) .. problems(P))
 		check("bblayout: the record of the write is kept for the Flat UI layout", P.env.FlatUIDB.layoutBefore["2:Flat UI"] ~= nil and P.env.FlatUIDB.layoutBefore["2:Flat UI"].MainActionBar ~= nil, "")
 
@@ -62145,9 +62146,10 @@ TOC.guard(function()
 				X.emApply()
 			end)
 			X.ns.LayoutTextShow = nil
-			check("bblayout: after the reload with a preset still in use the note is cleared, the state is refused, the status says Edit Mode did not keep it, and no second try shows or saves",
+			check("bblayout: after the reload with a preset still in use the note is cleared, the state is refused, the status says Edit Mode keeps the layout but did not switch to it, and no second try shows or saves",
 				X.env.FlatUICharDB.flatLayout.tried == nil and X.ns.LayoutSpots.FlatState() == "refused"
-				and has(X.status(), "Edit Mode did not keep the Flat UI layout, so moved bars go back to the game's spot in a fight.") and not has(X.status(), "is a preset")
+				and has(X.status(), "Edit Mode keeps the layout Flat UI but did not switch to it: choose Flat UI in Edit Mode to keep moved bars in a fight.")
+				and not has(X.status(), "Edit Mode did not keep the Flat UI layout") and not has(X.status(), "is a preset")
 				and not has(X.status(), "The layout is offered as import text") and X.ns.LayoutSpots.ReloadButton() == nil and X.em.saves == 0 and allClean(X), X.status() .. problems(X))
 			check("bblayout: and the bar is marked refused", has(X.status(), "Main action bar: Edit Mode did not take the saved spot"), X.status())
 			check("bblayout: the refusal is saved for the character", X.env.FlatUICharDB.flatLayout.refused == true and X.env.FlatUICharDB.flatLayout.mode == "make", tostring(X.env.FlatUICharDB.flatLayout.refused))
@@ -62171,7 +62173,7 @@ TOC.guard(function()
 				T.emApply()
 			end)
 			check("bblayout: a saved refusal gives no notice, no save and the refused line in a later session", T.ns.LayoutSpots.FlatState() == "refused" and T.ns.LayoutSpots.ReloadButton() == nil and T.em.saves == 0
-				and #T.em.calls == 0 and has(T.status(), "Edit Mode did not keep the Flat UI layout, so moved bars go back to the game's spot in a fight.") and not has(T.status(), "Choose Flat UI in Edit Mode")
+				and #T.em.calls == 0 and has(T.status(), "Edit Mode keeps the layout Flat UI but did not switch to it: choose Flat UI in Edit Mode to keep moved bars in a fight.") and not has(T.status(), "Choose Flat UI in Edit Mode")
 				and T.env.FlatUICharDB.flatLayout.refused == true, T.status())
 			T.fire("PLAYER_ENTERING_WORLD")
 			T.flush()
@@ -62249,7 +62251,7 @@ TOC.guard(function()
 			local EX = mw({ layout = made({ active = 1, flat = true, badName = true }), saved = opt({}, SPOT) })
 			press(EX)
 			check("bblayout: an existing Flat UI layout is written into and none is added", EX.em.saves == 1 and #EX.em.payloads[1].layouts == 5 and #EX.em.saved == 2 and EX.em.saved[2].layoutName == "Flat UI"
-				and rowText(EX, "MainActionBar", 5) == "BOTTOM>UIParent:BOTTOM 0,200 default=false" and table.concat(EX.em.calls, ",") == "save,active:5", EX.em.saves .. " " .. #EX.em.saved)
+				and rowText(EX, "MainActionBar", 5) == "BOTTOM>UIParent:BOTTOM 0,200 default=false" and table.concat(EX.em.calls, ",") == "save" and EX.em.payloads[1].activeLayout == 5, EX.em.saves .. " " .. #EX.em.saved)
 		end
 		do
 			local LV = mw({ layout = PRESET, saved = opt({ ["movers.presetLayout"] = "leave" }, SPOT) })
@@ -62259,7 +62261,8 @@ TOC.guard(function()
 		do
 			local ST = mw({ layout = made({ active = 1, stay = true }), saved = opt({}, SPOT) })
 			press(ST)
-			check("bblayout: a game that keeps the preset in use still gets the list and the request for the layout", ST.em.saves == 1 and table.concat(ST.em.calls, ",") == "save,active:5" and ST.em.active == 1,
+			check("bblayout: a game that keeps the preset in use still gets the list, with the new layout named as the one in use and no SetActiveLayout", ST.em.saves == 1 and table.concat(ST.em.calls, ",") == "save"
+				and ST.em.payloads[1].activeLayout == 5 and ST.em.active == 1,
 				table.concat(ST.em.calls, ","))
 		end
 	end)
@@ -62666,6 +62669,210 @@ TOC.guard(function()
 			local row = { settings = { { setting = SECRET, value = 3 } } }
 			S.ns.LayoutSpots.SetField(row, 13, 2)
 			check("layout field: a value is not added next to a withheld setting id that may be the same field", #row.settings == 1 and rawequal(row.settings[1].setting, SECRET) and row.settings[1].value == 3, #row.settings)
+		end
+	end)
+
+	TOC.guard(function()
+		local FLATIN = { systems = true, bars = true, layouts = { active = 5, flat = true } }
+		local GROUP = { showPartyPets = "1", raidFramesDisplayClassColor = "0", raidFramesDisplayPowerBars = "1" }
+		local SIMPLE = { ["unitframes.enabled"] = true, ["unitframes.groupGame"] = "simple" }
+		local function keep(v)
+			if type(v) ~= "table" or rawequal(v, SECRET) then
+				return v
+			end
+			local c = {}
+			for k, x in pairs(v) do
+				c[k] = keep(x)
+			end
+			return c
+		end
+		local function forever(R)
+			R.env.GetBuildInfo = function() return "1.60.1", "60001", "Oct 1 2026", 16001 end
+		end
+		local function overlayOn(W, button)
+			for _, f in ipairs(W.addonFrames) do
+				local raw = W.rawOf[f]
+				if raw and raw.attributes and raw.attributes.macrotext == "/reload" and raw.scripts and raw.scripts.PreClick and button ~= nil and W.rawOf[raw.parent] == W.rawOf[button] then
+					return f
+				end
+			end
+		end
+		local function preClick(W, overlay)
+			if overlay == nil then
+				return false
+			end
+			W.inReloadClick = true
+			local ok = pcall(W.rawOf[overlay].scripts.PreClick, overlay, "LeftButton", false)
+			W.inReloadClick = false
+			W.flush()
+			return ok
+		end
+		local function typeOf(W, overlay)
+			if overlay == nil then
+				return "none"
+			end
+			return W.rawOf[overlay].attributes.type
+		end
+		local function plainReload(W)
+			local button = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+			W.ns.SecureReload(button)
+			W.flush()
+			return overlayOn(W, button)
+		end
+		local function groupWrites(W)
+			local n = 0
+			for _, write in ipairs(W.cvarWrites) do
+				if GROUP[write.name] then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		local function actives(W)
+			local n = 0
+			for _, call in ipairs(W.em.calls) do
+				if call:sub(1, 7) == "active:" then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		local function moved(W)
+			W.slash("move")
+			W.drag("Main action bar", 400, 300)
+			W.flush()
+			W.run(0.6)
+		end
+		local function watchOpen(R)
+			R.opened = 0
+			local em = R.env.EditModeManagerFrame
+			for _, method in ipairs({ "Show", "SetShown", "EnterEditMode" }) do
+				local inner = em[method]
+				if type(inner) == "function" then
+					rawset(em, method, function(self, ...)
+						if not R.byTest and (method ~= "SetShown" or (...) == true) then
+							R.opened = R.opened + 1
+						end
+						return inner(self, ...)
+					end)
+				end
+			end
+			local show = R.env.ShowUIPanel
+			R.env.ShowUIPanel = function(frame, ...)
+				if rawequal(frame, em) then
+					R.opened = R.opened + 1
+				end
+				if show then
+					return show(frame, ...)
+				end
+			end
+		end
+		local function carried(W)
+			return keep({ db = W.env.FlatUIDB, char = W.env.FlatUICharDB, saved = W.em.saved, active = W.em.active,
+				cvars = { showPartyPets = W.cvars.showPartyPets, raidFramesDisplayClassColor = W.cvars.raidFramesDisplayClassColor, raidFramesDisplayPowerBars = W.cvars.raidFramesDisplayPowerBars } })
+		end
+		local function later(carry, layout, options, prep)
+			local W = mwBefore({ layout = layout, saved = carry and keep(carry.db) or opt(options or SIMPLE, SPOT), char = carry and keep(carry.char) or nil,
+				cvars = carry and keep(carry.cvars) or keep(GROUP) }, function(R)
+				if carry then
+					R.em.saved, R.em.active = keep(carry.saved), carry.active
+				end
+				if prep then
+					prep(R)
+				end
+			end)
+			W.run(0.1)
+			W.fire("PLAYER_ENTERING_WORLD")
+			W.flush()
+			W.run(0.6)
+			return W
+		end
+
+		do
+			local E = mw({ layout = FLATIN })
+			moved(E)
+			local before = noticeShown(E)
+			E.manager.editModeActive = true
+			E.blizzard(function()
+				E.env.EditModeManagerFrame:Show()
+			end)
+			E.flush()
+			local hidden = not noticeShown(E)
+			E.manager.editModeActive = false
+			E.blizzard(function()
+				E.env.EditModeManagerFrame:Hide()
+			end)
+			E.flush()
+			check("editmode open: the moved-bars line hides as the Edit Mode window shows, also when the game's entry into Edit Mode stopped with an error, and comes back as it hides",
+				before and hidden and noticeShown(E) and E.em.saves == 0, tostring(before) .. " " .. tostring(hidden) .. " " .. tostring(noticeShown(E)))
+		end
+		do
+			local R = mw({ layout = FLATIN })
+			moved(R)
+			reload(R)
+			R.ns.Set("movers.enabled", false)
+			R.flush()
+			R.run(0.6)
+			check("editmode notice: with Movers off and only a saved bar to give back, the line says Reload gives moved bars back to the Edit Mode layout",
+				noticeShown(R) and R.textFrame("Reload to give moved bars back to the Edit Mode layout.") ~= nil and R.textFrame("Reload to keep moved bars in the Edit Mode layout.") == nil,
+				tostring(noticeShown(R)) .. " " .. tostring(R.ns.LayoutSpots.NoticeText()))
+		end
+		do
+			local B = mw({ layout = FLATIN })
+			moved(B)
+			local quiet, lines = B.ns.LayoutSpots.BeforeReload, #B.out
+			B.combat = true
+			local fight = quiet ~= nil and quiet()
+			B.combat = false
+			B.manager.editModeActive = true
+			local open = quiet ~= nil and quiet()
+			B.manager.editModeActive = false
+			check("before reload: in a fight or with Edit Mode open the quiet save skips, says nothing and never stops the reload", fight == true and open == true and B.em.saves == 0 and #B.out == lines,
+				tostring(fight) .. " " .. tostring(open) .. " " .. B.em.saves .. " " .. outText(B))
+			B.inReloadClick = true
+			local done = quiet ~= nil and quiet()
+			B.inReloadClick = false
+			B.flush()
+			check("before reload: otherwise it saves the bar waiting into the Edit Mode layout once and says nothing", done == true and B.em.saves == 1 and #B.out == lines
+				and B.ns.LayoutSpots.Agrees(B.emRow("MainActionBar"), { point = entry(B, "MainActionBar").point, x = entry(B, "MainActionBar").x, y = entry(B, "MainActionBar").y }) and allClean(B),
+				tostring(done) .. " " .. B.em.saves .. " " .. outText(B) .. problems(B))
+		end
+		do
+			local DROPS = { systems = true, bars = true, layouts = { active = 5, flat = true, refuse = true } }
+			local function shifted(carry, by)
+				for _, profile in pairs(carry.db.profiles or {}) do
+					local spot = type(profile) == "table" and type(profile.movers) == "table" and profile.movers.MainActionBar
+					if type(spot) == "table" then
+						spot.y = spot.y + by
+					end
+				end
+				return carry
+			end
+			local function markOf(W)
+				return (W.env.FlatUIDB.layoutTried or {})["2:Flat UI|MainActionBar"]
+			end
+			local M1 = later(nil, DROPS, {})
+			local offered = noticeShown(M1)
+			reload(M1)
+			local mark = markOf(M1)
+			check("move marks: a saved bar is marked by its layout and name, with the spot written", offered and M1.em.saves == 1 and type(mark) == "table" and mark.point == "BOTTOM"
+				and near(mark.x, 0, 1e-6) and near(mark.y, 200, 1e-6), tostring(offered) .. " " .. M1.em.saves .. " " .. tostring(mark))
+			local M2 = later(shifted(carried(M1), 0.5), DROPS)
+			check("move marks: when the game drops the row and the spot is half a unit off in the next session, the bar is refused with no line and nothing saved",
+				not noticeShown(M2) and M2.em.saves == 0 and has(M2.status(), "Main action bar: Edit Mode did not take the saved spot, so it goes back to the game's spot in a fight.") and allClean(M2),
+				tostring(noticeShown(M2)) .. " " .. M2.status())
+			local M3 = later(shifted(carried(M2), 50), DROPS)
+			local offered3 = noticeShown(M3)
+			reload(M3)
+			local mark3 = markOf(M3)
+			check("move marks: a move of 50 units is a real move: the line is offered once and the click saves it, with the mark at the new spot", offered3 and M3.em.saves == 1
+				and type(mark3) == "table" and near(mark3.y, 250.5, 1e-6), tostring(offered3) .. " " .. M3.em.saves .. " " .. tostring(mark3 and mark3.y))
+			local M4 = later(carried(M3), DROPS)
+			check("move marks: and when the game drops it again the session after gives no line and saves nothing", not noticeShown(M4) and M4.em.saves == 0, tostring(noticeShown(M4)))
+			local legacy = carried(M1)
+			legacy.db.layoutTried = { ["2:Flat UI|MainActionBar|BOTTOM|0.000|200.000"] = true }
+			local L = later(legacy, DROPS)
+			check("move marks: a mark an older version saved for the exact spot is still honoured: no line and nothing saved", not noticeShown(L) and L.em.saves == 0, tostring(noticeShown(L)))
 		end
 	end)
 
