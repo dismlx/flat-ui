@@ -1285,7 +1285,7 @@ def loop_over_list(f, k):
 
 
 AREAS = [
-    ("core", "Core and settings", """Config Core GiveBack TaintScan Scale Fonts Fade LayoutSpots LayoutText ConfigGame Options Reload
+    ("core", "Core and settings", """Config Core GiveBack TaintScan Scale Fonts Fade LayoutSpots EditModeFit LayoutText ConfigGame Options Reload
         Panel ProfileSwitch ProfileShare PanelLook PanelCards PanelSamples PanelColour PanelTrust PanelSearch PanelNav
         PanelTabs PanelHome PanelPreview PanelNew WhatsNewData WhatsNew TestMode TestUnits TestHud"""),
     ("setup", "Setup", "SetupSteps SetupProfiles SetupStops Setup SetupWalk SetupWelcome SetupBars"),
