@@ -2,7 +2,7 @@ Every setting of the **Chat and windows** group of the options window, 138 in al
 
 Pages: [Chat](#chat) · [Tooltips](#tooltips) · [Windows](#windows)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.57.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.58.
 
 ## Chat
 
