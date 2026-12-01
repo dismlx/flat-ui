@@ -12,6 +12,7 @@ local K = {
 	GAME_SUFFIX = "|cff416380",
 	DARK_SUFFIX = "|cff7a0a10",
 	ART = "battlenet%-friends%-main",
+	FILE = { "GetTextureFilePath", "GetTexture" },
 	ROWS = "FriendsFrame_UpdateFriendButton",
 	INVITES = { "FriendsFrame_UpdateFriendInviteButton", "FriendsFrame_UpdatePartyInviteButton" },
 	HEADER = "FriendsFrame_CheckBattlenetStatus",
@@ -20,7 +21,7 @@ local K = {
 local rows = setmetatable({}, { __mode = "k" })
 local invites = setmetatable({}, { __mode = "k" })
 local entered = setmetatable({}, { __mode = "k" })
-local S = { hooked = false, header = nil, art = nil, tip = nil }
+local S = { hooked = false, header = nil, art = nil, tip = nil, followed = {} }
 
 local function Usable(value)
 	return value ~= nil and not ns.IsSecret(value) and type(value) == "table" and not ns.Forbidden(value)
@@ -186,28 +187,39 @@ local function Invite(button)
 	end
 end
 
+local function Named(region)
+	for _, method in ipairs(K.FILE) do
+		local okFile, file = pcall(region[method], region)
+		if okFile and not ns.IsSecret(file) and type(file) == "string" and file:lower():find(K.ART) then
+			return true
+		end
+	end
+	return false
+end
+
 local function Art(frame)
-	if S.art ~= nil then
-		return S.art or nil
+	if S.art then
+		return S.art
 	end
 	local ok, regions = pcall(function() return { frame:GetRegions() } end)
 	local found, only, count = nil, nil, 0
 	for _, region in ipairs(ok and regions or {}) do
-		local okType, kind = pcall(region.GetObjectType, region)
-		local okLayer, layer = pcall(region.GetDrawLayer, region)
-		if Usable(region) and okType and kind == "Texture" and okLayer and layer == "BACKGROUND" then
-			count = count + 1
-			only = region
-			local okFile, file = pcall(region.GetTexture, region)
-			if okFile and not ns.IsSecret(file) and type(file) == "string" and file:lower():find(K.ART) then
-				found = region
+		if Usable(region) and not ns.Own[region] then
+			local okType, kind = pcall(region.GetObjectType, region)
+			local okLayer, layer = pcall(region.GetDrawLayer, region)
+			if okType and kind == "Texture" and okLayer and layer == "BACKGROUND" then
+				count = count + 1
+				only = region
+				if not found and Named(region) then
+					found = region
+				end
 			end
 		end
 	end
 	if not found and count == 1 then
 		found = only
 	end
-	S.art = found or false
+	S.art = found
 	return found
 end
 
@@ -267,12 +279,19 @@ local function Hook()
 	if S.hooked then
 		return
 	end
-	S.hooked = true
-	ns.FollowGlobal(K.ROWS, Each(Row))
-	for _, name in ipairs(K.INVITES) do
-		ns.FollowGlobal(name, Each(Invite))
+	local done = true
+	local function follow(name, fn)
+		if not S.followed[name] then
+			S.followed[name] = ns.FollowGlobal(name, Each(fn)) == true or nil
+		end
+		done = done and S.followed[name] == true
 	end
-	ns.FollowGlobal(K.HEADER, Each(Header))
+	follow(K.ROWS, Row)
+	for _, name in ipairs(K.INVITES) do
+		follow(name, Invite)
+	end
+	follow(K.HEADER, Header)
+	S.hooked = done
 end
 
 local function Listed(button)

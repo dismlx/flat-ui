@@ -71,8 +71,8 @@ local function IsShown(region)
 end
 
 X.DARK_TIPS = { "FriendsTooltip", "GameNoHeaderTooltip", "GameSmallHeaderTooltip", "SettingsTooltip", "QuickKeybindTooltip" }
-X.FIT = { NAME = "ChatFrame1", WIDE = 0.212, TALL = 0.378, SIDE = 2, TOP = 3, TAB = 32, BOX = 32, BOX_GAP = 2, GAP = 3, MIN_W = 250, MIN_H = 120, MOST = 800,
-	NEAR = 0.5 }
+X.FIT = { NAME = "ChatFrame1", WIDE = 0.212, TALL = 0.378, RIGHT = 15, REACH = 64, TOP = 3, TAB = 32, BOX = 32, BOX_GAP = 2, GAP = 3, MIN_W = 250, MIN_H = 120,
+	MOST = 800, NEAR = 0.5, SIZE = { "WidthHundreds", "WidthTensAndOnes", "HeightHundreds", "HeightTensAndOnes" } }
 
 function X.Dark()
 	return type(ns.ThemeDark) == "function" and ns.ThemeDark() == true
@@ -835,7 +835,7 @@ local function PaintTooltip(tooltip, record)
 	else
 		keep = Opt("quality")
 	end
-	if not (on and keep) then
+	if not (on and keep and record.edged) then
 		X.TipEdge(record.outline)
 	end
 end
@@ -960,6 +960,7 @@ local function Filled(tooltip, data)
 		r, g, b = unit[1], unit[2], unit[3]
 		record.byKind, record.byUnit = false, true
 	end
+	record.edged = r ~= nil or nil
 	if border or Opt("quality") or record.byUnit then
 		X.TipEdge(record.outline, r, g, b)
 	end
@@ -2087,6 +2088,38 @@ function X.Height(region, fallback)
 	return ok and ns.Finite(height) and height > 0 and height or fallback
 end
 
+function X.Overhang(frame)
+	local F = X.FIT
+	local back = Global(F.NAME .. "Background")
+	if not back then
+		return F.RIGHT
+	end
+	local okB, right = pcall(back.GetRight, back)
+	local okF, edge = pcall(frame.GetRight, frame)
+	if okB and okF and ns.Finite(right) and ns.Finite(edge) and right > edge and right - edge < F.REACH then
+		return right - edge
+	end
+	return F.RIGHT
+end
+
+function X.Chosen(frame)
+	local keys = type(Enum) == "table" and Enum.EditModeChatFrameSetting
+	local ok, same = pcall(function() return frame.IsSystemSettingDefault end)
+	if type(keys) ~= "table" or not ok or ns.IsSecret(same) or type(same) ~= "function" then
+		return false
+	end
+	for _, name in ipairs(X.FIT.SIZE) do
+		local key = keys[name]
+		if key ~= nil then
+			local okKey, plain = pcall(same, frame, key)
+			if okKey and not ns.IsSecret(plain) and plain == false then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function X.FitSize(frame)
 	local parent = Global("UIParent")
 	if not parent then
@@ -2098,7 +2131,7 @@ function X.FitSize(frame)
 		return nil
 	end
 	local F = X.FIT
-	local width = math.floor(wide * F.WIDE + 0.5) - 2 * F.SIDE
+	local width = math.floor(wide * F.WIDE + 0.5) - X.Overhang(frame)
 	local buttons = Global(F.NAME .. "ButtonFrame")
 	if buttons and IsShown(buttons) then
 		local ok, size = pcall(buttons.GetWidth, buttons)
@@ -2116,7 +2149,7 @@ end
 
 function X.Fit()
 	local frame = Global(X.FIT.NAME)
-	if not frame or ns.Forbidden(frame) or X.fitGiven then
+	if not frame or ns.Forbidden(frame) or (type(ns.EditModeOpen) == "function" and ns.EditModeOpen()) then
 		return
 	end
 	local okW, w = pcall(frame.GetWidth, frame)
@@ -2125,18 +2158,9 @@ function X.Fit()
 		return
 	end
 	local fit, near = X.fit, X.FIT.NEAR
-	if type(ns.EditModeOpen) == "function" and ns.EditModeOpen() then
-		if fit then
-			fit.open = true
-		end
+	if X.Chosen(frame) then
+		X.fit = nil
 		return
-	end
-	if fit and fit.open then
-		fit.open = nil
-		if math.abs(w - fit.tw) > near or math.abs(h - fit.th) > near then
-			X.fit, X.fitGiven = nil, true
-			return
-		end
 	end
 	if X.FitWanted() then
 		local tw, th = X.FitSize(frame)
@@ -2177,14 +2201,16 @@ end
 
 function X.FitHook()
 	local frame = Global(X.FIT.NAME)
-	if X.fitHooked or not frame or ns.Forbidden(frame) or type(frame.UpdateSystem) ~= "function" or not X.FitWanted() then
+	if X.fitHooked or not frame or ns.Forbidden(frame) or type(frame.UpdateSystem) ~= "function" or not (X.Dark() and On("frames")) then
 		return
 	end
-	X.fitHooked = ns.Follow(frame, "UpdateSystem", function()
+	local function later()
 		if not (type(C_Timer) == "table" and type(C_Timer.After) == "function" and pcall(C_Timer.After, 0, X.FitLater)) then
 			X.FitLater()
 		end
-	end) and true or nil
+	end
+	X.fitHooked = ns.Follow(frame, "UpdateSystem", later) and true or nil
+	ns.Follow(frame, "SetPointBase", later)
 end
 
 local showHooked, hideHooked, registered = false, false, false

@@ -56830,6 +56830,14 @@ TOC.guard(function()
 				r.name:SetTextColor(0.5, 0.5, 0.5)
 			end
 		end
+		local inv, ir = W.B(ui, nil, { name = "FriendsFrameFriendInviteButton1", objectType = "Button" })
+		ir.Background = FK.region(W, inv, { layer = "BACKGROUND" })
+		ir.Name = FK.region(W, inv, { kind = "FontString" })
+		F.invite = { button = inv, back = ir.Background, name = ir.Name }
+		env.FriendsFrame_UpdateFriendInviteButton = function(button)
+			W.rawOf[button].Background:SetColorTexture(0, 0.694, 0.941, 0.05)
+			W.rawOf[button].Name:SetTextColor(0.510, 0.773, 1)
+		end
 		local frame, fr = W.B(ui, nil, { name = "FriendsFrameBattlenetFrame" })
 		env.FriendsFrameBattlenetFrame = frame
 		F.art, F.artRaw = FK.region(W, frame, { layer = "BACKGROUND" })
@@ -56846,6 +56854,7 @@ TOC.guard(function()
 		W.game("FriendsFrame_UpdateFriendButton", F.rows.bnet.button, { buttonType = 2, kind = "bnet" })
 		W.game("FriendsFrame_UpdateFriendButton", F.rows.wow.button, { buttonType = 1, kind = "wow" })
 		W.game("FriendsFrame_UpdateFriendButton", F.rows.offline.button, { buttonType = 2, kind = "offline" })
+		W.game("FriendsFrame_UpdateFriendInviteButton", F.invite.button)
 		W.game("FriendsFrame_CheckBattlenetStatus")
 	end
 	function FK.row(W, row)
@@ -56873,13 +56882,30 @@ TOC.guard(function()
 		art.desaturated == true and FK.rgb(art.vertex) == FK.TINT and FK.rgb(tag.textColour) == FK.CRIMSON and tag.text == "Jon|cff7a0a10#1234|r"
 		and FK.rgb(W.rawOf[F.header].textColour) == FK.CRIMSON and FK.rgb(W.rawOf[F.text].textColour) == FK.TEXT and icon.desaturated == true and FK.rgb(icon.vertex) == FK.CRIMSON,
 		tostring(art.desaturated) .. " " .. FK.rgb(art.vertex) .. " " .. FK.rgb(tag.textColour) .. " " .. tostring(tag.text))
+	local invite = FK.row(W, F.invite)
 	W.change("windows.theme", "Flat")
 	W.flush()
+	local inviteFlat = FK.row(W, F.invite)
+	W.game("FriendsFrame_UpdateFriendInviteButton", F.invite.button)
+	check("friends: a Battle.net invite row is tinted #7A0A10 at 18% with a #C8102E name in Starcaller Dark Side, and has the game's blue back in Flat",
+		invite == FK.TINT .. "@0.18 " .. FK.CRIMSON and inviteFlat == "0.000,0.694,0.941@0.05 " .. FK.BLUE and FK.row(W, F.invite) == inviteFlat
+		and #W.errors == 0 and #W.violations == 0, invite .. " | " .. inviteFlat)
 	bnet = FK.row(W, F.rows.bnet)
 	check("friends: back to Flat: the game's blue on the row, the header and the tooltip, with no reload",
 		bnet == "0.000,0.694,0.941@0.05 " .. FK.BLUE and art.desaturated == false and FK.rgb(art.vertex) == "1.000,1.000,1.000" and FK.rgb(tag.textColour) == FK.TAG
 		and tag.text == "Jon|cff416380#1234|r" and FK.rgb(W.rawOf[F.text].textColour) == FK.TAG and icon.desaturated == false and #W.errors == 0 and #W.violations == 0,
 		bnet .. " " .. tostring(tag.text))
+	local H = world({ saved = { options = { ["windows.theme"] = "dark" } } })
+	local HF = FK.build(H)
+	H.rawOf[HF.art].file = 136235
+	local own = FK.region(H, H.env.FriendsFrameBattlenetFrame, { layer = "BACKGROUND" })
+	H.ns.Own[own] = true
+	H.login()
+	H.flush()
+	FK.paint(H, HF)
+	check("friends: header art the game hands back as a file number is still found, and the addon's own backdrop next to it is left alone",
+		H.rawOf[HF.art].desaturated == true and FK.rgb(H.rawOf[HF.art].vertex) == FK.TINT and H.rawOf[own].desaturated ~= true
+		and FK.rgb(H.rawOf[own].vertex) == "1.000,1.000,1.000" and #H.errors == 0 and #H.violations == 0, tostring(H.rawOf[HF.art].desaturated))
 	local O, OF = FK.make({ options = { ["windows.theme"] = "dark", ["windows.social"] = false } })
 	local L, LF = FK.make({ options = {} })
 	check("friends: Friends, channels and raid off, or the Flat theme: nothing is painted", FK.row(O, OF.rows.bnet) == "0.000,0.694,0.941@0.05 " .. FK.BLUE
@@ -56896,7 +56922,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local function sized(saved)
+	local function sized(saved, system)
 		local W = world({ saved = saved })
 		W.uiInner.width, W.uiInner.height = 1920, 1080
 		W.rawOf[W.env.ChatFrame1ButtonFrame].width = 29
@@ -56906,6 +56932,17 @@ TOC.guard(function()
 			box:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", -5, -2)
 			box:SetPoint("RIGHT", frame, "RIGHT", 8, 0)
 		end)
+		if system then
+			W.env.Enum.EditModeChatFrameSetting = { WidthHundreds = 0, WidthTensAndOnes = 1, HeightHundreds = 2, HeightTensAndOnes = 3 }
+			rawset(frame, "UpdateSystem", function() end)
+			rawset(frame, "SetPointBase", function() end)
+			rawset(frame, "IsSystemSettingDefault", function(_, key)
+				if W.chosen == "secret" then
+					return SECRET
+				end
+				return not (W.chosen and key == 2)
+			end)
+		end
 		W.login()
 		W.flush()
 		return W
@@ -56913,18 +56950,51 @@ TOC.guard(function()
 	local corner = { ChatFrame1 = { point = "BOTTOMLEFT", x = 0, y = 0 } }
 	local W = sized({ options = { ["windows.theme"] = "dark" }, movers = corner })
 	local raw = W.windows[1].raw
-	local fit = near(raw.width, 371) and near(raw.height, 375)
+	local fit = near(raw.width, 360) and near(raw.height, 375)
 	W.change("windows.theme", "Flat")
 	W.flush()
 	check("chat size: Starcaller Dark Side with the chat in the bottom left corner: the window, its tabs and the room for the buttons fill 21.2% by 37.8% of the screen, and Flat gives the game's size back",
 		fit and raw.width == 430 and raw.height == 120 and #W.errors == 0 and #W.violations == 0, tostring(raw.width) .. "x" .. tostring(raw.height) .. " " .. table.concat(W.errors, "|"))
 	local A = sized({ options = { ["windows.theme"] = "dark", ["chat.inputPlace"] = "above" }, movers = corner })
 	check("chat size: with the input box above the window the window leaves room for the box, so it stays inside the same area", near(A.windows[1].raw.height, 366)
-		and near(A.windows[1].raw.width, 371) and #A.errors == 0, tostring(A.windows[1].raw.height) .. " " .. table.concat(A.errors, "|"))
+		and near(A.windows[1].raw.width, 360) and #A.errors == 0, tostring(A.windows[1].raw.height) .. " " .. table.concat(A.errors, "|"))
 	local M = sized({ options = { ["windows.theme"] = "dark" }, movers = { ChatFrame1 = { point = "BOTTOMLEFT", x = 20, y = 40 } } })
 	local N = sized({ options = {}, movers = corner })
 	check("chat size: the chat away from the corner, or the Flat theme, keeps the game's size", M.windows[1].raw.width == 430 and M.windows[1].raw.height == 120
 		and N.windows[1].raw.width == 430 and N.windows[1].raw.height == 120 and #M.errors == 0 and #N.errors == 0)
+	local E = sized({ options = { ["windows.theme"] = "dark" }, movers = { ChatFrame1 = { point = "BOTTOMLEFT", x = 0, y = 0 } } }, true)
+	local frame, er = E.env.ChatFrame1, E.windows[1].raw
+	local fitted = near(er.width, 360) and near(er.height, 375)
+	E.chosen = true
+	E.blizzard(function()
+		frame:SetSize(500, 200)
+		frame:UpdateSystem()
+	end)
+	E.flush()
+	local kept = er.width == 500 and er.height == 200
+	E.chosen = false
+	E.blizzard(function()
+		frame:SetSize(430, 120)
+		frame:UpdateSystem()
+	end)
+	E.flush()
+	check("chat size: a size saved in Edit Mode stays when Edit Mode puts its layout back, and a layout with the game's size is fitted again",
+		fitted and kept and near(er.width, 360) and near(er.height, 375) and #E.errors == 0 and #E.violations == 0,
+		tostring(er.width) .. "x" .. tostring(er.height) .. " " .. table.concat(E.errors, "|"))
+	E.spots().ChatFrame1 = { point = "BOTTOMLEFT", x = 20, y = 40 }
+	E.blizzard(function() frame:SetPointBase("BOTTOMLEFT", E.env.UIParent, "BOTTOMLEFT", 20, 40) end)
+	E.flush()
+	local away = er.width == 430 and er.height == 120
+	E.spots().ChatFrame1 = { point = "BOTTOMLEFT", x = 0, y = 0 }
+	E.blizzard(function() frame:SetPointBase("BOTTOMLEFT", E.env.UIParent, "BOTTOMLEFT", 0, 0) end)
+	E.flush()
+	check("chat size: moving the chat off the corner gives the game's size back at once, and moving it back fits it again", away and near(er.width, 360)
+		and near(er.height, 375) and #E.errors == 0 and #E.violations == 0, tostring(er.width) .. "x" .. tostring(er.height))
+	E.chosen = "secret"
+	E.blizzard(function() frame:UpdateSystem() end)
+	E.flush()
+	check("chat size: a withheld Edit Mode answer counts as the game's size, and nothing is written on the chat window", near(er.width, 360) and near(er.height, 375)
+		and #E.errors == 0 and #E.violations == 0)
 end)
 
 TOC.guard(function()
@@ -90695,6 +90765,34 @@ TOC.guard(function()
 		local W = FH.chatStarted()
 		local ns = W.ns
 		T.env(W)
+		W.env.UnitClass = function(token)
+			if T.units[token] ~= nil then
+				return "Warlock", "WARLOCK", 9
+			end
+		end
+		W.env.RAID_CLASS_COLORS = { WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
+		local game = W.tips.GameTooltip
+		local name = game.lineRaw
+		local function rgb(c)
+			return c and ("%.2f,%.2f,%.2f"):format(c[1], c[2], c[3]) or "none"
+		end
+		T.units.mouseover = "player"
+		ns.Set("windows.theme", "dark")
+		ns.Set("chat.unitBorder", "class")
+		ns.Set("chat.nameClass", true)
+		T.unit(W, "GameTooltip", "mouseover", { r = 1, g = 0, b = 0 })
+		local darkName, darkEdge = rgb(name.textColour), T.edge(W, game.frame)
+		ns.Set("windows.theme", "flat")
+		T.unit(W, "GameTooltip", "mouseover", { r = 1, g = 0, b = 0 })
+		check("ms-chat: Starcaller Dark Side: a warlock's name line takes the class text colour #B07CFF and the border the warlock band violet; Flat gives the game's class colour to both",
+			darkName == "0.69,0.49,1.00" and darkEdge == "0.61,0.35,0.91" and rgb(name.textColour) == "0.53,0.53,0.93" and T.edge(W, game.frame) == "0.53,0.53,0.93"
+			and #W.errors == 0 and #W.violations == 0, darkName .. " " .. darkEdge .. " " .. rgb(name.textColour) .. " " .. table.concat(W.errors, "|"))
+	end)
+
+	TOC.guard(function()
+		local W = FH.chatStarted()
+		local ns = W.ns
+		T.env(W)
 		local sets = 0
 		W.tips.ItemRefTooltip.raw.scale = 0.9
 		local base = {}
@@ -104224,6 +104322,22 @@ TOC.guard(function()
 		drawing.draw(stage)
 		check("sdchat: tooltip: back to Flat: near black at 70 percent, the plain border and no band", D.shown(W, from, 15 / 255, 15 / 255, 15 / 255, 0.7) == 3
 			and D.same(D.edge(W, from, player).color, 0, 0, 0) and lit(0.722, 0.125, 0.184) == 0 and #W.violations == 0 and #W.errors == 0, D.list(D.edge(W, from, player).color))
+		W.env.UnitClass = function() return "Warlock", "WARLOCK", 9 end
+		W.env.RAID_CLASS_COLORS = { WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
+		local title = W.env.UnitName and W.env.UnitName("player") or "Priestly"
+		ns.Set("chat.nameClass", true)
+		ns.Set("chat.tipOwn", true)
+		ns.Set("chat.tipBorder", "ff336699")
+		ns.Set("windows.theme", "dark")
+		drawing.draw(stage)
+		local darkName = D.font(W, from, title)
+		local darkColour = darkName and darkName.textColour
+		local darkEdge, itemEdge = D.edge(W, from, player).color, D.edge(W, from, item).color
+		ns.Set("windows.theme", "flat")
+		drawing.draw(stage)
+		check("sdchat: tooltip: Starcaller Dark Side: the player's name takes the class text colour #B07CFF and Own border colour sets the plain edge while the item keeps its quality edge; Flat keeps Own border colour too",
+			D.same(darkColour, 0.690, 0.486, 1) and D.same(darkEdge, 0.2, 0.4, 0.6) and D.same(itemEdge, 0.64, 0.21, 0.93) and D.same(D.edge(W, from, player).color, 0.2, 0.4, 0.6)
+			and #W.violations == 0 and #W.errors == 0, (darkColour and D.list(darkColour) or "none") .. " " .. D.list(darkEdge) .. " " .. D.list(itemEdge) .. " " .. D.list(D.edge(W, from, player).color))
 	end)
 
 	TOC.guard(function()
