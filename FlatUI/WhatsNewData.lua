@@ -4,10 +4,13 @@ ns.WhatsNewData = {
 	{
 		version = "0.5.58",
 		lines = {
+			"Group tools: new row \001Ground markers\002 (on), under \001Buttons\002 on the \001Group tools\002 page. The bar now has the eight ground markers and a clear for them, after the raid markers, or in a row of their own with \001Markers above the rest\002. Left-click one, then click a spot on the ground to place it; right-click takes it away and the clear takes them all away, also in a fight. A marker on the ground lights up in its colour. In a party anyone can place them, in a raid only the leader and assistants; otherwise they are greyed and the tooltip says why.",
 			"Edit Mode: when the window is shorter than its options, so the longer \001Advanced Options\002 list runs out below it, over \001Revert All Changes\002 and \001Save\002, Flat UI now makes the window tall enough on the next frame, out of combat. Flat UI never opens Edit Mode itself, not even when you pick a ready-made look such as \001Starcaller\002.",
 			"Edit Mode: the notice \"Reload to keep bar changes in the Edit Mode layout.\" no longer comes back after every other reload when Edit Mode does not keep \001Raid frame layout\002 set to \001Columns of 10\002, as \001Starcaller\002 has it: Flat UI now remembers that Edit Mode did not take it until you change that row. The notice also hides while Edit Mode is open, and its \001Reload\002 no longer reloads when nothing could be saved, such as with Edit Mode open; a chat line says why.",
 		},
-		rows = {},
+		rows = {
+			"grouptools.ground",
+		},
 	},
 	{
 		version = "0.5.57",

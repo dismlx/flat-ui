@@ -10930,11 +10930,12 @@ local PAGES = {
 		S("healermana.barHeight", "number", 16, "Bar height", "Also the height of text.", { min = 10, max = 30, step = 1, unit = " px" }),
 	} },
 	{ key = "grouptools", label = "Group tools", rows = {
-		S("grouptools.enabled", "bool", false, "Show the group tools", "A row of buttons: the eight raid markers and a clear for your target, a ready check, a role poll and a pull countdown. /flatui move places it."),
+		S("grouptools.enabled", "bool", false, "Show the group tools", "A row of buttons: the eight raid markers and a clear for your target, the eight ground markers and a clear for them, a ready check, a role poll and a pull countdown. /flatui move places it."),
 		"When it shows",
 		S("grouptools.show", "choice", "group", "Show", "A button you cannot use now is greyed, and its tooltip says why.", { choices = { { "group", "In a group" }, { "lead", "As the leader or an assistant" }, { "always", "In a group or alone" } } }),
 		"Buttons",
 		S("grouptools.marks", "bool", true, "Raid markers", "Left-click puts a marker on your target or takes it off, right-click takes it off. Shift-click marks yourself and Ctrl-click your focus, also in a fight; Shift- or Ctrl-right-click takes theirs off. The marker your target wears lights up in its colour. In a raid only the leader and assistants can mark."),
+		S("grouptools.ground", "bool", true, "Ground markers", "Left-click a marker, then click a spot on the ground to place it there; right-click takes it away, and the clear button takes them all away, also in a fight. A marker on the ground lights up in its colour. In a party anyone can place them, in a raid only the leader and assistants."),
 		S("grouptools.readyCheck", "bool", true, "Ready check", "Only the leader or an assistant can start one. During a check it shows how many are ready, and flashes as the last one answers ready; its tooltip names who is not, in class colours. The result stays 8 seconds."),
 		S("grouptools.rolePoll", "bool", true, "Role poll", "Asks everyone to pick a role. Only the leader or an assistant can start one. Once anyone in the group has picked a role, an amber number in its corner counts the members with no role, grey while you cannot start a poll. Its tooltip lists who has which role in class colours, who has none, and in a party a missing tank or healer."),
 		S("grouptools.pull", "bool", true, "Pull countdown", "Left-click counts down for the group, right-click stops it. Only the leader or an assistant can start one. While a countdown runs, it counts the seconds left, the last three in red, and flashes at 0."),
@@ -22184,7 +22185,7 @@ do local PROBES = {
 		"enemycd.platePlace", "enemycd.tooltips", "enemycd.soundMinimum", "threat.view", "threat.follow", "threat.grow", "threat.barTexture", "threat.mine",
 		"threat.keepMine", "threat.animate", "threat.warn", "threat.warnAt", "threat.lost", "threat.others", "threat.otherTanks", "threat.warnSound",
 		"threat.slipAt", "threat.lostSound", "healermana.grow", "healermana.barTexture", "healermana.mine", "healermana.lowAt", "healermana.drinking", "healermana.range",
-		"healermana.readyAt", "healermana.readySound", "grouptools.readySound", "grouptools.markColours", "grouptools.fade", "pingbar.enabled", "pingbar.show", "pingbar.ping",
+		"healermana.readyAt", "healermana.readySound", "grouptools.readySound", "grouptools.ground", "grouptools.markColours", "grouptools.fade", "pingbar.enabled", "pingbar.show", "pingbar.ping",
 		"pingbar.attack", "pingbar.warning", "pingbar.onMyWay", "pingbar.assist", "pingbar.cooldown", "pingbar.size", "pingbar.spacing", "pingbar.layout",
 		"pingbar.colours", "pingbar.keys", "pingbar.fade", "windows.theme", "windows.bookPages", "windows.questPages", "windows.guideSkin", "windows.polestarSkin", "windows.bagKey",
 		"windows.durabilitySlots", "windows.thorns", "windows.thornsZero", "windows.statTips", "bags.enabled", "bags.view", "bags.columns", "bags.bankColumns",
@@ -22435,6 +22436,184 @@ for _, row in ipairs(ALL) do
 	end
 end
 check("probes: every setting of the panel has one", #missingProbe == 0, table.concat(missingProbe, " ")) end
+
+TOC.guard(function()
+	local SYMBOL = { 6, 4, 3, 7, 1, 2, 5, 8 }
+	local COLOUR = { [1] = { 1, 0.92, 0 }, [8] = { 0.98, 0.98, 0.98 }, [6] = { 0, 0.71, 1 } }
+	local function world(options)
+		local all = { ["grouptools.enabled"] = true, ["grouptools.show"] = "always" }
+		for key, value in pairs(options or {}) do
+			all[key] = value
+		end
+		local W = newWorld({ saved = { options = all } })
+		local env = W.env
+		W.grouped, W.raid, W.lead, W.active = true, false, true, {}
+		env.IsInGroup = function() return W.grouped end
+		env.IsInRaid = function() return W.raid end
+		env.UnitIsGroupLeader = function() return W.lead end
+		env.UnitIsGroupAssistant = function() return false end
+		env.IsEveryoneAssistant = function() return false end
+		env.PlaceRaidMarker = function() end
+		env.ClearRaidMarker = function() end
+		env.IsRaidMarkerSystemEnabled = function() return true end
+		env.IsRaidMarkerActive = function(index) return W.active[index] == true end
+		env.C_Timer.NewTicker = function(delay, fn)
+			local ticker = { delay = delay, fn = fn }
+			function ticker.Cancel() ticker.cancelled = true end
+			return ticker
+		end
+		W.login()
+		W.flush()
+		return W, W.ns.GroupTools
+	end
+	local function of(G, kind)
+		local list = {}
+		for _, entry in ipairs(G.buttons) do
+			if entry.kind == kind then
+				list[#list + 1] = entry
+			end
+		end
+		return list
+	end
+	local function shown(W, entry)
+		return W.rawOf[entry.frame].shown == true and W.rawOf[entry.cover].shown == true
+	end
+	local function at(W, entry)
+		local p = W.rawOf[entry.frame].points[1]
+		return p and p[4], p and -p[5]
+	end
+	local function tick(G)
+		local ticker = G.groundTicker
+		if ticker and not ticker.cancelled then
+			ticker.fn()
+		end
+	end
+	local function lit(entry, colour)
+		local o = entry.outline
+		return o.fa == 0.35 and o.fr == colour[1] and o.fg == colour[2] and o.fb == colour[3]
+	end
+
+	local W, G = world()
+	local grounds, unground = of(G, "ground"), of(G, "unground")[1]
+	local order, cells, attrs, okAttrs = {}, {}, {}, true
+	for index, entry in ipairs(grounds) do
+		order[index] = entry.ground
+		local tc = W.rawOf[entry.art].texCoord
+		local cell = SYMBOL[entry.ground] - 1
+		cells[#cells + 1] = tc and tc[1] == (cell % 4) * 0.25 and tc[3] == math.floor(cell / 4) * 0.25 and tc[2] == tc[1] + 0.25 and tc[4] == tc[3] + 0.25 or false
+		local a = W.rawOf[entry.cover].attributes
+		okAttrs = okAttrs and a.type == "worldmarker" and a.marker == entry.ground and a.action == "set" and a["*action2"] == "clear" and a["shift-unit*"] == nil
+	end
+	local function all(list)
+		for _, value in ipairs(list) do
+			if value ~= true then
+				return false
+			end
+		end
+		return #list > 0
+	end
+	check("grouptools: eight ground markers in the order the game shows them, skull, cross, square, moon, triangle, diamond, circle and star", table.concat(order, ",") == "8,4,1,7,2,3,6,5", table.concat(order, ","))
+	check("grouptools: each ground marker shows the symbol of its index: 1 square, 2 triangle, 3 diamond, 4 cross, 5 star, 6 circle, 7 moon, 8 skull", #cells == 8 and all(cells))
+	check("grouptools: a ground marker places with a left-click and clears with a right-click through the secure worldmarker action", okAttrs)
+	local ua = W.rawOf[unground.cover].attributes
+	check("grouptools: the clear button clears every ground marker, with either button", ua.type == "worldmarker" and ua.action == "clear" and ua.marker == nil and ua["*action2"] == nil
+		and W.rawOf[unground.art].file == "Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+	local clicks = W.rawOf[grounds[1].cover].clicks or {}
+	check("grouptools: the ground marker buttons take left and right clicks on release", table.concat(clicks, ",") == "LeftButtonUp,RightButtonUp", table.concat(clicks, ","))
+	local allShown = true
+	for _, entry in ipairs(grounds) do
+		allShown = allShown and shown(W, entry)
+	end
+	check("grouptools: the ground markers and their clear show by default", allShown and shown(W, unground))
+	local clear = of(G, "clear")[1]
+	local cx, cy = at(W, clear)
+	local gx, gy = at(W, grounds[1])
+	local ux = at(W, unground)
+	local rx, ry = at(W, of(G, "check")[1])
+	check("grouptools: in a row the ground markers follow the raid markers after a gap, and the rest follows them", cy == 0 and gy == 0 and ry == 0 and gx == cx + 24 + 3 + 6
+		and ux == gx + 8 * 27 and rx == ux + 27 + 6, ("%s %s %s %s"):format(tostring(cx), tostring(gx), tostring(ux), tostring(rx)))
+	check("grouptools: the bar is as wide as its buttons and the mover box matches", W.rawOf[G.panel].width == 576)
+	W.ns.Set("grouptools.layout", "rows")
+	W.flush()
+	gx, gy = at(W, grounds[1])
+	ux = at(W, unground)
+	rx, ry = at(W, of(G, "check")[1])
+	local mx, my = at(W, of(G, "mark")[1])
+	check("grouptools: with the markers above the rest the ground markers get their own row under the raid markers", mx == 0 and my == 0 and gx == 0 and gy == 27 and ux == 8 * 27
+		and rx == 0 and ry == 54, ("%s,%s %s,%s"):format(tostring(gx), tostring(gy), tostring(rx), tostring(ry)))
+	W.ns.Set("grouptools.layout", "column")
+	W.flush()
+	cx, cy = at(W, clear)
+	gx, gy = at(W, grounds[1])
+	local ux2, uy = at(W, unground)
+	rx, ry = at(W, of(G, "check")[1])
+	check("grouptools: in a column the ground markers follow the raid markers", cx == 0 and gx == 0 and ux2 == 0 and gy == cy + 33 and uy == gy + 8 * 27 and ry == uy + 33,
+		("%s %s %s %s"):format(tostring(cy), tostring(gy), tostring(uy), tostring(ry)))
+	W.ns.Set("grouptools.layout", "row")
+	W.flush()
+
+	local watch = G.groundTicker
+	check("grouptools: the bar watches the ground for placed markers while the ground markers show", watch ~= nil and not watch.cancelled and watch.delay == 0.5)
+	W.active[4] = true
+	tick(G)
+	local cross = grounds[2]
+	check("grouptools: a placed ground marker lights up in its colour", cross.ground == 4 and lit(cross, { 1, 0.24, 0.168 }) and not lit(grounds[1], COLOUR[8]))
+	G.Enter(cross)
+	local tipped = G.Lines(cross)
+	local _, lines = G.Lines(cross)
+	check("grouptools: its tooltip names it and says a right-click takes it away", tipped == "Cross ground marker" and lines[#lines] == "On the ground now: a right-click takes it away.", tostring(tipped) .. " | " .. table.concat(lines, " | "))
+	G.Leave(cross)
+	W.active[4] = nil
+	tick(G)
+	check("grouptools: and goes dark once it is cleared", not lit(cross, { 1, 0.24, 0.168 }) and cross.outline.fa == nil)
+
+	W.grouped = false
+	G.Paint()
+	check("grouptools: alone the ground markers are greyed and say why", grounds[1].usable == false and grounds[1].why == "You are not in a group." and unground.usable == false
+		and W.rawOf[grounds[1].art].desaturated == true)
+	W.grouped, W.raid, W.lead = true, true, false
+	G.Paint()
+	check("grouptools: in a raid without lead the ground markers are greyed and say only the leader and assistants can place them", grounds[3].usable == false
+		and grounds[3].why == "In a raid only the leader and assistants can place ground markers.")
+	W.raid = false
+	G.Paint()
+	check("grouptools: in a party anyone can place them", grounds[3].usable == true and unground.usable == true and W.rawOf[grounds[3].art].desaturated == false)
+	W.env.IsRaidMarkerSystemEnabled = function() return false end
+	G.Paint()
+	check("grouptools: a client with the marker system off greys them and says so", grounds[1].usable == false and grounds[1].why == "This client has no ground markers.")
+	W.env.IsRaidMarkerSystemEnabled = nil
+	W.env.PlaceRaidMarker = nil
+	G.Paint()
+	check("grouptools: a client without PlaceRaidMarker greys them and says so", grounds[1].usable == false and grounds[1].why == "This client has no ground markers.")
+	clean(W, "grouptools: ground markers")
+
+	local C = world()
+	local CG = C.ns.GroupTools
+	local cg = of(CG, "ground")
+	local cu = of(CG, "unground")[1]
+	local watched = CG.groundTicker
+	C.combat = true
+	C.fire("PLAYER_REGEN_DISABLED")
+	C.ns.Set("grouptools.ground", false)
+	C.flush()
+	check("grouptools: turning ground markers off in a fight leaves the secure buttons as they are until it ends", shown(C, cg[1]) and shown(C, cu) and #C.violations == 0, table.concat(C.violations, " | "))
+	C.combat = false
+	C.fire("PLAYER_REGEN_ENABLED")
+	C.flush()
+	local gone = true
+	for _, entry in ipairs(cg) do
+		gone = gone and C.rawOf[entry.frame].shown == false and C.rawOf[entry.cover].shown == false
+	end
+	check("grouptools: and hides them with their clear once it ends", gone and C.rawOf[cu.cover].shown == false and C.rawOf[CG.panel].width == 327 and #C.violations == 0)
+	check("grouptools: with no ground markers the bar stops watching the ground", watched ~= nil and watched.cancelled == true and CG.groundTicker == nil)
+	clean(C, "grouptools: ground markers in a fight")
+
+	local O = world({ ["grouptools.ground"] = false })
+	local og = of(O.ns.GroupTools, "ground")
+	check("grouptools: with ground markers off they are not on the bar and nothing watches the ground", O.rawOf[og[1].frame].shown == false and O.rawOf[og[1].cover].shown == false
+		and O.ns.GroupTools.groundTicker == nil and O.rawOf[O.ns.GroupTools.panel].width == 327)
+	clean(O, "grouptools: ground markers off")
+end)
 
 TOC.guard(function()
 	local S = scene()
@@ -64689,7 +64868,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 52 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 53 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -64858,7 +65037,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "chatText")
 		local noTag = PT.row(O, "Colour by who is speaking") ~= nil and not tagged(O, "Colour by who is speaking")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "52 new settings") == 0
+		local noLink = #PT.byText(O, "53 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -64869,9 +65048,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "52 new settings")[1]
+		local link = PT.byText(H, "53 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 52 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 53 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 

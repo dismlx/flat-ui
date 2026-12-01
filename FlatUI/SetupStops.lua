@@ -122,7 +122,7 @@ ns.SETUP_STOPS = {
 					suggest = { "tank" }, values = { ["threat.enabled"] = true } },
 				{ id = "healermana", label = "Healer mana", line = "The mana of your group's healers.", icon = "healermana",
 					suggest = { "healer" }, values = { ["healermana.enabled"] = true } },
-				{ id = "grouptools", label = "Group tools", line = "Raid markers, a ready check and a pull countdown.", icon = "grouptools",
+				{ id = "grouptools", label = "Group tools", line = "Raid and ground markers, a ready check and a pull countdown.", icon = "grouptools",
 					values = { ["grouptools.enabled"] = true } },
 				{ id = "mount", label = "Mount key", line = "One key mounts you. Bind it in the game's Key Bindings.", icon = "mount",
 					values = { ["mount.enabled"] = true } },

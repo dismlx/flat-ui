@@ -1943,9 +1943,10 @@ ns.SETUP_STEPS = {
 		{ "mount.falling", "o", "behaviour", "For a mage or a priest: pressed while you fall, out of a fight and not mounted, the key casts Slow Fall or Levitate on you." },
 	} },
 	{ id = "grouptools", area = "Group tools", title = "Group tools", draw = "mock-screen", built = false, rows = {
-		{ "grouptools.enabled", "c", "behaviour", "Shows a row of buttons for raid markers, a ready check, a role poll and a pull countdown, placed with the movers." },
+		{ "grouptools.enabled", "c", "behaviour", "Shows a row of buttons for raid and ground markers, a ready check, a role poll and a pull countdown, placed with the movers." },
 		{ "grouptools.show", "o", "behaviour", "Chooses whether the buttons show in a group, only while you are its leader or an assistant, or also when you are alone." },
 		{ "grouptools.marks", "o", "behaviour", "Shows the eight raid markers and a clear for your target, the marker your target wears lit in its colour." },
+		{ "grouptools.ground", "o", "behaviour", "Shows the eight ground markers and a clear for them all: click one, then click a spot on the ground. A marker on the ground lights up in its colour." },
 		{ "grouptools.readyCheck", "o", "behaviour", "Shows the button that starts a ready check." },
 		{ "grouptools.readySound", "o", "behaviour", "Chooses the sound that plays once as the last member of a ready check answers ready." },
 		{ "grouptools.rolePoll", "o", "behaviour", "Shows the button that asks everyone to pick a role, whose tooltip lists who has which role." },
@@ -1953,8 +1954,8 @@ ns.SETUP_STEPS = {
 		{ "grouptools.pullTime", "o", "behaviour", "Sets how many seconds the pull countdown counts." },
 		{ "grouptools.size", "o", "behaviour", "Sets the size of the buttons." },
 		{ "grouptools.spacing", "r", "behaviour", "Sets the room between the buttons." },
-		{ "grouptools.layout", "o", "behaviour", "Lays the buttons out in a row, in two rows or in a column." },
-		{ "grouptools.markColours", "r", "behaviour", "Gives the border of each raid marker the colour of its marker." },
+		{ "grouptools.layout", "o", "behaviour", "Lays the buttons out in a row, with each row of markers above the rest, or in a column." },
+		{ "grouptools.markColours", "r", "behaviour", "Gives the border of each raid and ground marker the colour of its marker." },
 		{ "grouptools.fade", "o", "behaviour", "Keeps the buttons faint until the mouse comes over one, full during a ready check or a countdown." },
 	} },
 	{ id = "pingbar", area = "Ping bar", title = "Ping bar", draw = "mock-screen", built = false, rows = {
