@@ -83277,6 +83277,8 @@ TOC.guard(function()
 	end
 	local shown = count()
 	check("own buffs: out of combat the seal shows as an icon, and the buff the list does not name does not, as Buffs shown says", shown == 1 and B.icons[1].cooldown.cd.sweep ~= nil and B.icons[1].cooldown.cd.sweep.duration == 30 and DF.ok(W), shown .. " " .. #B.icons .. " " .. tostring(B.icons[1].cooldown.cd.sweep) .. " " .. tostring(B.seen) .. " " .. DF.why(W))
+	check("own buffs: each icon's outline belongs to Your buffs, so Starcaller Dark Side gives it the theme's edge and Flat keeps the general border",
+		B.icons[1].outline ~= nil and B.icons[1].outline.area == "ownbuffs", tostring(B.icons[1].outline and B.icons[1].outline.area))
 	W.change("ownbuffs.which", "Every buff you cast")
 	W.advance(0.3)
 	check("own buffs: Every buff you cast shows both", count() == 2)
@@ -115170,6 +115172,111 @@ TOC.guard(function()
 	local backTint = dBand and table.concat(D.rawOf[dBand.segs[1]].bar.tint or {}, ",") or ""
 	check("warlock: band: a change of Theme back to Flat repaints the band in the school colour and drops the skull's rim",
 		has(backTint, "0.62,0.32,1,0.45") and dShade.alpha == 0 and not dSkull.desaturated and dSkull.width == 24 and WK.ok(D), backTint .. " " .. WK.why(D))
+
+	local X = WK.world({ options = { ["unitframes.enabled"] = false, ["windows.theme"] = "dark" }, prep = function(Z)
+		Z.au.itemCount[6265] = 0
+	end })
+	worlds[#worlds + 1] = X
+	X.WL.Toggle("immolate", true)
+	WK.debuffs(X, { [25311] = WK.aura(X, 25311, 12) })
+	X.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3-1-1-X", 11700)
+	WK.step(X, 0.2)
+	function WK.hx(t)
+		local out = {}
+		for index, v in ipairs(t or {}) do
+			out[index] = string.format("%.3f", v)
+		end
+		return table.concat(out, ",")
+	end
+	function WK.look(W, key)
+		local rec = WK.rec(W, key)
+		local r = function(obj) return W.rawOf[obj] end
+		local tint = r(rec.tint)
+		local edge = rec.dashed and r(rec.dashes[1]) or r(rec.edges[1])
+		return { rec = rec, edge = WK.hx(edge.color), back = WK.hx(r(rec.back).color), tint = tint.shown and WK.hx(tint.color) or "off", glow = r(rec.glow).shown == true,
+			bar = WK.hx(r(rec.bar).bar.tint), barH = r(rec.bar).height, barY = r(rec.bar).points[1] and r(rec.bar).points[1][5], width = r(rec.frame).width,
+			alpha = r(rec.frame).alpha, chan = WK.hx(r(rec.chan).bar.tint) }
+	end
+	function WK.cell(W, look)
+		local edge = W.rawOf[look.edges[1]]
+		return WK.hx(W.rawOf[look.back].color) .. "/" .. (edge.shown and WK.hx(edge.color) or "off")
+	end
+	local on, nx, miss, ch = WK.look(X, "corruption"), WK.look(X, "agony"), WK.look(X, "immolate"), WK.look(X, "drainlife")
+	check("warlock: dark: a DoT that is on has a 1.2 px #9A8FB0 edge over white at 10%, and a 3 px #8FD18A time bar 2 px under it",
+		on.rec.edges == on.rec.sets[1.2] and on.edge == "0.604,0.561,0.690,1.000" and on.back == "1.000,1.000,1.000,0.100" and on.tint == "off" and not on.glow
+		and on.bar == "0.561,0.820,0.541,1.000" and on.barH == 3 and on.barY == -2 and WK.ok(X), on.edge .. " " .. on.back .. " " .. on.bar .. " " .. tostring(on.barH) .. " " .. WK.why(X))
+	check("warlock: dark: the next to cast is 22% larger with a 3 px #FFD166 edge and #FFD166 at 18% over it, with no glow",
+		nx.rec.edges == nx.rec.sets[3] and nx.edge == "1.000,0.820,0.400,1.000" and nx.tint == "1.000,0.820,0.400,0.180" and not nx.glow and nx.width == 78,
+		nx.edge .. " " .. nx.tint .. " " .. tostring(nx.width))
+	check("warlock: dark: a missing one has a dashed #C23A6B edge, 4 on and 3 off, #C23A6B at 22% and no time bar",
+		WK.dashed(X, miss.rec) and miss.edge == "0.761,0.227,0.420,1.000" and miss.rec.dashSpec == "64:4:3:1.2" and miss.tint == "0.761,0.227,0.420,0.220" and miss.alpha == 0.75
+		and X.rawOf[miss.rec.bar].alpha == 0, miss.edge .. " " .. tostring(miss.rec.dashSpec) .. " " .. miss.tint)
+	check("warlock: dark: a channel being cast has a 3 px #6FD3FF edge, #6FD3FF at 18% and a #6FD3FF channel bar, with no glow",
+		ch.rec.st.state == "channelling" and ch.rec.edges == ch.rec.sets[3] and ch.edge == "0.435,0.827,1.000,1.000" and ch.tint == "0.435,0.827,1.000,0.180"
+		and ch.chan == "0.435,0.827,1.000,1.000" and not ch.glow, ch.edge .. " " .. ch.tint .. " " .. ch.chan)
+	local pop = X.WL.Panel.popLook
+	local function pr(obj) return X.rawOf[obj] end
+	local popDark = pop ~= nil and pr(pop.void).shown and WK.hx(pr(pop.void).vertex) == "0.071,0.024,0.110,0.700" and WK.hx(pr(pop.shade).vertex) == "0.165,0.059,0.239,0.950"
+		and pr(pop.back).shown and WK.hx(pr(pop.back).color) == "0.102,0.039,0.149,1.000" and pr(pop.edges[1]).shown and WK.hx(pr(pop.edges[1]).color) == "0.231,0.086,0.322,1.000"
+		and pr(pop.base[1]).shown and WK.hx(pr(pop.base[1]).color) == "0.353,0.118,0.471,0.350"
+		and pr(pop.cd).allPoints == pop.ring and WK.hx(pr(pop.cd).cd.swipeColour) == "0.478,0.169,0.702,1.000"
+	check("warlock: dark: the Shadow Trance pop has a #1A0A26 backing, a 1.5 px #3B1652 edge, a two-step void shadow, and a 3 px ring outside it in #5A1E78 at 35% with the live #7A2BB3 ring on it",
+		popDark and WK.ok(X), pop and (WK.hx(pr(pop.shade).vertex) .. " " .. WK.hx(pr(pop.cd).cd.swipeColour)) or "no pop")
+	local auraLook = X.WL.Panel.auraLooks and X.WL.Panel.auraLooks[1]
+	check("warlock: dark: your debuffs on the target are square with white at 8% behind and a 1 px #C8102E edge",
+		auraLook ~= nil and #X.WL.Panel.auraLooks == 10 and WK.cell(X, auraLook) == "1.000,1.000,1.000,0.080/0.784,0.063,0.180,1.000", auraLook and WK.cell(X, auraLook) or "none")
+	local Sx = X.WL.Shards
+	local countRaw, boxRaw = X.rawOf[Sx.count.flatText], X.rawOf[Sx.box]
+	local zeroTone = WK.hx(countRaw.textColour)
+	X.au.itemCount[6265] = 2
+	X.fire("BAG_UPDATE_DELAYED")
+	local twoTone = WK.hx(countRaw.textColour)
+	X.au.itemCount[6265] = 5
+	X.fire("BAG_UPDATE_DELAYED")
+	check("warlock: dark: the Soul Shard count sits in a #C23A6B box at 25%, red #FF6B6B at none, amber #FFD166 when low and white otherwise",
+		boxRaw.shown and WK.hx(boxRaw.color) == "0.761,0.227,0.420,0.250" and zeroTone == "1.000,0.420,0.420" and twoTone == "1.000,0.820,0.400" and WK.hx(countRaw.textColour) == "1.000,1.000,1.000",
+		zeroTone .. " " .. twoTone .. " " .. WK.hx(boxRaw.color))
+	local tapLook = Sx.tap and Sx.tap.look
+	local tapText = tapLook and X.rawOf[tapLook.count]
+	local tapEdge = tapLook and X.rawOf[tapLook.edges[1]].points
+	local tapCell = tapLook and WK.cell(X, tapLook) or "none"
+	X.wk.health = 1000
+	X.fire("UNIT_HEALTH", "player")
+	local tapAmber = tapText and WK.hx(tapText.textColour)
+	X.wk.health = 500
+	X.fire("UNIT_HEALTH", "player")
+	local tapRed = tapText and tapText.text .. ":" .. WK.hx(tapText.textColour)
+	check("warlock: dark: Life Tap has #5AC878 at 20% behind a 1.8 px #5AC878 edge, its count amber #FFD166 at 2 or fewer and red #FF6B6B at 0",
+		tapCell == "0.353,0.784,0.471,0.200/0.353,0.784,0.471,1.000" and tapEdge ~= nil and tapEdge[2][5] == -1.8 and tapAmber == "1.000,0.820,0.400" and tapRed == "0:1.000,0.420,0.420",
+		tapCell .. " " .. tostring(tapAmber) .. " " .. tostring(tapRed))
+	local stoneCell = WK.cell(X, Sx.stones[1].look)
+	local summonCell = WK.cell(X, Sx.summons[1].look)
+	local petCell = WK.cell(X, Sx.pets[1].look)
+	check("warlock: dark: stone and summon cells are white at 7% with a 1 px #7A0A10 edge, the demon's buttons white at 6%",
+		stoneCell == "1.000,1.000,1.000,0.070/0.478,0.039,0.063,1.000" and summonCell == stoneCell and petCell == "1.000,1.000,1.000,0.060/0.478,0.039,0.063,1.000" and WK.ok(X),
+		stoneCell .. " " .. summonCell .. " " .. petCell .. " " .. WK.why(X))
+	X.change("windows.theme", "Flat")
+	WK.step(X, 0.3)
+	on, nx, miss, ch = WK.look(X, "corruption"), WK.look(X, "agony"), WK.look(X, "immolate"), WK.look(X, "drainlife")
+	local flatPanel = on.rec.edges == on.rec.thin and on.edge == "0.000,0.000,0.000,1.000" and on.back == "0.000,0.000,0.000,0.700" and on.tint == "off" and on.bar == "1.000,0.820,0.000,1.000"
+		and on.barH == 6 and on.barY == -3 and nx.rec.edges == nx.rec.bold and nx.edge == "1.000,0.820,0.000,1.000" and nx.glow and nx.tint == "off" and nx.width == 80
+		and WK.dashed(X, miss.rec) and miss.edge == "0.900,0.200,0.200,1.000" and miss.rec.dashSpec == "64:6:4:2" and miss.alpha == 0.45 and miss.tint == "off"
+		and ch.rec.edges == ch.rec.bold and ch.edge == "0.620,0.320,1.000,1.000" and ch.glow and ch.chan == "0.620,0.320,1.000,1.000"
+	local flatPop = not pr(pop.void).shown and not pr(pop.back).shown and not pr(pop.edges[1]).shown and not pr(pop.base[1]).shown
+		and WK.hx(pr(pop.shade).vertex) == "0.220,0.040,0.340,0.950" and pr(pop.cd).allPoints == pop.inner
+		and WK.hx(pr(pop.cd).cd.swipeColour) == "0.620,0.320,1.000,1.000"
+	local flatCells = WK.cell(X, Sx.stones[1].look) == "0.000,0.000,0.000,0.700/off" and WK.cell(X, tapLook) == "0.000,0.000,0.000,0.700/off" and not boxRaw.shown
+		and WK.cell(X, auraLook) == "1.000,1.000,1.000,0.080/off" and not X.rawOf[auraLook.back].shown and tapText.text .. ":" .. WK.hx(tapText.textColour) == "0:0.900,0.200,0.200"
+	check("warlock: a change of Theme back to Flat puts the panel, the pop, the debuff row and the buttons back to their Flat look",
+		flatPanel and flatPop and flatCells and WK.ok(X), tostring(flatPanel) .. tostring(flatPop) .. tostring(flatCells) .. " " .. on.edge .. " " .. nx.edge .. " " .. miss.edge .. " " .. WK.why(X))
+	local Y = WK.world()
+	worlds[#worlds + 1] = Y
+	local yRec = Y.WL.Panel.recs[1]
+	local yPop = Y.WL.Panel.popLook
+	local yHidden = not Y.rawOf[yRec.tint].shown and next(yRec.sets) == nil and not Y.rawOf[yPop.void].shown and not Y.rawOf[yPop.back].shown and not Y.rawOf[Y.WL.Shards.box].shown
+		and not Y.rawOf[Y.WL.Shards.stones[1].look.edges[1]].shown and not Y.rawOf[Y.WL.Panel.auraLooks[1].edges[1]].shown and Y.rawOf[yPop.cd].allPoints == Y.WL.Panel.popButton
+	check("warlock: in Flat no dark part is made or shown: no tint, no extra edge sets, no void, backing or ring on the pop, no shard box and no cell or debuff edge",
+		yHidden and WK.ok(Y), tostring(yHidden) .. " " .. WK.why(Y))
 
 	local N = WK.world({ options = { ["unitframes.enabled"] = false } })
 	worlds[#worlds + 1] = N

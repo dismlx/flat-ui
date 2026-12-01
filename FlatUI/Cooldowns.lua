@@ -1276,7 +1276,7 @@ local function StyleItem(item, on)
 		if not on or icon == nil or IsSecret(icon) then
 			return
 		end
-		own = { outline = ns.Outline(item, icon), overlay = ns.RegionWithAtlas(item, ITEM_OVERLAY), mask = ItemMask(item) }
+		own = { outline = ns.SetOutlineArea(ns.Outline(item, icon), KEY), overlay = ns.RegionWithAtlas(item, ITEM_OVERLAY), mask = ItemMask(item) }
 		items[item] = own
 		ns.Count(KEY)
 		if not own.overlay then
@@ -1606,7 +1606,7 @@ local function Acquire(index, row)
 	local count = top:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	ns.Own[count] = true
 	count:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -2, 2)
-	record = { frame = frame, texture = texture, cooldown = cooldown, count = count, top = top, outline = ns.Outline(frame, frame),
+	record = { frame = frame, texture = texture, cooldown = cooldown, count = count, top = top, outline = ns.SetOutlineArea(ns.Outline(frame, frame), KEY),
 		sweep = true, swipe = Looks.SwipeKey(), edge = false, corner = "br", row = row }
 	cooldown:SetScript("OnCooldownDone", function()
 		if ns.Enabled(KEY) then

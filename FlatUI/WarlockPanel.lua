@@ -16,8 +16,20 @@ local K = {
 	TIP_BANE = "Another of your banes is on your target.", TIP_CURSE = "Another of your curses is on your target.", TIP_CHANNEL = "Channelling.",
 	TIP_CLICK = "Click: choose and order the spells.", REFUSED = "Warlock: the game refused its own icon for debuffs, so in fights the panel shows Flat UI's count from your casts.",
 	SECONDS = "%d s", TENTHS = "%.1f s",
+	NIGHT = { EDGE = { 0.604, 0.561, 0.690 }, EDGE_PX = 1.2, BACK = { 1, 1, 1 }, BACK_A = 0.1, NEXT = { 1, 0.82, 0.4 }, NEXT_PX = 3, NEXT_A = 0.18, GROW = 1.22,
+		MISS = { 0.761, 0.227, 0.42 }, MISS_A = 0.22, MISS_ALPHA = 0.75, DASH = 4, DASH_GAP = 3, CHAN = { 0.435, 0.827, 1 }, CHAN_PX = 3, CHAN_A = 0.18,
+		BAR = { 0.561, 0.82, 0.541 }, BAR_H = 3, BAR_GAP = 2, AURA = { 0.784, 0.063, 0.18 }, AURA_A = 0.08,
+		POP_BACK = { 0.102, 0.039, 0.149 }, POP_EDGE = { 0.231, 0.086, 0.322 }, POP_PX = 1.5, VOID = { 0.165, 0.059, 0.239 }, VOID_A = 0.95,
+		VOID_OUT = { 0.071, 0.024, 0.11 }, VOID_OUT_A = 0.7, RING_BASE = { 0.353, 0.118, 0.471 }, RING_BASE_A = 0.35, RING = { 0.478, 0.169, 0.702 }, RING_PX = 3,
+		POP_TEXT = { 0.949, 0.902, 1 } },
+	POP_TEXT = { 0.85, 0.75, 1 }, POP_SHADE = { 0.22, 0.04, 0.34 }, POP_SHADE_A = 0.95, POP_ICON = { 0.5, 0.36, 0.7 }, SHADE = 28, VOID = 40,
 }
 P.K = K
+
+local function Dark()
+	return ns.ThemeDark ~= nil and ns.ThemeDark() == true
+end
+P.Dark = Dark
 
 local function Own(object)
 	ns.Own[object] = true
@@ -100,20 +112,46 @@ end
 function P.Edges(rec)
 	rec.thin = P.EdgeSet(rec.frame, K.THIN)
 	rec.bold = P.EdgeSet(rec.frame, K.BOLD)
+	rec.sets = {}
 	rec.edges = rec.thin
 	rec.dashes = {}
 end
 
+function P.EdgeFor(rec, thick)
+	if thick == K.THIN then
+		return rec.thin
+	elseif thick == K.BOLD then
+		return rec.bold
+	end
+	local set = rec.sets[thick]
+	if not set then
+		set = P.EdgeSet(rec.frame, thick)
+		rec.sets[thick] = set
+	end
+	return set
+end
+
+function P.HideEdges(rec, keep)
+	local lists = { rec.thin, rec.bold }
+	for _, list in pairs(rec.sets) do
+		lists[#lists + 1] = list
+	end
+	for _, list in ipairs(lists) do
+		if list ~= keep then
+			for _, t in ipairs(list) do
+				t:Hide()
+			end
+		end
+	end
+end
+
 function P.SetEdges(rec, thick, c)
-	local use = thick == K.BOLD and rec.bold or rec.thin
-	local other = use == rec.bold and rec.thin or rec.bold
+	local use = P.EdgeFor(rec, thick)
 	for _, t in ipairs(use) do
 		Colour(t, c)
 		t:Show()
 	end
-	for _, t in ipairs(other) do
-		t:Hide()
-	end
+	P.HideEdges(rec, use)
 	for _, dash in ipairs(rec.dashes) do
 		dash:Hide()
 	end
@@ -121,13 +159,22 @@ function P.SetEdges(rec, thick, c)
 	rec.dashed = false
 end
 
+function P.DashSpec()
+	if Dark() then
+		return K.NIGHT.DASH, K.NIGHT.DASH_GAP, K.NIGHT.EDGE_PX
+	end
+	return K.DASH, K.DASH_GAP, K.BOLD
+end
+
 function P.PlaceDashes(rec, size)
-	if rec.dashSize == size then
+	local long, gap, thick = P.DashSpec()
+	local spec = size .. ":" .. long .. ":" .. gap .. ":" .. thick
+	if rec.dashSpec == spec then
 		return
 	end
-	rec.dashSize = size
-	local step = K.DASH + K.DASH_GAP
-	local count = math.max(1, math.floor((size + K.DASH_GAP) / step))
+	rec.dashSize, rec.dashSpec = size, spec
+	local step = long + gap
+	local count = math.max(1, math.floor((size + gap) / step))
 	local frame, used = rec.frame, 0
 	for index = #rec.dashes + 1, count * 4 do
 		rec.dashes[index] = Tex(frame, "OVERLAY", 6)
@@ -139,16 +186,16 @@ function P.PlaceDashes(rec, size)
 			dash:ClearAllPoints()
 			if side == 1 then
 				dash:SetPoint("TOPLEFT", frame, "TOPLEFT", at, 0)
-				dash:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", at + K.DASH, -K.BOLD)
+				dash:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", at + long, -thick)
 			elseif side == 2 then
-				dash:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", at, K.BOLD)
-				dash:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", at + K.DASH, 0)
+				dash:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", at, thick)
+				dash:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", at + long, 0)
 			elseif side == 3 then
 				dash:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -at)
-				dash:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", K.BOLD, -at - K.DASH)
+				dash:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", thick, -at - long)
 			else
-				dash:SetPoint("TOPLEFT", frame, "TOPRIGHT", -K.BOLD, -at)
-				dash:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, -at - K.DASH)
+				dash:SetPoint("TOPLEFT", frame, "TOPRIGHT", -thick, -at)
+				dash:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, -at - long)
 			end
 		end
 	end
@@ -159,11 +206,7 @@ function P.PlaceDashes(rec, size)
 end
 
 function P.SetDashes(rec, c)
-	for _, list in ipairs({ rec.thin, rec.bold }) do
-		for _, t in ipairs(list) do
-			t:Hide()
-		end
-	end
+	P.HideEdges(rec, nil)
 	for index = 1, rec.dashUsed or 0 do
 		local dash = rec.dashes[index]
 		Colour(dash, c)
@@ -200,11 +243,15 @@ function P.MakeRec(index)
 	rec.icon = Tex(frame, "ARTWORK")
 	rec.icon:SetAllPoints(frame)
 	rec.icon:SetTexCoord(K.CROP, 1 - K.CROP, K.CROP, 1 - K.CROP)
+	rec.tint = Tex(frame, "ARTWORK", 1)
+	rec.tint:SetAllPoints(frame)
+	rec.tint:Hide()
 	P.Edges(rec)
 	rec.bar, rec.barBack = P.Bar(frame, K.GOLD)
 	rec.bar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -K.BAR_GAP)
 	rec.bar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, -K.BAR_GAP)
 	rec.bar:SetHeight(K.BAR)
+	rec.barSpec = K.BAR .. ":" .. K.BAR_GAP
 	rec.chan = P.Bar(frame, K.VIOLET)
 	rec.chan:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 2, 2)
 	rec.chan:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
@@ -355,6 +402,7 @@ function P.InitSlot(slot, button)
 	bar:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -K.BAR_GAP)
 	bar:SetHeight(K.BAR)
 	slot.bar = bar
+	slot.barSpec = K.BAR .. ":" .. K.BAR_GAP
 	slot.barOk = Try(button, "SetDurationBar", bar, P.TimeOptions())
 	local text = ns.OwnText(button, "OVERLAY", "NumberFontNormalLarge")
 	if text then
@@ -597,14 +645,16 @@ function P.Layout(states)
 	end
 	P.laid = #states
 	local size = WL.Opt("size") or 64
-	local big = math.floor(size * K.NEXT + 0.5)
+	local height, gap, grow = P.BarSpec()
+	local big = math.floor(size * grow + 0.5)
 	local x = 0
 	for index, st in ipairs(states) do
 		local rec = P.recs[index] or P.MakeRec(index)
 		local side = st.next and big or size
 		rec.frame:ClearAllPoints()
-		rec.frame:SetPoint("BOTTOMLEFT", P.frame, "BOTTOMLEFT", x, K.BAR + K.BAR_GAP)
+		rec.frame:SetPoint("BOTTOMLEFT", P.frame, "BOTTOMLEFT", x, height + gap)
 		rec.frame:SetSize(side, side)
+		P.PlaceBar(rec, rec.bar, rec.frame)
 		rec.chan:SetHeight(math.max(4, math.floor(side / 3)))
 		rec.frame:Show()
 		rec.side = side
@@ -617,14 +667,50 @@ function P.Layout(states)
 	local width = math.max(1, x - K.GAP)
 	if P.skull then
 		P.skull.window:ClearAllPoints()
-		P.skull.window:SetPoint("BOTTOMLEFT", P.frame, "BOTTOMLEFT", x, K.BAR + K.BAR_GAP)
+		P.skull.window:SetPoint("BOTTOMLEFT", P.frame, "BOTTOMLEFT", x, height + gap)
 	end
 	if P.edit then
 		P.edit:ClearAllPoints()
 		P.edit:SetPoint("TOPLEFT", P.frame, "TOPLEFT", width + 2, 0)
 	end
-	P.frame:SetSize(width, big + K.BAR + K.BAR_GAP)
+	for _, slot in pairs(P.slots) do
+		if slot.bar and slot.button then
+			P.PlaceBar(slot, slot.bar, slot.button)
+		end
+	end
+	P.frame:SetSize(width, big + height + gap)
 	P.width = width
+end
+
+function P.BarSpec()
+	if Dark() then
+		return K.NIGHT.BAR_H, K.NIGHT.BAR_GAP, K.NIGHT.GROW
+	end
+	return K.BAR, K.BAR_GAP, K.NEXT
+end
+
+function P.PlaceBar(owner, bar, frame)
+	local height, gap = P.BarSpec()
+	local spec = height .. ":" .. gap
+	if owner.barSpec == spec or WL.Fighting() then
+		return
+	end
+	owner.barSpec = spec
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -gap)
+	bar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, -gap)
+	bar:SetHeight(height)
+end
+
+function P.BarTone(st)
+	if not Dark() then
+		return st.low and K.AMBER or K.GOLD
+	end
+	return st.next and K.NIGHT.NEXT or K.NIGHT.BAR
+end
+
+function P.Amber()
+	return Dark() and K.NIGHT.NEXT or K.AMBER
 end
 
 function P.Look(rec, st)
@@ -635,7 +721,41 @@ function P.Look(rec, st)
 	local state = st.state
 	rec.glow:Hide()
 	rec.icon:SetDesaturated(state == "missing")
-	local alpha = 1
+	local alpha
+	if Dark() then
+		alpha = P.NightEdges(rec, st)
+	else
+		alpha = P.FlatEdges(rec, st)
+	end
+	rec.alpha = alpha
+	rec.frame:SetAlpha(alpha)
+	local timed = state == "on" and not fight
+	rec.timed = timed and st.length ~= nil
+	rec.bar:SetAlpha(rec.timed and 1 or 0)
+	local tone = P.BarTone(st)
+	rec.bar:SetStatusBarColor(tone[1], tone[2], tone[3], 1)
+	local chan = Dark() and K.NIGHT.CHAN or K.VIOLET
+	rec.chan:SetStatusBarColor(chan[1], chan[2], chan[3], 1)
+	local slot = fight and P.slots[family.key] or nil
+	rec.warnOn = (slot ~= nil and state == "on" and st.low) and true or false
+	local amber = P.Amber()
+	for _, t in ipairs(rec.warn) do
+		Colour(t, amber)
+		t:SetShown(rec.warnOn)
+	end
+	rec.wash:SetAlpha(0)
+	if rec.text then
+		rec.text:SetShown(timed)
+		rec.text:SetTextColor(st.low and amber[1] or 1, st.low and amber[2] or 1, st.low and amber[3] or 1)
+	end
+	P.Channel(rec, st)
+	P.Times(rec, WL.Now())
+end
+
+function P.FlatEdges(rec, st)
+	local state, alpha = st.state, 1
+	Colour(rec.back, K.DARK, 0.7)
+	rec.tint:Hide()
 	if state == "missing" then
 		alpha = K.MISSING_ALPHA
 		P.SetDashes(rec, K.RED)
@@ -657,25 +777,38 @@ function P.Look(rec, st)
 		rec.glow:SetVertexColor(K.GOLD[1], K.GOLD[2], K.GOLD[3], 0.8)
 		rec.glow:Show()
 	end
-	rec.alpha = alpha
-	rec.frame:SetAlpha(alpha)
-	local timed = state == "on" and not fight
-	rec.timed = timed and st.length ~= nil
-	rec.bar:SetAlpha(rec.timed and 1 or 0)
-	local tone = st.low and K.AMBER or K.GOLD
-	rec.bar:SetStatusBarColor(tone[1], tone[2], tone[3], 1)
-	local slot = fight and P.slots[family.key] or nil
-	rec.warnOn = (slot ~= nil and state == "on" and st.low) and true or false
-	for _, t in ipairs(rec.warn) do
-		t:SetShown(rec.warnOn)
+	return alpha
+end
+
+function P.NightEdges(rec, st)
+	local N, state, alpha = K.NIGHT, st.state, 1
+	local wash, washAlpha
+	if st.next then
+		P.SetEdges(rec, N.NEXT_PX, N.NEXT)
+		wash, washAlpha = N.NEXT, N.NEXT_A
+	elseif state == "missing" then
+		alpha = N.MISS_ALPHA
+		P.SetDashes(rec, N.MISS)
+		wash, washAlpha = N.MISS, N.MISS_A
+	elseif state == "channelling" then
+		P.SetEdges(rec, N.CHAN_PX, N.CHAN)
+		wash, washAlpha = N.CHAN, N.CHAN_A
+	else
+		if state == "covered" then
+			alpha = K.COVERED_ALPHA
+		elseif state == "channel" then
+			alpha = K.CHANNEL_ALPHA
+		end
+		P.SetEdges(rec, N.EDGE_PX, N.EDGE)
 	end
-	rec.wash:SetAlpha(0)
-	if rec.text then
-		rec.text:SetShown(timed)
-		rec.text:SetTextColor(st.low and K.AMBER[1] or 1, st.low and K.AMBER[2] or 1, st.low and K.AMBER[3] or 1)
+	Colour(rec.back, N.BACK, N.BACK_A)
+	if wash then
+		Colour(rec.tint, wash, washAlpha)
+		rec.tint:Show()
+	else
+		rec.tint:Hide()
 	end
-	P.Channel(rec, st)
-	P.Times(rec, WL.Now())
+	return alpha
 end
 
 function P.Times(rec, now)
@@ -768,6 +901,12 @@ function P.Paint()
 		local rec = P.recs[index]
 		if st.family and rec and index <= (P.laid or 0) then
 			P.Look(rec, st)
+		end
+	end
+	local tone = Dark() and K.NIGHT.BAR or K.GOLD
+	for _, slot in pairs(P.slots) do
+		if slot.bar and not WL.Fighting() then
+			slot.bar:SetStatusBarColor(tone[1], tone[2], tone[3], 1)
 		end
 	end
 	if P.container then
@@ -1042,23 +1181,88 @@ function P.Leave()
 	end
 end
 
+function P.PopDress(owner)
+	local look = { owner = owner }
+	look.void = Tex(owner, "BACKGROUND", -3)
+	look.void:SetTexture(K.GLOW)
+	look.void:SetPoint("TOPLEFT", owner, "TOPLEFT", -K.VOID, K.VOID)
+	look.void:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", K.VOID, -K.VOID)
+	look.void:Hide()
+	look.shade = Tex(owner, "BACKGROUND", -2)
+	look.shade:SetTexture(K.GLOW)
+	look.shade:SetPoint("TOPLEFT", owner, "TOPLEFT", -K.SHADE, K.SHADE)
+	look.shade:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", K.SHADE, -K.SHADE)
+	look.back = Tex(owner, "BACKGROUND", 1)
+	look.back:SetAllPoints(owner)
+	look.back:Hide()
+	look.icon = Tex(owner, "ARTWORK")
+	look.icon:SetAllPoints(owner)
+	look.icon:SetTexCoord(K.CROP, 1 - K.CROP, K.CROP, 1 - K.CROP)
+	look.icon:SetTexture(WL.SpellIcon(WL.D.SHADOW_BOLT) or 136197)
+	look.edges = P.EdgeSet(owner, K.NIGHT.POP_PX)
+	local inner = Own(CreateFrame("Frame", nil, owner))
+	inner:SetAllPoints(owner)
+	look.inner = inner
+	local ring = Own(CreateFrame("Frame", nil, owner))
+	ring:SetPoint("TOPLEFT", owner, "TOPLEFT", -K.NIGHT.RING_PX, K.NIGHT.RING_PX)
+	ring:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", K.NIGHT.RING_PX, -K.NIGHT.RING_PX)
+	look.ring = ring
+	look.base = P.EdgeSet(ring, K.NIGHT.RING_PX)
+	look.text = ns.OwnText(owner, "OVERLAY", "NumberFontNormalLarge")
+	if look.text then
+		look.text:SetPoint("BOTTOM", owner, "BOTTOM", 0, 6)
+	end
+	return look
+end
+
+function P.PopPaint(look, made)
+	local dark = Dark()
+	if not look or look.dark == dark or (WL.Fighting() and not made) then
+		return
+	end
+	look.dark = dark
+	local N = K.NIGHT
+	local shade = dark and N.VOID or K.POP_SHADE
+	look.shade:SetVertexColor(shade[1], shade[2], shade[3], dark and N.VOID_A or K.POP_SHADE_A)
+	look.void:SetVertexColor(N.VOID_OUT[1], N.VOID_OUT[2], N.VOID_OUT[3], N.VOID_OUT_A)
+	look.void:SetShown(dark)
+	Colour(look.back, N.POP_BACK, 1)
+	look.back:SetShown(dark)
+	look.icon:SetVertexColor(K.POP_ICON[1], K.POP_ICON[2], K.POP_ICON[3], 1)
+	for _, t in ipairs(look.edges) do
+		Colour(t, N.POP_EDGE)
+		t:SetShown(dark)
+	end
+	for _, t in ipairs(look.base) do
+		Colour(t, N.RING_BASE, N.RING_BASE_A)
+		t:SetShown(dark)
+	end
+	local text = dark and N.POP_TEXT or K.POP_TEXT
+	if look.text then
+		look.text:SetTextColor(text[1], text[2], text[3])
+	end
+	local cd = look.cd
+	if cd then
+		local swipe = dark and N.RING or K.VIOLET
+		Try(cd, "SetSwipeColor", swipe[1], swipe[2], swipe[3], 1)
+		local at = dark and "ring" or (look.cdAt and "inner")
+		if at ~= look.cdAt then
+			cd:ClearAllPoints()
+			cd:SetAllPoints(at == "ring" and look.ring or look.inner)
+			look.cdAt = at
+		end
+	end
+end
+
 function P.PopInit(button)
 	P.popButton = button
 	Try(button, "SetHideTooltipInCombat", true)
 	Try(button, "EnableMouse", false)
 	Try(button, "SetAllPoints", P.popHolder)
-	local shade = Tex(button, "BACKGROUND", -2)
-	shade:SetTexture(K.GLOW)
-	shade:SetPoint("TOPLEFT", button, "TOPLEFT", -28, 28)
-	shade:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 28, -28)
-	shade:SetVertexColor(0.22, 0.04, 0.34, 0.95)
-	local icon = Tex(button, "ARTWORK")
-	icon:SetAllPoints(button)
-	icon:SetTexCoord(K.CROP, 1 - K.CROP, K.CROP, 1 - K.CROP)
-	icon:SetTexture(WL.SpellIcon(WL.D.SHADOW_BOLT) or 136197)
-	icon:SetVertexColor(0.5, 0.36, 0.7, 1)
-	P.popIcon = icon
-	local hidden = Tex(button, "BACKGROUND", -3)
+	local look = P.PopDress(button)
+	P.popLook = look
+	P.popIcon = look.icon
+	local hidden = Tex(button, "BACKGROUND", -4)
 	hidden:SetAllPoints(button)
 	hidden:SetAlpha(0)
 	Try(button, "SetIcon", hidden)
@@ -1074,14 +1278,13 @@ function P.PopInit(button)
 		Try(ring, "SetHideCountdownNumbers", true)
 		Try(button, "SetDurationCooldown", ring)
 		P.popRing = ring
+		look.cd = ring
 	end
-	local text = ns.OwnText(button, "OVERLAY", "NumberFontNormalLarge")
-	if text then
-		text:SetPoint("BOTTOM", button, "BOTTOM", 0, 6)
-		text:SetTextColor(0.85, 0.75, 1)
-		Try(button, "SetDurationText", text)
-		P.popText = text
+	if look.text then
+		Try(button, "SetDurationText", look.text)
+		P.popText = look.text
 	end
+	P.PopPaint(look, true)
 	local cover = Tex(button, "OVERLAY", 7)
 	cover:SetAllPoints(button)
 	cover:SetColorTexture(0.03, 0, 0.06, 1)
@@ -1145,6 +1348,7 @@ function P.SyncPop()
 	if P.pop then
 		P.pop:Show()
 	end
+	P.PopPaint(P.popLook)
 	P.PopSample()
 end
 
@@ -1153,25 +1357,15 @@ function P.PopSample()
 	if show and not P.popSample then
 		local frame = Own(CreateFrame("Frame", nil, P.popHolder))
 		frame:SetAllPoints(P.popHolder)
-		local shade = Tex(frame, "BACKGROUND", -2)
-		shade:SetTexture(K.GLOW)
-		shade:SetPoint("TOPLEFT", frame, "TOPLEFT", -28, 28)
-		shade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 28, -28)
-		shade:SetVertexColor(0.22, 0.04, 0.34, 0.95)
-		local icon = Tex(frame, "ARTWORK")
-		icon:SetAllPoints(frame)
-		icon:SetTexCoord(K.CROP, 1 - K.CROP, K.CROP, 1 - K.CROP)
-		icon:SetTexture(WL.SpellIcon(WL.D.SHADOW_BOLT) or 136197)
-		icon:SetVertexColor(0.5, 0.36, 0.7, 1)
-		local text = ns.OwnText(frame, "OVERLAY", "NumberFontNormalLarge")
-		if text then
-			text:SetPoint("BOTTOM", frame, "BOTTOM", 0, 6)
-			text:SetTextColor(0.85, 0.75, 1)
-			text:SetText(Seconds(8))
+		local look = P.PopDress(frame)
+		if look.text then
+			look.text:SetText(Seconds(8))
 		end
-		P.popSample = frame
+		P.popSample, P.popSampleLook = frame, look
+		P.PopPaint(look, true)
 	end
 	if P.popSample then
+		P.PopPaint(P.popSampleLook)
 		P.popSample:SetShown(show and true or false)
 	end
 end
@@ -1180,6 +1374,11 @@ function P.DebuffInit(button)
 	Try(button, "SetHideTooltipInCombat", true)
 	Try(button, "EnableMouse", false)
 	Try(button, "SetSize", K.DEBUFF, K.DEBUFF)
+	local look = { back = Tex(button, "BACKGROUND", -1), edges = P.EdgeSet(button, K.THIN) }
+	look.back:SetAllPoints(button)
+	P.auraLooks = P.auraLooks or {}
+	P.auraLooks[#P.auraLooks + 1] = look
+	P.AuraPaint(look)
 	local icon = Tex(button, "ARTWORK")
 	icon:SetAllPoints(button)
 	icon:SetTexCoord(K.CROP, 1 - K.CROP, K.CROP, 1 - K.CROP)
@@ -1188,6 +1387,20 @@ function P.DebuffInit(button)
 	if text then
 		text:SetPoint("TOP", button, "BOTTOM", 0, -1)
 		Try(button, "SetDurationText", text)
+	end
+end
+
+function P.AuraPaint(look)
+	local N, dark = K.NIGHT, Dark()
+	if look.dark == dark then
+		return
+	end
+	look.dark = dark
+	Colour(look.back, N.BACK, N.AURA_A)
+	look.back:SetShown(dark)
+	for _, t in ipairs(look.edges) do
+		Colour(t, N.AURA)
+		t:SetShown(dark)
 	end
 end
 
@@ -1224,6 +1437,9 @@ end
 function P.SyncDebuffs()
 	if WL.Fighting() then
 		return
+	end
+	for _, look in ipairs(P.auraLooks or {}) do
+		P.AuraPaint(look)
 	end
 	local on = WL.On() and WL.Opt("debuffs") and true or false
 	if not on then
