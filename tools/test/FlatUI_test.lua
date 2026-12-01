@@ -85688,8 +85688,8 @@ TOC.guard(function()
 	end
 	local shown = count()
 	check("own buffs: out of combat the seal shows as an icon, and the buff the list does not name does not, as Buffs shown says", shown == 1 and B.icons[1].cooldown.cd.sweep ~= nil and B.icons[1].cooldown.cd.sweep.duration == 30 and DF.ok(W), shown .. " " .. #B.icons .. " " .. tostring(B.icons[1].cooldown.cd.sweep) .. " " .. tostring(B.seen) .. " " .. DF.why(W))
-	check("own buffs: each icon's outline belongs to Your buffs, so Starcaller Dark Side gives it the theme's edge and Flat keeps the general border",
-		B.icons[1].outline ~= nil and B.icons[1].outline.area == "ownbuffs", tostring(B.icons[1].outline and B.icons[1].outline.area))
+	check("own buffs: each icon's outline belongs to Your buffs and takes the aura tone, so Starcaller Dark Side gives it the #C8102E edge on white 8% and Flat keeps the general border",
+		B.icons[1].outline ~= nil and B.icons[1].outline.area == "ownbuffs" and B.icons[1].outline.calm == "aura", tostring(B.icons[1].outline and B.icons[1].outline.area) .. " " .. tostring(B.icons[1].outline and B.icons[1].outline.calm))
 	local CB = newWorld({ saved = { options = { ["consumebar.enabled"] = true } } })
 	CB.login()
 	CB.flush()
@@ -85707,14 +85707,15 @@ TOC.guard(function()
 	pcall(bar.Entry, #bar.entries + 1)
 	local cbPlus = cbBuilt and not bar.plus and bar.Plus()
 	CB.ns.Outline = madeLine
-	local cbAreas, cbCount, cbRight = {}, 0, cbPlus ~= nil and cbPlus ~= false
+	local cbAreas, cbCount, cbRight, cbLift = {}, 0, cbPlus ~= nil and cbPlus ~= false, 0
 	for line in pairs(freshLines) do
 		cbCount = cbCount + 1
 		cbAreas[#cbAreas + 1] = tostring(line.area)
 		cbRight = cbRight and line.area == "consumebar"
+		cbLift = cbLift + (line.calm == "lift" and 1 or 0)
 	end
-	check("consumables bar: each button's outline and the + button's belong to the Consumables bar, whatever was running when they were made, so Starcaller Dark Side gives them the theme's edge",
-		cbCount == 2 and cbRight and #CB.errors == 0, cbCount .. " " .. table.concat(cbAreas, ",") .. " " .. table.concat(CB.errors, " | "):sub(1, 300))
+	check("consumables bar: each button's outline and the + button's belong to the Consumables bar, whatever was running when they were made, so Starcaller Dark Side gives them the theme's edge, and a button takes the lifted white 7% backing",
+		cbCount == 2 and cbRight and cbLift == 1 and #CB.errors == 0, cbCount .. " " .. table.concat(cbAreas, ",") .. " " .. table.concat(CB.errors, " | "):sub(1, 300))
 	W.change("ownbuffs.which", "Every buff you cast")
 	W.advance(0.3)
 	check("own buffs: Every buff you cast shows both", count() == 2)
@@ -117735,6 +117736,15 @@ TOC.guard(function()
 	check("theme paint: in Starcaller Dark Side a HUD outline with its own colour keeps it, the cooldown, consumable, tracker and own buff cells take the dark edge and keep their own backing alpha; in Flat HUD and cooldown outlines keep the general border",
 		edge(tinted) == "0.200,0.600,1.000,1.000" and centreOk and edge(flatHud) == border and edge(flatCell) == border,
 		edge(tinted) .. " " .. table.concat(centre, " ") .. " " .. edge(flatHud) .. " " .. edge(flatCell) .. " " .. border)
+	local liftFrame, auraFrame = E.bar(D), E.bar(D)
+	local lift = ns.ThemeCalm(ns.SetOutlineArea(ns.Outline(liftFrame, liftFrame), "consumebar"), "lift")
+	local aura = ns.ThemeCalm(ns.SetOutlineArea(ns.Outline(auraFrame, auraFrame), "ownbuffs"), "aura")
+	local flatAura = F.ns.ThemeCalm(F.ns.SetOutlineArea(F.ns.Outline(flatFrame, flatFrame), "ownbuffs"), "aura")
+	local flatBack = E.rgb(F.ns.Colour("general.backdrop"))
+	check("theme paint: in Starcaller Dark Side the lift tone gives a cell a white 7% backing under the dark edge and the aura tone gives an icon a #C8102E edge on white 8%; in Flat both keep the general look",
+		back(lift) == "1.000,1.000,1.000,0.070" and edge(lift) == "0.478,0.039,0.063,1.000" and back(aura) == "1.000,1.000,1.000,0.080" and edge(aura) == "0.784,0.063,0.180,1.000"
+			and edge(flatAura) == border and back(flatAura):sub(1, #flatBack) == flatBack,
+		back(lift) .. " " .. edge(lift) .. " " .. back(aura) .. " " .. edge(aura) .. " " .. edge(flatAura) .. " " .. back(flatAura))
 
 	local kit = ns.WindowKit
 	local kitOk = type(kit) == "table"

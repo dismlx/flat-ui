@@ -844,7 +844,7 @@ function B.Icon(index)
 		if not icon then
 			return nil
 		end
-		ns.SetOutlineArea(icon.outline, KEY)
+		ns.ThemeCalm(ns.SetOutlineArea(icon.outline, KEY), "aura")
 		B.icons[index] = icon
 	end
 	return icon
@@ -1170,7 +1170,7 @@ function ns.OwnBuffsTest(quiet, path)
 		if not icon then
 			return
 		end
-		ns.SetOutlineArea(icon.outline, KEY)
+		ns.ThemeCalm(ns.SetOutlineArea(icon.outline, KEY), "aura")
 		B.sample[index] = icon
 		list[index] = icon
 		ns.IconSet(icon, B.SamplePicture(index), now, 2 * index + 2, { numbers = Opt("time") == "on", border = Opt("iconBorder"),
@@ -1242,7 +1242,7 @@ function B.Held()
 		if not list[index] then
 			return
 		end
-		ns.SetOutlineArea(list[index].outline, KEY)
+		ns.ThemeCalm(ns.SetOutlineArea(list[index].outline, KEY), "aura")
 	end
 	for _, icon in ipairs(B.icons) do
 		ns.IconClear(icon)

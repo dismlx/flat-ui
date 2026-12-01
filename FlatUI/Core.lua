@@ -1349,9 +1349,10 @@ local function PaintNow(outline)
 	if outline.fr ~= nil then
 		br, bg, bb, ba = outline.fr, outline.fg, outline.fb, outline.fa
 	elseif dark then
-		br, bg, bb = ns.ThemeBackRGB(outline)
+		local tone
+		br, bg, bb, tone = ns.ThemeBackRGB(outline)
 		local alpha = outline.backAlpha or ns.OutlineBackdropAlpha(outline)
-		ba = (outline.themed or THEMED[outline.area] == "window") and ns.WindowOpacity(alpha) or alpha
+		ba = tone or ((outline.themed or THEMED[outline.area] == "window") and ns.WindowOpacity(alpha) or alpha)
 	elseif area and ns.Get(area .. "." .. prefix .. "Back") ~= nil then
 		br, bg, bb = ns.Colour(area .. "." .. prefix .. "Back")
 		ba = outline.backAlpha or ns.Get(area .. "." .. prefix .. "BackAlpha") / 100

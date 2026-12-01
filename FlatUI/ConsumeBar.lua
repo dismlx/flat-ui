@@ -625,7 +625,7 @@ function C.Entry(index)
 	if not icon then
 		return nil
 	end
-	ns.SetOutline(ns.SetOutlineArea(icon.outline, KEY), true, true)
+	ns.SetOutline(ns.ThemeCalm(ns.SetOutlineArea(icon.outline, KEY), "lift"), true, true)
 	local top = Own(CreateFrame("Frame", nil, icon.frame))
 	top:SetAllPoints(icon.frame)
 	top:SetFrameLevel(icon.frame:GetFrameLevel() + 3)

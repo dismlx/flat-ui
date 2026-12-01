@@ -8,8 +8,8 @@ local DARK = {
 	["windows.panel"] = { 0.071, 0.031, 0.039 },
 }
 local MIN_ALPHA = 0.94
-local CALM = { window = { 0.239, 0.039, 0.055 }, part = { 0.137, 0.125, 0.133 }, trough = { 0.227, 0.063, 0.125 } }
-local BACKS = { trough = { 0.027, 0.024, 0.039 }, panel = { 0.071, 0.031, 0.039 } }
+local CALM = { window = { 0.239, 0.039, 0.055 }, part = { 0.137, 0.125, 0.133 }, trough = { 0.227, 0.063, 0.125 }, aura = { 0.784, 0.063, 0.180 } }
+local BACKS = { trough = { 0.027, 0.024, 0.039 }, panel = { 0.071, 0.031, 0.039 }, lift = { 1, 1, 1, 0.07 }, aura = { 1, 1, 1, 0.08 } }
 local PLATE = { KEY = "nameplates", ROWS = { targetColour = true, targetMarkColour = true, healthTextColour = true }, TEXT = { 0.949, 0.941, 1 },
 	CLASS = { WARLOCK = { 0.608, 0.349, 0.910 } }, CLASS_TEXT = { WARLOCK = { 0.690, 0.486, 1 } } }
 local CALM_AREA = "bags"
@@ -55,7 +55,7 @@ end
 function ns.ThemeBackRGB(outline)
 	local back = outline ~= nil and Dark() and BACKS[outline.calm]
 	if back then
-		return back[1], back[2], back[3]
+		return back[1], back[2], back[3], back[4]
 	end
 	return ns.WindowColour("general.backdrop")
 end
