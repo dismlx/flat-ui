@@ -1328,7 +1328,10 @@ Kind("plate", "stat headers", "buttons",
 	end,
 	function(frame, own, on)
 		Fade(Part(frame, "Background"), on)
-		Reveal(own, on)
+		Reveal(own, on and not ns.ThemeDark())
+		if ns.CharacterLook then
+			ns.CharacterLook.Header(frame, on and ns.ThemeDark())
+		end
 	end)
 
 Kind("header", "list headers", "rows",
@@ -1640,8 +1643,12 @@ end
 local function StyleHeaders(box, group)
 	local target = Held(box, "ScrollTarget")
 	for _, child in ipairs(target and Children(target) or {}) do
-		if Usable(child) and not styled[child] and not ns.Forbidden(child) and Part(child, "Background") and Part(child, "Title") then
-			Style("plate", child, group)
+		if Usable(child) and not ns.Forbidden(child) and Part(child, "Background") then
+			if Part(child, "Title") then
+				Style("plate", child, group)
+			elseif KINDS.statRow and Part(child, "Label") and Part(child, "Value") then
+				Style("statRow", child, group)
+			end
 		end
 	end
 end
@@ -1695,6 +1702,9 @@ local function CharacterExtras(root, group)
 			StyleHeaders(box, group)
 			Watch.Box(box, "window details", StyleHeaders, group)
 		end
+	end
+	if ns.CharacterLook then
+		ns.CharacterLook.Extras(root, group)
 	end
 end
 

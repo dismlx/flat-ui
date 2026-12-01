@@ -25462,6 +25462,234 @@ TOC.guard(function()
 	check("window art extras: no error or violation through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 end)
 
+function TOC.charScene(saved)
+	local bits = {}
+	local S = wscene(saved, nil, function(W)
+		local env, names = W.env, W.win.names
+		W.items.equipped[1] = "item:head"
+		W.items.class["item:head"], W.items.level["item:head"], W.items.quality["item:head"] = 4, 200, 4
+		W.items.bag["0:1"] = { hyperlink = "item:bag1", quality = 4, hasNoValue = false, stackCount = 1 }
+		W.items.class["item:bag1"], W.items.level["item:bag1"], W.items.quality["item:bag1"] = 4, 215, 4
+		local was = W.group
+		W.group = "windows"
+		for _, name in ipairs({ "CharacterLevelText", "PetCharacterLevelText" }) do
+			wraw(W, env[name]).IsForbidden = function() return false end
+		end
+		wraw(W, env.CharacterLevelText).text = "Level 9 |cffff7c0aDruid|r"
+		wraw(W, env.CharacterLevelText).textColour = { 1, 0.82, 0, 1 }
+		bits.level = "Level 10 |cffff7c0aDruid|r"
+		env.PaperDollFrame_SetLevel = function() env.CharacterLevelText:SetText(bits.level) end
+		env.PaperDollFrame_SetPetLevel = function() end
+		local list = W.win.frame(names.CharacterStatsPaneScrollBox, "ScrollBox", {})
+		W.win.watchable(list)
+		local target = W.win.frame(list, "ScrollTarget", {})
+		local header = W.win.frame(target, nil, { width = 197, height = 40 })
+		W.win.tex(header, "Background", "UI-Character-Info-Title")
+		local title = W.win.font(header, "Title")
+		wraw(W, title).IsForbidden = function() return false end
+		wraw(W, title).text = "General"
+		bits.header, bits.title, bits.list, bits.rows = header, title, list, {}
+		for index, value in ipairs({ "|cff19ff1936|r", "12" }) do
+			local row = W.win.frame(target, nil, { width = 187, height = 23 })
+			local back = W.win.tex(row, "Background", "UI-Character-Info-Line-Bounce2")
+			wraw(W, back).shown = index == 1
+			local label, number = W.win.font(row, "Label"), W.win.font(row, "Value")
+			wraw(W, label).textColour = { 1, 0.82, 0, 1 }
+			wraw(W, number).IsForbidden = function() return false end
+			wraw(W, number).text = value
+			bits.rows[index] = { row = row, back = back, label = label, value = number }
+		end
+		bits.buttons = {}
+		for _, button in ipairs(wraw(W, wraw(W, env.CharacterModelScene).ControlFrame).children) do
+			bits.buttons[#bits.buttons + 1] = { button = button, icon = W.win.tex(button, "Icon", nil) }
+		end
+		wraw(W, names.CharacterShirtSlot).backgroundTextureName = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt"
+		wraw(W, env.CharacterFrame).GetRect = function() return 100, 200, 631, 484 end
+		W.group = was
+		W.seal()
+	end)
+	S.bits = bits
+	return S
+end
+function TOC.charTint(W, owner)
+	for _, t in ipairs(wtints(W, owner, "BACKGROUND")) do
+		if t.color and wc(t.color) == "1.000,1.000,1.000,0.04" then
+			return t
+		end
+	end
+end
+function TOC.charVignette(W)
+	local out = {}
+	for _, t in ipairs(wowned(W, W.env.CharacterModelScene)) do
+		if t.layer == "BACKGROUND" and t.sublevel == 2 then
+			out[#out + 1] = t
+		end
+	end
+	return out
+end
+function TOC.charShown(list)
+	local n = 0
+	for _, t in ipairs(list) do
+		n = n + (t.shown and 1 or 0)
+	end
+	return n .. "/" .. #list
+end
+function TOC.charLevelFont(W, owner)
+	for _, t in ipairs(W.addonFonts) do
+		if t.owner == owner and t.font then
+			return g(t.font[2])
+		end
+	end
+	return "none"
+end
+function TOC.charAverage(W)
+	for _, t in ipairs(W.addonFonts) do
+		if t.owner == W.env.PaperDollLevelInfo and t.shown then
+			return TOC.wrgb(t.textColour)
+		end
+	end
+	return "none"
+end
+TOC.guard(function()
+	local S = TOC.charScene({ options = { ["windows.theme"] = "dark", ["general.thickness"] = 3, ["windows.ilvlCharacter"] = true, ["windows.ilvlBags"] = true } })
+	local W, N, B = S.W, S.N, S.bits
+	check("charlook: the scene logs in without an error or a violation", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|") .. table.concat(W.violations, "|"))
+	local level = wraw(W, W.env.CharacterLevelText)
+	check("charlook: dark: the level line loses the class colour code and is quiet grey at 85 percent",
+		level.text == "Level 9 Druid" and TOC.wrgb(level.textColour) == "0.722,0.706,0.745" and level.font ~= nil and math.abs(level.font[2] - 10.2) < 0.01,
+		tostring(level.text) .. " " .. TOC.wrgb(level.textColour) .. " " .. tostring(level.font and level.font[2]))
+	W.blizzard(function() W.env.PaperDollFrame_SetLevel() end)
+	check("charlook: dark: a new level line from the game is plain grey at once", level.text == "Level 10 Druid" and TOC.wrgb(level.textColour) == "0.722,0.706,0.745", tostring(level.text))
+	check("charlook: dark: the average item level under it is quiet grey", TOC.charAverage(W) == "0.722,0.706,0.745", TOC.charAverage(W))
+	local box = wboxes(W, B.header)[1]
+	local title = wraw(W, B.title)
+	check("charlook: dark: a stat header has no bar, its plate transparent, its title crimson and uppercase",
+		box ~= nil and W.state(box) == "hb" and wa(W, wraw(W, B.header).Background) == 0 and title.text == "GENERAL" and TOC.wrgb(title.textColour) == "0.784,0.063,0.180",
+		(box and W.state(box) or "no box") .. " " .. tostring(title.text) .. " " .. TOC.wrgb(title.textColour))
+	W.blizzard(function()
+		B.title:SetText("Attributes")
+		B.list:Update()
+	end)
+	local inside = title.text
+	W.flush()
+	check("charlook: dark: a header the list lays out again is left alone inside the game's update and uppercase on the next frame", inside == "Attributes" and title.text == "ATTRIBUTES",
+		tostring(inside) .. " " .. tostring(title.text))
+	local one, two = B.rows[1], B.rows[2]
+	local lift1, lift2 = TOC.charTint(W, one.row), TOC.charTint(W, two.row)
+	check("charlook: dark: a stat line's label is light grey, its stripe transparent, and only the striped line has a faint white lift",
+		TOC.wrgb(wraw(W, one.label).textColour) == "0.800,0.788,0.820" and wa(W, one.back) == 0 and lift1 ~= nil and lift1.shown and lift2 ~= nil and not lift2.shown,
+		TOC.wrgb(wraw(W, one.label).textColour) .. " " .. tostring(lift1 and lift1.shown) .. " " .. tostring(lift2 and lift2.shown))
+	check("charlook: dark: a bonus in the game's green is the theme's soft green, a plain value is left as it is",
+		wraw(W, one.value).text == "|cff8fd18a36|r" and wraw(W, two.value).text == "12", tostring(wraw(W, one.value).text))
+	W.blizzard(function()
+		two.back:Show()
+		B.list:Update()
+	end)
+	W.flush()
+	check("charlook: dark: a line the game stripes later gets the lift on the next frame", lift2 ~= nil and lift2.shown)
+	local head, shirt = W.look(N.CharacterHeadSlot), W.look(N.CharacterShirtSlot)
+	local frameThick = W.look(N.CharacterFrame).thick
+	check("charlook: dark: the gear slots have a one pixel edge like the window, with general thickness at 3",
+		head ~= nil and shirt ~= nil and head.thick == frameThick and shirt.thick == frameThick, tostring(head and head.thick) .. " " .. tostring(frameThick))
+	local bag = W.look(N.ContainerFrame1Item1)
+	check("charlook: dark: a bag slot keeps the general thickness", bag ~= nil and bag.thick > frameThick, tostring(bag and bag.thick))
+	local shirtIcon, headIcon = wraw(W, wraw(W, N.CharacterShirtSlot).icon), wraw(W, wraw(W, N.CharacterHeadSlot).icon)
+	check("charlook: dark: an empty slot's picture is dimmed to 0.3, a filled one is not, and the empty edge is dim",
+		shirtIcon.alpha == 0.3 and headIcon.alpha == 1 and shirt.top.color[4] == 0.55, g(shirtIcon.alpha) .. " " .. g(headIcon.alpha))
+	W.updateSlot("CharacterShirtSlot", { quality = 1 })
+	check("charlook: dark: equipping the slot brings its picture back at once", shirtIcon.alpha == 1, g(shirtIcon.alpha))
+	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
+	check("charlook: dark: emptying it dims it again", shirtIcon.alpha == 0.3, g(shirtIcon.alpha))
+	local bagSize = TOC.charLevelFont(W, N.ContainerFrame1Item1)
+	check("charlook: dark: item levels on the gear slots are 11 while the size row is at its default, bag item levels keep the row's size",
+		TOC.charLevelFont(W, N.CharacterHeadSlot) == "11" and bagSize ~= "11" and bagSize ~= "none",
+		TOC.charLevelFont(W, N.CharacterHeadSlot) .. " " .. TOC.charLevelFont(W, N.ContainerFrame1Item1))
+	local shades = TOC.charVignette(W)
+	check("charlook: dark: the model stands on four soft dark shades of ours along its edges", TOC.charShown(shades) == "4/4", TOC.charShown(shades))
+	local buttons = {}
+	for _, item in ipairs(B.buttons) do
+		local r = wraw(W, item.button)
+		local square = wboxes(W, item.button)[1]
+		buttons[#buttons + 1] = g(wa(W, r.states.Normal)) .. g(wa(W, r.states.Pushed)) .. (square and W.state(square) or ".") .. tostring(wraw(W, item.icon).desaturated)
+	end
+	check("charlook: dark: the zoom and rotate buttons are flat squares with an edge, their grey art transparent and their icons greyed",
+		#buttons == 5 and table.concat(buttons, ",") == ("00SBtrue,"):rep(4) .. "00SBtrue", table.concat(buttons, ","))
+	W.change("windows.ilvlSize", 16)
+	W.flush()
+	check("charlook: dark: a size row the player set is kept on the gear slots and the bags", TOC.charLevelFont(W, N.CharacterHeadSlot) == "16" and TOC.charLevelFont(W, N.ContainerFrame1Item1) == "16",
+		TOC.charLevelFont(W, N.CharacterHeadSlot) .. " " .. TOC.charLevelFont(W, N.ContainerFrame1Item1))
+	W.change("windows.ilvlSize", 15)
+	W.change("windows.raceArt", true)
+	W.flush()
+	check("charlook: dark: with the race background on, the shades are hidden", TOC.charShown(shades) == "0/4", TOC.charShown(shades))
+	W.change("windows.raceArt", false)
+	W.change("windows.ilvlColour", "Gold")
+	W.flush()
+	check("charlook: dark: the average item level is gold when gold is chosen", TOC.charAverage(W) == "1.000,0.820,0.000", TOC.charAverage(W))
+	W.change("windows.ilvlColour", "Item quality colour")
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("charlook: Flat: the level line has the game's text, colour and size back", level.text == "Level 10 |cffff7c0aDruid|r" and TOC.wrgb(level.textColour) == "1.000,0.820,0.000"
+		and level.font ~= nil and level.font[2] == 12, tostring(level.text) .. " " .. TOC.wrgb(level.textColour) .. " " .. tostring(level.font and level.font[2]))
+	check("charlook: Flat: the average item level is white again", TOC.charAverage(W) == "1.000,1.000,1.000", TOC.charAverage(W))
+	check("charlook: Flat: the stat header has its bar, the game's words and colour back", W.state(box) == "SB" and title.text == "Attributes" and TOC.wrgb(title.textColour) == "1.000,1.000,1.000",
+		W.state(box) .. " " .. tostring(title.text) .. " " .. TOC.wrgb(title.textColour))
+	check("charlook: Flat: the stat line has its gold label, stripe and green back and no lift",
+		TOC.wrgb(wraw(W, one.label).textColour) == "1.000,0.820,0.000" and wa(W, one.back) == 1 and wraw(W, one.value).text == "|cff19ff1936|r" and not lift1.shown and not lift2.shown,
+		TOC.wrgb(wraw(W, one.label).textColour) .. " " .. tostring(wraw(W, one.value).text))
+	check("charlook: Flat: the gear slots take the general thickness again and no picture is dimmed",
+		W.look(N.CharacterHeadSlot).thick == bag.thick and shirtIcon.alpha == 1, tostring(W.look(N.CharacterHeadSlot).thick) .. " " .. g(shirtIcon.alpha))
+	check("charlook: Flat: item levels on the gear slots and the bags take the row's 15", TOC.charLevelFont(W, N.CharacterHeadSlot) == "15"
+		and TOC.charLevelFont(W, N.ContainerFrame1Item1) == "15", TOC.charLevelFont(W, N.CharacterHeadSlot) .. " " .. TOC.charLevelFont(W, N.ContainerFrame1Item1))
+	check("charlook: Flat: the shades are hidden", TOC.charShown(shades) == "0/4", TOC.charShown(shades))
+	buttons = {}
+	for _, item in ipairs(B.buttons) do
+		local r = wraw(W, item.button)
+		buttons[#buttons + 1] = g(wa(W, r.states.Normal)) .. g(wa(W, r.states.Pushed)) .. W.state(wboxes(W, item.button)[1]) .. tostring(wraw(W, item.icon).desaturated)
+	end
+	check("charlook: Flat: the zoom buttons have their art back, the square hidden and the icon in colour", table.concat(buttons, ",") == ("11hbfalse,"):rep(4) .. "11hbfalse", table.concat(buttons, ","))
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	check("charlook: dark again: the level line, the header and the slots take the look again",
+		level.text == "Level 10 Druid" and title.text == "ATTRIBUTES" and shirtIcon.alpha == 0.3 and W.look(N.CharacterHeadSlot).thick == frameThick and TOC.charShown(shades) == "4/4",
+		tostring(level.text) .. " " .. tostring(title.text) .. " " .. g(shirtIcon.alpha))
+	W.change("windows.slots", false)
+	W.flush()
+	check("charlook: dark: with flat item slots off, no slot picture is dimmed", shirtIcon.alpha == 1, g(shirtIcon.alpha))
+	check("charlook: no error or violation through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|") .. table.concat(W.violations, "|"))
+end)
+TOC.guard(function()
+	local S = TOC.charScene({ options = { ["windows.theme"] = "dark" } })
+	local W, N = S.W, S.N
+	W.ns.GearWindowOpen = function() return true end
+	W.showPanel(N.CharacterFrame)
+	W.frame(40)
+	local button = W.env.FlatUIGearButton
+	check("charlook: dark: the Compare gear button's edge is crimson while the Gear comparison window is open", button ~= nil and wedge(S, "FlatUIGearButton") == "0.78,0.06,0.18",
+		button and wedge(S, "FlatUIGearButton") or "no button")
+	W.ns.GearWindowOpen = function() return false end
+	W.frame(40)
+	check("charlook: dark: and deep red when it is closed", wedge(S, "FlatUIGearButton") == "0.48,0.04,0.06", wedge(S, "FlatUIGearButton"))
+	W.ns.GearWindowOpen = function() return true end
+	W.change("windows.theme", "Flat")
+	W.flush()
+	W.frame(40)
+	check("charlook: Flat: the open window does not light the edge, it keeps the general border", wedge(S, "FlatUIGearButton") == "0.00,0.00,0.00", wedge(S, "FlatUIGearButton"))
+	W.combat = true
+	W.change("windows.theme", "Starcaller Dark Side")
+	W.flush()
+	local shirtIcon = wraw(W, wraw(W, N.CharacterShirtSlot).icon)
+	W.updateSlot("CharacterShirtSlot", { quality = 1 })
+	local filled = shirtIcon.alpha
+	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
+	check("charlook: in a fight: a slot update brightens and dims the slot picture at once", filled == 1 and shirtIcon.alpha == 0.3, g(filled) .. " " .. g(shirtIcon.alpha))
+	W.combat = false
+	check("charlook: in a fight: no error, violation or blocked call", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|") .. table.concat(W.violations, "|"))
+	local F = wscene()
+	check("charlook: Flat at login: no shades are made on the model and the stat list is untouched", #TOC.charVignette(F.W) == 0 and #F.W.errors == 0 and #F.W.violations == 0)
+	check("charlook: CharacterLook.lua compiles", loadfile(ADDON_DIR .. "/CharacterLook.lua") ~= nil)
+end)
+
 TOC.guard(function()
 	local S = wscene()
 	local W = S.W
