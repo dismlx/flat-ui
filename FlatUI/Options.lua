@@ -299,15 +299,8 @@ function ns.NotifyOption(path)
 	end
 end
 
-function ns.OpenOptions()
-	if not root then
-		return false
-	end
-	if InCombatLockdown() then
-		return false, "combat"
-	end
-	local ok = pcall(Settings.OpenToCategory, root:GetID())
-	return ok and SettingsPanel ~= nil and SettingsPanel:IsShown()
+function ns.OptionsPage()
+	return root ~= nil
 end
 
 ns.ClickPathReporter(function()

@@ -3760,26 +3760,19 @@ SlashCmdList["FLATUI"] = function(msg)
 		end
 		geterrorhandler()(err)
 	end
-	if text == "" or text == "options" then
-		local opened, reason = false, nil
-		if ns.OpenOptions then
-			opened, reason = ns.OpenOptions()
-		end
-		if reason == "combat" then
-			print("Flat UI: the game's options open after the fight.")
-			if not ns.optionsWaiting then
-				ns.optionsWaiting = true
-				ns.OutOfCombat(function()
-					ns.optionsWaiting = nil
-					pcall(ns.OpenOptions)
-				end)
-			end
-		elseif not opened then
-			for _, line in ipairs(ns.StatusLines()) do
-				print(line)
+	if text == "options" then
+		if type(ns.OpenPanel) == "function" and not (type(ns.PanelShown) == "function" and ns.PanelShown()) then
+			local ok, err = pcall(ns.OpenPanel)
+			if not ok then
+				geterrorhandler()(err)
 			end
 		end
-	elseif text == "status" then
+		if type(ns.OptionsPage) == "function" and ns.OptionsPage() then
+			print("Flat UI: its page in the game's options is under Options, AddOns, Flat UI.")
+		else
+			print("Flat UI: the game's options have no page for Flat UI.")
+		end
+	elseif text == "" or text == "status" then
 		for _, line in ipairs(ns.StatusLines()) do
 			print(line)
 		end
@@ -3846,7 +3839,7 @@ SlashCmdList["FLATUI"] = function(msg)
 		end
 	else
 		print("/flatui - the settings window")
-		print("/flatui options - the page in the game's options")
+		print("/flatui options - the settings window, and where Flat UI's page in the game's options is")
 		print("/flatui status - what is styled, and any error")
 		print("/flatui profile - the profile in use and the others")
 		print("/flatui profile Name - switch to a profile; in a fight it switches as the fight ends")

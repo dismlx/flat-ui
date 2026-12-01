@@ -619,7 +619,14 @@ end
 function TOC.head(px)
 	return "Flat UI " .. TOC.Version .. "\nProfile: Default\nBorder thickness: " .. px .. " px"
 end
-TOC.help = "/flatui - the settings window\n/flatui options - the page in the game's options\n/flatui status - what is styled, and any error\n"
+TOC.optionsLine = "Flat UI: its page in the game's options is under Options, AddOns, Flat UI."
+TOC.noOptionsLine = "Flat UI: the game's options have no page for Flat UI."
+function TOC.stubWindow(W)
+	W.windowOpened = 0
+	W.ns.OpenPanel = function() W.windowOpened = W.windowOpened + 1 return true end
+	return W
+end
+TOC.help = "/flatui - the settings window\n/flatui options - the settings window, and where Flat UI's page in the game's options is\n/flatui status - what is styled, and any error\n"
 	.. "/flatui profile - the profile in use and the others\n/flatui profile Name - switch to a profile; in a fight it switches as the fight ends\n/flatui setup - walk round your screen in six short stops\n"
 	.. "/flatui profiles - the ready-made looks; a click puts one in use\n/flatui welcome - the welcome screen\n"
 	.. "/flatui new - what changed in this version; /flatui new <version> shows that version (changes works too)\n"
@@ -17678,32 +17685,28 @@ end)
 TOC.guard(function()
 	local W = newWorld()
 	W.login()
-	check("slash: options opens the page in the game's options", W.slash("options") == "" and W.opened == W.registered.id, tostring(W.opened))
-	W.opened = nil
-	check("slash: options leaves the window alone", W.slash("options") == "" and W.opened == W.registered.id and #W.violations == 0 and #W.errors == 0)
-	W.opened = nil
-	check("slash: any case, spaces around", W.slash("  OPTIONS  ") == "" and W.opened == W.registered.id)
+	local opened, shown = 0, false
+	W.ns.OpenPanel = function() opened, shown = opened + 1, not shown return shown end
+	W.ns.PanelShown = function() return shown end
+	check("slash: options opens Flat UI's own window and says where its page in the game's options is", W.slash("options") == TOC.optionsLine and opened == 1 and shown and W.opened == nil, opened .. " " .. tostring(W.opened))
+	check("slash: options again leaves the window open", W.slash("options") == TOC.optionsLine and opened == 1 and shown and W.opened == nil and #W.violations == 0 and #W.errors == 0)
+	check("slash: any case, spaces around", W.slash("  OPTIONS  ") == TOC.optionsLine and opened == 1 and shown and W.opened == nil)
+	shown = false
 	W.combat = true
-	W.opened = nil
-	check("slash: in combat it says the options open after combat, prints no status, and does not open", W.slash("options") == "Flat UI: the game's options open after the fight."
-		and W.slash("  OPTIONS  ") == "Flat UI: the game's options open after the fight." and W.opened == nil, W.slash("options"))
+	check("slash: in combat it opens the window too, says the same, prints no status and opens no page of the game's", W.slash("options") == TOC.optionsLine
+		and W.slash("  OPTIONS  ") == TOC.optionsLine and opened == 2 and shown and W.opened == nil, W.slash("options"))
 	check("slash: status", has(W.slash("status"), "Action bars: on, 118 styled") and count(W.slash("status"), "\n") == #W.ns.StatusLines() - 1, W.slash("status"))
 	W.combat = false
 	W.out = {}
 	W.fire("PLAYER_REGEN_ENABLED")
-	check("slash: the options asked for in combat open once as the fight ends", W.opened == W.registered.id and #W.out == 0, tostring(W.opened))
-	W.opened = nil
-	W.fire("PLAYER_REGEN_ENABLED")
-	check("slash: and not again at the next fight's end", W.opened == nil, tostring(W.opened))
-	check("slash: out of combat it opens again", W.slash("options") == "" and W.opened == W.registered.id)
-	W.opened = nil
+	check("slash: the fight's end opens nothing more", W.opened == nil and opened == 2 and #W.out == 0, tostring(W.opened))
 	check("slash: status in any case", has(W.slash(" Status "), "Cast bars: on, 5 styled"))
 	check("slash: help: the lines of the command, then the help each module registers, in the order of the modules", W.slash("help") == TOC.allHelp(W) and W.slash(" ? ") == TOC.allHelp(W), W.slash("help"))
-	W.env.Settings.OpenToCategory = function() end
-	W.env.SettingsPanel.shown = false
-	check("slash: the panel did not open, so the status is printed", has(W.slash("options"), TOC.head(1)))
-	W.env.Settings.OpenToCategory = function() error("blocked") end
-	check("slash: opening raised, so the status is printed", has(W.slash("options"), "Cast bars: on, 5 styled") and #W.violations == 0)
+	W.ns.OpenPanel = function() error("no window", 0) end
+	shown = false
+	local errors = #W.errors
+	check("slash: /flatui with a window that raises reports it and prints the status", has(W.slash(""), TOC.head(1)) and #W.errors == errors + 1 and W.errors[#W.errors] == "no window" and #W.violations == 0)
+	check("slash: options with a window that raises reports it and still says where the page is", W.slash("options") == TOC.optionsLine and #W.errors == errors + 2 and W.opened == nil and #W.violations == 0)
 end)
 
 TOC.guard(function()
@@ -19968,19 +19971,19 @@ TOC.guard(function()
 	local W = newWorld({ noSettings = true, unknownEvents = { EDIT_MODE_LAYOUTS_UPDATED = true, PLAYER_FOCUS_CHANGED = true } })
 	W.login()
 	check("old client: starts without the missing events and options", #W.errors == 0 and #W.out == 0 and #W.violations == 0 and has(W.status(), "Nameplates: on, 0 styled"), table.concat(W.errors, " | "))
-	local out = W.slash("options")
-	check("old client: /flatui options prints the status when there are no options", has(out, TOC.head(1)) and has(out, "Cast bars: on, 5 styled"), out)
+	local out = TOC.stubWindow(W).slash("options")
+	check("old client: /flatui options opens the window and says the game's options have no page for Flat UI", out == TOC.noOptionsLine and W.windowOpened == 1 and W.opened == nil and #W.errors == 0, out)
 	check("old client: and the status command prints it too", has(W.slash("status"), "Cast bars: on, 5 styled"))
 	local plate = W.newPlate()
 	W.showPlate("nameplate1", plate)
 	check("old client: the rest of the addon works", plate.healthBar.bgTexture.alpha == 0)
 	local V = newWorld({ without = { Settings = true } })
 	V.login()
-	check("no Settings table at all: no error, status instead of options", #V.errors == 0 and has(V.slash("options"), TOC.head(1)) and #V.violations == 0)
+	check("no Settings table at all: no error, and /flatui options says there is no page", TOC.stubWindow(V).slash("options") == TOC.noOptionsLine and #V.errors == 0 and #V.violations == 0)
 	local V2 = newWorld()
 	V2.env.Settings.RegisterVerticalLayoutCategory = nil
 	V2.login()
-	check("no way to register a category: no error, status instead of options", #V2.errors == 0 and #V2.controls == 0 and has(V2.slash("options"), TOC.head(1)))
+	check("no way to register a category: no error, and /flatui options says there is no page", TOC.stubWindow(V2).slash("options") == TOC.noOptionsLine and #V2.errors == 0 and #V2.controls == 0)
 	local N = newWorld({ unknownEvents = { NAME_PLATE_UNIT_ADDED = true, PLAYER_TARGET_CHANGED = true, PLAYER_FOCUS_CHANGED = true, UNIT_AURA = true,
 		UI_SCALE_CHANGED = true, DISPLAY_SIZE_CHANGED = true, PLAYER_ENTERING_WORLD = true, EDIT_MODE_LAYOUTS_UPDATED = true, ADDON_ACTION_BLOCKED = true,
 		ADDON_ACTION_FORBIDDEN = true } })
@@ -19997,7 +20000,7 @@ TOC.guard(function()
 	W.login()
 	check("no subcategories: only the first page, no error", #W.categories == 1 and #W.controls == COUNT.general and #W.errors == 0 and W.registered == W.categories[1], #W.controls)
 	check("no subcategories: its options work", (function() W.change("general.thickness", 2) return W.ns.Get("general.thickness") == 2 end)())
-	check("no subcategories: /flatui options opens it", W.slash("options") == "" and W.opened == W.registered.id)
+	check("no subcategories: /flatui options says where the page is and opens none of the game's", TOC.stubWindow(W).slash("options") == TOC.optionsLine and W.opened == nil and #W.errors == 0)
 	local R2 = newWorld()
 	R2.env.Settings.RegisterVerticalLayoutSubcategory = function() error("not now", 0) end
 	R2.login()
@@ -20036,7 +20039,7 @@ TOC.guard(function()
 	check("controls that return nothing: everything is built, no error", #R.controls == #FULL.controls and #R.errors == 0, #R.controls .. " " .. #FULL.controls)
 	local S2 = newWorld({ without = { SettingsPanel = true } })
 	S2.login()
-	check("no SettingsPanel: the status is printed", has(S2.slash("options"), TOC.head(1)))
+	check("no SettingsPanel: /flatui options still says where the page is", TOC.stubWindow(S2).slash("options") == TOC.optionsLine and S2.opened == nil and #S2.errors == 0)
 	local B2 = newWorld()
 	local original = B2.env.Settings.RegisterProxySetting
 	B2.env.Settings.RegisterProxySetting = function(category, variable, ...)
@@ -20048,7 +20051,7 @@ TOC.guard(function()
 	B2.login()
 	check("one control that cannot be built does not cost the rest of the page", #B2.errors == 1 and B2.errors[1] == "cannot register" and #B2.controls == #FULL.controls - 1 and B2.control("nameplates.target") ~= nil
 		and B2.control("nameplates.auras") ~= nil, #B2.errors .. " " .. #B2.controls)
-	check("one control that cannot be built: the options are registered all the same", B2.registered ~= nil and B2.slash("options") == "")
+	check("one control that cannot be built: the options are registered all the same", B2.registered ~= nil and TOC.stubWindow(B2).slash("options") == TOC.optionsLine)
 end)
 
 TOC.guard(function()
@@ -65207,10 +65210,10 @@ TOC.guard(function()
 		L.env.Settings.OpenToCategory = function() tried = tried + 1 end
 		L.ns.OpenPanel = function() opened = opened + 1 return true end
 		check("profiles, command: /flatui alone opens the window when there is one, and leaves the options page shut", L.slash("") == "" and opened == 1 and tried == 0, L.slash(""))
-		check("profiles, command: /flatui options opens the game's options page whatever the window", (function() L.slash("options") return tried == 1 and opened == 2 end)(), tried .. " " .. opened)
+		check("profiles, command: /flatui options opens the window while it is shut and never the game's options page", (function() L.slash("options") return tried == 0 and opened == 3 end)(), tried .. " " .. opened)
 		L.ns.OpenPanel = function() error("no window", 0) end
-		L.slash("")
-		check("profiles, command: a window that fails is reported and the options page opens", #L.errors == 1 and L.errors[1] == "no window" and tried == 2, #L.errors .. " " .. tried)
+		local said = L.slash("")
+		check("profiles, command: a window that fails is reported, the status printed and the options page left shut", #L.errors == 1 and L.errors[1] == "no window" and tried == 0 and has(said, "\nProfile: raid heal\n"), #L.errors .. " " .. tried)
 	end)
 end)
 
@@ -69163,9 +69166,10 @@ function PT.runWindow()
 			typed .. " " .. tostring(W.opened))
 		check("slash: typed again it hides the window", W.slash("") == "" and not ns.PanelShown() and PT.window(W) ~= nil and W.opened == nil)
 		check("slash: and once more it shows it", W.slash("") == "" and ns.PanelShown() and W.opened == nil)
-		check("slash: /flatui options opens the page in the game's options and leaves the window as it is", W.slash("options") == "" and W.opened == W.registered.id and ns.PanelShown())
+		check("slash: /flatui options leaves the open window as it is and says where its page in the game's options is", W.slash("options") == TOC.optionsLine and W.opened == nil and ns.PanelShown())
 		local O = PT.world()
-		check("slash: /flatui options builds no window", O.slash("options") == "" and O.opened == O.registered.id and PT.window(O) == nil and #O.errors == 0 and #O.violations == 0)
+		check("slash: /flatui options builds and opens the window, and opens no page of the game's", O.slash("options") == TOC.optionsLine and O.opened == nil and PT.window(O) ~= nil and O.ns.PanelShown()
+			and #O.errors == 0 and #O.violations == 0)
 
 		local C = PT.world()
 		C.combat = true
@@ -69182,7 +69186,29 @@ function PT.runWindow()
 		local opened = B.slash("")
 		check("slash: with the window built, /flatui opens it in combat", opened == "" and B.ns.PanelShown() and B.opened == nil and #B.protectedCalls == 0 and #B.violations == 0, opened)
 		check("slash: and hides it in combat", B.slash("") == "" and not B.ns.PanelShown() and #B.protectedCalls == 0 and #B.violations == 0)
-		check("slash: /flatui options in combat says the options open after combat and opens nothing", B.slash("options") == "Flat UI: the game's options open after the fight." and B.opened == nil and not B.ns.PanelShown())
+		check("slash: /flatui options in combat opens the window built before and opens no page of the game's", B.slash("options") == TOC.optionsLine and B.opened == nil and B.ns.PanelShown() and #B.protectedCalls == 0 and #B.violations == 0)
+	end)
+
+	TOC.guard(function()
+		local function world(combat)
+			local W = PT.world()
+			local tried = 0
+			W.env.Settings.OpenToCategory = function() tried = tried + 1 end
+			W.combat = combat
+			local said = W.slash("options")
+			if combat then
+				W.combat = false
+				W.fire("PLAYER_REGEN_ENABLED")
+				W.flush()
+			end
+			return W, said, tried
+		end
+		local O, said, tried = world(false)
+		local C, saidC, triedC = world(true)
+		check("options: /flatui options opens Flat UI's window, says where its page is and never calls Settings.OpenToCategory, in or out of a fight",
+			said == TOC.optionsLine and O.ns.PanelShown() and tried == 0 and O.opened == nil
+			and saidC == "Flat UI: the options window opens after the fight.\n" .. TOC.optionsLine and C.ns.PanelShown() and triedC == 0 and C.opened == nil
+			and #O.errors + #C.errors + #O.violations + #C.violations == 0, said .. " | " .. saidC .. " | " .. tried .. " " .. triedC)
 	end)
 
 	TOC.guard(function()
@@ -110342,7 +110368,9 @@ TOC.guard(function()
 			local W = K.mw({ handsOff = true })
 			check("useaction: options: with the bars left alone one canvas category is registered and nothing else", W.registered ~= nil and W.canvas ~= nil and W.canvas[W.registered] ~= nil
 				and #W.categories == 1 and #W.controls == 0 and next(W.settings) == nil and #W.layouts[W.registered] == 0, #W.categories .. " " .. #W.controls)
-			check("useaction: options: and the game's Options page opens on it", W.ns.OpenOptions() == true and W.opened == W.registered:GetID())
+			local slashOpened = 0
+			W.ns.OpenPanel = function() slashOpened = slashOpened + 1 end
+			check("useaction: options: /flatui options opens Flat UI's window and says where the page is without opening it", W.ns.OptionsPage() == true and W.slash("options") == TOC.optionsLine and slashOpened == 1 and W.opened == nil)
 			local button = W.textFrame("Open Flat UI")
 			local panelOpened = 0
 			W.ns.OpenPanel = function() panelOpened = panelOpened + 1 end
