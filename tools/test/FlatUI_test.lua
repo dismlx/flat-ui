@@ -66746,6 +66746,102 @@ function PT.found(W)
 	return list
 end
 
+function PT.goKit(W)
+	local K = { W = W, ns = W.ns, box = PT.searchBox(W), win = W.rawOf[PT.window(W)] }
+	function K.find(text)
+		PT.type(K.box, text)
+		return PT.found(W)
+	end
+	function K.glow(raw, alpha)
+		for _, region in ipairs(raw and raw.regions or {}) do
+			if region.kind == "Texture" and region.shown and region.color and near(region.color[4] or 1, alpha, 0.001) then return true end
+		end
+		return false
+	end
+	function K.hex(c)
+		return c and ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) or ""
+	end
+	function K.accent(token)
+		return K.hex({ K.ns.PanelLook.Colour(token or "accent") })
+	end
+	function K.labels()
+		local list = {}
+		for _, r in ipairs(PT.shownRows(W)) do list[#list + 1] = PT.plain(r.fonts[1].text) end
+		return list
+	end
+	function K.row(label, dim)
+		for _, r in ipairs(PT.shownRows(W)) do
+			if PT.plain(r.fonts[1].text) == label and (dim == nil or (r.alpha < 1) == dim) then return r end
+		end
+	end
+	function K.link(row)
+		for _, c in ipairs(row and row.children or {}) do
+			local raw = W.rawOf[c]
+			if raw.fonts[1] and raw.fonts[1].text == "Open" then return true end
+		end
+		return false
+	end
+	function K.jump(row)
+		if not row then return nil end
+		local _, b, _, h = W.rectOf(row)
+		for _, raw in ipairs(PT.byText(W, "Go to")) do
+			local _, jb, _, jh = W.rectOf(raw)
+			if jb >= b - 0.01 and jb + jh <= b + h + 0.01 then return raw end
+		end
+	end
+	function K.alpha(raw)
+		local a = 1
+		for _ = 1, 40 do
+			if not raw or raw == K.win then break end
+			a = a * (raw.alpha or 1)
+			raw = raw.parent and W.rawOf[raw.parent]
+		end
+		return a
+	end
+	function K.offset()
+		local scroll = PT.right(W)
+		return scroll and (scroll.vscroll or 0) or -1
+	end
+	function K.inView(raw)
+		local scroll = PT.right(W)
+		if not (raw and scroll) then return false end
+		local _, b, _, h = W.rectOf(raw)
+		local _, sb, _, sh = W.rectOf(scroll)
+		return b >= sb - 0.01 and b + h <= sb + sh + 0.01
+	end
+	function K.flashed()
+		for _, raw in ipairs(PT.frames(W)) do
+			if PT.shown(W, raw) and K.glow(raw, 0.24) then return raw end
+		end
+	end
+	function K.calm()
+		PT.fire(K.win, "OnUpdate", 2)
+	end
+	function K.heading(text)
+		local _, child = PT.right(W)
+		for _, fs in ipairs(child and child.fonts or {}) do
+			if fs.shown and fs.text == text then return fs end
+		end
+	end
+	function K.open(text)
+		local fs = K.heading(text)
+		if not fs then return nil end
+		local _, fb, _, fh = W.rectOf(fs)
+		local middle = fb + fh / 2
+		for _, raw in ipairs(PT.byText(W, "Open page")) do
+			local _, hb, _, hh = W.rectOf(raw)
+			if hb <= middle and hb + hh >= middle then return raw end
+		end
+	end
+	function K.bar(row)
+		for _, region in ipairs(row and row.regions or {}) do
+			if region.kind == "Texture" and region.shown and region.width == 3 and region.color and K.hex(region.color) == K.accent() then return true end
+		end
+		return false
+	end
+	return K
+end
+
 function PT.runSearchProfiles()
 	local clean, joined, need = PT.clean, PT.joined, PT.need
 
@@ -66905,6 +67001,324 @@ function PT.runSearchProfiles()
 			tostring(at and at.kind) .. " " .. tostring(at and (at.number or at.id)))
 		clean(W, "search order")
 		clean(W, "search")
+		PT.ns = nil
+	end)
+
+	TOC.guard(function()
+		local W = PT.open()
+		local ns = W.ns
+		PT.ns = ns
+		local K = PT.goKit(W)
+		K.find("border")
+		local rows, settings, linked, placed = PT.shownRows(W), 0, 0, true
+		for _, r in ipairs(rows) do
+			if not K.link(r) then
+				settings = settings + 1
+				local jump = K.jump(r)
+				if jump then
+					linked = linked + 1
+					local rl, _, rw = W.rectOf(r)
+					local jl, _, jw, jh = W.rectOf(jump)
+					placed = placed and near(jl + jw, rl + rw - 8, 0.01) and near(jw, 56, 0.01) and near(jh, 20, 0.01) and K.hex(jump.fonts[1].textColour) == K.accent()
+				end
+			elseif K.jump(r) then
+				placed = false
+			end
+		end
+		check("search go to: every setting found has Go to at the right of its row, in the accent colour, and a result of setup or Profiles has its own Open and no Go to",
+			settings > 100 and linked == settings and #rows > settings and placed and #PT.byText(W, "Go to") == settings and #PT.byText(W, ("%d results"):format(#rows)) == 1,
+			linked .. " of " .. settings .. " of " .. #rows)
+		local tidy = true
+		for _, r in ipairs(rows) do
+			local jump = K.jump(r)
+			local jl, jb, jw, jh = W.rectOf(jump or r)
+			for _, c in ipairs(jump and r.children or {}) do
+				local raw = W.rawOf[c]
+				if raw.shown and not PT.blocker(W, r, raw) then
+					local cl, cb, cw, ch = W.rectOf(raw)
+					if cl < jl + jw and jl < cl + cw and cb < jb + jh and jb < cb + ch then tidy = false end
+				end
+			end
+		end
+		check("search go to: Go to covers no control of its row", tidy)
+
+		K.find("pet target width")
+		local dim = K.row("Pet target width", true)
+		local jump = K.jump(dim)
+		local jx, jy = PT.centre(W, jump or dim)
+		check("search go to: a dimmed result keeps Go to at full opacity, above the cover that takes the row's clicks", dim ~= nil and jump ~= nil and K.alpha(dim) < 1 and K.alpha(jump) == 1
+			and PT.top(W, jx, jy) == jump and K.hex(jump.fonts[1].textColour) == K.accent(), tostring(dim and K.alpha(dim)) .. " " .. tostring(jump and K.alpha(jump)))
+		PT.move(W, jx, jy)
+		check("search go to: pointing at Go to lights it", K.hex(jump.fonts[1].textColour) == K.accent("accent-hover"))
+		W.advance(0.4)
+		check("search go to: and a tooltip says where it goes", select(1, ns.PanelTrust.Current()) == "Opens Unit frames > Per frame > Pet and flashes the setting.", tostring(ns.PanelTrust.Current()))
+		PT.press(W, jump)
+		local arrived = PT.row(W, "Pet target width")
+		check("search go to: Go to on a dimmed result opens its sub-page, scrolls to the row and flashes it, still dimmed as on the page", PT.title(W) == "Unit frames"
+			and ns.PanelLook.Page() == "unitframesPet" and K.box.editText == "" and arrived ~= nil and K.inView(arrived) and K.glow(arrived, 0.24) and arrived.alpha < 1,
+			tostring(PT.title(W)) .. " " .. tostring(ns.PanelLook.Page()))
+		W.flush()
+		K.calm()
+
+		K.find("background opacity")
+		local opacity = K.row("Background opacity", false)
+		PT.press(W, PT.control(opacity), 0.25)
+		local set = ns.Get("general.backdropAlpha")
+		PT.press(W, K.jump(opacity))
+		local page = PT.row(W, "Background opacity")
+		check("search go to: a result changed in Search shows the change on its page, which Go to opens at the row with a flash", set == 25 and PT.title(W) == "Flat UI"
+			and ns.PanelLook.Page() == "general" and page ~= nil and PT.box(page).editText == "25" and K.inView(page) and K.glow(page, 0.24), tostring(set))
+		K.calm()
+		K.find("colour the target's health bar")
+		local switch = K.row("Colour the target's health bar", false)
+		PT.press(W, PT.control(switch))
+		local on = ns.Get("nameplates.targetBar")
+		PT.press(W, K.jump(switch))
+		local shown = PT.row(W, "Colour the target's health bar")
+		check("search go to: a switch turned on in Search is on on its tab", on == true and PT.title(W) == "Nameplates" and ns.PanelLook.Page() == "nameplatesColours"
+			and shown ~= nil and PT.marked(PT.control(shown)) and K.glow(shown, 0.24), tostring(ns.PanelLook.Page()))
+		ns.Set("nameplates.targetBar", false)
+		K.calm()
+
+		K.find("restyle nameplates")
+		PT.press(W, K.jump(K.row("Restyle nameplates")))
+		local head = PT.headSwitch(W)
+		local holder = head and W.rawOf[head.parent]
+		check("search go to: a module's own switch opens its page at the top and flashes the switch box in the header", PT.title(W) == "Nameplates" and ns.PanelLook.Page() == "nameplates"
+			and K.offset() == 0 and holder ~= nil and K.glow(holder, 0.24) and PT.row(W, "Restyle nameplates") == nil)
+		K.calm()
+		K.find("stance bar")
+		local stance
+		for _, r in ipairs(PT.shownRows(W)) do
+			if PT.plain(r.fonts[1].text) == "Stance bar" and not stance then stance = r end
+		end
+		PT.press(W, K.jump(stance))
+		local chip = PT.chip(W, "Stance bar")
+		check("search go to: a switch shown as a chip on its page flashes its chip", PT.title(W) ~= "Search" and chip ~= nil and K.glow(chip, 0.24) and K.inView(chip),
+			tostring(PT.title(W)) .. " " .. tostring(ns.PanelLook.Page()))
+		K.calm()
+
+		K.find("health bar colour")
+		local total, mismatch, missed, misses = #PT.shownRows(W), 0, 0, {}
+		for index = 1, total do
+			K.find("health bar colour")
+			local r = PT.shownRows(W)[index]
+			local dimmed = r.alpha < 1
+			K.calm()
+			PT.press(W, K.jump(r))
+			local lit = K.flashed()
+			if not lit then
+				missed = missed + 1
+				misses[#misses + 1] = PT.plain(r.fonts[1].text)
+			elseif (K.alpha(lit) < 1) ~= dimmed then
+				mismatch = mismatch + 1
+				misses[#misses + 1] = PT.plain(r.fonts[1].text)
+			end
+		end
+		check("search go to: every result of health bar colour opens a flashed setting dimmed exactly as it is in Search", total == 45 and missed == 0 and mismatch == 0,
+			total .. " " .. missed .. " " .. mismatch .. " " .. joined(misses))
+
+		local count, lost, failed = 0, 0, {}
+		local seen = {}
+		for _, each in ipairs(ns.PAGES) do
+			for _, item in ipairs(each) do
+				if type(item) == "table" and item.key and item.path and not seen[item.path] and ns.RowShown(item.path) and item.kind ~= "entries" then
+					seen[item.path] = true
+					K.calm()
+					if ns.OpenPanelRow(item.path) then
+						count = count + 1
+						if not K.flashed() then
+							lost = lost + 1
+							failed[#failed + 1] = item.path
+						end
+					end
+				end
+			end
+		end
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1865 and lost == 0,
+			count .. " " .. lost .. " " .. joined(failed))
+		clean(W, "search go to")
+		PT.ns = nil
+	end)
+
+	TOC.guard(function()
+		local W = PT.open()
+		local ns = W.ns
+		PT.ns = ns
+		local K = PT.goKit(W)
+		K.find("pulse the low health border")
+		local before = K.labels()
+		local dim = K.row("Pulse the low health border", true)
+		local _, b0 = W.rectOf(dim)
+		local count = #before == 1 and "1 result" or ("%d results"):format(#before)
+		local head = #PT.byText(W, count) == 1
+		PT.press(W, PT.control(dim))
+		local after = K.labels()
+		local at
+		for index, label in ipairs(after) do
+			if label == "Pulse the low health border" and not at then at = index end
+		end
+		local needed = K.row("Low health border")
+		local _, b1 = W.rectOf(dim)
+		check("search needs: a click on a dimmed result stays in Search and lists the setting it needs right under it, live", PT.title(W) == "Search"
+			and K.box.editText == "pulse the low health border" and #after == #before + 1 and at ~= nil and after[at + 1] == "Low health border" and needed ~= nil and needed.alpha == 1,
+			joined(after))
+		check("search needs: the added row is picked and flashed, the clicked row stays where it was, and the strip says what to turn on", K.glow(needed, 0.14) and K.glow(needed, 0.24)
+			and near(b1, b0, 0.01) and PT.strip(W) == "Turn on Low health border first.", tostring(PT.strip(W)))
+		check("search needs: the added row has a 3 unit bar in the accent at its left and its own Go to, and the count of results stays", K.bar(needed) and K.jump(needed) ~= nil
+			and head and #PT.byText(W, count) == 1)
+		PT.press(W, PT.control(needed))
+		local alive = K.row("Pulse the low health border")
+		check("search needs: turning the added row on turns the setting on and the result comes alive", ns.Get("unitframes.lowHealth") == true and alive ~= nil and alive.alpha == 1)
+		PT.press(W, PT.control(alive))
+		check("search needs: and then the result works where it is", ns.Get("unitframes.lowHealthPulse") == true)
+		K.find("pulse the low health borde")
+		check("search needs: typing takes the added rows away", #K.labels() == #before and K.row("Low health border") == nil, joined(K.labels()))
+
+		ns.Set("unitframes.lowHealth", false)
+		ns.Set("unitframes.enabled", false)
+		ns.RefreshPanel()
+		K.find("pulse the low health border")
+		PT.press(W, PT.control(K.row("Pulse the low health border", true)))
+		local two = K.labels()
+		local first = K.row("Restyle unit frames")
+		check("search needs: with more than one, the module's switch comes first, picked and flashed", joined(two) == "Pulse the low health border, Restyle unit frames, Low health border"
+			and first ~= nil and K.glow(first, 0.14) and K.glow(first, 0.24) and PT.strip(W) == "Turn on Low health border first.", joined(two))
+		PT.fire(K.box, "OnArrowPressed", "DOWN")
+		check("search needs: Down picks the next added row", K.glow(K.row("Low health border"), 0.14) and not K.glow(first, 0.14))
+		PT.fire(K.box, "OnEnterPressed")
+		local opened = PT.row(W, "Low health border")
+		check("search needs: Enter opens the picked added row on its tab and flashes it", PT.title(W) == "Unit frames" and ns.PanelLook.Page() == "unitframesBars"
+			and opened ~= nil and K.glow(opened, 0.24), tostring(ns.PanelLook.Page()))
+		ns.Set("unitframes.enabled", true)
+		ns.RefreshPanel()
+		K.calm()
+		K.find("pulse the low health border")
+		check("search needs: leaving Search takes them away too", #K.labels() == #before, joined(K.labels()))
+		PT.press(W, PT.control(K.row("Pulse the low health border", true)))
+		K.find("")
+		K.find("pulse the low health border")
+		check("search needs: and so does clearing it", #K.labels() == #before, joined(K.labels()))
+
+		K.calm()
+		K.find("cannot use colour")
+		local listed = K.labels()
+		PT.press(W, PT.control(K.row("Cannot use colour", true)))
+		local own = K.row("Own usability colours")
+		check("search needs: when the setting it waits for is already a result, that row is picked and flashed and nothing is added", joined(K.labels()) == joined(listed)
+			and own ~= nil and K.glow(own, 0.14) and K.glow(own, 0.24) and PT.strip(W) == "Turn on Own usability colours first.", joined(K.labels()))
+
+		K.calm()
+		K.find("")
+		PT.go(W, "Bars and pictures")
+		local onPage = need(W, "Pulse the low health border")
+		PT.press(W, PT.control(onPage))
+		local target = PT.row(W, "Low health border")
+		check("search needs: on a page a dimmed row still goes to the setting it needs", PT.title(W) == "Unit frames" and target ~= nil and K.glow(target, 0.24)
+			and PT.strip(W) == "Turn on Low health border first." and K.row("Restyle unit frames") == nil)
+		clean(W, "search needs")
+		PT.ns = nil
+	end)
+
+	TOC.guard(function()
+		local W = PT.open()
+		local ns = W.ns
+		PT.ns = ns
+		local K = PT.goKit(W)
+		K.find("border")
+		local headings, opens = PT.headers(W), PT.byText(W, "Open page")
+		local pages = 0
+		for _, text in ipairs(headings) do
+			if text ~= "Flat UI setup" and text ~= "Actions" and text ~= "Updated settings" then pages = pages + 1 end
+		end
+		local marks = K.open("Nameplates > Marks and icons")
+		local fs = K.heading("Nameplates > Marks and icons")
+		check("search headings: each group of a page has Open page at its right, in the accent, and setup has none", #opens == pages and pages > 5 and marks ~= nil
+			and K.hex(marks.fonts[1].textColour) == K.accent() and K.open("Flat UI setup") == nil and K.heading("Flat UI setup") ~= nil, #opens .. " " .. pages)
+		PT.reveal(W, marks)
+		PT.move(W, PT.centre(W, marks, 0.1))
+		check("search headings: pointing at a heading lights it and says what a click does", PT.strip(W) == "Opens Nameplates > Marks and icons at its top."
+			and K.hex(fs.textColour) == K.accent() and K.hex(marks.fonts[1].textColour) == K.accent("accent-hover"), tostring(PT.strip(W)))
+		PT.press(W, marks, 0.1)
+		check("search headings: a click on the heading line opens that tab at its top", PT.title(W) == "Nameplates" and ns.PanelLook.Page() == "nameplatesMarks"
+			and K.offset() == 0 and K.box.editText == "", tostring(ns.PanelLook.Page()))
+		K.find("border")
+		PT.press(W, PT.button(W, "Open page"))
+		check("search headings: and so does Open page", PT.title(W) ~= "Search" and K.box.editText == "" and K.offset() == 0)
+		K.find("export profile")
+		local profiles = K.open("Profiles")
+		PT.press(W, profiles)
+		check("search headings: Profiles has Open page too", profiles ~= nil and PT.title(W) == "Profiles")
+		K.find("move frames")
+		check("search headings: Actions has none", K.heading("Actions") ~= nil and K.open("Actions") == nil)
+		clean(W, "search headings")
+		PT.ns = nil
+	end)
+
+	TOC.guard(function()
+		local W = PT.open()
+		local ns = W.ns
+		PT.ns = ns
+		local K = PT.goKit(W)
+		K.find("border")
+		check("search strip: while results are listed the strip says how to open them", PT.strip(W) == "Go to opens a result on its page; Enter opens the one picked. Click a dimmed result to show what it needs under it.",
+			tostring(PT.strip(W)))
+		W.combat = true
+		ns.RefreshPanel()
+		check("search strip: in a fight it leaves Enter out", PT.strip(W) == "Go to opens a result on its page. Click a dimmed result to show what it needs under it.", tostring(PT.strip(W)))
+		W.combat = false
+		ns.RefreshPanel()
+		K.find("pet target width")
+		local dim = K.row("Pet target width", true)
+		PT.move(W, PT.centre(W, dim, 0.15))
+		W.advance(0.4)
+		local _, line = ns.PanelTrust.Current()
+		check("search strip: the tooltip of a dimmed result says a click shows what it needs here", line ~= nil and PT.plain(line) == "Needs Pet target frame. Click to show it here.", tostring(line))
+		PT.move(W, 1, 1)
+		K.find("")
+		PT.goPage(W, "unitframesPet")
+		local onPage = need(W, "Pet target width")
+		PT.move(W, PT.centre(W, onPage, 0.15))
+		W.advance(0.4)
+		_, line = ns.PanelTrust.Current()
+		check("search strip: on its page it still says a click goes to it", line ~= nil and PT.plain(line) == "Needs Pet target frame. Click to go to it.", tostring(line))
+		PT.move(W, 1, 1)
+		clean(W, "search strip")
+		PT.ns = nil
+	end)
+
+	TOC.guard(function()
+		local V = PT.world({ saved = { seenVersion = "0.5.56", options = { ["general.whatsNew"] = "off" } } })
+		local ns = V.ns
+		ns.OpenPanel()
+		PT.ns = ns
+		local K = PT.goKit(V)
+		K.find("#new")
+		local shows, beside, overs, covered = 0, true, 0, false
+		for _, r in ipairs(PT.shownRows(V)) do
+			local show, over
+			for _, c in ipairs(r.children) do
+				local raw = V.rawOf[c]
+				if raw.shown and raw.fonts[1] and raw.fonts[1].text == "Show me" then show = raw end
+			end
+			for _, fs in ipairs(r.fonts) do
+				if fs.shown and fs.text == "not a warlock" then over = fs end
+			end
+			if show then
+				shows = shows + 1
+				local jump = K.jump(r)
+				local sl, _, sw = V.rectOf(show)
+				local jl = jump and V.rectOf(jump)
+				beside = beside and jl ~= nil and near(sl + sw, jl - 8, 0.01)
+			end
+			if over then
+				overs = overs + 1
+				covered = covered or show ~= nil
+			end
+		end
+		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 8 and beside and overs == 5 and not covered
+			and #PT.byText(V, "Show me") == 8, shows .. " " .. overs)
+		clean(V, "new settings, show me")
 		PT.ns = nil
 	end)
 
@@ -67078,6 +67492,7 @@ function PT.runSearchProfiles()
 		check("new: #new 0.5.55 has no new row and lists Profile on a new character and Theme under Updated settings",
 			joined(found) == "#, Profile on a new character, Theme" and #PT.byText(W, "2 updated settings in 0.5.55") == 1,
 			joined(found))
+		check("new: the Updated settings heading has no Open page", #PT.byText(W, "Updated settings") == 1 and #PT.byText(W, "Open page") == 0)
 		local function quiet(X)
 			local data = X.ns.WhatsNewData
 			if data[#data].version ~= "0.5.50" then

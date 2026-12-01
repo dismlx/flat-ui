@@ -843,10 +843,11 @@ function New.Decorate(row, spec)
 			end
 			New.Run(each, row.item)
 		end)
-		button:SetPoint("RIGHT", row.frame, "RIGHT", -8, 0)
+		button:SetPoint("RIGHT", row.jump or row.frame, row.jump and "LEFT" or "RIGHT", -8, 0)
 		row.newShow, row.newLabel = button, label
 		row.Hover(button)
 		function row.newUpdate()
+			row.newShow:SetShown(row.newSpec ~= nil and not row.over)
 			local each = row.newSpec
 			if not (each and row.newShow:IsShown()) then
 				return
@@ -856,7 +857,7 @@ function New.Decorate(row, spec)
 			row.newShow:SetAlpha(fight and 0.4 or 1)
 		end
 	end
-	row.newShow:Show()
+	row.newShow:SetShown(not row.over)
 	row.newUpdate()
 end
 

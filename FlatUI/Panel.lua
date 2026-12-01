@@ -1437,6 +1437,7 @@ local function Header(parent, text, y, big)
 	end)
 	local header = { label = label }
 	function header.Place(top)
+		header.top = top
 		label:ClearAllPoints()
 		label:SetPoint("BOTTOMLEFT", parent, "TOPLEFT", PAD + 12, -(top + SECTION - 8))
 		line:ClearAllPoints()
@@ -1444,11 +1445,52 @@ local function Header(parent, text, y, big)
 		line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -PAD, -(top + SECTION - 4))
 		mark:ClearAllPoints()
 		mark:SetPoint("BOTTOMLEFT", parent, "TOPLEFT", PAD, -(top + SECTION - 7))
+		if header.hit then
+			header.hit:ClearAllPoints()
+			header.hit:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD, -(top + 4))
+			header.hit:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -PAD, -(top + 4))
+		end
 	end
 	function header.SetShown(shown)
 		label:SetShown(shown)
 		line:SetShown(shown)
 		mark:SetShown(shown)
+		if header.hit then
+			header.hit:SetShown(shown and header.go ~= nil)
+		end
+	end
+	function header.Link(go)
+		header.go = go
+		if go ~= nil and not header.hit then
+			local hit = Frame(parent)
+			hit:SetHeight(26)
+			local open = Tint(Label(hit, "GameFontHighlightSmall", "RIGHT", 120), "accent")
+			open:SetPoint("RIGHT", hit, "RIGHT", -8, 0)
+			open:SetText("Open page")
+			Clickable(hit, function()
+				if header.go then
+					header.go()
+				end
+			end)
+			hit:SetScript("OnEnter", function()
+				Tint(label, "accent")
+				Tint(open, "accent-hover")
+				local text = label:GetText()
+				ui.message, ui.tip = nil, ("Opens %s at its top."):format(IsText(text) and text or "")
+				ShowStrip()
+			end)
+			hit:SetScript("OnLeave", function()
+				Tint(label, "text")
+				Tint(open, "accent")
+				ui.tip = ""
+				ShowStrip()
+			end)
+			header.hit = hit
+		end
+		if header.hit then
+			header.Place(header.top)
+			header.hit:SetShown(go ~= nil and label:IsShown())
+		end
 	end
 	header.Place(y)
 	return y + SECTION, header
@@ -2415,9 +2457,12 @@ local function BuildSearchView()
 	local empty = Label(scroller.child, "GameFontHighlight", "LEFT", ROW_W)
 	empty:SetPoint("TOPLEFT", scroller.child, "TOPLEFT", PAD, -PAD)
 	empty:SetText("No settings match.")
-	local view = { scroller = scroller, cache = {}, headers = {}, empty = empty, shown = {}, picks = {}, at = 0, chips = BuildChips(scroller.child) }
+	local view = { scroller = scroller, cache = {}, headers = {}, empty = empty, shown = {}, picks = {}, at = 0, chips = BuildChips(scroller.child), extra = {}, jumps = 0 }
 	function view.Update()
 		for _, row in ipairs(view.shown) do
+			row.Update()
+		end
+		for _, row in ipairs(view.extra) do
 			row.Update()
 		end
 		if ui.searching and view.fresh and ui.view == view then
@@ -2521,23 +2566,86 @@ local function Fade(seconds)
 	end
 end
 
+function ui.Found(row, hit, entry, place)
+	row.found, row.foundEntry, row.where = hit, entry, place
+	if row.jump then
+		row.jump:Show()
+		return
+	end
+	local jump = Frame(row.frame:GetParent())
+	jump:SetSize(56, 20)
+	jump:SetPoint("RIGHT", row.frame, "RIGHT", -8, 0)
+	jump:SetFrameLevel(row.frame:GetFrameLevel() + 9)
+	local text = Tint(Label(jump, "GameFontHighlightSmall", "RIGHT", 56), "accent")
+	text:SetPoint("RIGHT", jump, "RIGHT", 0, 0)
+	text:SetText("Go to")
+	Clickable(jump, function()
+		if row.found then
+			row.found.Open()
+		end
+	end)
+	row.Hover(jump, function()
+		Tint(text, "accent-hover")
+		ns.PanelTrust.Show(jump, ("Opens %s and flashes the setting."):format(row.where or ""))
+	end, function()
+		Tint(text, "accent")
+	end)
+	row.jump = jump
+end
+
+function ui.GroupGo(group)
+	local entry = group.entry or (group.label == PROFILES_GROUP and ui.model.profiles)
+	if not entry or group.updated then
+		return nil
+	end
+	return function()
+		ui.search:ClearFocus()
+		Go(entry)
+		local view = ui.views[entry]
+		if view then
+			view.scroller.Scroll(0)
+		end
+	end
+end
+
+function ui.NeedRows(view, y)
+	local needs = view.needs
+	for _, each in ipairs(needs.list) do
+		local key = "need:" .. each.item.path
+		local row = view.cache[key]
+		if not row then
+			row = BuildRow(view.scroller.child, each.entry.page, each.item, y)
+			if row then
+				local bar = Fill(row.frame, "ARTWORK")
+				bar:SetWidth(3)
+				bar:SetPoint("TOPLEFT", row.frame, "TOPLEFT", -12, 0)
+				bar:SetPoint("BOTTOMLEFT", row.frame, "BOTTOMLEFT", -12, 0)
+				Painted(function()
+					Solid(bar, "accent")
+				end)
+				row.needRow = true
+				view.cache[key] = row
+			end
+		end
+		if row then
+			local owner, item = each.entry, each.item
+			ui.Found(row, { Open = function() Arrive(owner, item) end }, owner, PlaceOf(owner))
+			row.Place(y)
+			row.frame:Show()
+			row.Update()
+			view.extra[#view.extra + 1] = row
+			view.picks[#view.picks + 1] = { row = row, Open = row.found.Open }
+			needs.first = needs.first or #view.picks
+			y = y + ROW
+		end
+	end
+	return y
+end
+
 function Arrive(entry, item)
 	ui.search:ClearFocus()
 	Go(entry)
-	local view = ui.views[entry]
-	if not view then
-		return
-	end
-	if view.RevealItem then
-		view.RevealItem(item)
-	end
-	for _, row in ipairs(view.rows) do
-		if row.item == item then
-			view.scroller.Scroll(math.max(0, (row.top or 0) - 2 * ROW))
-			Flash(row)
-			return
-		end
-	end
+	ui.Reach(entry, item, true)
 end
 
 function ui.Reach(entry, item, always)
@@ -2548,15 +2656,33 @@ function ui.Reach(entry, item, always)
 	if view.RevealItem then
 		view.RevealItem(item)
 	end
+	local spot
 	for _, row in ipairs(view.rows or {}) do
-		if row.item == item then
-			local scroller, top = view.scroller, row.top or 0
-			if always or top < scroller.offset or top + ROW > scroller.offset + scroller.height then
-				scroller.Scroll(math.max(0, top - 2 * ROW))
-			end
-			Flash(row)
-			return true
+		if not spot and row.item == item then
+			spot = row
 		end
+	end
+	for _, row in ipairs(spot == nil and view.rows or {}) do
+		if not spot and row.Find then
+			spot = row.Find(item)
+		end
+	end
+	local scroller = view.scroller
+	if spot then
+		local top = spot.top or 0
+		if always or top < scroller.offset or top + ROW > scroller.offset + scroller.height then
+			scroller.Scroll(math.max(0, top - 2 * ROW))
+		end
+		Flash(spot)
+		return true
+	end
+	if entry == ui.current and ui.head and ui.head.box and ui.head.item == item then
+		if always then
+			scroller.Scroll(0)
+		end
+		ui.headSpot = ui.headSpot or { frame = ui.head.box }
+		Flash(ui.headSpot)
+		return true
 	end
 	return false
 end
@@ -2577,6 +2703,10 @@ function ui.ToNeed(row)
 	end
 	local line = Trust and Trust.Prompt and Trust.Prompt(path, item) or ("Turn on %s first."):format(path)
 	if ui.mode or not ui.model then
+		Say(line)
+		return
+	end
+	if ui.searching and row.found and ui.ShowNeeds(row) then
 		Say(line)
 		return
 	end
@@ -2876,16 +3006,23 @@ local function Search(typed)
 		ui.searchView = view
 		ui.searchBase = Look.Get("density") .. "/" .. Look.Get("sidebar")
 	end
+	local needs = view.needs
+	if needs then
+		needs.first = nil
+	end
 	for _, row in pairs(view.cache) do
 		row.frame:Hide()
 		if row.pick then
 			row.pick:Hide()
 		end
+		if row.jump then
+			row.jump:Hide()
+		end
 	end
 	for _, header in ipairs(view.headers) do
 		header.SetShown(false)
 	end
-	view.shown, view.picks = {}, {}
+	view.shown, view.picks, view.extra, view.jumps = {}, {}, {}, 0
 	local groups = Collect(words)
 	local only, rest = Changing(words)
 	local fresh
@@ -2911,6 +3048,7 @@ local function Search(typed)
 		header.label:SetText(group.label)
 		header.Place(y)
 		header.SetShown(true)
+		header.Link(ui.GroupGo(group))
 		y = y + SECTION
 		for _, hit in ipairs(group.hits) do
 			local row = view.cache[hit.key]
@@ -2923,6 +3061,10 @@ local function Search(typed)
 				view.cache[hit.key] = row
 			end
 			if row then
+				if not hit.link then
+					ui.Found(row, hit, hit.entry or group.entry, hit.entry and PlaceOf(hit.entry) or group.label)
+					view.jumps = view.jumps + 1
+				end
 				row.Place(y)
 				row.frame:Show()
 				row.Update()
@@ -2940,6 +3082,9 @@ local function Search(typed)
 				view.shown[#view.shown + 1] = row
 				view.picks[#view.picks + 1] = { row = row, Open = hit.Open }
 				y = y + ROW
+				if needs and not needs.first and hit.item == needs.after then
+					y = ui.NeedRows(view, y)
+				end
 			end
 		end
 	end
@@ -2955,8 +3100,14 @@ local function Search(typed)
 		y = y + 24
 	end
 	view.scroller.SetContent(math.max(y + PAD, 1))
-	view.scroller.Scroll(0)
-	Pick(view, #view.picks > 0 and 1 or 0)
+	if needs and needs.first then
+		view.scroller.Scroll(math.max(0, (needs.row.top or 0) - needs.screen))
+		Pick(view, needs.first)
+		Flash(view.picks[needs.first].row)
+	else
+		view.scroller.Scroll(0)
+		Pick(view, #view.picks > 0 and 1 or 0)
+	end
 	Show(view)
 	ui.title:SetText("Search")
 	local found = #view.shown
@@ -2998,7 +3149,7 @@ local function Search(typed)
 				break
 			end
 		end
-		ns.PanelNew.Select(first)
+		ns.PanelNew.Select(needs and needs.first and view.picks[needs.first].row.item or first)
 		view.freshCount = #ui.FreshShown(view)
 		ui.ResetMode(view.freshCount, ns.PanelNew.CLEAR)
 	elseif only then
@@ -3010,6 +3161,56 @@ local function Search(typed)
 	ui.tip, ui.message = "", nil
 	ShowStrip()
 	LayoutNav()
+end
+
+function ui.ShowNeeds(row)
+	local view, entry, item = ui.searchView, row.foundEntry, row.item
+	if not (view and ui.view == view and type(entry) == "table" and entry.page and type(item) == "table") then
+		return false
+	end
+	local list, seen = {}, {}
+	for _, path in ipairs(Needed(entry.page, item)) do
+		if not seen[path] and not ns.NeedMet(item, path) and ns.RowShown(path) then
+			seen[path] = true
+			local owner, need = ns.PanelHome.RowOf(ui.model, path)
+			if owner and need then
+				table.insert(list, 1, { entry = owner, item = need })
+			end
+		end
+	end
+	local listed, add, first = {}, {}, nil
+	for index, pick in ipairs(view.picks) do
+		local each = pick.row.item
+		if each and listed[each] == nil then
+			listed[each] = index
+		end
+	end
+	for _, each in ipairs(list) do
+		if listed[each.item] then
+			first = first or listed[each.item]
+		else
+			add[#add + 1] = each
+		end
+	end
+	if #add == 0 or row.needRow then
+		if not first then
+			return false
+		end
+		Pick(view, first)
+		Flash(view.picks[first].row)
+		return true
+	end
+	local typed = ui.search:GetText()
+	if not (IsText(typed) and typed ~= "") then
+		return false
+	end
+	view.needs = { after = item, row = row, screen = (row.top or 0) - view.scroller.offset, list = add }
+	Search(typed)
+	if view.needs and view.needs.first then
+		return true
+	end
+	view.needs = nil
+	return false
 end
 
 function ui.FreshShown(view)
@@ -3102,6 +3303,13 @@ function ui.NewHost()
 	}
 end
 
+function ui.SearchHint()
+	if InCombatLockdown() then
+		return "Go to opens a result on its page. Click a dimmed result to show what it needs under it."
+	end
+	return "Go to opens a result on its page; Enter opens the one picked. Click a dimmed result to show what it needs under it."
+end
+
 local function SearchKey(key)
 	local view = ui.searchView
 	if not (ui.searching and view and #view.picks > 0) or InCombatLockdown() then
@@ -3129,6 +3337,8 @@ function ShowStrip()
 			if text == "" and not ui.searching and not ui.mode and ns.PanelTrust then
 				text = ns.PanelTrust.Status(ui.current)
 				status = text ~= ""
+			elseif text == "" and ui.searching and not ui.mode and ui.searchView and ui.searchView.jumps > 0 then
+				text = ui.SearchHint()
 			end
 		end
 		ui.strip:SetText(text)
@@ -3149,6 +3359,9 @@ end
 function ShowPage(entry)
 	if not entry then
 		return
+	end
+	if ui.searchView then
+		ui.searchView.needs = nil
 	end
 	CloseList()
 	HideConfirm()
@@ -3455,6 +3668,9 @@ local function BuildLeft(window)
 		clear:SetShown(words)
 		self:SetTextInsets(6, words and 22 or 6, 0, 0)
 		if not ui.quiet and IsText(typed) then
+			if ui.searchView then
+				ui.searchView.needs = nil
+			end
 			Search(typed)
 		end
 	end)

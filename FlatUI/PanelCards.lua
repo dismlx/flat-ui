@@ -132,12 +132,13 @@ local function Chips(parent, page, items, width)
 		end
 		label:SetWidth(chipWidth - 32)
 		frame:SetSize(chipWidth, CHIP)
-		frame:SetPoint("TOPLEFT", block, "TOPLEFT", x, -(CHIP_PAD + line * (CHIP + CHIP_GAP)))
+		local top = CHIP_PAD + line * (CHIP + CHIP_GAP)
+		frame:SetPoint("TOPLEFT", block, "TOPLEFT", x, -top)
 		x = x + chipWidth + CHIP_GAP
 		local check = kit.Fill(frame, "ARTWORK")
 		check:SetSize(6, 6)
 		check:SetPoint("RIGHT", frame, "RIGHT", -10, 0)
-		local chip = { item = item, frame = frame, label = label, outline = ns.Outline(frame, frame, true), on = false, hover = false, open = true }
+		local chip = { item = item, frame = frame, label = label, outline = ns.Outline(frame, frame, true), on = false, hover = false, open = true, y = top }
 		chips[#chips + 1] = chip
 		function chip.Paint()
 			if chip.on then
@@ -170,12 +171,23 @@ local function Chips(parent, page, items, width)
 	local object = { frame = block, h = (line + 1) * CHIP + line * CHIP_GAP + 2 * CHIP_PAD }
 	block:SetHeight(object.h)
 	function object.Place(top)
+		object.top = top
 		block:ClearAllPoints()
 		block:SetPoint("TOPLEFT", parent, "TOPLEFT", kit.PAD + 16, -top)
 		block:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -(kit.PAD + 16), -top)
 	end
 	function object.Show(shown)
 		block:SetShown(shown)
+	end
+	function object.Find(item)
+		for _, chip in ipairs(chips) do
+			if chip.item == item then
+				chip.spot = chip.spot or { frame = chip.frame }
+				chip.spot.top = (object.top or 0) + chip.y
+				return chip.spot
+			end
+		end
+		return nil
 	end
 	function object.Update()
 		for _, chip in ipairs(chips) do
