@@ -38894,11 +38894,19 @@ local function mworld(opts)
 		W.fire("ADDON_LOADED", "Blizzard_PlayerSpells")
 	end
 
-	local manager = bframe("EditModeManagerFrame", { fields = { editModeActive = false, layoutInfo = { activeLayout = 1 } }, hidden = true })
-	W.manager = W.rawOf[manager]
-	function W.editMode(active)
+	local function turnEditMode(active)
 		W.manager.editModeActive = active
 		W.registry:TriggerEvent(active and "EditMode.Enter" or "EditMode.Exit")
+	end
+	local manager = bframe("EditModeManagerFrame", { fields = { editModeActive = false, layoutInfo = { activeLayout = 1 },
+		EnterEditMode = function() turnEditMode(true) end, ExitEditMode = function() turnEditMode(false) end }, hidden = true })
+	W.manager = W.rawOf[manager]
+	function W.editMode(active)
+		if W.manager.forbidden then
+			turnEditMode(active)
+			return
+		end
+		manager[active and "EnterEditMode" or "ExitEditMode"](manager)
 	end
 	W.minimap = bframe("MinimapCluster", { point = { "TOPRIGHT", ui, "TOPRIGHT", 0, 0 }, width = 192, height = 192, system = true })
 	W.minimapChild = bframe("MinimapClusterChild", { parent = W.minimap, point = { "TOPRIGHT", W.minimap, "TOPRIGHT", -10, -10 }, width = 100, height = 100 })
@@ -59992,8 +60000,8 @@ TOC.guard(function()
 			end
 			return list
 		end
-		local function raidWorld(game, carry, raidRow, more)
-			return mwBefore({ layout = FLATIN, saved = carry and keep(carry.db) or opt({ ["unitframes.enabled"] = true, ["unitframes.raidLayout"] = "columns" }),
+		local function raidWorld(game, carry, raidRow, more, options)
+			return mwBefore({ layout = FLATIN, saved = carry and keep(carry.db) or opt(options or { ["unitframes.enabled"] = true, ["unitframes.raidLayout"] = "columns" }),
 				char = carry and keep(carry.char) or nil }, function(R)
 				if carry then
 					R.em.saved, R.em.active = keep(carry.saved), carry.active
@@ -60216,6 +60224,67 @@ TOC.guard(function()
 			F.flush()
 			check("raidlayout: with Edit Mode closed the next click saves once and the /reload runs", ok and F.em.saves == 1 and F.rawOf[overlay].attributes.type == "macro" and allClean(F),
 				tostring(F.rawOf[overlay].attributes.type) .. " " .. F.em.saves .. problems(F))
+		end
+		do
+			local F = raidWorld("keeps", nil, nil, function(R)
+				R.env.GetBuildInfo = function() return "1.60.1", "60001", "Oct 1 2026", 16001 end
+			end)
+			session(F)
+			local overlay
+			for _, f in ipairs(F.addonFrames) do
+				local raw = F.rawOf[f]
+				if raw and raw.attributes and raw.attributes.macrotext == "/reload" and raw.scripts and raw.scripts.PreClick then
+					overlay = f
+				end
+			end
+			local open, errors = F.ns.EditModeOpen, #F.errors
+			F.ns.EditModeOpen = function()
+				error("Apply broke", 0)
+			end
+			F.inReloadClick = true
+			local ok = overlay ~= nil and pcall(F.rawOf[overlay].scripts.PreClick, overlay, "LeftButton", false)
+			F.inReloadClick = false
+			F.ns.EditModeOpen = open
+			F.flush()
+			check("raidlayout: a Reload click whose save raises says so in chat, passes the error on and turns the /reload of that click off", ok and F.rawOf[overlay].attributes.type == nil
+				and has(outText(F), "the Edit Mode layout could not be saved, so the game did not reload.") and #F.errors == errors + 1 and has(F.errors[#F.errors] or "", "Apply broke") and F.em.saves == 0,
+				tostring(overlay and F.rawOf[overlay].attributes.type) .. " " .. outText(F))
+			local get = F.env.C_EditMode.GetLayouts
+			F.env.C_EditMode.GetLayouts = function()
+				error("no layouts", 0)
+			end
+			local applied = F.ns.LayoutSpots.Apply()
+			F.env.C_EditMode.GetLayouts = get
+			check("raidlayout: a save with no Edit Mode layouts to read says so in chat and saves nothing", applied == false and has(outText(F), "Edit Mode has no layouts to save into right now.")
+				and F.em.saves == 0, tostring(applied) .. " " .. outText(F))
+		end
+		do
+			local M = raidWorld("keeps", nil, nil, nil, { ["unitframes.enabled"] = true, ["unitframes.raidLayout"] = "columns", ["movers.enabled"] = false })
+			session(M)
+			check("raidlayout: with Movers off the line shows", noticeShown(M) and M.ns.LayoutSpots.WriterState("raidLayout") == "pending" and M.registrants("EditMode.Enter") == 1, state(M) .. " " .. M.registrants("EditMode.Enter"))
+			M.editMode(true)
+			check("raidlayout: with Movers off the line hides as Edit Mode opens", not noticeShown(M) and M.ns.LayoutSpots.WriterState("raidLayout") == "pending", state(M))
+			M.ns.LayoutSpots.Recheck()
+			M.flush()
+			M.run(0.1)
+			check("raidlayout: with Movers off a pass while Edit Mode is open keeps it hidden", not noticeShown(M) and M.em.saves == 0, state(M))
+			M.editMode(false)
+			check("raidlayout: with Movers off the line comes back as Edit Mode closes, with no other pass", noticeShown(M) and M.ns.LayoutSpots.WriterState("raidLayout") == "pending" and allClean(M), state(M) .. problems(M))
+		end
+		do
+			local list = held(13)
+			table.insert(list, 1, { setting = SECRET, value = 7 })
+			list[#list + 1] = { setting = 13, value = 1 }
+			local S = raidWorld("keeps", nil, list)
+			session(S)
+			check("raidlayout: a withheld setting id before a field it writes still offers that field", noticeShown(S) and S.ns.LayoutSpots.WriterState("raidLayout") == "pending", state(S))
+			reload(S)
+			local first = S.raidSaved and S.raidSaved[1]
+			check("raidlayout: the click writes that field past the withheld one and leaves the withheld one as it was", savedValue(S, 13) == WANT[13] and first ~= nil
+				and rawequal(first.setting, SECRET) and first.value == 7 and #S.raidSaved == 7 and allClean(S), state(S) .. " " .. tostring(S.raidSaved and #S.raidSaved) .. problems(S))
+			local row = { settings = { { setting = SECRET, value = 3 } } }
+			S.ns.LayoutSpots.SetField(row, 13, 2)
+			check("layout field: a value is not added next to a withheld setting id that may be the same field", #row.settings == 1 and rawequal(row.settings[1].setting, SECRET) and row.settings[1].value == 3, #row.settings)
 		end
 	end)
 

@@ -125,6 +125,10 @@ local function Cover(button)
 				if not InCombatLockdown() then
 					pcall(overlay.SetAttribute, overlay, "type", (ok and go ~= false) and "macro" or nil)
 				end
+				if not ok then
+					print("Flat UI: the Edit Mode layout could not be saved, so the game did not reload.")
+					geterrorhandler()(go)
+				end
 			end)
 			overlay:SetScript("OnEnter", function(_, ...)
 				local script = button:GetScript("OnEnter")

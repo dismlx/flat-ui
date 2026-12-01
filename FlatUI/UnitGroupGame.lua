@@ -400,12 +400,12 @@ local function Call(name, ...)
 	end
 end
 
-local function SyncRaid()
+local function SyncRaid(forget)
 	local on = RaidOn()
 	local was = raid.mode
 	raid.mode = on
 	if not on then
-		Call("Unwrite", WRITER, was == true)
+		Call("Unwrite", WRITER, forget == true or was == true)
 	end
 	Call("Recheck")
 end
@@ -413,7 +413,7 @@ end
 function ns.RaidLayoutChanged()
 	raid.off = false
 	ns.ClearNote(KEY, LINES.refused)
-	SyncRaid()
+	SyncRaid(true)
 end
 
 local function Check()
