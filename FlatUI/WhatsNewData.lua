@@ -42,9 +42,11 @@ ns.WhatsNewData = {
 			"Character window: in \001Starcaller Dark Side\002 your level and class under the name are one quiet grey line, a little smaller, without the class colour, and the average item level under it is quiet grey too while \001Item level colour\002 is Item quality colour. The stat headers are crimson uppercase words on the dark backdrop with no bar, the stat names are light grey, bonuses are a soft green, and the brown stripes give way to a faint lift on every other line.",
 			"Character window: in \001Starcaller Dark Side\002 the gear slots have a one pixel edge whatever the border thickness, and empty slots show their picture dimmed and a dim edge from the first time the window opens. The item levels on them, and on the gear slots of the Inspect window, are small (11) while \001Item level size\002 is at its default.",
 			"Character window: in \001Starcaller Dark Side\002 the model stands on the dark backdrop with a soft dark shade along its edges (not over \001Race background on the Character window\002), and its zoom and rotate buttons are small flat squares with a deep red edge and grey icons. The \001Compare gear\002 button's edge is lit crimson while the Gear comparison window is open.",
+			"Chat: tabs now take the colour of what each window shows, in your own chat colours, and the tab names are plain light text: a strip along the bottom and a faint tint, brighter on the chosen tab. A whisper window shows the whisper colour, a guild window guild green, party blue, raid orange and a window with one channel that channel's colour; the combat log has a red of its own, and the main window, which shows most kinds of chat, stays plain. New row \001Tab colour by what the window shows\002 (on), under \001Chat windows\002 on the \001Chat\002 page; off gives the game's name colours back.",
 		},
 		rows = {
 			"grouptools.ground",
+			"chat.tabByWindow",
 		},
 	},
 	{

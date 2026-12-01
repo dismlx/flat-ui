@@ -1,4 +1,4 @@
-Every setting of the **Chat and windows** group of the options window, 138 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
+Every setting of the **Chat and windows** group of the options window, 139 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
 
 Pages: [Chat](#chat) · [Tooltips](#tooltips) · [Windows](#windows)
 
@@ -19,7 +19,8 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.58.
 | **Chat window background** | On |  |
 | **Chat window opacity** | 60% | Replaces the opacity in the chat window settings. Needs **Chat window background** on. |
 | **Chat tabs** | On |  |
-| **Chat tab opacity** | Selected 100%, others 60% | How bright the tab names are. Choices: As the game has it, Selected 100%, others 60%, All 100%. Needs **Chat tabs** on. |
+| **Chat tab opacity** | Selected 100%, others 60% | How bright the tabs and their names are. Choices: As the game has it, Selected 100%, others 60%, All 100%. Needs **Chat tabs** on. |
+| **Tab colour by what the window shows** | On | Each chat tab takes the colour of what its window is for, in your own chat colours: a strip along its bottom and a faint tint, brighter on the chosen tab. Whispers come first, then guild, officer, raid, instance and party, then channels (one channel in its own colour), then any other kind such as loot, then say, yell, emote or system; the combat log has a red of its own. A window that shows most kinds of chat, as the main one does, stays plain. The tab names are plain light text in place of gold. Needs **Chat tabs** on. |
 | **Chat button background** | On |  |
 | **Chat window border** | On | Needs **Chat window background** on. |
 
