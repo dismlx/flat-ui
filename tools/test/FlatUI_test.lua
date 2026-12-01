@@ -95116,6 +95116,289 @@ TOC.guard(function()
 		local S = world({ ["swing.idle"] = "show" })
 		check("swing idle: a saved Always stays Always", shown(S.msSwing[FH.SWING[1]]) == true)
 	end)
+	TOC.guard(function()
+		local D = { PALE = "0.910,0.867,1.000", EDGE = FH.hex("ff7a0a10"), LIFT = "0.086,0.086,0.093" }
+		function D.world(options, before)
+			options = options or {}
+			options["windows.theme"] = options["windows.theme"] or "dark"
+			options["castbars.playerMatch"] = options["castbars.playerMatch"] or "own"
+			if options["castbars.ticks"] == nil then
+				options["castbars.ticks"] = false
+			end
+			return FH.cast(options, nil, function(X)
+				M.dress(X)
+				if before then
+					before(X)
+				end
+			end)
+		end
+		function D.band(W, name)
+			local out = {}
+			local list = FH.covers(W, W.fills.cast[name].bar)
+			for index = 2, #list do
+				local t = list[index]
+				local key = ({ "base", "mid", "tip", "bloom", "spark" })[t.sublevel]
+				if key then
+					out[key] = t
+				end
+			end
+			for _, t in ipairs(W.addonTextures) do
+				if out.spark and t.points[1] and t.points[1][2] == out.spark then
+					out.bloom = t
+				end
+			end
+			return out
+		end
+		function D.cue(W, name)
+			local bar, found = W.fills.cast[name].bar, {}
+			for _, t in ipairs(W.addonFonts) do
+				if t.owner == bar and t.shown == true and t.wordWrap == false and type(t.text) == "string" and t.text ~= "" then
+					found[#found + 1] = t.text
+				end
+			end
+			table.sort(found)
+			return table.concat(found, "|")
+		end
+		function D.rim(W, name)
+			local raw = W.rawOf[W.fills.cast[name].bar]
+			for _, frame in ipairs(raw.children or {}) do
+				local look = W.look(frame)
+				if look and look.r and frame.allPoints == nil then
+					look.visible = frame.shown ~= false and look.shown
+					return look
+				end
+			end
+			return { visible = false, edges = { {} } }
+		end
+		function D.queue(W, name)
+			local bar = W.fills.cast[name].bar
+			for _, t in ipairs(W.addonTextures) do
+				if t.owner == bar and t.layer == "OVERLAY" and t.sublevel == 2 and t.color and near(t.color[4], 0.06, 1e-6) then
+					return t
+				end
+			end
+			return nil
+		end
+
+		local F = M.world()
+		M.start(F, "cast")
+		check("castdark: in the Flat theme the look is off, each bar has only its cover and no line is added to the status",
+			F.ns.CastDark() == false and #FH.covers(F, FH.bar(F, PLAYER)) == 1 and #FH.covers(F, FH.bar(F, TARGET)) == 1 and not has(F.status(), "Starcaller") and FH.plain(F), FH.why(F))
+
+		local W = D.world({ ["castbars.flat"] = false })
+		W.fills.cast[PLAYER].inner.spellID = 686
+		W.fills.cast[PLAYER].textRaw.text = "Shadow Bolt"
+		W.fills.castStart(PLAYER, "cast")
+		W.frame(2)
+		local b = D.band(W, PLAYER)
+		check("castdark: with Flat fill off the dark theme still bands the player bar, and the flat cover is hidden", W.ns.CastDark() == true and b.base ~= nil
+			and FH.cover(W, FH.bar(W, PLAYER)).shown == false and FH.plain(W), FH.why(W))
+		check("castdark: a Shadow Bolt on the player bar is deep #2A0C4D, main #7A2BD6 from 80%, tip #C58BFF", b.base and FH.rgb(b.base.vertex) == FH.hex("ff2a0c4d")
+			and FH.rgb(b.mid.vertex) == FH.hex("ff7a2bd6") and FH.rgb(b.tip.vertex) == FH.hex("ffc58bff") and near(b.mid.texCoord[2], 1.25, 1e-6) and near(b.tip.texCoord[1], -4, 1e-6),
+			b.mid and table.concat(b.mid.texCoord or {}, ","))
+		check("castdark: its spark is #F3E6FF and shown, with a #B48CFF bloom", b.spark and b.spark.shown == true and FH.rgb(b.spark.vertex) == FH.hex("fff3e6ff")
+			and b.bloom and FH.rgb(b.bloom.vertex) == FH.hex("ffb48cff"))
+		local look = W.look(FH.bar(W, PLAYER))
+		local back = W.backdropOn(FH.bar(W, PLAYER))
+		check("castdark: the trough is #070709 lifted by white at 6% with a #7A0A10 edge", look and FH.rgb(look.edges[1].color) == D.EDGE and back and FH.rgb(back.color) == "0.086,0.086,0.093",
+			(look and FH.rgb(look.edges[1].color) or "-") .. " " .. (back and FH.rgb(back.color) or "-"))
+		check("castdark: the spell name is the game's text in capitals, white and outlined, and the game's Text is faded",
+			D.cue(W, PLAYER) == "SHADOW BOLT" and W.fills.cast[PLAYER].textRaw.alpha == 0, D.cue(W, PLAYER))
+		local mirror
+		for _, t in ipairs(W.addonFonts) do
+			if t.owner == FH.bar(W, PLAYER) and t.text == "SHADOW BOLT" then
+				mirror = t
+			end
+		end
+		check("castdark: the name is centred inside the bar with an OUTLINE font", mirror and mirror.justify == "CENTER" and mirror.font and mirror.font[3] == "OUTLINE"
+			and FH.rgb(mirror.textColour) == "1.000,1.000,1.000" and #mirror.points == 2, mirror and tostring(mirror.font and mirror.font[3]))
+		check("castdark: the status says the look is on", has(W.status(), "Starcaller Dark Side look: on, 1 cast bars banded"), W.status())
+		W.fills.cast[PLAYER].textRaw.fault.text = "secret"
+		W.frame(1)
+		check("castdark: a withheld spell name leaves the game's Text shown and hides the capitals", D.cue(W, PLAYER) == "" and W.fills.cast[PLAYER].textRaw.alpha == 1 and FH.plain(W), D.cue(W, PLAYER) .. FH.why(W))
+		W.fills.cast[PLAYER].textRaw.fault.text = nil
+		W.fills.castInterrupt(PLAYER)
+		W.frame(1)
+		check("castdark: an interrupt snaps the band to #7A0A10 at once", FH.rgb(D.band(W, PLAYER).base.vertex) == D.EDGE and FH.rgb(D.band(W, PLAYER).tip.vertex) == D.EDGE)
+		W.frame(5)
+		local dip = W.look(FH.bar(W, PLAYER)).edges[1].color[4]
+		W.frame(10)
+		local after = W.look(FH.bar(W, PLAYER)).edges[1].color[4]
+		check("castdark: the edge dips once and comes back within 0.25 s", near(dip, 0.15, 1e-6) and near(after, 1, 1e-6), tostring(dip) .. " " .. tostring(after))
+
+		local P = D.world(nil, function(X)
+			for _, name in ipairs({ PLAYER, PET }) do
+				X.fills.cast[name].inner.spellID = 133
+			end
+		end)
+		for _, case in ipairs({ { 133, "fire", "ffb8340f", "ffff8a3d" }, { 116, "frost", "ff2a6fd6", "ff9fd4ff" }, { 5143, "arcane", "ffa23bd1", "fff08cff" },
+			{ 585, "holy", "ffb88a1a", "ffffe08a" }, { 99999999, "unknown", "ffc8102e", nil } }) do
+			P.fills.cast[PET].inner.spellID = case[1]
+			P.fills.castStart(PET, "cast")
+			P.frame(2)
+			local pb = D.band(P, PET)
+			check("castdark: a " .. case[2] .. " cast on the pet bar has main " .. case[3] .. (case[4] and (" and tip " .. case[4]) or " as the theme crimson"),
+				pb.mid and FH.rgb(pb.mid.vertex) == FH.hex(case[3]) and (case[4] == nil or FH.rgb(pb.tip.vertex) == FH.hex(case[4])) and near(pb.mid.texCoord[2], 1 / 0.75, 1e-6),
+				pb.mid and FH.rgb(pb.mid.vertex) or "-")
+			P.fills.castHide(PET)
+			P.frame(1)
+		end
+
+		local T = D.world(nil, function(X)
+			X.fills.cast[TARGET].inner.spellID = 5782
+			X.fills.cast[TARGET].textRaw.text = "Fear"
+			X.fills.cast[TARGET].iconRaw.width, X.fills.cast[TARGET].iconRaw.height = 20, 20
+		end)
+		T.ns.InterruptReady = function() return true end
+		T.ns.InterruptName = function() return "Spell Lock" end
+		T.fills.castStart(TARGET, "cast")
+		T.frame(2)
+		local tb = D.band(T, TARGET)
+		check("castdark: the target's Fear is #24103F > #7A2BD6 > #C58BFF at 75%, not the cast colour or a readiness colour",
+			tb.base and FH.rgb(tb.base.vertex) == FH.hex("ff24103f") and FH.rgb(tb.mid.vertex) == FH.hex("ff7a2bd6") and near(tb.mid.texCoord[2], 1 / 0.75, 1e-6)
+			and FH.cover(T, FH.bar(T, TARGET)).shown == false, tb.base and FH.rgb(tb.base.vertex) or "-")
+		check("castdark: with Spell Lock ready the target name reads FEAR · SPELL LOCK", D.cue(T, TARGET) == " · SPELL LOCK|FEAR", D.cue(T, TARGET))
+		local rim = D.rim(T, TARGET)
+		check("castdark: an interruptible target cast has the pale #E8DDFF edge round the band", rim.visible and FH.rgb(rim.edges[1].color) == D.PALE, rim and FH.rgb(rim.edges[1].color) or "no rim")
+		T.ns.InterruptReady = function() return false end
+		T.frame(1)
+		check("castdark: on cooldown there is no cue", D.cue(T, TARGET) == "FEAR", D.cue(T, TARGET))
+		T.fills.castInterruptible(TARGET, true)
+		T.frame(2)
+		local dimmed = true
+		for _, t in pairs(D.band(T, TARGET)) do
+			dimmed = dimmed and near(t.alpha, 0.42, 1e-6)
+		end
+		check("castdark: a cast that cannot be interrupted dims the band to 0.42 and hides the pale edge, and the game's shield shows",
+			dimmed and not D.rim(T, TARGET).visible and T.fills.cast[TARGET].shieldRaw.shown == true and FH.plain(T), FH.why(T))
+		local icon = T.fills.cast[TARGET].iconRaw
+		local iconEdge = T.look(T.fills.cast[TARGET].icon)
+		check("castdark: the target icon is a square at the bar height, 4 left of the bar, with a #7A0A10 edge", icon.points[1][1] == "RIGHT" and icon.points[1][3] == "LEFT"
+			and icon.points[1][4] == -4 and near(icon.width, 11, 1e-6) and near(icon.height, 11, 1e-6) and iconEdge and FH.rgb(iconEdge.edges[1].color) == D.EDGE,
+			tostring(icon.points[1] and icon.points[1][4]) .. " " .. tostring(icon.width))
+		T.change("windows.theme", "Flat")
+		T.frame(2)
+		local gone = true
+		for _, t in pairs(D.band(T, TARGET)) do
+			gone = gone and t.shown == false
+		end
+		check("castdark: Theme back to Flat hides the band, the edge and the capitals and gives back the game's Text and icon place",
+			gone and not D.rim(T, TARGET).visible and D.cue(T, TARGET) == "" and T.fills.cast[TARGET].textRaw.alpha == 1 and icon.points[1][4] == -5 and near(icon.width, 20, 1e-6)
+			and FH.plain(T), FH.why(T))
+		check("castdark: and the cover is drawn again with Flat fill", FH.cover(T, FH.bar(T, TARGET)).shown == true and not has(T.status(), "Starcaller Dark Side look"))
+
+		local Q = D.world({ ["castbars.flat"] = false }, function(X)
+			X.msInfo.player = { kind = "cast", name = "Shadow Bolt", icon = 136197, start = 1000, stop = 3000 }
+			local inner = X.fills.cast[PLAYER].inner
+			inner.EnergyGlow = X.Rr(X.fills.cast[PLAYER].bar, nil)
+			inner.InterruptShakeAnim = { Stop = function() X.shakeStops = (X.shakeStops or 0) + 1 end }
+			inner.PlayInterruptAnims = function() end
+		end)
+		Q.fills.castStart(PLAYER, "cast")
+		Q.frame(2)
+		local zone = D.queue(Q, PLAYER)
+		check("castdark: the spell queue window is a white 6% zone that reaches the right end of a cast", zone and zone.shown and zone.points[2] ~= nil and zone.points[2][1] == "BOTTOMRIGHT"
+			and zone.points[2][2] == FH.bar(Q, PLAYER), zone and tostring(zone.points[2] and zone.points[2][1]) or "no zone")
+		local mark
+		for _, t in ipairs(M.marks(Q, PLAYER)) do
+			if t.texCoord then
+				mark = t
+			end
+		end
+		check("castdark: the player's spell icon shows, square, 4 left of the bar", mark and mark.shown and mark.points[1][4] == -4 and Q.look(mark) and FH.rgb(Q.look(mark).edges[1].color) == D.EDGE,
+			mark and tostring(mark.points[1][4]) or "no icon")
+		check("castdark: the game's glow textures are silenced with vertex alpha 0", select(4, Q.fills.cast[PLAYER].inner.EnergyGlow:GetVertexColor()) == 0)
+		Q.blizzard(function() Q.fills.cast[PLAYER].bar:PlayInterruptAnims() end)
+		check("castdark: the game's shake is stopped right after it plays", Q.shakeStops == 1, tostring(Q.shakeStops))
+		Q.msInfo.player = { kind = "channel", name = "Drain Life", icon = 136169, start = 1000, stop = 6000 }
+		Q.fills.castStart(PLAYER, "channel")
+		Q.frame(2)
+		zone = D.queue(Q, PLAYER)
+		check("castdark: on a channel the zone sits at the left end, where the fill drains to", zone and zone.shown and zone.points[1][1] == "TOPLEFT" and zone.points[1][2] == FH.bar(Q, PLAYER)
+			and zone.width > 0 and zone.width < 208, zone and tostring(zone.width) or "no zone")
+		Q.fills.castFinish(PLAYER)
+		Q.frame(3)
+		local flash = D.rim(Q, PLAYER)
+		check("castdark: finishing flashes the edge crimson", flash.visible and FH.rgb(flash.edges[1].color) == FH.hex("ffc8102e"), FH.rgb(flash.edges[1].color))
+		Q.frame(25)
+		check("castdark: and the flash is gone within 0.3 s", not D.rim(Q, PLAYER).visible)
+		Q.change("windows.theme", "Flat")
+		check("castdark: back in Flat the glow textures are white again and the shake is left alone", select(4, Q.fills.cast[PLAYER].inner.EnergyGlow:GetVertexColor()) == 1 and FH.plain(Q), FH.why(Q))
+		Q.blizzard(function() Q.fills.cast[PLAYER].bar:PlayInterruptAnims() end)
+		check("castdark: the shake hook does nothing in Flat", Q.shakeStops == 1)
+		local back2 = Q.backdropOn(FH.bar(Q, PLAYER))
+		check("castdark: the trough is the general backdrop again", back2 and FH.rgb(back2.color) ~= D.LIFT, back2 and FH.rgb(back2.color) or "-")
+
+		local C = D.world(nil, function(X)
+			X.fills.cast[TARGET].inner.protected = true
+		end)
+		C.combat = true
+		C.fills.castStart(TARGET, "cast")
+		C.frame(2)
+		check("castdark: nothing is made on a protected bar in a fight and nothing protected is called", next(D.band(C, TARGET)) == nil and #C.violations == 0,
+			table.concat(C.violations, "|"))
+		C.combat = false
+		C.fire("PLAYER_REGEN_ENABLED")
+		C.flush()
+		C.frame(2)
+		check("castdark: when the fight ends the band is made", D.band(C, TARGET).base ~= nil and FH.plain(C), FH.why(C))
+
+		local K = D.world({ ["castbars.ticks"] = true }, function(X)
+			local c = X.fills.cast[PLAYER]
+			local timeText, timeRaw = X.Rr(c.bar, nil, { kind = "FontString" })
+			c.inner.CastTimeText, c.timeRaw = timeText, timeRaw
+			X.ns.SpellModel = { Find = function(id)
+				if id == 689 then
+					return { ranks = { { ct = -1 } }, parts = { { n = 5 } } }, 1
+				end
+				return nil
+			end }
+			X.env.UnitChannelInfo = function(unit)
+				if unit == "player" and X.channel then
+					return "Drain Life", "", 136169, 1000, 6000, false, nil, 689
+				end
+			end
+		end)
+		check("castdark: time left shows on the player bar with Cast time on your bars off, so the game's own seconds are faded",
+			K.ns.Get("castbars.playerTime") == false and K.fills.cast[PLAYER].timeRaw.alpha == 0, tostring(K.fills.cast[PLAYER].timeRaw.alpha))
+		K.channel = true
+		K.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+		K.frame(1)
+		local cuts, wide = 0, true
+		for _, t in ipairs(K.addonTextures) do
+			if t.owner == FH.bar(K, PLAYER) and t.shown and t.color and t.color[1] == 0 and near(t.color[4], 0.55, 1e-6) then
+				cuts = cuts + 1
+				wide = wide and near(t.width, K.ns.Pixels(FH.bar(K, PLAYER), 2), 1e-9)
+			end
+		end
+		check("castdark: channel ticks are 2 px dark cuts, black at 55%", cuts == 4 and wide, tostring(cuts))
+		K.change("windows.theme", "Flat")
+		K.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+		K.frame(1)
+		local white = 0
+		for _, t in ipairs(K.addonTextures) do
+			if t.owner == FH.bar(K, PLAYER) and t.shown and t.color and t.color[1] == 1 and near(t.color[4], 0.6, 1e-6) then
+				white = white + 1
+			end
+		end
+		check("castdark: back in Flat the ticks are white at 60% again and the game's seconds are back", white == cuts and K.fills.cast[PLAYER].timeRaw.alpha == 1 and FH.plain(K), FH.why(K))
+	end)
+	TOC.guard(function()
+		local U = FH.ufWorld()
+		local bar, frame = U.env.TargetFrameSpellBar, U.env.TargetFrame
+		local raw = U.rawOf[bar]
+		raw.points = { { "TOPLEFT", frame, "BOTTOMLEFT", 43, 5 } }
+		U.change("windows.theme", "Starcaller Dark Side")
+		U.flush()
+		local p = raw.points[1]
+		check("castdark: in Starcaller Dark Side the target cast bar sits right under the target frame, its right end at the portrait", #raw.points == 1 and p[1] == "TOPRIGHT"
+			and p[2] == frame and p[3] == "BOTTOMRIGHT" and p[4] < 0 and p[5] == 5, p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
+		U.change("windows.theme", "Flat")
+		U.flush()
+		p = raw.points[1]
+		check("castdark: back in Flat the game's spot is put back", #raw.points == 1 and p[1] == "TOPLEFT" and p[2] == frame and p[3] == "BOTTOMLEFT" and p[4] == 43 and p[5] == 5
+			and #U.violations == 0 and #U.errors == 0, p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
+	end)
 end)
 TOC.guard(function()
 	local K = { mw = suiteKit.mw, mwBefore = suiteKit.mwBefore, opt = suiteKit.opt, entry = suiteKit.entry, allClean = suiteKit.allClean,
@@ -102380,6 +102663,114 @@ TOC.guard(function()
 		end
 		check("sdcast: with Restyle cast bars off no bar has a thin border and the fill is the game's", allBack and fill().file ~= nil, tostring(fill().file))
 		ns.Set("castbars.enabled", true)
+	end)
+
+	TOC.guard(function()
+		local W = newWorld({ saved = { options = { ["windows.theme"] = "dark" } } })
+		W.login()
+		W.flush()
+		local stage = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+		stage:SetSize(658, 204)
+		local d = W.ns.SetupDrawings["mock-cast-bar"]
+		d.build(stage)
+		d.draw(stage)
+		local rgb, hex = L.rgb, L.hex
+		local function fonts(bar)
+			local out = {}
+			for _, t in ipairs(W.addonFonts) do
+				if t.owner == bar and t.shown ~= false and type(t.text) == "string" and t.text ~= "" then
+					out[#out + 1] = t
+				end
+			end
+			return out
+		end
+		local function band(bar, fill)
+			local out = {}
+			for _, t in ipairs(W.addonTextures) do
+				if t.owner == bar and t.points[1] and t.points[1][2] == fill and t.points[1][1] == "TOPLEFT" and t.sublevel and t.sublevel >= 1 and t.sublevel <= 3 then
+					out[t.sublevel] = t
+				end
+			end
+			return out
+		end
+		local fill, text, bar = d.parts["castbars.flat"], d.parts["castbars.playerText"], d.parts["castbars.playerMatch"]
+		local b = band(bar, fill)
+		check("sdcast: in Starcaller Dark Side the player row channels DRAIN LIFE, centred and outlined", text.text == "DRAIN LIFE" and text.justify == "CENTER"
+			and select(3, text.GetFont()) == "OUTLINE", tostring(text.text))
+		check("sdcast: its fill is the violet band from #2A0C4D through #7A2BD6 at 80% to #C58BFF, over a hidden flat fill", b[1] and rgb(b[1].vertex) == hex("ff2a0c4d")
+			and rgb(b[2].vertex) == hex("ff7a2bd6") and rgb(b[3].vertex) == hex("ffc58bff") and b[1].shown and fill.alpha == 0, b[1] and rgb(b[1].vertex) or "no band")
+		local cuts = 0
+		for _, t in ipairs(W.addonTextures) do
+			if t.owner == bar and t.shown and t.layer == "OVERLAY" and t.sublevel == 1 and t.color and t.color[1] == 0 and near(t.color[4], 0.55, 1e-6) then
+				cuts = cuts + 1
+			end
+		end
+		check("sdcast: it has the channel's tick cuts, black at 55%", cuts == 4, cuts)
+		local zone = d.parts["castbars.queue"]
+		check("sdcast: the queue window is a white 6% zone at the end the channel drains to", zone.shown and near(zone.color[4], 0.06, 1e-6) and zone.points[1][1] == "TOPLEFT" and zone.points[1][4] == 0)
+		local look = W.look(bar)
+		check("sdcast: the trough edge is #7A0A10", look and rgb(look.edges[1].color) == hex("ff7a0a10"), look and rgb(look.edges[1].color) or "-")
+		local target = d.parts["castbars.interrupt"]
+		local words = {}
+		for _, t in ipairs(fonts(target)) do
+			words[#words + 1] = t.text
+		end
+		table.sort(words)
+		local joined = table.concat(words, "|")
+		check("sdcast: the target row reads FEAR · SPELL LOCK", has(joined, "FEAR") and has(joined, " · SPELL LOCK"), joined)
+		local rimLit, shieldRim = false, false
+		local shielded = d.parts["castbars.shield"].owner
+		for _, frame in ipairs(W.rawOf[target].children or {}) do
+			local l = W.look(frame)
+			if l and frame.allPoints == nil and frame.shown ~= false and rgb(l.edges[1].color) == "0.910,0.867,1.000" then
+				rimLit = true
+			end
+		end
+		for _, frame in ipairs(W.rawOf[shielded].children or {}) do
+			local l = W.look(frame)
+			if l and frame.allPoints == nil and frame.shown ~= false and rgb(l.edges[1].color) == "0.910,0.867,1.000" then
+				shieldRim = true
+			end
+		end
+		local dim = true
+		for _, t in ipairs(W.addonTextures) do
+			if t.owner == shielded and t.points[1] and t.points[1][1] == "TOPLEFT" and t.sublevel and t.sublevel >= 1 and t.sublevel <= 3 and t.points[1][2] ~= shielded and t.vertex and t.texCoord then
+				dim = dim and near(t.alpha, 0.42, 1e-6)
+			end
+		end
+		check("sdcast: the target row has the pale edge, the Polymorph row is dimmed with no edge", rimLit and not shieldRim and dim, tostring(rimLit) .. " " .. tostring(shieldRim) .. " " .. tostring(dim))
+		W.ns.Set("windows.theme", "flat")
+		d.draw(stage)
+		check("sdcast: in the Flat theme the player row is Shadow Bolt again in the cast colour, with the band hidden", text.text == "Shadow Bolt" and fill.alpha == 1
+			and rgb(fill.color) == hex("ffe6b333") and b[1].shown == false and #W.violations == 0 and #W.errors == 0, tostring(text.text))
+		local plain = true
+		for _, t in ipairs(fonts(target)) do
+			plain = plain and t.text ~= " · SPELL LOCK"
+		end
+		look = W.look(bar)
+		check("sdcast: and no cue, and the trough edge is no longer the theme's", plain and look and rgb(look.edges[1].color) ~= hex("ff7a0a10"), look and rgb(look.edges[1].color) or "-")
+
+		local DC = W.ns.DrawCasts
+		local holder = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+		W.ns.Set("windows.theme", "dark")
+		local row = DC.Cast(holder, { opt = "player", shield = true, time = "", name = "Shadow Bolt", ticks = 5 })
+		DC.PaintCast(row, "player", "channel", 0.6, 208, 18, "Drain Life")
+		DC.CastProgress(row, "channel", 0.5, 2, "Drain Life", 5)
+		local tb = band(row.bar, row.fill)
+		check("test: in Starcaller Dark Side the cast bar sample channels Drain Life in the violet band", row.text.text == "DRAIN LIFE" and tb[2] and rgb(tb[2].vertex) == hex("ff7a2bd6"),
+			tostring(row.text.text))
+		DC.CastProgress(row, "interrupted", 1, 0, "Interrupted", 1)
+		local edge = W.look(row.bar)
+		local first = edge.edges[1].color[4]
+		W.advance(0.1)
+		DC.CastProgress(row, "interrupted", 1, 0, nil, 1)
+		local mid = W.look(row.bar).edges[1].color[4]
+		W.advance(0.3)
+		DC.CastProgress(row, "interrupted", 1, 0, nil, 1)
+		local after = W.look(row.bar).edges[1].color[4]
+		check("test: an interrupt snaps the band to #7A0A10 and dips the edge once", rgb(tb[1].vertex) == hex("ff7a0a10") and near(first, 1, 1e-6) and near(mid, 0.15, 1e-6) and near(after, 1, 1e-6),
+			tostring(first) .. " " .. tostring(mid) .. " " .. tostring(after))
+		check("sdcast: the dark drawing has no violation, error or message", #W.violations == 0 and #W.errors == 0 and #W.out == 0, table.concat(W.violations, "|") .. table.concat(W.errors, "|"))
 	end)
 
 	TOC.guard(function()

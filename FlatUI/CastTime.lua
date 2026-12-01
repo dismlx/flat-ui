@@ -22,8 +22,12 @@ local function OwnOn()
 	return Get(OWN_ROW) == true and ns.Enabled("castbars")
 end
 
+local function Dark()
+	return ns.CastDark ~= nil and ns.CastDark() == true
+end
+
 local function MineOn()
-	return Get(MINE_ROW) == true and ns.Enabled("castbars")
+	return (Get(MINE_ROW) == true or Dark()) and ns.Enabled("castbars")
 end
 
 local function PlateRow()
@@ -83,13 +87,25 @@ local function Restyle(rec)
 		return
 	end
 	flags = type(flags) == "string" and flags or ""
-	local key = ("%s|%s|%s"):format(file, size, flags)
+	local dark = Dark()
+	if dark and not flags:upper():find("OUTLINE", 1, true) then
+		flags = "OUTLINE"
+	end
+	local key = ("%s|%s|%s|%s"):format(file, size, flags, dark and "dark" or "")
 	if rec.font == key then
 		return
 	end
 	local set = pcall(rec.fs.SetFont, rec.fs, file, size, flags)
 	if rec.out ~= nil then
 		set = pcall(rec.out.SetFont, rec.out, file, size, flags) and set
+	end
+	if dark or rec.tinted then
+		local r, g, b = 1, 1, 1
+		if dark and Get("castbars.textOwn") == true then
+			r, g, b = ns.Colour("castbars.textColour")
+		end
+		pcall(rec.fs.SetTextColor, rec.fs, r, g, b)
+		rec.tinted = dark or nil
 	end
 	rec.font = set and key or nil
 end
@@ -389,7 +405,16 @@ local function AimWrite(fs, unit)
 end
 
 local function AimColour(fs, unit)
-	local colour = C_ClassColor.GetClassColor(UnitSpellTargetClass(unit))
+	local class = UnitSpellTargetClass(unit)
+	if not ns.IsSecret(class) and type(class) == "string" and type(ns.ThemeDark) == "function" and ns.ThemeDark() == true
+		and type(ns.ThemeClassTextRGB) == "function" then
+		local r, g, b = ns.ThemeClassTextRGB(class)
+		if r then
+			fs:SetTextColor(r, g, b)
+			return
+		end
+	end
+	local colour = C_ClassColor.GetClassColor(class)
 	fs:SetTextColor(colour.r, colour.g, colour.b)
 end
 
@@ -457,7 +482,7 @@ do
 	local kicks, kickQueued = setmetatable({}, weak), setmetatable({}, weak)
 
 	function ns.KickTimeColour()
-		if ns.Enabled("castbars") and Get("castbars.flat") == true then
+		if ns.Enabled("castbars") and (Get("castbars.flat") == true or Dark()) then
 			if Get("castbars.textOwn") == true then
 				local r, g, b = ns.Colour("castbars.textColour")
 				if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
@@ -566,6 +591,27 @@ do
 		return ok and Flag(shown)
 	end
 
+	local function KickSpot(bar, kick)
+		local rec = recs[bar]
+		local time = Dark() and OwnOn() and rec ~= nil and rec.fs or nil
+		local want = Dark() and (time or bar) or false
+		if kick.plate or (kick.spot or false) == want then
+			return
+		end
+		kick.fs:ClearAllPoints()
+		if not want then
+			kick.fs:SetPoint("LEFT", bar, "LEFT", 4, 0)
+			kick.fs:SetJustifyH("LEFT")
+		else
+			if not (time and pcall(kick.fs.SetPoint, kick.fs, "RIGHT", time, "LEFT", -4, 0)) then
+				kick.fs:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+				want = bar
+			end
+			kick.fs:SetJustifyH("RIGHT")
+		end
+		kick.spot = want
+	end
+
 	local function KickLook(bar, unit, on)
 		local kick = kicks[bar]
 		local duration, id = nil, nil
@@ -581,6 +627,7 @@ do
 		if not kick then
 			return
 		end
+		KickSpot(bar, kick)
 		if not kick.shown or kick.id ~= id then
 			if not kick.shown then
 				AimFont(bar, kick)
