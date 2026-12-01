@@ -3,6 +3,7 @@ local _, ns = ...
 local M = { KEY = "hud", GREY = { 0.541, 0.529, 0.573 }, PVP = { sanctuary = true, arena = true, friendly = true, hostile = true, contested = true } }
 local tints = setmetatable({}, { __mode = "k" })
 local glows = setmetatable({}, { __mode = "k" })
+local fills = setmetatable({}, { __mode = "k" })
 ns.HudTheme = M
 
 function M.Dark()
@@ -126,7 +127,8 @@ function M.Glow(outline, on)
 	if outline == nil then
 		return
 	end
-	local lit = on and outline.shown == true and M.Dark()
+	local edged = outline.backdropOn == true or outline.kept == true or ns.Borderless() ~= true
+	local lit = on and outline.shown == true and edged and M.Dark()
 	local record = glows[outline]
 	if record == nil then
 		if not lit then
@@ -184,12 +186,51 @@ function ZoneAgain()
 	ns.EachPart(M.KEY, "minimap", M.Zone, zone)
 end
 
-function M.Fill()
+local function BarColour(bar)
+	if type(bar.GetStatusBarColor) ~= "function" then
+		return nil
+	end
+	local ok, r, g, b, a = pcall(bar.GetStatusBarColor, bar)
+	if not ok or ns.IsSecret(r) or ns.IsSecret(g) or ns.IsSecret(b) or ns.IsSecret(a) then
+		return nil
+	end
+	if not (ns.Finite(r) and ns.Finite(g) and ns.Finite(b)) then
+		return nil
+	end
+	return { r, g, b, ns.Finite(a) and a or 1 }
+end
+
+function M.Fill(bar, on)
+	local rec = bar ~= nil and fills[bar] or nil
 	if M.Dark() then
+		if on and bar ~= nil and not ns.Forbidden(bar) then
+			if rec == nil then
+				rec = {}
+				fills[bar] = rec
+			end
+			if not rec.painted then
+				rec.colour, rec.painted = BarColour(bar), true
+			end
+		end
 		local r, g, b = M.Accent()
 		return r, g, b, false
 	end
+	if on and rec ~= nil and rec.painted then
+		ns.RestoreFill(bar)
+	end
 	return 1, 1, 1, true
+end
+
+function M.FillBack(bar, on)
+	local rec = bar ~= nil and fills[bar] or nil
+	if rec == nil or not rec.painted or (on and M.Dark()) then
+		return
+	end
+	rec.painted = false
+	local c = rec.colour
+	if c ~= nil and not ns.Forbidden(bar) and type(bar.SetStatusBarColor) == "function" then
+		pcall(bar.SetStatusBarColor, bar, c[1], c[2], c[3], c[4])
+	end
 end
 
 function M.Heading(text, on)

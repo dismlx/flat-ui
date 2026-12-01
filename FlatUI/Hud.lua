@@ -1653,8 +1653,9 @@ local function ApplyTrackerBar(holder)
 	local rec = Plate("tracker bars", ApplyTrackerBar, holder, bar, on, true)
 	if rec then
 		Art(rec, bar, TRACKER_BAR_ART, on)
-		local r, g, b, tinted = ns.HudTheme.Fill()
+		local r, g, b, tinted = ns.HudTheme.Fill(bar, on)
 		FillOf(bar, on, BAR_FILE, r, g, b, tinted, RowFile("trackerTexture"))
+		ns.HudTheme.FillBack(bar, on)
 	end
 end
 

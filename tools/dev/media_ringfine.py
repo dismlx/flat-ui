@@ -36,7 +36,7 @@ def build():
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Writes FlatUI/Media/RingFine.tga: a white ring with the outer edge of Ring.tga and a stroke a quarter as thick.")
+        description="Writes FlatUI/Media/RingFine.tga: a white ring with the outer edge of Ring.tga and a stroke 4 texels wide instead of 10.")
     parser.add_argument("--check", action="store_true", help="fail when the file on disk differs from what this script writes")
     args = parser.parse_args()
     data = build()

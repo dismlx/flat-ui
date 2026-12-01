@@ -111,8 +111,9 @@ local function Drop(x, y, size, alpha, r, g, b, level)
 	end
 	last.x, last.y = x, y
 	local owner = Make()
-	if ns.Finite(level) and level > 0 then
+	if ns.Finite(level) and level > 0 and level ~= last.level then
 		owner:SetFrameLevel(level - 1)
+		last.level = level
 	end
 	local ghost = Oldest()
 	local art = ghost.art

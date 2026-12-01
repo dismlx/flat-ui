@@ -40244,6 +40244,35 @@ TOC.guard(function()
 	D.change("windows.theme", "Starcaller Dark Side")
 	check("cursor ring: back to Starcaller Dark Side the fine ring returns", art.file:find("RingFine", 1, true) ~= nil and CR.rgba(art) == "0.784,0.063,0.180,0.60", CR.rgba(art))
 
+	local S = CR.world({ ["windows.theme"] = "dark", ["general.cursorRingCast"] = true, ["general.cursorRingGcd"] = true })
+	function CR.swipes(W)
+		local list = {}
+		for _, f in ipairs(W.addonFrames) do
+			local raw = W.rawOf[f] or f
+			local file = raw.cd and raw.cd.swipeFile or raw.swipeFile
+			if type(file) == "string" and file:find("Ring", 1, true) then
+				list[#list + 1] = file
+			end
+		end
+		return list
+	end
+	local darkSwipes = CR.swipes(S)
+	local fineAll = #darkSwipes >= 1
+	for _, file in ipairs(darkSwipes) do
+		fineAll = fineAll and file:find("\\RingFine.tga", 1, true) ~= nil
+	end
+	S.change("windows.theme", "Flat")
+	local flatSwipes = CR.swipes(S)
+	local plainAll = #flatSwipes == #darkSwipes
+	for _, file in ipairs(flatSwipes) do
+		plainAll = plainAll and file:find("\\Ring.tga", 1, true) ~= nil
+	end
+	S.change("windows.theme", "Starcaller Dark Side")
+	local againSwipes = CR.swipes(S)
+	check("cursor ring, Starcaller Dark Side: the cast and global cooldown progress on the ring use the fine ring; Flat gives them Ring.tga back, and dark the fine ring again",
+		fineAll and plainAll and #againSwipes == #darkSwipes and againSwipes[1]:find("RingFine", 1, true) ~= nil and #S.violations == 0 and #S.errors == 0,
+		table.concat(darkSwipes, ",") .. " | " .. table.concat(flatSwipes, ","))
+
 	local C = CR.world({ ["windows.theme"] = "dark" })
 	C.combat = true
 	C.env.InCombatLockdown = function() return true end
@@ -58853,6 +58882,28 @@ check("all on again: the same frames are styled, nothing is made twice and no ho
 		and #W.addonTextures == madeTextures, W.hooks .. " " .. hooks .. " " .. #W.addonFrames .. " " .. madeFrames)
 check("status: the frames styled are counted once each", has(W.status(), "Minimap and HUD: on, 25 styled"), W.line("Minimap and HUD"))
 clean(W, "tracker, loot, alerts, timers and the rest")
+
+TOC.guard(function()
+	local K = login({ saved = { options = { ["windows.theme"] = "dark" } } })
+	local KW = K.W
+	local function backIs(target, c)
+		local t = KW.backdropOn(target)
+		return t ~= nil and t.color ~= nil and near(t.color[1], c[1], 1e-3) and near(t.color[2], c[2], 1e-3) and near(t.color[3], c[3], 1e-3)
+	end
+	local DEEP, NEAR_BLACK, CALM = { 0.478, 0.039, 0.063 }, { 0.027, 0.027, 0.035 }, { 0.239, 0.039, 0.055 }
+	check("loot, Starcaller Dark Side: the loot window has the calm edge on near-black; a card and its slot keep the colour of the item",
+		edgeIs(KW, K.loot, CALM) and backIs(K.loot, NEAR_BLACK) and edgeIs(KW, K.card.frame, GREEN) and edgeIs(KW, K.card.item, GREEN), tostring(KW.look(K.loot) and KW.look(K.loot).r))
+	check("loot roll, Starcaller Dark Side: the roll frame has a deep red edge on near-black and its icon keeps the colour of the item",
+		edgeIs(KW, K.roll, DEEP) and backIs(K.roll, NEAR_BLACK) and edgeIs(KW, K.roll.IconFrame, GREEN), tostring(KW.look(K.roll) and KW.look(K.roll).r))
+	KW.blizzard(function() KW.env.GroupLootFrame_SetupItemDisplay(K.roll) end)
+	check("loot roll, Starcaller Dark Side: when the game colours the roll again the icon follows the new item colour and the frame keeps the deep red edge",
+		edgeIs(KW, K.roll, DEEP) and edgeIs(KW, K.roll.IconFrame, BLUE) and K.rollBorder.alpha == 0)
+	KW.change("windows.theme", "Flat")
+	KW.flush()
+	check("loot, back to Flat: the roll frame and the loot window have black edges again, and the card and the icon keep the item colours",
+		edgeIs(KW, K.roll, { 0, 0, 0 }) and edgeIs(KW, K.loot, { 0, 0, 0 }) and edgeIs(KW, K.card.frame, GREEN) and edgeIs(KW, K.roll.IconFrame, BLUE)
+			and #KW.violations == 0 and #KW.errors == 0)
+end)
 
 TOC.guard(function()
 	local D = login()
@@ -92149,6 +92200,8 @@ TOC.guard(function()
 				M.extra(H, set, W, {})
 				H.pvp = {}
 				H.zoneRaw.textColour = { 1, 0.82, 0, 1 }
+				H.trackerBarRaw.tint = { 0.26, 0.42, 1, 1 }
+				H.trackerBarRaw.GetStatusBarColor = function() return unpack(H.trackerBarRaw.tint, 1, 4) end
 				set("C_PvP", { GetZonePVPInfo = function() return H.pvp.kind end })
 				set("Minimap_Update", function()
 					if H.pvp.kind == "contested" then
@@ -92226,6 +92279,37 @@ TOC.guard(function()
 			fMap .. " " .. fTrack .. " " .. fLoot .. " " .. zoneCalls)
 		check("hud, Flat: the tracker bar fill is white and the edges are the page's", HD.rgb(F.trackerFill.color) == "1.000,1.000,1.000" and HD.edge(F.W, F.buff.icon) == HD.BLACK
 			and HD.edge(F.W, F.bags.MainMenuBarBackpackButton.btn) == HD.BLACK and HD.rgb(M.outline(F.W, F).color) == HD.BLACK)
+
+		HD.BLUE = "0.260,0.420,1.000"
+		local T = HD.login({ ["windows.theme"] = "dark" })
+		T.W.change("hud.trackerTexture", "Stripes")
+		local darkTint, darkFile = HD.rgb(T.trackerBarRaw.tint), T.trackerFill.file
+		T.W.change("windows.theme", "Flat")
+		T.W.flush()
+		local flatTint, flatFile = HD.rgb(T.trackerBarRaw.tint), T.trackerFill.file
+		T.W.change("hud.trackerTexture", "Flat")
+		local solidTint = HD.rgb(T.trackerBarRaw.tint)
+		check("tracker, Starcaller Dark Side: with a texture file the bar is crimson; back to Flat it keeps the file and has the game's blue again, also once the texture is solid",
+			darkTint == HD.ACCENT and darkFile == M.STRIPES and flatTint == HD.BLUE and flatFile == M.STRIPES and solidTint == HD.BLUE and #T.W.violations == 0 and #T.W.errors == 0,
+			darkTint .. " " .. flatTint .. " " .. solidTint .. " " .. tostring(flatFile))
+		local P = HD.login({ ["windows.theme"] = "dark" })
+		P.W.change("hud.trackerTexture", "Stripes")
+		P.W.change("hud.trackerBars", false)
+		local offTint, offFile = HD.rgb(P.trackerBarRaw.tint), P.trackerFill.file
+		P.W.change("hud.trackerBars", true)
+		check("tracker, Starcaller Dark Side: Tracker bars off gives the bar the game's picture and blue, and on again it is crimson",
+			offTint == HD.BLUE and offFile ~= M.STRIPES and HD.rgb(P.trackerBarRaw.tint) == HD.ACCENT and P.trackerFill.file == M.STRIPES, offTint .. " " .. tostring(offFile))
+
+		local B = HD.login({ ["windows.theme"] = "dark" })
+		B.W.change("general.borderless", true)
+		B.W.flush()
+		local _, mapLitOff = HD.glow(B.W, B.map)
+		local _, trackLitOff = HD.glow(B.W, B.tracker)
+		B.W.change("general.borderless", false)
+		B.W.flush()
+		local _, mapLitOn = HD.glow(B.W, B.map)
+		check("hud, Starcaller Dark Side: with Borderless the minimap, which has no edge then, has no glow; the tracker panel keeps its glow; Borderless off gives the map its glow back",
+			mapLitOff == 0 and trackLitOff == 4 and mapLitOn == 4, mapLitOff .. " " .. trackLitOff .. " " .. mapLitOn)
 	end)
 
 	TOC.guard(function()
