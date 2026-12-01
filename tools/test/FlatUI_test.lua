@@ -51472,6 +51472,20 @@ TOC.guard(function()
 	check("unit frames dark: a frame aura icon has a #C8102E edge and a white 8% backing, a debuff type colour still wins the edge, and Flat takes the backing off",
 		crimson == "c8102e B 0.08" and typed:sub(1, 6) ~= "c8102e" and typed:sub(8) == "B 0.08" and flat:sub(1, 6) == typed:sub(1, 6) and flat:sub(8, 8) ~= "B" and silent(A),
 		crimson .. " / " .. typed .. " / " .. flat .. why(A))
+	A.combat = true
+	A.fire("PLAYER_REGEN_DISABLED")
+	A.change("windows.theme", "Starcaller Dark Side")
+	A.flush()
+	local fightDark = auraLook()
+	A.change("windows.theme", "Flat")
+	A.flush()
+	local fightFlat = auraLook()
+	A.combat = false
+	A.fire("PLAYER_REGEN_ENABLED")
+	A.flush()
+	check("unit frames dark: a theme change in a fight gives a frame aura icon the white 8% backing for Starcaller Dark Side and takes it off for Flat at once, keeping the type colour",
+		fightDark:sub(8) == "B 0.08" and fightDark:sub(1, 6) == typed:sub(1, 6) and fightFlat:sub(8, 8) ~= "B" and fightFlat:sub(1, 6) == typed:sub(1, 6) and silent(A),
+		fightDark .. " / " .. fightFlat .. why(A))
 
 	local ns = W.ns
 	W.change("windows.theme", "Starcaller Dark Side")
@@ -71966,6 +71980,17 @@ function PT.runSetup()
 			check("hidden look, a Starcaller profile whose player frame they moved themselves: Use it keeps their spot and still moves the bar block",
 				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 59, 1e-6),
 				tostring(kept.PlayerFrame.x) .. " " .. tostring(kept.FlatUIBarBlock.y))
+			local fiveLook = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["unitframes.portraitStyle"] = "none" },
+				movers = { PlayerCastingBarFrame = { point = "BOTTOM", x = 0, y = 336 } } } }, profileOf = { [key] = "Starcaller" } }
+			local V55 = OWN.world(key, { saved = fiveLook, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 5 } })
+			V55.advance(3)
+			tap(V55, "Use it")
+			V55.advance(1)
+			local bar5 = V55.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
+			check("hidden look, a Starcaller profile seen at version 5 with that version's portrait style and cast bar spot: Use it gives the face portrait and the cast bar at BOTTOM 30, 265 at 2.0",
+				V55.ns.Get("unitframes.portraitStyle") == "picture" and bar5 ~= nil and bar5.point == "BOTTOM" and near(bar5.x, 30, 1e-6) and near(bar5.y, 265, 1e-6) and near(bar5.scale, 2.0, 1e-6)
+				and V55.env.FlatUICharDB.ownLookSeen == 7,
+				tostring(V55.ns.Get("unitframes.portraitStyle")) .. " " .. tostring(bar5 and bar5.x) .. " " .. tostring(bar5 and bar5.y) .. " " .. tostring(bar5 and bar5.scale))
 			local sixOptions = { ["windows.theme"] = "dark", ["unitframes.barTextOutline"] = "thin", ["unitframes.playerHealthText"] = "cur", ["unitframes.targetHealthText"] = "pct",
 				["unitframes.targetHealthBy"] = "reaction", ["unitframes.portraitStyle"] = "icon", ["castbars.playerWidth"] = 266, ["combattext.petLowColour"] = "ffff3333",
 				["combattext.petMissingColour"] = "ff33ccff" }

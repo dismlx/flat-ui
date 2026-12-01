@@ -1721,11 +1721,14 @@ function S.Presets()
 			only = mine and raw.only or nil,
 			bars = type(raw.bars) == "table" and raw.bars or nil, trackers = type(raw.trackers) == "table" and raw.trackers or nil,
 			version = Number(raw.version) and raw.version >= 1 and math.floor(raw.version) or 1, was = type(raw.was) == "table" and raw.was or nil }
-		for frame, spot in pairs(type(raw.wasSpots) == "table" and raw.wasSpots or {}) do
-			local copy = type(spot) == "table" and { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale } or nil
-			if IsText(frame) and copy and ns.CleanSpot(copy) then
-				profile.wasSpots = profile.wasSpots or {}
-				profile.wasSpots[frame] = copy
+		for frame, spots in pairs(type(raw.wasSpots) == "table" and raw.wasSpots or {}) do
+			for _, spot in ipairs(type(spots) == "table" and (spots[1] ~= nil and spots or { spots }) or {}) do
+				local copy = type(spot) == "table" and { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale } or nil
+				if IsText(frame) and copy and ns.CleanSpot(copy) then
+					profile.wasSpots = profile.wasSpots or {}
+					profile.wasSpots[frame] = profile.wasSpots[frame] or {}
+					table.insert(profile.wasSpots[frame], copy)
+				end
 			end
 		end
 		for _, spot in ipairs(type(raw.movers) == "table" and raw.movers or {}) do
@@ -1977,7 +1980,15 @@ function S.Behind(profile, options, path)
 		return true
 	end
 	local was = profile.was and profile.was[path]
-	return was ~= nil and have == was and have ~= value
+	if have == value then
+		return false
+	end
+	for _, old in ipairs(type(was) == "table" and was or { was }) do
+		if have == old then
+			return true
+		end
+	end
+	return false
 end
 
 function S.Near(a, b, room)
@@ -1988,19 +1999,26 @@ function S.Near(a, b, room)
 end
 
 function S.SpotBehind(profile, stored, frame)
-	local old = profile.wasSpots and profile.wasSpots[frame]
+	local olds = profile.wasSpots and profile.wasSpots[frame]
 	local have = type(stored.movers) == "table" and stored.movers[frame] or nil
-	if type(old) ~= "table" or type(have) ~= "table" or type(ns.FitSpots) ~= "function" then
+	if type(olds) ~= "table" or type(have) ~= "table" or type(ns.FitSpots) ~= "function" then
 		return false
 	end
-	local fitted = ns.FitSpots({ [frame] = old }, profile.screen, stored.options)[frame]
 	local wanted = (S.SpotsOf(profile, stored.options) or {})[frame]
-	if type(fitted) ~= "table" or type(wanted) ~= "table" then
+	if type(wanted) ~= "table" then
 		return false
 	end
-	local same = have.point == fitted.point and S.Near(have.x, fitted.x, 0.5) and S.Near(have.y, fitted.y, 0.5) and S.Near(have.scale, fitted.scale, 0.005)
 	local moved = have.point ~= wanted.point or not S.Near(have.x, wanted.x, 0.5) or not S.Near(have.y, wanted.y, 0.5) or not S.Near(have.scale, wanted.scale, 0.005)
-	return same and moved
+	if not moved then
+		return false
+	end
+	for _, old in ipairs(olds) do
+		local fitted = ns.FitSpots({ [frame] = old }, profile.screen, stored.options)[frame]
+		if type(fitted) == "table" and have.point == fitted.point and S.Near(have.x, fitted.x, 0.5) and S.Near(have.y, fitted.y, 0.5) and S.Near(have.scale, fitted.scale, 0.005) then
+			return true
+		end
+	end
+	return false
 end
 
 function S.Stale(profile, name)
