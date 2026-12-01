@@ -105314,7 +105314,7 @@ TOC.guard(function()
 		local off = login({ scale = 0.8 })
 		check("bbuniform: check: a container scale that differs from the size gives the line", #off.notes == 1 and off.notes[1] == "barblock|Button size and spacing: Edit Mode did not keep them.",
 			table.concat(off.notes, " | "))
-		check("bbuniform: check: and the feature is off: nothing is wanted or written", off.writer.Wanted(BU.layout()) == false and off.write(BU.layout(), {}) == false)
+		check("bbuniform: check: and the feature is off: nothing is written, and the layout is still read as it is", off.writer.Wanted(BU.layout()) == true and off.write(BU.layout(), {}) == false)
 		check("bbuniform: check: and the values are taken out of the layout and the notice asked for", #off.unwrites == 1 and off.unwrites[1] == "buttons" and off.rechecks == 1)
 		local rounded = login({ scale = 0.8, vals = { ["barblock.size"] = 83 } })
 		check("bbuniform: check: a size of 83 is held at the step of 80, so scale 0.8 gives no line", #rounded.notes == 0 and #rounded.unwrites == 0)
@@ -105391,8 +105391,8 @@ TOC.guard(function()
 		local refused = BU.up({ scale = 1 })
 		refused.writerState = "refused"
 		refused.enter()
-		check("bbuniform: kept: a refused writer gives the line and puts the feature off", #refused.notes == 1
-			and refused.notes[1] == "barblock|Button size and spacing: Edit Mode did not take it." and refused.writer.Wanted(BU.layout()) == false, table.concat(refused.notes, " | "))
+		check("bbuniform: kept: a refused writer gives the line and puts the feature off, and the layout is still read as it is", #refused.notes == 1
+			and refused.notes[1] == "barblock|Button size and spacing: Edit Mode did not take it." and refused.writer.Wanted(BU.layout()) == true, table.concat(refused.notes, " | "))
 		local pending = BU.up({ scale = 0.8 })
 		pending.writerState = "pending"
 		pending.enter()

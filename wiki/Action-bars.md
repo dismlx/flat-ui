@@ -202,6 +202,8 @@ Each block has its own layout rows:
 - **Buttons per row**: **12**, **6**, **4** or **3**.
 - **Show empty buttons** (on) is Edit Mode's **Always show buttons**. On, empty buttons look as **Empty buttons** on the **Action bars** page sets. Off, they hide, on Flat UI's buttons too.
 
+These are kept in the Edit Mode layout in use: a line at the top of the screen says "Reload to keep bar changes in the Edit Mode layout.", and its **Reload** saves them and reloads. If Edit Mode does not keep them, Flat UI does not ask again for that layout: the bars keep the size Edit Mode gives them, and `/flatui status` says "Button size and spacing: Edit Mode did not take it." Choosing other values for them, or turning **One size and spacing for every bar** off and on again, offers them once more.
+
 ### Background panel
 
 **Background panel** (off) puts a flat panel behind each block. It takes the background colour and opacity of the **Flat UI** page. Turn on **Own panel colour** to give it its own **Panel colour** at **Panel opacity** (75%), so it can be fainter than the frames or match the action bars' **Bar background**. **Background padding** (4 px) is the room between the bars and the edge of the panel.

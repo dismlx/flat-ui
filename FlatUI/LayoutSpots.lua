@@ -201,6 +201,71 @@ local function IdOf(lkey, name, target)
 	return lkey .. "|" .. ("%s|%s|%.3f|%.3f"):format(name, target.point, target.x, target.y)
 end
 
+local player = nil
+
+local function Player()
+	if player == nil and type(UnitGUID) == "function" then
+		local ok, guid = pcall(UnitGUID, "player")
+		if ok and not ns.IsSecret(guid) and type(guid) == "string" and guid ~= "" then
+			player = guid
+		end
+	end
+	return player
+end
+
+local function Mark(id, lkey)
+	local mark = "writer|" .. id .. "|" .. lkey
+	local enum = Enum and Enum.EditModeLayoutType
+	local own = enum and enum.Character ~= nil and tostring(enum.Character) .. ":" or nil
+	local guid = own and lkey:sub(1, #own) == own and Player() or nil
+	if guid then
+		return mark .. "|" .. guid, mark
+	end
+	return mark
+end
+
+local function Mine(key)
+	local guid = key:match("|(Player%-[^|]+)$")
+	return guid == nil or guid == Player()
+end
+
+local function Refusal(value)
+	if value == "refused" or value == "scale" then
+		return value
+	end
+	if type(value) == "string" then
+		local kind = value:match("^(%a+)|")
+		if kind == "refused" or kind == "scale" then
+			return kind
+		end
+	end
+	return nil
+end
+
+local function RefusedSign(value)
+	local sign = Refusal(value) and value:match("^%a+|(.*)$") or nil
+	if sign == "" then
+		return nil
+	end
+	return sign
+end
+
+local function SignOf(writer)
+	if type(writer) ~= "table" or type(writer.Sign) ~= "function" then
+		return nil
+	end
+	local ok, sign = pcall(writer.Sign)
+	if ok and type(sign) == "string" and not ns.IsSecret(sign) then
+		return sign
+	end
+	return nil
+end
+
+local function FlatKey()
+	local enum = Enum and Enum.EditModeLayoutType
+	return tostring(enum and enum.Character) .. ":" .. FLAT
+end
+
 local function SaveRefusal()
 	flat.state, flat.refusedMode = "refused", ns.Get("movers.presetLayout")
 	local char = ns.Character()
@@ -633,27 +698,66 @@ local function Flush()
 			end
 		end
 	end
+	local target, tkey = entry, lkey
+	if copyNow then
+		local at = flat.existing and LS.FlatIndex(info, count) or nil
+		target, tkey = at and info.layouts[at] or entry, FlatKey()
+	end
+	local records = Records()
+	for id in pairs(wr.unwrite) do
+		local list = records and records[tkey]
+		if type(list) ~= "table" or type(list.by) ~= "table" or not list.by[id] then
+			wr.unwrite[id] = nil
+		end
+		changed = true
+	end
 	local ids = {}
 	for id in pairs(wr.list) do
 		ids[#ids + 1] = id
 	end
 	table.sort(ids)
 	for _, id in ipairs(ids) do
-		local ok, wanted = pcall(wr.list[id].Wanted, entry)
-		local mark = "writer|" .. id .. "|" .. lkey
-		if ok and wanted == true then
-			if tried and tried[mark] then
-				wr.refused[id], wr.kept[id] = true, nil
+		local mark, legacy = Mark(id, tkey)
+		if tried and legacy then
+			tried[legacy] = nil
+		end
+		local was = tried and tried[mark]
+		local ok, wanted = true, nil
+		if not wr.unwrite[id] then
+			ok, wanted = pcall(wr.list[id].Wanted, target)
+		end
+		if wr.unwrite[id] or not ok or (wanted ~= true and wanted ~= false) then
+			if wr.pending[id] then
+				wr.pending[id] = nil
+				changed = true
+			end
+		elseif wanted == true then
+			local sign = SignOf(wr.list[id])
+			local kind, old = Refusal(was), RefusedSign(was)
+			if was ~= nil and not (kind and sign and old and old ~= sign) and (kind or was == true or was == sign) then
+				tried[mark] = (kind or "refused") .. "|" .. (old or sign or "")
+				wr.refused[id], wr.kept[id] = kind or "refused", nil
 				if wr.pending[id] then
 					wr.pending[id] = nil
 					changed = true
 				end
-			elseif not wr.pending[id] and not wr.unwrite[id] then
-				wr.pending[id], wr.refused[id], wr.kept[id] = true, nil, nil
+			else
+				if was ~= nil then
+					tried[mark] = nil
+				end
+				if not wr.pending[id] then
+					wr.pending[id], wr.refused[id], wr.kept[id] = true, nil, nil
+					changed = true
+				end
+			end
+		elseif Refusal(was) == "scale" then
+			wr.refused[id], wr.kept[id] = "scale", nil
+			if wr.pending[id] then
+				wr.pending[id] = nil
 				changed = true
 			end
 		else
-			if tried and tried[mark] then
+			if was ~= nil then
 				tried[mark] = nil
 				wr.kept[id] = true
 			end
@@ -716,18 +820,47 @@ function LS.Recheck()
 	end
 end
 
-function LS.Unwrite(id)
+function LS.Unwrite(id, forget)
 	local records = Records()
 	if not wr.list[id] and not LS.WroteAny(records, id) then
 		return false
 	end
+	local had = wr.pending[id]
 	wr.pending[id], wr.refused[id], wr.kept[id] = nil, nil, nil
+	if forget then
+		local tried = Tried()
+		local prefix = Mark(id, "")
+		for key in pairs(tried or {}) do
+			if type(key) == "string" and key:sub(1, #prefix) == prefix and Mine(key) then
+				tried[key] = nil
+			end
+		end
+	end
 	if not LS.WroteAny(records, id) then
+		if had then
+			Changed()
+		end
 		return false
 	end
 	wr.unwrite[id] = true
-	Changed()
 	LS.Recheck()
+	return true
+end
+
+function LS.Refuse(id, layout, why)
+	if not wr.list[id] or type(layout) ~= "table" then
+		return false
+	end
+	local value = why == "scale" and "scale" or "refused"
+	local tried = Tried()
+	if tried then
+		tried[Mark(id, Key(layout))] = value .. "|" .. (SignOf(wr.list[id]) or "")
+	end
+	local had = wr.pending[id]
+	wr.pending[id], wr.refused[id], wr.kept[id] = nil, value, nil
+	if had then
+		Changed()
+	end
 	return true
 end
 
@@ -736,7 +869,7 @@ function LS.WriterState(id)
 		return "pending"
 	end
 	if wr.refused[id] then
-		return "refused"
+		return "refused", wr.refused[id] == "scale" and "scale" or "refused"
 	end
 	if wr.kept[id] then
 		return "kept"
@@ -929,7 +1062,7 @@ function LS.Apply()
 	local triedNow = Tried()
 	for id in pairs(noWrite) do
 		if triedNow then
-			triedNow["writer|" .. id .. "|" .. lkey] = true
+			triedNow[Mark(id, lkey)] = SignOf(wr.list[id]) or true
 		end
 	end
 	if not changed then
@@ -940,7 +1073,12 @@ function LS.Apply()
 	if makeFlat then
 		info.activeLayout = index
 	end
+	local tally = type(ns.BlockedTotal) == "function" and ns.BlockedTotal or nil
+	local blocked = tally and tally()
 	local ok = pcall(C_EditMode.SaveLayouts, info)
+	if ok and tally and Plain(blocked) and Plain(tally()) and tally() > blocked then
+		ok = false
+	end
 	if not ok then
 		if makeFlat then
 			if not existing then
@@ -955,7 +1093,10 @@ function LS.Apply()
 				kept[name] = nil
 			end
 			for id in pairs(wroteBy) do
-				wr.refused[id] = true
+				wr.refused[id] = "refused"
+				if triedNow then
+					triedNow[Mark(id, lkey)] = "refused|" .. (SignOf(wr.list[id]) or "")
+				end
 			end
 			print("Edit Mode did not take the saved bar positions.")
 		end
@@ -983,7 +1124,7 @@ function LS.Apply()
 	for id in pairs(wroteBy) do
 		wr.kept[id] = nil
 		if tried then
-			tried["writer|" .. id .. "|" .. lkey] = true
+			tried[Mark(id, lkey)] = SignOf(wr.list[id]) or true
 		end
 	end
 	if notice then

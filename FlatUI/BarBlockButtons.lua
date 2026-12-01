@@ -10,7 +10,7 @@ local LINES = {
 }
 local TOLERANCE = 0.01
 
-local state = { off = false, checked = false, waiting = false, wrote = false }
+local state = { off = false, checked = false, waiting = false, wrote = false, on = nil }
 
 local function Opt(name)
 	return ns.Get(KEY .. "." .. name)
@@ -98,27 +98,49 @@ local function Find(row, setting)
 		return nil
 	end
 	for _, item in ipairs(row.settings) do
-		if type(item) == "table" and item.setting == setting then
+		if type(item) == "table" and not ns.IsSecret(item.setting) and item.setting == setting then
 			return item
 		end
 	end
 	return nil
 end
 
+local function Plain(value)
+	return not ns.IsSecret(value) and type(value) == "number" and value == value and value > -math.huge and value < math.huge
+end
+
+local function Same(item, value)
+	return item ~= nil and Plain(item.value) and math.abs(item.value - value) <= TOLERANCE
+end
+
 local function WantedFor(layout)
-	if state.off or not On() then
+	if not On() then
 		return false
 	end
 	local want = Wanted()
+	local unknown = false
 	for _, pair in ipairs(Rows(layout)) do
 		for _, field in ipairs(ORDER) do
 			local item = Find(pair[2], Setting(field))
-			if not item or item.value ~= want[field] then
+			if item and ns.IsSecret(item.value) then
+				unknown = true
+			elseif not Same(item, want[field]) then
 				return true
 			end
 		end
 	end
+	if unknown then
+		return nil
+	end
 	return false
+end
+
+local function Sign()
+	local want, parts = Wanted(), {}
+	for index, field in ipairs(ORDER) do
+		parts[index] = tostring(want[field])
+	end
+	return table.concat(parts, ",")
 end
 
 local function WriteTo(layout, note)
@@ -135,7 +157,7 @@ local function WriteTo(layout, note)
 		for _, field in ipairs(ORDER) do
 			local setting = Setting(field)
 			local item = Find(row, setting)
-			if not item or item.value ~= want[field] then
+			if not (item and ns.IsSecret(item.value)) and not Same(item, want[field]) then
 				local before = item and item.value
 				if item then
 					item.value = want[field]
@@ -161,10 +183,13 @@ local function Call(name, ...)
 end
 
 local function Sync()
-	if not On() then
-		Call("Unwrite", WRITER)
+	local now = On()
+	state.off = false
+	if not now then
+		Call("Unwrite", WRITER, state.on == true)
 		state.wrote = false
 	end
+	state.on = now
 	Call("Recheck")
 end
 
@@ -206,17 +231,17 @@ local function Check()
 		ns.Note(KEY, LINES.missing)
 		return
 	end
-	local kept = Call("WriterState", WRITER)
+	local kept, why = Call("WriterState", WRITER)
 	if kept == "refused" then
 		state.off = true
-		ns.Note(KEY, LINES.refused)
+		ns.Note(KEY, why == "scale" and LINES.scale or LINES.refused)
 		return
 	end
 	if kept == "pending" then
 		return
 	end
 	local info, entry = Call("Resolve")
-	if not info or type(entry) ~= "table" or WantedFor(entry) then
+	if not info or type(entry) ~= "table" or WantedFor(entry) ~= false then
 		return
 	end
 	if not ScaleCheck() then
@@ -224,6 +249,7 @@ local function Check()
 		state.wrote = false
 		ns.Note(KEY, LINES.scale)
 		Call("Unwrite", WRITER)
+		Call("Refuse", WRITER, entry, "scale")
 		Call("Recheck")
 	end
 end
@@ -237,7 +263,7 @@ local function Soon(fn)
 end
 
 if ns.LayoutSpots and type(ns.LayoutSpots.AddWriter) == "function" then
-	ns.LayoutSpots.AddWriter(WRITER, { label = "Button size and spacing", Wanted = WantedFor, Write = WriteTo })
+	ns.LayoutSpots.AddWriter(WRITER, { label = "Button size and spacing", Wanted = WantedFor, Write = WriteTo, Sign = Sign })
 end
 
 local boot = CreateFrame("Frame")
@@ -245,6 +271,9 @@ pcall(boot.RegisterEvent, boot, "PLAYER_ENTERING_WORLD")
 pcall(boot.RegisterEvent, boot, "EDIT_MODE_LAYOUTS_UPDATED")
 pcall(boot.RegisterEvent, boot, "PLAYER_REGEN_ENABLED")
 boot:SetScript("OnEvent", function(_, event)
+	if state.on == nil and event == "PLAYER_ENTERING_WORLD" then
+		state.on = On()
+	end
 	if event == "EDIT_MODE_LAYOUTS_UPDATED" or (event == "PLAYER_ENTERING_WORLD" and not On()) then
 		Soon(function()
 			pcall(Check)
