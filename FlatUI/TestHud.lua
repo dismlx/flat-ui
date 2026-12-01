@@ -90,7 +90,7 @@ local function EditMode()
 end
 
 local function Dark()
-	return type(ns.ThemeDark) == "function" and ns.ThemeDark() == true
+	return type(ns.CastDark) == "function" and ns.CastDark() == true
 end
 
 local function CastName(spec, state)

@@ -866,7 +866,11 @@ local function PaintCastBar(row, look, opt, state, part, w, h, name, kick)
 		if spec.time ~= nil and spec.time ~= "" then
 			row.time:SetText((spec.total and enabled and G("castbars.timeTotal") == true) and (spec.time .. " / " .. spec.total) or spec.time)
 		end
-		Look(row.time, look.percent, nil, nil, nil, look.outline)
+		if look.dark then
+			Look(row.time, look.percent, look.r or 1, look.g or 1, look.b or 1, look.outline == "thick" and "thick" or "thin")
+		else
+			Look(row.time, look.percent, nil, nil, nil, look.outline)
+		end
 	end
 	if row.push then
 		row.pushOn = enabled and G("castbars.pushback") == true

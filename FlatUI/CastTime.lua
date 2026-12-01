@@ -91,7 +91,8 @@ local function Restyle(rec)
 	if dark and not flags:upper():find("OUTLINE", 1, true) then
 		flags = "OUTLINE"
 	end
-	local key = ("%s|%s|%s|%s"):format(file, size, flags, dark and "dark" or "")
+	local own = dark and Get("castbars.textOwn") == true
+	local key = ("%s|%s|%s|%s"):format(file, size, flags, own and tostring(Get("castbars.textColour")) or dark and "dark" or "")
 	if rec.font == key then
 		return
 	end
@@ -101,10 +102,13 @@ local function Restyle(rec)
 	end
 	if dark or rec.tinted then
 		local r, g, b = 1, 1, 1
-		if dark and Get("castbars.textOwn") == true then
+		if own then
 			r, g, b = ns.Colour("castbars.textColour")
 		end
 		pcall(rec.fs.SetTextColor, rec.fs, r, g, b)
+		if rec.out ~= nil then
+			pcall(rec.out.SetTextColor, rec.out, r, g, b)
+		end
 		rec.tinted = dark or nil
 	end
 	rec.font = set and key or nil

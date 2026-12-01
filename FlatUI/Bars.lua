@@ -1962,7 +1962,13 @@ local function PollCast(bar, record)
 		record.kind = nil
 		PaintBorder(bar, nil)
 		HideMarks(record)
-		if record.dark and ns.CastBand ~= nil then
+		if record.key == "castbars" and ns.CastBand ~= nil and (record.dark or not record.darkMade) and ns.CastDark() then
+			record.option = barOption[bar]
+			if not record.cover then
+				CastCover(bar, record)
+			end
+			ns.CastBand(bar, record, "hidden")
+		elseif record.dark and ns.CastBand ~= nil then
 			ns.CastBand(bar, record, "hidden")
 		end
 	end
@@ -2472,7 +2478,7 @@ function ns.CastOutline(bar)
 end
 
 local function RefreshCastBars()
-	if ns.CastDarkSync then ns.CastDarkSync() end
+	if ns.CastDarkSync then ns.CastDarkSync(true) end
 	for _, entry in ipairs(CAST_BARS) do
 		local bar = _G[entry[1]]
 		if bar ~= nil and not ns.Forbidden(bar) then
@@ -2484,6 +2490,7 @@ local function RefreshCastBars()
 	if ns.CastBarSizes then ns.CastBarSizes() end
 	if ns.CastTimeSync then ns.CastTimeSync() end
 	if ns.CastTicksSync then ns.CastTicksSync() end
+	if ns.CastDarkSync then ns.CastDarkSync() end
 	if ns.CastRankSync then ns.CastRankSync() end
 	if ns.InterruptSync then ns.InterruptSync() end
 	pcall(ns.CastMarksSync)

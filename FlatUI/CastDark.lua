@@ -14,6 +14,7 @@ local BARS = { { "PlayerCastingBarFrame", "player" }, { "OverlayPlayerCastingBar
 local S = { banded = 0, waited = 0, shook = 0, queued = false }
 local weak = { __mode = "k" }
 local fx, hooked, icons, counted = setmetatable({}, weak), setmetatable({}, weak), setmetatable({}, weak), setmetatable({}, weak)
+local waiting = setmetatable({}, weak)
 
 local function Plain(value, kind)
 	return not ns.IsSecret(value) and type(value) == kind
@@ -54,12 +55,18 @@ local function Locked(bar)
 	return InCombatLockdown() and ns.MaybeProtected(bar)
 end
 
-local function Wait()
-	S.waited = S.waited + 1
+local function Wait(bar)
+	if not waiting[bar] then
+		waiting[bar] = true
+		S.waited = S.waited + 1
+	end
 	if not S.queued then
 		S.queued = true
 		ns.OutOfCombat(function()
 			S.queued = false
+			for done in pairs(waiting) do
+				waiting[done] = nil
+			end
 			pcall(ns.CastDarkSync)
 		end)
 	end
@@ -90,6 +97,10 @@ local function Trough(bar, record, on)
 	local outline = type(ns.CastOutline) == "function" and ns.CastOutline(bar) or nil
 	if on and outline ~= nil then
 		if record.darkTrough ~= outline then
+			if Locked(bar) then
+				Wait(bar)
+				return
+			end
 			Edge(record.darkTrough, false)
 			record.darkTrough = outline
 			ns.ThemeOutline(outline)
@@ -167,7 +178,7 @@ local function RimOf(bar, record)
 	local rim = record.darkRim
 	if rim == nil then
 		if Locked(bar) then
-			Wait()
+			Wait(bar)
 			return nil
 		end
 		rim = ns.BandRim(bar, KEY, K.RIM_PX, K.RIM_GAP) or false
@@ -188,7 +199,7 @@ local function Texts(bar, record)
 		return record.darkName or nil, record.darkCue or nil
 	end
 	if Locked(bar) then
-		Wait()
+		Wait(bar)
 		return nil
 	end
 	local name, cue = ns.OwnText(bar, "OVERLAY", "GameFontHighlightSmall"), ns.OwnText(bar, "OVERLAY", "GameFontHighlightSmall")
@@ -269,6 +280,10 @@ end
 local function PlaceName(bar, record, name, kind)
 	local spot = kind == "enemy" and "left" or ("centre" .. Inset())
 	if record.darkSpot == spot then
+		return
+	end
+	if Locked(bar) then
+		Wait(bar)
 		return
 	end
 	name:ClearAllPoints()
@@ -476,7 +491,32 @@ local function Off(bar, record, how)
 	end
 	Trough(bar, record, false)
 	IconBack(bar, record)
-	record.dark, record.bandFor, record.darkFull, record.darkState = nil, nil, nil, nil
+	record.dark, record.bandFor, record.darkFull, record.darkState, record.darkMade = nil, nil, nil, nil, nil
+end
+
+local function MakeBand(bar, record, kind)
+	local band = ns.BandMake(bar, record.fill, kind == "hero" and K.HERO or nil) or false
+	record.band = band
+	if not band then
+		ns.Note(KEY, "Cast bars: one cast bar could not take the Starcaller Dark Side band and keeps its flat fill.")
+	end
+	return band
+end
+
+local function Ready(bar, record, kind)
+	if record.darkMade or Locked(bar) then
+		return
+	end
+	if record.band == nil then
+		MakeBand(bar, record, kind)
+	end
+	RimOf(bar, record)
+	local name = Texts(bar, record)
+	if name ~= nil then
+		PlaceName(bar, record, name, kind)
+	end
+	Trough(bar, record, true)
+	record.dark, record.darkMade = true, true
 end
 
 function ns.CastBand(bar, record, state, shield)
@@ -494,19 +534,18 @@ function ns.CastBand(bar, record, state, shield)
 		if record.dark then
 			Off(bar, record, state)
 		end
+		if state == "hidden" then
+			Ready(bar, record, kind)
+		end
 		return false
 	end
 	local band = record.band
 	if band == nil then
 		if Locked(bar) then
-			Wait()
+			Wait(bar)
 			return false
 		end
-		band = ns.BandMake(bar, record.fill, kind == "hero" and K.HERO or nil) or false
-		record.band = band
-		if not band then
-			ns.Note(KEY, "Cast bars: one cast bar could not take the Starcaller Dark Side band and keeps its flat fill.")
-		end
+		band = MakeBand(bar, record, kind)
 	end
 	if not band then
 		return false
@@ -590,13 +629,22 @@ local function Keep(d, icon, shield)
 	return d.points ~= nil
 end
 
+local function Ours(bar, icon)
+	local list = Points(icon)
+	local p = list and #list == 1 and list[1]
+	return p and p[1] == "RIGHT" and p[2] == bar and p[3] == "LEFT" and p[4] == -K.GAP and p[5] == 0 or false
+end
+
 local function IconOn(bar, d, icon, shield)
 	local h = Ask(bar, "GetHeight")
 	if not ns.Finite(h) or h <= 0 then
 		return
 	end
-	if d.moved and d.at == h then
+	if d.moved and d.at == h and Ours(bar, icon) then
 		return
+	end
+	if not d.moved then
+		d.points = nil
 	end
 	if not Keep(d, icon, shield) then
 		d.points = nil
@@ -630,18 +678,18 @@ local function IconOff(d, icon, shield)
 	d.moved, d.at = nil, nil
 end
 
-local function Icon(bar, on)
+local function Icon(bar, on, undo)
 	local icon = Part(bar, "Icon")
 	if icon == nil then
 		return
 	end
 	local d = icons[bar]
 	local want = on and (ns.Get("castbars.iconPos") or "game") == "game"
-	if not want and (d == nil or (not d.moved and not d.edge)) then
+	if (want and undo) or (not want and (d == nil or (not d.moved and not d.edge))) then
 		return
 	end
 	if Locked(bar) then
-		Wait()
+		Wait(bar)
 		return
 	end
 	if d == nil then
@@ -689,22 +737,24 @@ local function Effects(bar, on)
 	end
 end
 
-local function Sync(bar, option, on)
-	Effects(bar, on)
+local function Sync(bar, option, on, undo)
+	if not (on and undo) then
+		Effects(bar, on)
+	end
 	if option == "target" or option == "focus" then
-		Icon(bar, on)
+		Icon(bar, on, undo)
 	end
 end
 
-function ns.CastDarkSync()
+function ns.CastDarkSync(undo)
 	local on = ns.CastDark()
 	for _, entry in ipairs(BARS) do
 		local bar = _G[entry[1]]
 		if bar ~= nil and not ns.IsSecret(bar) and not ns.Forbidden(bar) then
 			if on then
-				ns.EachPart(KEY, PART, Sync, bar, entry[2], true)
+				ns.EachPart(KEY, PART, Sync, bar, entry[2], true, undo)
 			else
-				pcall(Sync, bar, entry[2], false)
+				pcall(Sync, bar, entry[2], false, undo)
 			end
 		end
 	end

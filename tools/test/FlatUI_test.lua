@@ -95287,6 +95287,37 @@ TOC.guard(function()
 			and FH.plain(T), FH.why(T))
 		check("castdark: and the cover is drawn again with Flat fill", FH.cover(T, FH.bar(T, TARGET)).shown == true and not has(T.status(), "Starcaller Dark Side look"))
 
+		local R = D.world({ ["castbars.iconPos"] = "right" }, function(X)
+			X.fills.cast[TARGET].inner.spellID = 5782
+			X.fills.cast[TARGET].textRaw.text = "Fear"
+			X.fills.cast[TARGET].iconRaw.width, X.fills.cast[TARGET].iconRaw.height = 20, 20
+		end)
+		local ri = R.fills.cast[TARGET].iconRaw
+		local home = { "RIGHT", FH.bar(R, TARGET), "LEFT", -5, 0 }
+		local function spot()
+			local p = ri.points[1]
+			return #ri.points .. " " .. tostring(p and p[1]) .. " " .. tostring(p and p[3]) .. " " .. tostring(p and p[4]) .. " " .. tostring(p and p[5]) .. " " .. tostring(ri.width) .. "x" .. tostring(ri.height)
+		end
+		R.fills.castStart(TARGET, "cast")
+		R.frame(2)
+		check("castdark: with the target icon on the right the dark theme leaves it at the right of the bar", #ri.points == 1 and ri.points[1][1] == "LEFT" and ri.points[1][3] == "RIGHT"
+			and ri.points[1][4] == 5 and near(ri.width, 20, 1e-6), spot())
+		R.change("castbars.iconPos", "Left of the bar")
+		R.frame(2)
+		check("castdark: setting it back to the game's place in the dark theme makes the square 4 left of the bar", #ri.points == 1 and ri.points[1][1] == "RIGHT" and ri.points[1][3] == "LEFT"
+			and ri.points[1][4] == -4 and near(ri.width, 11, 1e-6) and FH.plain(R), spot() .. FH.why(R))
+		R.change("castbars.iconPos", "Right of the bar")
+		R.frame(2)
+		check("castdark: and the right again puts it right of the bar at its own size", #ri.points == 1 and ri.points[1][1] == "LEFT" and ri.points[1][3] == "RIGHT"
+			and ri.points[1][4] == 5 and near(ri.width, 20, 1e-6) and near(ri.height, 20, 1e-6), spot())
+		R.change("castbars.iconPos", "Left of the bar")
+		R.frame(2)
+		R.change("windows.theme", "Flat")
+		R.frame(2)
+		check("castdark: after those changes Flat gives back the game's own icon place and size", #ri.points == 1 and ri.points[1][1] == home[1] and ri.points[1][2] == home[2]
+			and ri.points[1][3] == home[3] and ri.points[1][4] == home[4] and ri.points[1][5] == home[5] and near(ri.width, 20, 1e-6) and near(ri.height, 20, 1e-6)
+			and FH.plain(R), spot() .. FH.why(R))
+
 		local Q = D.world({ ["castbars.flat"] = false }, function(X)
 			X.msInfo.player = { kind = "cast", name = "Shadow Bolt", icon = 136197, start = 1000, stop = 3000 }
 			local inner = X.fills.cast[PLAYER].inner
@@ -95328,9 +95359,23 @@ TOC.guard(function()
 		check("castdark: the shake hook does nothing in Flat", Q.shakeStops == 1)
 		local back2 = Q.backdropOn(FH.bar(Q, PLAYER))
 		check("castdark: the trough is the general backdrop again", back2 and FH.rgb(back2.color) ~= D.LIFT, back2 and FH.rgb(back2.color) or "-")
+		local Z = D.world({ ["castbars.flat"] = false, ["windows.theme"] = "Flat" }, function(X)
+			X.msInfo.player = { kind = "cast", name = "Shadow Bolt", icon = 136197, start = 1000, stop = 3000 }
+		end)
+		Z.fills.castStart(PLAYER, "cast")
+		Z.frame(2)
+		local zl, ql, zb = Z.look(FH.bar(Z, PLAYER)), Q.look(FH.bar(Q, PLAYER)), Z.backdropOn(FH.bar(Z, PLAYER))
+		check("castdark: back in Flat the trough's fill, alpha, edge colour and thickness match a bar that never had the dark theme", Z.ns.CastDark() == false and zl and ql and zb and back2
+			and FH.rgb(back2.color) == FH.rgb(zb.color) and near(back2.color[4], zb.color[4], 1e-6) and FH.rgb(ql.edges[1].color) == FH.rgb(zl.edges[1].color)
+			and near(ql.edges[1].color[4], zl.edges[1].color[4], 1e-6) and near(ql.thick, zl.thick, 1e-9),
+			(zb and FH.rgb(zb.color) or "-") .. " " .. (ql and FH.rgb(ql.edges[1].color) or "-") .. " " .. tostring(ql and ql.thick) .. "/" .. tostring(zl and zl.thick))
+		local markLook = mark and Q.look(mark)
+		check("castdark: and the player's spell icon is back at 5 left of the bar with its dark edge hidden", mark and mark.points[1][4] == -5 and (markLook == nil or markLook.hidden),
+			mark and tostring(mark.points[1][4]) .. " " .. tostring(markLook and markLook.state) or "no icon")
 
 		local C = D.world(nil, function(X)
 			X.fills.cast[TARGET].inner.protected = true
+			X.combat = true
 		end)
 		C.combat = true
 		C.fills.castStart(TARGET, "cast")
@@ -95342,6 +95387,37 @@ TOC.guard(function()
 		C.flush()
 		C.frame(2)
 		check("castdark: when the fight ends the band is made", D.band(C, TARGET).base ~= nil and FH.plain(C), FH.why(C))
+
+		local V = D.world({ ["windows.theme"] = "Flat" })
+		V.fills.castStart(TARGET, "cast")
+		V.frame(2)
+		V.fills.castHide(TARGET)
+		V.frame(1)
+		V.combat = true
+		V.change("windows.theme", "Starcaller Dark Side")
+		V.fills.castStart(TARGET, "cast")
+		V.frame(2)
+		local waited = tonumber(tostring(V.status()):match("(%d+) waited for the end of a fight"))
+		V.frame(10)
+		local later = tonumber(tostring(V.status()):match("(%d+) waited for the end of a fight"))
+		check("castdark: the status counts each bar that waits for the end of the fight once, not once a frame", next(D.band(V, TARGET)) == nil and waited ~= nil and waited >= 1
+			and waited <= 2 and later == waited and #V.violations == 0, tostring(waited) .. " " .. tostring(later) .. " " .. table.concat(V.violations, "|"))
+
+		local E = D.world(nil, function(X)
+			X.fills.cast[TARGET].inner.protected = true
+			X.fills.cast[TARGET].inner.spellID = 5782
+			X.fills.cast[TARGET].textRaw.text = "Fear"
+		end)
+		E.ns.InterruptReady = function() return true end
+		E.ns.InterruptName = function() return "Spell Lock" end
+		E.frame(2)
+		E.combat = true
+		E.fills.castStart(TARGET, "cast")
+		E.frame(2)
+		local eb = D.band(E, TARGET)
+		check("castdark: a protected target bar gets its band ready before a fight, so a first cast in a fight is banded at once with its rim and capitals",
+			eb.base ~= nil and eb.base.shown == true and FH.rgb(eb.mid.vertex) == FH.hex("ff7a2bd6") and FH.cover(E, FH.bar(E, TARGET)).shown == false and D.rim(E, TARGET).visible
+			and D.cue(E, TARGET) == " · SPELL LOCK|FEAR" and #E.violations == 0 and FH.plain(E), table.concat(E.violations, "|") .. " " .. D.cue(E, TARGET) .. FH.why(E))
 
 		local K = D.world({ ["castbars.ticks"] = true }, function(X)
 			local c = X.fills.cast[PLAYER]
