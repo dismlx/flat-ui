@@ -220,7 +220,8 @@ function C.Start()
 end
 
 function C.Extras(root, group)
-	local control = K.Part(_G.CharacterModelScene, "ControlFrame")
+	local scene = _G.CharacterModelScene
+	local control = K.Usable(scene) and not ns.Forbidden(scene) and K.Part(scene, "ControlFrame") or nil
 	if control and not ns.Forbidden(control) then
 		for _, button in ipairs(K.Children(control)) do
 			if K.Usable(button) and not ns.Forbidden(button) and K.State(button, "Normal") then
