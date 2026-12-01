@@ -156,7 +156,8 @@ do
 		{ label = "[Guild]", colour = GUILD, who = "Rogueish", class = "ROGUE", text = "pulling in two minutes", legacy = true },
 		{ colour = { 1, 1, 0 }, text = "You receive loot: Linen Cloth." },
 	}
-	local TABS = { { "General", 76, true }, { "Combat Log", 88 }, { "Priestly", 68, false, { 1, 0.5, 1 } } }
+	local TABS = { { "General", 76, true }, { "Combat Log", 88, false, nil, "COMBAT_LOG" }, { "Priestly", 68, false, { 1, 0.5, 1 }, "WHISPER" } }
+	local KIN_STRIP, KIN_TINT = { 1, 0.7 }, { 0.22, 0.1 }
 
 	local function Build(stage)
 		local S = {}
@@ -172,8 +173,14 @@ do
 		end
 		S.tabs = {}
 		for i, def in ipairs(TABS) do
-			local tab = { frame = U.frame(S.root, def[2], TAB), selected = def[3] == true, own = def[4] }
+			local tab = { frame = U.frame(S.root, def[2], TAB), selected = def[3] == true, own = def[4], kin = def[5] }
 			tab.outline = U.outlined(tab.frame, "chat")
+			tab.tint = U.tex(tab.frame, "BACKGROUND", -6)
+			tab.tint:SetAllPoints(tab.frame)
+			tab.strip = U.tex(tab.frame, "ARTWORK", 7)
+			tab.strip:SetPoint("BOTTOMLEFT", tab.frame, "BOTTOMLEFT", 0, 0)
+			tab.strip:SetPoint("BOTTOMRIGHT", tab.frame, "BOTTOMRIGHT", 0, 0)
+			tab.strip:SetHeight(3)
 			tab.art = U.art(tab.frame)
 			tab.label = U.text(tab.frame)
 			tab.label:SetPoint("CENTER", tab.frame, "CENTER", 0, 0)
@@ -228,6 +235,7 @@ do
 		U.artShow(S.windowArt, not frames, { 0, 0, 0, 0.4 }, { 0.45, 0.45, 0.45 })
 		U.repaint(S.windowOutline)
 		local x = LEFT
+		local kinOn = tabsOn and ns.Get("chat.tabByWindow") == true
 		for _, tab in ipairs(S.tabs) do
 			U.at(tab.frame, "BOTTOMLEFT", S.root, "BOTTOMLEFT", x, tabsY)
 			x = x + tab.frame:GetWidth() + GAP
@@ -241,7 +249,22 @@ do
 			end
 			ns.SetOutlineColour(tab.outline, sr, sg, sb)
 			U.artShow(tab.art, not tabsOn, { 0.2, 0.2, 0.2, tab.selected and 0.85 or 0.5 }, { 0.2, 0.2, 0.2 })
-			U.font(tab.label, U.FRIZ, 12, "", true, tab.own or (tab.selected and U.WHITE or { 0.78, 0.78, 0.78 }))
+			local kr, kg, kb
+			if kinOn and tab.kin and type(ns.ChatTabKin) == "function" then
+				kr, kg, kb = ns.ChatTabKin(tab.kin)
+				if not kr and tab.own then
+					kr, kg, kb = tab.own[1], tab.own[2], tab.own[3]
+				end
+			end
+			local which = tab.selected and 1 or 2
+			if kr then
+				tab.tint:SetColorTexture(kr, kg, kb, KIN_TINT[which])
+				tab.strip:SetColorTexture(kr, kg, kb, KIN_STRIP[which])
+			end
+			tab.tint:SetShown(kr ~= nil)
+			tab.strip:SetShown(kr ~= nil)
+			local plain = tab.selected and U.WHITE or { 0.78, 0.78, 0.78 }
+			U.font(tab.label, U.FRIZ, 12, "", true, (not kinOn and tab.own) or plain)
 			U.repaint(tab.outline)
 		end
 		U.artShow(S.buttonsArt, not buttonsOn, { 0.2, 0.2, 0.2, 0.85 }, { 0.45, 0.45, 0.45 })
@@ -306,6 +329,7 @@ do
 		p["chat.frames"], p["chat.opacity"], p["chat.frameBorder"] = S.window, S.window, S.window
 		p["chat.lookOwn"], p["chat.lookBorder"], p["chat.lookBack"], p["chat.lookBackAlpha"] = S.window, S.window, S.tabs[1].frame, S.tabs[1].frame
 		p["chat.tabs"], p["chat.buttons"] = S.tabs[1].frame, S.buttons
+		p["chat.tabByWindow"] = S.tabs[2].frame
 		p["chat.editbox"], p["chat.inputPlace"], p["chat.inputIdle"] = S.box.frame, S.box.frame, S.box.frame
 		p["chat.inputFocus"] = S.typing.frame
 		p["chat.timestamps"], p["chat.classColour"], p["chat.font"], p["chat.outline"], p["chat.shadow"] = S.lines[1], S.lines[1], S.lines[1], S.lines[1], S.lines[1]

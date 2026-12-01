@@ -11427,6 +11427,7 @@ local PAGES = {
 		S("chat.tabs", "bool", true, "Chat tabs"),
 		S("chat.tabOpacity", "choice", "clear", "Chat tab opacity", "How bright the tab names are.", { needs = "chat.tabs",
 			choices = { { "game", "As the game has it" }, { "clear", "Selected 100%, others 60%" }, { "full", "All 100%" } } }),
+		S("chat.tabByWindow", "bool", true, "Tab colour by what the window shows", "Each chat tab takes the colour of what its window is for, in your own chat colours: a strip along its bottom and a faint tint, brighter on the chosen tab. Whispers come first, then officer, guild, raid, instance, party, one channel, and say, yell or system; the combat log has a red of its own. A window that shows most kinds of chat, as the main one does, stays plain. The tab names are plain light text in place of gold.", { needs = "chat.tabs" }),
 		S("chat.buttons", "bool", true, "Chat button background"),
 		S("chat.frameBorder", "bool", true, "Chat window border", nil, { needs = "chat.frames" }),
 		"Chat input",
@@ -21999,6 +22000,7 @@ do local PROBES = {
 	{ "chat.opacity", 30, held("chat.opacity"), "60/60", "30/30" },
 	{ "chat.tabs", false, held("chat.tabs"), "true/true", "false/false" },
 	{ "chat.tabOpacity", "All 100%", held("chat.tabOpacity"), "clear/Selected 100%, others 60%", "full/All 100%", from = "Selected 100%, others 60%" },
+	{ "chat.tabByWindow", false, held("chat.tabByWindow"), "true/true", "false/false" },
 	{ "chat.buttons", false, held("chat.buttons"), "true/true", "false/false" },
 	{ "chat.editbox", false, held("chat.editbox"), "true/true", "false/false" },
 	{ "chat.tooltips", false, held("chat.tooltips"), "true/true", "false/false" },
@@ -56626,6 +56628,214 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local K = {}
+	K.INFO = { WHISPER = { 1, 0.5, 1 }, BN_WHISPER = { 0, 1, 0.96 }, OFFICER = { 0.25, 0.75, 0.25 }, GUILD = { 0.25, 1, 0.25 }, RAID = { 1, 0.5, 0 },
+		RAID_WARNING = { 1, 0.28, 0 }, PARTY = { 0.67, 0.67, 1 }, INSTANCE_CHAT = { 1, 0.5, 0.2 }, SAY = { 1, 1, 1 }, YELL = { 1, 0.25, 0.25 }, EMOTE = { 1, 0.5, 0.25 },
+		SYSTEM = { 1, 1, 0 }, LOOT = { 0, 0.67, 0 }, CHANNEL = { 1, 0.75, 0.75 }, CHANNEL1 = { 1, 0.75, 0.75 }, CHANNEL2 = { 1, 0.8, 0.6 }, CHANNEL3 = { 0.6, 0.8, 1 } }
+	K.GENERAL = { "SYSTEM", "SAY", "EMOTE", "YELL", "WHISPER", "BN_WHISPER", "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "GUILD", "OFFICER", "LOOT" }
+	function K.world(spec)
+		spec = spec or {}
+		spec.windows = spec.windows or 9
+		local W = world(spec)
+		W.env.ChatTypeInfo = {}
+		for key, c in pairs(K.INFO) do
+			W.env.ChatTypeInfo[key] = { r = c[1], g = c[2], b = c[3] }
+		end
+		W.messages = { K.GENERAL, {}, { "GUILD" }, { "PARTY", "GUILD", "BN_WHISPER", "WHISPER" }, {}, { "SAY", "PARTY" }, { "PARTY", "RAID" }, { "SYSTEM", "LOOT" }, { "GUILD", "OFFICER" } }
+		W.channels = { { "General", 1, "Trade", 2 }, {}, {}, {}, { "Trade", 2 }, {}, {}, {}, {} }
+		W.channelIds = { General = 1, Trade = 2 }
+		W.env.GetChatWindowMessages = function(id) return unpack(W.messages[id] or {}) end
+		W.env.GetChatWindowChannels = function(id) return unpack(W.channels[id] or {}) end
+		W.env.GetChannelName = function(name) return W.channelIds[name] or 0 end
+		W.env.COMBATLOG = W.windows[2].frame
+		local function edit(list, value, add, step)
+			for i = #list - step + 1, 1, -step do
+				if list[i] == value then
+					for _ = 1, step do
+						table.remove(list, i)
+					end
+				end
+			end
+			if add then
+				list[#list + 1] = value
+				if step == 2 then
+					list[#list + 1] = 0
+				end
+			end
+		end
+		W.env.AddChatWindowMessages = function(id, group) edit(W.messages[id], group, true, 1) end
+		W.env.RemoveChatWindowMessages = function(id, group) edit(W.messages[id], group, false, 1) end
+		W.env.AddChatWindowChannel = function(id, name) edit(W.channels[id], name, true, 2) end
+		W.env.RemoveChatWindowChannel = function(id, name) edit(W.channels[id], name, false, 2) end
+		for i, w in ipairs(W.windows) do
+			W.rawOf[w.frame].GetID = function() return i end
+		end
+		if not spec.later then
+			W.login()
+			W.flush()
+		end
+		return W
+	end
+	function K.part(W, w, layer, sublevel)
+		for _, t in ipairs(wowned(W, w.tab)) do
+			if t.layer == layer and t.sublevel == sublevel then
+				return t
+			end
+		end
+		return nil
+	end
+	function K.look(W, w)
+		local strip, tint = K.part(W, w, "ARTWORK", 7), K.part(W, w, "BACKGROUND", -6)
+		if not (strip and tint and strip.shown and tint.shown) then
+			return (strip or tint) and "hidden" or "none"
+		end
+		return string.format("%.2f,%.2f,%.2f/%.2f/%.2f", strip.color[1], strip.color[2], strip.color[3], strip.color[4], tint.color[4])
+	end
+	function K.want(key, selected)
+		local c = K.INFO[key] or key
+		return string.format("%.2f,%.2f,%.2f/%.2f/%.2f", c[1], c[2], c[3], selected and 1 or 0.7, selected and 0.22 or 0.1)
+	end
+	function K.all(W)
+		local out = {}
+		for _, w in ipairs(W.windows) do
+			out[#out + 1] = K.look(W, w)
+		end
+		return table.concat(out, " ")
+	end
+	function K.label(W, w)
+		local c = W.rawOf[w.label].textColour
+		return c and string.format("%.2f,%.2f,%.2f", c[1], c[2], c[3]) or "none"
+	end
+	local COMBAT = { 0.85, 0.3, 0.25 }
+	local W = K.world()
+	local wanted = table.concat({ "none", K.want(COMBAT), K.want("GUILD"), K.want("WHISPER"), K.want("CHANNEL2"), K.want("PARTY"), K.want("RAID"), K.want("LOOT"), K.want("OFFICER") }, " ")
+	check("chat tab colours: each tab takes the colour of what its window shows: none for the General window, its own red for the combat log, guild, one channel's own colour, party and a kind of its own such as loot",
+		K.all(W) == wanted, K.all(W))
+	check("chat tab colours: with mixed kinds the narrow one wins: whisper over guild and party, raid over party, officer over guild, party over say", K.look(W, W.windows[4]) == K.want("WHISPER")
+		and K.look(W, W.windows[7]) == K.want("RAID") and K.look(W, W.windows[9]) == K.want("OFFICER") and K.look(W, W.windows[6]) == K.want("PARTY"))
+	check("chat tab colours: the General window, with most kinds of chat, has no strip or tint made at all, and a coloured tab has its two own textures beside the box",
+		K.part(W, W.windows[1], "ARTWORK", 7) == nil and #wowned(W, W.windows[1].tab) == 6 and #wowned(W, W.windows[3].tab) == 8)
+	local strip = K.part(W, W.windows[3], "ARTWORK", 7)
+	local tint = K.part(W, W.windows[3], "BACKGROUND", -6)
+	local plate = childOf(W, W.windows[3].tab)
+	check("chat tab colours: the strip lies along the bottom edge of the tab's box and the tint covers the box, on the tab itself", strip.height == 3 and #strip.points == 2 and tint.allPoints == plate,
+		tostring(strip.height) .. " " .. #strip.points)
+	check("chat tab colours: on an unchosen tab they follow Chat tab opacity as the box does", near(strip.alpha, 0.6) and strip.ignoreParentAlpha == true and near(tint.alpha, 0.6), tostring(strip.alpha))
+	W.game("FCFTab_UpdateColors", W.windows[1].tab, false)
+	W.game("FCFTab_UpdateColors", W.windows[3].tab, true)
+	check("chat tab colours: the chosen tab is brighter, with a full strip and a stronger tint", K.look(W, W.windows[3]) == K.want("GUILD", true) and near(strip.alpha, 1), K.look(W, W.windows[3]))
+	local plain = true
+	for _, w in ipairs(W.windows) do
+		plain = plain and K.label(W, w) == "1.00,1.00,1.00"
+	end
+	W.blizzard(function() W.windows[3].label:SetTextColor(1, 0.82, 0) end)
+	W.game("FCFTab_UpdateColors", W.windows[3].tab, true)
+	check("chat tab colours: every tab name is plain light text, and gold the game gives the chosen tab is plain again at once", plain and K.label(W, W.windows[3]) == "1.00,1.00,1.00", K.label(W, W.windows[3]))
+	W.env.ChatTypeInfo.GUILD.r, W.env.ChatTypeInfo.GUILD.g, W.env.ChatTypeInfo.GUILD.b = 0.2, 0.4, 0.6
+	W.fire("UPDATE_CHAT_COLOR", "GUILD", 0.2, 0.4, 0.6)
+	W.flush()
+	check("chat tab colours: a chat colour the player changes recolours the tab", K.look(W, W.windows[3]) == K.want({ 0.2, 0.4, 0.6 }, true), K.look(W, W.windows[3]))
+	W.game("AddChatWindowMessages", 6, "WHISPER")
+	W.flush()
+	local added = K.look(W, W.windows[6]) == K.want("WHISPER")
+	W.game("RemoveChatWindowMessages", 6, "WHISPER")
+	W.game("RemoveChatWindowMessages", 6, "PARTY")
+	W.flush()
+	local removed = K.look(W, W.windows[6]) == K.want("SAY")
+	W.game("RemoveChatWindowChannel", 5, "Trade")
+	W.flush()
+	local gone = K.look(W, W.windows[5]) == "hidden"
+	W.game("AddChatWindowChannel", 5, "General")
+	W.flush()
+	check("chat tab colours: message groups and channels changed in the chat settings recolour the tab, and a window left with nothing hides its colour", added and removed and gone
+		and K.look(W, W.windows[5]) == K.want("CHANNEL1"), K.all(W))
+	W.channelIds.General = 3
+	W.fire("CHANNEL_UI_UPDATE")
+	W.flush()
+	local moved = K.look(W, W.windows[5]) == K.want("CHANNEL3")
+	W.messages[8] = { "PARTY" }
+	W.fire("UPDATE_CHAT_WINDOWS")
+	W.flush()
+	check("chat tab colours: a channel with a new number takes that number's colour, and the windows the game sends again are read again", moved and K.look(W, W.windows[8]) == K.want("PARTY"), K.all(W))
+	clean(W, "chat tab colours")
+
+	local T = K.world()
+	T.game("FCF_OpenTemporaryWindow")
+	local temp = T.windows[10]
+	T.rawOf[temp.frame].isTemporary, T.rawOf[temp.frame].chatType = true, "WHISPER"
+	T.rawOf[temp.frame].GetID = function() return 11 end
+	T.rawOf[temp.tab].selectedColorTable = { r = 1, g = 0.5, b = 1 }
+	T.flush()
+	local whisper = K.look(T, temp) == K.want("WHISPER") and K.label(T, temp) == "1.00,1.00,1.00"
+	T.rawOf[temp.frame].chatType = "BN_WHISPER"
+	T.fire("UPDATE_CHAT_COLOR", "BN_WHISPER", 0, 1, 0.96)
+	T.flush()
+	check("chat tab colours: a whisper window the game opens has the whisper colour on its tab and a plain name, and a Battle.net whisper window its own", whisper and K.look(T, temp) == K.want("BN_WHISPER"),
+		K.look(T, temp))
+	T.change("chat.tabByWindow", false)
+	local off = true
+	for i, w in ipairs(T.windows) do
+		local look = K.look(T, w)
+		off = off and (look == "none" or look == "hidden") and K.label(T, w) == (i == 10 and "1.00,0.50,1.00" or "1.00,0.82,0.00")
+	end
+	local box = edge(T, childOf(T, T.windows[1].tab)) == ACCENT_EDGE and edge(T, childOf(T, T.windows[3].tab)) == PLAIN
+	T.game("FCFTab_UpdateColors", T.windows[3].tab, false)
+	check("chat tab colours off: the strips and tints hide, each name has the game's colour back, the whisper tab its own, and the boxes are as before",
+		off and box and K.look(T, T.windows[3]) == "hidden", K.all(T) .. " " .. K.label(T, T.windows[3]) .. " " .. K.label(T, T.windows[10]))
+	T.change("chat.tabByWindow", true)
+	local back = K.look(T, T.windows[3]) == K.want("GUILD") and K.label(T, T.windows[3]) == "1.00,1.00,1.00"
+	T.change("chat.tabs", false)
+	check("chat tab colours: on again they come back, and with Chat tabs off they hide and the names have the game's colour", back and K.look(T, T.windows[3]) == "hidden"
+		and K.label(T, T.windows[3]) == "1.00,0.82,0.00" and T.ns.Def("chat.tabByWindow").needs == "tabs" and T.ns.Def("chat.tabByWindow").default == true)
+	clean(T, "chat tab colours off")
+
+	local N = K.world({ saved = { options = { ["chat.tabByWindow"] = false } } })
+	local untouched, count = true, 0
+	for _, w in ipairs(N.windows) do
+		untouched = untouched and (N.rawOf[w.label].calls.SetTextColor or 0) == 0
+		count = count + #wowned(N, w.tab)
+	end
+	check("chat tab colours: off from the start nothing is made and no name is coloured, as before", untouched and count == 6 * #N.windows and #N.errors == 0, count)
+
+	local M = K.world()
+	local three = M.windows[3]
+	M.rawOf[three.frame].shown = false
+	M.ns.ChatTabNamed(three.frame)
+	M.flush()
+	local lit = K.label(M, three) ~= "1.00,1.00,1.00" and K.look(M, three) == K.want("GUILD")
+	M.game("FCFTab_UpdateColors", M.windows[1].tab, false)
+	M.game("FCFTab_UpdateColors", three.tab, true)
+	check("chat tab colours: the light for a line that names you shows over the colour, and the name is plain again once the tab is chosen", lit and K.label(M, three) == "1.00,1.00,1.00"
+		and K.look(M, three) == K.want("GUILD", true), K.label(M, three))
+	clean(M, "chat tab colours named")
+
+	local S = K.world({ later = true })
+	S.env.ChatTypeInfo.GUILD.r = SECRET
+	S.messages[6] = { SECRET, "PARTY" }
+	S.channels[5] = { SECRET, 2 }
+	S.env.GetChatWindowMessages = function(id)
+		if id == 7 then
+			error("withheld", 0)
+		end
+		return unpack(S.messages[id] or {})
+	end
+	S.rawOf[S.windows[8].frame].GetID = function() return SECRET end
+	S.login()
+	S.flush()
+	S.rawOf[S.windows[9].frame].isTemporary, S.rawOf[S.windows[9].frame].chatType = true, SECRET
+	S.messages[9] = {}
+	S.channelIds.Trade = SECRET
+	S.channels[4] = { "Trade", 2 }
+	S.messages[4] = {}
+	S.fire("UPDATE_CHAT_WINDOWS")
+	S.flush()
+	check("chat tab colours: a colour, a kind, a channel, a window number or a list the game withholds gives no colour and raises nothing",
+		K.look(S, S.windows[3]) == "none" and K.look(S, S.windows[6]) == K.want("PARTY") and K.look(S, S.windows[5]) == "none" and K.look(S, S.windows[7]) == "none"
+		and K.look(S, S.windows[8]) == "none" and K.look(S, S.windows[9]) == "hidden" and K.look(S, S.windows[4]) == K.want("CHANNEL"), K.all(S))
+	clean(S, "chat tab colours withheld")
+end)
+
+TOC.guard(function()
 	local W = started()
 	local one, two = W.windows[1], W.windows[2]
 	check("chat input box: its art is transparent, and a box with a thin border is drawn on it, so it shows and hides with it, with no frame made on it",
@@ -64689,7 +64899,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 52 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 53 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.53")
 		found = {}
@@ -64858,7 +65068,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "chatText")
 		local noTag = PT.row(O, "Colour by who is speaking") ~= nil and not tagged(O, "Colour by who is speaking")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "52 new settings") == 0
+		local noLink = #PT.byText(O, "53 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -64869,9 +65079,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "52 new settings")[1]
+		local link = PT.byText(H, "53 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 52 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 53 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -67448,7 +67658,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 75 and rows == 1860 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 75 and rows == 1861 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -103951,7 +104161,7 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W, ns, drawing, stage, from = D.run("mock-chat", {
-			{ "chat.enabled", false }, { "chat.frames", false }, { "chat.opacity", 20 }, { "chat.tabs", false }, { "chat.buttons", false },
+			{ "chat.enabled", false }, { "chat.frames", false }, { "chat.opacity", 20 }, { "chat.tabs", false }, { "chat.tabByWindow", false }, { "chat.buttons", false },
 			{ "chat.frameBorder", false }, { "chat.editbox", false }, { "chat.inputPlace", "above" }, { "chat.inputIdle", 80 }, { "chat.inputFocus", "accent" },
 			{ "chat.lookOwn", true, { ["chat.lookBorder"] = "ffff0000", ["chat.lookBack"] = "ff304050", ["chat.lookBackAlpha"] = 40 } },
 			{ "chat.lookBorder", "ff00ff00", { ["chat.lookOwn"] = true } }, { "chat.lookBack", "ff804020", { ["chat.lookOwn"] = true } },

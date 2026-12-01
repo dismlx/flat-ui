@@ -6,8 +6,11 @@ ns.WhatsNewData = {
 		lines = {
 			"Edit Mode: when the window is shorter than its options, so the longer \001Advanced Options\002 list runs out below it, over \001Revert All Changes\002 and \001Save\002, Flat UI now makes the window tall enough on the next frame, out of combat. Flat UI never opens Edit Mode itself, not even when you pick a ready-made look such as \001Starcaller\002.",
 			"Edit Mode: the notice \"Reload to keep bar changes in the Edit Mode layout.\" no longer comes back after every other reload when Edit Mode does not keep \001Raid frame layout\002 set to \001Columns of 10\002, as \001Starcaller\002 has it: Flat UI now remembers that Edit Mode did not take it until you change that row. The notice also hides while Edit Mode is open, and its \001Reload\002 no longer reloads when nothing could be saved, such as with Edit Mode open; a chat line says why.",
+			"Chat: tabs now take the colour of what each window shows, in your own chat colours, in place of a gold name: a strip along the bottom and a faint tint, brighter on the chosen tab. A whisper window shows the whisper colour, a guild window guild green, party blue, raid orange and a window with one channel that channel's colour; the combat log has a red of its own, and the main window, which shows most kinds of chat, stays plain. New row \001Tab colour by what the window shows\002 (on), under \001Chat windows\002 on the \001Chat\002 page; off gives the gold names back.",
 		},
-		rows = {},
+		rows = {
+			"chat.tabByWindow",
+		},
 	},
 	{
 		version = "0.5.57",

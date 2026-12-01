@@ -287,6 +287,7 @@ local function PaintTab(tab, record)
 	record.hover:SetColorTexture(hr, hg, hb, 0.25)
 	record.hover:SetShown(on)
 	PaintNamed(tab, record, r, g, b)
+	X.KinPaint(tab, record, on)
 end
 
 local function StyleTab(tab, selected)
@@ -316,6 +317,228 @@ local function StyleTab(tab, selected)
 		record.selected = IsShown(tab.ActiveMiddle)
 	end
 	PaintTab(tab, record)
+end
+
+X.KIN = { HIGH = 3, STRIP = { 1, 0.7 }, TINT = { 0.22, 0.1 }, MOST = 5, COMBAT = { 0.85, 0.3, 0.25 },
+	FIRST = { "WHISPER", "BN_WHISPER", "OFFICER", "GUILD", "RAID", "RAID_WARNING", "INSTANCE_CHAT", "BATTLEGROUND", "PARTY", "PARTY_LEADER" },
+	LAST = { "SAY", "YELL", "EMOTE", "SYSTEM" },
+	BROAD = { SAY = true, EMOTE = true, YELL = true, WHISPER = true, PARTY = true, RAID = true, GUILD = true, SYSTEM = true },
+	FOLLOW = { "AddChatWindowMessages", "RemoveChatWindowMessages", "AddChatWindowChannel", "RemoveChatWindowChannel" },
+	EVENTS = { "UPDATE_CHAT_COLOR", "UPDATE_CHAT_WINDOWS", "CHANNEL_UI_UPDATE", "CHAT_MSG_CHANNEL_NOTICE" } }
+
+function X.KinWanted()
+	return On("tabs") and Opt("tabByWindow") == true
+end
+
+function X.KinColour(key)
+	local info = Global("ChatTypeInfo")
+	info = info and type(key) == "string" and info[key] or nil
+	if not Usable(info) then
+		return nil
+	end
+	local r, g, b = info.r, info.g, info.b
+	if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+		return { r, g, b }
+	end
+	return nil
+end
+
+function ns.ChatTabKin(key)
+	local colour = key == "COMBAT_LOG" and X.KIN.COMBAT or X.KinColour(key)
+	if colour then
+		return colour[1], colour[2], colour[3]
+	end
+	return nil
+end
+
+function X.KinPack(ok, ...)
+	return ok, select("#", ...), { ... }
+end
+
+function X.KinRead(name, id, step)
+	local list, fn = {}, _G[name]
+	if type(fn) ~= "function" then
+		return list
+	end
+	local ok, n, got = X.KinPack(pcall(fn, id))
+	if not ok then
+		return list
+	end
+	for i = 1, n, step do
+		local value = got[i]
+		if not ns.IsSecret(value) and type(value) == "string" then
+			list[#list + 1] = value
+		end
+	end
+	return list
+end
+
+function X.KinChannel(name)
+	if type(GetChannelName) ~= "function" then
+		return nil
+	end
+	local ok, id = pcall(GetChannelName, name)
+	if ok and ns.Finite(id) and id > 0 then
+		return X.KinColour("CHANNEL" .. math.floor(id))
+	end
+	return nil
+end
+
+function X.KinPick(groups, channels)
+	local K = X.KIN
+	local has, broad = {}, 0
+	for _, group in ipairs(groups) do
+		if not has[group] then
+			has[group] = true
+			broad = broad + (K.BROAD[group] and 1 or 0)
+		end
+	end
+	if broad >= K.MOST then
+		return nil
+	end
+	local skip = {}
+	for _, list in ipairs({ K.FIRST, K.LAST }) do
+		for _, group in ipairs(list) do
+			skip[group] = true
+		end
+	end
+	for _, group in ipairs(K.FIRST) do
+		local colour = has[group] and X.KinColour(group)
+		if colour then
+			return colour
+		end
+	end
+	if #channels > 0 then
+		return #channels == 1 and X.KinChannel(channels[1]) or X.KinColour("CHANNEL")
+	end
+	for _, group in ipairs(groups) do
+		local colour = not skip[group] and X.KinColour(group)
+		if colour then
+			return colour
+		end
+	end
+	for _, group in ipairs(K.LAST) do
+		local colour = has[group] and X.KinColour(group)
+		if colour then
+			return colour
+		end
+	end
+	return nil
+end
+
+function X.KinCombatLog(frame)
+	if type(IsCombatLog) == "function" then
+		local ok, log = pcall(IsCombatLog, frame)
+		if ok and not ns.IsSecret(log) then
+			return log == true
+		end
+	end
+	local log = Global("COMBATLOG")
+	return log ~= nil and rawequal(log, frame)
+end
+
+function X.KinOf(tab)
+	local ok, name = pcall(tab.GetName, tab)
+	local base = ok and not ns.IsSecret(name) and type(name) == "string" and name:match("^(.+)Tab$")
+	local frame = base and Global(base)
+	if not frame or ns.Forbidden(frame) then
+		return nil
+	end
+	if X.KinCombatLog(frame) then
+		return X.KIN.COMBAT
+	end
+	local temporary, kind = frame.isTemporary, frame.chatType
+	if not ns.IsSecret(temporary) and temporary == true and not ns.IsSecret(kind) and type(kind) == "string" then
+		return X.KinColour(kind)
+	end
+	local okId, id = pcall(frame.GetID, frame)
+	if not okId or not ns.Finite(id) then
+		return nil
+	end
+	return X.KinPick(X.KinRead("GetChatWindowMessages", id, 1), X.KinRead("GetChatWindowChannels", id, 2))
+end
+
+function X.KinText()
+	if type(ns.ThemeDark) == "function" and ns.ThemeDark() == true and type(ns.ThemeTextRGB) == "function" then
+		local r, g, b = ns.ThemeTextRGB()
+		if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+			return r, g, b
+		end
+	end
+	local plain = HIGHLIGHT_FONT_COLOR
+	if Usable(plain) and ns.Finite(plain.r) and ns.Finite(plain.g) and ns.Finite(plain.b) then
+		return plain.r, plain.g, plain.b
+	end
+	return 1, 1, 1
+end
+
+function X.KinLabel(tab, record, want)
+	if record.labelSet or not (want or record.kinLabel) then
+		return
+	end
+	local ok, label = pcall(tab.GetFontString, tab)
+	if not ok or not Usable(label) then
+		return
+	end
+	if want then
+		pcall(label.SetTextColor, label, X.KinText())
+		record.kinLabel = true
+	else
+		record.kinLabel = nil
+		pcall(label.SetTextColor, label, LabelColour(tab))
+	end
+end
+
+function X.KinPaint(tab, record, on)
+	local want = on and Opt("tabByWindow") == true
+	local colour = want and X.KinOf(tab) or nil
+	local kin = record.kin
+	if colour and not kin and record.plate then
+		kin = { strip = tab:CreateTexture(nil, "ARTWORK", nil, 7), tint = tab:CreateTexture(nil, "BACKGROUND", nil, -6) }
+		ns.Own[kin.strip], ns.Own[kin.tint] = true, true
+		kin.tint:SetAllPoints(record.plate)
+		kin.strip:SetPoint("BOTTOMLEFT", record.plate, "BOTTOMLEFT", 0, 0)
+		kin.strip:SetPoint("BOTTOMRIGHT", record.plate, "BOTTOMRIGHT", 0, 0)
+		kin.strip:SetHeight(X.KIN.HIGH)
+		record.kin = kin
+	end
+	if kin then
+		if colour then
+			local which = record.selected and 1 or 2
+			kin.strip:SetColorTexture(colour[1], colour[2], colour[3], X.KIN.STRIP[which])
+			kin.tint:SetColorTexture(colour[1], colour[2], colour[3], X.KIN.TINT[which])
+			local other = TAB_OTHER[Opt("tabOpacity")]
+			local alpha = other and ((record.selected or record.named or Alerting(tab)) and 1 or other) or nil
+			Bright(kin.strip, alpha)
+			Bright(kin.tint, alpha)
+		end
+		kin.strip:SetShown(colour ~= nil)
+		kin.tint:SetShown(colour ~= nil)
+	end
+	record.kinColour = colour
+	X.KinLabel(tab, record, want)
+end
+
+function X.KinLater()
+	if X.kinQueued then
+		return
+	end
+	X.kinQueued = true
+	local function run()
+		X.kinQueued = nil
+		if ns.IsStopped(KEY) then
+			return
+		end
+		local wanted = X.KinWanted()
+		for tab, record in pairs(tabs) do
+			if wanted or record.kin or record.kinLabel then
+				ns.Each(KEY, StyleTab, tab)
+			end
+		end
+	end
+	if not (type(C_Timer) == "table" and type(C_Timer.After) == "function" and pcall(C_Timer.After, 0, run)) then
+		run()
+	end
 end
 
 local function PaintBox(record)
@@ -1904,6 +2127,9 @@ local function Hooks()
 	Follow("FCF_StartAlertFlash", TabAlert)
 	Follow("FCF_StopAlertFlash", TabAlert)
 	Follow("FCF_OpenTemporaryWindow", ChatLater)
+	for _, name in ipairs(X.KIN.FOLLOW) do
+		Follow(name, X.KinLater)
+	end
 	Follow("SharedTooltip_SetBackdropStyle", Backdrop)
 	ns.Each(KEY, FollowData)
 	local game = Global("GameTooltip")
@@ -2021,3 +2247,6 @@ local function Status()
 end
 
 ns.Register(KEY, { label = "Chat and tooltips", Start = Refresh, Refresh = Refresh, Status = Status })
+for _, event in ipairs(X.KIN.EVENTS) do
+	ns.AddEvent(KEY, event, X.KinLater)
+end
