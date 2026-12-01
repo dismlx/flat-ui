@@ -4,7 +4,7 @@ local X = ns.UnitFrameExtra
 local KEY = "unitframes"
 local PART = "Dark bars"
 local LOOK = "Dark frame look"
-local K = { DIM = 0.42, FULL = 1, NEAR = 0.02, BADGE = 14, RIM = 1, INSET = 2, MASK = "CircleMaskScalable",
+local K = { DIM = 0.42, FULL = 1, NEAR = 0.02, BADGE = 14, LEAST = 10, SHARE = 0.32, RIM = 1, INSET = 2, MASK = "CircleMaskScalable",
 	GOLD = { 0.851, 0.706, 0.290 }, BODY = { 0.086, 0.086, 0.093 }, PICTURE = { 0.124, 0.124, 0.132 },
 	HOSTILE = { target = true, focus = true, tot = true, boss = true }, BADGED = { player = true, target = true, focus = true },
 	REPAINT = { target = true, focus = true, tot = true, boss = true, party = true, partypet = true },
@@ -13,7 +13,7 @@ local K = { DIM = 0.42, FULL = 1, NEAR = 0.02, BADGE = 14, RIM = 1, INSET = 2, M
 local S = { byBar = setmetatable({}, { __mode = "k" }), shift = nil, followed = setmetatable({}, { __mode = "k" }),
 	typed = false, waiting = setmetatable({}, { __mode = "k" }) }
 
-local Paint
+local Paint, Look
 
 local function Opt(key)
 	return ns.Get(KEY .. "." .. key)
@@ -182,7 +182,10 @@ local function Band(rec, entry)
 		return nil
 	end
 	local fill = entry.fill or ns.FillRegion(entry.bar)
-	local band = fill ~= nil and ns.BandMake(entry.bar, fill) or nil
+	if fill == nil then
+		return nil
+	end
+	local band = ns.BandMake(entry.bar, fill)
 	entry.band = band or false
 	if band then
 		S.byBar[entry.bar] = rec
@@ -228,9 +231,25 @@ local function Shift(entry, band)
 	ns.BandShift(band, "player", shift.from, shift.to, shift.low, shift.high)
 end
 
-local function Trough(entry)
+local function Plain(outline)
+	if outline.darkThemed then
+		outline.darkThemed, outline.themed = nil, nil
+		if outline.calm ~= nil then
+			ns.ThemeCalm(outline, nil)
+		else
+			ns.RepaintOutline(outline)
+		end
+	end
+end
+
+local function Trough(entry, on)
 	local outline = entry.outline
-	if outline ~= nil and (outline.calm ~= "trough" or not outline.themed) then
+	if outline == nil then
+		return
+	elseif not on then
+		Plain(outline)
+	elseif outline.calm ~= "trough" or not outline.themed then
+		outline.darkThemed = outline.darkThemed or not outline.themed
 		ns.ThemeCalm(outline, "trough")
 		ns.ThemeOutline(outline)
 	end
@@ -242,6 +261,7 @@ local function Back(outline, colour, on)
 	end
 	if on then
 		if not outline.themed then
+			outline.darkThemed = true
 			ns.ThemeOutline(outline)
 		end
 		ns.SetOutlineFill(outline, colour[1], colour[2], colour[3], ns.WindowOpacity(ns.OutlineBackdropAlpha(outline)))
@@ -249,7 +269,20 @@ local function Back(outline, colour, on)
 	elseif outline.darkFill then
 		outline.darkFill = nil
 		ns.SetOutlineFill(outline, nil, nil, nil, nil)
+		if Dark() then
+			Plain(outline)
+		end
 	end
+end
+
+local function Smaller(entry)
+	local slot, bar = entry.slot, entry.bar
+	if slot == nil then
+		return false
+	end
+	local ok, sw, sh = pcall(slot.GetSize, slot)
+	local answered, bw, bh = pcall(bar.GetSize, bar)
+	return ok and answered and ns.Finite(sw) and ns.Finite(sh) and ns.Finite(bw) and ns.Finite(bh) and (sw < bw - 0.5 or sh < bh - 0.5)
 end
 
 local function ClassAtlas(unit)
@@ -306,7 +339,10 @@ local function PlaceBadge(rec, badge)
 	local pic, frame = rec.pic, badge.frame
 	local left = rec.parts.side ~= "right"
 	local size = ns.Pixels(pic.frame, K.BADGE)
-	local key = (left and "l" or "r") .. size
+	if ns.Finite(pic.side) and pic.side > 0 then
+		size = math.max(ns.Pixels(pic.frame, K.LEAST), pic.side * K.SHARE)
+	end
+	local key = ("%s%.2f"):format(left and "l" or "r", size)
 	if badge.placed == key or InCombatLockdown() then
 		return
 	end
@@ -326,6 +362,13 @@ local function Badge(rec, on)
 	if atlas ~= nil and pic.badge == nil then
 		if InCombatLockdown() then
 			atlas = nil
+			if not S.waiting[pic] then
+				S.waiting[pic] = true
+				ns.OutOfCombat(function()
+					S.waiting[pic] = nil
+					X.run(LOOK, Look, rec)
+				end)
+			end
 		else
 			pic.badge = MakeBadge(pic)
 			if pic.badge == false then
@@ -348,7 +391,7 @@ local function Badge(rec, on)
 	badge.frame:SetShown(shown and badge.placed ~= nil)
 end
 
-local function Look(rec)
+function Look(rec)
 	if not rec.made then
 		return
 	end
@@ -378,15 +421,15 @@ function Paint(rec)
 		S.typed = ns.FollowGlobal("UnitFrameManaBar_UpdateType", OnPowerType) == true
 	end
 	for _, entry in ipairs(rec.bars) do
-		if dark then
-			Trough(entry)
+		if dark or Dark() then
+			Trough(entry, dark)
 		end
 		local want = Want(rec, entry)
 		local band = want and Band(rec, entry) or entry.band or nil
 		if band then
 			if want then
 				local cut = entry.cut
-				ns.BandMask(band, cut and cut.mask, cut and cut.on, entry.slot ~= nil)
+				ns.BandMask(band, cut and cut.mask, cut and cut.on, Smaller(entry))
 				if ns.BandPaint(band, Pick(rec, entry)) then
 					Offline(rec, band)
 					if rec.kind == "player" and entry.role == "health" then
@@ -433,8 +476,8 @@ function ns.UnitBandOwn(holder, bar, fill, pal, outline)
 	if type(holder) ~= "table" or bar == nil then
 		return false
 	end
-	if outline ~= nil and Dark() and not Stopped(PART) then
-		Trough({ outline = outline })
+	if outline ~= nil and Dark() then
+		Trough({ outline = outline }, not Stopped(PART))
 	end
 	local on = pal ~= nil and Dark() and ns.Enabled(KEY) and not Stopped(PART)
 	if on and holder.band == nil then

@@ -50548,6 +50548,97 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local UB = FH.unitBand
+	local J = UB.world({ ["unitframes.frameStyle"] = "one" }, true)
+	local jr = UB.rec(J, J.player.frame)
+	local jo = jr.byRole.health.outline
+	local body = jr.body and jr.body.outline
+	local dark = { fill = tostring(jo.fr), edge = UB.edge(jo), body = body and body.fr and UB.hex({ body.fr, body.fg, body.fb }) or "-" }
+	J.change("windows.theme", "Flat")
+	check("unit frames dark: a joined frame has no white 8% over the bar trough, which is #07060A with the #3A1020 edge, and its body is lifted; Flat puts the white 8% back",
+		jr.joined == true and dark.fill == "nil" and dark.edge == "0.23,0.06,0.12|0.03,0.02,0.04" and dark.body == "161618" and jo.fa == 0.08 and (jo.fr == 1 or jo.fr == 0)
+			and body.fr ~= 0.086 and silent(J),
+		tostring(jr.joined) .. " " .. dark.fill .. " " .. dark.edge .. " " .. dark.body .. " " .. tostring(jo.fa) .. why(J))
+
+	local D = UB.world({}, true, function(X) X.uf.who.player.class = "DRUID" end)
+	local d = UB.rec(D, D.player.frame).druidMana
+	local druid = d and UB.main(d.band) or "none"
+	local druidEdge = d and d.outline and UB.edge(d.outline) or "-"
+	D.change("windows.theme", "Flat")
+	check("unit bars dark: the druid mana bar takes the mana band in the trough, and Flat hides the band", druid == "4573d6" and druidEdge == "0.23,0.06,0.12|0.03,0.02,0.04" and UB.hidden(d.band)
+		and silent(D), druid .. " " .. druidEdge .. why(D))
+
+	local seen = {}
+	local Pt = UB.world({ ["unitframes.petTarget"] = true }, false, function(X)
+		X.uf.who.pettarget = { player = false, class = "WARRIOR", reaction = 2 }
+		X.env.RegisterUnitWatch = function(button) button:Show() end
+		X.env.UnregisterUnitWatch = function(button) button:Hide() end
+		local real = X.ns.UnitBandOwn
+		X.ns.UnitBandOwn = function(holder, ...)
+			seen[#seen + 1] = holder
+			return real(holder, ...)
+		end
+	end)
+	Pt.change("windows.theme", "Starcaller Dark Side")
+	local pet = seen[#seen]
+	local petMain = pet and UB.main(pet.band) or "none"
+	Pt.change("windows.theme", "Flat")
+	check("unit bars dark: the pet's target bar takes the crimson band for a hostile creature, and Flat hides it", petMain == "b8202f" and pet ~= nil and UB.hidden(pet.band) and silent(Pt),
+		petMain .. " " .. #seen .. why(Pt))
+
+	local V = UB.world({}, true)
+	local stage = V.env.CreateFrame("Frame", nil, V.env.UIParent)
+	local drawing = V.ns.SetupDrawings["mock-player"]
+	drawing.build(stage)
+	drawing.draw(stage)
+	local o = drawing.itemsOf(stage)[1]
+	local preview = o and UB.main(o.healthBand) or "none"
+	V.change("windows.theme", "Flat")
+	drawing.draw(stage)
+	check("setup preview dark: the player in the unit frame drawing takes the violet band, and Flat hides it", preview == "8758d2" and (o.healthBand == nil or UB.hidden(o.healthBand)) and silent(V),
+		preview .. why(V))
+
+	local R = UB.world({}, true)
+	local ns, env = R.ns, R.env
+	local line = { IsForbidden = function() return false end, SetTextColor = function(self, r, g, b) self.colour = { r, g, b } end }
+	local tip = { IsForbidden = function() return false end, GetLeftLine = function() return line end, AddLine = function() end, Show = function() end }
+	env.Enum = env.Enum or {}
+	env.Enum.TooltipDataType = env.Enum.TooltipDataType or { Item = 0, Spell = 1, Unit = 2 }
+	env.Enum.TooltipDataLineType = env.Enum.TooltipDataLineType or { UnitName = 17 }
+	env.UnitTokenFromGUID = function(guid) return guid == "lock" and "party1" or nil end
+	local function reads()
+		line.colour = nil
+		ns.ChatTipLines(tip, { type = env.Enum.TooltipDataType.Unit, guid = "lock", lines = { { type = 0, leftText = "Level 60 Warlock", lineIndex = 2 } } })
+		return UB.hex({ ns.ThreatList.Colour({ sample = { true, "WARLOCK" } }) }) .. " " .. UB.hex({ ns.HealerMana.Colour(nil, { "Bozo", "WARLOCK" }) }) .. " " .. UB.hex(line.colour)
+	end
+	local darkReads = reads()
+	R.change("windows.theme", "Flat")
+	local flatReads = reads()
+	check("class colour dark: threat and healer mana bars of a warlock take the bar violet #9B59E8 and the tooltip class line the name violet #B07CFF; Flat keeps the game's colour",
+		darkReads == "9b59e8 9b59e8 b07cff" and flatReads == "9482c9 9482c9 9482c9" and silent(R), darkReads .. " / " .. flatReads .. why(R))
+
+	local G = UB.world({ ["unitframes.squarePortrait"] = true, ["unitframes.portraitStyle"] = "picture", ["unitframes.portraitPlayer"] = true, ["unitframes.corners"] = "soft" }, true)
+	local gp = UB.rec(G, G.player.frame).pic
+	local gb = gp and gp.badge
+	local size, side = gb and G.rawOf[gb.frame].width or 0, gp and gp.side or 0
+	local tb = UB.band(G, G.target.frame, "health")
+	local te = UB.rec(G, G.target.frame).byRole.health
+	local cutShort = tb ~= nil and tb.mask ~= nil and tb.maskAll == true and G.rawOf[te.slot].height < G.rawOf[te.bar].height
+	G.rawOf[te.bar].height = G.rawOf[te.slot].height
+	G.ns.RefreshModule("unitframes")
+	check("unit frames dark: the badge is about a third of the portrait's side; with rounded corners the target's spark and glow are clipped only while its box is shorter than its bar",
+		gb ~= nil and side > 0 and math.abs(size - math.max(G.ns.Pixels(gp.frame, 10), side * 0.32)) < 0.01 and cutShort and tb.mask ~= nil and tb.maskAll == false and silent(G),
+		tostring(size) .. " " .. tostring(side) .. " " .. tostring(cutShort) .. " " .. tostring(tb and tb.maskAll) .. why(G))
+	for _ = 1, 3 do
+		G.ns.EachPart("unitframes", "Dark frame look", function() error("stopped for the check", 0) end, {})
+	end
+	G.ns.RefreshModule("unitframes")
+	check("unit frames dark: a stopped Dark frame look takes the lifted backing, the theme edge and the badge off the portrait",
+		G.ns.PartStopped("unitframes", "Dark frame look") and gp.outline.fr == nil and not gp.outline.themed and not G.rawOf[gb.frame].shown,
+		tostring(gp.outline.fr) .. " " .. tostring(gp.outline.themed))
+end)
+
+TOC.guard(function()
 	local W = ufWorld()
 	W.blizzard(function() W.env.PartyFrame:InitializePartyMemberFrames() end)
 	local frames, textures = #W.addonFrames, #W.addonTextures
@@ -58401,6 +58492,50 @@ TOC.guard(function()
 		W.change("unitframes." .. key, false)
 	end
 	check("bar looks: a raid frame keeps the colour of the game and has no shadow", Q.shadows == 0 and Q.looks == WHITE .. " 0.78,0.61,0.43" and quiet(W), tostring(Q.shadows) .. " " .. tostring(Q.looks) .. why(W))
+end)
+
+TOC.guard(function()
+	local UB = FH.unitBand
+	local Q = { tint = {} }
+	Q.X = xWorld({ prep = function(X)
+		local env = X.W.env
+		local game = env.CompactUnitFrame_UpdateHealthColor
+		env.CompactUnitFrame_UpdateHealthColor = function(frame)
+			game(frame)
+			local c = Q.tint[frame.unit]
+			if c then
+				frame.healthBar:SetStatusBarColor(c[1], c[2], c[3])
+			end
+		end
+	end })
+	local W, X = Q.X.W, Q.X
+	local env = W.env
+	env.RAID_CLASS_COLORS = { WARLOCK = setmetatable({ r = 0.58, g = 0.51, b = 0.79, a = 1 }, COLOUR_MT), MAGE = setmetatable({ r = 0.25, g = 0.78, b = 0.92, a = 1 }, COLOUR_MT) }
+	env.UnitIsPlayer = function(unit) return unit == "raid1" or unit == "raid2" end
+	env.UnitClass = function(unit)
+		if unit == "raid2" then
+			return "Mage", "MAGE", 8
+		end
+		return "Warlock", "WARLOCK", 9
+	end
+	env.UnitPowerType = function() return 0, "MANA" end
+	Q.tint.raid1, Q.tint.raid2 = { 0.58, 0.51, 0.79 }, { 0.25, 0.78, 0.92 }
+	local A = X.raidFrame("CompactRaidGroup1Member1", "raid", nil, { unit = "raid1" })
+	local M = X.raidFrame("CompactRaidGroup1Member2", "raid", nil, { unit = "raid2" })
+	for _, R in ipairs({ A, M }) do
+		W.blizzard(function() env.CompactUnitFrame_SetUpFrame(R.frame) end)
+		W.blizzard(function() env.CompactUnitFrame_UpdatePowerColor(R.frame) end)
+		X.update(R)
+	end
+	W.change("windows.theme", "Starcaller Dark Side")
+	local lock, mage, mana = UB.main(UB.band(W, A.frame, "health")), UB.main(UB.band(W, M.frame, "health")), UB.main(UB.band(W, A.frame, "power"))
+	Q.tint.raid1 = { 0.2, 0.9, 0.3 }
+	X.update(A)
+	local after = UB.main(UB.band(W, A.frame, "health"))
+	W.change("windows.theme", "Flat")
+	check("raid cell dark: a warlock in the game's warlock colour takes the violet #9B59E8 band, a mage the game's mage colour, mana the blue band, a new colour from the game is followed, and Flat hides them",
+		lock == "9b59e8" and mage == "40c7eb" and mana == "4573d6" and after == "33e64d" and UB.hidden(UB.band(W, A.frame, "health")) and UB.hidden(UB.band(W, A.frame, "power")) and quiet(W),
+		table.concat({ lock, mage, mana, after }, " ") .. why(W))
 end)
 
 TOC.guard(function()

@@ -223,6 +223,17 @@ local function ClassRgb(token)
 	return colour[1], colour[2], colour[3]
 end
 
+local function ClassTextRgb(token)
+	if type(token) == "string" and Dark() and CLASS[token] then
+		local r, g, b = ns.ThemeClassTextRGB(token)
+		local gr, gg, gb = ns.GameClassRGB(token)
+		if r ~= nil and (r ~= gr or g ~= gg or b ~= gb) then
+			return r, g, b
+		end
+	end
+	return ClassRgb(token)
+end
+
 local function Mute(r, g, b)
 	local X = ns.UnitFrameExtra
 	if type(X) == "table" and type(X.mute) == "function" then
@@ -888,12 +899,12 @@ local function UnitColour(o)
 	return s.react[1], s.react[2], s.react[3]
 end
 
-local function ByUnit(o, mode, health)
+local function ByUnit(o, mode, health, text)
 	local s = o.s
 	if mode == "reaction" or not (s.player or (health and s.kind == "pet")) then
 		return s.react[1], s.react[2], s.react[3]
 	end
-	return ClassRgb(s.class)
+	return (text and ClassTextRgb or ClassRgb)(s.class)
 end
 
 local function PictureMode(k)
@@ -1519,7 +1530,7 @@ function E.row(o, g, L)
 	elseif L.on and g.nameColour == "custom" then
 		nr, ng, nb = ns.Colour(KEY .. ".nameCustom")
 	elseif L.on and (g.nameColour == "class" or g.nameColour == "reaction") then
-		nr, ng, nb = ByUnit(o, g.nameColour)
+		nr, ng, nb = ByUnit(o, g.nameColour, nil, true)
 	end
 	o.name:SetShown(not L.on or Get(k.name) ~= false)
 	o.name:SetText(s.name)
@@ -2427,7 +2438,7 @@ local function PaintCell(cell, s, width, height, g)
 		if g.nameColour == "custom" then
 			nameSpec.r, nameSpec.g, nameSpec.b = ns.Colour(KEY .. ".nameCustom")
 		elseif g.nameColour == "class" then
-			nameSpec.r, nameSpec.g, nameSpec.b = ClassRgb(s.class)
+			nameSpec.r, nameSpec.g, nameSpec.b = ClassTextRgb(s.class)
 		elseif g.nameColour == "reaction" then
 			nameSpec.r, nameSpec.g, nameSpec.b = FRIENDLY[1], FRIENDLY[2], FRIENDLY[3]
 		end
