@@ -300,7 +300,7 @@ local function MapBorder(on, square)
 	local t = ns.Pixels(ring.frame, ns.Get("general.thickness"))
 	ring.disc:SetPoint("TOPLEFT", ring.frame, "TOPLEFT", -t, t)
 	ring.disc:SetPoint("BOTTOMRIGHT", ring.frame, "BOTTOMRIGHT", t, -t)
-	local r, g, b = ns.BorderRGB()
+	local r, g, b = ns.ThemeEdgeRGB()
 	ring.disc:SetColorTexture(r, g, b, 1)
 	ring.disc:SetShown(on and not square and not ns.Borderless())
 end
@@ -510,6 +510,7 @@ local function MapOutline(on)
 		ns.Count(KEY)
 	end
 	ns.SetOutline(outline, on, false)
+	ns.HudTheme.Glow(outline, on)
 end
 
 local function SetMask(map, file)
@@ -1021,6 +1022,7 @@ local function ApplyMinimap()
 			ns.SetFaded(zone, hidden)
 		end
 		Size(zone, Val("minimap", "zoneSize") or 100, "the zone name")
+		ns.HudTheme.Zone(zone)
 	end
 	for _, entry in ipairs(MAP_BUTTONS) do
 		Run("minimap", MapButton, entry, cluster)
@@ -1080,6 +1082,7 @@ local function ApplyBag(button)
 		ns.Count(KEY)
 	end
 	ns.SetOutline(rec.outline, on, true)
+	ns.HudTheme.Backpack(button, rec.outline, on)
 	ns.SetFaded(button.NormalTexture, on)
 	ns.SetFaded(button.PushedTexture, on)
 	ns.SetFaded(button.SlotHighlightTexture, on)
@@ -1182,7 +1185,7 @@ local function AuraColour(button)
 		return ENCHANT_COLOUR[1], ENCHANT_COLOUR[2], ENCHANT_COLOUR[3]
 	end
 	if kind ~= "Debuff" and kind ~= "DeadlyDebuff" then
-		return
+		return ns.HudTheme.BuffEdge()
 	end
 	local info, dispel = button.buttonInfo, nil
 	if info ~= nil and not ns.IsSecret(info) and type(info) == "table" then
@@ -1495,6 +1498,7 @@ local function ApplyMicro(button)
 		micro[button] = rec
 		ns.Count(KEY)
 	end
+	ns.HudTheme.Panel(rec.outline)
 	ns.SetOutline(rec.outline, on, true)
 	ns.SetFaded(button.Background, on)
 	ns.SetFaded(button.PushedBackground, on)
@@ -1637,6 +1641,7 @@ local function ApplyTrackerHeader(header)
 	else
 		Art(rec, header, { "Background" }, on)
 	end
+	ns.HudTheme.Heading(Child(header, "Text"), on)
 end
 
 local function ApplyTrackerBar(holder)
@@ -1648,7 +1653,8 @@ local function ApplyTrackerBar(holder)
 	local rec = Plate("tracker bars", ApplyTrackerBar, holder, bar, on, true)
 	if rec then
 		Art(rec, bar, TRACKER_BAR_ART, on)
-		FillOf(bar, on, BAR_FILE, 1, 1, 1, true, RowFile("trackerTexture"))
+		local r, g, b, tinted = ns.HudTheme.Fill()
+		FillOf(bar, on, BAR_FILE, r, g, b, tinted, RowFile("trackerTexture"))
 	end
 end
 
@@ -1668,7 +1674,8 @@ end
 local function ApplyTrackerPanel(container)
 	local nine = Child(container, "NineSlice")
 	if nine then
-		Plate("tracker panel", ApplyTrackerPanel, container, nine, Wanted("tracker panel"), true)
+		local rec = Plate("tracker panel", ApplyTrackerPanel, container, nine, Wanted("tracker panel"), true)
+		ns.HudTheme.Window(rec and rec.outline)
 	end
 end
 
@@ -1875,6 +1882,7 @@ local function ApplyLootWindow(window)
 	if not rec then
 		return
 	end
+	ns.HudTheme.Loot(rec.outline, on)
 	local nine, back = Child(window, "NineSlice"), Child(window, "Bg")
 	if nine then
 		Art(rec, nine, HEADER_PIECES, on)

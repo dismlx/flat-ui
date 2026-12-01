@@ -19911,6 +19911,24 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local W = newWorld({ saved = { options = { ["windows.theme"] = "dark" } } })
+	W.login()
+	local parts = W.buttons.ActionButton3.parts
+	local back = W.backdropOn(parts.icon)
+	local dark = back and back.color and { back.color[1], back.color[2], back.color[3], back.color[4] }
+	check("action bars, Starcaller Dark Side: every button has a deep red edge one pixel wide and a near-black backing",
+		ringOf(W, parts.icon, 1, 0.478, 0.039, 0.063) and dark ~= nil and ("%.3f,%.3f,%.3f"):format(dark[1], dark[2], dark[3]) == "0.027,0.027,0.035" and #W.violations == 0,
+		dark and ("%.3f,%.3f,%.3f"):format(dark[1], dark[2], dark[3]) or "no backdrop")
+	W.change("windows.theme", "Flat")
+	W.flush()
+	local flat = back.color
+	local pr, pg, pb = W.ns.Colour("general.backdrop")
+	check("action bars: back to Flat: black edges and the page backing again, and the dark theme kept the page's backing alpha on the buttons",
+		ringOf(W, parts.icon, 1, 0, 0, 0) and near(flat[1], pr) and near(flat[2], pg) and near(flat[3], pb) and near(flat[4], dark[4]) and #W.violations == 0,
+		("%.3f,%.3f,%.3f,%.3f"):format(flat[1], flat[2], flat[3], flat[4]) .. " dark alpha " .. tostring(dark[4]))
+end)
+
+TOC.guard(function()
 	local W = newWorld()
 	W.login()
 	local ns = W.ns
@@ -40096,6 +40114,143 @@ TOC.guard(function()
 	o = W.look(frame)
 	check("bags: Flat: the bag window edge is the border colour again", o ~= nil and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) == "0.000,0.000,0.000" and #W.violations == 0,
 		(o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none") .. table.concat(W.violations, "|"))
+end)
+
+TOC.guard(function()
+	local CR = {}
+	function CR.world(options)
+		local saved = { ["general.cursorRing"] = "always", ["general.cursorRingShake"] = false, ["general.cursorRingCast"] = false, ["general.cursorRingGcd"] = false }
+		for key, value in pairs(options or {}) do
+			saved[key] = value
+		end
+		local W = mw({ saved = opt(saved) })
+		W.env.IsMouselooking = function() return W.looking == true end
+		return W
+	end
+	function CR.parts(W)
+		local ring, trail
+		for _, f in ipairs(W.addonFrames) do
+			local raw = W.rawOf[f] or f
+			if raw.strata == "TOOLTIP" then
+				local art = raw.regions and raw.regions[1]
+				if raw.allPoints == W.env.UIParent then
+					trail = raw
+				elseif art and type(art.file) == "string" and art.file:find("Ring") then
+					ring = raw
+				end
+			end
+		end
+		return ring, trail
+	end
+	function CR.ghosts(W)
+		local _, trail = CR.parts(W)
+		local list = {}
+		for _, t in ipairs(trail and trail.regions or {}) do
+			if t.shown then
+				list[#list + 1] = t
+			end
+		end
+		table.sort(list, function(a, b) return a.alpha > b.alpha end)
+		return list, trail
+	end
+	function CR.move(W, frames, dx)
+		for _ = 1, frames do
+			W.cursor = { W.cursor[1] + (dx or 12), W.cursor[2] + 4 }
+			W.update(0.016)
+		end
+	end
+	function CR.rgba(t)
+		return t and t.vertex and ("%.3f,%.3f,%.3f,%.2f"):format(t.vertex[1], t.vertex[2], t.vertex[3], t.vertex[4] or 1) or "none"
+	end
+
+	local F = CR.world({ ["general.cursorRingColour"] = "ffb991e4" })
+	local ring = CR.parts(F)
+	CR.move(F, 10)
+	local _, flatTrail = CR.parts(F)
+	check("cursor ring, Flat: the ring is Ring.tga in the ring colour at full alpha, and moving the pointer makes no trail and no new frame",
+		ring ~= nil and ring.regions[1].file:find("\\Ring.tga", 1, true) ~= nil and CR.rgba(ring.regions[1]) == "0.725,0.569,0.894,1.00" and flatTrail == nil and #F.violations == 0,
+		ring and CR.rgba(ring.regions[1]) or "no ring")
+
+	local D = CR.world({ ["windows.theme"] = "dark" })
+	ring = CR.parts(D)
+	local art = ring and ring.regions[1]
+	check("cursor ring, Starcaller Dark Side: the ring is the fine ring in #C8102E at 60%, in the TOOLTIP strata, and takes no mouse",
+		art ~= nil and art.file:find("\\RingFine.tga", 1, true) ~= nil and CR.rgba(art) == "0.784,0.063,0.180,0.60" and ring.strata == "TOOLTIP" and ring.mouse == false,
+		CR.rgba(art))
+	local own = CR.world({ ["windows.theme"] = "dark", ["general.cursorRingColour"] = "ff33cc66" })
+	local cls = CR.world({ ["windows.theme"] = "dark", ["general.cursorRingClass"] = true })
+	cls.env.UnitClass = function() return "Warlock", "WARLOCK", 9 end
+	cls.env.RAID_CLASS_COLORS = { WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
+	cls.change("windows.theme", "Flat")
+	cls.change("windows.theme", "Starcaller Dark Side")
+	local cr, cg, cb = cls.ns.ClassColour()
+	local ownArt, clsArt = CR.parts(own).regions[1], CR.parts(cls).regions[1]
+	check("cursor ring, Starcaller Dark Side: a ring colour of your own and class colour still win, on the fine ring, and a warlock's class colour is the violet",
+		cr ~= nil and CR.rgba(ownArt) == "0.200,0.800,0.400,0.60" and CR.rgba(clsArt) == ("%.3f,%.3f,%.3f,0.60"):format(cr, cg, cb) and CR.rgba(clsArt) == "0.608,0.349,0.910,0.60"
+			and clsArt.file:find("RingFine", 1, true) ~= nil,
+		CR.rgba(ownArt) .. " " .. CR.rgba(clsArt) .. " " .. tostring(cr))
+
+	CR.move(D, 8)
+	local ghosts, trail = CR.ghosts(D)
+	local fading = #ghosts >= 2 and #ghosts <= 6
+	for index = 2, #ghosts do
+		fading = fading and ghosts[index].alpha < ghosts[index - 1].alpha and ghosts[index].width < ghosts[index - 1].width
+	end
+	local fine = true
+	for _, t in ipairs(trail and trail.regions or {}) do
+		fine = fine and t.file:find("RingFine", 1, true) ~= nil and t.layer == "OVERLAY"
+	end
+	check("cursor trail: moving the pointer leaves fine rings behind it, each fainter and smaller than the one before, never more than six",
+		fading and fine and #(trail and trail.regions or {}) == 6 and ghosts[1].alpha <= 0.3 and CR.rgba(ghosts[1]) == "0.784,0.063,0.180,1.00", #ghosts .. " live")
+	check("cursor trail: the trail takes no mouse, sits in the TOOLTIP strata just under the ring and lies on the screen",
+		trail ~= nil and trail.mouse == false and trail.strata == "TOOLTIP" and trail.allPoints == D.env.UIParent and #D.violations == 0)
+	D.run(0.25, 0.016)
+	ghosts, trail = CR.ghosts(D)
+	check("cursor trail: a still pointer leaves nothing after a quarter of a second", #ghosts == 0 and trail.scripts.OnUpdate == nil, #ghosts .. " live")
+
+	CR.move(D, 4)
+	local before = #CR.ghosts(D)
+	D.looking = true
+	D.update(0.016)
+	ghosts = CR.ghosts(D)
+	check("cursor trail: turning the camera with the mouse hides the ring and clears the trail at once", before > 0 and #ghosts == 0 and ring.alpha == 0, before .. " then " .. #ghosts)
+	D.looking = false
+	D.update(0.016)
+
+	CR.move(D, 4)
+	local shownBefore = #CR.ghosts(D)
+	D.uiInner.shown = false
+	CR.move(D, 6)
+	local hiddenNow = #CR.ghosts(D)
+	D.run(1, 0.1)
+	D.uiInner.shown = true
+	CR.move(D, 1)
+	ghosts = CR.ghosts(D)
+	local fresh = true
+	for _, t in ipairs(ghosts) do
+		fresh = fresh and t.alpha > 0.2
+	end
+	check("cursor trail: with the interface hidden no ring is dropped; shown again, the old trail is gone on the first frame and the trail starts afresh",
+		shownBefore > 0 and hiddenNow == shownBefore and #ghosts <= 1 and fresh, shownBefore .. " " .. hiddenNow .. " " .. #ghosts)
+
+	CR.move(D, 4)
+	D.change("windows.theme", "Flat")
+	ghosts = CR.ghosts(D)
+	local fr, fg, fb = D.ns.Colour("general.cursorRingColour")
+	check("cursor ring: a change of Theme to Flat gives Ring.tga and the ring colour back and clears the trail",
+		art.file:find("\\Ring.tga", 1, true) ~= nil and CR.rgba(art) == ("%.3f,%.3f,%.3f,1.00"):format(fr, fg, fb) and #ghosts == 0, CR.rgba(art) .. " " .. #ghosts)
+	CR.move(D, 6)
+	check("cursor ring: in Flat moving the pointer drops no ring", #CR.ghosts(D) == 0)
+	D.change("windows.theme", "Starcaller Dark Side")
+	check("cursor ring: back to Starcaller Dark Side the fine ring returns", art.file:find("RingFine", 1, true) ~= nil and CR.rgba(art) == "0.784,0.063,0.180,0.60", CR.rgba(art))
+
+	local C = CR.world({ ["windows.theme"] = "dark" })
+	C.combat = true
+	C.env.InCombatLockdown = function() return true end
+	CR.move(C, 6)
+	check("cursor trail: in a fight the trail works and nothing protected is touched", #CR.ghosts(C) >= 2 and #C.violations == 0 and #C.errors == 0,
+		table.concat(C.violations, "|") .. table.concat(C.errors, "|"))
+	clean(D, "cursor ring and trail")
 end)
 
 TOC.guard(function()
@@ -91966,6 +92121,111 @@ TOC.guard(function()
 		R.W.change("hud.shape", "Square")
 		check("ms-hud: shape: a mask the game refuses is said in the status, the map stays round and nothing is raised",
 			has(R.W.status(), "the game refused the square mask, so the minimap stays round") and M.disc(R.W).shown and R.compass.alpha == 0 and M.clean(R.W), R.W.status())
+	end)
+
+	TOC.guard(function()
+		local HD = { DEEP = "0.478,0.039,0.063", ACCENT = "0.784,0.063,0.180", CALM = "0.239,0.039,0.055", PANEL = "0.071,0.031,0.039", GREY = "0.541,0.529,0.573",
+			GOLD = "1.000,0.820,0.000", ORANGE = "1.000,0.700,0.000", BLACK = "0.000,0.000,0.000" }
+		function HD.rgb(c) return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none" end
+		function HD.edge(W, target) local o = W.look(target) return o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none" end
+		function HD.back(W, target) local t = W.backdropOn(target) return t and HD.rgb(t.color) or "none" end
+		function HD.glow(W, owner)
+			local made, lit = 0, 0
+			local want = W.rawOf[owner] or owner
+			for _, t in ipairs(W.addonTextures) do
+				if (W.rawOf[t.owner] or t.owner) == want and t.layer == "BACKGROUND" and t.sublevel == -8 and #t.points == 2 then
+					made = made + 1
+					lit = lit + (t.shown and 1 or 0)
+				end
+			end
+			return made, lit
+		end
+		function HD.login(options)
+			local saved = { options = { ["charges.enabled"] = false, ["hud.shape"] = "square", ["hud.trackerPanel"] = true, ["general.thickness"] = 2 } }
+			for key, value in pairs(options or {}) do
+				saved.options[key] = value
+			end
+			return FH.hudLogin({ saved = saved, extra = function(H, set, W)
+				M.extra(H, set, W, {})
+				H.pvp = {}
+				H.zoneRaw.textColour = { 1, 0.82, 0, 1 }
+				set("C_PvP", { GetZonePVPInfo = function() return H.pvp.kind end })
+				set("Minimap_Update", function()
+					if H.pvp.kind == "contested" then
+						H.zone:SetTextColor(1, 0.7, 0)
+					else
+						H.zone:SetTextColor(1, 0.82, 0)
+					end
+				end)
+			end })
+		end
+		function HD.mapUpdate(H, kind)
+			H.pvp.kind = kind
+			H.W.blizzard(function() H.W.env.Minimap_Update() end)
+		end
+
+		local H = HD.login({ ["windows.theme"] = "dark" })
+		local W = H.W
+		local made, lit = HD.glow(W, H.map)
+		check("hud, Starcaller Dark Side: the square minimap has a deep red edge and the faint red glow; the header and the tracking box have deep red edges on near-black",
+			M.outline(W, H).color and HD.rgb(M.outline(W, H).color) == HD.DEEP and made == 4 and lit == 4 and HD.edge(W, H.header) == HD.DEEP and HD.back(W, H.header) == "0.027,0.027,0.035"
+				and HD.edge(W, H.trackButton) == HD.DEEP, HD.rgb(M.outline(W, H).color) .. " glow " .. made .. "/" .. lit .. " " .. HD.edge(W, H.header))
+		check("hud, Starcaller Dark Side: the backpack is lit in #C8102E, the other bags deep red",
+			HD.edge(W, H.bags.MainMenuBarBackpackButton.btn) == HD.ACCENT and HD.edge(W, H.bags.CharacterBag0Slot.btn) == HD.DEEP and HD.edge(W, H.bags.KeyRingButton.btn) == HD.DEEP,
+			HD.edge(W, H.bags.MainMenuBarBackpackButton.btn))
+		check("hud auras, Starcaller Dark Side: buffs have a #C8102E edge; a Magic debuff keeps blue; a weapon enchant keeps purple",
+			HD.edge(W, H.buff.icon) == HD.ACCENT and HD.edge(W, H.debuff.icon) == "0.200,0.600,1.000" and HD.edge(W, H.enchant.icon) == "0.640,0.210,0.930",
+			HD.edge(W, H.buff.icon) .. " " .. HD.edge(W, H.debuff.icon) .. " " .. HD.edge(W, H.enchant.icon))
+		check("hud micro, Starcaller Dark Side: micro buttons sit on #12080A with a deep red edge",
+			HD.edge(W, H.micro.CharacterMicroButton.btn) == HD.DEEP and HD.back(W, H.micro.CharacterMicroButton.btn) == HD.PANEL, HD.back(W, H.micro.CharacterMicroButton.btn))
+		local atLogin = HD.rgb(H.zoneRaw.textColour)
+		HD.mapUpdate(H, "contested")
+		local contested = HD.rgb(H.zoneRaw.textColour)
+		HD.mapUpdate(H, nil)
+		check("hud zone, Starcaller Dark Side: after the game's Minimap_Update a zone with no PvP type is dim grey and a contested zone keeps its orange",
+			atLogin == HD.GREY and contested == HD.ORANGE and HD.rgb(H.zoneRaw.textColour) == HD.GREY, atLogin .. " " .. contested .. " " .. HD.rgb(H.zoneRaw.textColour))
+		made, lit = HD.glow(W, H.tracker)
+		check("tracker, Starcaller Dark Side: with Tracker background on the panel is a window with the faint red glow; headings are grey; progress bars are crimson",
+			HD.edge(W, H.nine) == HD.DEEP and made == 4 and lit == 4 and HD.rgb(H.headerRaw.textColour) == HD.GREY and HD.rgb(H.modRaw.textColour) == HD.GREY
+				and H.trackerFill.color ~= nil and HD.rgb(H.trackerFill.color) == HD.ACCENT,
+			HD.edge(W, H.nine) .. " glow " .. made .. "/" .. lit .. " " .. HD.rgb(H.headerRaw.textColour) .. " " .. HD.rgb(H.trackerFill.color))
+		local loot, header = W.look(W.env.LootFrame), W.look(H.header)
+		made, lit = HD.glow(W, W.env.LootFrame)
+		check("loot window, Starcaller Dark Side: the window has the calm edge one pixel wide, the near-black backdrop and the faint red glow",
+			loot ~= nil and HD.edge(W, W.env.LootFrame) == HD.CALM and near(loot.thick * 2, header.thick) and loot.backShown and made == 4 and lit == 4,
+			loot and (HD.edge(W, W.env.LootFrame) .. " " .. tostring(loot.thick) .. "/" .. tostring(header.thick) .. " glow " .. made .. "/" .. lit) or "no outline")
+		check("hud, Starcaller Dark Side: nothing raised and nothing written in the game's frames", #W.violations == 0 and #W.errors == 0, table.concat(W.violations, "|"))
+
+		W.change("windows.theme", "Flat")
+		W.flush()
+		local mapMade, mapLit = HD.glow(W, H.map)
+		local trackMade, trackLit = HD.glow(W, H.tracker)
+		loot, header = W.look(W.env.LootFrame), W.look(H.header)
+		check("hud: back to Flat: black edges on the map, the header, the bags, the buffs and the micro buttons, the page backdrop, and no glow is seen",
+			HD.rgb(M.outline(W, H).color) == HD.BLACK and HD.edge(W, H.header) == HD.BLACK and HD.edge(W, H.bags.MainMenuBarBackpackButton.btn) == HD.BLACK
+				and HD.edge(W, H.buff.icon) == HD.BLACK and HD.edge(W, H.micro.CharacterMicroButton.btn) == HD.BLACK and HD.back(W, H.micro.CharacterMicroButton.btn) ~= HD.PANEL
+				and HD.edge(W, H.debuff.icon) == "0.200,0.600,1.000" and mapLit == 0 and trackLit == 0 and mapMade == 4 and trackMade == 4,
+			HD.edge(W, H.bags.MainMenuBarBackpackButton.btn) .. " " .. HD.edge(W, H.buff.icon) .. " " .. mapLit .. " " .. trackLit)
+		check("hud: back to Flat: the zone name, the tracker headings and the tracker bars are as the game has them, and the loot window keeps the page's border thickness",
+			HD.rgb(H.zoneRaw.textColour) == HD.GOLD and HD.rgb(H.headerRaw.textColour) == "1.000,1.000,1.000" and HD.rgb(H.trackerFill.color) == "1.000,1.000,1.000"
+				and HD.edge(W, W.env.LootFrame) == HD.BLACK and near(loot.thick, header.thick),
+			HD.rgb(H.zoneRaw.textColour) .. " " .. HD.rgb(H.headerRaw.textColour) .. " " .. HD.rgb(H.trackerFill.color))
+		HD.mapUpdate(H, "contested")
+		HD.mapUpdate(H, nil)
+		check("hud: back to Flat: the game's Minimap_Update keeps its own colour", HD.rgb(H.zoneRaw.textColour) == HD.GOLD and #W.violations == 0 and #W.errors == 0)
+
+		local F = HD.login()
+		local zoneCalls = F.zoneRaw.calls.SetTextColor or 0
+		HD.mapUpdate(F, nil)
+		local fMap = select(1, HD.glow(F.W, F.map))
+		local fTrack = select(1, HD.glow(F.W, F.tracker))
+		local fLoot = select(1, HD.glow(F.W, F.W.env.LootFrame))
+		check("hud, Flat: Flat UI makes no glow, writes no text colour and leaves the zone name to the game",
+			fMap == 0 and fTrack == 0 and fLoot == 0 and zoneCalls == 0 and (F.zoneRaw.calls.SetTextColor or 0) == 1 and (F.headerRaw.calls.SetTextColor or 0) == 0
+				and HD.rgb(F.zoneRaw.textColour) == HD.GOLD and #F.W.violations == 0,
+			fMap .. " " .. fTrack .. " " .. fLoot .. " " .. zoneCalls)
+		check("hud, Flat: the tracker bar fill is white and the edges are the page's", HD.rgb(F.trackerFill.color) == "1.000,1.000,1.000" and HD.edge(F.W, F.buff.icon) == HD.BLACK
+			and HD.edge(F.W, F.bags.MainMenuBarBackpackButton.btn) == HD.BLACK and HD.rgb(M.outline(F.W, F).color) == HD.BLACK)
 	end)
 
 	TOC.guard(function()
