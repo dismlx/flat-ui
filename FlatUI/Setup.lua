@@ -1678,7 +1678,7 @@ function S.Close()
 end
 
 S.mode = {
-	title = "Flat UI setup", waiting = "Flat UI: setup opens after the fight.",
+	title = "Flat UI setup", short = "SETUP", waiting = "Flat UI: setup opens after the fight.",
 	Build = S.Build, Enter = S.Enter, Update = S.Update, Frame = S.Frame, Hidden = S.Hidden, Close = S.Close,
 }
 

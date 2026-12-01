@@ -795,7 +795,14 @@ function TitleLine(w)
 	local c = CharacterOf(key)
 	local text = ClassHex(c and c.class) .. Plain(Named(key, c)) .. "|r"
 	local parts = {}
-	if which == "bank" then
+	local dark = ns.ThemeDark()
+	if dark then
+		local r, g, b = ns.WindowTitleRGB()
+		if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+			text = ("|cff%02x%02x%02x%s|r  ·  "):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5),
+				ns.ThemeTitleWords(which == "bank" and "BANK" or "BAGS")) .. text
+		end
+	elseif which == "bank" then
 		parts[#parts + 1] = Word("BANK", "Bank")
 	end
 	if not live and c then

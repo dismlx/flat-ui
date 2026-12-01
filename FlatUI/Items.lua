@@ -119,6 +119,10 @@ local function OnTitleColour(frame)
 	end
 end
 
+function Items.Mirror(frame, text, live)
+	Items.mirrored = ns.WindowArtTitle(frame, text, live) == true
+end
+
 function Items.Title(frame, on)
 	local text = TitleOf(frame)
 	if text == nil then
@@ -126,6 +130,11 @@ function Items.Title(frame, on)
 	end
 	local spec = {}
 	local live = on and not refused.titles
+	Items.mirrored = false
+	local mirrored = ns.WindowArtTitle ~= nil and ns.EachPart(KEY, "window titles", Items.Mirror, frame, text, live) == true and Items.mirrored
+	if mirrored then
+		live = false
+	end
 	if live then
 		spec.percent = Opt("titleSize")
 		local r, g, b = ns.WindowTitleRGB()

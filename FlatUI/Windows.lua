@@ -32,6 +32,7 @@ local PUSHED_OUT_EVENT = "UIParentPanelManager.ForcePanelHide"
 local ROLES = {
 	white = { 1, 1, 1 },
 	black = { 0, 0, 0 },
+	trough = { 0.027, 0.024, 0.039 },
 }
 local BROKEN = { 0.9, 0, 0 }
 local CHECK_ON = { 1, 0.82, 0, 0.8 }
@@ -365,6 +366,7 @@ local function RoleColour(role)
 end
 
 local function Show(paint, shown)
+	shown = shown and (paint.only == nil or (paint.only == "dark") == ns.ThemeDark())
 	local r, g, b = RoleColour(paint.role)
 	if paint.r ~= r or paint.g ~= g or paint.b ~= b then
 		paint.r, paint.g, paint.b = r, g, b
@@ -475,7 +477,7 @@ local function Glyph(own, owner, target, spec)
 	return glyph
 end
 
-local function Outlined(own, owner, target, fill, glow)
+local function Outlined(own, owner, target, fill, glow, only)
 	if dry then
 		return nil
 	end
@@ -484,7 +486,7 @@ local function Outlined(own, owner, target, fill, glow)
 		error("no outline", 0)
 	end
 	ns.ThemeOutline(outline, glow)
-	own.outlines[#own.outlines + 1] = { outline = outline, fill = fill }
+	own.outlines[#own.outlines + 1] = { outline = outline, fill = fill, only = only }
 	return outline
 end
 
@@ -503,8 +505,9 @@ end
 
 local function Reveal(own, on)
 	for _, entry in ipairs(own.outlines) do
+		local shown = on and (entry.only == nil or (entry.only == "dark") == ns.ThemeDark())
 		Fill(entry.outline, entry.fill)
-		ns.SetOutline(entry.outline, on, on)
+		ns.SetOutline(entry.outline, shown, shown)
 	end
 	for _, paint in ipairs(own.paints) do
 		if not paint.manual then
@@ -625,7 +628,7 @@ Kind("window", "window frames", nil,
 			own.rock = RegionAt(frame, "BACKGROUND", -6)
 		end
 		if flag ~= true then
-			Outlined(own, MapWindow(frame) or frame, frame, flag == "solid" and "solid" or "window", true)
+			ns.ThemeCalm(Outlined(own, MapWindow(frame) or frame, frame, flag == "solid" and "solid" or "window", true), "window")
 		end
 	end,
 	function(frame, own, on)
@@ -664,6 +667,9 @@ Kind("window", "window frames", nil,
 			Fade(Part(border, "Bg"), on)
 		end
 		ns.Items.Title(frame, on)
+		if own.outlines[1] then
+			ns.SetOutlineThickness(own.outlines[1].outline, on and ns.ThemeDark() and 1 or nil)
+		end
 		Reveal(own, on)
 	end,
 	function(frame, flag)
@@ -699,7 +705,11 @@ Kind("ink", "page text", nil,
 	function(frame, own, on)
 		local light = on and not (own.unless and Opt(own.unless))
 		for _, entry in ipairs(own.list) do
-			Ink(entry[1], light and entry[2] or nil)
+			local colour = entry[2]
+			if type(colour) == "function" then
+				colour = colour()
+			end
+			Ink(entry[1], light and colour or nil)
 		end
 	end)
 
@@ -760,6 +770,9 @@ Kind("close", "close buttons", "buttons",
 			Fade(State(frame, which), on)
 		end
 		Fade(Part(frame, "Border"), on)
+		if on and ns.ThemeDark() and own.edge == nil and not dry and not (InCombatLockdown() and Protected(frame)) then
+			own.edge = Outlined(own, frame, Box(frame, frame, 4, 4, 4, 4), "panel", false, "dark") or false
+		end
 		if own.glyph and own.pane and not ns.Forbidden(own.pane) then
 			local shape = Shown(own.pane) and "left" or "right"
 			if own.glyph.shape ~= shape then
@@ -968,7 +981,8 @@ Kind("sideTab", "side tabs", "sideTabs",
 		Outlined(own, frame, own.icon, "panel")
 		Tint(own, frame, own.icon, "HIGHLIGHT", "white", HOVER[4], "ADD")
 		if own.sidebar then
-			Retint(State(frame, "Checked"), own.icon, HOVER)
+			own.checkedTex = State(frame, "Checked")
+			Retint(own.checkedTex, own.icon, HOVER)
 			return
 		end
 		own.mask = Part(frame, "Mask")
@@ -1006,10 +1020,48 @@ Kind("sideTab", "side tabs", "sideTabs",
 		end
 		SizeSideTab(frame, own, on)
 		Reveal(own, on)
-		if own.selected then
-			Show(own.selected, on and own.checked == true)
-		end
+		Watch.LitTab(frame, own, on)
 	end)
+
+function Watch.LitTab(frame, own, on)
+	local dark = on and ns.ThemeDark()
+	local ar, ag, ab = ns.WindowColour(KEY .. ".accent")
+	local lit = dark and own.checked == true
+	if own.sidebar and type(frame.GetChecked) == "function" then
+		local ok, checked = pcall(frame.GetChecked, frame)
+		lit = dark and ok and not ns.IsSecret(checked) and checked == true
+	end
+	if own.outlines[1] then
+		ns.SetOutlineColour(own.outlines[1].outline, lit and ar or nil, lit and ag or nil, lit and ab or nil)
+	end
+	if own.checkedTex and not dry then
+		pcall(own.checkedTex.SetColorTexture, own.checkedTex, dark and ar or HOVER[1], dark and ag or HOVER[2], dark and ab or HOVER[3], HOVER[4])
+	end
+	if own.selected then
+		local role = dark and "accent" or "white"
+		if own.selected.role ~= role then
+			own.selected.role, own.selected.r = role, nil
+			pcall(own.selected.texture.SetBlendMode, own.selected.texture, dark and "BLEND" or "ADD")
+		end
+		Show(own.selected, on and own.checked == true)
+	end
+end
+
+function Watch.Empty(frame, own)
+	if own.empty ~= nil then
+		return own.empty
+	end
+	local icon = own.icon
+	if not Shown(icon) then
+		return true
+	end
+	local ok, file = pcall(icon.GetTexture, icon)
+	if not ok or ns.IsSecret(file) then
+		return false
+	end
+	local blank = Field(frame, "backgroundTextureName")
+	return file == nil or (blank ~= nil and file == blank)
+end
 
 local function SlotOf(button)
 	if button == nil or ns.IsSecret(button) or type(button) ~= "table" then
@@ -1080,6 +1132,7 @@ Kind("slot", "item slots", "slots",
 		end
 		if own.outlines[1] then
 			ns.SetOutlineColour(own.outlines[1].outline, r, g, b)
+			ns.SetOutlineAlpha(own.outlines[1].outline, on and ns.ThemeDark() and Watch.Empty(frame, own) and 0.55 or nil, nil)
 		end
 		if on and not dry and Opt("slotTints") and not own.tinted then
 			own.tinted = true
@@ -1102,9 +1155,11 @@ Kind("scroll", "scroll bars", "scroll",
 	function(frame, own)
 		local track = Part(frame, "Track")
 		local thumb = Part(track, "Thumb")
-		Tint(own, track, track, "BACKGROUND", "black", 0.3)
-		Tint(own, thumb, thumb, "ARTWORK", "accent", 0.25)
-		Tint(own, thumb, thumb, "HIGHLIGHT", "accent", 0.5)
+		own.track, own.knob = track, thumb
+		for _, paint in ipairs({ Tint(own, track, track, "BACKGROUND", "black", 0.3), Tint(own, thumb, thumb, "ARTWORK", "accent", 0.25),
+			Tint(own, thumb, thumb, "HIGHLIGHT", "accent", 0.5) }) do
+			paint.only = "flat"
+		end
 		for key, shape in pairs({ Back = "up", Forward = "down" }) do
 			local arrow = Part(frame, key)
 			Glyph(own, arrow, arrow, { layer = "OVERLAY", shape = shape, role = "white", alpha = 0.6, size = 6 })
@@ -1120,8 +1175,25 @@ Kind("scroll", "scroll bars", "scroll",
 		end
 		Fade(Part(Part(frame, "Back"), "Texture"), on)
 		Fade(Part(Part(frame, "Forward"), "Texture"), on)
+		if on and ns.ThemeDark() and own.rail == nil and not dry and not (InCombatLockdown() and Protected(frame)) then
+			own.rail = Watch.Thin(own, own.track, "BORDER", "trough", 2) or false
+			own.thin = Watch.Thin(own, own.knob, "OVERLAY", "accent", 4) or false
+		end
 		Reveal(own, on)
 	end)
+
+function Watch.Thin(own, target, layer, role, width)
+	if not Usable(target) or ns.Forbidden(target) then
+		return nil
+	end
+	local paint = Tint(own, target, target, layer, role, 1)
+	paint.only = "dark"
+	paint.texture:ClearAllPoints()
+	paint.texture:SetPoint("TOP", target, "TOP", 0, 0)
+	paint.texture:SetPoint("BOTTOM", target, "BOTTOM", 0, 0)
+	paint.texture:SetWidth(width)
+	return paint
+end
 
 Kind("check", "check boxes", "checks",
 	function(frame, own)
@@ -1856,10 +1928,25 @@ end
 
 local TALENT_ART = { "Background", "BackgroundBorder", "ClassBackground" }
 local SPELL_BOOK = { art = { "BookBGLeft", "BookBGRight", "BookBGHalved", "TopBar", "Bookmark", "BookCornerFlipbook" }, header = { "Backplate", "Border" },
-	texts = { { "Name", { 1, 1, 1 } }, { "SubName", { 0.75, 0.75, 0.75 } }, { "RequiredLevel", { 0.75, 0.75, 0.75 } }, { "Text", { 1, 0.82, 0 } } },
+	texts = { { "Name", { 1, 1, 1 } }, { "SubName", { 0.75, 0.75, 0.75 } }, { "RequiredLevel", { 0.75, 0.75, 0.75 } }, { "Text", { 1, 0.82, 0 }, "header" } },
 	page = { 1, 0.82, 0 } }
 
 Watch.book = {}
+
+function Watch.BookInk(gold, role)
+	return function()
+		local r, g, b
+		if role == "header" then
+			r, g, b = ns.ThemeHeaderRGB()
+		else
+			r, g, b = ns.ThemeQuietRGB()
+		end
+		if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
+			return { r, g, b }
+		end
+		return gold
+	end
+end
 
 function Watch.Page(book, group)
 	local paged = Held(book, "PagedSpellsFrame")
@@ -1874,12 +1961,14 @@ function Watch.Page(book, group)
 			for _, entry in ipairs(SPELL_BOOK.texts) do
 				local text = Part(frame, entry[1])
 				if text then
-					texts[#texts + 1] = { text, entry[2] }
+					texts[#texts + 1] = { text, entry[3] and Watch.BookInk(entry[2], entry[3]) or entry[2] }
 				end
 			end
 			Style("ink", frame, group, { list = texts, unless = "bookPages" })
 			if Part(frame, "Text") and not Part(frame, "Name") then
 				Style("fades", frame, group, { list = Keyed(frame, SPELL_BOOK.header), unless = "bookPages" })
+			elseif ns.WindowArtSpell then
+				ns.EachPart(KEY, "window art", ns.WindowArtSpell, frame, group)
 			end
 		end
 	end
@@ -1904,7 +1993,7 @@ function Watch.Book(book, group)
 	watch.target, watch.group, watch.last = book, group, nil
 	Style("fades", book, group, { list = Keyed(book, SPELL_BOOK.art), unless = "bookPages" })
 	local controls = Held(Held(book, "PagedSpellsFrame"), "PagingControls")
-	Style("ink", controls, group, { list = { { Held(controls, "PageText"), SPELL_BOOK.page } }, unless = "bookPages" })
+	Style("ink", controls, group, { list = { { Held(controls, "PageText"), Watch.BookInk(SPELL_BOOK.page, "quiet") } }, unless = "bookPages" })
 	Watch.Page(book, group)
 	if not watch.frame then
 		watch.frame = Mine(CreateFrame("Frame"))
@@ -2155,10 +2244,20 @@ local function OnItemBorderColour(button, r, g, b)
 	Again(button, "slot")
 end
 
-local function OnItemTexture(button)
+local function OnItemTexture(button, texture)
 	local own = SlotOf(button)
 	if own and not own.still and IsOn("slot", own.group) and Opt("crop") > 0 then
 		Crop(own.icon, Opt("crop") / 100)
+	end
+	if own and not ns.IsSecret(texture) then
+		local blank = Field(button, "backgroundTextureName")
+		local empty = texture == nil or (blank ~= nil and texture == blank)
+		if own.empty ~= empty then
+			own.empty = empty
+			if ns.ThemeDark() then
+				Again(button, "slot")
+			end
+		end
 	end
 end
 
@@ -2477,7 +2576,10 @@ local function WindowState(def)
 	return "not open yet"
 end
 
-local function PrintWindows()
+local function PrintWindows(rest)
+	if rest == "art" and ns.WindowArtProbe then
+		return ns.WindowArtProbe()
+	end
 	for _, def in ipairs(WINDOWS) do
 		print(("%s: %s"):format(def.name, WindowState(def)))
 	end
@@ -2486,7 +2588,8 @@ end
 ns.WindowKit = { Kind = Kind, Style = Style, Again = Again, IsOn = IsOn, Part = Part, Held = Held, Field = Field, Usable = Usable, NameOf = NameOf,
 	ParentOf = ParentOf, Shown = Shown, Children = Children, Fade = Fade, Ink = Ink, RegionAt = RegionAt, Outlined = Outlined, Tint = Tint, Box = Box,
 	Show = Show, Reveal = Reveal, Glyph = Glyph, Retint = Retint, Crop = Crop, Uncrop = Uncrop, Unmask = Unmask, HookScript = HookScript, Soon = Soon,
-	State = State, Classify = Classify, Watch = Watch, styled = styled, faded = faded, roots = roots, KINDS = KINDS }
+	State = State, Classify = Classify, Watch = Watch, styled = styled, faded = faded, roots = roots, KINDS = KINDS, IsTexture = IsTexture,
+	Protected = Protected, Dry = function() return dry end, Mine = Mine, Strip = Strip, SizeOf = SizeOf, Path = Path, Opt = Opt, BY_NAME = BY_NAME }
 
 ns.Register(KEY, {
 	label = "Windows",

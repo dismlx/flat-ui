@@ -14,6 +14,8 @@ local TONES = {
 		tooltip = "141612", ["line-faint"] = "2B2F28", line = "353A31", ["line-strong"] = "494F44" },
 	ink = { window = "13161B", sidebar = "101216", card = "1B1F26", raised = "222730", hover = "2A303B", stage = "0D0F13",
 		tooltip = "101216", ["line-faint"] = "262C37", line = "303745", ["line-strong"] = "424B5B" },
+	starcaller = { window = "070709", sidebar = "070709", card = "12080A", raised = "1A0B0E", hover = "2A1014", stage = "050507",
+		tooltip = "070709", ["line-faint"] = "24080C", line = "3D0A0E", ["line-strong"] = "7A0A10" },
 }
 local FOLLOW = { stage = -0.01, sidebar = 0, tooltip = 0, window = 0.01, card = 0.06, raised = 0.11, hover = 0.15, ["line-faint"] = 0.08, line = 0.12,
 	["line-strong"] = 0.19 }
@@ -219,7 +221,7 @@ function Look.Colour(spec)
 	if STATES[spec] then
 		return Hex(STATES[spec])
 	end
-	local tone = Look.Get("tone")
+	local tone = Themed() and "starcaller" or Look.Get("tone")
 	local text = (TEXTS[tone] or TEXTS.graphite)[spec]
 	if text then
 		return Hex(text)
@@ -234,7 +236,7 @@ end
 
 function Look.Key()
 	local r, g, b = Look.AccentRGB()
-	return table.concat({ Look.Get("tone"), Look.Get("borders"), Look.Get("corners"), ns.Get("general.backdrop"), ("%.3f %.3f %.3f"):format(r, g, b) }, "|")
+	return table.concat({ Themed() and "starcaller" or Look.Get("tone"), Look.Get("borders"), Look.Get("corners"), ns.Get("general.backdrop"), ("%.3f %.3f %.3f"):format(r, g, b) }, "|")
 end
 
 function Look.Solid(texture, spec, alpha)

@@ -713,6 +713,7 @@ function W.Update()
 		return
 	end
 	W.title:SetText(("What's new in Flat UI %s"):format(state.version))
+	ns.ThemeTitle(W.title, { dark = "WHAT'S NEW", flat = ("What's new in Flat UI %s"):format(state.version) })
 	Steps(state)
 	if W.optionsLabel then
 		W.optionsLabel:SetText(W.OptionsLabel(state))

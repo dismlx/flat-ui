@@ -900,6 +900,7 @@ local function PaintLook()
 		row.icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
 	end
 	Colour(S.title, PLAIN)
+	ns.ThemeTitle(S.title, { dark = "FINDER", flat = T.TITLE })
 	for _, text in ipairs({ S.hint, S.status, S.empty, S.foot, S.levelLabel, S.toLabel }) do
 		Colour(text, DIM)
 	end
@@ -1739,6 +1740,7 @@ local function MakeBar(frame)
 	S.title = Label(bar, TITLE_FONT)
 	S.title:SetPoint("LEFT", bar, "LEFT", L.PAD, 0)
 	S.title:SetText(T.TITLE)
+	ns.ThemeTitle(S.title, { dark = "FINDER", flat = T.TITLE })
 	local close = Own(CreateFrame("Button", nil, bar))
 	close:SetSize(L.CLOSE, L.CLOSE)
 	close:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
