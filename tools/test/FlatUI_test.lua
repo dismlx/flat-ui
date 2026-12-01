@@ -781,70 +781,6 @@ local function newRegion(W, owner, opts)
 			end
 			r.scaleMode = mode
 		end
-		function r.CreateAnimationGroup()
-			local group = { plays = 0, stops = 0, anims = {}, playing = false, owner = r }
-			function group.CreateAnimation(_, kind)
-				if kind ~= "Scale" and kind ~= "Alpha" and kind ~= "Translation" and kind ~= "Rotation" and kind ~= "Path" then
-					bad(W, "CreateAnimation: a Scale, Alpha, Translation, Rotation or Path animation is expected")
-				end
-				local anim = { kind = kind }
-				if kind == "Translation" then
-					function anim.SetOffset(_, x, y) argn(W, "SetOffset", x, y) anim.offset = { x, y } end
-				elseif kind == "Rotation" then
-					function anim.SetDegrees(_, v) argn(W, "SetDegrees", v) anim.degrees = v end
-				elseif kind == "Path" then
-					anim.points = {}
-					function anim.SetCurveType(_, v)
-						if v ~= "NONE" and v ~= "SMOOTH" then
-							bad(W, "SetCurveType: NONE or SMOOTH is expected")
-						end
-						anim.curve = v
-					end
-					function anim.CreateControlPoint()
-						local point = {}
-						function point.SetOffset(_, x, y) argn(W, "SetOffset", x, y) point.offset = { x, y } end
-						function point.SetOrder(_, v) argn(W, "SetOrder", v) point.order = v end
-						anim.points[#anim.points + 1] = point
-						return point
-					end
-				end
-				function anim.SetSmoothing(_, v)
-					if v ~= "NONE" and v ~= "IN" and v ~= "OUT" and v ~= "IN_OUT" then
-						bad(W, "SetSmoothing: NONE, IN, OUT or IN_OUT is expected")
-					end
-					anim.smoothing = v
-				end
-				function anim.SetStartDelay(_, v) argn(W, "SetStartDelay", v) anim.delay = v end
-				function anim.SetFromAlpha(_, v) argn(W, "SetFromAlpha", v) anim.fromAlpha = v end
-				function anim.SetToAlpha(_, v) argn(W, "SetToAlpha", v) anim.toAlpha = v end
-				function anim.SetOrder(_, v) argn(W, "SetOrder", v) anim.order = v end
-				function anim.SetScaleFrom(_, x, y) argn(W, "SetScaleFrom", x, y) anim.from = { x, y } end
-				function anim.SetScaleTo(_, x, y) argn(W, "SetScaleTo", x, y) anim.to = { x, y } end
-				function anim.SetDuration(_, v) argn(W, "SetDuration", v) anim.duration = v end
-				function anim.SetOrigin(_, point, x, y) argn(W, "SetOrigin", x, y) anim.origin = { point, x, y } end
-				group.anims[#group.anims + 1] = anim
-				return anim
-			end
-			function group.Play() group.playing = true group.plays = group.plays + 1 end
-			function group.Stop() group.playing = false group.stops = group.stops + 1 end
-			function group.IsPlaying() return group.playing end
-			function group.SetToFinalAlpha(_, v)
-				if type(v) ~= "boolean" then
-					bad(W, "SetToFinalAlpha: a boolean is expected")
-				end
-				group.toFinal = v
-			end
-			function group.SetScript(_, which, fn)
-				if type(which) ~= "string" or (fn ~= nil and type(fn) ~= "function") then
-					bad(W, "SetScript arguments")
-				end
-				group.scripts = group.scripts or {}
-				group.scripts[which] = fn
-			end
-			r.groups = r.groups or {}
-			r.groups[#r.groups + 1] = group
-			return group
-		end
 		function r.GetText()
 			if r.fault.text == "error" then
 				error("GetText failed", 0)
@@ -979,6 +915,78 @@ local function newRegion(W, owner, opts)
 		end
 	elseif r.kind == "MaskTexture" then
 		r.AddMaskTexture, r.RemoveMaskTexture = nil, nil
+	end
+	if r.kind == "FontString" or r.kind == "Texture" and not (W.au and W.au.opts.noAnimation or W.cd and W.cd.opts.noAnimation) then
+		function r.CreateAnimationGroup()
+			local group = { plays = 0, stops = 0, anims = {}, playing = false, owner = r }
+			function group.CreateAnimation(_, kind)
+				if kind ~= "Scale" and kind ~= "Alpha" and kind ~= "Translation" and kind ~= "Rotation" and kind ~= "Path" then
+					bad(W, "CreateAnimation: a Scale, Alpha, Translation, Rotation or Path animation is expected")
+				end
+				local anim = { kind = kind }
+				if kind == "Translation" then
+					function anim.SetOffset(_, x, y) argn(W, "SetOffset", x, y) anim.offset = { x, y } end
+				elseif kind == "Rotation" then
+					function anim.SetDegrees(_, v) argn(W, "SetDegrees", v) anim.degrees = v end
+				elseif kind == "Path" then
+					anim.points = {}
+					function anim.SetCurveType(_, v)
+						if v ~= "NONE" and v ~= "SMOOTH" then
+							bad(W, "SetCurveType: NONE or SMOOTH is expected")
+						end
+						anim.curve = v
+					end
+					function anim.CreateControlPoint()
+						local point = {}
+						function point.SetOffset(_, x, y) argn(W, "SetOffset", x, y) point.offset = { x, y } end
+						function point.SetOrder(_, v) argn(W, "SetOrder", v) point.order = v end
+						anim.points[#anim.points + 1] = point
+						return point
+					end
+				end
+				function anim.SetSmoothing(_, v)
+					if v ~= "NONE" and v ~= "IN" and v ~= "OUT" and v ~= "IN_OUT" then
+						bad(W, "SetSmoothing: NONE, IN, OUT or IN_OUT is expected")
+					end
+					anim.smoothing = v
+				end
+				function anim.SetStartDelay(_, v) argn(W, "SetStartDelay", v) anim.delay = v end
+				function anim.SetFromAlpha(_, v) argn(W, "SetFromAlpha", v) anim.fromAlpha = v end
+				function anim.SetToAlpha(_, v) argn(W, "SetToAlpha", v) anim.toAlpha = v end
+				function anim.SetOrder(_, v) argn(W, "SetOrder", v) anim.order = v end
+				function anim.SetScaleFrom(_, x, y) argn(W, "SetScaleFrom", x, y) anim.from = { x, y } end
+				function anim.SetScaleTo(_, x, y) argn(W, "SetScaleTo", x, y) anim.to = { x, y } end
+				function anim.SetDuration(_, v) argn(W, "SetDuration", v) anim.duration = v end
+				function anim.SetOrigin(_, point, x, y) argn(W, "SetOrigin", x, y) anim.origin = { point, x, y } end
+				group.anims[#group.anims + 1] = anim
+				return anim
+			end
+			function group.SetLooping(_, v)
+				if v ~= "BOUNCE" and v ~= "REPEAT" and v ~= "NONE" then
+					bad(W, "SetLooping: a loop type is expected")
+				end
+				group.looping = v
+			end
+			function group.Play() group.playing = true group.plays = group.plays + 1 end
+			function group.Stop() group.playing = false group.stops = group.stops + 1 end
+			function group.IsPlaying() return group.playing end
+			function group.SetToFinalAlpha(_, v)
+				if type(v) ~= "boolean" then
+					bad(W, "SetToFinalAlpha: a boolean is expected")
+				end
+				group.toFinal = v
+			end
+			function group.SetScript(_, which, fn)
+				if type(which) ~= "string" or (fn ~= nil and type(fn) ~= "function") then
+					bad(W, "SetScript arguments")
+				end
+				group.scripts = group.scripts or {}
+				group.scripts[which] = fn
+			end
+			r.groups = r.groups or {}
+			r.groups[#r.groups + 1] = group
+			return group
+		end
 	end
 	if (W.au or W.cd) and r.kind == "Texture" and not (W.au and W.au.opts.noAnimation or W.cd and W.cd.opts.noAnimation) then
 		function r.CreateAnimationGroup()
@@ -21763,7 +21771,9 @@ do local PROBES = {
 		"barblock.fadeProc", "barblock.fadeHurt", "fade.bagWindows", "fade.xpBar", "fade.microAlpha", "fade.bagsAlpha", "fade.barsAlpha", "fade.barsTogether",
 		"fade.cast", "fade.proc", "fade.hurt", "fade.holdKey", "warlock.enabled", "warlock.dots", "warlock.lowTime", "warlock.size", "warlock.nightfall",
 		"warlock.debuffs", "warlock.marker", "warlock.plates", "warlock.skull", "warlock.shards", "warlock.shardsLow", "warlock.lifeTap", "warlock.lifeTapKeep",
-		"warlock.lifeTapButtons", "warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper"
+		"warlock.lifeTapButtons", "warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper",
+		"killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size", "killflourish.sound", "unitframes.groupGame",
+		"unitframes.raidLayout"
 	} }) do for _, path in ipairs(list) do
 		local row = assert(ROW[path], path)
 		local to, from, base, changed
