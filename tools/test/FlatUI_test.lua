@@ -66833,6 +66833,18 @@ function PT.goKit(W)
 			if hb <= middle and hb + hh >= middle then return raw end
 		end
 	end
+	function K.back()
+		local wl = W.rectOf(PT.window(W))
+		for _, raw in ipairs(PT.frames(W)) do
+			local l, _, w, h = W.rectOf(raw)
+			if raw.mouse and l and near(l - wl, 230, 0.01) and near(w, 22, 0.01) and near(h, 22, 0.01) and raw.scripts.OnMouseUp then return raw end
+		end
+	end
+	function K.keys()
+		for _, raw in ipairs(PT.frames(W)) do
+			if raw.keyboard and raw.scripts.OnKeyDown then return raw end
+		end
+	end
 	function K.bar(row)
 		for _, region in ipairs(row and row.regions or {}) do
 			if region.kind == "Texture" and region.shown and region.width == 3 and region.color and K.hex(region.color) == K.accent() then return true end
@@ -67284,6 +67296,79 @@ function PT.runSearchProfiles()
 		check("search strip: on its page it still says a click goes to it", line ~= nil and PT.plain(line) == "Needs Pet target frame. Click to go to it.", tostring(line))
 		PT.move(W, 1, 1)
 		clean(W, "search strip")
+		PT.ns = nil
+	end)
+
+	TOC.guard(function()
+		local W = PT.open()
+		local ns = W.ns
+		PT.ns = ns
+		local K = PT.goKit(W)
+		local back = K.back()
+		local keys = K.keys()
+		local wl, wb, ww, wh = W.rectOf(PT.window(W))
+		local bl, bb, bw, bh = W.rectOf(back)
+		local sl = W.rectOf(K.box)
+		check("back: an arrow left of Search, dimmed while there is nothing to go back to", back ~= nil and near(bl + bw, sl - 4, 0.01) and bb + bh <= wb + wh and back.alpha < 1
+			and keys ~= nil)
+		PT.move(W, PT.centre(W, back))
+		check("back: pointing at it says so", PT.strip(W) == "Nothing to go back to yet.", tostring(PT.strip(W)))
+		PT.move(W, 1, 1)
+		PT.go(W, "Nameplates")
+		PT.move(W, PT.centre(W, back))
+		check("back: after a page it lights and says where it goes", back.alpha == 1 and PT.strip(W) == "Back to Flat UI. Backspace does the same.", tostring(PT.strip(W)))
+		PT.press(W, back)
+		check("back: a click goes back to that page", PT.title(W) == "Flat UI" and ns.PanelLook.Page() == "general" and back.alpha < 1)
+		PT.move(W, 1, 1)
+
+		K.find("border")
+		for _ = 1, 3 do PT.fire(K.box, "OnArrowPressed", "DOWN") end
+		local scroll = PT.right(W)
+		PT.fire(scroll, "OnMouseWheel", -2)
+		local offset = K.offset()
+		local picked = PT.shownRows(W)[4]
+		local label = PT.plain(picked.fonts[1].text)
+		local open
+		for _, r in ipairs(PT.shownRows(W)) do
+			if not open and K.inView(r) and K.jump(r) and PT.plain(r.fonts[1].text) ~= label then open = r end
+		end
+		PT.press(W, K.jump(open))
+		local left = PT.title(W)
+		PT.move(W, PT.centre(W, back))
+		local said = PT.strip(W)
+		PT.press(W, back)
+		local again = PT.shownRows(W)[4]
+		check("back: after Go to it brings the search back with its words, the same result picked and the same scroll, and no cursor in the box", left ~= "Search" and offset > 0
+			and PT.title(W) == "Search" and K.box.editText == "border" and not K.box.focus and again ~= nil and PT.plain(again.fonts[1].text) == label and K.glow(again, 0.14)
+			and K.offset() == offset and said == 'Back to the search "border". Backspace does the same.', tostring(said) .. " " .. tostring(K.offset()) .. " " .. tostring(offset))
+		PT.press(W, back)
+		check("back: and once more goes to the page before the search", PT.title(W) == "Flat UI" and K.box.editText == "" and back.alpha < 1)
+		PT.move(W, 1, 1)
+
+		PT.go(W, "Windows")
+		PT.fire(keys, "OnKeyDown", "BACKSPACE")
+		check("back: Backspace goes back while no box has the cursor, and keeps the key", PT.title(W) == "Flat UI" and keys.propagate == false)
+		PT.fire(keys, "OnKeyDown", "BACKSPACE")
+		check("back: with nothing to go back to Backspace goes on to the game", PT.title(W) == "Flat UI" and keys.propagate == true)
+		PT.go(W, "Windows")
+		K.box.SetFocus()
+		PT.fire(keys, "OnKeyDown", "BACKSPACE")
+		local typing = PT.title(W) == "Windows"
+		K.box.ClearFocus()
+		W.combat = true
+		PT.fire(keys, "OnKeyDown", "BACKSPACE")
+		local fight = PT.title(W) == "Windows"
+		W.combat = false
+		check("back: Backspace does nothing while a box has the cursor or in a fight", typing and fight)
+		PT.press(W, back)
+		check("back: the arrow works the same after that", PT.title(W) == "Flat UI")
+		PT.go(W, "Windows")
+		ns.OpenSetup()
+		W.flush()
+		PT.fire(keys, "OnKeyDown", "BACKSPACE")
+		check("back: setup hides the arrow, and Backspace there goes on to the game", ns.PanelInMode() and not PT.shown(W, back) and keys.propagate == true)
+
+		clean(W, "back")
 		PT.ns = nil
 	end)
 

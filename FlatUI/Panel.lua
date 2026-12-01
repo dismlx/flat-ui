@@ -31,7 +31,7 @@ local PROFILE_CALLS = { "Profile", "Profiles", "UseProfile" }
 
 local POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
 
-local ui = { views = {}, nav = {}, lines = {}, paints = {}, tip = "" }
+local ui = { views = {}, nav = {}, lines = {}, paints = {}, tip = "", back = {} }
 
 local OpenList, CloseList, Ask, HideConfirm, ShowStrip, RefreshAll, ShowPage, Arrive
 
@@ -2333,6 +2333,9 @@ local function Toggle(item)
 end
 
 local function Go(entry)
+	if ui.searching or entry ~= ui.current then
+		ui.Remember()
+	end
 	if ui.side then
 		ui.side.Reveal(entry)
 	end
@@ -2999,6 +3002,9 @@ local function Search(typed)
 	end
 	CloseList()
 	HideConfirm()
+	if not ui.searching then
+		ui.Remember()
+	end
 	ui.searching = true
 	local view = ui.searchView
 	if not view then
@@ -3161,6 +3167,7 @@ local function Search(typed)
 	ui.tip, ui.message = "", nil
 	ShowStrip()
 	LayoutNav()
+	ui.ShowBack()
 end
 
 function ui.ShowNeeds(row)
@@ -3303,11 +3310,164 @@ function ui.NewHost()
 	}
 end
 
+function ui.Here(state)
+	if ui.searching then
+		local typed = ui.search:GetText()
+		return state.words ~= nil and IsText(typed) and state.words == typed
+	end
+	return state.entry ~= nil and state.entry == ui.current
+end
+
+function ui.BackTo()
+	local list = ui.back
+	while #list > 0 and ui.Here(list[#list]) do
+		list[#list] = nil
+	end
+	return list[#list]
+end
+
+function ui.Remember()
+	if ui.going or ui.mode or not ui.window then
+		return
+	end
+	local state
+	if ui.searching then
+		local view, typed = ui.searchView, ui.search:GetText()
+		if view and IsText(typed) and typed ~= "" then
+			local pick = view.picks[view.at]
+			local row = pick and pick.row
+			if row and row.needRow and view.needs then
+				row = view.needs.row
+			end
+			state = { words = typed, row = row, offset = view.scroller.offset }
+		end
+	elseif ui.current then
+		local view = ui.views[ui.current]
+		state = { entry = ui.current, offset = view and view.scroller.offset or 0 }
+	end
+	if not state then
+		return
+	end
+	local list = ui.back
+	local last = list[#list]
+	if last and last.entry == state.entry and last.words == state.words then
+		list[#list] = state
+	else
+		list[#list + 1] = state
+	end
+	if #list > 40 then
+		table.remove(list, 1)
+	end
+end
+
+function ui.Back()
+	local state = ui.BackTo()
+	if not state or ui.mode then
+		return
+	end
+	ui.back[#ui.back] = nil
+	ui.going = true
+	ui.search:ClearFocus()
+	if state.words then
+		ui.search:SetText(state.words)
+		local view = ui.searchView
+		if ui.searching and view then
+			local at
+			for index, pick in ipairs(view.picks) do
+				if not at and pick.row == state.row then
+					at = index
+				end
+			end
+			if at then
+				Pick(view, at)
+			end
+			view.scroller.Scroll(state.offset or 0)
+		end
+		ui.search:ClearFocus()
+	else
+		Go(state.entry)
+		local view = ui.views[state.entry]
+		if view then
+			view.scroller.Scroll(state.offset or 0)
+		end
+	end
+	ui.going = nil
+	ui.ShowBack()
+end
+
+function ui.BackTip()
+	local state = ui.BackTo()
+	if not state then
+		return "Nothing to go back to yet."
+	end
+	local where = state.words and ('the search "%s"'):format(state.words) or PlaceOf(state.entry)
+	return ("Back to %s.%s"):format(where, InCombatLockdown() and "" or " Backspace does the same.")
+end
+
+function ui.ShowBack()
+	local button = ui.backButton
+	if button then
+		button:SetAlpha(ui.BackTo() and 1 or DIM)
+	end
+end
+
+function ui.Backspace()
+	if InCombatLockdown() or ui.mode or ui.EscapeAction() or ui.search:HasFocus() then
+		return false
+	end
+	local movers = ns.MoversMode
+	if type(movers) == "table" and type(movers.Holding) == "function" and movers.Holding() == true then
+		return false
+	end
+	if type(GetCurrentKeyBoardFocus) == "function" then
+		local ok, focus = pcall(GetCurrentKeyBoardFocus)
+		if not ok or focus ~= nil then
+			return false
+		end
+	end
+	return ui.BackTo() ~= nil
+end
+
 function ui.SearchHint()
 	if InCombatLockdown() then
 		return "Go to opens a result on its page. Click a dimmed result to show what it needs under it."
 	end
 	return "Go to opens a result on its page; Enter opens the one picked. Click a dimmed result to show what it needs under it."
+end
+
+function ui.BuildBack(window, box)
+	local back = Frame(window)
+	back:SetSize(22, 22)
+	back:SetFrameLevel(window:GetFrameLevel() + 6)
+	back:SetPoint("RIGHT", box, "LEFT", -4, 0)
+	local icon = Fill(back, "ARTWORK")
+	icon:SetSize(12, 12)
+	icon:SetPoint("CENTER", back, "CENTER", 0, 0)
+	ns.PanelNav.Cell(icon, "chevron")
+	icon:SetRotation(-math.pi / 2)
+	local hover = false
+	local function Paint()
+		icon:SetVertexColor(Look.Colour(hover and "text" or "text-dim"))
+	end
+	Painted(Paint)
+	Clickable(back, function()
+		ui.Back()
+	end)
+	back:SetScript("OnEnter", function()
+		hover = true
+		Paint()
+		ui.message, ui.tip = nil, ui.BackTip()
+		ShowStrip()
+	end)
+	back:SetScript("OnLeave", function()
+		hover = false
+		Paint()
+		ui.tip = ""
+		ShowStrip()
+	end)
+	ui.backButton = back
+	ui.ShowBack()
+	return back
 end
 
 local function SearchKey(key)
@@ -3406,6 +3566,7 @@ function ShowPage(entry)
 	ShowStrip()
 	LayoutNav()
 	view.Update()
+	ui.ShowBack()
 end
 
 function RefreshAll()
@@ -3701,7 +3862,7 @@ local function BuildLeft(window)
 	end)
 	ui.search = box
 
-	ui.optionParts = { left, box, ui.testSwitch.frame, ui.barProfile.frame }
+	ui.optionParts = { left, box, ui.BuildBack(window, box), ui.testSwitch.frame, ui.barProfile.frame }
 	ui.side = ns.PanelNav.Sidebar(left, {
 		height = HEIGHT - TITLE - STRIP,
 		Model = function()
@@ -4220,6 +4381,8 @@ local function BuildKeys(window)
 		elseif (key == "Y" or key == "Z") and type(IsControlKeyDown) == "function" and IsControlKeyDown() and ns.PanelHome and not ui.EscapeAction() then
 			local shift = type(IsShiftKeyDown) == "function" and IsShiftKeyDown()
 			action = (key == "Y" or shift) and Redo or Undo
+		elseif key == "BACKSPACE" and ui.Backspace() then
+			action = ui.Back
 		end
 		if not InCombatLockdown() then
 			local done, failed = pcall(self.SetPropagateKeyboardInput, self, action == nil)
