@@ -1051,6 +1051,13 @@ function Watch.Empty(frame, own)
 	if own.empty ~= nil then
 		return own.empty
 	end
+	local look = ns.CharacterLook
+	if look ~= nil and look.Gear(frame, own) then
+		local empty = look.Empty(frame)
+		if empty ~= nil then
+			return empty
+		end
+	end
 	local icon = own.icon
 	if not Shown(icon) then
 		return true

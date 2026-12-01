@@ -25618,6 +25618,14 @@ TOC.guard(function()
 	local shirtIcon, headIcon = wraw(W, wraw(W, N.CharacterShirtSlot).icon), wraw(W, wraw(W, N.CharacterHeadSlot).icon)
 	check("charlook: dark: an empty slot's picture is dimmed to 0.3, a filled one is not, and the empty edge is dim",
 		shirtIcon.alpha == 0.3 and headIcon.alpha == 1 and shirt.top.color[4] == 0.55, g(shirtIcon.alpha) .. " " .. g(headIcon.alpha))
+	local kit = W.ns.WindowKit
+	local shirtOwn, headOwn = kit.styled[N.CharacterShirtSlot].slot, kit.styled[N.CharacterHeadSlot].slot
+	local shirtWas, headWas, shirtFile = shirtOwn.empty, headOwn.empty, shirtIcon.file
+	shirtOwn.empty, headOwn.empty, shirtIcon.file = nil, nil, 136525
+	local emptyAsked, filledAsked = kit.Watch.Empty(N.CharacterShirtSlot, shirtOwn), kit.Watch.Empty(N.CharacterHeadSlot, headOwn)
+	shirtOwn.empty, headOwn.empty, shirtIcon.file = shirtWas, headWas, shirtFile
+	check("charlook: dark: before the game has given a slot its picture, a gear slot showing a file number is empty when nothing is worn there and filled when something is",
+		emptyAsked == true and filledAsked == false, tostring(emptyAsked) .. " " .. tostring(filledAsked))
 	local shirtId = wraw(W, N.CharacterShirtSlot).slotId
 	W.items.equipped[shirtId] = "item:shirt"
 	W.updateSlot("CharacterShirtSlot", { quality = 1 })
