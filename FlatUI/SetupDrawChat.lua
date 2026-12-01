@@ -133,9 +133,11 @@ function U.player()
 end
 
 function U.classColour(token)
-	local c = type(RAID_CLASS_COLORS) == "table" and not ns.IsSecret(RAID_CLASS_COLORS) and RAID_CLASS_COLORS[token]
-	if type(c) == "table" and not ns.IsSecret(c) and type(c.r) == "number" and type(c.g) == "number" and type(c.b) == "number" then
-		return { c.r, c.g, c.b }
+	if type(ns.ThemeClassTextRGB) == "function" then
+		local r, g, b = ns.ThemeClassTextRGB(token)
+		if r then
+			return { r, g, b }
+		end
 	end
 	return U.CLASS[token] or U.WHITE
 end
@@ -338,7 +340,7 @@ do
 		}
 		for i, def in ipairs(DEFS) do
 			local tip = { def = def, frame = U.frame(S.root, WIDTH, 80) }
-			tip.outline = U.outlined(tip.frame, "chat", "tip")
+			tip.outline = ns.ThemeOutline(U.outlined(tip.frame, "chat", "tip"))
 			tip.art = U.art(tip.frame)
 			tip.title = U.text(tip.frame)
 			tip.lines = {}
@@ -352,7 +354,7 @@ do
 				bar:SetMinMaxValues(0, 10000)
 				bar:SetValue(7000)
 				tip.bar = bar
-				tip.barOutline = U.outlined(bar, "chat")
+				tip.barOutline = ns.ThemeOutline(ns.ThemeCalm(U.outlined(bar, "chat"), "trough"))
 			end
 			tip.label = U.gameLook(tip.frame, "TOPLEFT", tip.frame, "BOTTOMLEFT", 0, -2)
 			S.tips[i] = tip
@@ -410,8 +412,8 @@ do
 		local textSize = TEXT * (mod and ns.Get("chat.tipTextSize") / 100 or 1) * share
 		local width = WIDTH * share * math.max(1, mod and ns.Get("chat.tipTitleSize") / 100 or 1, mod and ns.Get("chat.tipTextSize") / 100 or 1)
 		local pad = PAD * share
-		local colour = ns.TipColours[ns.Get("chat.tipBackground")] or ns.TipColours.nearblack
-		local top, bottom = ns.TipShades(colour, ns.Get("chat.tipShading"))
+		local fr, fg, fb, fa, top, bottom = ns.TipFill()
+		local dark = type(ns.ThemeDark) == "function" and ns.ThemeDark() == true
 		local x, high = 0, 0
 		for _, tip in ipairs(S.tips) do
 			local def = tip.def
@@ -424,14 +426,20 @@ do
 			U.at(tip.frame, "BOTTOMLEFT", S.root, "BOTTOMLEFT", x, LABEL)
 			x = x + width + GAP
 			high = math.max(high, height)
-			ns.SetOutlineFill(tip.outline, colour[1], colour[2], colour[3], ns.Get("chat.tipOpacity") / 100)
+			ns.SetOutlineFill(tip.outline, fr, fg, fb, fa)
 			ns.SetOutlineShade(tip.outline, top, bottom)
+			if dark and tip.outline and tip.outline.glow == nil then
+				ns.ThemeOutline(tip.outline, true)
+			end
 			local r, g, b
 			if on then
 				local border = Border(def)
 				if border then
 					r, g, b = border[1], border[2], border[3]
 				end
+			end
+			if r == nil and dark and ns.Get("chat.tipOwn") == true then
+				r, g, b = ns.Colour("chat.tipBorder")
 			end
 			ns.SetOutlineColour(tip.outline, r, g, b)
 			ns.SetOutline(tip.outline, on, on)
@@ -440,7 +448,8 @@ do
 			U.gameLookShow(tip.label, not on)
 			local name = def.colour
 			if def.unit == "player" then
-				name = (mod and ns.Get("chat.nameClass") == true) and def.mine or U.WHITE
+				local tr, tg, tb = ns.ClassTextColour()
+				name = (mod and ns.Get("chat.nameClass") == true) and (tr and { tr, tg, tb } or def.mine) or U.WHITE
 			end
 			tip.title:SetText(def.title)
 			U.font(tip.title, U.FRIZ, titleSize, "", true, name)
@@ -472,6 +481,22 @@ do
 				bar:SetStatusBarColor(tint[1], tint[2], tint[3])
 				ns.SetOutline(tip.barOutline, health and barOn, health and barOn)
 				U.repaint(tip.barOutline)
+				if dark and tip.band == nil then
+					tip.band = ns.BandMake(bar, bar:GetStatusBarTexture()) or false
+				end
+				if tip.band then
+					local pal
+					if dark and health and barOn and def.unit == "mob" then
+						pal = ns.BandNamed("hostile")
+					elseif dark and health and barOn then
+						local cr, cg, cb = ns.ClassColour()
+						if not cr then
+							cr, cg, cb = def.mine[1], def.mine[2], def.mine[3]
+						end
+						pal = ns.BandFrom(cr, cg, cb)
+					end
+					ns.BandPaint(tip.band, pal)
+				end
 			end
 		end
 		S.root:SetSize(math.max(x - GAP, 1), math.max(high + LABEL, 1))
