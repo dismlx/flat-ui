@@ -25479,7 +25479,8 @@ function TOC.charScene(saved)
 		wraw(W, env.CharacterLevelText).textColour = { 1, 0.82, 0, 1 }
 		bits.level = "Level 10 |cffff7c0aDruid|r"
 		env.PaperDollFrame_SetLevel = function() env.CharacterLevelText:SetText(bits.level) end
-		env.PaperDollFrame_SetPetLevel = function() end
+		bits.pet = "Level 7 |cff19ff19Beast|r"
+		env.PaperDollFrame_SetPetLevel = function() env.PetCharacterLevelText:SetText(bits.pet) end
 		local list = W.win.frame(names.CharacterStatsPaneScrollBox, "ScrollBox", {})
 		W.win.watchable(list)
 		local target = W.win.frame(list, "ScrollTarget", {})
@@ -25560,6 +25561,9 @@ TOC.guard(function()
 		tostring(level.text) .. " " .. TOC.wrgb(level.textColour) .. " " .. tostring(level.font and level.font[2]))
 	W.blizzard(function() W.env.PaperDollFrame_SetLevel() end)
 	check("charlook: dark: a new level line from the game is plain grey at once", level.text == "Level 10 Druid" and TOC.wrgb(level.textColour) == "0.722,0.706,0.745", tostring(level.text))
+	local pet = wraw(W, W.env.PetCharacterLevelText)
+	W.blizzard(function() W.env.PaperDollFrame_SetPetLevel() end)
+	check("charlook: dark: the pet's level line from the game is plain grey too", pet.text == "Level 7 Beast" and TOC.wrgb(pet.textColour) == "0.722,0.706,0.745", tostring(pet.text) .. " " .. TOC.wrgb(pet.textColour))
 	check("charlook: dark: the average item level under it is quiet grey", TOC.charAverage(W) == "0.722,0.706,0.745", TOC.charAverage(W))
 	local box = wboxes(W, B.header)[1]
 	local title = wraw(W, B.title)
@@ -25596,10 +25600,18 @@ TOC.guard(function()
 	local shirtIcon, headIcon = wraw(W, wraw(W, N.CharacterShirtSlot).icon), wraw(W, wraw(W, N.CharacterHeadSlot).icon)
 	check("charlook: dark: an empty slot's picture is dimmed to 0.3, a filled one is not, and the empty edge is dim",
 		shirtIcon.alpha == 0.3 and headIcon.alpha == 1 and shirt.top.color[4] == 0.55, g(shirtIcon.alpha) .. " " .. g(headIcon.alpha))
+	local shirtId = wraw(W, N.CharacterShirtSlot).slotId
+	W.items.equipped[shirtId] = "item:shirt"
 	W.updateSlot("CharacterShirtSlot", { quality = 1 })
 	check("charlook: dark: equipping the slot brings its picture back at once", shirtIcon.alpha == 1, g(shirtIcon.alpha))
+	W.items.equipped[shirtId] = nil
 	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
 	check("charlook: dark: emptying it dims it again", shirtIcon.alpha == 0.3, g(shirtIcon.alpha))
+	W.items.equipped[shirtId] = "item:shirt"
+	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
+	check("charlook: dark: a slot the game still reports as worn is not dimmed, whatever picture it shows", shirtIcon.alpha == 1, g(shirtIcon.alpha))
+	W.items.equipped[shirtId] = nil
+	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
 	local bagSize = TOC.charLevelFont(W, N.ContainerFrame1Item1)
 	check("charlook: dark: item levels on the gear slots are 11 while the size row is at its default, bag item levels keep the row's size",
 		TOC.charLevelFont(W, N.CharacterHeadSlot) == "11" and bagSize ~= "11" and bagSize ~= "none",
@@ -25614,6 +25626,13 @@ TOC.guard(function()
 	end
 	check("charlook: dark: the zoom and rotate buttons are flat squares with an edge, their grey art transparent and their icons greyed",
 		#buttons == 5 and table.concat(buttons, ",") == ("00SBtrue,"):rep(4) .. "00SBtrue", table.concat(buttons, ","))
+	local hovers = {}
+	for _, item in ipairs(B.buttons) do
+		local list = wtints(W, item.button, "HIGHLIGHT")
+		hovers[#hovers + 1] = #list == 1 and list[1].color and wc(list[1].color) or tostring(#list)
+	end
+	check("charlook: dark: each zoom button lights with the accent at 0.25 under the pointer", table.concat(hovers, ",") == ("0.784,0.063,0.180,0.25,"):rep(4) .. "0.784,0.063,0.180,0.25",
+		table.concat(hovers, ","))
 	W.change("windows.ilvlSize", 16)
 	W.flush()
 	check("charlook: dark: a size row the player set is kept on the gear slots and the bags", TOC.charLevelFont(W, N.CharacterHeadSlot) == "16" and TOC.charLevelFont(W, N.ContainerFrame1Item1) == "16",
@@ -25656,6 +25675,10 @@ TOC.guard(function()
 	W.change("windows.slots", false)
 	W.flush()
 	check("charlook: dark: with flat item slots off, no slot picture is dimmed", shirtIcon.alpha == 1, g(shirtIcon.alpha))
+	wraw(W, B.title).text = SECRET
+	W.blizzard(function() B.list:Update() end)
+	W.flush()
+	check("charlook: dark: a header whose title the game withholds is left as it is, with no error", rawequal(title.text, SECRET) and #W.errors == 0, table.concat(W.errors, "|"))
 	check("charlook: no error or violation through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|") .. table.concat(W.violations, "|"))
 end)
 TOC.guard(function()
@@ -25679,14 +25702,22 @@ TOC.guard(function()
 	W.change("windows.theme", "Starcaller Dark Side")
 	W.flush()
 	local shirtIcon = wraw(W, wraw(W, N.CharacterShirtSlot).icon)
+	local shirtId = wraw(W, N.CharacterShirtSlot).slotId
+	W.items.equipped[shirtId] = "item:shirt"
 	W.updateSlot("CharacterShirtSlot", { quality = 1 })
 	local filled = shirtIcon.alpha
+	W.items.equipped[shirtId] = nil
 	W.updateSlot("CharacterShirtSlot", { texture = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Shirt" })
 	check("charlook: in a fight: a slot update brightens and dims the slot picture at once", filled == 1 and shirtIcon.alpha == 0.3, g(filled) .. " " .. g(shirtIcon.alpha))
 	W.combat = false
 	check("charlook: in a fight: no error, violation or blocked call", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|") .. table.concat(W.violations, "|"))
-	local F = wscene()
-	check("charlook: Flat at login: no shades are made on the model and the stat list is untouched", #TOC.charVignette(F.W) == 0 and #F.W.errors == 0 and #F.W.violations == 0)
+	local F = TOC.charScene({})
+	local FW, FB = F.W, F.bits
+	local frow = FB.rows[1]
+	check("charlook: Flat at login: no shades are made on the model and the stat list is untouched", #TOC.charVignette(FW) == 0 and #FW.errors == 0 and #FW.violations == 0
+		and TOC.wrgb(wraw(FW, frow.label).textColour) == "1.000,0.820,0.000" and wa(FW, frow.back) == 1 and wraw(FW, frow.value).text == "|cff19ff1936|r"
+		and wraw(FW, FB.title).text == "General" and TOC.charTint(FW, frow.row) == nil,
+		TOC.wrgb(wraw(FW, frow.label).textColour) .. " " .. g(wa(FW, frow.back)) .. " " .. tostring(wraw(FW, frow.value).text) .. " " .. tostring(wraw(FW, FB.title).text))
 	check("charlook: CharacterLook.lua compiles", loadfile(ADDON_DIR .. "/CharacterLook.lua") ~= nil)
 end)
 

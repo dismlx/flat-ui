@@ -40,7 +40,8 @@ function C.Green(text)
 	if ns.IsSecret(text) or type(text) ~= "string" or not text:find("|c", 1, true) then
 		return text
 	end
-	local greens = C.Greens()
+	C.greenSet = C.greenSet or C.Greens()
+	local greens = C.greenSet
 	return (text:gsub("|c(%x%x%x%x%x%x%x%x)", function(hex)
 		if greens[hex:lower()] then
 			return C.GREEN
@@ -132,7 +133,8 @@ end
 
 function C.Gear(frame, own)
 	if own.gear == nil then
-		own.gear = (K.NameOf(frame) or ""):find("^Character%w+Slot$") ~= nil
+		local name = K.NameOf(frame) or ""
+		own.gear = name:find("^Character%w+Slot$") ~= nil and not name:find("Bag", 1, true)
 	end
 	return own.gear
 end
@@ -157,23 +159,42 @@ function C.Dim(icon, empty)
 	end
 end
 
-function C.Slot(button)
+function C.Empty(button)
+	local ok, id = pcall(button.GetID, button)
+	if not ok or not ns.Finite(id) or type(GetInventoryItemLink) ~= "function" then
+		return nil
+	end
+	local fine, link = pcall(GetInventoryItemLink, "player", id)
+	if not fine or ns.IsSecret(link) then
+		return nil
+	end
+	return link == nil
+end
+
+function C.Slot(button, allow)
 	local entries = K.styled[button]
 	local own = entries and entries.slot
-	if not own or own.broken or not C.Gear(button, own) then
+	if not own or not C.Gear(button, own) then
 		return
 	end
-	local dark = K.IsOn("slot", own.group) and ns.ThemeDark()
+	local dark = allow ~= false and not own.broken and K.IsOn("slot", own.group) and ns.ThemeDark()
 	if own.outlines[1] then
 		ns.SetOutlineThickness(own.outlines[1].outline, dark and 1 or nil)
 	end
-	C.Dim(own.icon, dark and K.Watch.Empty(button, own) == true)
+	local empty = false
+	if dark then
+		empty = C.Empty(button)
+		if empty == nil then
+			empty = K.Watch.Empty(button, own) == true
+		end
+	end
+	C.Dim(own.icon, empty)
 end
 
-function C.Slots()
+function C.Slots(allow)
 	for frame, entries in pairs(K.styled) do
 		if entries.slot then
-			C.Slot(frame)
+			C.Slot(frame, allow)
 		end
 	end
 end
@@ -184,8 +205,8 @@ function C.SlotUpdated(button)
 	end
 	local entries = K.styled[button]
 	local own = entries and entries.slot
-	if own and not own.broken and C.Gear(button, own) then
-		ns.EachPart(KEY, PART, C.Slot, button)
+	if own and C.Gear(button, own) then
+		ns.EachPart(KEY, PART, C.Slot, button, true)
 	end
 end
 
@@ -211,7 +232,7 @@ function C.Extras(root, group)
 end
 
 function ns.CharacterLookSweep()
-	ns.EachPart(KEY, PART, C.Slots)
+	ns.EachPart(KEY, PART, C.Slots, true)
 end
 
 K.Kind("statRow", "stat lines", "rows",
@@ -224,7 +245,7 @@ K.Kind("statRow", "stat lines", "rows",
 		K.Ink(K.Part(frame, "Label"), dark and ns.Finite(r) and { r, g, b } or nil)
 		ns.ThemeWords(K.Part(frame, "Value"), dark, C.Green)
 		if dark and own.lift == nil and not K.Dry() then
-			own.lift = K.Tint(own, frame, frame, "BACKGROUND", "white", C.LIFT, nil, true) or false
+			own.lift = K.Tint(own, frame, frame, "BACKGROUND", "white", C.LIFT, nil, true)
 		end
 		if own.lift then
 			K.Show(own.lift, dark and K.Shown(background))
@@ -260,6 +281,6 @@ K.Kind("charLook", PART, nil,
 		local dark = on and ns.ThemeDark()
 		C.Level(dark)
 		C.Vignette(dark and not K.Opt("raceArt"))
-		C.Slots()
+		C.Slots(dark == true)
 		ns.Items.OwnSoon()
 	end)
