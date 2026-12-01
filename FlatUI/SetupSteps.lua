@@ -984,7 +984,7 @@ ns.SETUP_STEPS = {
 		{ "chat.frames", "c", "mock-chat" },
 		{ "chat.opacity", "c", "mock-chat" },
 		{ "chat.tabs", "c", "mock-chat" },
-		{ "chat.tabOpacity", "r", "behaviour", "Chooses how bright the chat tab names are." },
+		{ "chat.tabOpacity", "r", "behaviour", "Chooses how bright the chat tabs and their names are." },
 		{ "chat.tabByWindow", "o", "mock-chat" },
 		{ "chat.buttons", "o", "mock-chat" },
 		{ "chat.frameBorder", "c", "mock-chat" },

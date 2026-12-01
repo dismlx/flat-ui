@@ -11425,9 +11425,9 @@ local PAGES = {
 		S("chat.frames", "bool", true, "Chat window background"),
 		S("chat.opacity", "number", 60, "Chat window opacity", "Replaces the opacity in the chat window settings.", { min = 0, max = 100, step = 5, unit = "%", needs = "chat.frames" }),
 		S("chat.tabs", "bool", true, "Chat tabs"),
-		S("chat.tabOpacity", "choice", "clear", "Chat tab opacity", "How bright the tab names are.", { needs = "chat.tabs",
+		S("chat.tabOpacity", "choice", "clear", "Chat tab opacity", "How bright the tabs and their names are.", { needs = "chat.tabs",
 			choices = { { "game", "As the game has it" }, { "clear", "Selected 100%, others 60%" }, { "full", "All 100%" } } }),
-		S("chat.tabByWindow", "bool", true, "Tab colour by what the window shows", "Each chat tab takes the colour of what its window is for, in your own chat colours: a strip along its bottom and a faint tint, brighter on the chosen tab. Whispers come first, then officer, guild, raid, instance, party, one channel, and say, yell or system; the combat log has a red of its own. A window that shows most kinds of chat, as the main one does, stays plain. The tab names are plain light text in place of gold.", { needs = "chat.tabs" }),
+		S("chat.tabByWindow", "bool", true, "Tab colour by what the window shows", "Each chat tab takes the colour of what its window is for, in your own chat colours: a strip along its bottom and a faint tint, brighter on the chosen tab. Whispers come first, then guild, officer, raid, instance and party, then channels (one channel in its own colour), then any other kind such as loot, then say, yell, emote or system; the combat log has a red of its own. A window that shows most kinds of chat, as the main one does, stays plain. The tab names are plain light text in place of gold.", { needs = "chat.tabs" }),
 		S("chat.buttons", "bool", true, "Chat button background"),
 		S("chat.frameBorder", "bool", true, "Chat window border", nil, { needs = "chat.frames" }),
 		"Chat input",
@@ -56708,11 +56708,11 @@ TOC.guard(function()
 	end
 	local COMBAT = { 0.85, 0.3, 0.25 }
 	local W = K.world()
-	local wanted = table.concat({ "none", K.want(COMBAT), K.want("GUILD"), K.want("WHISPER"), K.want("CHANNEL2"), K.want("PARTY"), K.want("RAID"), K.want("LOOT"), K.want("OFFICER") }, " ")
+	local wanted = table.concat({ "none", K.want(COMBAT), K.want("GUILD"), K.want("WHISPER"), K.want("CHANNEL2"), K.want("PARTY"), K.want("RAID"), K.want("LOOT"), K.want("GUILD") }, " ")
 	check("chat tab colours: each tab takes the colour of what its window shows: none for the General window, its own red for the combat log, guild, one channel's own colour, party and a kind of its own such as loot",
 		K.all(W) == wanted, K.all(W))
-	check("chat tab colours: with mixed kinds the narrow one wins: whisper over guild and party, raid over party, officer over guild, party over say", K.look(W, W.windows[4]) == K.want("WHISPER")
-		and K.look(W, W.windows[7]) == K.want("RAID") and K.look(W, W.windows[9]) == K.want("OFFICER") and K.look(W, W.windows[6]) == K.want("PARTY"))
+	check("chat tab colours: with mixed kinds the narrow one wins: whisper over guild and party, raid over party, guild over officer, party over say", K.look(W, W.windows[4]) == K.want("WHISPER")
+		and K.look(W, W.windows[7]) == K.want("RAID") and K.look(W, W.windows[9]) == K.want("GUILD") and K.look(W, W.windows[6]) == K.want("PARTY"))
 	check("chat tab colours: the General window, with most kinds of chat, has no strip or tint made at all, and a coloured tab has its two own textures beside the box",
 		K.part(W, W.windows[1], "ARTWORK", 7) == nil and #wowned(W, W.windows[1].tab) == 6 and #wowned(W, W.windows[3].tab) == 8)
 	local strip = K.part(W, W.windows[3], "ARTWORK", 7)
@@ -56833,6 +56833,35 @@ TOC.guard(function()
 		K.look(S, S.windows[3]) == "none" and K.look(S, S.windows[6]) == K.want("PARTY") and K.look(S, S.windows[5]) == "none" and K.look(S, S.windows[7]) == "none"
 		and K.look(S, S.windows[8]) == "none" and K.look(S, S.windows[9]) == "hidden" and K.look(S, S.windows[4]) == K.want("CHANNEL"), K.all(S))
 	clean(S, "chat tab colours withheld")
+
+	local E = K.world({ later = true })
+	E.messages = { K.GENERAL, {}, { "OFFICER" }, { "SAY", "EMOTE", "YELL", "WHISPER", "PARTY" }, { "SAY", "EMOTE", "YELL", "PARTY" }, {}, {}, { "GUILD" }, {} }
+	E.channels = { {}, {}, {}, {}, {}, { "Trade", 2, "General", 1 }, { "Trade", 2 }, {}, {} }
+	E.env.ChatTypeInfo.CHANNEL = { r = 0.5, g = 0.6, b = 0.7 }
+	E.login()
+	E.flush()
+	local edges = K.look(E, E.windows[3]) == K.want("OFFICER") and K.look(E, E.windows[4]) == "none" and K.look(E, E.windows[5]) == K.want("PARTY")
+		and K.look(E, E.windows[6]) == K.want({ 0.5, 0.6, 0.7 }) and K.look(E, E.windows[7]) == K.want("CHANNEL2")
+	E.channelIds.Trade = 3
+	E.fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", "2. Trade", "", "", 0, 3, "Trade")
+	E.flush()
+	check("chat tab colours: officer chat alone has the officer colour, five broad kinds stay plain and four do not, two channels have the plain channel colour, and a channel notice reads the new number",
+		edges and K.look(E, E.windows[7]) == K.want("CHANNEL3") and K.look(E, E.windows[6]) == K.want({ 0.5, 0.6, 0.7 }), K.all(E))
+	E.change("chat.tabOpacity", "As the game has it")
+	local game = K.part(E, E.windows[8], "ARTWORK", 7)
+	local gameTint = K.part(E, E.windows[8], "BACKGROUND", -6)
+	check("chat tab colours: with Chat tab opacity as the game has it the strip and tint follow the tab's own alpha", game.ignoreParentAlpha == false and near(game.alpha, 1)
+		and gameTint.ignoreParentAlpha == false and near(gameTint.alpha, 1) and K.look(E, E.windows[8]) == K.want("GUILD"), tostring(game.ignoreParentAlpha) .. " " .. tostring(game.alpha))
+	E.change("chat.tabOpacity", "Selected 100%, others 60%")
+	E.change("windows.theme", "Starcaller Dark Side")
+	E.flush()
+	local dark = K.label(E, E.windows[8]) == "0.95,0.94,1.00" and K.label(E, E.windows[1]) == "0.95,0.94,1.00" and K.look(E, E.windows[8]) == K.want("GUILD")
+	local darkLabel = K.label(E, E.windows[8])
+	E.change("windows.theme", "Flat")
+	E.flush()
+	check("chat tab colours: in Starcaller Dark Side the plain names take the theme's text colour and the colours stay, and Flat gives the plain light names back", dark
+		and K.label(E, E.windows[8]) == "1.00,1.00,1.00" and K.look(E, E.windows[8]) == K.want("GUILD"), darkLabel .. " " .. K.label(E, E.windows[8]))
+	clean(E, "chat tab colours edges")
 end)
 
 TOC.guard(function()

@@ -11,7 +11,8 @@ The **Chat** page has two tabs: **General** for the look of the chat windows and
 #### Chat windows
 
 - **Chat window background** (on) gives each chat window a flat background, at **Chat window opacity** (60%). This replaces the opacity in the game's chat window settings. **Chat window border** (on) adds a thin border.
-- **Chat tabs** (on) styles the tabs. **Chat tab opacity** sets how bright the tab names are: **Selected 100%, others 60%** (the default), **All 100%** or **As the game has it**.
+- **Chat tabs** (on) styles the tabs. **Chat tab opacity** sets how bright the tabs and their names are: **Selected 100%, others 60%** (the default), **All 100%** or **As the game has it**.
+- **Tab colour by what the window shows** (on, needs **Chat tabs**) gives each tab the colour of what its window is for, in your own chat colours: a strip along the bottom of the tab and a faint tint over it, both brighter on the chosen tab. Whispers come first, then guild, officer, raid, instance and party, then channels (a window with one channel takes that channel's colour), then any other kind such as loot, then say, yell, emote or system. The combat log has a red of its own, and a window that shows most kinds of chat, as the main one does, stays plain. The tab names are plain light text in place of gold; a tab lit by a line that names you still lights up. Off gives the names the game's colours back.
 - **Chat button background** (on) styles the buttons beside the chat.
 
 #### Chat input

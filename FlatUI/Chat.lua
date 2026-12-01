@@ -320,11 +320,23 @@ local function StyleTab(tab, selected)
 end
 
 X.KIN = { HIGH = 3, STRIP = { 1, 0.7 }, TINT = { 0.22, 0.1 }, MOST = 5, COMBAT = { 0.85, 0.3, 0.25 },
-	FIRST = { "WHISPER", "BN_WHISPER", "OFFICER", "GUILD", "RAID", "RAID_WARNING", "INSTANCE_CHAT", "BATTLEGROUND", "PARTY", "PARTY_LEADER" },
+	FIRST = { "WHISPER", "BN_WHISPER", "GUILD", "OFFICER", "RAID", "RAID_WARNING", "INSTANCE_CHAT", "BATTLEGROUND", "PARTY", "PARTY_LEADER" },
 	LAST = { "SAY", "YELL", "EMOTE", "SYSTEM" },
 	BROAD = { SAY = true, EMOTE = true, YELL = true, WHISPER = true, PARTY = true, RAID = true, GUILD = true, SYSTEM = true },
 	FOLLOW = { "AddChatWindowMessages", "RemoveChatWindowMessages", "AddChatWindowChannel", "RemoveChatWindowChannel" },
 	EVENTS = { "UPDATE_CHAT_COLOR", "UPDATE_CHAT_WINDOWS", "CHANNEL_UI_UPDATE", "CHAT_MSG_CHANNEL_NOTICE" } }
+
+function X.KinSet(...)
+	local set = {}
+	for _, list in ipairs({ ... }) do
+		for _, group in ipairs(list) do
+			set[group] = true
+		end
+	end
+	return set
+end
+
+X.KIN.SKIP = X.KinSet(X.KIN.FIRST, X.KIN.LAST)
 
 function X.KinWanted()
 	return On("tabs") and Opt("tabByWindow") == true
@@ -396,12 +408,6 @@ function X.KinPick(groups, channels)
 	if broad >= K.MOST then
 		return nil
 	end
-	local skip = {}
-	for _, list in ipairs({ K.FIRST, K.LAST }) do
-		for _, group in ipairs(list) do
-			skip[group] = true
-		end
-	end
 	for _, group in ipairs(K.FIRST) do
 		local colour = has[group] and X.KinColour(group)
 		if colour then
@@ -412,7 +418,7 @@ function X.KinPick(groups, channels)
 		return #channels == 1 and X.KinChannel(channels[1]) or X.KinColour("CHANNEL")
 	end
 	for _, group in ipairs(groups) do
-		local colour = not skip[group] and X.KinColour(group)
+		local colour = not K.SKIP[group] and X.KinColour(group)
 		if colour then
 			return colour
 		end
