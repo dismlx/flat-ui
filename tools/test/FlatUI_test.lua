@@ -6397,6 +6397,12 @@ local function newWorld(opts)
 		end
 		env.C_Spell = {
 			GetSpellName = api("GetSpellName", function(id)
+				if rawequal(id, SECRET) then
+					return SECRET
+				elseif SecretTruth(id) ~= nil then
+					local s = lookup(SecretTruth(id))
+					return s and Secret(s.name) or nil
+				end
 				local s = lookup(id)
 				return s and s.name
 			end),
@@ -120001,6 +120007,309 @@ TOC.guard(function()
 	R.ns.WarlockLater("agony")
 	check("warlock: Move earlier and Move later step over a spell kept in the order but not known now, so the panel order changes each time",
 		stepUp == "agony,corruption,haunt,drainlife" and WK.saved(R) == "corruption,agony,haunt,drainlife" and WK.ok(R), stepUp .. " / " .. WK.saved(R))
+end)
+TOC.guard(function()
+	local AN = {}
+	function AN.world(o)
+		o = o or {}
+		local options = { ["combattext.announce"] = true, ["combattext.announceKicks"] = "group", ["combattext.announceLockout"] = "group",
+			["combattext.announceGrounding"] = "group", ["combattext.announceResist"] = true, ["combattext.announceImmune"] = true, ["combattext.own"] = "off" }
+		for key, value in pairs(o.options or {}) do
+			options[key] = value
+		end
+		local W = newWorld({ trackers = true, saved = { options = options } })
+		W.au.unit.player = { guid = "Player-1-0001", player = true, class = o.class or "SHAMAN", race = "Troll", name = "Mine" }
+		W.au.group, W.au.instance = true, "party"
+		W.chat, W.lines = {}, {}
+		W.env.UnitGroupRolesAssigned = function() return "TANK" end
+		W.env.UnitIsFriend = function(_, unit) return W.au.unit[unit] ~= nil and W.au.unit[unit].attack ~= true end
+		W.same = {}
+		W.env.UnitIsUnit = function(a, b) return a == b or W.same[a] == b or W.same[b] == a end
+		W.env.C_ChatInfo.SendChatMessage = function(text, chatType)
+			if type(text) ~= "string" or rawequal(text, SECRET) or SecretTruth(text) ~= nil then
+				bad(W, "SendChatMessage: no secret argument")
+			end
+			W.chat[#W.chat + 1] = { text = text, to = chatType }
+		end
+		W.login()
+		W.flush()
+		return W
+	end
+	function AN.frame(W)
+		W.env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, line) W.lines[#W.lines + 1] = line end }
+	end
+	function AN.said(W)
+		local out = {}
+		for _, entry in ipairs(W.chat) do
+			out[#out + 1] = entry.text
+		end
+		return table.concat(out, " | ")
+	end
+	function AN.shown(W)
+		local out = {}
+		for _, line in ipairs(W.lines) do
+			out[#out + 1] = tostring(SecretTruth(line))
+		end
+		return table.concat(out, " | ")
+	end
+	function AN.ok(W)
+		return #W.violations == 0 and #W.errors == 0 and not has(W.status(), "stopped")
+	end
+	function AN.why(W)
+		return table.concat(W.violations, " | "):sub(1, 200) .. " || " .. table.concat(W.errors, " | "):sub(1, 300)
+	end
+	function AN.enemy(W, unit, o)
+		o = o or {}
+		W.au.unit[unit] = { guid = o.guid or "Player-2-0001", player = o.player ~= false, attack = true, class = o.class or "MAGE", race = "Human", name = o.name or "Fizzle" }
+		W.au.unit[unit .. "target"] = { guid = "Player-1-0001", player = true, class = "SHAMAN", name = "Mine" }
+		W.same[unit .. "target"] = "player"
+	end
+	function AN.totem(W, up)
+		W.au.totems[4] = up and { name = "Grounding Totem", start = W.now, duration = 45, icon = 136039, spellID = 8177 } or nil
+		W.fire("PLAYER_TOTEM_UPDATE", 4)
+	end
+
+	do
+		local W = AN.world()
+		W.fire("UNIT_COMBAT", "player", "RESIST", "", 0, 16)
+		local first = AN.said(W)
+		W.advance(1.1)
+		W.fire("UNIT_COMBAT", "player", "DODGE", "", 0, 1)
+		local second = W.chat[2] and W.chat[2].text
+		W.advance(0.2)
+		W.fire("UNIT_COMBAT", "player", "IMMUNE", "", 0, 32)
+		W.fire("UNIT_COMBAT", "player", "RESIST", "", 0, 16)
+		W.fire("UNIT_COMBAT", "player", "RESIST", "", 0, 16)
+		W.advance(1)
+		W.frame(15)
+		check("announce: a whole resist of a Frost spell sends Resisted a Frost spell, and a physical dodge still sends Dodged", first == "Resisted a Frost spell" and second == "Dodged" and AN.ok(W), AN.said(W) .. " " .. AN.why(W))
+		check("announce: hits within a second go out together with their schools in brackets (\"Resisted x2 (Frost), Immune to a Shadow spell\")", W.chat[3] ~= nil and W.chat[3].text == "Resisted x2 (Frost), Immune to a Shadow spell", AN.said(W))
+		local test = W.slash("announce test")
+		check("announce: /flatui announce test shows the school samples", has(test, "  Missed me with a Frost spell") and has(test, "  Resisted a Frost spell") and has(test, "  Immune to a Shadow spell")
+			and has(test, "  Dodged\n"), test)
+	end
+
+	do
+		local W = AN.world({ options = { ["combattext.announceEvery"] = "summary" } })
+		W.fire("UNIT_COMBAT", "player", "DODGE", "", 0, 1)
+		W.fire("UNIT_COMBAT", "player", "RESIST", "", 0, 16)
+		W.fire("UNIT_COMBAT", "player", "RESIST", "", 0, 16)
+		W.fire("UNIT_COMBAT", "player", "RESIST", "", 0, 4)
+		W.advance(5.2)
+		W.frame(15)
+		check("announce: a summary counts the schools in brackets, most first (\"Last 5 s: 1 dodge, 3 resists (Frost x2, Fire)\")", AN.said(W) == "Last 5 s: 1 dodge, 3 resists (Frost x2, Fire)", AN.said(W))
+	end
+
+	do
+		local W = AN.world()
+		W.addSpell(403, { name = "Lightning Bolt", known = true })
+		W.env.GetPlayerInfoByGUID = function(guid) if guid == "Player-2-0001" then return "Mage", "MAGE", "Human", "Human", 2, "Fizzle", "" end end
+		W.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-1", 403, "Player-2-0001")
+		W.advance(0.4)
+		W.flush()
+		local named = AN.said(W)
+		W.advance(2)
+		W.env.UnitNameFromGUID = function(guid) if guid == "Creature-0-1-2-3-4-5" then return Secret("Defias Pillager"), "" end end
+		W.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-2", 403, "Creature-0-1-2-3-4-5")
+		W.advance(0.4)
+		W.flush()
+		check("lockout: your own spell is named, Lightning Bolt interrupted by Fizzle, and Lightning Bolt interrupted when the game hides the interrupter's name",
+			named == "Lightning Bolt interrupted by Fizzle" and AN.said(W) == "Lightning Bolt interrupted by Fizzle | Lightning Bolt interrupted" and AN.ok(W), AN.said(W) .. " " .. AN.why(W))
+		W.advance(2)
+		W.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-3", 403, SECRET)
+		W.advance(0.4)
+		W.flush()
+		check("lockout: nothing while the game hides who stopped your cast", #W.chat == 2, AN.said(W))
+		local S = AN.world({ options = { ["combattext.announceLockout"] = "self" } })
+		S.addSpell(403, { name = "Lightning Bolt", known = true })
+		S.env.UnitNameFromGUID = W.env.UnitNameFromGUID
+		AN.frame(S)
+		S.out = {}
+		S.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-2", 403, "Creature-0-1-2-3-4-5")
+		S.advance(0.4)
+		S.flush()
+		check("lockout: Only me shows the hidden name in your own chat window, and no plain line", AN.shown(S) == "Announce (only you): Lightning Bolt interrupted by Defias Pillager"
+			and #S.out == 0 and #S.chat == 0 and AN.ok(S), AN.shown(S) .. " / " .. table.concat(S.out, " | "))
+		local test = W.slash("announce test")
+		check("lockout: /flatui announce test names your spell", has(test, "  Lightning Bolt kicked by Fizzle (Kick): Nature locked 5 s\n  Lightning Bolt interrupted by Fizzle\n  Lightning Bolt interrupted\n"), test)
+	end
+
+	do
+		local W = AN.world()
+		W.addSpell(686, { name = "Shadow Bolt", known = false })
+		AN.enemy(W, "nameplate1")
+		W.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "nameplate1", "Cast-9", 686, "Player-1-0001")
+		W.flush()
+		local plain = AN.said(W)
+		W.advance(2)
+		W.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "nameplate1", SECRET, Secret(686), "Player-1-0001")
+		W.flush()
+		check("kicks: Interrupted Shadow Bolt when the game names the spell, Interrupted Fizzle's cast when it hides it", plain == "Interrupted Shadow Bolt"
+			and AN.said(W) == "Interrupted Shadow Bolt | Interrupted Fizzle's cast" and AN.ok(W), AN.said(W) .. " " .. AN.why(W))
+		local test = W.slash("announce test")
+		check("kicks: /flatui announce test shows both lines", has(test, "  Interrupted Shadow Bolt\n  Interrupted Fizzle's cast\n"), test)
+	end
+
+	do
+		local W = AN.world({ options = { ["combattext.announceKicks"] = "self" } })
+		W.addSpell(8042, { name = "Earth Shock", known = true })
+		W.addSpell(686, { name = "Shadow Bolt", known = false })
+		AN.enemy(W, "nameplate1", { player = false, name = "Defias Conjurer", guid = "Creature-0-1-2-3-4-6" })
+		AN.frame(W)
+		W.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-5", 8042)
+		W.advance(0.2)
+		W.out = {}
+		W.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "nameplate1", SECRET, Secret(686), SECRET)
+		W.flush()
+		local shown = AN.shown(W)
+		W.advance(2)
+		W.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "nameplate1", SECRET, Secret(686), SECRET)
+		W.flush()
+		check("kicks: at Only me a cast that stops 0.2 s after your interrupt while the game hides who stopped it is yours, named in your own chat window; one 2 s later is not",
+			shown == "Announce (only you): Interrupted Shadow Bolt" and #W.lines == 1 and #W.out == 0 and #W.chat == 0 and AN.ok(W), AN.shown(W) .. " / " .. table.concat(W.out, " | ") .. " " .. AN.why(W))
+		local G = AN.world()
+		G.addSpell(8042, { name = "Earth Shock", known = true })
+		AN.enemy(G, "nameplate1")
+		G.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-5", 8042)
+		G.advance(0.2)
+		G.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "nameplate1", SECRET, Secret(686), SECRET)
+		G.flush()
+		check("kicks: a group's chat gets nothing while the game hides who stopped the cast", #G.chat == 0 and AN.ok(G), AN.said(G))
+	end
+
+	do
+		local W = AN.world({ options = { ["combattext.announceGrounding"] = "group" } })
+		AN.enemy(W, "nameplate1")
+		W.env.UnitCastingInfo = function(unit)
+			if unit == "nameplate1" then
+				return Secret("Polymorph"), Secret("Polymorph"), SECRET, SECRET, SECRET, false, SECRET, SECRET, Secret(118), 1, 0
+			end
+		end
+		W.addSpell(118, { name = "Polymorph", known = false })
+		AN.totem(W, true)
+		W.fireUnit("UNIT_SPELLCAST_START", "nameplate1", SECRET, Secret(118))
+		W.advance(1.5)
+		W.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", SECRET, Secret(118))
+		W.advance(0.1)
+		AN.totem(W, false)
+		W.flush()
+		check("grounding: a hidden spell sends the caster, class and cast time to the group", AN.said(W) == "Grounded Fizzle's 1.5 s cast (Mage)" and AN.ok(W), AN.said(W) .. " " .. AN.why(W))
+
+		local S = AN.world({ options = { ["combattext.announceGrounding"] = "self" } })
+		AN.enemy(S, "nameplate1")
+		S.env.UnitCastingInfo = W.env.UnitCastingInfo
+		S.addSpell(118, { name = "Polymorph", known = false })
+		AN.frame(S)
+		AN.totem(S, true)
+		S.fireUnit("UNIT_SPELLCAST_START", "nameplate1", SECRET, Secret(118))
+		S.advance(1.5)
+		S.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", SECRET, Secret(118))
+		S.advance(0.1)
+		S.out = {}
+		AN.totem(S, false)
+		S.flush()
+		check("grounding: Only me shows the hidden spell's name in your own chat window, and no plain line", AN.shown(S) == "Announce (only you): Grounded Polymorph from Fizzle"
+			and #S.out == 0 and #S.chat == 0 and AN.ok(S), AN.shown(S) .. " / " .. table.concat(S.out, " | ") .. " " .. AN.why(S))
+
+		local X = AN.world({ options = { ["combattext.announceGrounding"] = "group" } })
+		AN.enemy(X, "nameplate1")
+		X.env.UnitCastingInfo = W.env.UnitCastingInfo
+		AN.totem(X, true)
+		X.fireUnit("UNIT_SPELLCAST_START", "nameplate1", SECRET, Secret(118))
+		X.advance(0.5)
+		X.fireUnit("UNIT_SPELLCAST_INTERRUPTED", "nameplate1", SECRET, Secret(118), SECRET)
+		X.advance(1)
+		X.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", SECRET, Secret(2136))
+		X.advance(0.1)
+		AN.totem(X, false)
+		X.flush()
+		check("grounding: an interrupted start lends nothing to the next cast", AN.said(X) == "Grounded Fizzle's spell (Mage)", AN.said(X))
+
+		local D = AN.world({ options = { ["combattext.announceGrounding"] = "group" } })
+		AN.enemy(D, "nameplate1")
+		D.env.UnitCastingInfo = W.env.UnitCastingInfo
+		D.fireUnit("UNIT_SPELLCAST_START", "nameplate1", SECRET, Secret(118))
+		D.advance(1.2)
+		AN.totem(D, true)
+		D.advance(0.3)
+		D.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", SECRET, Secret(118))
+		D.advance(0.1)
+		AN.totem(D, false)
+		D.flush()
+		check("grounding: a start heard while the totem is down still gives the cast time", AN.said(D) == "Grounded Fizzle's 1.5 s cast (Mage)", AN.said(D))
+
+		local P = AN.world({ options = { ["combattext.announceGrounding"] = "group" } })
+		AN.enemy(P, "nameplate1")
+		AN.enemy(P, "nameplate2", { guid = "Player-2-0002", name = "Bex" })
+		P.addSpell(118, { name = "Polymorph", known = false }).harmful = true
+		P.addSpell(116, { name = "Frostbolt", known = false }).harmful = true
+		AN.totem(P, true)
+		P.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "Cast-1", 118)
+		P.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "nameplate2", "Cast-2", 116)
+		P.advance(0.1)
+		AN.totem(P, false)
+		P.flush()
+		check("grounding: two spells the game names are both named", AN.said(P) == "Grounded Polymorph or Frostbolt", AN.said(P))
+
+		local T = AN.world({ options = { ["combattext.announceGrounding"] = "group" } })
+		AN.enemy(T, "nameplate1")
+		T.env.UnitCastingInfo = W.env.UnitCastingInfo
+		T.addSpell(118, { name = "Polymorph", known = false })
+		T.slash("announce trace")
+		AN.totem(T, true)
+		T.fireUnit("UNIT_SPELLCAST_START", "nameplate1", SECRET, Secret(118))
+		T.advance(1.5)
+		T.out = {}
+		T.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", SECRET, Secret(118))
+		T.advance(0.1)
+		AN.totem(T, false)
+		T.flush()
+		local traced = table.concat(T.out, "\n")
+		check("grounding: the trace gives the cast time, the aim and the gap", has(traced, "Grounding trace: enemy cast heard: hidden spell from Fizzle, a 1.5 s cast, at you")
+			and has(traced, "Grounding trace: matched Grounded Fizzle's 1.5 s cast (Mage) (the game hid the spell), 0.10 s after the cast, sent to party chat"), traced)
+		local R = AN.world({ options = { ["combattext.announceGrounding"] = "group" } })
+		AN.enemy(R, "target")
+		R.env.UnitCastingInfo = function(unit)
+			if unit == "target" then
+				return Secret("Polymorph"), Secret("Polymorph"), SECRET, SECRET, SECRET, false, SECRET, SECRET, Secret(118), 1, 0
+			end
+		end
+		AN.totem(R, true)
+		R.fireUnit("UNIT_SPELLCAST_START", "target", SECRET, Secret(118))
+		R.advance(1)
+		R.fire("PLAYER_TARGET_CHANGED")
+		R.advance(0.5)
+		R.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "target", SECRET, Secret(2136))
+		R.advance(0.1)
+		AN.totem(R, false)
+		R.flush()
+		check("grounding: a new target starts afresh, so a start on the old one lends nothing", AN.said(R) == "Grounded Fizzle's spell (Mage)", AN.said(R))
+
+		for _, to in ipairs({ "group", "self" }) do
+			local B = AN.world({ options = { ["combattext.announceGrounding"] = to } })
+			AN.enemy(B, "nameplate1")
+			B.addSpell(118, { name = "Polymorph", known = false })
+			B.addSpell(116, { name = "Frostbolt", known = false })
+			AN.frame(B)
+			AN.totem(B, true)
+			B.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", SECRET, Secret(118))
+			B.advance(0.3)
+			B.fireUnit("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", SECRET, Secret(116))
+			B.advance(0.1)
+			B.out = {}
+			AN.totem(B, false)
+			B.flush()
+			if to == "group" then
+				check("grounding: two hidden spells from one caster: a group's chat gets Grounded one of 2 enemy spells from Fizzle", AN.said(B) == "Grounded one of 2 enemy spells from Fizzle" and #B.lines == 0, AN.said(B))
+			else
+				check("grounding: two hidden spells from one caster: Only me names both in your own chat window", AN.shown(B) == "Announce (only you): Grounded Polymorph or Frostbolt from Fizzle"
+					and #B.out == 0 and AN.ok(B), AN.shown(B) .. " / " .. table.concat(B.out, " | "))
+			end
+		end
+
+		local test = W.slash("announce test")
+		check("grounding: /flatui announce test shows the three lines", has(test, "  Grounded Polymorph from Fizzle\n  Grounded Polymorph or Frostbolt from Fizzle\n  Grounded Fizzle's 1.5 s cast (Mage)\n"), test)
+	end
 end)
 if TOC.shard then
 	TOC.shard.finish()

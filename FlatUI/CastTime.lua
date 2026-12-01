@@ -1518,20 +1518,28 @@ do
 	end
 
 	local function LandStopped(unit, by, spell)
-		if ns.IsSecret(by) or type(by) ~= "string" or by == "" then
+		local hidden = ns.IsSecret(by)
+		if not hidden and (type(by) ~= "string" or by == "") then
+			return
+		elseif hidden and not (L.kick and Within(L.spellAt, LAND_FOR)) then
 			return
 		end
-		L.named = true
+		if not hidden then
+			L.named = true
+		end
 		local ok, foe = pcall(UnitCanAttack, "player", unit)
 		if not (ok and not ns.IsSecret(foe) and foe == true) then
 			return
-		end
-		if Mine(by) then
+		elseif hidden then
+			if type(ns.AnnounceKick) == "function" then
+				pcall(ns.AnnounceKick, spell, unit, true)
+			end
+		elseif Mine(by) then
 			L.sureAt, L.wordUnit = GetTime(), unit
 			LandStop()
 			LandPlay()
 			if type(ns.AnnounceKick) == "function" then
-				pcall(ns.AnnounceKick, spell)
+				pcall(ns.AnnounceKick, spell, unit)
 			end
 		else
 			L.otherAt[unit] = GetTime()
