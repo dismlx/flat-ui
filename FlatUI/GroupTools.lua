@@ -511,7 +511,8 @@ function G.Layout(list)
 			end
 		end
 	end
-	G.panel:SetSize(math.max(1, width), math.max(1, height))
+	G.width = math.max(1, width)
+	G.panel:SetSize(G.width, math.max(1, height))
 	G.laid = key
 end
 
@@ -574,14 +575,20 @@ function G.GroundTick()
 end
 
 function G.Grounded()
-	local grounds, any = {}, false
+	local grounds, placed, any = {}, {}, false
+	local before = G.groundPlaced or {}
 	if type(IsRaidMarkerActive) == "function" then
 		for index = 1, #GROUND_SYMBOL do
-			if Truth(IsRaidMarkerActive, index) == true then
-				grounds[index], any = true, true
+			local active = Truth(IsRaidMarkerActive, index)
+			if active == nil then
+				active = before[index] == true
+			end
+			if active then
+				grounds[index], placed[index], any = true, true, true
 			end
 		end
 	end
+	G.groundPlaced = placed
 	G.groundSample = not any and Testing()
 	if G.groundSample then
 		grounds[SAMPLE_GROUND] = true
@@ -652,7 +659,8 @@ function G.Place()
 	if type(ns.MoverSpot) == "function" then
 		x, y = ns.MoverSpot(MOVER, "TOPLEFT")
 	end
-	local key = x and ("%.2f:%.2f"):format(x, y) or "start"
+	local width = G.width or BOX_W
+	local key = x and ("%.2f:%.2f"):format(x, y) or ("start:%.2f"):format(width)
 	if G.placed == key then
 		return
 	end
@@ -662,7 +670,7 @@ function G.Place()
 	if x then
 		panel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 	else
-		panel:SetPoint("TOPLEFT", UIParent, "TOP", -BOX_W / 2, BOX_Y)
+		panel:SetPoint("TOPLEFT", UIParent, "TOP", -width / 2, BOX_Y)
 	end
 end
 
@@ -1388,6 +1396,10 @@ end
 
 function ns.GroupToolsShown()
 	return ns.Enabled(KEY)
+end
+
+function ns.GroupToolsWidth()
+	return G.panel and G.width or nil
 end
 
 function ns.GroupToolsMoved()

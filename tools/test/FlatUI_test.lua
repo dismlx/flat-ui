@@ -22532,7 +22532,10 @@ TOC.guard(function()
 	local rx, ry = at(W, of(G, "check")[1])
 	check("grouptools: in a row the ground markers follow the raid markers after a gap, and the rest follows them", cy == 0 and gy == 0 and ry == 0 and gx == cx + 24 + 3 + 6
 		and ux == gx + 8 * 27 and rx == ux + 27 + 6, ("%s %s %s %s"):format(tostring(cx), tostring(gx), tostring(ux), tostring(rx)))
-	check("grouptools: the bar is as wide as its buttons and the mover box matches", W.rawOf[G.panel].width == 576)
+	local box = W.ns.MoverKit.BY_NAME.FlatUIGroupTools
+	local start = W.rawOf[G.panel].points[1]
+	check("grouptools: the bar is as wide as its buttons and the mover box matches", W.rawOf[G.panel].width == 576 and box.width == 576 and box.widthOf == "GroupToolsWidth"
+		and W.ns.GroupToolsWidth() == 576 and start ~= nil and start[4] + 288 == W.env.UIParent:GetWidth() / 2, tostring(start and start[4]))
 	W.ns.Set("grouptools.layout", "rows")
 	W.flush()
 	gx, gy = at(W, grounds[1])
@@ -22566,6 +22569,32 @@ TOC.guard(function()
 	W.active[4] = nil
 	tick(G)
 	check("grouptools: and goes dark once it is cleared", not lit(cross, { 1, 0.24, 0.168 }) and cross.outline.fa == nil)
+	W.active[4] = true
+	tick(G)
+	W.env.IsRaidMarkerActive = function(index)
+		if index == 4 or index == 8 then
+			return SECRET
+		end
+		return W.active[index] == true
+	end
+	local quiet = pcall(tick, G)
+	check("grouptools: a secret answer keeps a lit ground marker lit and a dark one dark", quiet and lit(cross, { 1, 0.24, 0.168 }) and not lit(grounds[1], COLOUR[8]))
+	W.env.IsRaidMarkerActive = function(index) return W.active[index] == true end
+	W.active[4] = nil
+	tick(G)
+	W.ns.TestMode.On("slash")
+	W.flush()
+	tick(G)
+	local square = grounds[3]
+	G.Enter(square)
+	local _, sampled = G.Lines(square)
+	G.Leave(square)
+	check("grouptools: in test mode with nothing placed the Square ground marker is lit as a sample", square.ground == 1 and lit(square, COLOUR[6]) and not lit(cross, { 1, 0.24, 0.168 })
+		and sampled[#sampled] == "Sample: lit as it is while it lies on the ground.", table.concat(sampled, " | "))
+	W.ns.TestMode.Off("slash")
+	W.flush()
+	tick(G)
+	check("grouptools: and dark again once test mode is off", not lit(square, COLOUR[6]))
 
 	W.grouped = false
 	G.Paint()
@@ -22604,7 +22633,10 @@ TOC.guard(function()
 	for _, entry in ipairs(cg) do
 		gone = gone and C.rawOf[entry.frame].shown == false and C.rawOf[entry.cover].shown == false
 	end
+	local narrow = C.rawOf[CG.panel].points[1]
 	check("grouptools: and hides them with their clear once it ends", gone and C.rawOf[cu.cover].shown == false and C.rawOf[CG.panel].width == 327 and #C.violations == 0)
+	check("grouptools: the narrower bar stays centred and the mover box follows its width", C.ns.GroupToolsWidth() == 327 and narrow ~= nil and narrow[4] + 163.5 == C.env.UIParent:GetWidth() / 2,
+		tostring(narrow and narrow[4]))
 	check("grouptools: with no ground markers the bar stops watching the ground", watched ~= nil and watched.cancelled == true and CG.groundTicker == nil)
 	clean(C, "grouptools: ground markers in a fight")
 

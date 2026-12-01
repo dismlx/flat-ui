@@ -104,7 +104,7 @@ local LIST = {
 	{ name = "FlatUIEnemyFocus", label = "Enemy cooldowns: focus", point = "CENTER", kind = "hud", own = true, noScale = true, width = 200, height = 30, x = 0, y = 180,
 		gate = "EnemyFocusBarShown", changed = "EnemyBarsMoved" },
 	{ name = "FlatUIGroupTools", label = "Group tools", point = "TOP", kind = "hud", own = true, noScale = true, width = 576, height = 24, x = 0, y = -100,
-		gate = "GroupToolsShown", changed = "GroupToolsMoved" },
+		gate = "GroupToolsShown", changed = "GroupToolsMoved", widthOf = "GroupToolsWidth" },
 	{ name = "FlatUIPingBar", label = "Ping bar", point = "TOP", kind = "hud", own = true, noScale = true, width = 132, height = 24, x = 0, y = -130,
 		gate = "PingBarShown", changed = "PingBarMoved" },
 	{ name = "FlatUIConsumeBar", label = "Consumables bar", point = "BOTTOMLEFT", kind = "hud", own = true, noScale = true, width = 226, height = 36,
