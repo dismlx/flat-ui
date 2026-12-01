@@ -1472,13 +1472,13 @@ do
 		end
 	end
 
-	local function LandHeard(spell)
+	local function LandHeard(spell, unit)
 		if ns.IsSecret(spell) or type(spell) ~= "number" then
 			return
 		end
 		local kick = type(ns.InterruptSpell) == "function" and ns.InterruptSpell(spell) == true
 		if kick or not (L.kick and Within(L.spellAt, LAND_FOR)) then
-			L.spell, L.spellAt, L.kick = spell, GetTime(), kick
+			L.spell, L.spellAt, L.kick, L.kickFrom = spell, GetTime(), kick, unit
 		end
 		if not kick or Within(L.sureAt, LAND_FOR) then
 			return
@@ -1517,11 +1517,26 @@ do
 		return false
 	end
 
+	local function LandAimed(unit)
+		for index = 1, #LAND_UNITS + 1 do
+			local token = LAND_UNITS[index] or (L.kickFrom == "pet" and "pettarget" or nil)
+			if token == unit then
+				return true
+			elseif token then
+				local ok, same = pcall(UnitIsUnit, unit, token)
+				if ok and not ns.IsSecret(same) and same == true then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
 	local function LandStopped(unit, by, spell)
 		local hidden = ns.IsSecret(by)
 		if not hidden and (type(by) ~= "string" or by == "") then
 			return
-		elseif hidden and not (L.kick and Within(L.spellAt, LAND_FOR)) then
+		elseif hidden and not (L.kick and Within(L.spellAt, LAND_FOR) and LandAimed(unit)) then
 			return
 		end
 		if not hidden then
@@ -1553,7 +1568,7 @@ do
 		if LAND_STOPS[event] then
 			pcall(LandStopped, unit, by, spell)
 		elseif unit == "player" or unit == "pet" then
-			pcall(LandHeard, spell)
+			pcall(LandHeard, spell, unit)
 		end
 	end
 

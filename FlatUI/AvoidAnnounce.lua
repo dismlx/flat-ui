@@ -12,8 +12,8 @@ local ZERO = { BLOCK = true, ABSORB = true, RESIST = true }
 local PLACES = { RAID = "raid chat", PARTY = "party chat", INSTANCE_CHAT = "instance chat", self = "your own chat window only" }
 local TO = { group = "Your group's chat", party = "Party chat only", raid = "Raid chat only", self = "Only me" }
 local EVERY = { each = "Each one", summary = "A summary every few seconds", fight = "One line when the fight ends" }
-local ONE = { DODGE = "Dodged a %s attack", PARRY = "Parried a %s attack", BLOCK = "Blocked a %s attack", MISS = "Missed me with a %s spell", RESIST = "Resisted a %s spell",
-	IMMUNE = "Immune to a %s spell", ABSORB = "Absorbed a %s spell" }
+local ONE = { DODGE = "Dodged a %s attack", PARRY = "Parried a %s attack", BLOCK = "Blocked a %s attack", MISS = "Missed me with a %s attack", RESIST = "Resisted a %s spell",
+	IMMUNE = "Immune to a %s attack", ABSORB = "Absorbed a %s attack" }
 local GAP, TICK, HOLD, SECONDS, LOW, HIGH, LONGEST = 1, 0.2, 30, 5, 3, 15, 255
 local OWN = "Announce (only you): "
 local SAMPLE_EACH = { { "DODGE" }, { "PARRY" }, { "BLOCK", 245 }, { "BLOCK", false, true }, { "MISS" }, { "MISS", false, false, 16 }, { "RESIST", false, false, 16 },
@@ -32,7 +32,7 @@ local KICK_SAMPLE, DEF_SAMPLE, DEF_LEAST = "Shadow Bolt", { "Shield Wall", 12 },
 local LOCK = { WAIT = 0.3, MERGE = 0.5, FRESH = 1, MOST = 8, EARLY = 0.05, LEAST = 1.5, LONGEST = 15, SAMPLE = { "Fizzle", "Kick", 8, 5, "Lightning Bolt" } }
 local GROUND = { CAST = 8177, AURA = 8178, SLOT = 4, SECS = 45, NEAR = 0.4, FAR = 1.6, AFTER = 0.15, KEEP = 2, MOST = 16, SETTLE = 1, END = 0.5,
 	SCAN = 40, LONG = 10, SLACK = 0.5, STOP = 0.3, SHORT = 0.2, TRACE = "Grounding trace: ", SAMPLE = { "Polymorph", "Fizzle", "Frostbolt", "Mage", 1.5 },
-	UNITS = { "player", "party1", "party2", "party3", "party4" }, PARTY = { party1 = true, party2 = true, party3 = true, party4 = true } }
+	UNITS = { "player", "party1", "party2", "party3", "party4" }, PARTY = { party1 = true, party2 = true, party3 = true, party4 = true }, MELEE = { WARRIOR = "warrior", ROGUE = "rogue" } }
 local SCHOOLS = { [1] = "Physical", [2] = "Holy", [4] = "Fire", [8] = "Nature", [16] = "Frost", [32] = "Shadow", [64] = "Arcane" }
 local LABELS = { kicks = "Announce your interrupts", lockout = "Announce when you are interrupted", grounding = "Announce grounded spells" }
 local LISTEN = { { "UNIT_SPELLCAST_INTERRUPTED", "lock", "player", "ground" }, { "UNIT_SPELLCAST_CHANNEL_STOP", "lock", "player", "ground" }, { "LOSS_OF_CONTROL_ADDED", "lock" },
@@ -239,9 +239,10 @@ local function Schools(batch, kind, count)
 	elseif #list == 1 and list[list[1]] == count then
 		return list[1]
 	end
-	local order = {}
+	local order, covered = {}, 0
 	for index, school in ipairs(list) do
 		order[index] = { school, list[school], index }
+		covered = covered + list[school]
 	end
 	table.sort(order, function(a, b)
 		if a[2] ~= b[2] then
@@ -249,10 +250,17 @@ local function Schools(batch, kind, count)
 		end
 		return a[3] < b[3]
 	end)
-	local parts = {}
-	for index = 1, math.min(2, #order) do
-		local school, times = order[index][1], order[index][2]
-		parts[index] = times > 1 and ("%s x%d"):format(school, times) or school
+	local parts, rest = {}, 0
+	for index, entry in ipairs(order) do
+		local school, times = entry[1], entry[2]
+		if index > 2 then
+			rest = rest + times
+		else
+			parts[index] = (times > 1 or covered < count) and ("%s x%d"):format(school, times) or school
+		end
+	end
+	if rest > 0 then
+		parts[#parts + 1] = ("%d more"):format(rest)
 	end
 	return table.concat(parts, ", ")
 end
@@ -946,6 +954,8 @@ local function GroundText(found, names, hidden, who)
 		return GroundLine(names[1] .. " or " .. names[2], who)
 	elseif #found == 1 then
 		return Described(found[1])
+	elseif #found == 2 and #names == 1 then
+		return GroundLine(names[1] .. " or another spell", who)
 	end
 	return GroundLine(("one of %d enemy spells"):format(#found), who)
 end
@@ -1374,10 +1384,20 @@ local function Hear(unit, cast, spell)
 	local channel = start and start.channel or nil
 	local secs = start and not channel and now - start.at >= GROUND.SHORT and now - start.at or nil
 	local on = Aim(unit .. "target")
-	local class = who and Ask(UnitIsPlayer, unit) == true and Word(Ask(UnitClass, unit)) or nil
+	local class, kind = nil, nil
+	if Ask(UnitIsPlayer, unit) == true then
+		local ok, named, token = pcall(UnitClass, unit)
+		class, kind = ok and Word(named) or nil, ok and Word(token) or nil
+	end
+	if kind and GROUND.MELEE[kind] and not Finite(spell) then
+		Trace(("enemy cast hidden%s not counted, as a %s has no spell a Grounding Totem takes"):format(who and (" from " .. who) or "", GROUND.MELEE[kind]))
+		return
+	end
+	class = who and class or nil
 	local list = {}
 	for _, c in ipairs(G.casts) do
-		if (id and c.id == id) or (c.at == now and ((guid and c.guid == guid) or (not guid and not c.guid and c.who == who and (c.name == nil or name == nil or c.name == name)))) then
+		if (id and c.id == id) or (c.at == now and c.name == name and ((guid and c.guid == guid) or (not guid and not c.guid and c.who == who
+			and (c.unit == unit or Ask(UnitIsUnit, unit, c.unit) == true)))) then
 			c.name, c.secs, c.channel, c.on, c.class = c.name or name, c.secs or secs, c.channel or channel, c.on or on, c.class or class
 			if not IsSecret(c.veil) and IsSecret(veil) then
 				c.veil = veil
@@ -1387,7 +1407,7 @@ local function Hear(unit, cast, spell)
 			list[#list + 1] = c
 		end
 	end
-	list[#list + 1] = { at = now, name = name, who = who, far = far, id = id, guid = guid, on = on, veil = veil, class = class, secs = secs, channel = channel }
+	list[#list + 1] = { at = now, name = name, who = who, far = far, id = id, guid = guid, on = on, veil = veil, class = class, secs = secs, channel = channel, unit = unit }
 	while #list > GROUND.MOST do
 		G.droppedAt = list[1].at
 		table.remove(list, 1)
@@ -1611,6 +1631,9 @@ local function Report()
 	if S.veiled > 0 then
 		print(("Lines with a name the game hides, shown in your own chat window only: %d."):format(S.veiled))
 	end
+	if S.unveiled then
+		print("The game would not show a hidden name in your own chat window this session, so Only me shows the line a group's chat gets.")
+	end
 	if S.unmade then
 		print("The game would not make a timer frame, so a line held back waits for your next block, dodge, parry or miss.")
 	end
@@ -1684,6 +1707,7 @@ local function Test()
 		print(("%s (%s), sample lines shown only to you, never sent:"):format(LABELS.kicks, TO[choice]))
 		print("  " .. KickLine(KICK_SAMPLE))
 		print("  " .. KickLine(nil, LOCK.SAMPLE[1]))
+		print("The game hides most enemy casts and who stopped them, so a group's chat gets a line only for a spell it names. At Only me your own chat window names the spell, or shows the second line when it cannot.")
 		local kickTo, kickWhy = Channel(choice)
 		print(kickTo and ("Now it would go to %s."):format(PLACES[kickTo]) or ("Now nothing would be sent, as %s."):format(kickWhy))
 	end
