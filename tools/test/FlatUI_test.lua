@@ -56930,6 +56930,533 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local TK = { BACK = "0.027,0.027,0.035", EDGE = "0.478,0.039,0.063", CRIMSON = "0.784,0.063,0.180", NEARBLACK = string.format("%.3f,%.3f,%.3f", 15 / 255, 15 / 255, 15 / 255),
+		FLAT_EDGE = "0.000,0.000,0.000", EXTRA = { "FriendsTooltip", "GameNoHeaderTooltip", "GameSmallHeaderTooltip", "SettingsTooltip", "QuickKeybindTooltip" } }
+	function TK.dark(more)
+		local options = { ["windows.theme"] = "dark" }
+		for k, v in pairs(more or {}) do
+			options[k] = v
+		end
+		return { options = options }
+	end
+	function TK.rgb(c)
+		return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none"
+	end
+	function TK.edge(W, f)
+		local o = W.look(f)
+		return o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none"
+	end
+	function TK.glow(W, f)
+		local n, shown, alpha = 0, 0, nil
+		for _, t in ipairs(W.addonTextures) do
+			if t.owner == f and t.layer == "BACKGROUND" and t.sublevel == -8 and #t.points == 2 then
+				n = n + 1
+				alpha = t.alpha
+				if t.shown then
+					shown = shown + 1
+				end
+			end
+		end
+		return n, shown, alpha
+	end
+	function TK.wrong(W, alpha, names)
+		local list = {}
+		for _, name in ipairs(names or TIPS) do
+			local f = W.tips[name] and W.tips[name].frame or W.env[name]
+			local back = W.backdropOn(f)
+			local n, shown, a = TK.glow(W, f)
+			if not (back and back.shown and back.color and TK.rgb(back.color) == TK.BACK and near(back.color[4], alpha) and TK.edge(W, f) == TK.EDGE and n == 4 and shown == 4
+				and near(a, 0.22)) then
+				list[#list + 1] = name .. " " .. (back and back.color and (TK.rgb(back.color) .. "@" .. tostring(back.color[4])) or "none") .. " " .. TK.edge(W, f) .. " glow " .. n .. "/" .. shown
+					.. "@" .. tostring(a)
+			end
+		end
+		return list
+	end
+	function TK.fill(back)
+		local grad = back and back.gradient
+		if grad and grad[2].r == grad[3].r and grad[2].g == grad[3].g and grad[2].b == grad[3].b and grad[2].a == grad[3].a then
+			return { grad[2].r, grad[2].g, grad[2].b, grad[2].a }
+		end
+		return back and not grad and back.color or nil
+	end
+	function TK.flat(W)
+		local list = {}
+		for _, name in ipairs(TIPS) do
+			local f = W.tips[name].frame
+			local fill = TK.fill(W.backdropOn(f))
+			local _, shown = TK.glow(W, f)
+			if not (fill and TK.rgb(fill) == TK.NEARBLACK and near(fill[4], 0.7) and TK.edge(W, f) == TK.FLAT_EDGE and shown == 0) then
+				list[#list + 1] = name .. " " .. (fill and (TK.rgb(fill) .. "@" .. tostring(fill[4])) or "none") .. " " .. TK.edge(W, f) .. " glow " .. shown
+			end
+		end
+		return list
+	end
+	function TK.extras(W)
+		local made = {}
+		for _, name in ipairs(TK.EXTRA) do
+			local t, tr = W.B(W.env.UIParent, nil, { name = name, hidden = true, width = 200, height = 100 })
+			tr.fname = name
+			W.env[name] = t
+			local slice, sr = W.B(t, nil, {})
+			tr.NineSlice = slice
+			local pieces = {}
+			for _, key in ipairs(PIECES) do
+				local p = W.R(slice, nil, {})
+				sr.regions[#sr.regions + 1] = p
+				sr[key] = p
+				pieces[#pieces + 1] = p
+			end
+			made[name] = { frame = t, raw = tr, pieces = pieces }
+		end
+		return made
+	end
+
+	local D = started({ saved = TK.dark() })
+	local wrong = TK.wrong(D, 0.94)
+	check("tooltips: Starcaller Dark Side: all six tooltips are #070709 at 94% with a #7A0A10 edge and a red glow at 22%", #wrong == 0 and #D.errors == 0 and #D.violations == 0,
+		table.concat(wrong, "; ") .. table.concat(D.errors, "|"))
+	local game = D.tips.GameTooltip.frame
+	D.rawOf[game].IsMouseOver = function() return true end
+	D.blizzard(function() game:Show() end)
+	D.frame(10)
+	local _, _, over = TK.glow(D, game)
+	D.rawOf[game].IsMouseOver = function() return false end
+	D.frame(10)
+	local _, _, rest = TK.glow(D, game)
+	check("tooltips: Starcaller Dark Side: the glow is 42% while the mouse is over the tooltip and 22% again after", near(over, 0.42) and near(rest, 0.22), tostring(over) .. " " .. tostring(rest))
+	D.change("chat.tipOpacity", 100)
+	local full = TK.wrong(D, 1)
+	D.change("chat.tipShading", "Lighter at the top")
+	local shaded = D.backdropOn(game).gradient ~= nil
+	D.change("chat.tipShading", "Flat")
+	D.change("chat.tipOpacity", 70)
+	check("tooltips: Starcaller Dark Side: Tooltip opacity 100 gives 100%, and the shading still applies", #full == 0 and shaded, table.concat(full, "; "))
+	D.change("windows.theme", "Flat")
+	D.flush()
+	local flat = TK.flat(D)
+	check("tooltips: back to Flat: near black at 70%, the plain edge and no glow, with no reload", #flat == 0 and #D.errors == 0 and #D.violations == 0, table.concat(flat, "; "))
+	local F = started()
+	local glows = 0
+	for _, name in ipairs(TIPS) do
+		glows = glows + TK.glow(F, F.tips[name].frame)
+	end
+	check("tooltips: Flat from the start: the tooltips are as before and no glow is made", #TK.flat(F) == 0 and glows == 0 and F.line("Chat and tooltips") == "Chat and tooltips: on, 13 styled",
+		glows .. " " .. tostring(F.line("Chat and tooltips")))
+
+	local Q = started({ saved = TK.dark() })
+	Q.mob("Creature-elite", "elite")
+	Q.fill("GameTooltip", 0, { 0.64, 0.21, 0.93 })
+	local item = TK.edge(Q, Q.tips.GameTooltip.frame)
+	Q.hideTip("GameTooltip")
+	local plain = TK.edge(Q, Q.tips.GameTooltip.frame)
+	Q.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-elite" })
+	local elite = TK.edge(Q, Q.tips.GameTooltip.frame)
+	Q.hideTip("GameTooltip")
+	check("tooltips: Starcaller Dark Side: an item keeps its quality edge and an Elite its gold, and the hidden tooltip has the #7A0A10 edge again",
+		item == "0.640,0.210,0.930" and elite == "1.000,0.820,0.000" and plain == TK.EDGE and TK.edge(Q, Q.tips.GameTooltip.frame) == TK.EDGE, item .. " " .. elite .. " " .. plain)
+	local O = started({ saved = TK.dark({ ["chat.tipOwn"] = true, ["chat.tipBorder"] = "ff00ff00" }) })
+	O.fill("GameTooltip", 1, nil)
+	local own = TK.edge(O, O.tips.GameTooltip.frame)
+	O.hideTip("GameTooltip")
+	check("tooltips: Starcaller Dark Side: Own border colour still wins over the theme edge", own == "0.000,1.000,0.000" and TK.edge(O, O.tips.GameTooltip.frame) == "0.000,1.000,0.000"
+		and #O.errors == 0, own)
+
+	local C = started()
+	function TK.owned(W)
+		local n = 0
+		for _, name in ipairs(TIPS) do
+			n = n + #wowned(W, W.tips[name].frame)
+		end
+		return n
+	end
+	local textures = TK.owned(C)
+	C.combat = true
+	C.change("windows.theme", "Starcaller Dark Side")
+	C.flush()
+	local made = TK.owned(C) == textures
+	local back = C.backdropOn(C.tips.GameTooltip.frame)
+	local painted = back and TK.rgb(back.color) == TK.BACK and TK.edge(C, C.tips.GameTooltip.frame) == TK.EDGE
+	C.endCombat()
+	C.flush()
+	local n, shown = TK.glow(C, C.tips.GameTooltip.frame)
+	check("tooltips: a theme change in a fight makes nothing on the tooltips and repaints them at once, and the glow comes after the fight", made and painted and n == 4 and shown == 4 and #C.violations == 0
+		and #C.errors == 0, tostring(made) .. " " .. tostring(painted) .. " " .. n .. "/" .. shown .. " " .. table.concat(C.violations, "|"))
+
+	local X = world({ saved = TK.dark() })
+	local extra = TK.extras(X)
+	X.login()
+	X.flush()
+	local skinned = TK.wrong(X, 0.94, TK.EXTRA)
+	local faded = true
+	for _, name in ipairs(TK.EXTRA) do
+		for _, piece in ipairs(extra[name].pieces) do
+			faded = faded and X.rawOf[piece].alpha == 0
+		end
+	end
+	check("tooltips: Starcaller Dark Side: the friends, options, key binding and header-less tooltips take the palette and the glow, with the game's art faded",
+		#skinned == 0 and faded and #X.errors == 0 and #X.violations == 0, table.concat(skinned, "; ") .. table.concat(X.errors, "|"))
+	X.change("windows.theme", "Flat")
+	X.flush()
+	local back2 = true
+	for _, name in ipairs(TK.EXTRA) do
+		local _, lit = TK.glow(X, extra[name].frame)
+		back2 = back2 and X.state(extra[name].frame) == "hb" and lit == 0
+		for _, piece in ipairs(extra[name].pieces) do
+			back2 = back2 and X.rawOf[piece].alpha == 1
+		end
+	end
+	check("tooltips: back to Flat: the friends, options, key binding and header-less tooltips have the game's art back", back2 and #X.errors == 0 and #X.violations == 0)
+	local Y = world()
+	local yextra = TK.extras(Y)
+	Y.login()
+	Y.flush()
+	local none = true
+	for _, name in ipairs(TK.EXTRA) do
+		none = none and Y.state(yextra[name].frame) == "." and Y.rawOf[yextra[name].pieces[1]].alpha == 1
+	end
+	check("tooltips: Flat: the friends, options, key binding and header-less tooltips are left to the game and the status count is unchanged",
+		none and Y.line("Chat and tooltips") == "Chat and tooltips: on, 13 styled" and #Y.errors == 0, tostring(Y.line("Chat and tooltips")))
+end)
+
+TOC.guard(function()
+	local BK = { HOSTILE = "0.722,0.125,0.184", WARLOCK = "0.608,0.349,0.910", TROUGH = "0.027,0.024,0.039", TROUGH_EDGE = "0.227,0.063,0.125" }
+	function BK.mid(W, bar)
+		for _, t in ipairs(W.addonTextures) do
+			if t.owner == bar and t.layer == "ARTWORK" and t.sublevel == 2 then
+				return t
+			end
+		end
+	end
+	function BK.main(W, bar)
+		local t = BK.mid(W, bar)
+		if not (t and t.shown) then
+			return "hidden"
+		end
+		return ("%.3f,%.3f,%.3f"):format(t.vertex[1], t.vertex[2], t.vertex[3])
+	end
+	function BK.units(W)
+		local who = {}
+		local env = W.env
+		env.UnitIsPlayer = function(u) local w = who[u] return w ~= nil and w.class ~= nil end
+		env.UnitClassBase = function(u) local w = who[u] return w and w.class end
+		env.UnitReaction = function(u) local w = who[u] return w and w.reaction end
+		env.UnitIsTapDenied = function() return false end
+		env.UnitSelectionColor = function(u) local c = who[u] and who[u].colour or { 1, 1, 1 } return c[1], c[2], c[3], 1 end
+		env.UnitClass = function(u) local w = who[u] return w and w.class, w and w.class end
+		env.RAID_CLASS_COLORS = { WARLOCK = setmetatable({ r = 0.58, g = 0.51, b = 0.79, a = 1 }, COLOUR_MT) }
+		W.mob("Creature-hostile", "normal", { token = "nameplate11" })
+		W.mob("Player-lock", "normal", { token = "nameplate12" })
+		W.mob("Creature-friend", "normal", { token = "nameplate13" })
+		who.nameplate11 = { reaction = 2, colour = { 1, 0, 0 } }
+		who.nameplate12 = { class = "WARLOCK", reaction = 5 }
+		who.nameplate13 = { reaction = 5, colour = { 0, 1, 0 } }
+		return who
+	end
+	local W = started({ saved = { options = { ["windows.theme"] = "dark" } } })
+	local who = BK.units(W)
+	local bar = W.tips.GameTooltip.bar
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	local hostile = BK.main(W, bar)
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Player-lock" })
+	local lock = BK.main(W, bar)
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-friend" })
+	local friend = BK.main(W, bar)
+	local o = W.look(bar)
+	local trough = o and W.backdropOn(bar)
+	check("tooltip health bar: Starcaller Dark Side: a hostile mob shows the crimson band, a warlock the violet band and a friendly NPC its reaction colour, over a #07060A trough with a #3A1020 edge",
+		hostile == BK.HOSTILE and lock == BK.WARLOCK and friend == "0.000,1.000,0.000" and o ~= nil and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) == BK.TROUGH_EDGE
+		and trough ~= nil and trough.color ~= nil and ("%.3f,%.3f,%.3f"):format(trough.color[1], trough.color[2], trough.color[3]) == BK.TROUGH and #W.errors == 0 and #W.violations == 0,
+		hostile .. " " .. lock .. " " .. friend .. " " .. (o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none") .. table.concat(W.errors, "|"))
+	who.nameplate12.class = SECRET
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Player-lock" })
+	local withheld = BK.main(W, bar)
+	who.nameplate12.class = "WARLOCK"
+	who.nameplate11.reaction = SECRET
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	local secretReaction = BK.main(W, bar)
+	who.nameplate11.reaction = 2
+	check("tooltip health bar: a withheld class or reaction leaves the flat fill with no band", withheld == "hidden" and secretReaction == "hidden" and #W.errors == 0,
+		withheld .. " " .. secretReaction)
+	W.change("chat.barHide", true)
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	local hidden = BK.main(W, bar)
+	W.change("chat.barHide", false)
+	W.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	W.change("windows.theme", "Flat")
+	W.flush()
+	o = W.look(bar)
+	check("tooltip health bar: hidden with the bar, and back to Flat: no band, the fill and the plain border as before", hidden == "hidden" and BK.main(W, bar) == "hidden" and o ~= nil
+		and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) == "0.000,0.000,0.000" and #W.errors == 0, hidden .. " " .. BK.main(W, bar))
+	local F = started()
+	BK.units(F)
+	F.fill("GameTooltip", 2, nil, { type = 2, guid = "Creature-hostile" })
+	check("tooltip health bar: Flat makes no band", BK.mid(F, F.tips.GameTooltip.bar) == nil and #F.errors == 0)
+end)
+
+TOC.guard(function()
+	local CK = { BACK = "0.027,0.027,0.035", EDGE = "0.478,0.039,0.063", CRIMSON = "0.784,0.063,0.180" }
+	function CK.edge(W, f)
+		local o = W.look(f)
+		return o and ("%.3f,%.3f,%.3f"):format(o.r, o.g, o.b) or "none"
+	end
+	function CK.hover(W, tab)
+		for _, t in ipairs(wowned(W, tab)) do
+			if t.layer == "HIGHLIGHT" then
+				return t
+			end
+		end
+	end
+	local W = started({ saved = { options = { ["windows.theme"] = "dark" } } })
+	local one, two = W.windows[1], W.windows[2]
+	local c = W.backdropOn(one.bg).color
+	check("chat window: Starcaller Dark Side: #070709 at the chat opacity, no 94% floor, with a #7A0A10 edge", ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) == CK.BACK and near(c[4], 0.6)
+		and CK.edge(W, one.bg) == CK.EDGE and #W.errors == 0 and #W.violations == 0, ("%.3f,%.3f,%.3f@%s"):format(c[1], c[2], c[3], tostring(c[4])) .. " " .. CK.edge(W, one.bg))
+	local plate, plateTwo = childOf(W, one.tab), childOf(W, two.tab)
+	local hover = CK.hover(W, one.tab)
+	local pb = W.backdropOn(plate).color
+	check("chat tabs: Starcaller Dark Side: the chosen tab is lit #C8102E, the others #7A0A10 on #070709, and the mouse over tints in #C8102E",
+		CK.edge(W, plate) == CK.CRIMSON and CK.edge(W, plateTwo) == CK.EDGE and ("%.3f,%.3f,%.3f"):format(pb[1], pb[2], pb[3]) == CK.BACK and hover ~= nil
+		and ("%.3f,%.3f,%.3f"):format(hover.color[1], hover.color[2], hover.color[3]) == CK.CRIMSON and near(hover.color[4], 0.25) and #wowned(W, one.tab) == 6,
+		CK.edge(W, plate) .. " " .. CK.edge(W, plateTwo))
+	W.rawOf[two.tab].selectedColorTable = { r = 1, g = 0.5, b = 1 }
+	W.game("FCFTab_UpdateColors", two.tab, true)
+	check("chat tabs: Starcaller Dark Side: a whisper tab keeps the colour the game gave it", CK.edge(W, plateTwo) == "1.000,0.500,1.000", CK.edge(W, plateTwo))
+	check("chat input box: Starcaller Dark Side: the input box has the #7A0A10 edge and makes nothing more", CK.edge(W, one.box) == CK.EDGE and #wowned(W, one.box) == 5, CK.edge(W, one.box))
+	W.ns.Set("chat.lookOwn", true)
+	W.ns.Set("chat.lookBorder", "ff00ff00")
+	W.ns.RefreshModule("chat")
+	W.flush()
+	local own = CK.edge(W, one.bg)
+	W.ns.Set("chat.lookOwn", false)
+	W.ns.RefreshModule("chat")
+	W.flush()
+	check("chat window: Starcaller Dark Side: Own border and background still sets the window edge", own == "0.000,1.000,0.000" and CK.edge(W, one.bg) == CK.EDGE, own)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	c = W.backdropOn(one.bg).color
+	hover = CK.hover(W, one.tab)
+	check("chat window, tabs and input box: back to Flat: near black at the chat opacity, plain edges, and the chosen tab and the mouse over in the highlight colour",
+		near(c[1], 15 / 255, 1e-3) and near(c[4], 0.6) and edge(W, one.bg) == PLAIN and edge(W, plate) == ACCENT_EDGE and edge(W, plateTwo) == "1.00,0.50,1.00" and edge(W, one.box) == PLAIN
+		and near(hover.color[1], ACCENT, 1e-3) and #W.errors == 0 and #W.violations == 0, edge(W, one.bg) .. " " .. edge(W, plate))
+end)
+
+TOC.guard(function()
+	local FK = { CRIMSON = "0.784,0.063,0.180", TINT = "0.478,0.039,0.063", BLUE = "0.510,0.773,1.000", TAG = "0.345,0.667,0.867", TEXT = "1.000,0.353,0.431" }
+	function FK.rgb(c)
+		return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none"
+	end
+	function FK.region(W, owner, more)
+		local p, pr = W.Rr(owner, nil, more)
+		pr.IsForbidden = function() return false end
+		local o = W.rawOf[owner]
+		o.regions[#o.regions + 1] = p
+		return p, pr
+	end
+	function FK.build(W)
+		local env, ui = W.env, W.env.UIParent
+		env.FRIENDS_BUTTON_TYPE_BNET = 2
+		env.FRIENDS_BNET_NAME_COLOR = setmetatable({ r = 0.510, g = 0.773, b = 1, a = 1 }, COLOUR_MT)
+		env.FRIENDS_BNET_BACKGROUND_COLOR = setmetatable({ r = 0, g = 0.694, b = 0.941, a = 0.05 }, COLOUR_MT)
+		local F = { rows = {} }
+		local tip = W.B(ui, nil, { name = "FriendsTooltip", hidden = true })
+		env.FriendsTooltip = tip
+		F.header = FK.region(W, tip, { kind = "FontString", name = "FriendsTooltipHeader" })
+		F.text = FK.region(W, tip, { kind = "FontString", name = "FriendsTooltipBroadcastText" })
+		F.icon = FK.region(W, tip, { name = "FriendsTooltipBroadcastIcon" })
+		env.FriendsTooltipHeader, env.FriendsTooltipBroadcastText, env.FriendsTooltipBroadcastIcon = F.header, F.text, F.icon
+		for i, kind in ipairs({ "bnet", "wow", "offline" }) do
+			local b, br = W.B(ui, nil, { name = "FriendsListButton" .. i, objectType = "Button" })
+			br.background = FK.region(W, b, { layer = "BACKGROUND" })
+			br.name = FK.region(W, b, { kind = "FontString" })
+			br.OnEnter = function()
+				W.rawOf[F.header]:SetTextColor(0.510, 0.773, 1)
+				W.rawOf[F.text]:SetTextColor(0.345, 0.667, 0.867)
+			end
+			F.rows[kind] = { button = b, raw = br, back = br.background, name = br.name }
+		end
+		env.FriendsFrame_UpdateFriendButton = function(button, data)
+			local r = W.rawOf[button]
+			r.buttonType = data.buttonType
+			if data.kind == "bnet" then
+				r.background:SetColorTexture(0, 0.694, 0.941, 0.05)
+				r.name:SetTextColor(0.510, 0.773, 1)
+			elseif data.kind == "wow" then
+				r.background:SetColorTexture(1, 0.82, 0, 0.05)
+				r.name:SetTextColor(1, 0.82, 0)
+			else
+				r.background:SetColorTexture(0.588, 0.588, 0.588, 0.05)
+				r.name:SetTextColor(0.5, 0.5, 0.5)
+			end
+		end
+		local inv, ir = W.B(ui, nil, { name = "FriendsFrameFriendInviteButton1", objectType = "Button" })
+		ir.Background = FK.region(W, inv, { layer = "BACKGROUND" })
+		ir.Name = FK.region(W, inv, { kind = "FontString" })
+		F.invite = { button = inv, back = ir.Background, name = ir.Name }
+		env.FriendsFrame_UpdateFriendInviteButton = function(button)
+			W.rawOf[button].Background:SetColorTexture(0, 0.694, 0.941, 0.05)
+			W.rawOf[button].Name:SetTextColor(0.510, 0.773, 1)
+		end
+		local frame, fr = W.B(ui, nil, { name = "FriendsFrameBattlenetFrame" })
+		env.FriendsFrameBattlenetFrame = frame
+		F.art, F.artRaw = FK.region(W, frame, { layer = "BACKGROUND" })
+		F.artRaw.file = "Interface\\FriendsFrame\\battlenet-friends-main"
+		fr.Tag = FK.region(W, frame, { kind = "FontString", layer = "ARTWORK" })
+		F.tag = fr.Tag
+		env.FriendsFrame_CheckBattlenetStatus = function()
+			W.rawOf[F.tag]:SetText("Jon|cff416380#1234|r")
+			W.rawOf[F.tag]:SetTextColor(0.345, 0.667, 0.867)
+		end
+		return F
+	end
+	function FK.paint(W, F)
+		W.game("FriendsFrame_UpdateFriendButton", F.rows.bnet.button, { buttonType = 2, kind = "bnet" })
+		W.game("FriendsFrame_UpdateFriendButton", F.rows.wow.button, { buttonType = 1, kind = "wow" })
+		W.game("FriendsFrame_UpdateFriendButton", F.rows.offline.button, { buttonType = 2, kind = "offline" })
+		W.game("FriendsFrame_UpdateFriendInviteButton", F.invite.button)
+		W.game("FriendsFrame_CheckBattlenetStatus")
+	end
+	function FK.row(W, row)
+		local back, name = W.rawOf[row.back], W.rawOf[row.name]
+		return FK.rgb(back.color) .. "@" .. ("%.2f"):format(back.color[4]) .. " " .. FK.rgb(name.textColour)
+	end
+	function FK.make(saved)
+		local W = world({ saved = saved })
+		local F = FK.build(W)
+		W.login()
+		W.flush()
+		FK.paint(W, F)
+		return W, F
+	end
+
+	local W, F = FK.make({ options = { ["windows.theme"] = "dark" } })
+	local bnet, wow, offline = FK.row(W, F.rows.bnet), FK.row(W, F.rows.wow), FK.row(W, F.rows.offline)
+	check("friends: Starcaller Dark Side: an online Battle.net row is tinted #7A0A10 at 18% and its name #C8102E; a WoW friend and an offline row keep the game's colours",
+		bnet == FK.TINT .. "@0.18 " .. FK.CRIMSON and wow == "1.000,0.820,0.000@0.05 1.000,0.820,0.000" and offline == "0.588,0.588,0.588@0.05 0.500,0.500,0.500"
+		and #W.errors == 0 and #W.violations == 0, bnet .. " | " .. wow .. " | " .. offline .. " " .. table.concat(W.errors, "|"))
+	W.blizzard(function() F.rows.bnet.button:OnEnter() end)
+	local art, tag = W.rawOf[F.art], W.rawOf[F.tag]
+	local icon = W.rawOf[F.icon]
+	check("friends: Starcaller Dark Side: the header art is tinted, the BattleTag crimson, and the tooltip header and broadcast crimson",
+		art.desaturated == true and FK.rgb(art.vertex) == FK.TINT and FK.rgb(tag.textColour) == FK.CRIMSON and tag.text == "Jon|cff7a0a10#1234|r"
+		and FK.rgb(W.rawOf[F.header].textColour) == FK.CRIMSON and FK.rgb(W.rawOf[F.text].textColour) == FK.TEXT and icon.desaturated == true and FK.rgb(icon.vertex) == FK.CRIMSON,
+		tostring(art.desaturated) .. " " .. FK.rgb(art.vertex) .. " " .. FK.rgb(tag.textColour) .. " " .. tostring(tag.text))
+	local invite = FK.row(W, F.invite)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	local inviteFlat = FK.row(W, F.invite)
+	W.game("FriendsFrame_UpdateFriendInviteButton", F.invite.button)
+	check("friends: a Battle.net invite row is tinted #7A0A10 at 18% with a #C8102E name in Starcaller Dark Side, and has the game's blue back in Flat",
+		invite == FK.TINT .. "@0.18 " .. FK.CRIMSON and inviteFlat == "0.000,0.694,0.941@0.05 " .. FK.BLUE and FK.row(W, F.invite) == inviteFlat
+		and #W.errors == 0 and #W.violations == 0, invite .. " | " .. inviteFlat)
+	bnet = FK.row(W, F.rows.bnet)
+	check("friends: back to Flat: the game's blue on the row, the header and the tooltip, with no reload",
+		bnet == "0.000,0.694,0.941@0.05 " .. FK.BLUE and art.desaturated == false and FK.rgb(art.vertex) == "1.000,1.000,1.000" and FK.rgb(tag.textColour) == FK.TAG
+		and tag.text == "Jon|cff416380#1234|r" and FK.rgb(W.rawOf[F.text].textColour) == FK.TAG and icon.desaturated == false and #W.errors == 0 and #W.violations == 0,
+		bnet .. " " .. tostring(tag.text))
+	local H = world({ saved = { options = { ["windows.theme"] = "dark" } } })
+	local HF = FK.build(H)
+	H.rawOf[HF.art].file = 136235
+	local own = FK.region(H, H.env.FriendsFrameBattlenetFrame, { layer = "BACKGROUND" })
+	H.ns.Own[own] = true
+	H.login()
+	H.flush()
+	FK.paint(H, HF)
+	check("friends: header art the game hands back as a file number is still found, and the addon's own backdrop next to it is left alone",
+		H.rawOf[HF.art].desaturated == true and FK.rgb(H.rawOf[HF.art].vertex) == FK.TINT and H.rawOf[own].desaturated ~= true
+		and FK.rgb(H.rawOf[own].vertex) == "1.000,1.000,1.000" and #H.errors == 0 and #H.violations == 0, tostring(H.rawOf[HF.art].desaturated))
+	local O, OF = FK.make({ options = { ["windows.theme"] = "dark", ["windows.social"] = false } })
+	local L, LF = FK.make({ options = {} })
+	check("friends: Friends, channels and raid off, or the Flat theme: nothing is painted", FK.row(O, OF.rows.bnet) == "0.000,0.694,0.941@0.05 " .. FK.BLUE
+		and FK.row(L, LF.rows.bnet) == "0.000,0.694,0.941@0.05 " .. FK.BLUE and O.rawOf[OF.tag].text == "Jon|cff416380#1234|r" and #O.errors == 0 and #L.errors == 0)
+	local S, SF = FK.make({ options = { ["windows.theme"] = "dark" } })
+	S.rawOf[SF.rows.bnet.name].fault.textColour = "secret"
+	S.game("FriendsFrame_UpdateFriendButton", SF.rows.bnet.button, { buttonType = 2, kind = "bnet" })
+	local secretName = S.rawOf[SF.rows.bnet.back].color
+	S.rawOf[SF.rows.bnet.name].fault.textColour = nil
+	S.game("FriendsFrame_UpdateFriendButton", SF.rows.bnet.button, { buttonType = SECRET, kind = "bnet" })
+	local secretType = S.rawOf[SF.rows.bnet.back].color
+	check("friends: a withheld name colour or button type leaves the row as the game drew it, and nothing is written on the game's frames",
+		FK.rgb(secretName) == "0.000,0.694,0.941" and FK.rgb(secretType) == "0.000,0.694,0.941" and #S.errors == 0 and #S.violations == 0, FK.rgb(secretName) .. " " .. FK.rgb(secretType))
+end)
+
+TOC.guard(function()
+	local function sized(saved, system)
+		local W = world({ saved = saved })
+		W.uiInner.width, W.uiInner.height = 1920, 1080
+		W.rawOf[W.env.ChatFrame1ButtonFrame].width = 29
+		local frame, box = W.env.ChatFrame1, W.env.ChatFrame1EditBox
+		W.rawOf[box].height = 40
+		W.blizzard(function()
+			box:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", -5, -2)
+			box:SetPoint("RIGHT", frame, "RIGHT", 8, 0)
+		end)
+		if system then
+			W.env.Enum.EditModeChatFrameSetting = { WidthHundreds = 0, WidthTensAndOnes = 1, HeightHundreds = 2, HeightTensAndOnes = 3 }
+			rawset(frame, "UpdateSystem", function() end)
+			rawset(frame, "SetPointBase", function() end)
+			rawset(frame, "IsSystemSettingDefault", function(_, key)
+				if W.chosen == "secret" then
+					return SECRET
+				end
+				return not (W.chosen and key == 2)
+			end)
+		end
+		W.login()
+		W.flush()
+		return W
+	end
+	local corner = { ChatFrame1 = { point = "BOTTOMLEFT", x = 0, y = 0 } }
+	local W = sized({ options = { ["windows.theme"] = "dark" }, movers = corner })
+	local raw = W.windows[1].raw
+	local fit = near(raw.width, 360) and near(raw.height, 375)
+	W.change("windows.theme", "Flat")
+	W.flush()
+	check("chat size: Starcaller Dark Side with the chat in the bottom left corner: the window, its tabs and the room for the buttons fill 21.2% by 37.8% of the screen, and Flat gives the game's size back",
+		fit and raw.width == 430 and raw.height == 120 and #W.errors == 0 and #W.violations == 0, tostring(raw.width) .. "x" .. tostring(raw.height) .. " " .. table.concat(W.errors, "|"))
+	local A = sized({ options = { ["windows.theme"] = "dark", ["chat.inputPlace"] = "above" }, movers = corner })
+	check("chat size: with the input box above the window the window leaves room for the box, so it stays inside the same area", near(A.windows[1].raw.height, 366)
+		and near(A.windows[1].raw.width, 360) and #A.errors == 0, tostring(A.windows[1].raw.height) .. " " .. table.concat(A.errors, "|"))
+	local M = sized({ options = { ["windows.theme"] = "dark" }, movers = { ChatFrame1 = { point = "BOTTOMLEFT", x = 20, y = 40 } } })
+	local N = sized({ options = {}, movers = corner })
+	check("chat size: the chat away from the corner, or the Flat theme, keeps the game's size", M.windows[1].raw.width == 430 and M.windows[1].raw.height == 120
+		and N.windows[1].raw.width == 430 and N.windows[1].raw.height == 120 and #M.errors == 0 and #N.errors == 0)
+	local E = sized({ options = { ["windows.theme"] = "dark" }, movers = { ChatFrame1 = { point = "BOTTOMLEFT", x = 0, y = 0 } } }, true)
+	local frame, er = E.env.ChatFrame1, E.windows[1].raw
+	local fitted = near(er.width, 360) and near(er.height, 375)
+	E.chosen = true
+	E.blizzard(function()
+		frame:SetSize(500, 200)
+		frame:UpdateSystem()
+	end)
+	E.flush()
+	local kept = er.width == 500 and er.height == 200
+	E.chosen = false
+	E.blizzard(function()
+		frame:SetSize(430, 120)
+		frame:UpdateSystem()
+	end)
+	E.flush()
+	check("chat size: a size saved in Edit Mode stays when Edit Mode puts its layout back, and a layout with the game's size is fitted again",
+		fitted and kept and near(er.width, 360) and near(er.height, 375) and #E.errors == 0 and #E.violations == 0,
+		tostring(er.width) .. "x" .. tostring(er.height) .. " " .. table.concat(E.errors, "|"))
+	E.spots().ChatFrame1 = { point = "BOTTOMLEFT", x = 20, y = 40 }
+	E.blizzard(function() frame:SetPointBase("BOTTOMLEFT", E.env.UIParent, "BOTTOMLEFT", 20, 40) end)
+	E.flush()
+	local away = er.width == 430 and er.height == 120
+	E.spots().ChatFrame1 = { point = "BOTTOMLEFT", x = 0, y = 0 }
+	E.blizzard(function() frame:SetPointBase("BOTTOMLEFT", E.env.UIParent, "BOTTOMLEFT", 0, 0) end)
+	E.flush()
+	check("chat size: moving the chat off the corner gives the game's size back at once, and moving it back fits it again", away and near(er.width, 360)
+		and near(er.height, 375) and #E.errors == 0 and #E.violations == 0, tostring(er.width) .. "x" .. tostring(er.height))
+	E.chosen = "secret"
+	E.blizzard(function() frame:UpdateSystem() end)
+	E.flush()
+	check("chat size: a withheld Edit Mode answer counts as the game's size, and nothing is written on the chat window", near(er.width, 360) and near(er.height, 375)
+		and #E.errors == 0 and #E.violations == 0)
+end)
+
+TOC.guard(function()
 	local W = started()
 	W.game("FCF_OpenTemporaryWindow")
 	W.flush()
@@ -91085,6 +91612,34 @@ TOC.guard(function()
 		local W = FH.chatStarted()
 		local ns = W.ns
 		T.env(W)
+		W.env.UnitClass = function(token)
+			if T.units[token] ~= nil then
+				return "Warlock", "WARLOCK", 9
+			end
+		end
+		W.env.RAID_CLASS_COLORS = { WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
+		local game = W.tips.GameTooltip
+		local name = game.lineRaw
+		local function rgb(c)
+			return c and ("%.2f,%.2f,%.2f"):format(c[1], c[2], c[3]) or "none"
+		end
+		T.units.mouseover = "player"
+		ns.Set("windows.theme", "dark")
+		ns.Set("chat.unitBorder", "class")
+		ns.Set("chat.nameClass", true)
+		T.unit(W, "GameTooltip", "mouseover", { r = 1, g = 0, b = 0 })
+		local darkName, darkEdge = rgb(name.textColour), T.edge(W, game.frame)
+		ns.Set("windows.theme", "flat")
+		T.unit(W, "GameTooltip", "mouseover", { r = 1, g = 0, b = 0 })
+		check("ms-chat: Starcaller Dark Side: a warlock's name line takes the class text colour #B07CFF and the border the warlock band violet; Flat gives the game's class colour to both",
+			darkName == "0.69,0.49,1.00" and darkEdge == "0.61,0.35,0.91" and rgb(name.textColour) == "0.53,0.53,0.93" and T.edge(W, game.frame) == "0.53,0.53,0.93"
+			and #W.errors == 0 and #W.violations == 0, darkName .. " " .. darkEdge .. " " .. rgb(name.textColour) .. " " .. table.concat(W.errors, "|"))
+	end)
+
+	TOC.guard(function()
+		local W = FH.chatStarted()
+		local ns = W.ns
+		T.env(W)
 		local sets = 0
 		W.tips.ItemRefTooltip.raw.scale = 0.9
 		local base = {}
@@ -105054,6 +105609,49 @@ TOC.guard(function()
 		ns.Set("chat.tipScale", 100)
 		drawing.draw(stage)
 		check("sdchat: tooltip: no violation or error", #W.violations == 0 and #W.errors == 0, table.concat(W.violations, " | "))
+	end)
+
+	TOC.guard(function()
+		local W, ns, drawing, stage, from = D.run("mock-tooltip", {})
+		local item, player = drawing.parts.item, drawing.parts.player
+		local bar = drawing.parts["chat.health"]
+		local function lit(r, g, b)
+			local n = 0
+			for _, t in ipairs(W.addonTextures) do
+				if t.owner == bar and t.shown and t.vertex and math.abs(t.vertex[1] - r) < 1e-3 and math.abs(t.vertex[2] - g) < 1e-3 and math.abs(t.vertex[3] - b) < 1e-3 then
+					n = n + 1
+				end
+			end
+			return n
+		end
+		ns.Set("windows.theme", "dark")
+		drawing.draw(stage)
+		local textures = #W.addonTextures
+		drawing.draw(stage)
+		check("sdchat: tooltip: Starcaller Dark Side: the three boxes are #070709 at 94%, the plain edge is #7A0A10, an item keeps its quality edge, and the enemy bar shows the crimson band",
+			D.shown(W, from, 0.027, 0.027, 0.035, 0.94) == 3 and D.same(D.edge(W, from, player).color, 0.478, 0.039, 0.063) and D.same(D.edge(W, from, item).color, 0.64, 0.21, 0.93)
+			and lit(0.722, 0.125, 0.184) >= 1 and #W.addonTextures == textures and #W.violations == 0 and #W.errors == 0,
+			D.shown(W, from, 0.027, 0.027, 0.035, 0.94) .. " " .. D.list(D.edge(W, from, player).color) .. " " .. lit(0.722, 0.125, 0.184))
+		ns.Set("windows.theme", "flat")
+		drawing.draw(stage)
+		check("sdchat: tooltip: back to Flat: near black at 70 percent, the plain border and no band", D.shown(W, from, 15 / 255, 15 / 255, 15 / 255, 0.7) == 3
+			and D.same(D.edge(W, from, player).color, 0, 0, 0) and lit(0.722, 0.125, 0.184) == 0 and #W.violations == 0 and #W.errors == 0, D.list(D.edge(W, from, player).color))
+		W.env.UnitClass = function() return "Warlock", "WARLOCK", 9 end
+		W.env.RAID_CLASS_COLORS = { WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
+		local title = W.env.UnitName and W.env.UnitName("player") or "Priestly"
+		ns.Set("chat.nameClass", true)
+		ns.Set("chat.tipOwn", true)
+		ns.Set("chat.tipBorder", "ff336699")
+		ns.Set("windows.theme", "dark")
+		drawing.draw(stage)
+		local darkName = D.font(W, from, title)
+		local darkColour = darkName and darkName.textColour
+		local darkEdge, itemEdge = D.edge(W, from, player).color, D.edge(W, from, item).color
+		ns.Set("windows.theme", "flat")
+		drawing.draw(stage)
+		check("sdchat: tooltip: Starcaller Dark Side: the player's name takes the class text colour #B07CFF and Own border colour sets the plain edge while the item keeps its quality edge; Flat keeps Own border colour too",
+			D.same(darkColour, 0.690, 0.486, 1) and D.same(darkEdge, 0.2, 0.4, 0.6) and D.same(itemEdge, 0.64, 0.21, 0.93) and D.same(D.edge(W, from, player).color, 0.2, 0.4, 0.6)
+			and #W.violations == 0 and #W.errors == 0, (darkColour and D.list(darkColour) or "none") .. " " .. D.list(darkEdge) .. " " .. D.list(itemEdge) .. " " .. D.list(D.edge(W, from, player).color))
 	end)
 
 	TOC.guard(function()
