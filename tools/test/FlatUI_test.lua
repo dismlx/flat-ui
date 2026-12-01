@@ -51205,7 +51205,7 @@ TOC.guard(function()
 	check("unit frames: and the game was never given a field to hold, a script or a call", silent(W), why(W))
 end)
 
-TOC.guard(function()
+TOC.kit(function()
 	local UB = { share = 0.9 }
 	function UB.hex(c)
 		return c and ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) or "-"
@@ -51323,6 +51323,10 @@ TOC.guard(function()
 		return n
 	end
 	FH.unitBand = UB
+end)
+
+TOC.guard(function()
+	local UB = FH.unitBand
 
 	local W = UB.world({}, true)
 	local P, T, Pet, M1, M2 = W.player, W.target, W.pet, W.members[1], W.members[2]
