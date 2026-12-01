@@ -3,7 +3,14 @@ local _, ns = ...
 ns.WhatsNewData = {
 	{
 		version = "0.5.59",
-		lines = {},
+		lines = {
+			"Edit Mode: Flat UI no longer switches the Edit Mode layout in use while you play on. Switching ran the game's own Edit Mode code as part of Flat UI's, which can make the game block Edit Mode with \"FlatUI has been blocked from an action only available to the Blizzard UI\". The \001Reload\002 of the moved-bars line still saves the layout named Flat UI and marks it as the one in use. If the game keeps your old layout in use after the reload, Flat UI does not ask again, and /flatui status says \"Edit Mode keeps the layout Flat UI but did not switch to it: choose Flat UI in Edit Mode to keep moved bars in a fight.\" /flatui giveback no longer switches layouts either; it names the layout to choose in Edit Mode.",
+			"Edit Mode: every \001Reload\002 of Flat UI now saves the bar changes waiting for the Edit Mode layout first: the welcome card, the options window, Home and the reload notice, as the moved-bars line already did, so those changes are kept whichever of them you press. With Edit Mode open or in a fight they skip that save without a word and still reload. A /reload you type still leaves the changes for the line.",
+			"Edit Mode: the moved-bars line now hides as soon as the Edit Mode window shows, also when the game's own setup of Edit Mode stops with an error. A bar Edit Mode does not keep is offered again only when you move it, not when its spot comes out a unit or two off after a reload, so the line no longer comes back at every reload for it. With only bars to give back, the line says \"Reload to give moved bars back to the Edit Mode layout.\"",
+			"Unit frames: \001Game's party and raid options\002 at \001Simple\002 now sets the game's options right before a reload or logout, never while you play on. Setting them ran the game's own party and raid frame code as part of Flat UI's, which can end in Lua errors from the game's party frames, such as one about outOfRange. /flatui status says \"set to Simple at the next reload\" until then, a value the game keeps its own way is remembered for the character and not written again at every login, and /flatui giveback puts them back at the next reload.",
+			"Action bars: the action bars the bar blocks or a ready-made look turn on in the game's options are now turned on right before the next reload, in one call and not through the game's settings, which ran the game's own action bar code as part of Flat UI's. The chat line says it \"turns on\" them \"at the next reload\", and /flatui giveback turns them off again at the next reload.",
+			"Taint scan: when the game blocks an action of Flat UI, the scan in /flatui status and /flatui taint now also checks the party and raid frames, the Edit Mode systems and the options of the game's party and raid frames, and names the add-on that changed any of them.",
+		},
 		rows = {},
 	},
 	{
