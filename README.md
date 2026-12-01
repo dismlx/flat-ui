@@ -56,11 +56,11 @@ The wiki also covers [getting started](https://github.com/dismlx/flat-ui/wiki/Ge
 | --- | --- |
 | `FlatUI/` | The addon: plain Lua 5.1, no libraries. |
 | `wiki/` | The wiki, published from `main`. |
-| `tools/test/` | `FlatUI_test.lua`, which runs the addon in a simulated client. |
+| `tools/test/` | `FlatUI_test.lua`, which runs the addon in a simulated client, and `shards.sh`, which runs it in parallel. |
 | `tools/dev/` | The code map and the scripts that make the data files and the wiki's settings pages. |
 | `extras/Provisions/` | Provisions, a small separate addon of consumable buttons. |
 | `media/` | Pictures for this page and CurseForge. |
-| `.github/workflows/` | The release and wiki workflows. |
+| `.github/workflows/` | The checks, release and wiki workflows. |
 
 ### Run the addon outside the game
 
@@ -71,6 +71,16 @@ lua5.4 tools/test/FlatUI_test.lua FlatUI
 ```
 
 The last line must say `N passed, 0 failed`.
+
+On one core the suite takes over half an hour. `tools/test/shards.sh` runs it in parallel: it shares the blocks of checks out over shards (8 unless you give a number), runs as many at once as you have cores, and merges their results into the same `FAIL` lines and last line as the serial run.
+
+```
+tools/test/shards.sh 8 4
+```
+
+The first number is the number of shards, the second how many run at once. The **Checks** workflow runs the same shards on GitHub for each pull request and each push to `main`: one job for the parse, Lua 5.1, comment and made-file checks, eight `suite` jobs, and a `checks` job that merges them. It fails if any check fails, a shard stops, or a block of checks ran in no shard or in two. A newer push to the same branch cancels the older run.
+
+Each `TOC.guard` block at the top level runs in one shard only, so it must not need anything another block makes. A block that only makes helpers or data for other blocks is a `TOC.setup`, which runs in every shard; a wrapper whose own code makes helpers for the blocks inside it is a `TOC.kit`, whose own code runs in every shard while its inner blocks are shared out. `tools/test/FlatUI_test_weights.txt` holds how long each block takes, so the shards come out even; the `checks` job keeps a fresh copy as the `suite-weights` artifact.
 
 ### Code map
 

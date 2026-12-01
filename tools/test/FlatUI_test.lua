@@ -85,6 +85,459 @@ function TOC.guard(fn)
 	end
 end
 
+TOC.kit, TOC.setup = TOC.guard, TOC.guard
+TOC.runStart = { value = 0, event = 0 }
+function TOC.closedMark()
+	return { value = TOC.closed or 0, event = TOC.shard and TOC.shard.ev or 0 }
+end
+function TOC.closedSince(mark)
+	local n = (TOC.closed or 0) - mark.value
+	if TOC.shard then
+		TOC.shard.adj = { mark = mark.event, value = n }
+	end
+	return n
+end
+function TOC.collect(name)
+	if TOC.shard then
+		return TOC.shard.collect(name)
+	end
+	return {}
+end
+
+do
+	local opt, at = {}, 2
+	local known = { plan = true, shard = true, merge = true, out = true, ["plan-file"] = true, shards = true, ["weights-out"] = true }
+	while not rawget(_G, "ADDON_DIR_OVERRIDE") and arg and arg[at] do
+		local name = arg[at]:match("^%-%-([%w%-]+)$")
+		assert(known[name], "unknown argument " .. arg[at])
+		opt[name] = assert(arg[at + 1], arg[at] .. " needs a value")
+		at = at + 2
+	end
+	local mode = opt.plan and "plan" or opt.shard and "shard" or opt.merge and "merge"
+	if mode then
+		local SH = { mode = mode, ev = 0, ord = 0, opaque = 0, seq = 0, seqHash = 2166136261, cur = {}, frames = {}, bases = {}, keyAt = {}, counts = {}, fails = {},
+			adjPass = {}, ran = {}, secs = {}, deltas = {}, digests = {}, collected = {}, seeds = {}, problems = {} }
+		TOC.shard = SH
+		local function fnv(h, s)
+			for j = 1, #s do
+				h = ((h ~ s:byte(j)) * 16777619) & 0xffffffff
+			end
+			return h
+		end
+		local function hex(h)
+			return ("%08x"):format(h)
+		end
+		local function text(v)
+			if math.type(v) == "integer" then
+				return ("%d"):format(v)
+			elseif type(v) == "number" then
+				return ("%.14g"):format(v)
+			end
+			return tostring(v)
+		end
+		local function dump(v, out)
+			local t = type(v)
+			if t == "table" then
+				out[#out + 1] = "{"
+				for key, value in pairs(v) do
+					out[#out + 1] = "["
+					dump(key, out)
+					out[#out + 1] = "]="
+					dump(value, out)
+					out[#out + 1] = ","
+				end
+				out[#out + 1] = "}\n"
+			elseif t == "string" then
+				out[#out + 1] = ("%q"):format(v)
+			elseif math.type(v) == "integer" then
+				out[#out + 1] = ("%d"):format(v)
+			elseif t == "number" then
+				out[#out + 1] = ("%.17g"):format(v)
+			elseif t == "boolean" then
+				out[#out + 1] = tostring(v)
+			else
+				error("a shard result cannot hold a " .. t)
+			end
+		end
+		local function save(path, value)
+			local out = { "return " }
+			dump(value, out)
+			local file = assert(io.open(path .. ".part", "w"))
+			file:write(table.concat(out))
+			file:close()
+			os.remove(path)
+			assert(os.rename(path .. ".part", path))
+		end
+		local function load(path)
+			local chunk = loadfile(path, "t", {})
+			local ok, value = false, nil
+			if chunk then
+				ok, value = pcall(chunk)
+			end
+			return ok and type(value) == "table" and value or nil
+		end
+		local here = debug.getinfo(1, "S").source:match("^@(.*)$") or ""
+		local WEIGHTS = (here:match("^(.*[/\\])") or "") .. "FlatUI_test_weights.txt"
+		local sources = {}
+		local function keyOf(info)
+			local where = info.source .. ":" .. info.linedefined
+			local base = SH.keyAt[where]
+			if not base then
+				local lines = sources[info.source]
+				if not lines then
+					lines = {}
+					local path = info.source:match("^@(.*)$")
+					local file = path and io.open(path)
+					if file then
+						for line in file:lines() do
+							lines[#lines + 1] = line
+						end
+						file:close()
+					end
+					sources[info.source] = lines
+				end
+				local parts = {}
+				for j = info.linedefined, math.min(info.linedefined + 4, info.lastlinedefined) do
+					parts[#parts + 1] = (lines[j] or ""):match("^%s*(.-)%s*$")
+				end
+				base = hex(fnv(2166136261, table.concat(parts, "\n")))
+				SH.keyAt[where] = base
+			end
+			SH.bases[base] = (SH.bases[base] or 0) + 1
+			return base .. "." .. SH.bases[base]
+		end
+		local function plan(n)
+			local weights, order, w, load, owner = {}, {}, {}, {}, {}
+			local file = io.open(WEIGHTS)
+			if file then
+				for line in file:lines() do
+					local key, secs = line:match("^(%S+)%s+(%d+%.?%d*)$")
+					if key then
+						weights[key] = math.max(1, math.floor(tonumber(secs) * 100 + 0.5))
+					end
+				end
+				file:close()
+			end
+			for o, f in ipairs(SH.frames) do
+				order[o] = o
+				w[o] = f.kind == "unit" and (weights[f.key] or 100) or 0
+			end
+			table.sort(order, function(a, b)
+				if w[a] ~= w[b] then
+					return w[a] > w[b]
+				end
+				return a < b
+			end)
+			for k = 1, n do
+				load[k] = 0
+			end
+			for _, o in ipairs(order) do
+				local best = 1
+				for k = 2, n do
+					if load[k] < load[best] then
+						best = k
+					end
+				end
+				owner[o] = best
+				load[best] = load[best] + w[o]
+			end
+			local h = SH.seqHash
+			for o = 1, #owner do
+				h = fnv(h, owner[o] .. ",")
+			end
+			return owner, hex(h), load
+		end
+		local function count(n, what)
+			n = math.tointeger(tonumber(n))
+			assert(n and n >= 1, what)
+			return n
+		end
+
+		if mode == "plan" then
+			SH.n = count(opt.plan, "--plan needs the number of shards")
+			assert(opt.out, "--plan needs --out FILE")
+		elseif mode == "shard" then
+			local k, n = opt.shard:match("^(%d+)/(%d+)$")
+			SH.k, SH.n = count(k, "--shard needs K/N"), count(n, "--shard needs K/N")
+			assert(SH.k <= SH.n, "--shard needs K/N with K at most N")
+			assert(opt.out and opt["plan-file"], "--shard needs --plan-file FILE and --out FILE")
+			SH.plan = assert(load(opt["plan-file"]), "no plan in " .. opt["plan-file"])
+			assert(SH.plan.n == SH.n, "the plan is for " .. tostring(SH.plan.n) .. " shards")
+			SH.owner = SH.plan.owner
+		else
+			SH.n = count(opt.shards, "--merge DIR needs --shards N")
+			SH.results = {}
+			for k = 1, SH.n do
+				local path = opt.merge .. "/shard-" .. k .. ".lua"
+				local r = load(path)
+				if r and r.complete == true then
+					SH.results[k] = r
+					for name, list in pairs(r.collected or {}) do
+						local seeds = SH.seeds[name] or {}
+						SH.seeds[name] = seeds
+						for _, item in ipairs(list) do
+							if seeds[item.k] == nil or item.e < seeds[item.k].e then
+								seeds[item.k] = item
+							end
+						end
+					end
+				else
+					SH.problems[#SH.problems + 1] = ("shard %d of %d left no complete result  -> %s"):format(k, SH.n, path)
+				end
+			end
+		end
+
+		function SH.collect(name)
+			if mode == "plan" then
+				return {}
+			elseif mode == "merge" then
+				local seeds = SH.seeds[name] or {}
+				return setmetatable({}, { __index = function(_, key)
+					local item = seeds[key]
+					if item and item.e < SH.ev then
+						return item.v
+					end
+				end })
+			end
+			assert(SH.collected[name] == nil, "TOC.collect: " .. name .. " is taken")
+			local list = {}
+			SH.collected[name] = list
+			return setmetatable({}, { __newindex = function(t, key, value)
+				list[#list + 1] = { k = key, v = value, e = SH.ev }
+				rawset(t, key, value)
+			end })
+		end
+
+		check = function(name, cond, detail)
+			local ctx, adj = SH.cur[#SH.cur], SH.adj
+			SH.adj = nil
+			if ctx and ctx.kind ~= "unit" then
+				ctx.digest = fnv(ctx.digest, (type(name) == "string" and name or type(name)) .. (cond and "\1" or "\0"))
+			end
+			local counted
+			if mode == "shard" then
+				counted = ctx ~= nil and ctx.own
+			elseif mode == "merge" then
+				counted = ctx == nil
+			end
+			if not counted then
+				return
+			end
+			local c = SH.counts[ctx and ctx.o or 0] or { 0, 0 }
+			SH.counts[ctx and ctx.o or 0] = c
+			SH.seq = SH.seq + 1
+			if cond then
+				passed = passed + 1
+				c[1] = c[1] + 1
+				if adj then
+					SH.adjPass[#SH.adjPass + 1] = { e = SH.ev, s = SH.seq, n = text(name), d = type(detail) == "string" and detail or nil, m = adj.mark, v = adj.value }
+				end
+			else
+				failed = failed + 1
+				c[2] = c[2] + 1
+				local tail = detail ~= nil and ("  -> " .. tostring(detail)) or ""
+				if mode == "shard" then
+					io.write("FAIL  ", name, tail, "\n")
+				end
+				SH.fails[#SH.fails + 1] = { e = SH.ev, s = SH.seq, n = text(name), t = tail, m = adj and adj.mark, v = adj and adj.value }
+			end
+		end
+
+		local guard = TOC.guard
+		local function frame(kind, fn)
+			if SH.opaque > 0 then
+				return guard(fn)
+			end
+			local info = debug.getinfo(fn, "S")
+			SH.ord = SH.ord + 1
+			SH.ev = SH.ev + 1
+			local o = SH.ord
+			local f = { kind = kind, line = info.linedefined, key = keyOf(info), from = SH.ev }
+			SH.frames[o] = f
+			SH.seqHash = fnv(SH.seqHash, kind .. " " .. f.key .. "\n")
+			local own = SH.owner ~= nil and SH.owner[o] == SH.k
+			if kind ~= "unit" or own then
+				local ctx = { o = o, own = own, kind = kind, digest = 2166136261 }
+				SH.cur[#SH.cur + 1] = ctx
+				if kind ~= "kit" then
+					SH.opaque = SH.opaque + 1
+				end
+				local closed, clock = TOC.closed or 0, os.clock()
+				guard(fn)
+				if kind ~= "kit" then
+					SH.opaque = SH.opaque - 1
+				end
+				SH.cur[#SH.cur] = nil
+				if kind == "unit" then
+					SH.ran[#SH.ran + 1] = o
+					SH.secs[o] = math.floor((os.clock() - clock) * 1000 + 0.5) / 1000
+					if (TOC.closed or 0) ~= closed then
+						SH.deltas[o] = (TOC.closed or 0) - closed
+					end
+				else
+					SH.digests[o] = ctx.digest
+				end
+			end
+			SH.ev = SH.ev + 1
+			f.to = SH.ev
+		end
+		TOC.guard = function(fn)
+			return frame("unit", fn)
+		end
+		TOC.kit = function(fn)
+			return frame("kit", fn)
+		end
+		TOC.setup = function(fn)
+			return frame("setup", fn)
+		end
+
+		function SH.finish()
+			if mode == "plan" then
+				local owner, hash, load = plan(SH.n)
+				local frames, units, total, most = {}, 0, 0, 0
+				for o, f in ipairs(SH.frames) do
+					frames[o] = { f.kind, f.line, f.key }
+					units = units + (f.kind == "unit" and 1 or 0)
+				end
+				for k = 1, SH.n do
+					total, most = total + load[k], math.max(most, load[k])
+				end
+				save(opt.out, { n = SH.n, count = SH.ord, seq = hex(SH.seqHash), hash = hash, owner = owner, load = load, frames = frames })
+				io.write(("plan: %d blocks of checks, %d of them shared out over %d shards, the heaviest shard %.0f s of %.0f s\n"):format(SH.ord, units, SH.n, most / 100, total / 100))
+				os.exit(0)
+			elseif mode == "shard" then
+				local same = SH.ord == SH.plan.count and hex(SH.seqHash) == SH.plan.seq
+				if not same then
+					failed = failed + 1
+					io.write(("FAIL  shards: this shard met other blocks of checks than its plan  -> %d blocks, the plan %d\n"):format(SH.ord, SH.plan.count))
+				end
+				io.write(("%d passed, %d failed\n"):format(passed, failed))
+				local collected = {}
+				for name, list in pairs(SH.collected) do
+					collected[name] = list
+				end
+				save(opt.out, { k = SH.k, n = SH.n, plan = SH.plan.hash, seq = hex(SH.seqHash), count = SH.ord, passed = passed, failed = failed, counts = SH.counts, ran = SH.ran,
+					secs = SH.secs, deltas = SH.deltas, digests = SH.digests, fails = SH.fails, adjPass = SH.adjPass, collected = collected, complete = true })
+				os.exit(failed == 0 and same and 0 or 1)
+			end
+			local owner, hash = plan(SH.n)
+			local seq, problems, fails = hex(SH.seqHash), SH.problems, {}
+			local runs, deltas, by = {}, {}, {}
+			local total = { passed, failed }
+			for _, item in ipairs(SH.fails) do
+				item.k = 0
+				fails[#fails + 1] = item
+			end
+			for k = 1, SH.n do
+				local r = SH.results[k]
+				if r then
+					local p, f = 0, 0
+					if r.k ~= k or r.n ~= SH.n then
+						problems[#problems + 1] = ("the result of shard %d says it is shard %s of %s"):format(k, tostring(r.k), tostring(r.n))
+					end
+					if r.plan ~= hash then
+						problems[#problems + 1] = ("shard %d ran another plan  -> %s, here %s"):format(k, tostring(r.plan), hash)
+					end
+					if r.seq ~= seq or r.count ~= SH.ord then
+						problems[#problems + 1] = ("shard %d met other blocks of checks  -> %s blocks, here %d"):format(k, tostring(r.count), SH.ord)
+					end
+					for o, c in pairs(r.counts or {}) do
+						p, f = p + c[1], f + c[2]
+						if owner[o] ~= k then
+							problems[#problems + 1] = ("shard %d counted checks of block %s, which is not its own"):format(k, tostring(o))
+						end
+					end
+					if p ~= r.passed or f ~= r.failed then
+						problems[#problems + 1] = ("the counts of shard %d do not add up"):format(k)
+					end
+					total[1], total[2] = total[1] + (r.passed or 0), total[2] + (r.failed or 0)
+					for _, o in ipairs(r.ran or {}) do
+						runs[o] = (runs[o] or 0) + 1
+						if owner[o] ~= k then
+							problems[#problems + 1] = ("shard %d ran block %d of line %d, which is not its own"):format(k, o, SH.frames[o] and SH.frames[o].line or 0)
+						end
+					end
+					for o, d in pairs(r.deltas or {}) do
+						deltas[o], by[o] = d, k
+					end
+					for o, f in ipairs(SH.frames) do
+						if f.kind ~= "unit" and (r.digests or {})[o] ~= SH.digests[o] then
+							problems[#problems + 1] = ("the %s of line %d gave other checks in shard %d than here"):format(f.kind, f.line, k)
+						end
+					end
+					for _, item in ipairs(r.fails or {}) do
+						item.k = k
+						fails[#fails + 1] = item
+					end
+					for _, item in ipairs(r.adjPass or {}) do
+						item.k, item.pass = k, true
+						fails[#fails + 1] = item
+					end
+				end
+			end
+			for o, f in ipairs(SH.frames) do
+				if f.kind == "unit" and runs[o] ~= 1 then
+					problems[#problems + 1] = ("block %d of line %d ran %d times over the shards"):format(o, f.line, runs[o] or 0)
+				end
+			end
+			local shown = {}
+			for _, item in ipairs(fails) do
+				local extra = 0
+				if item.m then
+					for o, d in pairs(deltas) do
+						local f = SH.frames[o]
+						if by[o] ~= item.k and f and f.from > item.m and f.to < item.e then
+							extra = extra + d
+						end
+					end
+				end
+				if extra ~= 0 then
+					if item.pass then
+						total[1], total[2] = total[1] - 1, total[2] + 1
+						item.t = item.d ~= nil and ("  -> " .. item.d) or ""
+					end
+					if item.t == "  -> " .. text(item.v) then
+						item.t = "  -> " .. text(item.v + extra)
+					end
+					item.pass = nil
+				end
+				if not item.pass then
+					shown[#shown + 1] = item
+				end
+			end
+			table.sort(shown, function(a, b)
+				if a.e ~= b.e then
+					return a.e < b.e
+				elseif a.k ~= b.k then
+					return a.k < b.k
+				end
+				return a.s < b.s
+			end)
+			for _, item in ipairs(shown) do
+				io.write("FAIL  ", item.n, item.t, "\n")
+			end
+			if total[1] + total[2] == 0 then
+				problems[#problems + 1] = "no check ran in any shard"
+			end
+			for _, problem in ipairs(problems) do
+				total[2] = total[2] + 1
+				io.write("FAIL  shards: ", problem, "\n")
+			end
+			if opt["weights-out"] and #problems == 0 then
+				local file = assert(io.open(opt["weights-out"], "w"))
+				for o, f in ipairs(SH.frames) do
+					if f.kind == "unit" then
+						file:write(("%s %.2f\n"):format(f.key, SH.results[owner[o]].secs[o] or 0))
+					end
+				end
+				file:close()
+			end
+			io.write(("%d passed, %d failed\n"):format(total[1], total[2]))
+			os.exit(total[2] == 0 and 0 or 1)
+		end
+	end
+end
+
 TOC.bagFunctions = { ToggleBackpack = true, ToggleBag = true, ToggleAllBags = true, OpenAllBags = true, OpenAllBagsMatchingContext = true, OpenBag = true, OpenBackpack = true,
 	CloseAllBags = true, CloseBag = true, CloseBackpack = true }
 function TOC.hooksBesideBags(W)
@@ -18201,7 +18654,7 @@ TOC.guard(function()
 end)
 
 local ALL_BUTTONS = {}
-TOC.guard(function()
+TOC.setup(function()
 	for _, entry in ipairs({ { "ActionButton", 12, "main" }, { "MultiBarBottomLeftButton", 12, "extra" }, { "MultiBarBottomRightButton", 12, "extra" }, { "MultiBarLeftButton", 12, "extra" },
 		{ "MultiBarRightButton", 12, "extra" }, { "MultiBar5Button", 12, "extra" }, { "MultiBar6Button", 12, "extra" }, { "MultiBar7Button", 12, "extra" },
 		{ "PetActionButton", 10, "pet" }, { "StanceButton", 10, "stance" }, { "PossessButton", 2, "stance" } }) do
@@ -21824,7 +22277,7 @@ do local PROBES = {
 		end
 		PROBES[#PROBES + 1] = probe
 	end end
-local covered = {}
+local covered = TOC.collect("covered")
 for _, P in ipairs(PROBES) do
 	TOC.guard(function()
 	local path, to, read, base, changed = P[1], P[2], P[3], P[4], P[5]
@@ -24384,7 +24837,7 @@ function TOC.sortLine(S, name)
 	end
 	return "none"
 end
-local WPROBED = {}
+local WPROBED = TOC.collect("WPROBED")
 for _, P in ipairs(W_PROBES) do
 	TOC.guard(function()
 	local path, to, read, base, changed = P[1], P[2], P[3], P[4], P[5]
@@ -37815,7 +38268,7 @@ TOC.guard(function()
 end)
 
 local suiteKit
-TOC.guard(function()
+TOC.kit(function()
 local function suite()
 
 local FRAC = { TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 }, LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 },
@@ -48519,7 +48972,7 @@ end
 TOC.guard(titles)
 end)
 
-TOC.guard(function()
+TOC.kit(function()
 local function ufWorld(opts)
 	opts = opts or {}
 	if opts.nameRoom ~= "fit" and (opts.saved == nil or type(opts.saved.options) == "table" or opts.saved.options == nil) then
@@ -51782,7 +52235,7 @@ TOC.guard(function()
 	end)
 end)
 
-TOC.guard(function()
+TOC.kit(function()
 	local K = { BOSS = "1.00,0.35,0.24", OFF = "hidden hidden hidden hidden hidden hidden" }
 	K.NONE = "hidden hidden hidden " .. PLAIN .. " hidden hidden"
 	function K.row(W, frame)
@@ -53748,7 +54201,7 @@ end)
 
 end)
 
-TOC.guard(function()
+TOC.kit(function()
 	local MAP_MASK = "ui-hud-minimap-frame-generic-mask"
 	local PIECES = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "Center" }
 	local BAGS = { "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot", "CharacterReagentBag0Slot", "KeyRingButton" }
@@ -55146,7 +55599,7 @@ TOC.guard(function()
 		tostring(micro) .. " | " .. tostring(bags) .. " | " .. tostring(fade))
 end)
 
-TOC.guard(function()
+TOC.kit(function()
 (function()
 local PIECES = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "Center" }
 local BORDER = { "TopLeftTexture", "BottomLeftTexture", "TopRightTexture", "BottomRightTexture", "LeftTexture", "RightTexture", "BottomTexture", "TopTexture" }
@@ -56823,7 +57276,7 @@ end
 TOC.guard(systems)
 end)
 
-TOC.guard(function()
+TOC.kit(function()
 local function xWorld(opts)
 	opts = opts or {}
 	local W = newWorld({ combat = opts.combat, saved = { options = { ["unitframes.nameRoom"] = "fixed" } } })
@@ -61238,7 +61691,7 @@ TOC.guard(function()
 	end)
 end)
 
-TOC.guard(function()
+TOC.kit(function()
 local PT = {}
 
 PT.SIDE = 232
@@ -70739,7 +71192,7 @@ function PT.runAll()
 	TOC.guard(PT.runTabs)
 	TOC.guard(PT.runCards)
 	TOC.guard(PT.runSamples)
-	TOC.guard(PT.runSetup)
+	TOC.kit(PT.runSetup)
 end
 
 PT.runAll()
@@ -77065,7 +77518,7 @@ TOC.guard(function()
 				and before.section == "In fights" and W.setting("trackers.gameIcon") ~= nil
 		end)())
 		check("the page: Game's own icon in fights is on by default", W.ns.Get("trackers.gameIcon") == true)
-		check("no call on a closed button was recorded anywhere in the whole run", (TOC.closed or 0) == CLOSED_AT_START and (TOC.closed or 0) == 0, tostring(TOC.closed))
+		check("no call on a closed button was recorded anywhere in the whole run", (TOC.closed or 0) == CLOSED_AT_START and TOC.closedSince(TOC.runStart) == 0, tostring(TOC.closedSince(TOC.runStart)))
 	end)
 
 	TOC.guard(function()
@@ -82146,7 +82599,7 @@ TOC.guard(function()
 		check("bxblocks: page: and nothing was written to a spot", spotKeys(W) == keys and K.allClean(W), spotKeys(W))
 	end)
 end)
-TOC.df = { closedAtStart = TOC.closed or 0 }
+TOC.df = { closedAtStart = TOC.closedMark() }
 function TOC.df.alone(opts)
 	opts.saved = opts.saved or {}
 	opts.saved.options = opts.saved.options or {}
@@ -84018,7 +84471,7 @@ TOC.guard(function()
 	end)())
 	check("defensives: the page has the switch, Place with its four choices, and Caster's name, all on by default but the choice, which starts above the player frame", K.ns.Get("defensives.enabled") == true and K.ns.Get("defensives.place") == "player" and K.ns.Get("defensives.caster") == true)
 	check("defensives: the main chunks of the four new files compile, so each has at most 200 locals and 60 upvalues in each function", loadfile(ADDON_DIR .. "/Defensives.lua") ~= nil and loadfile(ADDON_DIR .. "/Tracking.lua") ~= nil and loadfile(ADDON_DIR .. "/IconRow.lua") ~= nil and loadfile(ADDON_DIR .. "/CooldownData.lua") ~= nil)
-	check("defensives: no call on a closed button was recorded in any world of this section", (TOC.closed or 0) == TOC.df.closedAtStart, tostring((TOC.closed or 0) - TOC.df.closedAtStart))
+	check("defensives: no call on a closed button was recorded in any world of this section", TOC.closedSince(TOC.df.closedAtStart) == 0, tostring(TOC.closedSince(TOC.df.closedAtStart)))
 end)
 TOC.guard(function()
 	local DF = TOC.df
@@ -84289,7 +84742,7 @@ TOC.guard(function()
 		for _, X in ipairs(V) do
 			bad = bad + #X.violations + #X.errors
 		end
-		return bad == 0 and (TOC.closed or 0) == TOC.df.closedAtStart
+		return bad == 0 and TOC.closedSince(TOC.df.closedAtStart) == 0
 	end)())
 end)
 TOC.guard(function()
@@ -85611,7 +86064,7 @@ TOC.guard(function()
 		check("ms-ufpart: and on gives it back", V.rawOf[X.boss.power].alpha == 1 and MP.silent(V))
 	end)
 end)
-TOC.guard(function()
+TOC.setup(function()
 	local PC = {}
 	TOC.pc = PC
 	PC.guid = { "Player-1-0011", "Player-1-0012", "Player-1-0013", "Player-1-0014" }
@@ -86153,7 +86606,7 @@ TOC.guard(function()
 	Off.ns.PartyTest()
 	check("partycd: and with the page off the test says nothing", #Off.out == before, tostring(Off.out[#Off.out]))
 end)
-TOC.guard(function()
+TOC.setup(function()
 	local PC = TOC.pc
 	function TOC.pcshare(o)
 		o = o or {}
@@ -86904,7 +87357,7 @@ TOC.guard(function()
 		check("ms-items: with the windows off no level is shown", sword == nil or not sword.shown, IT.why(W))
 	end)
 end)
-TOC.guard(function()
+TOC.setup(function()
 	local EC = {}
 	TOC.ec = EC
 	EC.guid = {}
@@ -87363,7 +87816,7 @@ TOC.guard(function()
 	check("enemycd: nothing in this section broke a rule of the client", EC.ok(W), EC.why(W))
 end)
 
-TOC.guard(function()
+TOC.setup(function()
 	local PC = TOC.pc
 	function TOC.pcstyle(W, order, displayed)
 		for _, frame in ipairs(W.pc.frames) do
@@ -91764,7 +92217,7 @@ TOC.guard(function()
 	end)
 end)
 
-TOC.guard(function()
+TOC.setup(function()
 	local EC = TOC.ec
 	local EB = {}
 	TOC.eb = EB
@@ -92059,7 +92512,7 @@ TOC.guard(function()
 		and (EC.row(B, plate) == nil or EC.sweep(B, EC.row(B, plate), 1) == nil) and B.out[#B.out] == "Enemy cooldowns: sample icons for 8 seconds.", tostring(B.out[#B.out]))
 	check("enemybars: nothing in this section broke a rule of the client", EC.ok(W) and EC.ok(B), EC.why(W) .. EC.why(B))
 end)
-TOC.guard(function()
+TOC.setup(function()
 	local EC, EB = TOC.ec, TOC.eb
 	local AR = {}
 	TOC.ar = AR
@@ -97265,7 +97718,7 @@ TOC.guard(function()
 		check("useaction: stock buttons: a proc, a fight and a layout pass run no Update, UpdateAction, SetAttribute or Show on an action button", #touched == 0 and G.quiet(W), table.concat(touched, ","):sub(1, 200))
 	end)
 end)
-TOC.guard(function()
+TOC.setup(function()
 	local EC, EB = TOC.ec, TOC.eb
 	local ER = {}
 	TOC.er = ER
@@ -103603,7 +104056,7 @@ TOC.guard(function()
 end)
 
 local sdmoveWords = {}
-TOC.guard(function()
+TOC.setup(function()
 	local W = newWorld({ uiScale = 1, uiSize = true, cooldowns = true })
 	W.login()
 	W.flush()
@@ -111671,7 +112124,7 @@ TOC.guard(function()
 
 end)
 local EQ = {}
-TOC.guard(function()
+TOC.setup(function()
 	function EQ.item(id, quality, count, price, more)
 		local it = { id = id, quality = quality, count = count or 1, price = price or 0, link = "|cff9d9d9d|Hitem:" .. id .. "::::::::|h[Item " .. id .. "]|h|r", name = "Item " .. id }
 		for k, v in pairs(more or {}) do
@@ -114343,6 +114796,9 @@ TOC.guard(function()
 	check("warlock: Move earlier and Move later step over a spell kept in the order but not known now, so the panel order changes each time",
 		stepUp == "agony,corruption,haunt,drainlife" and WK.saved(R) == "corruption,agony,haunt,drainlife" and WK.ok(R), stepUp .. " / " .. WK.saved(R))
 end)
+if TOC.shard then
+	TOC.shard.finish()
+end
 io.write(("%d passed, %d failed\n"):format(passed, failed))
 if rawget(_G, "ADDON_DIR_OVERRIDE") then
 	return failed
