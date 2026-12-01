@@ -42,7 +42,7 @@ local status = {}
 local outlines = setmetatable({}, { __mode = "k" })
 local running
 local AREAS = { nameplates = true, actionbars = true, unitframes = true, hud = true, chat = true }
-local THEMED = { windows = "window", bags = "window", hud = "part", actionbars = "part" }
+local THEMED = { windows = "window", bags = "window", hud = "part", actionbars = "part", cooldowns = "part", consumebar = "part", trackers = "part", ownbuffs = "part" }
 local PREFIXES = { look = true, tip = true }
 local SUFFIXES = { Own = true, Border = true, Back = true, BackAlpha = true }
 local own = setmetatable({}, { __mode = "k" })
@@ -2635,6 +2635,9 @@ local function Apply(wasSpots)
 	end
 	if loggedIn and ns.CursorRingChanged then
 		ns.CursorRingChanged("general.cursorRing")
+	end
+	if loggedIn and ns.ThemeTitlesRepaint then
+		pcall(ns.ThemeTitlesRepaint)
 	end
 	if loggedIn and ns.LavaChanged then
 		ns.LavaChanged("general.lavaTimer")

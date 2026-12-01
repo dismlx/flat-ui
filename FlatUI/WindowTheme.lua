@@ -17,9 +17,9 @@ local GLOW = { SIZE = 8, REST = 0.22, OVER = 0.42, STEP = 0.1 }
 local SIDES = { "top", "bottom", "left", "right" }
 local FADES = { top = { "VERTICAL", true }, bottom = { "VERTICAL", false }, left = { "HORIZONTAL", false }, right = { "HORIZONTAL", true } }
 local REFRESH = { "windows", "bags", "hud", "chat", "trinkets", "nameplates", "warlock", "unitframes", "castbars", "threat", "healermana", "partycd", "defensives",
-	"datapanels" }
+	"datapanels", "swing", "charges" }
 local TITLE = { GREY = { 0.541, 0.529, 0.573 }, QUIET = { 0.722, 0.706, 0.745 }, LABEL = { 0.800, 0.788, 0.820 }, FONT = "GameFontNormalSmall",
-	ESCAPES = { "^|c%x%x%x%x%x%x%x%x", "^|r", "^|T.-|t", "^|A.-|a", "^|H.-|h", "^|h", "^|K.-|k", "^|n", "^||" } }
+	ESCAPES = { "^|c%x%x%x%x%x%x%x%x", "^|cn[^:|]*:", "^|r", "^|W", "^|w", "^|T.-|t", "^|A.-|a", "^|H.-|h", "^|h", "^|K.-|k", "^|n", "^||" } }
 
 local glows = setmetatable({}, { __mode = "k" })
 local titles = setmetatable({}, { __mode = "k" })
@@ -223,7 +223,7 @@ function ns.ThemePlain(text)
 	if ns.IsSecret(text) or type(text) ~= "string" then
 		return text
 	end
-	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|r", ""))
 end
 
 function ns.ThemeStock(path, dark)
@@ -268,12 +268,26 @@ function ns.ThemeWords(text, on, change)
 	words[text] = nil
 end
 
+local function Same(font, file, size, flags)
+	if type(font) ~= "table" or type(font.GetFont) ~= "function" then
+		return false
+	end
+	local ok, otherFile, otherSize, otherFlags = pcall(font.GetFont, font)
+	if not ok or ns.IsSecret(otherFile) or ns.IsSecret(otherSize) or ns.IsSecret(otherFlags) then
+		return false
+	end
+	return otherFile == file and otherSize == size and (otherFlags or "") == (flags or "")
+end
+
 local function Keep(text, rec)
 	local okFont, font = pcall(text.GetFontObject, text)
-	rec.font = okFont and font or nil
+	rec.font = okFont and not ns.IsSecret(font) and font or nil
 	local okFile, file, size, flags = pcall(text.GetFont, text)
-	rec.file = okFile and not ns.IsSecret(file) and file or nil
-	rec.size, rec.flags = size, flags
+	local usable = okFile and type(file) == "string" and not ns.IsSecret(file) and ns.Finite(size) and not ns.IsSecret(flags)
+	rec.file, rec.size, rec.flags = nil, nil, nil
+	if usable and not Same(rec.font, file, size, flags) then
+		rec.file, rec.size, rec.flags = file, size, type(flags) == "string" and flags or ""
+	end
 	local okColour, r, g, b, a = pcall(text.GetTextColor, text)
 	if okColour and ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
 		rec.r, rec.g, rec.b, rec.a = r, g, b, ns.Finite(a) and a or 1
@@ -293,8 +307,13 @@ local function TitlePaint(text, rec)
 		pcall(text.SetFontObject, text, TITLE.FONT)
 		if wanted ~= nil then
 			pcall(text.SetText, text, wanted)
+			rec.wrote = wanted
 		end
-		pcall(text.SetTextColor, text, TITLE.GREY[1], TITLE.GREY[2], TITLE.GREY[3], 1)
+		local r, g, b = ns.WindowTitleRGB()
+		if not (ns.Finite(r) and ns.Finite(g) and ns.Finite(b)) then
+			r, g, b = TITLE.GREY[1], TITLE.GREY[2], TITLE.GREY[3]
+		end
+		pcall(text.SetTextColor, text, r, g, b, 1)
 		return
 	end
 	if rec.painted ~= true then
@@ -303,7 +322,8 @@ local function TitlePaint(text, rec)
 	rec.painted = false
 	if rec.font ~= nil then
 		pcall(text.SetFontObject, text, rec.font)
-	elseif rec.file ~= nil then
+	end
+	if rec.file ~= nil then
 		pcall(text.SetFont, text, rec.file, rec.size, rec.flags)
 	end
 	if rec.r ~= nil then
@@ -326,9 +346,17 @@ function ns.ThemeTitle(text, given)
 		titles[text] = rec
 	end
 	rec.words = given
+	if given == nil and rec.painted == true then
+		local ok, now = pcall(text.GetText, text)
+		if ok and not ns.IsSecret(now) and type(now) == "string" and now ~= rec.wrote then
+			rec.text = now
+		end
+	end
 	TitlePaint(text, rec)
 	return rec
 end
+
+ns.ThemeTitleFont = TITLE.FONT
 
 function ns.ThemeTitlesRepaint()
 	for text, rec in pairs(titles) do

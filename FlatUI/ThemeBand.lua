@@ -200,13 +200,15 @@ end
 
 local function FromName(spellID)
 	if not named.built then
-		named.built = true
 		if type(ns.CombatSpells) == "table" then
 			for id, entry in pairs(ns.CombatSpells) do
 				local school = type(entry) == "table" and FromMask(entry.school) or nil
 				local name = school and NameOf(id)
-				if name and named.schools[name] == nil then
-					named.schools[name] = school
+				if name then
+					named.built = true
+					if named.schools[name] == nil then
+						named.schools[name] = school
+					end
 				end
 			end
 		end

@@ -114494,8 +114494,8 @@ TOC.guard(function()
 	end
 	local okChange = pcall(ns.ThemeChanged)
 	ns.RefreshModule, ns.CursorRingChanged = keepRefresh, keepRing
-	check("theme change: one list refreshes windows, bags, hud, chat, trinkets, nameplates, warlock, unit frames, cast bars, threat, healer mana, party cooldowns, defensives and data panels, and a failing cursor ring does not stop it",
-		okChange and table.concat(refreshed, ",") == "windows,bags,hud,chat,trinkets,nameplates,warlock,unitframes,castbars,threat,healermana,partycd,defensives,datapanels" and ringCalls == 1,
+	check("theme change: one list refreshes windows, bags, hud, chat, trinkets, nameplates, warlock, unit frames, cast bars, threat, healer mana, party cooldowns, defensives, data panels, swing timers and charges, and a failing cursor ring does not stop it",
+		okChange and table.concat(refreshed, ",") == "windows,bags,hud,chat,trinkets,nameplates,warlock,unitframes,castbars,threat,healermana,partycd,defensives,datapanels,swing,charges" and ringCalls == 1,
 		table.concat(refreshed, ","))
 
 	local words = { ns.ThemeTitleWords("Map & Quest Log"), ns.ThemeTitleWords("|cff8a8792Bags|r of Jon"), ns.ThemeTitleWords("|TInterface\\Icons\\Inv_Misc_Bag_08:12|t bank"),
@@ -114506,6 +114506,9 @@ TOC.guard(function()
 		words[1] == "MAP & QUEST LOG" and words[2] == "|cff8a8792BAGS|r OF JON" and words[3] == "|TInterface\\Icons\\Inv_Misc_Bag_08:12|t BANK" and words[4] == "|Hitem:6948::|h[HEARTHSTONE]|h"
 			and secretWords == nil and numberWords == nil and ns.ThemeUpper("abc") == "ABC" and ns.ThemePlain("|cffaabbccLevel 60|r Warlock") == "Level 60 Warlock" and plainCount == 1,
 		table.concat(words, " / "))
+	local named = { ns.ThemeUpper("level |cnIQ4:Sword|r ok"), ns.ThemeUpper("a |Wbc|w d"), ns.ThemePlain("|cnPURE_GREEN_COLOR:(+5)|r Stamina") }
+	check("titles: named colour codes and no-break codes stay as they are when upper-cased, and ThemePlain takes named colour codes out too",
+		named[1] == "LEVEL |cnIQ4:SWORD|r OK" and named[2] == "A |WBC|w D" and named[3] == "(+5) Stamina" and ns.ThemeTitleFont == "GameFontNormalSmall", table.concat(named, " / "))
 
 	check("theme colours: in Starcaller Dark Side titles are #8A8792, headers the accent, body text #F2F0FF, quiet text #B8B4BE and labels #CCC9D1, and the stock cursor ring colour is the accent",
 		E.rgb(ns.WindowTitleRGB()) == "0.541,0.529,0.573" and E.rgb(ns.ThemeHeaderRGB()) == "0.784,0.063,0.180" and E.rgb(ns.ThemeBodyRGB()) == "0.949,0.941,1.000"
@@ -114543,6 +114546,34 @@ TOC.guard(function()
 	game:SetText("Pet")
 	ns.ThemeWords(game, false)
 	D.change("windows.theme", "Starcaller Dark Side")
+	local sized = holder:CreateFontString(nil, "OVERLAY")
+	sized.IsForbidden = function() return false end
+	sized:SetFontObject("GameFontHighlight")
+	sized:SetFont("Fonts\\ARIALN.TTF", 15, "OUTLINE")
+	sized:SetText("Item finder")
+	ns.ThemeTitle(sized, { dark = "Finder", flat = "Item finder" })
+	local bare = holder:CreateFontString(nil, "OVERLAY")
+	bare.IsForbidden = function() return false end
+	bare:SetText("Bags")
+	ns.ThemeTitle(bare)
+	bare:SetText("Bags of Jon")
+	ns.ThemeTitle(bare)
+	local bareDark = bare.text
+	ns.Set("windows.titleOwn", true)
+	ns.ThemeTitlesRepaint()
+	local ownR, ownG, ownB = ns.Colour("windows.titleColour")
+	local ownColour = E.rgb(sized.textColour[1], sized.textColour[2], sized.textColour[3]) == E.rgb(ownR, ownG, ownB)
+	ns.Set("windows.titleOwn", false)
+	ns.ThemeTitlesRepaint()
+	local greyAgain = E.rgb(sized.textColour[1], sized.textColour[2], sized.textColour[3]) == "0.541,0.529,0.573"
+	D.change("windows.theme", "Flat")
+	local sizedBack = sized.fontObject == "GameFontHighlight" and type(sized.font) == "table" and sized.font[1] == "Fonts\\ARIALN.TTF" and sized.font[2] == 15 and sized.font[3] == "OUTLINE"
+		and sized.text == "Item finder"
+	local bareBack = bare.text
+	D.change("windows.theme", "Starcaller Dark Side")
+	check("titles: an own title with its own font size gets that size back in Flat, a title you chose a colour for keeps it in the dark, and a title registered without words follows the window's newest text",
+		sizedBack and ownColour and greyAgain and bareDark == "BAGS OF JON" and bareBack == "Bags of Jon" and E.ok(D),
+		tostring(sizedBack) .. tostring(ownColour) .. tostring(greyAgain) .. " " .. tostring(bareDark) .. " " .. tostring(bareBack) .. " " .. E.why(D))
 	check("titles: an own title takes the dark words, the small font and the grey, and a change of Theme to Flat gives its font, colour and text back",
 		darkTitle and flatTitle, darkWhy .. " / " .. tostring(title.text) .. " " .. tostring(title.fontObject))
 	check("theme words: ThemeWords rewrites a text once, gives the game's text back when it is still ours, and leaves a text the game wrote since",
@@ -114572,6 +114603,24 @@ TOC.guard(function()
 	check("theme paint: in Starcaller Dark Side a HUD outline takes the dark edge and backing but keeps its own backing alpha; a window outline is held at 94%; the panel tone is #12080A",
 		back(hudLine) == "0.027,0.027,0.035,0.200" and edge(hudLine) == "0.478,0.039,0.063,1.000" and back(winLine) == "0.027,0.027,0.035,0.940"
 			and back(panelLine) == "0.071,0.031,0.039,0.940" and edge(panelLine) == "0.478,0.039,0.063,1.000", back(hudLine) .. " " .. back(winLine) .. " " .. back(panelLine))
+	local tintFrame = E.bar(D)
+	local tinted = ns.SetOutlineArea(ns.Outline(tintFrame, tintFrame), "hud")
+	ns.SetOutlineColour(tinted, 0.2, 0.6, 1)
+	local centre, centreOk = {}, true
+	for _, key in ipairs({ "cooldowns", "consumebar", "trackers", "ownbuffs" }) do
+		local cell = E.bar(D)
+		local line = ns.SetOutlineArea(ns.Outline(cell, cell), key)
+		ns.SetOutlineAlpha(line, nil, 0.07)
+		centre[#centre + 1] = key .. "=" .. edge(line) .. "/" .. back(line)
+		centreOk = centreOk and edge(line) == "0.478,0.039,0.063,1.000" and back(line) == "0.027,0.027,0.035,0.070"
+	end
+	local flatFrame = F.env.CreateFrame("Frame", nil, F.env.UIParent)
+	local flatHud = F.ns.SetOutlineArea(F.ns.Outline(flatFrame, flatFrame), "hud")
+	local flatCell = F.ns.SetOutlineArea(F.ns.Outline(flatFrame, flatFrame), "cooldowns")
+	local border = E.rgb(F.ns.BorderRGB()) .. ",1.000"
+	check("theme paint: in Starcaller Dark Side a HUD outline with its own colour keeps it, the cooldown, consumable, tracker and own buff cells take the dark edge and keep their own backing alpha; in Flat HUD and cooldown outlines keep the general border",
+		edge(tinted) == "0.200,0.600,1.000,1.000" and centreOk and edge(flatHud) == border and edge(flatCell) == border,
+		edge(tinted) .. " " .. table.concat(centre, " ") .. " " .. edge(flatHud) .. " " .. edge(flatCell) .. " " .. border)
 
 	local kit = ns.WindowKit
 	local kitOk = type(kit) == "table"
