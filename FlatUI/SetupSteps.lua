@@ -918,6 +918,7 @@ ns.SETUP_STEPS = {
 	} },
 	{ id = "win-look", area = "Windows", title = "Window look and controls", draw = "mock-window", built = true, rows = {
 		{ "windows.theme", "o", "mock-window" },
+		{ "windows.palette", "o", "mock-window" },
 		{ "windows.opacity", "c", "mock-window" },
 		{ "windows.panel", "c", "mock-window" },
 		{ "windows.accent", "c", "mock-window" },

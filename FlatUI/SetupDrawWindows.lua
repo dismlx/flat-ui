@@ -403,7 +403,7 @@ local function BuildWindow(stage)
 	BuildArt(S, root)
 	local parts = S.parts
 	parts["windows.enabled"], parts["windows.opacity"] = root, win.frame
-	parts["windows.theme"] = win.frame
+	parts["windows.theme"], parts["windows.palette"] = win.frame, win.frame
 	parts["windows.panel"], parts["windows.buttons"], parts["windows.accent"] = S.accept.frame, S.accept.frame, S.accept.frame
 	parts["windows.crop"], parts["windows.portrait"] = S.slots[1].icon, S.portrait
 	parts["windows.tabs"], parts["windows.scroll"], parts["windows.checks"] = S.tabs[1].frame, S.scroll, S.check.frame
