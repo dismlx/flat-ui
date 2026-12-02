@@ -59,8 +59,8 @@ The **General** tab holds the merchant, loot and trainer errands.
 
 **Spell ranks**:
 
-- **Put new ranks on your bars** (on): after training, a line at the top of the screen offers the new ranks for your action bars. Its **Uprank and reload** button puts them on and reloads the interface in the same click; **Later** puts the line away. Macros, items, the ranks you keep and a lower rank beside a higher one of the same spell stay as they are. The **New spell ranks line** box of `/flatui move` places the line.
-- **Keep a rank on your bars** keeps the rank you pick where it is, as `/flatui rank` does. **Stop keeping a rank** takes it off that list.
+- **Put new ranks on your bars** (on): after training, a line at the top of the screen offers the new ranks for your action bars. Its **Uprank and reload** button puts them on and reloads the interface in the same click; **Later** puts the line away until you learn a higher rank of a spell on your bars, or put a lower rank on a button it did not name. For a rank you keep low on purpose, such as Earth Shock Rank 1 as a cheap interrupt, **Keep Rank 1** keeps it where it is from now on; when the line names more than one rank, **Keep a rank** opens a menu of them and **All of these**, which Escape or a click elsewhere closes. Chat then names what is kept and how to have a new rank offered for it again. Macros, items, the ranks you keep and a lower rank beside a higher one of the same spell stay as they are. The **New spell ranks line** box of `/flatui move`, as wide as the line, places it.
+- **Keep a rank on your bars** keeps the rank you pick where it is, as `/flatui rank` and the line's Keep button do, for every character on your account. **Stop keeping a rank** takes it off that list, and the line offers its new rank again at once.
 - **Uprank your bars now** shows the line at once, as `/flatui uprank` does.
 - **Lines about learned spells** handles the game's lines that start with "You have learned" or "You have unlearned": **As the game has it**, **Hidden**, or **One line in their place** (the default), which names what was learned a moment after the last.
 

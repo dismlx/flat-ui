@@ -119779,6 +119779,466 @@ TOC.guard(function()
 	clean(W, "train all")
 end)
 
+TOC.setup(function()
+	local RK = {}
+	EQ.RK = RK
+	RK.BOOK = { { 8042, "Earth Shock", "Rank 1" }, { 8044, "Earth Shock", "Rank 2" }, { 8045, "Earth Shock", "Rank 3" }, { 8056, "Frost Shock", "Rank 1" },
+		{ 8058, "Frost Shock", "Rank 2" }, { 548, "Lightning Bolt", "Rank 3" }, { 915, "Lightning Bolt", "Rank 4" } }
+	RK.BACK_ONE = "To have its new rank offered again, pick it in Stop keeping a rank on the Quests and levelling tab of the Errands page, or type /flatui rank %d."
+	RK.BACK_SOME = "To have a new rank offered again for one of them, pick it in Stop keeping a rank on the Quests and levelling tab of the Errands page, or type /flatui rank and its spell link."
+	function RK.world(bar, height, book)
+		local W = suiteKit.mw({ cooldowns = true, beforeLoad = EQ.client, height = height, saved = suiteKit.opt({ ["errands.enabled"] = true, ["bags.enabled"] = false }) })
+		RK.stub(W, bar, book)
+		W.advance(1.5)
+		W.out = {}
+		return W
+	end
+	function RK.login(from, bar)
+		local W = suiteKit.mwBefore({ cooldowns = true, beforeLoad = EQ.client, saved = from.env.FlatUIDB, char = from.env.FlatUICharDB }, function(V)
+			RK.stub(V, bar)
+		end)
+		W.advance(1.5)
+		W.out = {}
+		return W
+	end
+	function RK.stub(W, bar, book)
+		local env, rk = W.env, { bar = {}, tip = { lines = {} } }
+		W.rk = rk
+		env.GetActionInfo = function(n) local id = rk.bar[n] if id then return "spell", id end end
+		env.GetCursorInfo = function() if rk.held then return "spell", 1, "spell", rk.held end end
+		env.ClearCursor = function() rk.held = nil end
+		env.PickupSpell = function(id) rk.held = id end
+		env.C_Spell.PickupSpell = env.PickupSpell
+		env.PlaceAction = function(n) if rk.held then rk.bar[n], rk.held = rk.held, nil end end
+		local tip = rk.tip
+		env.GameTooltip = { IsForbidden = function() return false end, SetOwner = function(_, owner) tip.lines, tip.owner = {}, owner end,
+			SetText = function(_, text) tip.lines[#tip.lines + 1] = text end, AddLine = function(_, text) tip.lines[#tip.lines + 1] = text end,
+			Show = function() tip.shown = true end, Hide = function() tip.shown = false end, IsOwned = function(_, f) return tip.owner == f end,
+			IsShown = function() return tip.shown == true end }
+		for _, s in ipairs(book or RK.BOOK) do
+			W.addSpell(s[1], { name = s[2], subtext = s[3] })
+		end
+		for slot, id in pairs(bar or {}) do
+			rk.bar[slot] = id
+		end
+	end
+	function RK.notice(W)
+		return W.ns.ErrandsRanksNotice()
+	end
+	function RK.label(W, frame)
+		local raw = frame and W.rawOf[frame]
+		local fs = raw and raw.fonts and raw.fonts[1]
+		return fs and fs.text
+	end
+	function RK.ids(W)
+		local lists, list = W.env.FlatUIDB.errands, {}
+		for id, on in pairs(lists and lists.ranks or {}) do
+			if on == true then
+				list[#list + 1] = id
+			end
+		end
+		table.sort(list)
+		return table.concat(list, ",")
+	end
+	function RK.rect(W, frame)
+		if not frame then
+			return "none"
+		end
+		local l, b, w, h = W.rectOf(W.rawOf[frame])
+		return ("%s,%s %sx%s"):format(tostring(l), tostring(b), tostring(w), tostring(h))
+	end
+	function RK.point(W, frame)
+		local l, b, w, h = W.rectOf(W.rawOf[frame])
+		W.cursor = { l + w / 2, b + h / 2 }
+	end
+	function RK.hover(W, frame)
+		if frame then
+			RK.point(W, frame)
+			W.rawOf[frame].scripts.OnEnter(frame)
+		end
+	end
+	function RK.click(W, frame)
+		if not frame then
+			return
+		end
+		local raw = W.rawOf[frame]
+		RK.point(W, frame)
+		W.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+		raw.scripts.OnMouseDown(frame, "LeftButton")
+		raw.scripts.OnMouseUp(frame, "LeftButton")
+	end
+	function RK.menu(W)
+		local N = RK.notice(W)
+		local m = N and N.menu
+		local out = {}
+		if m and EQ.shown(W, m.frame) then
+			for _, line in ipairs(m.lines) do
+				if W.rawOf[line].shown then
+					out[#out + 1] = RK.label(W, line)
+				end
+			end
+		end
+		return table.concat(out, "|")
+	end
+	function RK.line(W, text)
+		local N = RK.notice(W)
+		for _, line in ipairs(N and N.menu and N.menu.lines or {}) do
+			if W.rawOf[line].shown and RK.label(W, line) == text then
+				return line
+			end
+		end
+	end
+	function RK.text(W)
+		local N = RK.notice(W)
+		local raw = N and W.rawOf[N.frame]
+		local fs = raw and raw.fonts and raw.fonts[1]
+		return fs and fs.text or "", fs and fs:GetStringWidth() or 0
+	end
+	function RK.fits(W)
+		local N = RK.notice(W)
+		if not (N and N.keep) then
+			return false
+		end
+		local _, width = RK.text(W)
+		local l, _, w = W.rectOf(W.rawOf[N.frame])
+		local kl, _, kw = W.rectOf(W.rawOf[N.keep])
+		local ll = W.rectOf(W.rawOf[N.later])
+		local ul, _, uw = W.rectOf(W.rawOf[N.uprank])
+		return w == math.ceil(width) + 124 + 60 + 88 + 4 + 30 and kw == 88 and kl + kw + 4 == ll and ul + uw + 4 == l + w and kl == l + 10 + math.ceil(width) + 12
+	end
+	function RK.overlay(W)
+		local N = RK.notice(W)
+		local raw = N and W.rawOf[N.overlay]
+		return raw ~= nil and raw.parent == N.uprank and raw.shown and RK.rect(W, N.overlay) == RK.rect(W, N.uprank) and raw.attributes.type == "macro"
+	end
+	function RK.said(W)
+		local text = table.concat(W.out, "|")
+		W.out = {}
+		return text
+	end
+	function RK.quiet(W)
+		return #W.violations == 0 and #W.errors == 0
+	end
+	function RK.why(W)
+		return table.concat(W.violations, "|") .. table.concat(W.errors, "|")
+	end
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local W = RK.world({ [1] = 8042 })
+	W.ns.ErrandsUprankNow(1)
+	local N = RK.notice(W)
+	local keep = N and N.keep
+	check("spell ranks: with one rank named, the line has Keep Rank 1 left of Later, and its width takes the text and all three buttons",
+		RK.label(W, keep) == "Keep Rank 1" and EQ.shown(W, keep) and RK.fits(W) and RK.overlay(W), tostring(RK.label(W, keep)) .. " " .. RK.rect(W, N and N.frame) .. " " .. RK.rect(W, keep))
+	RK.hover(W, keep)
+	local tip = table.concat(W.rk.tip.lines, " / ")
+	check("spell ranks: its tooltip names the rank it keeps, for every character on the account, and how to have its new rank offered again",
+		tip == "Keep Rank 1 / Keeps Earth Shock (Rank 1) on your bars from now on, for every character on your account, so this line no longer offers a new rank for it. / " .. RK.BACK_ONE:format(8042), tip)
+	W.out = {}
+	RK.click(W, keep)
+	local said = RK.said(W)
+	check("spell ranks: Keep Rank 1 keeps that rank by its spell ID for the whole account, hides the line and says so, and how to have its new rank offered again",
+		RK.ids(W) == "8042" and not EQ.shown(W, N.frame) and said == "Flat UI: Earth Shock (Rank 1) stays on your bars from now on, for every character on your account. " .. RK.BACK_ONE:format(8042)
+		and W.env.FlatUICharDB.errandsRanksLater == nil and RK.quiet(W), RK.ids(W) .. " " .. said .. RK.why(W))
+	local kept, offered = W.ns.ErrandsRanksKept(), W.ns.ErrandsRankCandidates()
+	local listed = false
+	for _, row in ipairs(offered) do
+		listed = listed or row[1] == 8042
+	end
+	local rank, uprank = W.slash("rank"), W.slash("uprank")
+	check("spell ranks: what the line kept is listed by Stop keeping a rank and /flatui rank, Keep a rank on your bars and /flatui uprank leave it out, and the status counts it",
+		#kept == 1 and kept[1][1] == 8042 and kept[1][2] == "Earth Shock (Rank 1)" and not listed and rank == "Flat UI: ranks kept on your bars: Earth Shock (Rank 1)."
+		and uprank == "Flat UI: no button on your bars needs a new rank." and has(W.status(), "Spell ranks: offers new ranks for your bars after training (1 kept)"), rank .. " " .. uprank .. " " .. #kept .. " " .. tostring(listed) .. " " .. W.status())
+	W.out = {}
+	local ok, message = W.ns.ErrandsRankUnkeep(8042)
+	check("spell ranks: Stop keeping a rank brings the offer back at once, with Keep Rank 1 on it",
+		ok == true and message == "Flat UI: Earth Shock (Rank 1) is replaced again when a higher rank is known." and RK.ids(W) == "" and EQ.shown(W, N.frame)
+		and RK.label(W, keep) == "Keep Rank 1" and RK.overlay(W) and RK.quiet(W), tostring(message) .. RK.why(W))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local W = RK.world({ [1] = 8042, [2] = 8056, [3] = 548 })
+	W.ns.ErrandsUprankNow(1)
+	local N = RK.notice(W)
+	local keep = N and N.keep
+	RK.hover(W, keep)
+	local tip = table.concat(W.rk.tip.lines, " / ")
+	check("spell ranks: with three ranks named, the button reads Keep a rank, and its tooltip says to pick one or All of these, for every character on the account, and how to have a new rank offered again",
+		RK.label(W, keep) == "Keep a rank" and RK.fits(W) and tip == "Keep a rank / Pick a rank, or All of these, to keep on your bars from now on, for every character on your account. This line no longer offers a new rank for what you keep. / " .. RK.BACK_SOME, tip)
+	RK.click(W, keep)
+	local m = N and N.menu
+	local ml, mb, mw, mh = W.rectOf(W.rawOf[m and m.frame or N.frame])
+	local kl, kb = W.rectOf(W.rawOf[keep or N.later])
+	local ul, _, uw = W.rectOf(W.rawOf[N.uprank])
+	check("spell ranks: Keep a rank opens a menu under the buttons with the three ranks in the order the line names them and All of these; nothing is kept yet and the tooltip makes room",
+		RK.menu(W) == "Earth Shock (Rank 1)|Frost Shock (Rank 1)|Lightning Bolt (Rank 3)|All of these" and ml == kl and mb + mh == kb - 4 and ml + mw == ul + uw and mh == 4 + 4 * 26
+		and RK.ids(W) == "" and not W.rk.tip.shown and RK.said(W) == "", RK.menu(W) .. " " .. RK.rect(W, m and m.frame))
+	local opened = RK.menu(W) ~= ""
+	RK.click(W, keep)
+	check("spell ranks: a second click on Keep a rank closes the menu", opened and RK.menu(W) == "" and RK.ids(W) == "")
+	RK.click(W, keep)
+	local reopened = RK.menu(W) ~= ""
+	W.cursor = { 5, 5 }
+	W.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	check("spell ranks: a click elsewhere closes the menu and keeps nothing", reopened and m ~= nil and RK.menu(W) == "" and RK.ids(W) == "")
+	RK.click(W, keep)
+	local raw = m and W.rawOf[m.frame] or {}
+	local press = raw.scripts and raw.scripts.OnKeyDown
+	local ready = raw.keyboard == true and raw.propagate == true
+	if press then
+		press(m.frame, "W")
+	end
+	local passed = raw.propagate == true and RK.menu(W) ~= ""
+	if press then
+		press(m.frame, "ESCAPE")
+	end
+	check("spell ranks: Escape closes the menu and keeps nothing, and other keys still go to the game while it is open",
+		ready and passed and raw.propagate == false and raw.keyboard == false and RK.menu(W) == "" and RK.ids(W) == "" and RK.said(W) == "" and RK.quiet(W),
+		tostring(raw.keyboard) .. " " .. tostring(raw.propagate) .. " " .. RK.menu(W) .. RK.why(W))
+	RK.click(W, keep)
+	RK.click(W, RK.line(W, "Frost Shock (Rank 1)"))
+	local text = RK.text(W)
+	local said = RK.said(W)
+	check("spell ranks: picking one keeps only that rank, closes the menu, and the line names the other two, fitted, with the Uprank overlay still over Uprank",
+		RK.ids(W) == "8056" and RK.menu(W) == "" and text == "New ranks for 2 buttons: Earth Shock and Lightning Bolt." and RK.label(W, keep) == "Keep a rank" and RK.fits(W) and RK.overlay(W)
+		and said == "Flat UI: Frost Shock (Rank 1) stays on your bars from now on, for every character on your account. " .. RK.BACK_ONE:format(8056), text .. " " .. said)
+	RK.click(W, keep)
+	RK.click(W, RK.line(W, "All of these"))
+	said = RK.said(W)
+	check("spell ranks: All of these keeps the rest in one go, hides the line and names them in one line",
+		RK.ids(W) == "548,8042,8056" and not EQ.shown(W, N.frame) and said == "Flat UI: Earth Shock (Rank 1) and Lightning Bolt (Rank 3) stay on your bars from now on, for every character on your account. " .. RK.BACK_SOME
+		and RK.quiet(W), RK.ids(W) .. " " .. said .. RK.why(W))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local W = RK.world({ [1] = 8042, [73] = 8044 })
+	W.ns.ErrandsUprankNow(1)
+	local N = RK.notice(W)
+	local keep = N and N.keep
+	RK.click(W, keep)
+	check("spell ranks: two ranks of one spell on different stance pages are two lines of the menu", RK.text(W) == "New ranks for 2 buttons: Earth Shock."
+		and RK.menu(W) == "Earth Shock (Rank 1)|Earth Shock (Rank 2)|All of these", RK.menu(W))
+	RK.click(W, RK.line(W, "Earth Shock (Rank 1)"))
+	check("spell ranks: keeping Rank 1 leaves Rank 2 offered, and the button then reads Keep Rank 2", RK.ids(W) == "8042" and RK.text(W) == "New ranks for 1 button: Earth Shock."
+		and RK.label(W, keep) == "Keep Rank 2" and RK.fits(W), RK.text(W) .. " " .. tostring(RK.label(W, keep)))
+	local V = RK.world({ [1] = 8042, [2] = 8042 })
+	V.ns.ErrandsUprankNow(1)
+	local M = RK.notice(V)
+	RK.click(V, M and M.keep)
+	check("spell ranks: one rank on two buttons is one rank to keep: Keep Rank 1 keeps both", RK.ids(V) == "8042" and not EQ.shown(V, M.frame)
+		and RK.said(V) == "Flat UI: Earth Shock (Rank 1) stays on your bars from now on, for every character on your account. " .. RK.BACK_ONE:format(8042) and RK.quiet(V) and RK.quiet(W), RK.ids(V) .. RK.why(V) .. RK.why(W))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local W = RK.world({ [1] = 8042 })
+	W.ns.ErrandsUprankNow(1)
+	local N = RK.notice(W)
+	W.rk.bar[1] = 8045
+	W.fire("ACTIONBAR_SLOT_CHANGED", 1)
+	RK.click(W, N.keep)
+	check("spell ranks: a Keep pressed before the line has caught up with the bars keeps nothing and brings the line up to date",
+		N.keep ~= nil and RK.ids(W) == "" and not EQ.shown(W, N.frame) and RK.said(W) == "", RK.ids(W))
+	local V = RK.world({ [1] = 8042, [2] = 8056 })
+	V.ns.ErrandsUprankNow(1)
+	local M = RK.notice(V)
+	V.ns.ErrandsRankKeep(8056)
+	RK.click(V, M.keep)
+	check("spell ranks: a rank kept in the options while the line shows is not kept twice: the click brings the line up to date and opens no menu",
+		M.keep ~= nil and RK.ids(V) == "8056" and RK.text(V) == "New ranks for 1 button: Earth Shock." and RK.label(V, M.keep) == "Keep Rank 1" and RK.menu(V) == "" and RK.said(V) == "",
+		RK.text(V) .. " " .. RK.menu(V))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local W = RK.world({ [1] = 8042, [2] = 8056 })
+	W.ns.ErrandsUprankNow(1)
+	local N = RK.notice(W)
+	RK.click(W, N.later)
+	W.ns.ErrandsRankKeep(8042)
+	W.fire("LEARNED_SPELL_IN_SKILL_LINE", 915)
+	W.advance(3)
+	check("spell ranks: after a rank is kept, Later still holds the rest of the offer while nothing new for those buttons is learned",
+		W.env.FlatUICharDB.errandsRanksLater == "1:8045,2:8058" and not EQ.shown(W, N.frame), tostring(W.env.FlatUICharDB.errandsRanksLater))
+	W.addSpell(8063, { name = "Frost Shock", subtext = "Rank 3" })
+	W.fire("LEARNED_SPELL_IN_SKILL_LINE", 8063)
+	W.advance(3)
+	check("spell ranks: a new rank for a button on the bars brings the line back, with Keep for the rank that button holds",
+		EQ.shown(W, N.frame) and RK.text(W) == "New ranks for 1 button: Frost Shock." and RK.label(W, N.keep) == "Keep Rank 1", RK.text(W))
+	local V = RK.world({ [1] = 8042, [2] = 8056, [3] = 548 })
+	V.ns.ErrandsUprankNow(1)
+	local M = RK.notice(V)
+	RK.click(V, M.keep)
+	RK.click(V, RK.line(V, "Earth Shock (Rank 1)"))
+	RK.click(V, M.later)
+	V.fire("LEARNED_SPELL_IN_SKILL_LINE", 8045)
+	V.advance(3)
+	check("spell ranks: Later pressed after a keep holds what is left, and the kept rank is not offered again",
+		RK.ids(V) == "8042" and V.env.FlatUICharDB.errandsRanksLater == "2:8058,3:915" and not EQ.shown(V, M.frame), tostring(V.env.FlatUICharDB.errandsRanksLater))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local W = RK.world({ [1] = 8042, [2] = 8056, [3] = 548 })
+	W.ns.ErrandsUprankNow(1)
+	local N = RK.notice(W)
+	RK.click(W, N.keep)
+	local open = RK.menu(W) ~= ""
+	W.fire("PLAYER_REGEN_DISABLED")
+	local gone = not EQ.shown(W, N.frame) and N.menu ~= nil and not W.rawOf[N.menu.frame].shown
+	W.fire("PLAYER_REGEN_ENABLED")
+	check("spell ranks: a fight takes the line and its menu away, and the line comes back after it with the menu closed",
+		open and gone and EQ.shown(W, N.frame) and RK.menu(W) == "" and RK.overlay(W), tostring(open) .. tostring(gone))
+	W.out = {}
+	W.combat = true
+	RK.click(W, N.keep)
+	local said = RK.said(W)
+	W.combat = false
+	check("spell ranks: in a fight Keep keeps nothing, opens nothing and says why", N.keep ~= nil and said == "Flat UI: not in a fight. The line comes back after it." and RK.ids(W) == ""
+		and RK.menu(W) == "" and RK.quiet(W), said .. RK.why(W))
+	W.env.InputUtil = { IsGamepadUIEnabled = function() return true end }
+	RK.click(W, N.keep)
+	check("spell ranks: under the gamepad interface Keep keeps nothing and the line goes", N.keep ~= nil and RK.ids(W) == "" and not EQ.shown(W, N.frame) and RK.quiet(W), RK.why(W))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local W = RK.world()
+	W.ns.TestMode.On("slash")
+	W.out = {}
+	local N = RK.notice(W)
+	local keep = N and N.keep
+	local label = keep and W.rawOf[keep].fonts[1]
+	RK.hover(W, keep)
+	local tip = table.concat(W.rk.tip.lines, " / ")
+	RK.click(W, keep)
+	check("spell ranks: test mode's sample has Keep a rank too, greyed, says it is a sample, and a click on it keeps and opens nothing",
+		N ~= nil and EQ.shown(W, N.frame) and RK.text(W) == "New ranks for 3 buttons: Frostbolt, Fireball and 1 more." and RK.label(W, keep) == "Keep a rank" and label.alpha == 0.45
+		and tip == "Keep a rank / A sample of test mode. After training, this button keeps a rank the line names where it is on your bars, and the line no longer offers a new rank for it."
+		and RK.ids(W) == "" and RK.menu(W) == "" and RK.said(W) == "" and RK.quiet(W), tostring(RK.label(W, keep)) .. " " .. tip .. RK.why(W))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local W = RK.world({ [1] = 8042, [2] = 8056 })
+	W.spots().FlatUIUprankNotice = { point = "BOTTOM", x = 0, y = 30 }
+	W.ns.ErrandsUprankMoved()
+	W.ns.ErrandsUprankNow(1)
+	local N = RK.notice(W)
+	RK.click(W, N.keep)
+	local m = N.menu
+	local _, mb = W.rectOf(W.rawOf[m and m.frame or N.frame])
+	local _, kb, _, kh = W.rectOf(W.rawOf[N.keep or N.later])
+	check("spell ranks: with the line placed near the foot of the screen the menu opens above the buttons", m ~= nil and RK.menu(W) == "Earth Shock (Rank 1)|Frost Shock (Rank 1)|All of these"
+		and mb == kb + kh + 4 and RK.quiet(W), RK.rect(W, m and m.frame) .. " " .. RK.rect(W, N.keep) .. RK.why(W))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local bar, book, names = {}, {}, {}
+	for index = 1, 12 do
+		local name = "Spell " .. string.char(64 + index)
+		bar[index] = 70000 + 2 * index - 1
+		book[#book + 1] = { 70000 + 2 * index - 1, name, "Rank 1" }
+		book[#book + 1] = { 70000 + 2 * index, name, "Rank 2" }
+		names[#names + 1] = name .. " (Rank 1)"
+	end
+	local W = RK.world(bar, 480, book)
+	W.spots().FlatUIUprankNotice = { point = "CENTER", x = 0, y = 0 }
+	W.ns.ErrandsUprankMoved()
+	W.ns.ErrandsUprankNow(1)
+	local N = RK.notice(W)
+	RK.click(W, N and N.keep)
+	local m = N and N.menu
+	local _, _, sw, sh = W.rectOf(W.env.UIParent)
+	local inside, placed = m ~= nil, m ~= nil
+	local ml, mb, mw, mh = W.rectOf(W.rawOf[m and m.frame or N.frame])
+	local kl, kb = W.rectOf(W.rawOf[N.keep or N.later])
+	local ul, _, uw = W.rectOf(W.rawOf[N.uprank])
+	for index, line in ipairs(m and m.lines or {}) do
+		local l, b, w, h = W.rectOf(W.rawOf[line])
+		inside = inside and l >= 0 and b >= 0 and l + w <= sw and b + h <= sh
+		local column, row = math.floor((index - 1) / 7), (index - 1) % 7
+		placed = placed and l == ml + 4 + column * 276 and b + h == mb + mh - 4 - row * 26 and w == 272
+	end
+	check("spell ranks: with more ranks named than fit over or under the line, the menu takes a second column, ends with All of these, and stays on the screen",
+		RK.menu(W) == table.concat(names, "|") .. "|All of these" and inside and placed and mw == 556 and mh == 4 + 7 * 26 and ml + mw == ul + uw and mb + mh == kb - 4
+		and RK.ids(W) == "", RK.menu(W) .. " " .. RK.rect(W, m and m.frame) .. " " .. tostring(sw) .. "x" .. tostring(sh) .. " " .. tostring(kl))
+	RK.click(W, RK.line(W, "All of these"))
+	local said = RK.said(W)
+	check("spell ranks: All of these from that menu keeps all twelve and names four of them in chat",
+		RK.ids(W) == "70001,70003,70005,70007,70009,70011,70013,70015,70017,70019,70021,70023" and not EQ.shown(W, N.frame)
+		and said == "Flat UI: Spell A (Rank 1), Spell B (Rank 1), Spell C (Rank 1), Spell D (Rank 1) and 8 more stay on your bars from now on, for every character on your account. " .. RK.BACK_SOME and RK.quiet(W),
+		RK.ids(W) .. " " .. said .. RK.why(W))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local A = RK.world({ [1] = 8042, [2] = 8056 })
+	A.ns.ErrandsUprankNow(1)
+	local N = RK.notice(A)
+	RK.click(A, N and N.keep)
+	RK.click(A, RK.line(A, "Earth Shock (Rank 1)"))
+	local B = RK.login(A, { [1] = 8042, [2] = 8056 })
+	local M = RK.notice(B)
+	check("spell ranks: a rank kept from the line is still kept at the next login, where the line names only the rest, with Keep Rank 1",
+		RK.ids(B) == "8042" and M ~= nil and EQ.shown(B, M.frame) and RK.text(B) == "New ranks for 1 button: Frost Shock." and RK.label(B, M.keep) == "Keep Rank 1" and RK.quiet(B),
+		RK.ids(B) .. " " .. RK.text(B) .. RK.why(B))
+	local C = RK.world({ [1] = 8042, [2] = 8056 })
+	C.ns.ErrandsUprankNow(1)
+	local K = RK.notice(C)
+	RK.click(C, K and K.later)
+	C.ns.ErrandsRankKeep(8042)
+	local D = RK.login(C, { [1] = 8042, [2] = 8056 })
+	local L = RK.notice(D)
+	check("spell ranks: Later, then a rank kept in the options, still holds the rest of the offer at the next login",
+		RK.ids(D) == "8042" and D.env.FlatUICharDB.errandsRanksLater == "1:8045,2:8058" and not (L ~= nil and EQ.shown(D, L.frame)) and RK.quiet(D),
+		tostring(D.env.FlatUICharDB.errandsRanksLater) .. " " .. RK.text(D) .. RK.why(D))
+end)
+
+TOC.guard(function()
+	local RK = EQ.RK
+	local W = RK.world()
+	W.ns.TestMode.On("slash")
+	W.slash("move")
+	W.advance(1)
+	local N = RK.notice(W)
+	local text, width = RK.text(W)
+	local bl, bb, bw, bh = W.rectOf(W.handle("New spell ranks line"))
+	local nl, nb, nw, nh = W.rectOf(N and W.rawOf[N.frame] or {})
+	check("spell ranks: in /flatui move the New spell ranks line box is as wide as the line, and the line sits in it",
+		N ~= nil and EQ.shown(W, N.frame) and text == "New ranks for 3 buttons: Frostbolt, Fireball and 1 more." and nw == math.ceil(width) + 306 and near(bw, nw, 1e-6) and near(bl, nl, 1e-6)
+		and near(bh, nh, 1e-6) and near(bb, nb, 1e-6) and RK.quiet(W),
+		("%s,%s %sx%s / %s,%s %sx%s"):format(tostring(bl), tostring(bb), tostring(bw), tostring(bh), tostring(nl), tostring(nb), tostring(nw), tostring(nh)))
+	W.drag("New spell ranks line", 0, bb or 0)
+	W.advance(1)
+	local dl, db, dw, dh = W.rectOf(W.handle("New spell ranks line"))
+	local ml, mb, mw, mh = W.rectOf(N and W.rawOf[N.frame] or {})
+	check("spell ranks: dragged to the left edge of the screen, the line stays in its box",
+		near(dl, 0, 1e-6) and near(ml, 0, 1e-6) and near(mw, dw, 1e-6) and near(mb, db, 1e-6) and mh == dh and RK.quiet(W),
+		("%s,%s %sx%s / %s,%s %sx%s"):format(tostring(dl), tostring(db), tostring(dw), tostring(dh), tostring(ml), tostring(mb), tostring(mw), tostring(mh)))
+end)
+
+TOC.guard(function()
+	local function read(name)
+		local handle = io.open(ADDON_DIR .. "/../" .. name, "rb")
+		local text = handle and handle:read("*a") or ""
+		if handle then
+			handle:close()
+		end
+		return text
+	end
+	local notes, page = ("\n" .. read("CHANGELOG.md")):match("\n## 0%.5%.59\n(.-)\n## ") or "", read("wiki/Helpers.md")
+	local UNTIL = "until you learn a higher rank of a spell on your bars, or put a lower rank on a button it did not name."
+	check("spell ranks: the notes and the wiki say what Later waits for: a higher rank of a spell on the bars, or a lower rank on a button the line did not name",
+		notes:find("**Later** holds the offer " .. UNTIL, 1, true) ~= nil and page:find("**Later** puts the line away " .. UNTIL, 1, true) ~= nil
+		and not notes:find("until a new rank for one of its buttons is learned", 1, true) and not page:find("until a new rank for one of its buttons is learned", 1, true))
+end)
+
 TOC.guard(function()
 	local W = EQ.world()
 	local popups = W.eq.popups
