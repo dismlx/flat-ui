@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI
 ## Notes: Flat UI by JonW. Thin dark borders on the default interface. /flatui
-## Version: 0.5.60
+## Version: 0.5.61
 ## Author: dismlx
 ## X-License: MIT
 ## X-Curse-Project-ID: 1750813
@@ -120,6 +120,7 @@ UnitFrameHead.lua
 UnitText.lua
 UnitParts.lua
 UnitPartyBars.lua
+UnitFrameSizes.lua
 UnitExtras.lua
 UnitFrameSpots.lua
 UnitGroupMarks.lua
@@ -181,6 +182,7 @@ EditModeFit.lua
 Movers.lua
 MoversMode.lua
 MoversSnap.lua
+MoversParts.lua
 Hide.lua
 BarBlock.lua
 BarBlockLists.lua
