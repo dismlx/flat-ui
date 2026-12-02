@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI
 ## Notes: Flat UI by JonW. Thin dark borders on the default interface. /flatui
-## Version: 0.5.61
+## Version: 0.5.62
 ## Author: dismlx
 ## X-License: MIT
 ## X-Curse-Project-ID: 1750813
@@ -18,6 +18,7 @@ MoverOthers.lua
 ThemePalette.lua
 WindowTheme.lua
 ThemeBand.lua
+Motion.lua
 TestMode.lua
 TestUnits.lua
 TestHud.lua
@@ -206,6 +207,10 @@ QuestLinesData.lua
 QuestLines.lua
 QuestLinesCard.lua
 QuestLinesWindow.lua
+ClassKit.lua
+ClassPicker.lua
+ClassPanel.lua
+ClassButtons.lua
 WarlockData.lua
 WarlockDotParse.lua
 WarlockDotTrack.lua
@@ -216,6 +221,10 @@ WarlockPicker.lua
 WarlockShards.lua
 WarlockSummon.lua
 Warlock.lua
+ShamanData.lua
+Shaman.lua
+WarriorData.lua
+Warrior.lua
 Bags.lua
 BagsData.lua
 BagsCategories.lua

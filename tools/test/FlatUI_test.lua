@@ -10232,6 +10232,9 @@ local PAGES = {
 		S("general.barTexture", "choice", "flat", "Bar texture", "Used on every bar that has a flat fill.",
 			{ choices = { { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
 				{ "fade", "Side fade" }, { "game", "Game status bar" }, { "skills", "Skills bar" }, { "targeting", "Targeting bar" } } }),
+		"Motion",
+		S("general.motion", "choice", "full", "Motion", "How Flat UI's flashes, pops, glows and fades move. Full eases them in and out, with a small spring on pops. Calm moves half as far, a little slower, with no spring. Off shows each change at once, with no movement.",
+			{ choices = { { "full", "Full" }, { "calm", "Calm" }, { "off", "Off" } } }),
 		"Game action bars",
 		S("general.handsOff", "bool", true, "Leave the game's action bars alone", "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload."),
 		"Game menu",
@@ -12084,7 +12087,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.61" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.62" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -21493,9 +21496,9 @@ TOC.guard(function()
 	local stale = spill()
 	G.ns.ProcGlowSoftFit(look)
 	local h1, w1, c1 = spill()
-	local want = 4 * 768 / 1080 / 0.8
+	local want = 10 * 768 / 1080 / 0.8
 	check("live scale: a soft proc glow made before a scale change fits its halo to the new pixels the next time it lights, sides and corners",
-		near(h0, 4 * 768 / 1080 / 0.64, 1e-9) and near(stale, h0, 1e-12) and near(h1, want, 1e-9) and near(w1, want, 1e-9) and near(c1, want, 1e-9), g(h0) .. " " .. g(h1))
+		near(h0, 10 * 768 / 1080 / 0.64, 1e-9) and near(stale, h0, 1e-12) and near(h1, want, 1e-9) and near(w1, want, 1e-9) and near(c1, want, 1e-9), g(h0) .. " " .. g(h1))
 
 	local D = newWorld()
 	live(D)
@@ -23387,6 +23390,9 @@ do local PROBES = {
 		"fade.cast", "fade.proc", "fade.hurt", "fade.holdKey", "warlock.enabled", "warlock.dots", "warlock.lowTime", "warlock.size", "warlock.nightfall",
 		"warlock.debuffs", "warlock.marker", "warlock.plates", "warlock.skull", "warlock.shards", "warlock.shardsLow", "warlock.lifeTap", "warlock.lifeTapKeep",
 		"warlock.lifeTapButtons", "warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper",
+		"general.motion", "shaman.enabled", "shaman.panel", "shaman.lowTime", "shaman.size", "shaman.buttons", "shaman.totems", "shaman.imbue", "shaman.shield", "shaman.buttonSize",
+		"warrior.enabled", "warrior.panel", "warrior.lowTime", "warrior.size", "warrior.stanceMarks", "warrior.rage", "warrior.buttons", "warrior.stances", "warrior.shout",
+		"warrior.buttonSize",
 		"killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size", "killflourish.sound", "unitframes.groupGame",
 		"unitframes.raidLayout"
 	} }) do for _, path in ipairs(list) do
@@ -23475,7 +23481,8 @@ for _, path in ipairs({
 	"charges.remove", "bags.placed", "bags.order", "bags.folded", "bags.remove", "bags.hidden", "bags.custom", "bags.pins",
 	"bags.forget", "chat.copyChat", "chat.mentionWords", "chat.gearAdd", "chat.gearRemove", "chat.gearBar", "chat.gearReset", "chat.gearOpen",
 	"chat.gearWinReset", "chat.gearFind", "trinkets.window", "questlines.window", "consumables.pickup", "consumebar.add", "consumebar.remove", "consumebar.left", "consumebar.right",
-	"barblock.edit1", "barblock.add1", "barblock.edit2", "barblock.add2", "barblock.edit3", "barblock.add3", "mount.bind", "warlock.spells", "warlock.earlier", "warlock.later"
+	"barblock.edit1", "barblock.add1", "barblock.edit2", "barblock.add2", "barblock.edit3", "barblock.add3", "mount.bind", "warlock.spells", "warlock.earlier", "warlock.later",
+	"shaman.spells", "shaman.earlier", "shaman.later", "warrior.spells", "warrior.earlier", "warrior.later"
 }) do
 	covered[path] = true
 	TOC.guard(function()
@@ -59613,6 +59620,258 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local W = newWorld()
+	W.login()
+	W.flush()
+	local M = W.ns.Motion
+	local function step(seconds)
+		W.frame(math.max(1, math.floor(seconds / 0.016 + 0.5)))
+	end
+	local ends = true
+	for name, fn in pairs(M.Ease) do
+		ends = ends and math.abs(fn(0)) < 1e-9 and math.abs(fn(1) - 1) < 1e-9
+	end
+	check("motion: every easing starts at 0 and ends at 1, and the spring of outBack overshoots", ends and M.Ease.outBack(0.6) > 1 and M.Ease.outCubic(0.5) > 0.5
+		and M.Ease.inOutSine(0.5) > 0.49 and M.Ease.inOutSine(0.5) < 0.51)
+	check("motion: Full is the default, with the standard times", M.Level() == "full" and M.Time(0.2) == 0.2 and M.Amount(0.4) == 0.4)
+	local f = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+	f:SetAlpha(0.5)
+	M.Fade(f, 1, 0.2)
+	step(0.1)
+	local mid = f:GetAlpha()
+	M.Fade(f, 0, 0.2)
+	step(0.02)
+	local turned = f:GetAlpha()
+	step(0.4)
+	check("motion: a fade starts from where the alpha is, eases out, and a fade back mid-way turns from there without a jump",
+		mid > 0.85 and mid < 1 and turned < mid and turned > 0.8 and f:GetAlpha() == 0 and M.Count() == 0, ("%.3f %.3f %.3f"):format(mid, turned, f:GetAlpha()))
+	local low = 1
+	M.Pop(f, 1.4, 0.35)
+	local start = f:GetScale()
+	for _ = 1, 30 do
+		step(0.016)
+		low = math.min(low, f:GetScale())
+	end
+	check("motion: a pop starts large, springs a little past its size and settles at it", math.abs(start - 1.4) < 1e-9 and low < 1 and math.abs(f:GetScale() - 1) < 1e-9,
+		("%.3f %.3f %.3f"):format(start, low, f:GetScale()))
+	local done, peak = false, 0
+	f:SetAlpha(0)
+	M.Flash(f, 0.8, 0.06, 0.4, function() done = true end)
+	for _ = 1, 30 do
+		step(0.02)
+		peak = math.max(peak, f:GetAlpha())
+	end
+	check("motion: a flash rises fast to its peak and falls slowly to nothing, then calls back", math.abs(peak - 0.8) < 0.02 and f:GetAlpha() == 0 and done, ("%.3f %s"):format(peak, tostring(done)))
+	local seen = {}
+	M.Breathe(f, "alpha", 0.4, 1, 1)
+	for _ = 1, 80 do
+		step(0.016)
+		seen[#seen + 1] = f:GetAlpha()
+	end
+	local lo, hi = 1, 0
+	for _, a in ipairs(seen) do
+		lo, hi = math.min(lo, a), math.max(hi, a)
+	end
+	M.Stop(f, "alpha", true)
+	check("motion: a breath swings smoothly between its two ends and keeps going, and a stop puts it at rest", lo < 0.45 and hi > 0.95 and M.Active(f, "alpha") == false
+		and f:GetAlpha() == 1, ("%.3f %.3f"):format(lo, hi))
+	W.change("general.motion", "Calm")
+	W.flush()
+	check("motion: Calm is a quarter slower, moves half as far and has no spring", M.Time(0.2) == 0.25 and M.Amount(0.4) == 0.2 and M.Curve("outBack") == M.Ease.outCubic)
+	M.Breathe(f, "alpha", 0.4, 1, 1)
+	W.change("general.motion", "Off")
+	W.flush()
+	local after = f:GetAlpha()
+	M.Fade(f, 0.3, 0.2)
+	local faded = f:GetAlpha()
+	M.Pop(f, 1.5)
+	check("motion: Off stops what runs at its rest, fades at once and makes no pop", after == 1 and faded == 0.3 and f:GetScale() == 1 and M.Count() == 0 and #W.errors == 0 and #W.violations == 0,
+		("%.3f %.3f %.3f"):format(after, faded, f:GetScale()))
+end)
+
+TOC.guard(function()
+	local CK = {}
+	function CK.world(class, spells, o)
+		o = o or {}
+		local options = { ["trackers.click"] = "none", ["charges.enabled"] = false, ["bags.enabled"] = false }
+		for k, v in pairs(o.options or {}) do
+			options[k] = v
+		end
+		local W = newWorld({ trackers = true, saved = { options = options } })
+		W.addLine({ name = class })
+		for _, row in ipairs(spells) do
+			W.addSpell(row[1], { name = row[2], icon = row[3] or (200000 + row[1]), base = 0 })
+		end
+		W.au.unit.player = { class = class, name = "Ann", guid = "Player-1-00000002", level = 60 }
+		W.au.unit.target = { name = "Mob", attack = true, guid = "Creature-0-1-1-1-1234-0002" }
+		if o.prep then
+			o.prep(W)
+		end
+		W.login()
+		W.flush()
+		CK.step(W, 0.3)
+		return W
+	end
+	function CK.step(W, seconds)
+		for _ = 1, math.max(1, math.floor((seconds or 0.1) / 0.1 + 0.5)) do
+			W.advance(0.1)
+			W.frameUpdate(0.1)
+		end
+	end
+	function CK.states(P)
+		local out = {}
+		for _, st in ipairs(P.states or {}) do
+			out[#out + 1] = st.key .. ":" .. st.state .. (st.next and "+next" or "") .. (st.blocked and ("!" .. st.blocked) or "")
+		end
+		return table.concat(out, " ")
+	end
+	function CK.order(C)
+		local names = {}
+		for _, family in ipairs(C.Order()) do
+			names[#names + 1] = C.Label(family)
+		end
+		return table.concat(names, ", ")
+	end
+	function CK.ok(W)
+		return #W.errors == 0 and #W.violations == 0
+	end
+	function CK.why(W)
+		return table.concat(W.violations, " | "):sub(1, 300) .. " || " .. table.concat(W.errors, " | "):sub(1, 400)
+	end
+	function CK.cells(W, R)
+		local out = {}
+		for index = 1, 8 do
+			local cell = R.cells[index]
+			if cell and W.rawOf[cell.button].shown then
+				out[#out + 1] = tostring(W.rawOf[cell.button].attributes and W.rawOf[cell.button].attributes.spell1 or cell.button:GetAttribute("spell1"))
+			end
+		end
+		return table.concat(out, ", ")
+	end
+
+	local Q = CK.world("WARLOCK", {})
+	local made = 0
+	for _, proxy in ipairs(Q.addonFrames) do
+		local raw = Q.rawOf[proxy]
+		if raw and raw.source and (raw.source:find("Shaman", 1, true) or raw.source:find("Warrior", 1, true) or raw.source:find("ClassPanel", 1, true) or raw.source:find("ClassButtons", 1, true)) then
+			made = made + 1
+		end
+	end
+	Q.fire("SPELLS_CHANGED")
+	Q.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 10448)
+	check("class tools: quiet: a warlock with Shaman and Warrior tools on makes no frame for them, saves nothing for them, and status says they are not used",
+		made == 0 and Q.env.FlatUICharDB.shaman == nil and Q.env.FlatUICharDB.warrior == nil and Q.ns.Shaman.Panel.frame == nil and Q.ns.Warrior.Panel.frame == nil
+		and has(Q.status(), "Shaman: not used, your character is not a shaman.") and has(Q.status(), "Warrior: not used, your character is not a warrior.") and CK.ok(Q),
+		tostring(made) .. " " .. CK.why(Q))
+
+	local S = CK.world("SHAMAN", { { 10432, "Lightning Shield" }, { 10448, "Flame Shock" }, { 17364, "Stormstrike" }, { 10414, "Earth Shock" }, { 408507, "Lava Lash" },
+		{ 10438, "Searing Totem" }, { 25361, "Strength of Earth Totem" }, { 10497, "Mana Spring Totem" }, { 10614, "Windfury Totem" }, { 16362, "Windfury Weapon" },
+		{ 16342, "Flametongue Weapon" }, { 16316, "Rockbiter Weapon" }, { 15208, "Lightning Bolt" } })
+	local SH = S.ns.Shaman
+	check("shaman: default order: a shaman who knows them sees Lightning Shield, Flame Shock, Stormstrike, Earth Shock and Lava Lash, saved for the character; Maelstrom Weapon waits in the list",
+		CK.order(SH) == "Lightning Shield, Flame Shock, Stormstrike, Earth Shock, Lava Lash" and S.env.FlatUICharDB.shaman ~= nil
+		and has(S.ns.ShamanSpellLines()[6][2], "Maelstrom Weapon: off"), CK.order(SH))
+	check("shaman: with nothing up, Lightning Shield is missing and the next to cast, Flame Shock missing, and the strikes and shocks ready",
+		CK.states(SH.Panel) == "lightningshield:missing+next flameshock:missing stormstrike:ready earthshock:ready lavalash:ready" and S.rawOf[SH.Panel.frame].shown and CK.ok(S),
+		CK.states(SH.Panel) .. " " .. CK.why(S))
+	S.au.auras[10432] = { name = "Lightning Shield", duration = 600, expires = S.now + 500, applications = 3 }
+	S.au.unitAuras.target = { [10448] = { name = "Flame Shock", duration = 12, expires = S.now + 8, harmful = true, mine = true } }
+	S.fire("UNIT_AURA", "target", {})
+	S.fire("UNIT_AURA", "player", {})
+	CK.step(S, 0.2)
+	check("shaman: with Lightning Shield on you and your Flame Shock on the target, both are lit and Stormstrike is the next to cast",
+		CK.states(SH.Panel) == "lightningshield:on flameshock:on stormstrike:ready+next earthshock:ready lavalash:ready", CK.states(SH.Panel))
+	S.sp.data[17364].cd = { active = true, gcd = false, enabled = true, start = S.now, duration = 20 }
+	S.fire("SPELL_UPDATE_COOLDOWN")
+	CK.step(S, 0.2)
+	local storm = SH.Panel.states[3]
+	check("shaman: Stormstrike cooling shows its seconds and hands the next to Earth Shock",
+		CK.states(SH.Panel) == "lightningshield:on flameshock:on stormstrike:cooling earthshock:ready+next lavalash:ready" and storm.left > 19 and storm.left <= 20,
+		CK.states(SH.Panel) .. " " .. tostring(storm.left))
+	S.combat = true
+	S.au.hidden = true
+	S.fire("PLAYER_REGEN_DISABLED")
+	S.au.unitAuras.target = {}
+	S.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-2", 10448)
+	CK.step(S, 0.2)
+	check("shaman: in a fight, where the game hides auras, a Flame Shock you cast counts as on from your cast", SH.Panel.states[2].state == "on" and SH.Panel.states[2].guess == true and CK.ok(S),
+		CK.states(SH.Panel) .. " " .. CK.why(S))
+	S.combat = false
+	S.au.hidden = false
+	S.fire("PLAYER_REGEN_ENABLED")
+	CK.step(S, 0.2)
+	local T = SH.Tools
+	check("shaman: the button row casts Searing, Strength of Earth, Mana Spring and Windfury Totem, Windfury Weapon and Lightning Shield, and shows in /flatui move",
+		CK.cells(S, T) == "Searing Totem, Strength of Earth Totem, Mana Spring Totem, Windfury Totem, Windfury Weapon, Lightning Shield" and S.ns.ShamanShownTools() == true
+		and S.ns.ShamanShownPanel() == true and CK.ok(S), CK.cells(S, T) .. " " .. CK.why(S))
+	T.Cycle(T.cells[5].slot)
+	check("shaman: a right-click on the imbue button out of a fight puts the next imbue you know on it, kept for the character",
+		has(CK.cells(S, T), "Flametongue Weapon") and S.env.FlatUICharDB.shaman.choice["FlatUIShamanTools:imbue"] == "flametongue", CK.cells(S, T))
+	S.au.totems[1] = { name = "Searing Totem", start = S.now, duration = 55 }
+	S.fire("PLAYER_TOTEM_UPDATE", 1)
+	local fire = T.cells[1].look
+	check("shaman: a Searing Totem you have down shows its time left on its button, the empty Earth button is dim",
+		S.rawOf[fire.count].text == "55" and S.rawOf[T.cells[2].look.icon].alpha < 1, tostring(S.rawOf[fire.count].text) .. " " .. tostring(S.rawOf[T.cells[2].look.icon].alpha))
+	S.change("shaman.totems", false)
+	S.flush()
+	check("shaman: A button for each element off leaves only the imbue and shield buttons", CK.cells(S, T) == "Flametongue Weapon, Lightning Shield", CK.cells(S, T))
+	check("shaman: status names the panel and the buttons", has(S.status(), "Shaman: priority panel: Lightning Shield, Flame Shock, Stormstrike, Earth Shock, Lava Lash.")
+		and has(S.status(), "Shaman: buttons: Weapon imbue Flametongue Weapon, Shield Lightning Shield."), tostring(S.status()))
+
+	local R = CK.world("WARRIOR", { { 25289, "Battle Shout" }, { 11597, "Sunder Armor" }, { 11574, "Rend" }, { 21553, "Mortal Strike" }, { 11585, "Overpower" },
+		{ 20662, "Execute" }, { 25286, "Heroic Strike" }, { 2457, "Battle Stance" }, { 71, "Defensive Stance" }, { 2458, "Berserker Stance" } },
+		{ options = { ["trackers.enabled"] = false }, prep = function(W)
+			W.au.forms = { { 132349, true, 2457 }, { 132341, false, 71 }, { 132275, false, 2458 } }
+			W.sp.usable[11585] = { false, false }
+			W.sp.usable[20662] = { false, true }
+		end })
+	local WR = R.ns.Warrior
+	check("warrior: default order: Battle Shout, Sunder Armor, Rend, Mortal Strike, Overpower and Execute, those known",
+		CK.order(WR) == "Battle Shout, Sunder Armor, Rend, Mortal Strike, Overpower, Execute", CK.order(WR))
+	check("warrior: with nothing up, Battle Shout is next; Overpower and Execute wait until the game makes them usable",
+		CK.states(WR.Panel) == "battleshout:missing+next sunder:missing rend:missing mortalstrike:ready overpower:waiting execute:waiting" and CK.ok(R),
+		CK.states(WR.Panel) .. " " .. CK.why(R))
+	R.au.auras[25289] = { name = "Battle Shout", duration = 120, expires = R.now + 100 }
+	R.au.unitAuras.target = { [11597] = { name = "Sunder Armor", duration = 30, expires = R.now + 25, harmful = true, mine = false, applications = 3 } }
+	R.sp.usable[11585] = { true, false }
+	R.fire("UNIT_AURA", "target", {})
+	R.fire("UNIT_AURA", "player", {})
+	R.fire("SPELL_UPDATE_USABLE")
+	CK.step(R, 0.2)
+	local sunder = WR.Panel.states[2]
+	check("warrior: anyone's Sunder Armor counts: three stacks of five is still building and the next to cast; Overpower lights as the game makes it usable",
+		CK.states(WR.Panel) == "battleshout:on sunder:stacking+next rend:missing mortalstrike:ready overpower:ready execute:waiting" and sunder.stacks == 3
+		and R.rawOf[WR.Panel.recs[2].count].text == "3", CK.states(WR.Panel) .. " " .. tostring(R.rawOf[WR.Panel.recs[2].count].text))
+	R.au.forms = { { 132349, false, 2457 }, { 132341, true, 71 }, { 132275, false, 2458 } }
+	R.fire("UPDATE_SHAPESHIFT_FORM")
+	CK.step(R, 0.2)
+	check("warrior: in Defensive Stance, Overpower and Execute need Battle Stance: marked Bat in red and never the next to cast; Rend works in both",
+		has(CK.states(WR.Panel), "overpower:ready!Battle Stance") and has(CK.states(WR.Panel), "execute:waiting!Battle Stance") and not has(CK.states(WR.Panel), "rend:missing!")
+		and R.rawOf[WR.Panel.recs[5].mark].text == "Bat", CK.states(WR.Panel))
+	check("warrior: the rage bar under the panel has a mark at each cost of its spells and Heroic Strike's", has(R.status(), "Warrior: rage marks at 5, 10, 15, 30.")
+		and R.rawOf[WR.Rage.bar].shown, tostring(R.status()))
+	local B = WR.Tools
+	check("warrior: the button row casts the three stances and Battle Shout, the stance you are in lit",
+		CK.cells(R, B) == "Battle Stance, Defensive Stance, Berserker Stance, Battle Shout" and R.rawOf[B.cells[2].look.auto].shown and not R.rawOf[B.cells[1].look.auto].shown
+		and R.ns.WarriorShownTools() == true and CK.ok(R), CK.cells(R, B) .. " " .. CK.why(R))
+	R.change("windows.theme", "Modern") R.change("windows.palette", "Starcaller")
+	R.flush()
+	CK.step(R, 0.2)
+	local rec = WR.Panel.recs[1]
+	local edge = R.rawOf[rec.edges[1]].color
+	check("warrior: in Modern the panel's icons take the palette's tool edge", edge ~= nil and ("%.3f,%.3f,%.3f"):format(edge[1], edge[2], edge[3]) == "0.604,0.561,0.690" and CK.ok(R),
+		edge and table.concat(edge, ",") or "none")
+	R.change("warrior.rage", false)
+	R.flush()
+	CK.step(R, 0.2)
+	check("warrior: Rage bar with cost marks off hides the bar", not R.rawOf[WR.Rage.bar].shown)
+	local lines = R.ns.WarriorSpellLines()
+	local pick = { R.ns.WarriorSpellPick("rend") }
+	check("warrior: the Spells on the panel row takes Rend off, and the panel follows", pick[1] == true and has(pick[2], "Rend is off the priority panel.") and not has(CK.order(WR), "Rend")
+		and #lines >= 6, tostring(pick[2]) .. " " .. CK.order(WR))
+end)
+
+TOC.guard(function()
 	local FK = { CRIMSON = "0.784,0.063,0.180", TINT = "0.478,0.039,0.063", BLUE = "0.510,0.773,1.000", TAG = "0.345,0.667,0.867", TEXT = "1.000,0.353,0.431" }
 	function FK.rgb(c)
 		return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none"
@@ -67376,7 +67635,7 @@ function PT.runBuild()
 		local step = nav[3].bottom - nav[4].bottom
 		check("left side: a line and a gap between the fixed rows and the first group", nav[4].text == "Move frames" and nav[5].text == "Look" and gap > step + 5, g(gap) .. " " .. g(step))
 		check("left side: the first page is open, with its title and Reset page", PT.title(W) == PAGES[1].label and PT.button(W, "Reset page") ~= nil)
-		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale", "The game's setup" }),
+		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Motion", "Game action bars", "Scale", "The game's setup" }),
 			joined(PT.headers(W)))
 		PT.go(W, "Text")
 		check("left side: a click on a tab opens it under the title of its module, with its sections under the module", PT.title(W) == "Nameplates" and PT.page(W, "Level") ~= nil and PT.page(W, "Borders and backgrounds") == nil)
@@ -68885,7 +69144,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1915 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1941 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69385,8 +69644,8 @@ function PT.runSearchProfiles()
 				covered = covered or show ~= nil
 			end
 		end
-		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 14 and beside and overs == 5 and not covered
-			and #PT.byText(V, "Show me") == 14, shows .. " " .. overs)
+		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 15 and beside and overs == 5 and not covered
+			and #PT.byText(V, "Show me") == 15, shows .. " " .. overs)
 		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 1, tostring(clear) .. " " .. plays)
 		local ground = K.row("Ground markers  New", true)
 		PT.press(V, PT.control(ground))
@@ -69524,7 +69783,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -69542,7 +69801,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -69559,7 +69818,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 103 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 124 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -69752,9 +70011,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "103 new settings")[1]
+		local link = PT.byText(H, "124 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 103 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 124 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -69763,19 +70022,19 @@ function PT.runSearchProfiles()
 		nns.WhatsNewData[#nns.WhatsNewData + 1] = old55()
 		quiet(N)
 		local labels = {}
-		for _, version in ipairs({ "0.5.56", "0.5.55", "0.5.50" }) do
+		for _, version in ipairs({ "0.5.58", "0.5.55", "0.5.50" }) do
 			nns.OpenWhatsNew(version)
 			N.flush()
 			labels[#labels + 1] = PT.plain(nns.WhatsNew.optionsLabel:GetText())
 		end
-		nns.OpenWhatsNew("0.5.56")
+		nns.OpenWhatsNew("0.5.58")
 		N.flush()
 		local optionsRaw = N.rawOf[nns.WhatsNew.options]
 		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
 		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
 		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
-		check("new: What's new reads See the 5 new settings on 0.5.56, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.56",
-			joined(labels) == "See the 5 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.56",
+		check("new: What's new reads See the 2 new settings on 0.5.58, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.58",
+			joined(labels) == "See the 2 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.58",
 			joined(labels))
 		N.out = {}
 		clean(N, "new settings, what's new button")
@@ -72452,7 +72711,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 75 and rows == 1912 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1938 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -72621,7 +72880,7 @@ function PT.runSetup()
 			end
 			return frame
 		end
-		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.56" } }) do
+		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.57" } }) do
 			pcall(W.ns[pair[1]], pair[2])
 		end
 		W.flush()
@@ -72651,7 +72910,7 @@ function PT.runSetup()
 		for _, fs in ipairs(titles) do
 			words[#words + 1] = tostring(fs.text) .. (TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" and " grey" or "")
 		end
-		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.56",
+		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.57",
 			table.concat(words, "|"))
 		check("own titles: no error or violation in those windows through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	end)
@@ -72973,7 +73232,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1532 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1533 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -73087,8 +73346,8 @@ function PT.runSetup()
 			for _, row in ipairs(V.ns.SETUP_STEPS[3].rows) do
 				rows[#rows + 1] = row[1] .. ":" .. row[2]
 			end
-			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, the two rows under 65%, and Give back the game's setup under More choices", V.ns.SETUP_STEPS[3].id == "scale"
-				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:c,general.scaleSmall:c,general.giveBack:o", table.concat(rows, ","))
+			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, the two rows under 65%, and Motion and Give back the game's setup under More choices", V.ns.SETUP_STEPS[3].id == "scale"
+				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:c,general.scaleSmall:c,general.motion:o,general.giveBack:o", table.concat(rows, ","))
 			local low, high
 			for _, page in ipairs(V.ns.PAGES) do
 				for _, item in ipairs(page) do
@@ -75560,11 +75819,11 @@ function PT.runNav()
 	local clean, joined, need = PT.clean, PT.joined, PT.need
 	local N = {}
 	N.keys = { "general", "fonts", "unitframes", "nameplates", "castbars", "resource", "swing", "actionbars", "barblock", "blocks", "cooldowns", "trackers", "defensives", "absorbs",
-		"charges", "warlock", "enemycd", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "questlines", "consumables",
+		"charges", "warlock", "shaman", "warrior", "enemycd", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "questlines", "consumables",
 		"consumebar", "mount", "movers", "fade", "hide", "tooltip" }
 	N.names = { "Home", "Flat UI setup", "Profiles", "Move frames", "Look", "Flat UI", "Fonts", "Frames and bars", "Unit frames", "Nameplates", "Cast bars", "Personal resource display",
 		"Swing timers", "Action bars", "Action bars", "Bar block", "Class and item bars", "Combat", "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Warlock",
-		"Enemy cooldowns", "Combat text", "Group", "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar", "Character and gear", "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue",
+		"Shaman", "Warrior", "Enemy cooldowns", "Combat text", "Group", "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar", "Character and gear", "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue",
 		"HUD", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels", "Chat and windows", "Chat", "Tooltips", "Windows",
 		"Bags and items", "Bags", "Item slots", "Helpers", "Errands", "Quest lines", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Layout", "Movers", "Fading", "Hidden frames",
 		"Tooltip position" }
@@ -75711,8 +75970,8 @@ function PT.runNav()
 		local W = PT.world({ firstStart = true })
 		local ns = W.ns
 		ns.OpenPanel()
-		local subtitle = ("%d of 38 modules on"):format(N.on(ns))
-		check("window nav: the first time the window opens on Home, and says how many of the 38 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
+		local subtitle = ("%d of 40 modules on"):format(N.on(ns))
+		check("window nav: the first time the window opens on Home, and says how many of the 40 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
 			and (W.env.FlatUIDB.panel == nil or W.env.FlatUIDB.panel.page == nil), subtitle .. " " .. tostring(PT.title(W)))
 		PT.go(W, "Nameplates")
 		check("window nav: a page chosen is kept in FlatUIDB.panel and in no profile", W.env.FlatUIDB.panel.page == "nameplates" and W.env.FlatUIDB.profiles[ns.Profile()].options.page == nil)
@@ -75919,14 +76178,14 @@ function PT.runNav()
 		for _, text in ipairs(N.texts(W)) do
 			if text == "Defaults" or text:find("^%d+ changed$") then states = states + 1 end
 		end
-		check("window nav: 38 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 38 and N.has(W, ("%d on"):format(N.on(ns))), states)
+		check("window nav: 40 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 40 and N.has(W, ("%d on"):format(N.on(ns))), states)
 		check("window nav: Flat UI and Swing timers are at their defaults", N.state(W, "Flat UI") == "Defaults" and N.state(W, "Swing timers") == "Defaults")
 		local tile = N.tile(W, "Nameplates")
 		local switch = N.switchOf(W, tile)
 		check("window nav: a tile has the icon, the name, the state and the switch of the module; Flat UI has none", tile ~= nil and switch ~= nil and N.track(switch) == "9a9cf0" and N.switchOf(W, N.tile(W, "Flat UI")) == nil)
 		PT.press(W, switch)
 		check("window nav: the switch of a tile turns the module off, and Home says one module fewer", ns.Get("nameplates.enabled") == false and N.track(switch) == "353a31"
-			and N.has(W, ("%d of 38 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
+			and N.has(W, ("%d of 40 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
 		PT.press(W, switch)
 		ns.Set("swing.enabled", false)
 		ns.Set("general.thickness", 2)
@@ -76146,7 +76405,7 @@ function PT.runNav()
 		for _, key in ipairs({ "home", "setup", "profiles", "chevron", "check", "search", "close", "reset", "eye", "more" }) do
 			if ns.PanelNav.CELLS[key] == nil then missing[#missing + 1] = key end
 		end
-		check("window nav: the 38 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
+		check("window nav: the 40 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
 		local texture = PT.window(W):CreateTexture(nil, "ARTWORK", nil, 0)
 		ns.PanelNav.Cell(texture, "home")
 		local tc = W.rawOf[texture].texCoord
@@ -76629,7 +76888,7 @@ function PT.runCards()
 			end
 		end
 		check("cards: a section is a panel as tall as its header and rows, 12 below the one before", ok and near(W.rectOf(panels[1]) - sl, 16, 0.01), #panels .. " " .. #counts)
-		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale", "The game's setup" }), joined(PT.headers(W)))
+		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Motion", "Game action bars", "Scale", "The game's setup" }), joined(PT.headers(W)))
 		check("cards: a row stands 32 in from the column", near(W.rectOf(PT.shownRows(W)[1]) - sl, 32, 0.01))
 
 		local before = changedTotal(W)
@@ -76654,7 +76913,7 @@ function PT.runCards()
 		ns.Set("panel.sections", "lines")
 		local lscroll = PT.right(W)
 		check("lines: the same headers, no panel, no count, and a row stands 16 in from the column", #backs(W) == 0 and #heads(W) == 0 and changedTotal(W) == 0
-			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Game action bars, Scale, The game's setup", joined(PT.headers(W)))
+			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Motion, Game action bars, Scale, The game's setup", joined(PT.headers(W)))
 		ns.Set("panel.sections", "cards")
 		check("lines: and Cards puts the panels back", #backs(W) == #counts and #heads(W) == #counts)
 

@@ -1,8 +1,8 @@
-Every setting of the **Combat** group of the options window, 399 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 424 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
-Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
+Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Shaman](#shaman) · [Warrior](#warrior) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.61.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.62.
 
 ## Cooldowns
 
@@ -375,7 +375,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.61.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **Glow on the action button** | Off | A glow on the button that casts the spell the proc is for, and a border in the proc's colour, which needs Restyle action bars. With Glow style Soft the glow takes the proc's colour too. |
-| **Glow style** | Soft | Soft: a faint glow that hugs the button's edge and breathes slowly, and a slow, gentle pulse of the art. As the game has it: the game's burst and loop, which lie over the buttons beside it, and the game's own pulse and fade-in of the art; with Art size 100% and Art opacity 65% it is the game's whole look. The art, Glow on procs of the cooldown icons and Game glow on Flat UI's own buttons follow it too, with or without Glow on the action button. Choices: Soft, As the game has it. |
+| **Glow style** | Soft | Soft: a soft glow that spreads a little past the button's edge, with a thin, faint line on the edge, and breathes slowly, and a slow, gentle pulse of the art. As the game has it: the game's burst and loop, which lie over the buttons beside it, and the game's own pulse and fade-in of the art; with Art size 100% and Art opacity 65% it is the game's whole look. The art, Glow on procs of the cooldown icons and Game glow on Flat UI's own buttons follow it too, with or without Glow on the action button. Choices: Soft, As the game has it. |
 | **Seconds left on the button** | On | While a proc with a time, such as Overpower or Revenge, is up, its button counts down the seconds left in the proc's colour, at Hotkey size and Button text outline, in a corner clear of the hotkey, macro name and count. It turns white and grows a little for the last 2 seconds. Execute and other procs with no time show none. With Glow on the action button off, the number shows alone, with no glow and no border. In a fight, where the game hides your buffs, it stops at the spell that spends the proc, or at the end the buff had when last seen. |
 
 ## Defensives on you
@@ -581,6 +581,61 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.61.
 | --- | --- | --- |
 | **Say who you summon** | On | As your Ritual of Summoning starts, one line in your party or raid chat: Summoning Ann to The Commons, Ironforge, click the portal please. Once a cast, never while the game holds chat. |
 | **Whisper the one you summon** | On | At the same time, a whisper to them: Mira is summoning you to The Commons, Ironforge. |
+
+## Shaman
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Shaman tools** | On | For a shaman: a priority panel for your shields, shocks and strikes, and buttons for your four totems, your weapon imbue and your shield. A character of another class sees none of it. /flatui shaman lists its commands. |
+
+**Priority panel**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Priority panel** | On | A row of large icons, one for each spell you choose, in your order: Lightning Shield and Water Shield lit while they are on you, Flame Shock lit while it is on your target, Stormstrike, the shocks and Lava Lash lit while they are ready and dim with their seconds while they cool down, and Maelstrom Weapon lit at five stacks. The next one to cast is larger with a gold edge. In a fight the game hides your auras, so the panel counts from your own casts. /flatui move places it. |
+| **Spells on the panel** |  | Every spell for the panel that you know, each with On and its place, or Off. Picking one puts it on the panel or takes it off. A click on the panel opens the same list, where you can drag the order. |
+| **Move a spell earlier** |  | One place earlier on the panel, so it comes up sooner as the next to cast. |
+| **Move a spell later** |  | One place later on the panel. |
+| **Running out under** | 3 s | A spell on the panel with less time left than this gets an amber edge and bar, and counts as the next to cast again. |
+| **Icon size** | 48 px | The next one to cast is a quarter larger. |
+
+**Buttons**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Totem, imbue and shield buttons** | On | A row of buttons: a click casts the totem, imbue or shield on it, and a right-click out of a fight puts the next one you know of the same kind on it. Each shows the time left of the totem you have down, of the imbue on your main hand, or the charges of your shield, and is dim while it is not up. /flatui move places it. |
+| **A button for each element** | On | Fire, Earth, Water and Air: Searing, Strength of Earth, Mana Spring and Windfury Totem at first. Needs **Totem, imbue and shield buttons** on. |
+| **Weapon imbue** | On | Windfury Weapon at first, with the time left on your main hand, amber under a minute. Needs **Totem, imbue and shield buttons** on. |
+| **Shield** | On | Lightning Shield, or Water Shield, with its charges. Needs **Totem, imbue and shield buttons** on. |
+| **Button size** | 32 px | Needs **Totem, imbue and shield buttons** on. |
+
+## Warrior
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Warrior tools** | On | For a warrior: a priority panel for your shouts, debuffs and strikes, with the stance each one needs, a rage bar marked at their costs, and buttons for your stances and Battle Shout. A character of another class sees none of it. /flatui warrior lists its commands. |
+
+**Priority panel**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Priority panel** | On | A row of large icons, one for each spell you choose, in your order: Battle Shout lit while it is on you, Sunder Armor, Rend, Demoralizing Shout, Thunder Clap and Hamstring lit while they are on your target (Sunder Armor with its stacks, and anyone's Sunder, Demoralizing Shout and Thunder Clap count), Mortal Strike, Bloodthirst, Shield Slam and Whirlwind lit while they are ready, and Overpower, Revenge, Execute and Victory Rush lit the moment you can use them. The next one to cast is larger with a gold edge. In a fight the game hides your auras, so the panel counts from your own casts. /flatui move places it. |
+| **Spells on the panel** |  | Every spell for the panel that you know, each with On and its place, or Off. Picking one puts it on the panel or takes it off. A click on the panel opens the same list, where you can drag the order. |
+| **Move a spell earlier** |  | One place earlier on the panel, so it comes up sooner as the next to cast. |
+| **Move a spell later** |  | One place later on the panel. |
+| **Running out under** | 3 s | A spell on the panel with less time left than this gets an amber edge and bar, and counts as the next to cast again. |
+| **Icon size** | 48 px | The next one to cast is a quarter larger. |
+| **Stance each spell needs** | On | A spell that needs another stance shows its short name in red in the corner, Bat, Def or Ber, and is never the next to cast. Needs **Priority panel** on. |
+| **Rage bar with cost marks** | On | A thin rage bar under the panel, with a mark at the rage each spell on the panel costs and at Heroic Strike's, so you see what you can afford. It keeps working in a fight. Needs **Priority panel** on. |
+
+**Buttons**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Stance and shout buttons** | On | A row of buttons: a click casts the stance or shout on it. The stance you are in is lit and the others dim, and Battle Shout shows its time left, amber under 15 seconds. /flatui move places it. |
+| **Stances** | On | Battle, Defensive and Berserker Stance, those you know. Needs **Stance and shout buttons** on. |
+| **Battle Shout** | On | Needs **Stance and shout buttons** on. |
+| **Button size** | 32 px | Needs **Stance and shout buttons** on. |
 
 ## Enemy cooldowns
 

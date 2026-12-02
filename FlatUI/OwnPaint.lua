@@ -486,6 +486,7 @@ function STEP.flash(button, st)
 		P.flashing[button] = nil
 		if button.Flash ~= nil then
 			button.Flash:Hide()
+			button.Flash:SetAlpha(1)
 		end
 	end
 end
@@ -949,15 +950,19 @@ local function Blink(elapsed)
 		return
 	end
 	local every = Plain(ATTACK_BUTTON_FLASH_TIME, "number") and ATTACK_BUTTON_FLASH_TIME > 0 and ATTACK_BUTTON_FLASH_TIME or 0.4
-	P.flashClock = P.flashClock + elapsed
-	if P.flashClock < every then
-		return
-	end
-	P.flashClock = P.flashClock >= 2 * every and 0 or P.flashClock - every
+	P.flashClock = (P.flashClock + elapsed) % (2 * every)
+	local motion = ns.Motion
+	local wave = 0.5 - math.cos(math.pi * P.flashClock / every) / 2
+	local low = motion and motion.Level() ~= "off" and 1 - motion.Amount(0.8) or nil
 	for button in pairs(P.flashing) do
 		local flash = button.Flash
 		if flash ~= nil then
-			flash:SetShown(not flash:IsShown())
+			if low then
+				flash:Show()
+				flash:SetAlpha(low + (1 - low) * wave)
+			else
+				flash:SetShown(P.flashClock < every)
+			end
 		end
 	end
 end
