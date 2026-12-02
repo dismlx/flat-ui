@@ -1,8 +1,8 @@
 # Theme palette
 
-This note is for working on the Starcaller Dark Side theme and the Modern theme that will grow from it. It is not part of the wiki.
+This note is for working on the Modern theme, once Starcaller Dark Side. It is not part of the wiki.
 
-The theme is on when `windows.theme` is `"dark"`; code asks `ns.ThemeDark()`. Every colour the theme paints now comes from `FlatUI/ThemePalette.lua`, which holds one palette, `starcaller`, with today's values. The files read a colour by its role, when they paint:
+The theme is on when `windows.theme` is `"dark"`, shown as **Modern**; code asks `ns.ThemeDark()` or its other name `ns.ThemeModern()`. Every colour the theme paints comes from `FlatUI/ThemePalette.lua`. `windows.palette` picks the palette, `starcaller` (the default, the old Starcaller Dark Side) or `neutral`, and a value it does not know gives `starcaller`. Its row shows while Theme is Modern, and a change calls `ns.ThemeChanged`, as Theme does. The files read a colour by its role, when they paint:
 
 | Call | Gives |
 | --- | --- |
@@ -13,8 +13,11 @@ The theme is on when `windows.theme` is `"dark"`; code asks `ns.ThemeDark()`. Ev
 | `ns.ThemeClassRole(set, token)` | a class's own colour from `classes` or `classText` |
 | `ns.ThemeBandStops(name)` | the stops of a named band |
 | `ns.ThemeTone()` | the options window's tone |
-| `ns.ThemeFlourish()` | the kill flourish colours |
+| `ns.ThemeFlourish(themed)` | the kill flourish colours; `false` gives Starcaller's, for Flat |
 | `ns.ThemePalette()`, `ns.ThemePaletteId()` | the palette in use, and its id |
+| `ns.ThemePaletteIds()`, `ns.ThemePaletteName(id)` | every palette's id, in order, and a palette's name |
+
+A new palette needs every role Starcaller has; a check in the suite holds each palette to that, and to text and labels at 7:1 or more on its backdrop, quiet text and titles at 4.5:1 and the highlight at 3:1.
 
 ## Roles
 
@@ -56,15 +59,14 @@ The theme is on when `windows.theme` is `"dark"`; code asks `ns.ThemeDark()`. Ev
 - The neutral text of GuideSkinPolestar, which both themes use.
 - Colours that carry meaning: spell schools, dispel types, reaction, power, item quality, bag kinds, threat and ready states.
 
-## Before a second palette
+## Repainting on a change of palette
 
-Today only one palette exists, so nothing switches it. These places keep a colour once it is painted and must repaint when the palette changes:
+These keep a colour once painted, so each now notes the palette it painted with and paints again when it changes:
 
-- `ns.ThemeGlow` shades its four textures when it makes them (`Shade` in WindowTheme).
-- `Aura` in UnitBand sets the edge colour only while `outline.r` is nil.
-- `P.AuraPaint` in WarlockPanel returns early while `look.dark` is the same.
-- `Suffix` in SocialTint finds the current edge's `|cff` code to swap it back; it needs the code it wrote.
-- CastTicks and CastTime build their cache keys from `"dark"`; they need the palette id in them.
-- `A.Palette` in KillFlourishArt starts from the active palette's flourish in either theme, and only a warlock in the dark theme keeps all of it.
+- `ns.ThemeGlowPaint` shades the four textures of a glow again when the palette is not the one it was shaded in.
+- `Aura` in UnitBand sets the edge while `outline.r` is nil or still the highlight it set.
+- `P.AuraPaint` in WarlockPanel paints again when the palette changes, not only the theme.
+- `Suffix` in SocialTint keeps the `|cff` code it wrote, to find it again.
+- `A.Palette` in KillFlourishArt starts from Starcaller's flourish in Flat, and from the active palette's in Modern.
 
-ThemeBand keys its cache by palette id and PanelLook's `Look.Key` holds the palette id, so both already follow a change.
+ThemeBand keys its cache by palette id, and PanelLook's `Look.Key` holds it, so both follow a change. CastTicks and CastTime key on `"dark"` but paint fixed colours, not palette ones, so they need nothing.

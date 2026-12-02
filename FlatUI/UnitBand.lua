@@ -8,7 +8,7 @@ local K = { DIM = 0.42, FULL = 1, NEAR = 0.02, BADGE = 14, LEAST = 10, SHARE = 0
 	AURA_A = 0.08,
 	HOSTILE = { target = true, focus = true, tot = true, boss = true }, BADGED = { player = true, target = true, focus = true },
 	REPAINT = { target = true, focus = true, tot = true, boss = true, party = true, partypet = true },
-	NOTE = "Unit frames: a bar could not take the Starcaller Dark Side band and keeps its flat fill.",
+	NOTE = "Unit frames: a bar could not take the Modern band and keeps its flat fill.",
 	BADGE_NOTE = "Unit frames: the class badge could not be drawn on a portrait, which shows without it." }
 local S = { byBar = setmetatable({}, { __mode = "k" }), shift = nil, followed = setmetatable({}, { __mode = "k" }),
 	typed = false, waiting = setmetatable({}, { __mode = "k" }), auras = setmetatable({}, { __mode = "k" }) }
@@ -412,9 +412,11 @@ local function Aura(aura, on)
 		return
 	end
 	if on and Dark() and not Stopped(LOOK) then
-		if outline.r == nil then
+		local was = aura.themeAccent
+		if outline.r == nil or (was ~= nil and outline.r == was[1] and outline.g == was[2] and outline.b == was[3]) then
 			local r, g, b = ns.ThemeRole("accent")
 			ns.SetOutlineColour(outline, r, g, b)
+			aura.themeAccent = { r, g, b }
 		end
 		ns.SetOutline(outline, true, true)
 		ns.SetOutlineFill(outline, 1, 1, 1, K.AURA_A)

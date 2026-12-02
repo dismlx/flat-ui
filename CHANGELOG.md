@@ -1,3 +1,9 @@
+## 0.5.60
+
+- Windows: the dark theme is now **Modern**, beside **Flat** under **Theme**. Its colours come from a **Palette**, shown while **Modern** is picked: **Starcaller**, the deep red and crimson of the old Starcaller Dark Side, and **Neutral**, the same near-black with grey-blue edges and highlight and the game's class colours. A theme you had keeps its look: Starcaller Dark Side is Modern with the Starcaller palette.
+- Windows: a change of **Palette** repaints at once, with no reload: windows and their glow, tooltips, chat, the friends list, unit frames, cast bars, nameplates, the HUD and the warlock tools.
+- Status: `/flatui status` names the theme Modern in its lines on windows, cast bars and nameplates.
+
 ## 0.5.59
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.

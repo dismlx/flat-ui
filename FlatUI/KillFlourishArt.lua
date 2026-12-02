@@ -277,7 +277,7 @@ end
 
 function A.Palette(dark, warlock)
 	local colours = {}
-	for role, hex in pairs(ns.ThemeFlourish()) do
+	for role, hex in pairs(ns.ThemeFlourish(dark == true)) do
 		colours[role] = { Rgb(hex) }
 	end
 	if dark and warlock then

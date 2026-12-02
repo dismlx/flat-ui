@@ -24,6 +24,7 @@ local function Dark()
 	return ns.Get(KEY .. ".theme") == "dark"
 end
 ns.ThemeDark = Dark
+ns.ThemeModern = Dark
 
 function ns.WindowColour(path)
 	local role = Dark() and DARK[path]
@@ -453,6 +454,13 @@ end
 
 function ns.ThemeGlowPaint(record, on)
 	on = on and true or false
+	local tone = ns.ThemePaletteId()
+	if on and record.tone ~= tone then
+		record.tone = tone
+		for index, texture in ipairs(record.parts) do
+			Shade(texture, SIDES[index])
+		end
+	end
 	if record.on == on then
 		return
 	end
@@ -470,7 +478,7 @@ function ns.ThemeGlow(owner, target)
 	if ns.Forbidden(owner) or target == nil then
 		return nil
 	end
-	local record = { target = target, parts = {} }
+	local record = { target = target, parts = {}, tone = ns.ThemePaletteId() }
 	for _, side in ipairs(SIDES) do
 		local texture = owner:CreateTexture(nil, "BACKGROUND", nil, -8)
 		ns.Own[texture] = true

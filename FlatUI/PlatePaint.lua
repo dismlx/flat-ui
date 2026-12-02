@@ -438,6 +438,6 @@ EXTRA.status[#EXTRA.status + 1] = function()
 	if not Dark() then
 		return nil
 	end
-	return ("Starcaller Dark Side look: %s, %d health bars painted, %d plates waited for the end of a fight."):format(
+	return ("Modern look: %s, %d health bars painted, %d plates waited for the end of a fight."):format(
 		Wanted() and "on" or "off", S.painted, S.waited)
 end

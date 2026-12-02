@@ -40,12 +40,57 @@ local PALETTES = {
 		flourish = { shadow = "07060A", sever = "FF3348", skull = "E8DDFF", main = "A66CFF", rend = "B8202F", crimson = "FF3348", tip = "C79BFF",
 			spark = "F3E6FF", deep = "8758D2", bind = "C8102E" },
 	},
+	neutral = {
+		name = "Neutral",
+		backdrop = { 0.027, 0.027, 0.035 },
+		panel = { 0.071, 0.075, 0.086 },
+		edge = { 0.369, 0.400, 0.443 },
+		accent = { 0.604, 0.655, 0.729 },
+		calmEdge = { 0.180, 0.196, 0.220 },
+		partEdge = { 0.137, 0.137, 0.149 },
+		troughEdge = { 0.165, 0.176, 0.200 },
+		trough = { 0.027, 0.027, 0.039 },
+		lift = { 1, 1, 1, 0.07 },
+		auraBack = { 1, 1, 1, 0.08 },
+		barBack = { 0.0858, 0.0858, 0.0932 },
+		portraitBack = { 0.124, 0.124, 0.132 },
+		badge = { 0.851, 0.706, 0.290 },
+		rim = { 0.867, 0.894, 0.933 },
+		text = { 0.933, 0.941, 0.957 },
+		title = { 0.541, 0.549, 0.573 },
+		quiet = { 0.714, 0.722, 0.745 },
+		label = { 0.792, 0.800, 0.824 },
+		social = { 0.510, 0.773, 1 },
+		opacity = 0.94,
+		glowRest = 0.22,
+		glowOver = 0.42,
+		classes = {},
+		classText = {},
+		bands = {
+			hostile = { "3a0710", "b8202f", "ff6b78", "ffe2e5", "ff3348" },
+			self = { nil, "7d8ea8" },
+			hero = { "24103f", "7a2bd6", "c58bff", "f3e6ff", "b48cff" },
+			shadow = { "24103f", "7a2bd6", "c58bff", "f3e6ff", "b48cff" },
+			crimson = { nil, "9aa7ba" },
+			broken = { "5e6671", "5e6671", "5e6671" },
+		},
+		tone = { window = "070709", sidebar = "070709", card = "111215", raised = "17191D", hover = "202329", stage = "050507",
+			tooltip = "070709", ["line-faint"] = "1A1C20", line = "2E3238", ["line-strong"] = "5E6671" },
+		flourish = { shadow = "07060A", sever = "FF3348", skull = "DDE4EE", main = "A66CFF", rend = "B8202F", crimson = "FF3348", tip = "C79BFF",
+			spark = "F3E6FF", deep = "8758D2", bind = "9AA7BA" },
+	},
 }
+local ORDER = { "starcaller", "neutral" }
+local BASE = "starcaller"
+local PATH = "windows.palette"
 
-local S = { id = "starcaller" }
+local function Chosen()
+	local id = type(ns.Get) == "function" and ns.Get(PATH) or nil
+	return type(id) == "string" and PALETTES[id] ~= nil and id or BASE
+end
 
 local function Active()
-	return PALETTES[S.id] or PALETTES.starcaller
+	return PALETTES[Chosen()]
 end
 
 function ns.ThemePalette()
@@ -53,7 +98,20 @@ function ns.ThemePalette()
 end
 
 function ns.ThemePaletteId()
-	return PALETTES[S.id] and S.id or "starcaller"
+	return Chosen()
+end
+
+function ns.ThemePaletteIds()
+	local ids = {}
+	for index, id in ipairs(ORDER) do
+		ids[index] = id
+	end
+	return ids
+end
+
+function ns.ThemePaletteName(id)
+	local palette = PALETTES[id]
+	return palette and palette.name or nil
 end
 
 function ns.ThemeRole(name)
@@ -113,6 +171,9 @@ function ns.ThemeTone()
 	return Active().tone
 end
 
-function ns.ThemeFlourish()
+function ns.ThemeFlourish(themed)
+	if themed == false then
+		return PALETTES[BASE].flourish
+	end
 	return Active().flourish
 end

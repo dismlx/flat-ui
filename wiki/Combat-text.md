@@ -322,7 +322,7 @@ It lasts under a second and a half. By the target frame it stays under your cast
 - **Size** (100%, from 60% to 140%): scales the harvest. By the target frame it still never climbs above your cast bar.
 - **Sound** (**None**): plays as the ring spreads, at most once every 2 seconds, and once as you pick it.
 
-With **Theme** at **Flat** it plays plainer, with no darkening, skull or crackle, in your class colour. In **Starcaller Dark Side** a warlock gets violet and crimson, and other classes their class colour in place of violet. An elite, rare or boss gets a second crimson ring.
+With **Theme** at **Flat** it plays plainer, with no darkening, skull or crackle, in your class colour. In **Modern** a warlock gets violet and crimson, and other classes their class colour in place of violet. An elite, rare or boss gets a second crimson ring.
 
 ## Moving and trying the numbers
 

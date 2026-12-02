@@ -592,7 +592,7 @@ Click the panel out of a fight, or type `/flatui warlock`, for its list: every D
 
 - **Shadow Trance over the panel**: a large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds inside it.
 - **Your debuffs over the target frame**: your other debuffs on your target, such as a curse, Fear or Banish.
-- **DoT damage on health bars**: a band on your target's and focus's health bar, and on enemy nameplates, as wide as the damage your DoTs still have to do. Where the health ends inside the band, your DoTs will finish the enemy, and a skull shows on the target frame and at the end of the panel. The game compares the two, so it works in a fight. After each fight it learns how hard your DoTs really hit from the game's damage meter. In **Starcaller Dark Side** the band is one violet shade at 55% and the skull is white with a black outline; in **Flat** each DoT has its school's colour.
+- **DoT damage on health bars**: a band on your target's and focus's health bar, and on enemy nameplates, as wide as the damage your DoTs still have to do. Where the health ends inside the band, your DoTs will finish the enemy, and a skull shows on the target frame and at the end of the panel. The game compares the two, so it works in a fight. After each fight it learns how hard your DoTs really hit from the game's damage meter. In **Modern** the band is one violet shade at 55% and the skull is white with a black outline; in **Flat** each DoT has its school's colour.
 
 ### Shards and summons
 

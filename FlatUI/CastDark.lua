@@ -501,7 +501,7 @@ local function MakeBand(bar, record, kind)
 	local band = ns.BandMake(bar, record.fill, kind == "hero" and K.HERO or nil) or false
 	record.band = band
 	if not band then
-		ns.Note(KEY, "Cast bars: one cast bar could not take the Starcaller Dark Side band and keeps its flat fill.")
+		ns.Note(KEY, "Cast bars: one cast bar could not take the Modern band and keeps its flat fill.")
 	end
 	return band
 end
@@ -767,6 +767,6 @@ ns.AddStatus(KEY, function()
 	if not (type(ns.ThemeDark) == "function" and ns.ThemeDark() == true) then
 		return {}
 	end
-	return { ("Starcaller Dark Side look: %s, %d cast bars banded, %d waited for the end of a fight, %d shakes left as the game had them."):format(
+	return { ("Modern look: %s, %d cast bars banded, %d waited for the end of a fight, %d shakes left as the game had them."):format(
 		ns.CastDark() and "on" or "off", S.banded, S.waited, S.shook) }
 end)

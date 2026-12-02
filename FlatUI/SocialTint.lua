@@ -19,7 +19,7 @@ local K = {
 local rows = setmetatable({}, { __mode = "k" })
 local invites = setmetatable({}, { __mode = "k" })
 local entered = setmetatable({}, { __mode = "k" })
-local S = { hooked = false, header = nil, art = nil, tip = nil, followed = {} }
+local S = { hooked = false, header = nil, art = nil, tip = nil, followed = {}, suffix = nil }
 
 local function Usable(value)
 	return value ~= nil and not ns.IsSecret(value) and type(value) == "table" and not ns.Forbidden(value)
@@ -227,13 +227,17 @@ local function Suffix(tag, dark)
 	if not ok or ns.IsSecret(text) or type(text) ~= "string" then
 		return
 	end
-	local from, to = K.GAME_SUFFIX, "|cff" .. ns.ThemeRoleHex("edge")
-	if not dark then
-		from, to = to, from
-	end
-	local at = text:find(from, 1, true)
-	if at then
-		pcall(tag.SetText, tag, text:sub(1, at - 1) .. to .. text:sub(at + #from))
+	local ours = S.suffix or ("|cff" .. ns.ThemeRoleHex("edge"))
+	local to = dark and ("|cff" .. ns.ThemeRoleHex("edge")) or K.GAME_SUFFIX
+	for _, from in ipairs(dark and { ours, K.GAME_SUFFIX } or { ours }) do
+		local at = text:find(from, 1, true)
+		if at then
+			if from ~= to then
+				pcall(tag.SetText, tag, text:sub(1, at - 1) .. to .. text:sub(at + #from))
+			end
+			S.suffix = dark and to or nil
+			return
+		end
 	end
 end
 

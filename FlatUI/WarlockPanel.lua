@@ -1404,10 +1404,11 @@ end
 
 function P.AuraPaint(look)
 	local N, dark = K.NIGHT, Dark()
-	if look.dark == dark then
+	local tone = dark and ns.ThemePaletteId() or false
+	if look.dark == dark and look.tone == tone then
 		return
 	end
-	look.dark = dark
+	look.dark, look.tone = dark, tone
 	Colour(look.back, N.BACK, N.AURA_A)
 	look.back:SetShown(dark)
 	for _, t in ipairs(look.edges) do

@@ -936,7 +936,7 @@ function A.Status()
 	for _, rec in pairs(A.mirrors) do
 		shown = shown + (K.Shown(rec.mirror) and 1 or 0)
 	end
-	return { ("Starcaller Dark Side windows: %d parts of game art hidden, %d dividers, %d texts recoloured, %d titles minimal."):format(A.Count(A.arts),
+	return { ("Modern windows: %d parts of game art hidden, %d dividers, %d texts recoloured, %d titles minimal."):format(A.Count(A.arts),
 		A.Count(A.rules), A.Count(A.texts), shown) }
 end
 
