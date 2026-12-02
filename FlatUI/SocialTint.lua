@@ -5,12 +5,10 @@ local K = {
 	ROW_ALPHA = 0.18,
 	NEAR = 0.02,
 	BNET = 2,
-	TEXT = { 1, 0.353, 0.431 },
 	BLUE_NAME = { 0.510, 0.773, 1 },
 	BLUE_BACK = { 0, 0.694, 0.941, 0.05 },
 	BLUE_TAG = { 0.345, 0.667, 0.867 },
 	GAME_SUFFIX = "|cff416380",
-	DARK_SUFFIX = "|cff7a0a10",
 	ART = "battlenet%-friends%-main",
 	FILE = { "GetTextureFilePath", "GetTexture" },
 	ROWS = "FriendsFrame_UpdateFriendButton",
@@ -89,7 +87,8 @@ local function Tip(button)
 			pcall(header.SetTextColor, header, r, g, b)
 		end
 		if Usable(text) then
-			pcall(text.SetTextColor, text, K.TEXT[1], K.TEXT[2], K.TEXT[3])
+			local tr, tg, tb = ns.ThemeRole("social")
+			pcall(text.SetTextColor, text, tr, tg, tb)
 		end
 		if Usable(icon) then
 			pcall(icon.SetDesaturated, icon, true)
@@ -228,7 +227,7 @@ local function Suffix(tag, dark)
 	if not ok or ns.IsSecret(text) or type(text) ~= "string" then
 		return
 	end
-	local from, to = K.GAME_SUFFIX, K.DARK_SUFFIX
+	local from, to = K.GAME_SUFFIX, "|cff" .. ns.ThemeRoleHex("edge")
 	if not dark then
 		from, to = to, from
 	end

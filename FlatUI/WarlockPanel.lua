@@ -18,7 +18,7 @@ local K = {
 	SECONDS = "%d s", TENTHS = "%.1f s",
 	NIGHT = { EDGE = { 0.604, 0.561, 0.690 }, EDGE_PX = 1.2, BACK = { 1, 1, 1 }, BACK_A = 0.1, NEXT = { 1, 0.82, 0.4 }, NEXT_PX = 3, NEXT_A = 0.18, GROW = 1.22,
 		MISS = { 0.761, 0.227, 0.42 }, MISS_A = 0.22, MISS_ALPHA = 0.75, DASH = 4, DASH_GAP = 3, CHAN = { 0.435, 0.827, 1 }, CHAN_PX = 3, CHAN_A = 0.18,
-		BAR = { 0.561, 0.82, 0.541 }, BAR_H = 3, BAR_GAP = 2, AURA = { 0.784, 0.063, 0.18 }, AURA_A = 0.08,
+		BAR = { 0.561, 0.82, 0.541 }, BAR_H = 3, BAR_GAP = 2, AURA_A = 0.08,
 		POP_BACK = { 0.102, 0.039, 0.149 }, POP_EDGE = { 0.231, 0.086, 0.322 }, POP_PX = 1.5, VOID = { 0.165, 0.059, 0.239 }, VOID_A = 0.95,
 		VOID_OUT = { 0.071, 0.024, 0.11 }, VOID_OUT_A = 0.7, RING_BASE = { 0.353, 0.118, 0.471 }, RING_BASE_A = 0.35, RING = { 0.478, 0.169, 0.702 }, RING_PX = 3,
 		POP_TEXT = { 0.949, 0.902, 1 } },
@@ -1411,7 +1411,7 @@ function P.AuraPaint(look)
 	Colour(look.back, N.BACK, N.AURA_A)
 	look.back:SetShown(dark)
 	for _, t in ipairs(look.edges) do
-		Colour(t, N.AURA)
+		Colour(t, ns.ThemeRoleTable("accent"))
 		t:SetShown(dark)
 	end
 end

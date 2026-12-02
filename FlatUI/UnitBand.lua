@@ -5,7 +5,7 @@ local KEY = "unitframes"
 local PART = "Dark bars"
 local LOOK = "Dark frame look"
 local K = { DIM = 0.42, FULL = 1, NEAR = 0.02, BADGE = 14, LEAST = 10, SHARE = 0.32, RIM = 1, INSET = 2, MASK = "CircleMaskScalable",
-	GOLD = { 0.851, 0.706, 0.290 }, BODY = { 0.086, 0.086, 0.093 }, PICTURE = { 0.124, 0.124, 0.132 }, AURA = { 0.784, 0.063, 0.180 }, AURA_A = 0.08,
+	AURA_A = 0.08,
 	HOSTILE = { target = true, focus = true, tot = true, boss = true }, BADGED = { player = true, target = true, focus = true },
 	REPAINT = { target = true, focus = true, tot = true, boss = true, party = true, partypet = true },
 	NOTE = "Unit frames: a bar could not take the Starcaller Dark Side band and keeps its flat fill.",
@@ -320,7 +320,8 @@ local function MakeBadge(pic)
 		pcall(frame.EnableMouse, frame, false)
 		local made = { frame = frame, rim = X.layer(frame, "ARTWORK", 1, true), disc = X.layer(frame, "ARTWORK", 2, true), icon = X.layer(frame, "ARTWORK", 3, true) }
 		made.rim:SetColorTexture(0, 0, 0, 1)
-		made.disc:SetColorTexture(K.GOLD[1], K.GOLD[2], K.GOLD[3], 1)
+		local r, g, b = ns.ThemeRole("badge")
+		made.disc:SetColorTexture(r, g, b, 1)
 		made.round = Round(frame, made.rim, 0)
 		made.round = Round(frame, made.disc, K.RIM) and made.round
 		made.round = Round(frame, made.icon, K.INSET) and made.round
@@ -397,10 +398,10 @@ function Look(rec)
 	end
 	local on = Dark() and X.active(rec) and not Stopped(LOOK)
 	if rec.body ~= nil then
-		Back(rec.body.outline, K.BODY, on)
+		Back(rec.body.outline, ns.ThemeRoleTable("barBack"), on)
 	end
 	if rec.pic ~= nil then
-		Back(rec.pic.outline, K.PICTURE, on)
+		Back(rec.pic.outline, ns.ThemeRoleTable("portraitBack"), on)
 		Badge(rec, on)
 	end
 end
@@ -412,7 +413,8 @@ local function Aura(aura, on)
 	end
 	if on and Dark() and not Stopped(LOOK) then
 		if outline.r == nil then
-			ns.SetOutlineColour(outline, K.AURA[1], K.AURA[2], K.AURA[3])
+			local r, g, b = ns.ThemeRole("accent")
+			ns.SetOutlineColour(outline, r, g, b)
 		end
 		ns.SetOutline(outline, true, true)
 		ns.SetOutlineFill(outline, 1, 1, 1, K.AURA_A)

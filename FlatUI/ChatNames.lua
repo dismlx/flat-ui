@@ -14,7 +14,6 @@ local KINDS = {
 	{ name = "guild", bit = 4, on = "whoGuild", colour = "whoGuildColour" },
 	{ name = "group", bit = 8, on = "whoGroup", colour = "whoGroupColour" },
 }
-local DARK_BNET = "ffff5a6e"
 local SOFT = 0.5
 local WHISPER_RGB = { 1, 0.5, 1 }
 local MOST = 500
@@ -262,7 +261,7 @@ local function Hex(kind)
 		hex = default
 	end
 	if kind.name == "bnet" and type(ns.ThemeDark) == "function" and ns.ThemeDark() and hex:lower() == default:lower() then
-		hex = DARK_BNET
+		hex = "ff" .. ns.ThemeRoleHex("social")
 	end
 	return "ff" .. hex:sub(3)
 end

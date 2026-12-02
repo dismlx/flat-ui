@@ -32,7 +32,6 @@ local PUSHED_OUT_EVENT = "UIParentPanelManager.ForcePanelHide"
 local ROLES = {
 	white = { 1, 1, 1 },
 	black = { 0, 0, 0 },
-	trough = { 0.027, 0.024, 0.039 },
 }
 local BROKEN = { 0.9, 0, 0 }
 local CHECK_ON = { 1, 0.82, 0, 0.8 }
@@ -361,7 +360,7 @@ local function RoleColour(role)
 	if role == "accent" then
 		return ns.WindowColour(KEY .. ".accent")
 	end
-	local colour = ROLES[role]
+	local colour = ROLES[role] or ns.ThemeRoleTable(role)
 	return colour[1], colour[2], colour[3]
 end
 

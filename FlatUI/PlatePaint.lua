@@ -8,7 +8,7 @@ if type(EXTRA) ~= "table" then
 	return
 end
 
-local K = { NEAR = 0.02, HOSTILE = 3, DIM = 0.42, EDGE = { 0.910, 0.867, 1 }, EDGE_PX = 1, LIFT = 3, TRIES = 10 }
+local K = { NEAR = 0.02, HOSTILE = 3, DIM = 0.42, EDGE_PX = 1, LIFT = 3, TRIES = 10 }
 
 local recs = setmetatable({}, { __mode = "k" })
 local queue = setmetatable({}, { __mode = "k" })
@@ -336,7 +336,8 @@ local function Edge(bar, record)
 			if outline then
 				ns.KeepOutline(outline)
 				ns.SetOutlineThickness(outline, K.EDGE_PX)
-				ns.SetOutlineColour(outline, K.EDGE[1], K.EDGE[2], K.EDGE[3])
+				local r, g, b = ns.ThemeRole("rim")
+				ns.SetOutlineColour(outline, r, g, b)
 				ns.SetOutline(outline, true, false)
 				edge = { frame = frame, outline = outline, alpha = nil }
 				frame:Hide()

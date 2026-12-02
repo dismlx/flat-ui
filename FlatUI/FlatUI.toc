@@ -15,6 +15,7 @@ Core.lua
 GiveBack.lua
 Confirm.lua
 MoverOthers.lua
+ThemePalette.lua
 WindowTheme.lua
 ThemeBand.lua
 TestMode.lua

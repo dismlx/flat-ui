@@ -2,8 +2,8 @@ local _, ns = ...
 
 local KEY, PART = "castbars", "dark look"
 local K = {
-	DIM = 0.42, HERO = 0.8, RIM = { 0.910, 0.867, 1 }, RIM_PX = 1.2, RIM_GAP = 1, FLASH = { 0.784, 0.063, 0.180 }, FLASH_UP = 0.08, FLASH_END = 0.3,
-	FLICK_FROM = 0.06, FLICK_TO = 0.16, FLICK_END = 0.25, FLICK_LOW = 0.15, LIFT = { 0.0858, 0.0858, 0.0932 }, GAP = 4, PAD = 4, NAME = 34,
+	DIM = 0.42, HERO = 0.8, RIM_PX = 1.2, RIM_GAP = 1, FLASH_UP = 0.08, FLASH_END = 0.3,
+	FLICK_FROM = 0.06, FLICK_TO = 0.16, FLICK_END = 0.25, FLICK_LOW = 0.15, GAP = 4, PAD = 4, NAME = 34,
 	TOTAL = 56, ROOM = 40, TRIES = 10, SHIELD = { 1.45, 1.65 }, DOT = " · ", FULL = "^ui%-castingbar%-full%-", SHAKE = "InterruptShakeAnim",
 	FX = { "EnergyGlow", "Flakes01", "Flakes02", "Flakes03", "BaseGlow", "WispGlow", "Sparkles01", "Sparkles02", "Shine", "StandardGlow", "CraftGlow",
 		"ChannelShadow", "InterruptGlow", "ChargeGlow", "ChargeFlash" },
@@ -73,7 +73,8 @@ local function Wait(bar)
 end
 
 local function Lifted(outline)
-	return K.LIFT[1], K.LIFT[2], K.LIFT[3], ns.WindowOpacity(ns.OutlineBackdropAlpha(outline))
+	local r, g, b = ns.ThemeRole("barBack")
+	return r, g, b, ns.WindowOpacity(ns.OutlineBackdropAlpha(outline))
 end
 
 local function Edge(outline, on)
@@ -407,7 +408,8 @@ local function Flash(bar, record, now)
 		return
 	end
 	local alpha = t < K.FLASH_UP and t / K.FLASH_UP or 1 - (t - K.FLASH_UP) / (K.FLASH_END - K.FLASH_UP)
-	ns.BandRimShow(rim, true, K.FLASH[1], K.FLASH[2], K.FLASH[3], math.max(0, math.min(1, alpha)))
+	local r, g, b = ns.ThemeRole("accent")
+	ns.BandRimShow(rim, true, r, g, b, math.max(0, math.min(1, alpha)))
 end
 
 local function Flicker(bar, record, state, now)
@@ -438,12 +440,13 @@ end
 
 local function Enemy(bar, record, band, state, shield)
 	local rim = RimOf(bar, record)
+	local r, g, b = ns.ThemeRole("rim")
 	if state == "withheld" then
 		ns.BandDim(band, shield, K.DIM, 1)
-		ns.BandRimShow(rim, true, K.RIM[1], K.RIM[2], K.RIM[3], 1, shield)
+		ns.BandRimShow(rim, true, r, g, b, 1, shield)
 	else
 		ns.BandDim(band, state == "shield", K.DIM, 1)
-		ns.BandRimShow(rim, state == "cast" or state == "channel", K.RIM[1], K.RIM[2], K.RIM[3], 1)
+		ns.BandRimShow(rim, state == "cast" or state == "channel", r, g, b, 1)
 	end
 	local d = icons[bar]
 	if d and d.edge then
