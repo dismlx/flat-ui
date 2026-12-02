@@ -113994,6 +113994,22 @@ TOC.guard(function()
 		K.cool(W, "ActionButton1", { isActive = false, isOnGCD = false })
 		K.step(W)
 		check("abstate: the colour comes back when the cooldown ends", K.icon(W, "ActionButton1").desaturated == false)
+		local fadeIcon, amounts = K.icon(W, "ActionButton6"), {}
+		fadeIcon.SetDesaturation = function(_, value) amounts[#amounts + 1] = value end
+		K.cool(W, "ActionButton6", { isActive = true, isOnGCD = false })
+		K.step(W)
+		W.frame(20)
+		local rose, middle = #amounts, false
+		for _, value in ipairs(amounts) do
+			if value > 0.05 and value < 0.95 then middle = true end
+		end
+		local grey = amounts[#amounts]
+		K.cool(W, "ActionButton6", { isActive = false, isOnGCD = false })
+		K.step(W)
+		W.frame(20)
+		check("abstate: where the game can grey an icon part way, the grey fades in over a fifth of a second as the cooldown starts and out as it ends",
+			rose > 3 and middle and grey == 1 and amounts[#amounts] == 0 and fadeIcon.desaturatedArg == nil, rose .. " " .. tostring(grey) .. " " .. tostring(amounts[#amounts]))
+		fadeIcon.SetDesaturation = nil
 		K.cool(W, "ActionButton1", { isActive = true, isOnGCD = false })
 		K.step(W)
 		K.cool(W, "ActionButton4", { isActive = SECRET, isOnGCD = SECRET })

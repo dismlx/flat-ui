@@ -1888,15 +1888,33 @@ function K.Fade(record, alpha)
 		return
 	end
 	local from = alpha == 1 and 0 or 1
+	local length = alpha == 1 and K.FADE_IN or K.FADE_OUT
+	local now = GetTime()
+	if fade.running and fade.to ~= alpha and ns.Finite(fade.at) and ns.Finite(fade.length) and fade.length > 0 then
+		local t = math.max(0, math.min(1, (now - fade.at) / fade.length))
+		local shown = fade.from + (fade.to - fade.from) * t
+		length = length * math.abs(alpha - shown)
+		from = shown
+	end
+	if ns.Motion then
+		length = ns.Motion.Time(length)
+	end
+	if length <= 0 then
+		K.StopFade(record)
+		record.frame:SetAlpha(alpha)
+		return
+	end
 	local ok = pcall(function()
 		fade.group:Stop()
 		fade.alpha:SetFromAlpha(from)
 		fade.alpha:SetToAlpha(alpha)
-		fade.alpha:SetDuration(alpha == 1 and K.FADE_IN or K.FADE_OUT)
+		fade.alpha:SetDuration(length)
+		pcall(fade.alpha.SetSmoothing, fade.alpha, alpha == 1 and "OUT" or "IN_OUT")
 		record.frame:SetAlpha(alpha)
 		fade.group:Play()
 	end)
 	fade.running = ok
+	fade.from, fade.to, fade.at, fade.length = from, alpha, now, length
 	if not ok then
 		record.fade = false
 		record.frame:SetAlpha(alpha)

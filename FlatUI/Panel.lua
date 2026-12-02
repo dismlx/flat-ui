@@ -2567,7 +2567,8 @@ local function Fade(seconds)
 		flash.row.flash:Hide()
 		ui.flash = nil
 	else
-		Solid(flash.row.flash, "accent", FLASH_ALPHA * flash.left / FLASH)
+		local t = flash.left / FLASH
+		Solid(flash.row.flash, "accent", FLASH_ALPHA * t * t * (3 - 2 * t))
 	end
 end
 

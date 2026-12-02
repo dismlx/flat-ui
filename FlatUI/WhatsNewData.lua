@@ -17,6 +17,10 @@ ns.WhatsNewData = {
 			"Cooldown pulse: the icon fades in and out eased, and its star burst slows as it spreads.",
 			"Unit frames: the \001Low health\002 border pulses like a heartbeat: a quick beat up and a slow fall.",
 			"Charges: the count pops as it goes up. Class panels: the next spell to cast grows into its size with a small spring, the time bars move smoothly, and a stack count pops as it changes.",
+			"Action bars: \001Grey out icon on cooldown\002 fades the grey in as a cooldown starts and out as it ends, over a fifth of a second, where the game can grey an icon part way.",
+			"Trackers: an icon fading in or out that is told to go the other way turns from where it is, eased, in place of jumping back to full or clear first.",
+			"Unit frames: \001Fade as one runs out\002 on the heal over time squares fades smoothly, in place of in tenths of a second.",
+			"Options window: a setting that \001Go to\002 brings you to holds its flash a moment and fades it out softly.",
 		},
 		rows = {
 			"general.motion",

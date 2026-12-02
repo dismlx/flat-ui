@@ -26,7 +26,7 @@ These rows are on the **General** tab.
 - **Calm** moves half as far and a quarter slower, with no spring.
 - **Off** shows each change at once. Flashes that only decorate, such as a button's ready flash, do not play, and the auto attack flash blinks as the game's does.
 
-Proc art in the **Soft** look, the ready flash, the cooldown pulse, the low health border, the auto attack flash, charge counts and the class panels follow it.
+Proc art in the **Soft** look, the ready flash, the grey of icons on cooldown, the cooldown pulse, tracker icons fading in and out, the low health border, the auto attack flash, charge counts and the class panels follow it.
 
 ### Leave the game's action bars alone
 
