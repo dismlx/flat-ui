@@ -1285,7 +1285,7 @@ def loop_over_list(f, k):
 
 
 AREAS = [
-    ("core", "Core and settings", """Config Core GiveBack Confirm TaintScan Scale Fonts Fade LayoutSpots EditModeFit LayoutText ConfigGame Options Reload
+    ("core", "Core and settings", """Config Core GiveBack Confirm TaintScan Scale Fonts Fade Motion LayoutSpots EditModeFit LayoutText ConfigGame Options Reload
         Panel ProfileSwitch ProfileShare PanelLook PanelCards PanelSamples PanelColour PanelTrust PanelSearch PanelNav
         PanelTabs PanelHome PanelPreview PanelNew WhatsNewData WhatsNew TestMode TestUnits TestHud"""),
     ("setup", "Setup", "SetupSteps SetupProfiles SetupStops Setup SetupWalk SetupWelcome SetupBars"),
@@ -1300,7 +1300,8 @@ AREAS = [
     ("trackers", "Trackers and cooldowns", """Trackers TrackerSound TrackerSlots IconRow Tracking Defensives PartyCooldowns
         PartySync EnemyCooldowns Threat ThreatLook ThreatMobs HealerMana GroupTools OwnBuffs TrackerShapes TrackerKinds TrackerMarks
         TrackerShare TrackerGroup TrackerClicks Pulse Items Absorbs ResourceBarrier ChargesLook ChargesBar ChargesGame Charges PingBar
-        WarlockData WarlockDotParse WarlockDotTrack WarlockDotLearn WarlockDotMarker WarlockPanel WarlockPicker WarlockShards WarlockSummon Warlock"""),
+        WarlockData WarlockDotParse WarlockDotTrack WarlockDotLearn WarlockDotMarker WarlockPanel WarlockPicker WarlockShards WarlockSummon Warlock
+        ClassKit ClassPanel ClassButtons ClassPicker ShamanData Shaman WarriorData Warrior"""),
     ("hud", "HUD, windows, movers, chat and tooltips", """BagSort BagKey Bags BagsData BagsCategories BagsSearch BagsItems
         BagsLayout BagsWindow BagsBank BagsSlots BagsCurrency BagsTooltip BagsOrder BagsPins BagsCustom Windows ThemePalette WindowTheme ThemeBand SocialTint WindowArt ItemMarks CharacterDurability CharacterThorns CharacterLook StatTips StatTipsMore HudTheme Hud MapButtons
         AuraTime XpStats XpBar QuestCount QuestieSkin GuideSkin GuideSkinPolestar MapText ErrorFilter ScreenText MeterClear HitTableCalc HitTable HitTableTip Chat
