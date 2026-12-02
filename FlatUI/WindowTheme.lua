@@ -1,24 +1,17 @@
 local _, ns = ...
 
 local KEY = "windows"
-local DARK = {
-	["general.backdrop"] = { 0.027, 0.027, 0.035 },
-	["general.border"] = { 0.478, 0.039, 0.063 },
-	["windows.accent"] = { 0.784, 0.063, 0.180 },
-	["windows.panel"] = { 0.071, 0.031, 0.039 },
-}
-local MIN_ALPHA = 0.94
-local CALM = { window = { 0.239, 0.039, 0.055 }, part = { 0.137, 0.125, 0.133 }, trough = { 0.227, 0.063, 0.125 }, aura = { 0.784, 0.063, 0.180 } }
-local BACKS = { trough = { 0.027, 0.024, 0.039 }, panel = { 0.071, 0.031, 0.039 }, lift = { 1, 1, 1, 0.07 }, aura = { 1, 1, 1, 0.08 } }
-local PLATE = { KEY = "nameplates", ROWS = { targetColour = true, targetMarkColour = true, healthTextColour = true }, TEXT = { 0.949, 0.941, 1 },
-	CLASS = { WARLOCK = { 0.608, 0.349, 0.910 } }, CLASS_TEXT = { WARLOCK = { 0.690, 0.486, 1 } } }
+local DARK = { ["general.backdrop"] = "backdrop", ["general.border"] = "edge", ["windows.accent"] = "accent", ["windows.panel"] = "panel" }
+local CALM = { window = "calmEdge", part = "partEdge", trough = "troughEdge", aura = "accent" }
+local BACKS = { trough = "trough", panel = "panel", lift = "lift", aura = "auraBack" }
+local PLATE = { KEY = "nameplates", ROWS = { targetColour = true, targetMarkColour = true, healthTextColour = true } }
 local CALM_AREA = "bags"
-local GLOW = { SIZE = 8, REST = 0.22, OVER = 0.42, STEP = 0.1 }
+local GLOW = { SIZE = 8, STEP = 0.1 }
 local SIDES = { "top", "bottom", "left", "right" }
 local FADES = { top = { "VERTICAL", true }, bottom = { "VERTICAL", false }, left = { "HORIZONTAL", false }, right = { "HORIZONTAL", true } }
 local REFRESH = { "windows", "bags", "hud", "chat", "trinkets", "nameplates", "warlock", "unitframes", "castbars", "threat", "healermana", "partycd", "defensives",
 	"datapanels", "swing", "charges" }
-local TITLE = { GREY = { 0.541, 0.529, 0.573 }, QUIET = { 0.722, 0.706, 0.745 }, LABEL = { 0.800, 0.788, 0.820 }, FONT = "GameFontNormalSmall",
+local TITLE = { FONT = "GameFontNormalSmall",
 	ESCAPES = { "^|c%x%x%x%x%x%x%x%x", "^|cn[^:|]*:", "^|r", "^|W", "^|w", "^|T.-|t", "^|A.-|a", "^|H.-|h", "^|h", "^|K.-|k", "^|n", "^||" } }
 
 local glows = setmetatable({}, { __mode = "k" })
@@ -31,11 +24,13 @@ local function Dark()
 	return ns.Get(KEY .. ".theme") == "dark"
 end
 ns.ThemeDark = Dark
+ns.ThemeModern = Dark
 
 function ns.WindowColour(path)
-	local dark = Dark() and DARK[path]
-	if dark then
-		return dark[1], dark[2], dark[3]
+	local role = Dark() and DARK[path]
+	if role then
+		local r, g, b = ns.ThemeRole(role)
+		return r, g, b
 	end
 	if path == "general.border" then
 		return ns.BorderRGB()
@@ -47,7 +42,8 @@ function ns.ThemeEdgeRGB(outline)
 	local tone = outline ~= nil and (outline.calm or (outline.area == CALM_AREA and "part")) or nil
 	local calm = tone and Dark() and CALM[tone]
 	if calm then
-		return calm[1], calm[2], calm[3]
+		local r, g, b = ns.ThemeRole(calm)
+		return r, g, b
 	end
 	return ns.WindowColour("general.border")
 end
@@ -55,7 +51,7 @@ end
 function ns.ThemeBackRGB(outline)
 	local back = outline ~= nil and Dark() and BACKS[outline.calm]
 	if back then
-		return back[1], back[2], back[3], back[4]
+		return ns.ThemeRole(back)
 	end
 	return ns.WindowColour("general.backdrop")
 end
@@ -70,10 +66,9 @@ function ns.ThemePlateRGB(row)
 	local path = PLATE.KEY .. "." .. row
 	if Dark() and PLATE.ROWS[row] and Stock(path) then
 		if row == "healthTextColour" then
-			return PLATE.TEXT[1], PLATE.TEXT[2], PLATE.TEXT[3]
+			return ns.ThemeRole("text")
 		end
-		local accent = DARK[KEY .. ".accent"]
-		return accent[1], accent[2], accent[3]
+		return ns.ThemeRole("accent")
 	end
 	return ns.Colour(path)
 end
@@ -83,7 +78,7 @@ function ns.ThemePlateStock(row)
 end
 
 function ns.ThemeTextRGB()
-	return PLATE.TEXT[1], PLATE.TEXT[2], PLATE.TEXT[3]
+	return ns.ThemeRole("text")
 end
 
 function ns.GameClassRGB(token)
@@ -100,25 +95,28 @@ function ns.GameClassRGB(token)
 end
 
 function ns.ThemeClassRGB(token)
-	local own = Dark() and type(token) == "string" and PLATE.CLASS[token]
-	if own then
-		return own[1], own[2], own[3]
+	if Dark() then
+		local r, g, b = ns.ThemeClassRole("classes", token)
+		if r ~= nil then
+			return r, g, b
+		end
 	end
 	return ns.GameClassRGB(token)
 end
 
 function ns.ThemeClassTextRGB(token)
-	local own = Dark() and type(token) == "string" and PLATE.CLASS_TEXT[token]
-	if own then
-		return own[1], own[2], own[3]
+	if Dark() then
+		local r, g, b = ns.ThemeClassRole("classText", token)
+		if r ~= nil then
+			return r, g, b
+		end
 	end
 	return ns.ThemeClassRGB(token)
 end
 
 function ns.ThemeCursorRGB()
 	if Dark() and Stock("general.cursorRingColour") then
-		local accent = DARK[KEY .. ".accent"]
-		return accent[1], accent[2], accent[3]
+		return ns.ThemeRole("accent")
 	end
 	return ns.Colour("general.cursorRingColour")
 end
@@ -136,7 +134,7 @@ function ns.WindowOpacity(alpha)
 		alpha = 0.8
 	end
 	if Dark() then
-		return math.max(alpha, MIN_ALPHA)
+		return math.max(alpha, ns.ThemeRoleValue("opacity") or alpha)
 	end
 	return alpha
 end
@@ -146,36 +144,35 @@ function ns.WindowTitleRGB()
 		return ns.Colour(KEY .. ".titleColour")
 	end
 	if Dark() then
-		return TITLE.GREY[1], TITLE.GREY[2], TITLE.GREY[3]
+		return ns.ThemeRole("title")
 	end
 	return nil
 end
 
 function ns.ThemeHeaderRGB()
 	if Dark() then
-		local accent = DARK[KEY .. ".accent"]
-		return accent[1], accent[2], accent[3]
+		return ns.ThemeRole("accent")
 	end
 	return nil
 end
 
 function ns.ThemeBodyRGB()
 	if Dark() then
-		return PLATE.TEXT[1], PLATE.TEXT[2], PLATE.TEXT[3]
+		return ns.ThemeRole("text")
 	end
 	return nil
 end
 
 function ns.ThemeQuietRGB()
 	if Dark() then
-		return TITLE.QUIET[1], TITLE.QUIET[2], TITLE.QUIET[3]
+		return ns.ThemeRole("quiet")
 	end
 	return nil
 end
 
 function ns.ThemeLabelRGB()
 	if Dark() then
-		return TITLE.LABEL[1], TITLE.LABEL[2], TITLE.LABEL[3]
+		return ns.ThemeRole("label")
 	end
 	return nil
 end
@@ -311,7 +308,7 @@ local function TitlePaint(text, rec)
 		end
 		local r, g, b = ns.WindowTitleRGB()
 		if not (ns.Finite(r) and ns.Finite(g) and ns.Finite(b)) then
-			r, g, b = TITLE.GREY[1], TITLE.GREY[2], TITLE.GREY[3]
+			r, g, b = ns.ThemeRole("title")
 		end
 		pcall(text.SetTextColor, text, r, g, b, 1)
 		return
@@ -392,8 +389,8 @@ local function Place(texture, side, target)
 end
 
 local function Shade(texture, side)
-	local accent, fade = DARK[KEY .. ".accent"], FADES[side]
-	local r, g, b = accent[1], accent[2], accent[3]
+	local fade = FADES[side]
+	local r, g, b = ns.ThemeRole("accent")
 	local ok = pcall(function()
 		local strong, none = CreateColor(r, g, b, 1), CreateColor(r, g, b, 0)
 		texture:SetColorTexture(1, 1, 1, 1)
@@ -437,7 +434,7 @@ local function Tick(_, elapsed)
 	for record in pairs(glows) do
 		if record.on then
 			any = true
-			Level(record, Over(record) and GLOW.OVER or GLOW.REST)
+			Level(record, ns.ThemeRoleValue(Over(record) and "glowOver" or "glowRest"))
 		end
 	end
 	if not any and driver then
@@ -457,6 +454,13 @@ end
 
 function ns.ThemeGlowPaint(record, on)
 	on = on and true or false
+	local tone = ns.ThemePaletteId()
+	if on and record.tone ~= tone then
+		record.tone = tone
+		for index, texture in ipairs(record.parts) do
+			Shade(texture, SIDES[index])
+		end
+	end
 	if record.on == on then
 		return
 	end
@@ -465,7 +469,7 @@ function ns.ThemeGlowPaint(record, on)
 		texture:SetShown(on)
 	end
 	if on then
-		Level(record, GLOW.REST)
+		Level(record, ns.ThemeRoleValue("glowRest"))
 		Drive()
 	end
 end
@@ -474,7 +478,7 @@ function ns.ThemeGlow(owner, target)
 	if ns.Forbidden(owner) or target == nil then
 		return nil
 	end
-	local record = { target = target, parts = {} }
+	local record = { target = target, parts = {}, tone = ns.ThemePaletteId() }
 	for _, side in ipairs(SIDES) do
 		local texture = owner:CreateTexture(nil, "BACKGROUND", nil, -8)
 		ns.Own[texture] = true

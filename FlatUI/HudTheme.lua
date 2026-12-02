@@ -1,6 +1,6 @@
 local _, ns = ...
 
-local M = { KEY = "hud", GREY = { 0.541, 0.529, 0.573 }, PVP = { sanctuary = true, arena = true, friendly = true, hostile = true, contested = true } }
+local M = { KEY = "hud", PVP = { sanctuary = true, arena = true, friendly = true, hostile = true, contested = true } }
 local tints = setmetatable({}, { __mode = "k" })
 local glows = setmetatable({}, { __mode = "k" })
 local fills = setmetatable({}, { __mode = "k" })
@@ -22,7 +22,7 @@ function M.Title()
 	if ns.Finite(r) and ns.Finite(g) and ns.Finite(b) then
 		return r, g, b
 	end
-	return M.GREY[1], M.GREY[2], M.GREY[3]
+	return ns.ThemeRole("title")
 end
 
 local function Readable(fontString)

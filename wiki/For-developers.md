@@ -61,6 +61,16 @@ python3 tools/dev/make_wiki.py
 
 `--check` writes nothing; it says whether the pages are what the options make. A push to `main` that changes the `wiki` folder publishes it to the wiki (`.github/workflows/wiki.yml`), and the workflow can also be run by hand from the Actions tab. Each publish replaces the whole wiki with the folder, so change pages in the repository: an edit made on the wiki itself is gone at the next publish.
 
+## Theme palettes
+
+The **Modern** theme (`windows.theme` at `"dark"`) takes every colour it paints from `FlatUI/ThemePalette.lua`, and `windows.palette` picks the palette: `class`, the default, gives the palette of the player's class, or a palette is picked by its id. Code asks for a colour by its role when it paints, such as `ns.ThemeRole("edge")` or `ns.ThemeTool("ring")`, never for a number of its own, and puts `ns.ThemePaletteId()` in any key that decides whether to paint again, so a change of palette shows at once.
+
+- **A new class palette** is one line in `CLASSES` at the top of `ThemePalette.lua`: the class token, its id, its name and one colour. The rest of the palette is made from that colour. Add its id to the **Palette** choices in `Config.lua`, then run `make_wiki.py`.
+- **A hand-made palette** is a table in `PALETTES` with every role Starcaller has, and its id in `ORDER`.
+- **A class's own tools** paint their look from the tool roles of the palette and keep their status colours, such as ready or missing, fixed. The warlock panel, its Shadow Trance pop-up and the DoT marker are the model.
+
+The suite holds every palette to every role and tool role, to readable text and highlight on its backdrop, and checks that a change of palette repaints what keeps a colour. `tools/dev/theme-palette.md` lists the roles, the shares a class palette is made with, and what was left out of the palettes on purpose.
+
 ## Releases
 
 A tag such as `v0.5.47` pushed to the repository, or the **Release** workflow run by hand with a tag and a commit, builds `FlatUI-<version>.zip` from the `FlatUI` folder and publishes a GitHub release with that version's notes from `CHANGELOG.md` (`.github/workflows/release.yml`). The version in `FlatUI/FlatUI.toc` must match the tag.
