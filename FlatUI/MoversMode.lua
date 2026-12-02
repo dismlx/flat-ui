@@ -42,14 +42,14 @@ local function Copy(entry)
 	if type(entry) ~= "table" then
 		return nil
 	end
-	return { point = entry.point, x = entry.x, y = entry.y, scale = entry.scale, kind = entry.kind, label = entry.label }
+	return { point = entry.point, rel = entry.rel, x = entry.x, y = entry.y, scale = entry.scale, kind = entry.kind, label = entry.label }
 end
 
 local function Same(a, b)
 	if a == nil or b == nil then
 		return a == b
 	end
-	return a.point == b.point and math.abs(a.x - b.x) < 0.001 and math.abs(a.y - b.y) < 0.001 and a.scale == b.scale
+	return a.point == b.point and a.rel == b.rel and math.abs(a.x - b.x) < 0.001 and math.abs(a.y - b.y) < 0.001 and a.scale == b.scale
 end
 
 local function CopyAll(saved)
@@ -1333,6 +1333,8 @@ local function GroupOf(info)
 		return "Windows"
 	elseif info.name:find("^FlatUIBarBlock") then
 		return "Action bars"
+	elseif info.units then
+		return "Unit frames"
 	elseif info.own then
 		return "Flat UI"
 	elseif UNITS[info.name] then

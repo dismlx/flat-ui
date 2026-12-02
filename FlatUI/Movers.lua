@@ -156,6 +156,15 @@ local LIST = {
 	{ name = "PartyFrame", label = "Party frames", kind = "hud", system = true },
 	{ name = "CompactRaidFrameContainer", label = "Raid frames", kind = "hud", system = true },
 	{ name = "BossTargetFrameContainer", label = "Boss frames", kind = "hud", system = true },
+	{ name = "TargetFrameSpellBar", label = "Target cast bar", kind = "hud", own = true, part = true, units = true, noScale = true, changed = "MoverPartsMoved" },
+	{ name = "TargetFrameAuras", label = "Target buffs and debuffs", kind = "hud", own = true, part = true, units = true, noScale = true, changed = "MoverPartsMoved" },
+	{ name = "TargetFrameToT", label = "Target of target", kind = "hud", own = true, part = true, units = true, noScale = true, changed = "MoverPartsMoved" },
+	{ name = "FocusFrameSpellBar", label = "Focus cast bar", kind = "hud", own = true, part = true, units = true, noScale = true, changed = "MoverPartsMoved" },
+	{ name = "FocusFrameAuras", label = "Focus buffs and debuffs", kind = "hud", own = true, part = true, units = true, noScale = true, changed = "MoverPartsMoved" },
+	{ name = "FocusFrameToT", label = "Focus target", kind = "hud", own = true, part = true, units = true, noScale = true, changed = "MoverPartsMoved" },
+	{ name = "BossTargetFrameSpellBar", label = "Boss cast bars", kind = "hud", own = true, part = true, units = true, noScale = true, changed = "MoverPartsMoved" },
+	{ name = "PartyFrameAuras", label = "Party buffs and debuffs", kind = "hud", own = true, part = true, units = true, noScale = true, changed = "MoverPartsMoved" },
+	{ name = "PetCastingBarFrame", label = "Pet cast bar", point = "CENTER", kind = "hud", units = true },
 	{ name = "MainActionBar", label = "Main action bar", kind = "hud", system = true, stack = true },
 	{ name = "MultiBarBottomLeft", label = "Action bar 2", kind = "hud", system = true, stack = true },
 	{ name = "MultiBarBottomRight", label = "Action bar 3", kind = "hud", system = true, stack = true },
@@ -707,6 +716,9 @@ local function Clean(entry)
 	if type(entry.label) ~= "string" then
 		entry.label = nil
 	end
+	if entry.rel ~= nil and FRACTION[entry.rel] == nil then
+		entry.rel = nil
+	end
 	return entry
 end
 ns.CleanSpot = Clean
@@ -1065,6 +1077,9 @@ local function ApplyAll()
 	for name in pairs(hold.by) do
 		ns.Each(KEY, ApplyEntry, name)
 	end
+	if ns.MoverParts then
+		ns.MoverParts.Apply()
+	end
 end
 
 local function RestoreFrame(name, letGo)
@@ -1113,6 +1128,9 @@ local function RestoreAll()
 	end
 	if left then
 		win.Say("Bars " .. BARS_STAY)
+	end
+	if ns.MoverParts then
+		ns.MoverParts.Apply()
 	end
 end
 
@@ -1375,6 +1393,11 @@ local function HandleRect(name, info)
 		return nil
 	elseif info.row then
 		return RowBox(info)
+	elseif info.part then
+		if not ns.MoverParts then
+			return nil
+		end
+		return ns.MoverParts.Rect(name)
 	elseif info.own then
 		local gate = info.gate and ns[info.gate]
 		if info.gate and not (type(gate) == "function" and gate()) then
@@ -1569,6 +1592,13 @@ local function Changed(info)
 end
 
 local function Commit(name, info, left, bottom, width, height, centred)
+	if info.part then
+		if not (ns.MoverParts and ns.MoverParts.Commit(name, left, bottom, width, height)) then
+			return
+		end
+		Changed(info)
+		return true
+	end
 	local saved = Saved()
 	local ox, oy = Origin(info)
 	if not (saved and ox) then
@@ -1657,6 +1687,20 @@ local function Wheel(name, delta)
 	if scaling and info.kind == "window" and win.Shared() then
 		ns.Set("movers.windowSize", ns.Get("movers.windowSize") + (delta > 0 and WIN.step or -WIN.step))
 		ns.ResizeAll()
+		ShowHandle(name)
+		return
+	end
+	if info.part then
+		local left, bottom, width, height = Rect(handles[name])
+		if left then
+			local step = ns.Pixels(UIParent, delta > 0 and 1 or -1)
+			if KeyDown(IsShiftKeyDown) then
+				left = left + step
+			else
+				bottom = bottom + step
+			end
+			Commit(name, info, left, bottom, width, height)
+		end
 		ShowHandle(name)
 		return
 	end
@@ -4529,6 +4573,9 @@ local function Status()
 		lines[#lines + 1] = ("%s: the game set its size again %d times."):format(win.Label(name), win.resizes[name])
 	end
 	for _, line in ipairs(ns.LayoutSpots.Status()) do
+		lines[#lines + 1] = line
+	end
+	for _, line in ipairs(ns.MoverParts and ns.MoverParts.Status() or {}) do
 		lines[#lines + 1] = line
 	end
 	local savedSpots = Saved()

@@ -113,6 +113,70 @@ local function Shown(frame)
 	return type(frame) == "table" and not ns.Forbidden(frame) and ns.MoverShown(frame) == true
 end
 
+local AURA_BLOCK = { width = 122, height = 45, gap = 3, rows = { { { 136243, 1, 21 }, { 135940, 4, 21 } }, { { 136089, nil, 17 }, { 135964, nil, 17 }, { 136048, nil, 17 } } } }
+local PARTY_BLOCK = { width = 66, height = 15, gap = 2, rows = { { { 136243, 1, 15 }, { 135940, 2, 15 } } } }
+local MEMBER_W, MEMBER_H = 120, 53
+
+local function Held(name)
+	return type(ns.MoverPartHeld) == "function" and ns.MoverPartHeld(name) == true
+end
+
+local function AuraBlock(parent, look)
+	local block = Own(CreateFrame("Frame", nil, parent))
+	block:SetSize(look.width, look.height)
+	block.look, block.icons = look, {}
+	local DH = ns.DrawHud
+	for _, row in ipairs(look.rows) do
+		for _, aura in ipairs(row) do
+			local icon = ns.IconNew(block)
+			if icon then
+				ns.IconSet(icon, aura[1], nil, nil, { numbers = false })
+				local colour = aura[2] and type(DH) == "table" and DH.DebuffColour(aura[2]) or nil
+				if colour then
+					ns.SetOutlineColour(icon.outline, colour[1], colour[2], colour[3])
+				end
+			end
+			block.icons[#block.icons + 1] = icon or false
+		end
+	end
+	block:Hide()
+	return block
+end
+
+local function LayBlock(block, up)
+	local look, index, y = block.look, 0, 0
+	local corner = up and "BOTTOMLEFT" or "TOPLEFT"
+	for _, row in ipairs(look.rows) do
+		local x, tall = 0, 0
+		for _, aura in ipairs(row) do
+			index = index + 1
+			local icon = block.icons[index]
+			if icon then
+				icon.frame:SetSize(aura[3], aura[3])
+				icon.frame:ClearAllPoints()
+				icon.frame:SetPoint(corner, block, corner, x, up and y or -y)
+			end
+			x, tall = x + aura[3] + look.gap, math.max(tall, aura[3])
+		end
+		y = y + tall + look.gap
+	end
+end
+
+local function PlaceBlock(block, box, name)
+	local point, rel, x, y
+	if type(ns.MoverPartSpot) == "function" then
+		point, rel, x, y = ns.MoverPartSpot(name)
+	end
+	if not point then
+		block:Hide()
+		return
+	end
+	block:ClearAllPoints()
+	block:SetPoint(point, box, rel, x, y)
+	LayBlock(block, point:find("^BOTTOM") ~= nil)
+	block:Show()
+end
+
 local function EditMode()
 	return type(ns.EditModeOpen) == "function" and ns.EditModeOpen() == true
 end
@@ -244,7 +308,7 @@ local function CellSample(m, opts)
 	return s
 end
 
-local function UnitSample(m, level)
+local function UnitSample(m, level, bare)
 	local D = ns.DrawUnits
 	local s = m.unit or { kind = "party", player = true, react = FRIENDLY, auras = {} }
 	m.unit = s
@@ -257,16 +321,36 @@ local function UnitSample(m, level)
 	for index = #auras, 1, -1 do
 		auras[index] = nil
 	end
-	if m.buff then
+	if m.buff and not bare then
 		auras[#auras + 1] = { "buff", "none" }
 	end
-	if m.dispel then
+	if m.dispel and not bare then
 		auras[#auras + 1] = { "debuff", m.dispel, false, nil, "8" }
 	end
 	return s
 end
 
-local party = { members = {}, pets = {}, cells = {} }
+local party = { members = {}, pets = {}, cells = {}, boxes = {}, blocks = {} }
+
+local function PartyBlock(holder, index, pitch, shown)
+	local block = party.blocks[index]
+	if not shown then
+		if block then
+			block:Hide()
+		end
+		return
+	end
+	local box = party.boxes[index]
+	if not box then
+		box = Own(CreateFrame("Frame", nil, holder))
+		box:SetSize(MEMBER_W, MEMBER_H)
+		block = AuraBlock(holder, PARTY_BLOCK)
+		party.boxes[index], party.blocks[index] = box, block
+	end
+	box:ClearAllPoints()
+	box:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(index - 1) * pitch)
+	PlaceBlock(block, box, "PartyFrameAuras")
+end
 
 local function BuildParty(holder)
 	local D = ns.DrawUnits
@@ -289,15 +373,17 @@ local function PaintMembers(holder, g)
 	local pitch = 53 + (pets and 26 or 10)
 	local _, level = D.Me()
 	local width, height = 1, 1
+	local bare = Held("PartyFrameAuras")
 	for index, m in ipairs(PARTY) do
 		local o, pet = party.members[index], party.pets[index]
 		o.root:Show()
-		local w, h = D.PaintUnit(o, UnitSample(m, level), g)
+		local w, h = D.PaintUnit(o, UnitSample(m, level, bare), g)
 		local x, y = D.Offset(o)
 		y = y + (index - 1) * pitch
 		o.root:ClearAllPoints()
 		o.root:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -y)
 		width, height = math.max(width, x + w), math.max(height, y + h)
+		PartyBlock(holder, index, pitch, bare)
 		local shows = pets and m.pet ~= nil
 		pet.root:SetShown(shows)
 		if shows then
@@ -341,6 +427,7 @@ local function PaintCells(holder, g, layout)
 	for index, o in ipairs(party.members) do
 		o.root:Hide()
 		party.pets[index].root:Hide()
+		PartyBlock(holder, index, 0, false)
 	end
 	return width, height
 end
@@ -450,7 +537,7 @@ local function AnimateRaid(_, _, now)
 	end
 end
 
-local function Single(kind, sample)
+local function Single(kind, sample, part)
 	local view = {}
 	local function Build(holder)
 		view.o = ns.DrawUnits.Unit(holder, kind)
@@ -458,6 +545,12 @@ local function Single(kind, sample)
 	local function Paint(holder)
 		local D = ns.DrawUnits
 		view.s = view.s or sample()
+		if part then
+			if view.auras == nil then
+				view.auras = view.s.auras or false
+			end
+			view.s.auras = not Held(part) and view.auras or nil
+		end
 		local w, h = D.PaintUnit(view.o, view.s, D.Settings(holder))
 		local x, y = D.Offset(view.o)
 		view.o.root:ClearAllPoints()
@@ -598,13 +691,13 @@ TM.StandIn({ id = "raid", module = KEY, game = "CompactRaidFrameContainer", labe
 	Build = BuildRaid, Paint = PaintRaid, Animate = AnimateRaid })
 
 do
-	local build, paint = Single("target", Fixed("target"))
+	local build, paint = Single("target", Fixed("target"), "TargetFrameAuras")
 	TM.StandIn({ id = "target", module = KEY, game = "TargetFrame", label = "Target frame", gate = function() return not Exists("target") end,
 		Build = build, Paint = paint })
 	build, paint = Single("tot", MeAsTarget)
 	TM.StandIn({ id = "tot", module = KEY, game = "TargetFrameToT", label = "Target of target",
 		gate = function() return TM.Shown("target") and CvarBool("showTargetOfTarget", true) end, Build = build, Paint = paint })
-	build, paint = Single("focus", Fixed("focus"))
+	build, paint = Single("focus", Fixed("focus"), "FocusFrameAuras")
 	TM.StandIn({ id = "focus", module = KEY, game = "FocusFrame", label = "Focus frame", gate = function() return not Exists("focus") end,
 		Build = build, Paint = paint })
 	build, paint = Single("tot", Fixed("tot"))
@@ -613,6 +706,15 @@ do
 	build, paint = Single("pet", PetSample)
 	TM.StandIn({ id = "pet", module = KEY, game = "PetFrame", label = "Pet frame", gate = function() return not Exists("pet") end,
 		Build = build, Paint = paint })
+	for _, unit in ipairs({ { "target", "TargetFrame", "TargetFrameAuras", "Target buffs and debuffs" }, { "focus", "FocusFrame", "FocusFrameAuras", "Focus buffs and debuffs" } }) do
+		TM.StandIn({ id = unit[1] .. "Auras", module = "movers", game = unit[2], label = unit[4], fit = true,
+			gate = function() return TM.Shown(unit[1]) and Held(unit[3]) end,
+			Build = function(holder) holder.block = AuraBlock(holder, AURA_BLOCK) end,
+			Paint = function(holder)
+				PlaceBlock(holder.block, holder, unit[3])
+				return 1, 1
+			end })
+	end
 end
 
 TM.StandIn({ id = "boss", module = KEY, game = "BossTargetFrameContainer", label = "Boss frames", corner = "TOPRIGHT",

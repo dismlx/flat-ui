@@ -1,6 +1,7 @@
 ## 0.5.60
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Movers: `/flatui move` now has a box for each part that hangs on a unit frame: **Target cast bar**, **Target buffs and debuffs**, **Target of target**, **Focus cast bar**, **Focus buffs and debuffs**, **Focus target**, **Boss cast bars**, **Party buffs and debuffs** and **Pet cast bar**. Drag, scroll or arrow keys move them, right-click puts them back where the game puts them, and Undo takes a move back, as with any other box. A moved part keeps its place from its unit frame, so it goes along when the frame is moved, scaled or sized, and stays put through a new target, auras coming and going, reloads and fights: wherever the game puts it back, Flat UI puts it where you left it. The game lays out a unit's buffs and debuffs as one block, so they move together, and one spot serves all five boss cast bars and all four party members. The pet cast bar hangs from your own cast bar, not from a unit frame, so it keeps a spot on the screen. The target of target is protected in a fight, so a move it needs then waits for the fight to end. A moved cast bar or target of target is no longer placed by Flat UI's own spots for them, such as the target of target beside the target frame, and with the target of target moved the cast bar no longer drops each time it shows; putting a part back gives those spots back. Nothing moves until you drag it. In test mode the samples show moved parts where they would be.
 
 ## 0.5.59
 

@@ -1305,7 +1305,7 @@ AREAS = [
         BagsLayout BagsWindow BagsBank BagsSlots BagsCurrency BagsTooltip BagsOrder BagsPins BagsCustom Windows WindowTheme ThemeBand SocialTint WindowArt ItemMarks CharacterDurability CharacterThorns CharacterLook StatTips StatTipsMore HudTheme Hud MapButtons
         AuraTime XpStats XpBar QuestCount QuestieSkin GuideSkin GuideSkinPolestar MapText ErrorFilter ScreenText MeterClear HitTableCalc HitTable HitTableTip Chat
         ChatText ChatTips ChatLinks ChatNames ItemCompare ChatHistory SpellData SpellModel GearModel GearAvoid SpellLines GearLines GearWindow
-        ItemIndex RotationData GearSearch GearButton TrinketQueue TrinketQueueWindow TrinketQueueButtons MoverOthers Movers MoversMode MoversSnap Hide Tooltip"""),
+        ItemIndex RotationData GearSearch GearButton TrinketQueue TrinketQueueWindow TrinketQueueButtons MoverOthers Movers MoversMode MoversSnap MoversParts Hide Tooltip"""),
     ("errands", "Errands, panels and world", """Sparkle SparkleGlow CameraZoom CursorTrail CursorRing MountKey Errands ErrandsMerchant
         ErrandsLoot ErrandsTrainer ErrandsPopups ErrandsSocial ErrandsQuests ErrandsRanks ErrandsLevelling
         ErrandsNavigation ErrandsBulkBuy QuestLinesData QuestLines QuestLinesCard QuestLinesWindow ConsumableData Consumables ConsumeBar DataPanels DataStreams LavaWalk"""),
