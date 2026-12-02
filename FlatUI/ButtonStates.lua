@@ -663,9 +663,9 @@ local function SampleLook(frame)
 	SweepLook(frame, GAME.swipe)
 	Edge(frame)
 	touched = was
-	local hide = NumbersOff()
-	if hide ~= nil then
-		pcall(frame.SetHideCountdownNumbers, frame, hide)
+	local on = ns.ButtonNumbersGet()
+	if on ~= nil then
+		pcall(frame.SetHideCountdownNumbers, frame, not on)
 	end
 end
 
@@ -882,54 +882,30 @@ function ns.ButtonStatesChanged(path)
 	Preview(path)
 end
 
-local NUMBERS = { pending = nil }
+local NUMBERS = { cvar = "countdownForCooldowns", path = KEY .. ".cdNumbers" }
 function ns.ButtonNumbersGet()
 	local hide = NumbersOff()
 	if hide == nil then
 		return nil
 	end
-	if NUMBERS.pending ~= nil then
-		return NUMBERS.pending
+	local queued = ns.CVarQueued(NUMBERS.cvar)
+	if queued ~= nil then
+		return queued == "1"
 	end
 	return not hide
 end
 
-local function WriteNumbers(on)
-	local write = C_CVar and C_CVar.SetCVar or SetCVar
-	if type(write) ~= "function" then
+function ns.ButtonNumbersSet(_, value)
+	local hide = NumbersOff()
+	if hide == nil then
 		return
 	end
-	if ns.GameWrite then
-		ns.GameWrite("countdownForCooldowns", write, "countdownForCooldowns", on and "1" or "0")
+	if hide ~= (value == true) then
+		ns.CVarUnqueue(NUMBERS.cvar)
 	else
-		pcall(write, "countdownForCooldowns", on and "1" or "0")
+		ns.CVarQueue(NUMBERS.cvar, value == true and "1" or "0", true, NUMBERS.path)
 	end
 	Preview(KEY .. ".cdFont")
-end
-
-function ns.ButtonNumbersSet(_, value)
-	local on = value == true
-	if InCombatLockdown() then
-		local queued = NUMBERS.pending ~= nil
-		NUMBERS.pending = on
-		if not NUMBERS.told and type(ns.PanelShown) == "function" and ns.PanelShown() == true then
-			NUMBERS.told = true
-			print(on and "Flat UI: cooldown numbers show when the fight ends." or "Flat UI: cooldown numbers go when the fight ends.")
-		end
-		if not queued then
-			ns.OutOfCombat(function()
-				local wanted = NUMBERS.pending
-				NUMBERS.pending = nil
-				NUMBERS.told = nil
-				if wanted ~= nil then
-					WriteNumbers(wanted)
-				end
-			end)
-		end
-		return
-	end
-	NUMBERS.pending = nil
-	WriteNumbers(on)
 end
 
 function ns.ButtonStatesTint(button, path)

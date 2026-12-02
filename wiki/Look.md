@@ -50,16 +50,17 @@ A new UI scale, from these rows, from `/flatui scale` or from the game's own opt
 
 ### Giving the game's setup back
 
-Some of what Flat UI does is kept by the game after Flat UI is turned off: the UI scale and other game settings, the action bars turned on in the game's options, its two macros and the Edit Mode layout in use. Flat UI keeps the game's own value the first time it changes each of these. **Give back the game's setup**, in the **The game's setup** section, or `/flatui giveback` puts them back, out of combat (in a fight it waits for the fight's end). The game's party and raid options, the action bars and **Cast bars on nameplates** come back at the next reload made out of a fight, as Flat UI writes those only right before a reload:
+Some of what Flat UI does is kept by the game after Flat UI is turned off: the UI scale and other game settings, the action bars turned on in the game's options, its two macros and the Edit Mode layout in use. Flat UI keeps the game's own value the first time it changes each of these. **Give back the game's setup**, in the **The game's setup** section, or `/flatui giveback` puts them back, out of combat (in a fight it waits for the fight's end). Flat UI writes the game's settings only right before a reload, so apart from the UI scale, the bag clean-up direction and the macros, they come back at the next reload made out of a fight:
 
 - The UI scale, through **Custom UI scale**'s own way back.
-- Item comparison, quest page contrast, in-game navigation, the graphics settings of the quest sparkle, camera distance, combat text, bag clean-up direction, and each game setting you changed on Flat UI's pages, each only while it still holds what Flat UI wrote. A value you changed yourself since is kept.
+- The bag clean-up direction, at once.
+- Item comparison, quest page contrast, in-game navigation, the graphics settings of the quest sparkle, camera distance, combat text and each game setting you changed on Flat UI's pages, at the next reload, each only while it still holds what Flat UI wrote. A value you changed yourself since is kept. A change of one of those rows that still waits for its reload is dropped.
 - The game's party and raid options, at the next reload, each only while it still holds what Flat UI wrote.
 - The action bars Flat UI turned on in the game's options are turned off again at the next reload, for this character.
 - Flat UI's two macros, Flat UI Drink and Flat UI Health, are deleted.
 - The Edit Mode layout you had before the layout named Flat UI: Flat UI does not switch layouts while you play on, so the chat line names yours to choose in Edit Mode. Flat UI never writes into a layout of yours, so it is as you left it; the layout named Flat UI stays in the list.
 
-Then one chat line says what came back and that it is safe to turn Flat UI off. Until a `/reload` Flat UI leaves the game's settings alone; after one, with Flat UI still on, it writes its settings again. `/flatui status` lists what Flat UI has changed, under "Game setup".
+Then one chat line says what came back, what comes back at the next reload and that it is safe to turn Flat UI off: the reload or logout that turns it off puts those back first. Until a `/reload` Flat UI leaves the game's settings alone; after one, with Flat UI still on, it changes them again at the reload after that. `/flatui status` lists what Flat UI has changed, under "Game setup".
 
 What cannot be given back, said plainly in that chat line:
 

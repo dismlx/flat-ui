@@ -73,7 +73,7 @@ The **General** tab holds the merchant, loot and trainer errands.
 
 - **Add the /way command** (on): `/way 45 61` puts a pin on your map there and the game points you to it. `/way Elwynn Forest 45 61` and `/way #1429 45 61` (a map ID) work for another zone, and `/way clear` takes the pin off. Typed while the world map is open, the pin goes on as you close the map. When another addon already has `/way`, it keeps it, and `/flatui way` does the same.
 - **Clear a waypoint as you reach it** (on): a pin `/way` set comes off as you arrive, with a soft chime and a line in chat. It needs **In-game navigation**. A pin you put on the map yourself stays.
-- **In-game navigation** (on) turns on the game's marker over the quest or map pin you track, with its distance, and an arrow at the edge of the screen while it is out of view. The game has this setting but does not show it in its options. Turned off here, the game's own value comes back.
+- **In-game navigation** (on) turns on the game's marker over the quest or map pin you track, with its distance, and an arrow at the edge of the screen while it is out of view. The game has this setting but does not show it in its options. Flat UI turns it on at the next reload, never while you play on, and the reload notice names the row until then. Turned off here, the game's own value comes back at the next reload.
 
 ### Errands commands
 
@@ -240,12 +240,12 @@ The **World and cursor** page holds aids for the world around you: a glow on her
 
 ### World
 
-- **Quest item sparkle** (on) makes quest items in the world sparkle. It sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start.
-- **Sparkle strength** thickens the sparkle by raising the game's particle settings: **As the game has it**, **Strong** or **Strongest** (the default). A higher value of yours stays. More particles can cost frame rate in busy fights.
+- **Quest item sparkle** (on) makes quest items in the world sparkle, from the next reload; the reload notice names the row until then. It sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start.
+- **Sparkle strength** thickens the sparkle by raising the game's particle settings: **As the game has it**, **Strong** or **Strongest** (the default). A higher value of yours stays. Flat UI changes these settings at the next reload, never while you play on, and the reload notice names the row until then. More particles can cost frame rate in busy fights.
 - **Glow on the nearest object** (on) puts a pulsing glow with twinkling stars on the herb, vein or quest object your Interact Key would use. **Glow colour** is **Gold** (the default) or **By what it is**: herbs green, ore copper, quest objects gold, and loot and chests white. **Glow size** sizes the glow, its ring and its stars together, from 50% to 200%. **Glow sound** plays once as the glow lands on an object, out of a fight; picking one plays it.
 - With nothing glowing near you, ticking **Glow on the nearest object** or changing **Glow colour** or **Glow size** out of a fight shows the glow for 3 seconds a little above the middle of the screen, at its new size, so you can judge it in a city. With **By what it is** it steps through green, copper, gold and white, so the four colours can be compared.
-- The glow shows only while the game gives that object a nameplate. That needs Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in its Accessibility options. **Turn on what the glow needs** sets both for you, out of a fight, and chat says what changed. Show All also shows the key's icons over enemies.
-- **Maximum camera distance** (off) lets the camera zoom out past the farthest the game's own Max Camera Distance allows, and glides it out as you tick it. It is a game setting, the same in every profile. Turned off, the distance you had comes back. Ticked in a fight, chat says "Flat UI: Maximum camera distance changes when the fight ends.", and the camera glides out as the fight ends.
+- The glow shows only while the game gives that object a nameplate. That needs Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in its Accessibility options. **Turn on what the glow needs** sets both for you at the next reload, and chat says what turns on; the reload notice names it until then. Show All also shows the key's icons over enemies.
+- **Maximum camera distance** (off) lets the camera zoom out past the farthest the game's own Max Camera Distance allows. It is a game setting, the same in every profile, and it changes at the next reload, never while you play on; the reload notice names the row until then. Turned off, the distance you had comes back at the next reload.
 
 ### Cursor
 

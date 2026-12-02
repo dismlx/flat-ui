@@ -41,7 +41,7 @@ Guide: [Look](Look)
 | --- | --- |
 | `/flatui scale 80` | Sets the UI scale in percent, from 35 to 115. From 65 to 115 it uses **Custom scale** and turns **Pixel-perfect scale** and **Scale below 65%** off. From 35 to 64 it uses **Small scale** with **Scale below 65%** on. Chat says what came of it; in a fight it waits for the fight's end. |
 | `/flatui scale off` | Gives the game its own UI scale back |
-| `/flatui giveback` | Puts back the game's own settings and macros that Flat UI changed, the party and raid options and action bars at the next reload, and names the Edit Mode layout to choose, so Flat UI can be turned off. In a fight it waits for the fight's end. See [Look](Look). |
+| `/flatui giveback` | Puts back the game's own UI scale and macros that Flat UI changed, and its other settings, combat numbers, party and raid options and action bars among them, at the next reload, and names the Edit Mode layout to choose, so Flat UI can be turned off. In a fight it waits for the fight's end. See [Look](Look). |
 
 Turning **Scale below 65%** off needs a reload, so going from a small scale to 65 or more can show the reload notice.
 
@@ -184,7 +184,7 @@ Guide: [Combat text](Combat-text)
 | --- | --- |
 | `/flatui combat` | Lists the game's combat number settings: now, default and wanted |
 | `/flatui combat test` | Shows sample numbers for you, over your target and over friendly units, and one round of the combat alerts |
-| `/flatui combat reset` | Puts the game's combat number settings back to their defaults, and turns **Place combat numbers** off |
+| `/flatui combat reset` | Sets the game's combat number settings back to their defaults at the next reload, and turns **Place combat numbers** off |
 | `/flatui combat trace` | Prints each hit report and signal of yours in chat, until you type it again |
 | `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
 | `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with the school of a spell, a defensive, and the interrupt, lockout and grounding lines while those rows are on |
@@ -331,6 +331,6 @@ Guide: [Troubleshooting](Troubleshooting)
 | `/flatui check last` | Prints the lines of the last check again |
 | `/flatui taint` | Checks the click path of the action buttons, and the frames and settings the game reads around it, for values an add-on changed |
 | `/flatui cvar` | Lists each game setting row: its value, default and secure flag |
-| `/flatui cvar check` | Tries whether each of those can be changed, out of combat |
+| `/flatui cvar check` | Says which of those the game keeps locked or read-only, may refuse as secure, or kept at the last reload, from the game's own flags; it changes nothing |
 
 Every setting, with its default, is in the settings pages, starting at [Settings: Look](Settings-Look).

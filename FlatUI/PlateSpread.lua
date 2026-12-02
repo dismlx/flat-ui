@@ -2,7 +2,7 @@ local _, ns = ...
 
 local KEY = "nameplates"
 local SPREAD = { overlap = 70, edge = 90, full = 110, motion = 0.018, near = 0.0005, motionDefault = 0.025 }
-local MOTION = { cvar = "nameplateMotionSpeed", kind = "number", label = "Nameplate motion speed" }
+local MOTION = { cvar = "nameplateMotionSpeed", kind = "number", label = "Nameplate motion speed", path = KEY .. ".spread" }
 
 local function Def(key)
 	local def = type(ns.Def) == "function" and ns.Def(KEY .. "." .. key) or nil
@@ -52,10 +52,10 @@ local function Motion(slow)
 	local now = ns.CVarGet(MOTION)
 	if slow then
 		if not Near(now, SPREAD.motion, SPREAD.near) then
-			ns.CVarSet(MOTION, SPREAD.motion, true)
+			ns.CVarSet(MOTION, SPREAD.motion)
 		end
 	elseif Near(now, SPREAD.motion, SPREAD.near) then
-		ns.CVarSet(MOTION, GameDefault(MOTION.cvar), true)
+		ns.CVarSet(MOTION, GameDefault(MOTION.cvar))
 	end
 end
 
@@ -99,10 +99,8 @@ function ns.PlateSpreadSet(_, value)
 		return
 	end
 	ns.PlateStackSet(enemies, value ~= "off")
-	ns.OutOfCombat(function()
-		Overlap(value)
-		Motion(value == "slight")
-	end)
+	Overlap(value)
+	Motion(value == "slight")
 end
 
 function ns.PlateSpreadView(stacked, overlap)

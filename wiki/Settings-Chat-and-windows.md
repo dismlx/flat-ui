@@ -206,7 +206,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.59.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Compare items only while holding Shift** | On | The items you wear show beside the tooltip of an item only while you hold Shift. Sets a game setting that the game's options do not show. Turned off, the game's own value is back. |
+| **Compare items only while holding Shift** | On | The items you wear show beside the tooltip of an item only while you hold Shift, from the next reload. Sets a game setting that the game's options do not show. Turned off, the game's own value is back at the next reload. |
 | **Hint while Shift is up** | On | An item you could wear ends its tooltip with a dim line, Shift: compare with what you wear, and your spells while the gear lines wait for the comparison. It goes once you hold Shift; not on the items you wear. Needs **Compare items only while holding Shift** on. |
 
 ## Windows
@@ -257,7 +257,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.59.
 | --- | --- | --- |
 | **Race background on the Character window** | Off | The picture behind your character. |
 | **Spellbook parchment** | Off | The game's parchment pages with their dark text. Off, the pages are dark with light text. |
-| **Dark quest, gossip and book pages** | On | The game's Quest Text Contrast at Dark: quest, gossip, book and quest log pages dark with light text, for the whole account. Off, the parchment and the contrast you had. A page already open changes the next time it opens. |
+| **Dark quest, gossip and book pages** | On | The game's Quest Text Contrast at Dark from the next reload: quest, gossip, book and quest log pages dark with light text, for the whole account. Off, the parchment, and the contrast you had at the next reload. A page already open changes the next time it opens. |
 | **Talent window backdrop** | Off | The class picture behind the talents and the Legacy pages. |
 | **Looking For Group eye** | Off |  |
 | **Looking For Group role backgrounds** | Off |  |

@@ -3,11 +3,7 @@ local _, ns = ...
 local CVAR = "cameraDistanceMaxZoomFactor"
 local TOP, TOP_TEXT, SLACK = 2.6, "2.6", 1e-4
 local LABEL = "Maximum camera distance"
-local WAIT_LINE = "Flat UI: " .. LABEL .. " changes when the fight ends."
 
-local ZOOM_OUT = 50
-
-local pending = nil
 local result = nil
 
 local function Calls()
@@ -39,13 +35,13 @@ local function AtTop(number)
 	return number ~= nil and number >= TOP - SLACK
 end
 
-local function Write(text)
-	local cvar = Calls()
-	if not cvar or type(cvar.SetCVar) ~= "function" then
-		return nil
+local function Write(text, path)
+	if ns.CVarTextSame(Text(), text) then
+		ns.CVarUnqueue(CVAR)
+	else
+		ns.CVarQueue(CVAR, text, false, path)
 	end
-	pcall(cvar.SetCVar, CVAR, text)
-	return Factor(Text())
+	return Factor(text)
 end
 
 local function Default()
@@ -60,11 +56,12 @@ local function Default()
 	return nil
 end
 
-local function Kept()
-	print(("Flat UI: the game kept %s %s."):format(LABEL, AtTop(Factor(Text())) and "on" or "off"))
+local function Refused(on)
+	local asked = Factor(ns.CVarAsked(CVAR))
+	return asked ~= nil and AtTop(asked) == on and AtTop(Factor(Text())) ~= on
 end
 
-local function Apply(on)
+local function Apply(on, path)
 	local before = Text()
 	local now = Factor(before)
 	if now == nil then
@@ -76,51 +73,62 @@ local function Apply(on)
 	end
 	if on then
 		if AtTop(now) then
+			ns.CVarUnqueue(CVAR)
 			result = "ok"
 			return
 		end
-		db.cameraGame = before
-		local after = Write(TOP_TEXT)
-		if AtTop(after) then
-			result = "ok"
+		if Refused(true) then
+			ns.CVarUnqueue(CVAR)
+			db.cameraGame = nil
+			result = "kept"
+			print(("Flat UI: the game kept %s off."):format(LABEL))
 			return
 		end
-		db.cameraGame = nil
-		if after ~= nil and after ~= now then
-			Write(before)
+		if db.cameraGame == nil or AtTop(Factor(db.cameraGame)) then
+			db.cameraGame = before
 		end
-		result = "kept"
-		Kept()
+		Write(TOP_TEXT, path)
+		result = "later"
 		return
 	end
 	local game = db.cameraGame
-	db.cameraGame = nil
 	result = nil
 	if not AtTop(now) then
+		db.cameraGame = nil
+		ns.CVarUnqueue(CVAR)
+		return
+	end
+	local queued = Factor(ns.CVarQueued(CVAR))
+	if game == nil and queued ~= nil and not AtTop(queued) then
 		return
 	end
 	local back = (Factor(game) ~= nil and not AtTop(Factor(game))) and game or Default()
-	if back == nil then
+	if back == nil or Refused(false) then
+		db.cameraGame = nil
+		ns.CVarUnqueue(CVAR)
+		result = back ~= nil and "kept" or nil
 		return
 	end
-	if AtTop(Write(back)) then
-		result = "kept"
-		Kept()
-	end
+	Write(back, path)
+end
+
+local function Held()
+	local db = ns.Account()
+	return type(db) == "table" and db.cameraGame ~= nil and AtTop(Factor(Text())) and ns.CVarQueued(CVAR) == nil
 end
 
 if ns.GiveBackPart then
-	ns.GiveBackPart(60, "camera distance", function()
+	ns.GiveBackPart(60, "camera distance", Held, function()
+		local had = Held()
+		Apply(false)
 		local db = ns.Account()
-		return type(db) == "table" and db.cameraGame ~= nil
-	end, function()
-		local db = ns.Account()
-		if not (type(db) == "table" and db.cameraGame ~= nil) then
+		if type(db) == "table" and ns.CVarQueued(CVAR) ~= nil then
+			db.cameraGame = nil
+		end
+		if not had then
 			return nil
 		end
-		pending = nil
-		Apply(false)
-		return AtTop(Factor(Text())) and "kept" or "back"
+		return ns.CVarQueued(CVAR) ~= nil and "later" or "kept"
 	end)
 end
 
@@ -129,39 +137,15 @@ function ns.CameraZoomGet()
 	if number == nil then
 		return nil
 	end
-	if pending ~= nil then
-		return pending
+	local queued = Factor(ns.CVarQueued(CVAR))
+	if queued ~= nil then
+		return AtTop(queued)
 	end
 	return AtTop(number)
 end
 
-local function Now(on)
-	local below = on and not AtTop(Factor(Text()))
-	Apply(on)
-	if below and result == "ok" and AtTop(Factor(Text())) and type(_G.CameraZoomOut) == "function" then
-		pcall(_G.CameraZoomOut, ZOOM_OUT)
-	end
-end
-
-function ns.CameraZoomSet(_, value)
-	local on = value == true
-	if InCombatLockdown() then
-		local queued = pending ~= nil
-		pending = on
-		if not queued then
-			print(WAIT_LINE)
-			ns.OutOfCombat(function()
-				local wanted = pending
-				pending = nil
-				if wanted ~= nil then
-					Now(wanted)
-				end
-			end)
-		end
-		return
-	end
-	pending = nil
-	Now(on)
+function ns.CameraZoomSet(def, value)
+	Apply(value == true, type(def) == "table" and def.path or nil)
 end
 
 function ns.CameraZoomStatus()
@@ -169,8 +153,9 @@ function ns.CameraZoomStatus()
 	if number == nil then
 		return nil
 	end
-	if pending ~= nil then
-		return LABEL .. ": waiting for combat to end."
+	local queued = Factor(ns.CVarQueued(CVAR))
+	if queued ~= nil then
+		return LABEL .. (AtTop(queued) and ": on from the next reload." or ": off from the next reload.")
 	end
 	if result == "kept" then
 		return ("%s: the game kept %s."):format(LABEL, AtTop(number) and "on" or "off")

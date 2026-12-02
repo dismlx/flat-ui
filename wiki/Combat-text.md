@@ -18,7 +18,9 @@ Flat UI can put numbers in five places:
 
 ### Turning it on
 
-**Place combat numbers**, at the top of the **General** tab, turns the whole page on. It is on as Flat UI comes. It changes a few of the game's own combat number settings to do its work. `/flatui combat` lists them, and `/flatui combat reset` puts them back to the game's defaults and turns **Place combat numbers** off.
+**Place combat numbers**, at the top of the **General** tab, turns the whole page on. It is on as Flat UI comes. It changes a few of the game's own combat number settings to do its work, at the next reload or login and never while you play on, so Flat UI's own numbers change at once and the game's settings follow at the reload. After an update or a new install, the game's numbers show beside Flat UI's until the first reload. `/flatui combat` lists them, and `/flatui combat reset` sets them back to the game's defaults for the next reload and turns **Place combat numbers** off.
+
+The game keeps these settings between sessions, and Flat UI does not put them back as you log out. Before you turn Flat UI off, type `/flatui giveback` and reload, so the game's own numbers come back. See [Look](Look).
 
 **Numbers over enemies** picks how hits over enemies are drawn:
 
@@ -342,8 +344,10 @@ To see your settings without a fight:
 
 `/flatui status` explains most surprises. For example:
 
-- "Numbers in front of nameplates: waiting for the first hit." The game's numbers show until Flat UI sees your first hit.
-- In a group, the game's own numbers show over enemies by default. Set **Numbers over enemies in a group** to **Flat UI numbers** to keep Flat UI's.
+- "Numbers in front of nameplates: waiting for the first hit." The game's numbers show until the reload after Flat UI sees your first hit.
+- "Combat text: the game's own number settings change at the next reload." Flat UI has set the game's numbers for the next reload or login.
+- In a group, the game's own numbers show over enemies by default, from a reload made in the group. Set **Numbers over enemies in a group** to **Flat UI numbers** to keep Flat UI's.
+- "Whose hits: none of your casts or swings reached Flat UI here, so Flat UI shows everyone's hits until the next reload, then the game's own numbers." Flat UI hears none of your casts, so it hands your numbers back to the game at the next reload.
 - If your numbers show twice, the game kept its **Scrolling Combat Text for Self** on. `/reload` turns it off.
 - No numbers over friendly nameplates: turn on the game's **Friendly Player Nameplates**.
 
@@ -355,7 +359,7 @@ To see your settings without a fight:
 | --- | --- |
 | `/flatui combat` | Lists the game's combat number settings: now, default and wanted |
 | `/flatui combat test` | Shows sample numbers for you, over your target and over friendly units, and one round of the combat alerts |
-| `/flatui combat reset` | Puts the game's combat number settings back to their defaults, and turns **Place combat numbers** off |
+| `/flatui combat reset` | Sets the game's combat number settings back to their defaults at the next reload, and turns **Place combat numbers** off |
 | `/flatui combat trace` | Prints each hit report and signal of yours in chat, until you type it again |
 | `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
 | `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive, an interrupt, a lockout and a grounding line while those rows are on |

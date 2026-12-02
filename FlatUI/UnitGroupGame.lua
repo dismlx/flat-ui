@@ -77,38 +77,8 @@ local function Want(var)
 	return value
 end
 
-local function TellSetting(name, text)
-	if not (type(Settings) == "table" and type(Settings.GetSetting) == "function" and type(Settings.SetValue) == "function") then
-		return false
-	end
-	local ok, setting = pcall(Settings.GetSetting, name)
-	if not ok or setting == nil or ns.IsSecret(setting) or type(setting) ~= "table" then
-		return false
-	end
-	local okValue, current = pcall(function()
-		return setting:GetValue()
-	end)
-	local value = text
-	if okValue and not ns.IsSecret(current) then
-		if type(current) == "boolean" then
-			if text ~= "0" and text ~= "1" then
-				return false
-			end
-			value = text == "1"
-		elseif type(current) == "number" then
-			value = tonumber(text)
-			if value == nil then
-				return false
-			end
-		end
-	end
-	return pcall(Settings.SetValue, name, value, true) and Same(Read(name), text)
-end
-
 local function Write(name, text)
-	if not TellSetting(name, text) then
-		pcall(C_CVar.SetCVar, name, text)
-	end
+	pcall(C_CVar.SetCVar, name, text)
 	return Read(name)
 end
 
