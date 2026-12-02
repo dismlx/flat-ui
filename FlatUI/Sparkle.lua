@@ -210,14 +210,17 @@ if ns.GiveBackPart then
 	ns.GiveBackPart(50, "graphics settings for the quest sparkle", Held, function()
 		local had = Held()
 		Apply()
-		local db, waits = type(FlatUIDB) == "table" and FlatUIDB or nil, false
+		local waits = false
 		for _, var in ipairs(VARS) do
 			if ns.CVarQueued(var.name) ~= nil then
 				waits = true
-				if db then
-					db[var.key] = nil
-					KeepWrote(var, db, nil)
-				end
+				ns.CVarWhenWritten(var.name, function()
+					local db = type(FlatUIDB) == "table" and FlatUIDB or nil
+					if db then
+						db[var.key] = nil
+						KeepWrote(var, db, nil)
+					end
+				end)
 			end
 		end
 		if not had then
@@ -278,7 +281,8 @@ local function StrengthStatus()
 		line = line .. " The game kept its own " .. Joined(refused) .. "."
 	end
 	if #later > 0 then
-		line = line .. " The game's " .. Joined(later) .. " change at the next reload."
+		local verb = #later == 1 and " changes" or " change"
+		line = line .. " The game's " .. Joined(later) .. verb .. " at the next reload."
 	end
 	return line
 end

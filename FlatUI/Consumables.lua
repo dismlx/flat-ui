@@ -83,7 +83,10 @@ end
 
 local function Blocked()
 	local store = Store()
-	return slotTripped or (store ~= nil and store.slotWrite == Build())
+	if store ~= nil and store.slotWrite ~= nil then
+		store.slotWrite = nil
+	end
+	return slotTripped or (store ~= nil and store.slotStop == Build())
 end
 
 local function Level()
@@ -341,7 +344,7 @@ local function Call(deleting, fn, ...)
 			slotTripped = true
 			local store = Store(true)
 			if store then
-				store.slotWrite = Build()
+				store.slotStop = Build()
 			end
 			Say("slotWrite", "the game updated an action button while Flat UI wrote a macro, so that button may refuse keys and clicks until you type /reload. Flat UI no longer writes its drink and health macros on this version of the game.")
 		end

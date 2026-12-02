@@ -696,10 +696,10 @@ TOC.help = "/flatui - the settings window\n/flatui options - the settings window
 	.. "/flatui <words> - opens the options window and searches for them\n/flatui #changed - every setting you changed; /flatui #changed nameplate narrows it to those words\n"
 	.. "/flatui #new - the settings new since your last update; /flatui #new 0.5.52 lists one version\n"
 	.. "/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work\n"
-	.. "/flatui taint - the action button click path, checked for values an add-on changed\n"
+	.. "/flatui taint - the action button click path, and the frames and settings the game reads around it, checked for values an add-on changed\n"
 	.. "/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you\n"
-	.. "/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - whether each of those can be changed, out of combat\n"
-	.. "/flatui giveback - puts back the game's own settings, action bars and Edit Mode layout Flat UI changed, so Flat UI can be turned off"
+	.. "/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - which of those the game takes at the next reload, from its own flags; it changes nothing\n"
+	.. "/flatui giveback - puts back the game's own settings and action bars Flat UI changed, most of them at the next reload out of a fight, and names the Edit Mode layout to choose, so Flat UI can be turned off"
 function TOC.lines(text)
 	local list = {}
 	for line in (text .. "\n"):gmatch("(.-)\n") do
@@ -12223,7 +12223,7 @@ TOC.guard(function()
 		return table.concat(out)
 	end
 	function C.at(W, name)
-		local queued = W.ns.CVarQueued(name)
+		local queued = type(W.ns.CVarQueued) == "function" and W.ns.CVarQueued(name) or nil
 		if queued ~= nil then
 			return queued
 		end
@@ -14976,7 +14976,8 @@ TOC.guard(function()
 		C.hit(P, "nameplate1", "WOUND", "", 412)
 		P.ns.NewProfile("Quiet")
 		P.ns.Set("combattext.enabled", false)
-		check("combat text, the player changes to a profile with the page off: the rows go back, and later reports show nothing", C.rows(P) == "1111" and C.noRecords(P) and C.say(P, "nameplate1", "WOUND", "", 1) == "none")
+		check("combat text, the player changes to a profile with the page off: the rows go back, and later reports show nothing", C.rows(P) == "1111" and C.next(P) == "1111" and C.noRecords(P)
+			and C.say(P, "nameplate1", "WOUND", "", 1) == "none", C.next(P))
 		P.ns.UseProfile("Default")
 		check("combat text, and back to the profile with the page on: the rows are set to \"0\" again for the reload", C.next(P) == "0000" and C.say(P, "nameplate1", "WOUND", "", 2) == "2")
 		local text
@@ -14987,7 +14988,8 @@ TOC.guard(function()
 		P.ns.Set("combattext.enabled", true)
 		check("combat text, the page on in the profile Quiet: the rows are set to \"0\" for the reload", C.next(P) == "0000")
 		local imported, why = P.ns.ImportProfile(text)
-		check("combat text, a profile with the page off is imported: every row is back at the remembered string", imported and C.rows(P) == "1111" and C.noRecords(P) and P.line("Combat text") == "Combat text: off", tostring(why) .. C.rows(P))
+		check("combat text, a profile with the page off is imported: every row is back at the remembered string", imported and C.rows(P) == "1111" and C.next(P) == "1111" and C.noRecords(P)
+			and P.line("Combat text") == "Combat text: off", tostring(why) .. C.rows(P) .. " " .. C.next(P))
 		P.ns.ResetProfile()
 		check("combat text, a profile is reset: the page is on, and the rows are set to \"0\" again for the reload", C.next(P) == "0000" and P.line("Combat text") == "Combat text: on")
 		check("combat text, profiles: no violations, errors or messages", C.quiet(P) and C.quiet(A) and C.quiet(B), C.trouble(P) .. C.trouble(A))
@@ -15071,6 +15073,19 @@ TOC.guard(function()
 		W.change("combattext.enabled", false)
 		check("combat text, a row changed by hand and the page switched off: the value set by hand stays", W.cvars.floatingCombatTextCombatDamage_v2 == "4" and W.cvars.floatingCombatTextPetMeleeDamage_v2 == "1"
 			and C.noRecords(W))
+	end)
+
+	TOC.guard(function()
+		local P = C.world()
+		C.hit(P, "nameplate1", "WOUND", "", 412)
+		P.fire("PLAYER_LOGOUT")
+		local W = C.world({ cvars = P.cvars }, P.env.FlatUIDB)
+		local took = W.cvars.floatingCombatTextCombatDamage_v2 == "0"
+		W.setCVarByPlayer("floatingCombatTextCombatDamage_v2", "1")
+		W.ns.Set("combattext.partial", "off")
+		check("combat text, a row the reload set and the player ticked again in the next session: it is set again for the next reload, not named as refused",
+			took and C.at(W, "floatingCombatTextCombatDamage_v2") == "0" and W.cvars.floatingCombatTextCombatDamage_v2 == "1" and not has(TOC.block(W, "combattext"), "the game refused"),
+			tostring(C.at(W, "floatingCombatTextCombatDamage_v2")) .. " " .. TOC.block(W, "combattext"))
 	end)
 
 	TOC.guard(function()
@@ -16988,7 +17003,7 @@ TOC.guard(function()
 				and (Q4.env.FlatUIDB.cvars == nil or Q4.env.FlatUIDB.cvars.enableFloatingCombatText == nil), tostring(Q3.cvars.enableFloatingCombatText))
 			local T = world("0")
 			T.setCVarByPlayer("enableFloatingCombatText", "1")
-			check("ctlook: the game's text ticked during the session: the status says the game kept it on, the numbers may show twice and /reload unticks it", has(T.status(), "Scrolling Combat Text for Self is ticked in the game's options and the game kept it on, so your numbers may show twice. /reload unticks it."), T.status())
+			check("ctlook: the game's text ticked during the session: the status says it is ticked and the numbers may show twice until the next reload, which unticks it", has(T.status(), "Scrolling Combat Text for Self is ticked in the game's options, so your numbers may show twice until the next reload, which unticks it."), T.status())
 			T.ns.Set("combattext.partial", "off")
 			check("ctlook: and the next change of a setting keeps the 0 set for the reload and the line until then", C.at(T, "enableFloatingCombatText") == "0" and T.cvars.enableFloatingCombatText == "1"
 				and has(T.status(), "Scrolling Combat Text for Self is ticked"), T.status())
@@ -19427,6 +19442,24 @@ TOC.guard(function()
 	F.fire("PLAYER_LOGOUT")
 	check("give back in a fight: when it ends the values are set back for the reload, which writes them", waits and F.cvars.alwaysCompareItems == "1" and F.cvars.questTextContrast == "0" and #F.violations == 0
 		and #F.errors == 0, F.cvars.alwaysCompareItems)
+	local G = session(first())
+	local wrote = G.cvars.alwaysCompareItems .. "/" .. G.cvars.questTextContrast .. "/" .. G.cvars.nameplateMaxDistance .. "/" .. G.cvars.showInGameNavigation .. "/" .. G.cvars[SPARK]
+	G.slash("giveback")
+	G.combat = true
+	G.fire("PLAYER_LOGOUT")
+	local db = G.env.FlatUIDB
+	local held = db.compareGame == "1" and db.questContrastGame == "0" and db.navigationGame == "0" and db.sparkleGame == "0" and db.cameraGame == "1.9"
+		and type(db.gameCVars) == "table" and type(db.gameCVars.nameplateMaxDistance) == "table" and G.cvars.alwaysCompareItems == "0"
+	local A = session(G)
+	local again = A.slash("giveback")
+	A.fire("PLAYER_LOGOUT")
+	local adb = A.env.FlatUIDB
+	check("give back in a session that ends in a fight: the game's own values are kept, and a later give back still puts each back at its reload and then forgets it",
+		wrote == "0/4/40/1/1" and held and has(again, "come back at the next reload out of a fight.") and A.cvars.alwaysCompareItems == "1" and A.cvars.questTextContrast == "0"
+		and A.cvars.nameplateMaxDistance == "45.000000" and A.cvars.showInGameNavigation == "0" and A.cvars[SPARK] == "0" and A.cvars.cameraDistanceMaxZoomFactor == "1.9"
+		and adb.compareGame == nil and adb.questContrastGame == nil and adb.navigationGame == nil and adb.sparkleGame == nil and adb.cameraGame == nil and adb.gameCVars == nil,
+		wrote .. " " .. tostring(held) .. " | " .. again .. " | " .. tostring(A.cvars.alwaysCompareItems) .. " " .. tostring(A.cvars.questTextContrast) .. " "
+		.. tostring(A.cvars.nameplateMaxDistance) .. " " .. tostring(A.cvars.cameraDistanceMaxZoomFactor))
 	local N = newWorld()
 	N.login()
 	N.advance(1)
@@ -19460,15 +19493,33 @@ TOC.guard(function()
 	end
 	check("give back, combat text: the reload wrote the game's combat text settings, Flat UI kept the game's values and /flatui status lists them", wrote > 0 and has(W.status(), "combat text settings"),
 		wrote .. " " .. W.status())
+	local F = newWorld({ worldText = true, uiSize = true, cvars = keep(W.cvars), saved = keep(W.env.FlatUIDB) })
+	F.login()
+	F.flush()
+	F.slash("giveback")
+	F.combat = true
+	F.fire("PLAYER_LOGOUT")
+	local kept = type(F.env.FlatUIDB.cvars) == "table" and next(F.env.FlatUIDB.cvars) ~= nil
 	local said = W.slash("giveback")
-	local waits = #W.cvarWrites == 0 and W.env.FlatUIDB.cvars == nil
+	local waits = #W.cvarWrites == 0 and type(W.env.FlatUIDB.cvars) == "table" and next(W.env.FlatUIDB.cvars) ~= nil
 	W.fire("PLAYER_LOGOUT")
 	local back = true
 	for name, value in pairs(game) do
 		back = back and W.cvars[name] == value
 	end
-	check("give back, combat text: nothing is written at once, the records go, and each is the game's own again at the next reload, as the line says", waits and back
-		and has(said, "combat text settings come back at the next reload out of a fight."), said)
+	check("give back, combat text: nothing is written at once, the records stay until the next reload puts each of the game's own values back, then go, as the line says",
+		waits and back and W.env.FlatUIDB.cvars == nil and has(said, "combat text settings come back at the next reload out of a fight."), said)
+	local L = newWorld({ worldText = true, uiSize = true, cvars = keep(F.cvars), saved = keep(F.env.FlatUIDB) })
+	L.login()
+	L.flush()
+	local later = L.slash("giveback")
+	L.fire("PLAYER_LOGOUT")
+	local home = true
+	for name, value in pairs(game) do
+		home = home and L.cvars[name] == value
+	end
+	check("give back, combat text: a give back whose session ends in a fight keeps the records, so a later one still puts the game's own values back",
+		kept and home and L.env.FlatUIDB.cvars == nil and has(later, "combat text settings come back at the next reload out of a fight."), later)
 	local writes = #W.cvarWrites
 	W.fire("CVAR_UPDATE", "enableFloatingCombatText", "1")
 	W.advance(2)
@@ -19867,7 +19918,7 @@ TOC.guard(function()
 		and db.questContrastGame == "0" and db.navigationGame == "0" and db.navigationWrote == "1" and db.sparkleGame == "0", before .. " " .. #W.cvarWrites .. " " .. table.concat(bad, ","))
 	local asked = 0
 	for name, text in pairs(WANT) do
-		if type(db.cvarsAsked) == "table" and db.cvarsAsked[name:lower()] == text then
+		if type(db.cvarsAsked) == "table" and db.cvarsAsked[name] == text then
 			asked = asked + 1
 		end
 	end
@@ -19876,8 +19927,22 @@ TOC.guard(function()
 	N.advance(2)
 	N.fire("PLAYER_LOGOUT")
 	check("login writers: the reload keeps the four values it asked for, and the next session takes that list, finds them in place, writes nothing and says they are on", asked == 4
-		and N.env.FlatUIDB.cvarsAsked == nil and #N.cvarWrites == 0 and has(N.status(), "Compare items: only while holding Shift.")
+		and N.env.FlatUIDB.cvarsAsked == nil and N.env.FlatUIDB.cvarsAskedBy == nil and #N.cvarWrites == 0 and has(N.status(), "Compare items: only while holding Shift.")
 		and has(N.status(), "In-game navigation: on, turned on by Flat UI.") and has(N.status(), "Quest item sparkle: on."), asked .. " " .. #N.cvarWrites .. " " .. N.status())
+
+	local Alpha = newWorld({ character = "Alpha - Realm", cvars = { nameplateMaxDistance = "45.000000" } })
+	Alpha.login()
+	Alpha.ns.Set("nameplates.maxDistance", 40)
+	Alpha.fire("PLAYER_LOGOUT")
+	local Beta = newWorld({ character = "Beta - Realm", cvars = { nameplateMaxDistance = "45.000000" }, saved = keep(Alpha.env.FlatUIDB) })
+	Beta.login()
+	local other = table.concat(Beta.out, "\n")
+	local Again = newWorld({ character = "Alpha - Realm", cvars = { nameplateMaxDistance = "45.000000" }, saved = keep(Alpha.env.FlatUIDB) })
+	Again.login()
+	local own = table.concat(Again.out, "\n")
+	check("asked values: what a reload asked for is judged at the next login of the same character only, not at another character's",
+		Alpha.env.FlatUIDB.cvarsAskedBy == "Alpha - Realm" and not has(other, "the game kept") and not has(Beta.status(), "Game settings: the game kept")
+		and has(own, "Flat UI: the game kept Nameplate distance at 45 yd.") and has(Again.status(), "Game settings: the game kept Nameplate distance"), other .. " || " .. own)
 
 	local U = newWorld({ cvars = keep(W.cvars), saved = keep(db) })
 	U.login()
@@ -19898,14 +19963,35 @@ TOC.guard(function()
 		quiet and #U.cvarWrites == 0 and table.concat(listed, ",") == "Compare items only while holding Shift=false/true,Dark quest, gossip and book pages=false/true,In-game navigation=false/true,Quest item sparkle=false/true"
 		and has(status, "Needs a reload: ") and has(status, "Compare items only while holding Shift") and has(status, "In-game navigation") and queued(U, "alwaysCompareItems") == "1"
 		and queued(U, "questTextContrast") == "0" and queued(U, "showInGameNavigation") == "0" and queued(U, SPARK) == "0", table.concat(listed, ",") .. " " .. #U.cvarWrites .. " " .. status)
-	for _, entry in ipairs(U.ns.ReloadLines()) do
-		if entry[5] ~= nil then
-			U.ns.Set(entry[3], entry[5])
+	local tip = { lines = {} }
+	U.env.GameTooltip = { IsForbidden = function() return false end, SetOwner = function() tip.lines = {} end, SetText = function(_, text) tip.lines[#tip.lines + 1] = text end,
+		AddDoubleLine = function(_, left, right) tip.lines[#tip.lines + 1] = left .. " | " .. right end, AddLine = function(_, text) tip.lines[#tip.lines + 1] = text end,
+		Show = function() end, Hide = function() end, IsOwned = function() return false end }
+	for _, frame in ipairs(U.addonFrames) do
+		local raw = U.rawOf[frame] or frame
+		if raw.madeName == "FlatUIReloadNotice" and raw.scripts.OnEnter then
+			raw.scripts.OnEnter(frame)
 		end
+	end
+	check("reload notice: pointing at it says Undo puts back the changes you made, with no reload, and that the rest still wait for one",
+		tip.lines[1] == "Needs a reload" and tip.lines[#tip.lines] == "Reload applies them. Undo puts back the changes you made, with no reload; the rest still wait for a reload. "
+		.. "Later hides this until your next change that needs a reload.", table.concat(tip.lines, " / "))
+	local undo
+	for _, frame in ipairs(U.addonFrames) do
+		local raw = U.rawOf[frame] or frame
+		local up = raw.parent and (U.rawOf[raw.parent] or raw.parent)
+		for _, region in ipairs(raw.regions or {}) do
+			if region.kind == "FontString" and region.text == "Undo" and up and up.madeName == "FlatUIReloadNotice" then
+				undo = frame
+			end
+		end
+	end
+	if undo then
+		TOC.press(U, undo)
 	end
 	U.advance(2)
 	check("login writer rows: the notice's Undo puts each row back, so nothing waits for the reload, nothing is written and the status has no reload line",
-		#U.ns.ReloadLines() == 0 and queued(U, "alwaysCompareItems") == nil and queued(U, "questTextContrast") == nil and queued(U, "showInGameNavigation") == nil and queued(U, SPARK) == nil
+		undo ~= nil and #U.ns.ReloadLines() == 0 and queued(U, "alwaysCompareItems") == nil and queued(U, "questTextContrast") == nil and queued(U, "showInGameNavigation") == nil and queued(U, SPARK) == nil
 		and #U.cvarWrites == 0 and not has(U.status(), "Needs a reload"), #U.ns.ReloadLines() .. " " .. #U.cvarWrites .. " " .. U.status())
 
 	local V = newWorld({ cvars = { showInGameNavigation = "0" }, saved = { options = { ["errands.enabled"] = true, ["errands.navigation"] = true } } })
@@ -20032,6 +20118,105 @@ TOC.guard(function()
 	ns.Set("actionbars.cdNumbers", true)
 	check("game setting rows with their own get and set: changed and changed back, nothing waits and nothing is listed", off and queued(W, "countdownForCooldowns") == nil and listed(W, "actionbars.cdNumbers") == nil
 		and ns.Get("actionbars.cdNumbers") == true and #W.cvarWrites == 4, tostring(off) .. " " .. #W.cvarWrites)
+	local function keep(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local c = {}
+		for k, x in pairs(v) do
+			c[k] = keep(x)
+		end
+		return c
+	end
+	local START = { countdownForCooldowns = "0", nameplateStackingTypes = "0", cameraDistanceMaxZoomFactor = "1.9", nameplateShowClassColor = "0" }
+	local function session(P, prep)
+		local N = newWorld({ cvars = keep(P.cvars), saved = keep(P.env.FlatUIDB), char = keep(P.env.FlatUICharDB), beforeLoad = function(X, env)
+			bits(X, env)
+			X.bits.nameplateStackingTypes = keep(P.bits.nameplateStackingTypes)
+			if prep then
+				prep(X)
+			end
+		end })
+		N.login()
+		N.advance(1)
+		return N
+	end
+	local Refusing = newWorld({ cvars = keep(START), beforeLoad = function(X, env)
+		bits(X, env)
+		local set = env.C_CVar.SetCVarBitfield
+		env.C_CVar.SetCVarBitfield = function(name, ...)
+			if X.refuseBits then
+				return false
+			end
+			return set(name, ...)
+		end
+	end })
+	Refusing.login()
+	Refusing.advance(1)
+	Refusing.ns.Set("actionbars.cdNumbers", true)
+	Refusing.ns.Set("nameplates.stackEnemies", true)
+	Refusing.ns.Set("general.cameraZoom", true)
+	Refusing.cvarRefuse.countdownForCooldowns, Refusing.cvarRefuse.cameraDistanceMaxZoomFactor, Refusing.refuseBits = true, true, true
+	Refusing.fire("PLAYER_LOGOUT")
+	local Refused = session(Refusing)
+	local said = table.concat(Refused.out, "\n")
+	local Taking = newWorld({ cvars = keep(START), beforeLoad = bits })
+	Taking.login()
+	Taking.advance(1)
+	Taking.ns.Set("actionbars.cdNumbers", true)
+	Taking.ns.Set("nameplates.stackEnemies", true)
+	Taking.ns.Set("general.cameraZoom", true)
+	Taking.fire("PLAYER_LOGOUT")
+	local Taken = session(Taking)
+	local quiet = table.concat(Taken.out, "\n")
+	local Off = newWorld({ cvars = { countdownForCooldowns = "1", nameplateStackingTypes = "0", cameraDistanceMaxZoomFactor = "1.9", nameplateShowClassColor = "0" }, beforeLoad = bits })
+	Off.login()
+	Off.advance(1)
+	Off.ns.Set("actionbars.cdNumbers", false)
+	Off.cvarRefuse.countdownForCooldowns = true
+	Off.fire("PLAYER_LOGOUT")
+	local kept = table.concat(session(Off).out, "\n")
+	check("game setting rows with their own get and set: a value the game does not take at the reload is named in chat at the next login, and one it takes is not",
+		has(said, "Flat UI: the game kept Cooldown numbers off.") and has(said, "Flat UI: the game kept Stack enemy nameplates off.")
+		and has(said, "Flat UI: the game kept Maximum camera distance off.") and Refused.ns.Get("actionbars.cdNumbers") == false and not has(quiet, "the game kept")
+		and Taken.ns.Get("actionbars.cdNumbers") == true and Taken.ns.Get("general.cameraZoom") == true and has(kept, "Flat UI: the game kept Cooldown numbers on."),
+		said .. " || " .. quiet .. " || " .. kept)
+	Taken.out = {}
+	Taken.setCVarByPlayer("cameraDistanceMaxZoomFactor", "1.9")
+	Taken.ns.Set("general.cameraZoom", true)
+	local zoom = table.concat(Taken.out, "\n")
+	check("game setting rows with their own get and set: after a reload the game took 2.6 at, the camera set lower in the game's options and the row turned on again is set for the next reload, not taken for a refusal",
+		Taken.ns.CVarQueued("cameraDistanceMaxZoomFactor") == "2.6" and not has(zoom, "the game kept") and has(Taken.status(), "Maximum camera distance: on from the next reload."),
+		tostring(Taken.ns.CVarQueued("cameraDistanceMaxZoomFactor")) .. " " .. zoom)
+	local P = newWorld({ cvars = keep(START), beforeLoad = bits })
+	P.login()
+	P.advance(1)
+	P.change("nameplates.classColoursEnemy", true)
+	P.ns.Set("actionbars.cdNumbers", true)
+	P.ns.Set("nameplates.stackEnemies", true)
+	local shown = P.ns.Get("nameplates.classColoursEnemy") == true and P.ns.Get("actionbars.cdNumbers") == true
+	P.combat = true
+	P.fire("PLAYER_LOGOUT")
+	local fight = #P.cvarWrites
+	local N = session(P)
+	local waiting = {}
+	for _, entry in ipairs(N.ns.ReloadLines()) do
+		waiting[#waiting + 1] = entry[1]
+	end
+	table.sort(waiting)
+	local carried = N.ns.Get("nameplates.classColoursEnemy") == true and N.ns.Get("actionbars.cdNumbers") == true and N.ns.Get("nameplates.stackEnemies") == true
+		and N.cvars.nameplateShowClassColor == "0" and N.cvars.countdownForCooldowns == "0" and #N.cvarWrites == 0 and has(N.status(), "Needs a reload: ")
+	N.fire("PLAYER_LOGOUT")
+	check("game setting rows: a change made in a session that ends in a fight waits for the next reload out of one, shows on its row and in the notice until then, and is written by it",
+		shown and fight == 0 and carried and table.concat(waiting, ",") == "Class colours on enemy players,Cooldown numbers,Stack enemy nameplates"
+		and N.cvars.nameplateShowClassColor == "1" and N.cvars.countdownForCooldowns == "1" and N.bits.nameplateStackingTypes[1] == true
+		and N.env.FlatUICharDB.cvarsWaiting == nil, fight .. " " .. tostring(carried) .. " " .. table.concat(waiting, ",") .. " " .. tostring(N.cvars.nameplateShowClassColor))
+	local M = session(P, function(X)
+		X.cvars.nameplateShowClassColor = "1"
+	end)
+	check("game setting rows: such a change the player made in the game's own options before the next login is theirs, and is not set again",
+		M.ns.CVarQueued("nameplateShowClassColor") == nil and M.ns.Get("nameplates.classColoursEnemy") == true and M.ns.CVarQueued("countdownForCooldowns") == "1",
+		tostring(M.ns.CVarQueued("nameplateShowClassColor")) .. " " .. tostring(M.ns.CVarQueued("countdownForCooldowns")))
 end)
 
 TOC.guard(function()
@@ -20172,10 +20357,16 @@ TOC.guard(function()
 		env.C_ActionBar = env.C_ActionBar or {}
 		env.C_ActionBar.GetActionText = function(slot) return W.onBar[slot] end
 	end
-	local function world(frame)
-		local saved = { options = { ["consumables.enabled"] = true, ["consumables.drink"] = true, ["consumables.health"] = true } }
-		local W = newWorld({ saved = saved, beforeLoad = macros, eventQueries = true })
-		W.heard = 0
+	local function world(frame, more)
+		more = more or {}
+		local saved = { options = { ["consumables.enabled"] = true, ["consumables.drink"] = true, ["consumables.health"] = true }, consumables = more.consumables }
+		local W = newWorld({ saved = saved, beforeLoad = function(X, env)
+			macros(X, env)
+			if more.build then
+				env.GetBuildInfo = function() return "1.60.1", more.build, "Oct 1 2026", 16001 end
+			end
+		end, eventQueries = true })
+		W.heard, W.zone = 0, 0
 		if frame then
 			local events = W.B(nil, {}, { name = "ActionBarButtonEventsFrame" })
 			W.env.ActionBarButtonEventsFrame = events
@@ -20184,6 +20375,15 @@ TOC.guard(function()
 				W.heard = W.heard + 1
 			end
 			W.eventFrames[#W.eventFrames + 1] = events
+		end
+		if more.zone then
+			local zone = W.B(nil, {}, { name = "ZoneAbilityFrame" })
+			W.env.ZoneAbilityFrame = zone
+			W.rawOf[zone].events.ACTIONBAR_SLOT_CHANGED = true
+			W.rawOf[zone].script = function()
+				W.zone = W.zone + 1
+			end
+			W.eventFrames[#W.eventFrames + 1] = zone
 		end
 		W.login()
 		W.advance(3)
@@ -20203,7 +20403,7 @@ TOC.guard(function()
 	end
 	local function stopped(W)
 		local store = W.env.FlatUIDB.consumables
-		return store ~= nil and store.slotWrite ~= nil
+		return store ~= nil and store.slotStop ~= nil
 	end
 	local W = world(true)
 	local first = rewrite(W)
@@ -20220,6 +20420,20 @@ TOC.guard(function()
 	check("macros: the old guard stops writes only when there is no events frame to quiet: without one a slot change inside a write stops them, with one it does not",
 		was and not after and stopped(N) and has(N.status(), "the macros are no longer written") and yes and not stopped(Y),
 		tostring(was) .. " " .. tostring(after) .. " " .. tostring(yes) .. " " .. tostring(stopped(Y)))
+	local O = world(true, { build = "70938", consumables = { slotWrite = "70938" } })
+	local made = #O.macros
+	local rewritten = rewrite(O)
+	check("macros: a stop 0.5.58 saved on this build of the game no longer stops the macros; it is dropped, and they are made and rewritten",
+		made == 2 and rewritten and O.heard == 0 and O.env.FlatUIDB.consumables.slotWrite == nil and not stopped(O) and not has(O.status(), "no longer written"),
+		made .. " " .. tostring(rewritten) .. " " .. tostring(O.env.FlatUIDB.consumables.slotWrite) .. " " .. O.status():sub(1, 200))
+	local S = world(true, { build = "70938", consumables = { slotStop = "70938" } })
+	local R = world(true, { build = "70939", consumables = { slotStop = "70938" } })
+	check("macros: a stop of this version, saved when the game's buttons heard a write, still stops them on that build of the game, and not on another",
+		#S.macros == 0 and has(S.status(), "the macros are no longer written") and #R.macros == 2, #S.macros .. " " .. #R.macros)
+	local Z = world(true, { zone = true })
+	local zoned = rewrite(Z) and rewrite(Z)
+	check("macros: the zone ability button is kept from hearing a macro write too, and hears slot changes again after it",
+		zoned and Z.zone == 0 and Z.heard == 0 and Z.rawOf[Z.env.ZoneAbilityFrame].events.ACTIONBAR_SLOT_CHANGED == true and not stopped(Z), tostring(zoned) .. " zone heard " .. Z.zone)
 end)
 
 TOC.guard(function()
@@ -20322,6 +20536,19 @@ TOC.guard(function()
 	check("sparkle refused: the next session says the game kept it off and does not ask again", R2.cvars[SPARK] == "0" and queued(R2) == nil
 		and has(R2.status(), "Quest item sparkle: on, but the game kept it off."), R2.status())
 	clean(R2, "sparkle refused")
+	local A = newWorld({ cvars = { [SPARK] = "0", graphicsQuality = "3" } })
+	A.login()
+	A.fire("PLAYER_LOGOUT")
+	local B = newWorld({ cvars = { [SPARK] = A.cvars[SPARK], graphicsQuality = "3" }, saved = keep(A.env.FlatUIDB) })
+	B.login()
+	B.advance(2)
+	local took = B.cvars[SPARK] == "1" and queued(B) == nil
+	B.setCVarByPlayer(SPARK, "0")
+	B.setCVarByPlayer("graphicsQuality", "1")
+	B.advance(2)
+	check("sparkle: in the session after a reload the game took it at, a preset that puts it back off is set again for the next reload, not taken for a refusal",
+		took and queued(B) == "1" and not has(B.status(), "the game kept it off") and has(B.status(), "Quest item sparkle: on from the next reload."),
+		tostring(took) .. " " .. tostring(queued(B)) .. " " .. (B.status():match("Quest item sparkle[^\n]*") or "no line"))
 	local O = newWorld({ cvars = { [SPARK] = "0" }, saved = { options = { ["general.questSparkle"] = false } } })
 	O.login()
 	check("sparkle off at login: nothing is written and the status has no line", O.cvars[SPARK] == "0" and writes(O) == 0 and not has(O.status(), "Quest item sparkle"), O.status())
@@ -20331,6 +20558,35 @@ TOC.guard(function()
 	check("sparkle: a client without the variable is left alone and the status has no line", N.cvars[SPARK] == nil and writes(N) == 0
 		and not has(N.status(), "Quest item sparkle"), N.status())
 	clean(N, "sparkle without the variable")
+end)
+
+TOC.guard(function()
+	local SPARK = "outlineModeShowLootEffectWhenDisabled"
+	local function line(W)
+		for text in (W.status() .. "\n"):gmatch("([^\n]*)\n") do
+			if text:find("^Quest item sparkle") then
+				return text
+			end
+		end
+	end
+	local W = newWorld({ cvars = { [SPARK] = "1", graphicsParticleDensity = "1", raidGraphicsParticleDensity = "4" }, saved = { options = { ["general.sparkleStrength"] = "strongest" } } })
+	W.login()
+	W.advance(2)
+	local listed = {}
+	for _, entry in ipairs(W.ns.ReloadLines()) do
+		listed[#listed + 1] = entry[1]
+	end
+	local said = line(W)
+	check("sparkle strength: Strongest at login sets 4 for the next reload on the one Particle Density below it, writes nothing, the notice names the row and the status line says so",
+		W.ns.CVarQueued("graphicsParticleDensity") == "4" and W.ns.CVarQueued("raidGraphicsParticleDensity") == nil and #W.cvarWrites == 0 and table.concat(listed, ",") == "Sparkle strength"
+		and said == "Quest item sparkle: on. Sparkle strength: Strongest. The game's Particle Density changes at the next reload.", table.concat(listed, ",") .. " | " .. tostring(said))
+	W.fire("PLAYER_LOGOUT")
+	local wrote = W.cvars.graphicsParticleDensity == "4" and #W.cvarWrites == 1 and W.env.FlatUIDB.sparkleParticleGame == "1" and line(W) == "Quest item sparkle: on. Sparkle strength: Strongest."
+	W.ns.Set("general.sparkleStrength", "game")
+	W.advance(2)
+	check("sparkle strength: the reload writes 4 once and keeps the player's own 1, and As the game has it sets that 1 back for the next reload, as the status line says",
+		wrote and W.ns.CVarQueued("graphicsParticleDensity") == "1" and W.cvars.graphicsParticleDensity == "4" and #W.cvarWrites == 1
+		and line(W) == "Quest item sparkle: on. Sparkle strength: As the game has it. The game's Particle Density changes at the next reload.", tostring(wrote) .. " " .. tostring(line(W)))
 end)
 
 TOC.guard(function()
@@ -34431,7 +34687,8 @@ TOC.guard(function()
 		check("slash: the general help is the lines of the command and then the help of each module, whatever the word, and has the three cooldown lines", (function()
 			local all = TOC.allHelp(W)
 			return W.slash("help") == all and W.slash("HELP") == all and W.slash("?") == all and has(all, help)
-				and has(all, "\n/flatui taint - the action button click path, checked for values an add-on changed\n") and has(all, "\n/flatui cvar - each game setting row")
+				and has(all, "\n/flatui taint - the action button click path, and the frames and settings the game reads around it, checked for values an add-on changed\n")
+				and has(all, "\n/flatui cvar - each game setting row")
 		end)())
 		check("list: no violation or error", cdQuiet(W) and #W.out >= 0, cdTrouble(W))
 	end)
@@ -70582,8 +70839,16 @@ function PT.runTaintLog()
 				end
 			end)(N.env.CreateFrame)
 		end)
+		N.out = {}
+		local before = #N.cvarWrites
 		T.press(N, T.reload(N))
-		check("taintlog: without a secure button a click turns it off and says to reload", T.overlay(N) == nil and N.cvars.taintLog == "0" and #N.out >= 1 and not T.shown(N) and #N.errors == 0, #N.out)
+		local writes = #N.cvarWrites - before
+		local held = N.cvars.taintLog
+		N.fire("PLAYER_LOGOUT")
+		check("taintlog: without a secure button a click writes nothing while you play, sets taintLog off for the next reload and says so, and the reload writes it",
+			T.overlay(N) == nil and writes == 0 and held == "2" and N.cvars.taintLog == "0" and N.cvarWrites[#N.cvarWrites].name == "taintLog"
+			and table.concat(N.out, "|"):find("Flat UI: taintLog turns off at the next reload. Type /reload to follow the game frames again.", 1, true) ~= nil and not T.shown(N)
+			and #N.errors == 0, writes .. " " .. table.concat(N.out, "|"))
 	end)
 	TOC.guard(function()
 		local W = T.world("2", function(W) W.combat = true end)
@@ -71147,7 +71412,8 @@ function PT.runMsGame()
 		W.combat = false
 		W.env.C_CVar.GetCVarInfo = function() error("blocked by the game") end
 		local raised = W.slash("cvar check")
-		check("ms-game: with GetCVarInfo raising, each row is read from its value, its flag is unknown and nothing is written", has(raised, "nameplateMaxDistance: secure unknown") and #W.cvarWrites == 0, raised)
+		check("ms-game: with GetCVarInfo raising, each row is read from its value, it says the game does not say whether it is secure, and nothing is written",
+			has(raised, "nameplateMaxDistance: the game does not say whether it is secure, so it may refuse a change at the next reload") and #W.cvarWrites == 0, raised)
 		check("ms-game: /flatui cvar with another word says what it takes", has(W.slash("cvar what"), "/flatui cvar check"))
 		clean(W, "ms-game: the command")
 	end)
@@ -71902,8 +72168,13 @@ function PT.runSetup()
 	TOC.guard(function()
 		local W = SU.world()
 		local ns = W.ns
-		local refreshed = 0
+		local refreshed, told = 0, 0
 		ns.RefreshPanel = function() refreshed = refreshed + 1 end
+		local notify = W.env.Settings.NotifyUpdate
+		W.env.Settings.NotifyUpdate = function(...)
+			told = told + 1
+			return notify(...)
+		end
 		local picks = { ["general.thickness"] = 9, ["general.border"] = "FF112233", ["bogus.path"] = 1, ["general.barTexture"] = "nope", ["unitframes.playerScale"] = 150,
 			["nameplates.maxDistance"] = 20 }
 		local done, message = ns.NewProfile("Quiet", nil, picks)
@@ -71913,8 +72184,8 @@ function PT.runSetup()
 		table.sort(keys)
 		check("setup: NewProfile with values stores only the paths that are settings the profile holds, each normalised", done == true and message == "Made Quiet." and joined(keys) == "general.border, general.thickness"
 			and options["general.thickness"] == 3 and options["general.border"] == "ff112233", joined(keys))
-		check("setup: and the new profile is in use, every module started once and the window asked to read again once", ns.Profile() == "Quiet" and ns.Get("general.thickness") == 3
-			and refreshed == 1 and #W.cvarWrites == 0, tostring(refreshed))
+		check("setup: and the new profile is in use, the window asked to read again once and the game's options told nothing", ns.Profile() == "Quiet" and ns.Get("general.thickness") == 3
+			and refreshed == 1 and told == 0 and #W.cvarWrites == 0, tostring(refreshed) .. " " .. told)
 		local copy = ns.NewProfile("Copy", "Quiet", { ["general.thickness"] = 2 })
 		check("setup: NewProfile with values over a copy keeps the copy's other settings", copy == true and ns.Get("general.thickness") == 2 and ns.Get("general.border") == "ff112233")
 		check("setup: NewProfile with no values is what it was", ns.NewProfile("Plain") == true and ns.Get("general.thickness") == 1 and next(W.env.FlatUIDB.profiles.Plain.options) == nil)
@@ -72661,7 +72932,7 @@ function PT.runSetup()
 		check("setup report: two game settings are set for the next reload, and none is reported kept before it", R.r.game == 2 and #R.r.kept == 0 and #R.W.cvarWrites == 0
 			and R.W.ns.CVarQueued("nameplateMaxDistance") == "20", tostring(R.r.game) .. " " .. tostring(R.r.kept[1]))
 		check("setup report: the card after Finish names the profile and says nothing of the game keeping a value", SU.welcomeHas(R.W, "Rep is your new profile, now in use.") ~= nil
-			and SU.welcomeHas(R.W, "The game kept") == nil)
+			and SU.welcomeHas(R.W, "The game kept Nameplate distance at 45 yd.") == nil)
 		check("setup report: the card says each reload need", SU.welcomeHas(R.W, "|cffffffffAction buttons|r applies after /reload.") ~= nil
 			and SU.welcomeHas(R.W, "Turning off |cffffffffMain bar buttons|r takes full effect after /reload.") ~= nil and SU.welcomeHas(R.W, "Reload") ~= nil)
 		check("setup report: the chat line is one line, and the per-setting line of the game is left to the report", #R.W.out == 1 and R.W.out[1] == "Flat UI: Rep is in use. 7 settings, 2 game settings.", table.concat(R.W.out, " | "))
@@ -72693,7 +72964,7 @@ function PT.runSetup()
 			and table.concat(R.N.out, " | "):find("Flat UI: the game kept Nameplate distance at 45 yd.", 1, true) ~= nil and has(R.N.status(), "Game settings: the game kept Nameplate distance"),
 			table.concat(R.N.out, " | "))
 		R.W.cvarRefuse.nameplateMaxDistance = nil
-		R.a, R.b = R.ns.CVarSet(R.def, 30, true)
+		R.a, R.b = R.ns.CVarSet(R.def, 30)
 		check("setup report: a value the game takes comes back as written", R.a == true and R.b == 30, tostring(R.b))
 		clean(R.W, "setup report")
 	end)
@@ -76514,6 +76785,39 @@ function SB.world(opts, prep)
 		end
 	end)
 end
+
+TOC.guard(function()
+	local W = SB.world()
+	local function free(raw)
+		return raw ~= nil and (raw.keyboard ~= true or raw.propagate == true)
+	end
+	W.combat = true
+	W.fire("PLAYER_REGEN_DISABLED")
+	local shown = W.ns.Confirm({ key = "fight", text = "A question in a fight?", whileDead = true })
+	local _, raw = TOC.confirm(W)
+	local first = shown == true and raw ~= nil and raw.shown == true and free(raw)
+	W.ns.ConfirmHide("fight")
+	W.combat = false
+	W.fire("PLAYER_REGEN_ENABLED")
+	W.ns.Confirm({ key = "calm", text = "A question out of a fight?", whileDead = true })
+	local calm = raw.keyboard == true and raw.propagate == true
+	TOC.escape(W)
+	local closed = TOC.asking(W) == nil and raw.keyboard ~= true
+	W.combat = true
+	W.fire("PLAYER_REGEN_DISABLED")
+	W.ns.Confirm({ key = "fight", text = "Another question in a fight?", whileDead = true })
+	local after = free(raw) and raw.shown == true
+	W.combat = false
+	W.fire("PLAYER_REGEN_ENABLED")
+	local back = raw.keyboard == true and raw.propagate == true
+	W.ns.Confirm({ key = "calm", text = "A question as a fight starts?", whileDead = true })
+	W.fire("PLAYER_REGEN_DISABLED")
+	W.combat = true
+	local starts = free(raw)
+	check("questions: one shown in a fight leaves every key to the game, also after Escape closed one, and out of a fight it takes Escape and passes the other keys on",
+		first and calm and closed and after and back and starts, ("%s %s %s %s %s %s keyboard %s propagate %s"):format(tostring(first), tostring(calm), tostring(closed), tostring(after),
+		tostring(back), tostring(starts), tostring(raw and raw.keyboard), tostring(raw and raw.propagate)))
+end)
 
 function SB.over(W)
 	W.combat = false
@@ -100914,7 +101218,14 @@ TOC.guard(function()
 	local K = { mw = suiteKit.mw, mwBefore = suiteKit.mwBefore, opt = suiteKit.opt, entry = suiteKit.entry, allClean = suiteKit.allClean,
 		problems = suiteKit.problems, outText = suiteKit.outText, layout = { systems = true, allSystems = { "TargetFrame", "FocusFrame", "PartyFrame", "BossTargetFrameContainer", "CompactRaidFrameContainer", "PetFrame" } } }
 	K.world = function(options, spots)
-		return K.mwBefore({ layout = K.layout, saved = K.opt(options or {}, spots) }, function() end)
+		return K.mwBefore({ layout = K.layout, saved = K.opt(options or {}, spots) }, function(W)
+			W.told = {}
+			local original = W.env.Settings.NotifyUpdate
+			W.env.Settings.NotifyUpdate = function(variable)
+				W.told[#W.told + 1] = variable
+				return original(variable)
+			end
+		end)
 	end
 	local W = K.world()
 	local ns = W.ns
@@ -100943,7 +101254,8 @@ TOC.guard(function()
 	W.keys.ctrl = true
 	W.wheel("Player frame", 1)
 	W.wheel("Player frame", 1)
-	check("ms-scale: Ctrl and scroll on the handle moves the row", ns.Get("unitframes.playerScale") == 110 and near(W.env.PlayerFrame:GetScale(), 1.1), ns.Get("unitframes.playerScale"))
+	check("ms-scale: Ctrl and scroll on the handle moves the row, and the game's options are told nothing", ns.Get("unitframes.playerScale") == 110 and near(W.env.PlayerFrame:GetScale(), 1.1)
+		and #W.told == 0, ns.Get("unitframes.playerScale") .. " " .. table.concat(W.told, ","))
 	W.keys.ctrl = false
 	local handle = W.handle("Player frame")
 	local over = handle.IsMouseOver
@@ -100951,8 +101263,8 @@ TOC.guard(function()
 	handle.scripts.OnMouseDown(handle, "RightButton")
 	W.rightClick("Player frame")
 	handle.IsMouseOver = over
-	check("ms-scale: putting the frame back puts the row back", ns.Get("unitframes.playerScale") == 100 and K.entry(W, "PlayerFrame") == nil and near(W.env.PlayerFrame:GetScale(), 1),
-		ns.Get("unitframes.playerScale"))
+	check("ms-scale: putting the frame back puts the row back and tells the game's options nothing", ns.Get("unitframes.playerScale") == 100 and K.entry(W, "PlayerFrame") == nil
+		and near(W.env.PlayerFrame:GetScale(), 1) and #W.told == 0, ns.Get("unitframes.playerScale") .. " " .. table.concat(W.told, ","))
 	local each, wrong = { { "target", "Target frame", "TargetFrame" }, { "focus", "Focus frame", "FocusFrame" }, { "party", "Party frames", "PartyFrame" },
 		{ "boss", "Boss frames", "BossTargetFrameContainer" }, { "raid", "Raid frames", "CompactRaidFrameContainer" } }, {}
 	W.keys.ctrl = true
@@ -100979,7 +101291,8 @@ TOC.guard(function()
 	for _ in K.outText(none):gmatch("Move frames") do
 		lines = lines + 1
 	end
-	check("ms-scale: a refused slider says it once and the row goes back to the applied scale", lines == 1 and none.ns.Get("unitframes.playerScale") == 100, lines)
+	check("ms-scale: a refused slider says it once and the row goes back to the applied scale", lines == 1 and none.ns.Get("unitframes.playerScale") == 100 and #none.told == 0,
+		lines .. " " .. table.concat(none.told, ","))
 	local off = K.world({ ["movers.systems"] = false })
 	off.ns.Set("unitframes.targetScale", 150)
 	check("ms-scale: with Move the game's own frames off nothing is set, and the line says what to switch on", K.entry(off, "TargetFrame") == nil and near(off.env.TargetFrame:GetScale(), 1)
@@ -119296,9 +119609,9 @@ TOC.guard(function()
 		W.eq.bags[0].slots[1] = EQ.item(403, 1, 1, 10)
 		W.env.C_Container.PickupContainerItem(0, 1)
 		W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
-		local line = "Item moves: the game kept MultiBar7 from hearing item drags. /reload puts it back."
-		check("cursor: when the game will not re-register a bar's event, /flatui status says so", has(W.status(), line) and CU.hearing(W) == 7 and raw.events.ACTIONBAR_SHOWGRID == nil,
-			W.line("Action bars") .. " " .. CU.hearing(W))
+		local line = "Item moves: the game kept action bar 8 from hearing item drags, so its empty slots do not light up while you drag until you type /reload."
+		check("cursor: when the game will not re-register a bar's event, /flatui status says so, naming the bar as the game's options do", has(W.status(), line) and CU.hearing(W) == 7
+			and raw.events.ACTIONBAR_SHOWGRID == nil and not has(W.status(), "MultiBar7"), W.line("Action bars") .. " " .. CU.hearing(W))
 		W.eq.bags[0].slots[2] = EQ.item(404, 1, 1, 10)
 		W.env.C_Container.PickupContainerItem(0, 2)
 		W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
@@ -119307,6 +119620,49 @@ TOC.guard(function()
 			count = count + 1
 		end
 		check("cursor: and it says it once", count == 1, count)
+	end)
+
+	TOC.guard(function()
+		local STUCK = "Item moves: the game would not let Flat UI keep its action bars from hearing item drags, so Flat UI's item moves still run the bars' code."
+		local UNSURE = "Item moves: the game would not say whether its action bars hear item drags again. /reload makes sure they do."
+		local W = CU.world()
+		local raw = W.rawOf[W.env.MultiBar7]
+		local register, asked = raw.RegisterEvent, raw.IsEventRegistered
+		raw.RegisterEvent = function(...)
+			raw.IsEventRegistered = function() error("forbidden", 0) end
+			return register(...)
+		end
+		W.eq.bags[0].slots[1] = EQ.item(405, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 1)
+		W.ns.CursorCall("ClearCursor")
+		local once = has(W.status(), UNSURE) and not has(W.status(), "the game kept action bar 8") and not has(W.status(), STUCK) and raw.events.ACTIONBAR_SHOWGRID == true
+			and raw.events.ACTIONBAR_HIDEGRID == true
+		W.ns.CursorCall("ClearCursor")
+		check("cursor: a bar the game hears again but will not say so is not named as kept; /flatui status says a /reload makes sure, and that later item moves still run the bars' code",
+			once and has(W.status(), STUCK) and not has(W.status(), "the game kept action bar 8"), W.line("Action bars") .. " | " .. (W.status():match("Item moves[^\n]*") or ""))
+		raw.IsEventRegistered = asked
+		local V = CU.world()
+		local vraw = V.rawOf[V.env.MultiBar7]
+		vraw.IsEventRegistered = function() error("forbidden", 0) end
+		V.eq.bags[0].slots[1] = EQ.item(406, 1, 1, 10)
+		V.env.C_Container.PickupContainerItem(0, 1)
+		V.grid = {}
+		V.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local heard = #V.grid == 1 and V.grid[1] == "MultiBar7 ACTIONBAR_HIDEGRID"
+		local said = 0
+		for _ in V.status():gmatch("Item moves: ") do
+			said = said + 1
+		end
+		V.eq.bags[0].slots[2] = EQ.item(407, 1, 1, 10)
+		V.env.C_Container.PickupContainerItem(0, 2)
+		V.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local again = 0
+		for _ in V.status():gmatch("Item moves: ") do
+			again = again + 1
+		end
+		check("cursor: when the game will not say whether a bar hears item drags, /flatui status says once that Flat UI's item moves still run the bars' code",
+			has(V.status(), STUCK) and said == 1 and again == 1 and heard and CU.hearing(V) == 8,
+			said .. " " .. again .. " " .. CU.shown(V))
 	end)
 
 	TOC.guard(function()

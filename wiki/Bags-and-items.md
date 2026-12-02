@@ -305,7 +305,7 @@ These rows work in the game's bag and bank windows. The **Bags** page has its ow
 ### Clean up bags
 
 - **Clean up bags button**: **In the title bar** (the default), **Under the slots** or **None**, on the game's bag windows. Under the slots, only the lowest bag of a stack has a button.
-- **Also on the bank** (on) adds the button to the game's bank window. While the game's own setting to confirm a clean-up of the bank is on, the button asks first in a small window of Flat UI's own, with **Accept** and **Cancel**; Escape cancels.
+- **Also on the bank** (on) adds the button to the game's bank window. While the game's own setting to confirm a clean-up of the bank is on, the button asks first in a small window of Flat UI's own, with **Accept** and **Cancel**; out of a fight, Escape cancels.
 - **Items gather**: **From the other end** (the default) or **As the game sorts**. It also applies to the game's own clean up.
 
 ### Character window

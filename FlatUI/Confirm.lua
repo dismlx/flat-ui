@@ -15,12 +15,25 @@ local function Over(frame)
 	return not ok or ns.IsSecret(over) or over ~= false
 end
 
+local function Keys(allowed)
+	local box = ui.box
+	if not box then
+		return
+	end
+	local on = allowed ~= false and ui.asked ~= nil and not InCombatLockdown()
+	if on then
+		pcall(box.SetPropagateKeyboardInput, box, true)
+	end
+	pcall(box.EnableKeyboard, box, on)
+end
+
 local function Answer(yes)
 	local ask = ui.asked
 	ui.asked = nil
 	if ui.box then
 		ui.box:Hide()
 	end
+	Keys()
 	if yes and ask and type(ask.accept) == "function" then
 		local ok, err = pcall(ask.accept, ask.data)
 		if not ok then
@@ -99,7 +112,14 @@ local function Build()
 	local no, noLabel, paintNo = Button(box, false)
 	yes:SetPoint("BOTTOMRIGHT", box, "BOTTOM", -GAP / 2, PAD)
 	no:SetPoint("BOTTOMLEFT", box, "BOTTOM", GAP / 2, PAD)
-	pcall(box.EnableKeyboard, box, true)
+	pcall(box.EnableKeyboard, box, false)
+	local watch = CreateFrame("Frame")
+	ns.Own[watch] = true
+	pcall(watch.RegisterEvent, watch, "PLAYER_REGEN_DISABLED")
+	pcall(watch.RegisterEvent, watch, "PLAYER_REGEN_ENABLED")
+	watch:SetScript("OnEvent", function(_, event)
+		Keys(event ~= "PLAYER_REGEN_DISABLED")
+	end)
 	box:SetScript("OnKeyDown", function(self, key)
 		local escape = key == "ESCAPE"
 		if not InCombatLockdown() then
@@ -171,10 +191,8 @@ function ns.Confirm(ask)
 	end
 	Fit()
 	ui.Paint()
-	if not InCombatLockdown() then
-		pcall(ui.box.SetPropagateKeyboardInput, ui.box, true)
-	end
 	ui.box:Show()
+	Keys()
 	return true
 end
 
@@ -188,5 +206,6 @@ function ns.ConfirmHide(key)
 	end
 	ui.asked = nil
 	ui.box:Hide()
+	Keys()
 	return true
 end

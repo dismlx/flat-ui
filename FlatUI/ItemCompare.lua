@@ -65,10 +65,12 @@ if ns.GiveBackPart then
 	ns.GiveBackPart(20, "item comparison", Held, function()
 		local had = Held()
 		Apply()
-		local db = ns.Account()
-		if type(db) == "table" and ns.CVarQueued(CVAR) ~= nil then
-			db.compareGame = nil
-		end
+		ns.CVarWhenWritten(CVAR, function()
+			local db = ns.Account()
+			if type(db) == "table" then
+				db.compareGame = nil
+			end
+		end)
 		return had and (ns.CVarQueued(CVAR) ~= nil and "later" or "back") or nil
 	end)
 end

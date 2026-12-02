@@ -682,7 +682,7 @@ function ns.SparkleGlowStatus()
 		return "Glow on the nearest object: on."
 	end
 	if Waiting() then
-		return "Glow on the nearest object: on. Turn on what the glow needs set Enable Interact Key and Interact Key Icons for the next reload; the glow shows after it."
+		return "Glow on the nearest object: on. Enable Interact Key and Interact Key Icons turn on at the next reload, and the glow shows after it."
 	end
 	if key < 2 then
 		return "Glow on the nearest object: on. It shows once Enable Interact Key is ticked in the game's Controls options and Interact Key Icons is at Show All in Accessibility: Turn on what the glow needs sets both."

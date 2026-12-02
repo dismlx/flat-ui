@@ -135,9 +135,9 @@ if ns.GiveBackPart then
 	ns.GiveBackPart(40, "in-game navigation", Held, function()
 		local had = Held()
 		Apply()
-		if ns.CVarQueued(CVAR) ~= nil then
+		ns.CVarWhenWritten(CVAR, function()
 			Forget(Account())
-		end
+		end)
 		return had and (ns.CVarQueued(CVAR) ~= nil and "later" or "back") or nil
 	end)
 end

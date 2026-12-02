@@ -76,7 +76,7 @@ local function Check()
 		elseif secure == false then
 			lines[#lines + 1] = ("%s: not secure, so the game takes a change at the next reload"):format(item.cvar)
 		else
-			lines[#lines + 1] = ("%s: secure unknown"):format(item.cvar)
+			lines[#lines + 1] = ("%s: the game does not say whether it is secure, so it may refuse a change at the next reload"):format(item.cvar)
 		end
 	end
 	return lines

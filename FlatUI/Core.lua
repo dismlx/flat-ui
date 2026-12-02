@@ -599,40 +599,113 @@ function ns.CVarAim(name, text, path)
 	return "later"
 end
 
-function ns.CVarAsked(name)
+function ns.CVarAskedList()
 	if laterState.asked == nil then
 		local account = ns.Account()
 		if type(account) ~= "table" then
 			return nil
 		end
-		local asked = {}
-		if type(account.cvarsAsked) == "table" then
-			for key, text in pairs(account.cvarsAsked) do
-				if type(key) == "string" and type(text) == "string" then
-					asked[key:lower()] = text
+		local asked = { names = {}, rows = {} }
+		local names, rows, by, me = account.cvarsAsked, account.cvarsAskedRows, account.cvarsAskedBy, ns.CharacterKey()
+		account.cvarsAsked, account.cvarsAskedRows, account.cvarsAskedBy = nil, nil, nil
+		if by == nil or me == nil or by == me then
+			for name, text in pairs(type(names) == "table" and names or {}) do
+				if type(name) == "string" and type(text) == "string" then
+					asked.names[name:lower()] = { name = name, text = text, login = CVarText(name) }
+				end
+			end
+			for path, value in pairs(type(rows) == "table" and rows or {}) do
+				if type(path) == "string" and defs[path] ~= nil then
+					asked.rows[path] = value
 				end
 			end
 		end
-		account.cvarsAsked = nil
 		laterState.asked = asked
 	end
-	return type(name) == "string" and laterState.asked[name:lower()] or nil
+	return laterState.asked
+end
+
+function ns.CVarAsked(name)
+	local asked = ns.CVarAskedList()
+	local key = type(name) == "string" and name:lower() or nil
+	local rec = asked and key and asked.names[key]
+	if not rec then
+		return nil
+	end
+	local live = CVarText(rec.name)
+	if live ~= rec.login and not ns.CVarTextSame(live, rec.login) then
+		asked.names[key] = nil
+		return nil
+	end
+	return rec.text
 end
 
 function ns.CVarsLogin()
-	ns.CVarAsked()
+	local asked = ns.CVarAskedList()
 	for _, page in ipairs(ns.PAGES) do
 		for _, item in ipairs(page) do
 			local text = item.path and item.cvar and ns.CVarAsked(item.cvar)
 			local held = text and CVarText(item.cvar)
+			local want
+			if asked and item.path and item.get and not item.cvar then
+				want = asked.rows[item.path]
+			end
 			if held ~= nil then
 				local now, wanted = CVarParse(item, held), CVarParse(item, text)
 				refused[item.cvar] = (wanted ~= nil and not Same(now, wanted)) or nil
 				if refused[item.cvar] then
 					print(("Flat UI: the game kept %s %s."):format(item.label or item.cvar, ns.CVarShown(item, now)))
 				end
+			elseif want ~= nil then
+				local now = ns.Get(item.path)
+				if now ~= nil and not Same(now, want) then
+					print(("Flat UI: the game kept %s %s."):format(item.label or item.path, ns.CVarShown(item, now)))
+				end
 			end
 		end
+	end
+	ns.CVarsCarried()
+end
+
+function ns.CVarsKeep()
+	local char = ns.Character()
+	if type(char) ~= "table" then
+		return
+	end
+	local kept = {}
+	for _, entry in pairs(later) do
+		if entry.path ~= nil and ns.CVarFresh(entry) then
+			kept[#kept + 1] = { name = entry.name, text = entry.text, bit = entry.bit, on = entry.on, book = entry.book or nil, path = entry.path, from = entry.from,
+				at = entry.at }
+		end
+	end
+	table.sort(kept, function(a, b)
+		return a.at < b.at
+	end)
+	char.cvarsWaiting = #kept > 0 and kept or nil
+end
+
+function ns.CVarsCarried()
+	local char = ns.Character()
+	local kept = type(char) == "table" and char.cvarsWaiting or nil
+	if type(char) == "table" then
+		char.cvarsWaiting = nil
+	end
+	for _, rec in ipairs(type(kept) == "table" and kept or {}) do
+		if type(rec) == "table" and type(rec.name) == "string" and type(rec.path) == "string" and defs[rec.path] ~= nil and ns.CVarFresh(rec) then
+			if rec.bit ~= nil then
+				ns.CVarQueueBit(rec.name, rec.bit, rec.on == true, rec.path)
+			elseif type(rec.text) == "string" then
+				ns.CVarQueue(rec.name, rec.text, rec.book == true, rec.path)
+			end
+		end
+	end
+end
+
+function ns.CVarWhenWritten(name, fn)
+	local entry = type(name) == "string" and later[name:lower()] or nil
+	if entry and type(fn) == "function" then
+		entry.done = fn
 	end
 end
 
@@ -650,13 +723,26 @@ function ns.CVarsDrop()
 end
 
 function ns.CVarsNow()
-	if next(later) == nil or InCombatLockdown() or type(C_CVar) ~= "table" or type(C_CVar.SetCVar) ~= "function" then
+	if InCombatLockdown() or type(C_CVar) ~= "table" or type(C_CVar.SetCVar) ~= "function" then
 		return
 	end
-	local list = {}
+	if type(ns.Character()) == "table" then
+		ns.Character().cvarsWaiting = nil
+	end
+	if next(later) == nil then
+		return
+	end
+	local list, rows = {}, {}
 	for _, entry in pairs(later) do
 		if ns.CVarFresh(entry) then
 			list[#list + 1] = entry
+			local def = entry.path ~= nil and defs[entry.path] or nil
+			if def and def.get and not def.cvar and rows[entry.path] == nil then
+				local value = ns.Get(entry.path)
+				if type(value) == "boolean" or type(value) == "number" or type(value) == "string" then
+					rows[entry.path] = value
+				end
+			end
 		end
 	end
 	later = {}
@@ -665,6 +751,13 @@ function ns.CVarsNow()
 	end)
 	ns.CVarAsked()
 	local account = ns.Account()
+	if type(account) == "table" then
+		account.cvarsAskedBy = ns.CharacterKey()
+		for path, value in pairs(rows) do
+			account.cvarsAskedRows = type(account.cvarsAskedRows) == "table" and account.cvarsAskedRows or {}
+			account.cvarsAskedRows[path] = value
+		end
+	end
 	for _, entry in ipairs(list) do
 		if entry.bit ~= nil then
 			if type(C_CVar.SetCVarBitfield) == "function" and type(ns.GameWrite) == "function" then
@@ -675,12 +768,18 @@ function ns.CVarsNow()
 		else
 			if type(account) == "table" then
 				account.cvarsAsked = type(account.cvarsAsked) == "table" and account.cvarsAsked or {}
-				account.cvarsAsked[entry.name:lower()] = entry.text
+				account.cvarsAsked[entry.name] = entry.text
 			end
 			if entry.book and type(ns.GameWrite) == "function" then
 				ns.GameWrite(entry.name, C_CVar.SetCVar, entry.name, entry.text)
 			else
 				pcall(C_CVar.SetCVar, entry.name, entry.text)
+			end
+			if type(entry.done) == "function" and ns.CVarTextSame(CVarText(entry.name), entry.text) then
+				local ok, err = pcall(entry.done)
+				if not ok then
+					geterrorhandler()(err)
+				end
 			end
 		end
 	end
@@ -2025,9 +2124,18 @@ end
 ns.Unheard, ns.Overheard, ns.CursorCall = (function()
 	local HEARD = {
 		grid = { frames = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" },
-			events = { "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID" }, note = "Item moves: the game kept %s from hearing item drags. /reload puts it back." },
-		slots = { frames = { "ActionBarButtonEventsFrame" }, events = { "ACTIONBAR_SLOT_CHANGED" },
-			note = "Macro writes: the game kept %s from hearing action slot changes. /reload puts it back." },
+			labels = { MainActionBar = "the main action bar", MultiBarBottomLeft = "action bar 2", MultiBarBottomRight = "action bar 3", MultiBarRight = "action bar 4",
+				MultiBarLeft = "action bar 5", MultiBar5 = "action bar 6", MultiBar6 = "action bar 7", MultiBar7 = "action bar 8" },
+			events = { "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID" }, one = "its", many = "their",
+			kept = "Item moves: the game kept %s from hearing item drags, so %s empty slots do not light up while you drag until you type /reload.",
+			stuck = "Item moves: the game would not let Flat UI keep its action bars from hearing item drags, so Flat UI's item moves still run the bars' code.",
+			unsure = "Item moves: the game would not say whether its action bars hear item drags again. /reload makes sure they do." },
+		slots = { frames = { "ActionBarButtonEventsFrame", "ZoneAbilityFrame" }, optional = { ZoneAbilityFrame = true },
+			labels = { ActionBarButtonEventsFrame = "its action buttons", ZoneAbilityFrame = "its zone ability button" },
+			events = { "ACTIONBAR_SLOT_CHANGED" }, one = "the game's buttons can", many = "the game's buttons can",
+			kept = "Macro writes: the game kept %s from hearing action slot changes, so %s show old icons until you type /reload.",
+			stuck = "Macro writes: the game would not let Flat UI keep its action buttons from hearing action slot changes, so Flat UI's macro writes still run their code.",
+			unsure = "Macro writes: the game would not say whether its action buttons hear action slot changes again. /reload makes sure they do." },
 	}
 	local overheard, kept = {}, {}
 
@@ -2036,26 +2144,31 @@ ns.Unheard, ns.Overheard, ns.CursorCall = (function()
 	end
 
 	local function Hears(frame, event)
+		if type(frame.IsEventRegistered) ~= "function" then
+			return nil, false
+		end
 		local ok, yes = pcall(frame.IsEventRegistered, frame, event)
 		if ok and not IsSecret(yes) then
-			return yes == true
+			return yes == true, true
 		end
-		return nil
+		return nil, true
 	end
 
 	local function Kept(kind, name)
-		local list = kept[kind] or {}
+		local spec, list = HEARD[kind], kept[kind] or {}
 		kept[kind] = list
+		local label = spec.labels[name] or name
 		for _, seen in ipairs(list) do
-			if seen == name then
+			if seen == label then
 				return
 			end
 		end
 		if list.said then
 			pcall(ns.ClearNote, "actionbars", list.said)
 		end
-		list[#list + 1] = name
-		list.said = HEARD[kind].note:format(table.concat(list, ", "))
+		list[#list + 1] = label
+		local names = #list == 1 and label or (table.concat(list, ", ", 1, #list - 1) .. " and " .. label)
+		list.said = spec.kept:format(names, #list == 1 and spec.one or spec.many)
 		pcall(ns.Note, "actionbars", list.said)
 	end
 
@@ -2065,19 +2178,27 @@ ns.Unheard, ns.Overheard, ns.CursorCall = (function()
 		if spec == nil or type(fn) ~= "function" or not okFight or IsSecret(fight) or fight == true then
 			return false
 		end
-		local held, loud = {}, false
+		local held, loud, stuck, unsure = {}, false, false, false
 		for _, name in ipairs(spec.frames) do
 			local frame = _G[name]
-			if Forbidden(frame) then
-				loud = true
+			if frame == nil then
+				loud = loud or not (spec.optional and spec.optional[name])
+			elseif Forbidden(frame) then
+				loud, stuck = true, true
 			else
 				for _, event in ipairs(spec.events) do
-					local hears = Hears(frame, event)
+					local hears, asked = Hears(frame, event)
 					if hears then
 						pcall(frame.UnregisterEvent, frame, event)
 						held[#held + 1] = { frame = frame, event = event, name = name }
+						local still = Hears(frame, event)
+						loud = loud or still ~= false
+						stuck = stuck or still == true
+						unsure = unsure or still == nil
+					elseif hears == nil then
+						loud = true
+						stuck = stuck or asked
 					end
-					loud = loud or hears == nil or (hears and Hears(frame, event) ~= false)
 				end
 			end
 		end
@@ -2085,9 +2206,18 @@ ns.Unheard, ns.Overheard, ns.CursorCall = (function()
 		local results = Packed(pcall(fn, ...))
 		for _, pair in ipairs(held) do
 			pcall(pair.frame.RegisterEvent, pair.frame, pair.event)
-			if Hears(pair.frame, pair.event) ~= true then
+			local back = Hears(pair.frame, pair.event)
+			if back == false then
 				Kept(kind, pair.name)
+			elseif back == nil then
+				unsure = true
 			end
+		end
+		if stuck then
+			pcall(ns.Note, "actionbars", spec.stuck)
+		end
+		if unsure then
+			pcall(ns.Note, "actionbars", spec.unsure)
 		end
 		return unpack(results, 1, results.n)
 	end
@@ -4033,11 +4163,11 @@ SlashCmdList["FLATUI"] = function(msg)
 		print("/flatui #changed - every setting you changed; /flatui #changed nameplate narrows it to those words")
 		print("/flatui #new - the settings new since your last update; /flatui #new 0.5.52 lists one version")
 		print("/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work")
-		print("/flatui taint - the action button click path, checked for values an add-on changed")
+		print("/flatui taint - the action button click path, and the frames and settings the game reads around it, checked for values an add-on changed")
 		print("/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you")
 		print("/flatui cvar - each game setting row: value, default, secure flag")
-		print("/flatui cvar check - whether each of those can be changed, out of combat")
-		print("/flatui giveback - puts back the game's own settings, action bars and Edit Mode layout Flat UI changed, so Flat UI can be turned off")
+		print("/flatui cvar check - which of those the game takes at the next reload, from its own flags; it changes nothing")
+		print("/flatui giveback - puts back the game's own settings and action bars Flat UI changed, most of them at the next reload out of a fight, and names the Edit Mode layout to choose, so Flat UI can be turned off")
 		for _, key in ipairs(MODULE_ORDER) do
 			for _, line in ipairs(modules[key] and modules[key].help or {}) do
 				print(line)

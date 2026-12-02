@@ -41,7 +41,7 @@ Guide: [Look](Look)
 | --- | --- |
 | `/flatui scale 80` | Sets the UI scale in percent, from 35 to 115. From 65 to 115 it uses **Custom scale** and turns **Pixel-perfect scale** and **Scale below 65%** off. From 35 to 64 it uses **Small scale** with **Scale below 65%** on. Chat says what came of it; in a fight it waits for the fight's end. |
 | `/flatui scale off` | Gives the game its own UI scale back |
-| `/flatui giveback` | Puts back the game's own UI scale and macros that Flat UI changed, and its other settings, combat numbers, party and raid options and action bars among them, at the next reload, and names the Edit Mode layout to choose, so Flat UI can be turned off. In a fight it waits for the fight's end. See [Look](Look). |
+| `/flatui giveback` | Puts back the game's own UI scale, bag clean-up direction and macros that Flat UI changed at once, and its other settings, combat numbers, party and raid options and action bars among them, at the next reload made out of a fight, and names the Edit Mode layout to choose, so Flat UI can be turned off. In a fight it waits for the fight's end. See [Look](Look). |
 
 Turning **Scale below 65%** off needs a reload, so going from a small scale to 65 or more can show the reload notice.
 

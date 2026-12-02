@@ -384,14 +384,16 @@ do
 			end
 			local had = Held()
 			Sync()
-			local store = Records(false)
 			for _, var in ipairs(VARS) do
-				if store and ns.CVarQueued(var.name) ~= nil then
-					store[var.name] = nil
-				end
-			end
-			if store and next(store) == nil then
-				ns.Account().cvars = nil
+				ns.CVarWhenWritten(var.name, function()
+					local store = Records(false)
+					if store then
+						store[var.name] = nil
+						if next(store) == nil then
+							ns.Account().cvars = nil
+						end
+					end
+				end)
 			end
 			if not had then
 				return nil
@@ -3124,7 +3126,7 @@ local function Status()
 			lines[#lines + 1] = ("Hit reports for you that raised an error: %d. The first: %s"):format(own.failed, own.first)
 		end
 		if Read("enableFloatingCombatText") == "1" then
-			lines[#lines + 1] = "Scrolling Combat Text for Self is ticked in the game's options and the game kept it on, so your numbers may show twice. /reload unticks it."
+			lines[#lines + 1] = "Scrolling Combat Text for Self is ticked in the game's options, so your numbers may show twice until the next reload, which unticks it."
 		end
 	end
 	if stats.kind > 0 then

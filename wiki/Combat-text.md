@@ -348,7 +348,7 @@ To see your settings without a fight:
 - "Combat text: the game's own number settings change at the next reload." Flat UI has set the game's numbers for the next reload or login.
 - In a group, the game's own numbers show over enemies by default, from a reload made in the group. Set **Numbers over enemies in a group** to **Flat UI numbers** to keep Flat UI's.
 - "Whose hits: none of your casts or swings reached Flat UI here, so Flat UI shows everyone's hits until the next reload, then the game's own numbers." Flat UI hears none of your casts, so it hands your numbers back to the game at the next reload.
-- If your numbers show twice, the game kept its **Scrolling Combat Text for Self** on. `/reload` turns it off.
+- If your numbers show twice, **Scrolling Combat Text for Self** is ticked in the game's options. The next reload unticks it.
 - No numbers over friendly nameplates: turn on the game's **Friendly Player Nameplates**.
 
 `/flatui combat trace` prints each hit report of yours in chat, until you type it again. It helps when a hit seems to be missing.

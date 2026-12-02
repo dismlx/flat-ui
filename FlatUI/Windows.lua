@@ -2443,10 +2443,12 @@ do
 		ns.GiveBackPart(30, "quest page contrast", Held, function()
 			local had = Held()
 			Apply()
-			local db = ns.Account()
-			if type(db) == "table" and ns.CVarQueued(CVAR) ~= nil then
-				db.questContrastGame = nil
-			end
+			ns.CVarWhenWritten(CVAR, function()
+				local db = ns.Account()
+				if type(db) == "table" then
+					db.questContrastGame = nil
+				end
+			end)
 			return had and (ns.CVarQueued(CVAR) ~= nil and "later" or "back") or nil
 		end)
 	end

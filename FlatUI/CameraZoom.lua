@@ -121,10 +121,12 @@ if ns.GiveBackPart then
 	ns.GiveBackPart(60, "camera distance", Held, function()
 		local had = Held()
 		Apply(false)
-		local db = ns.Account()
-		if type(db) == "table" and ns.CVarQueued(CVAR) ~= nil then
-			db.cameraGame = nil
-		end
+		ns.CVarWhenWritten(CVAR, function()
+			local db = ns.Account()
+			if type(db) == "table" then
+				db.cameraGame = nil
+			end
+		end)
 		if not had then
 			return nil
 		end

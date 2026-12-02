@@ -54,7 +54,7 @@ Some of what Flat UI does is kept by the game after Flat UI is turned off: the U
 
 - The UI scale, through **Custom UI scale**'s own way back.
 - The bag clean-up direction, at once.
-- Item comparison, quest page contrast, in-game navigation, the graphics settings of the quest sparkle, camera distance, combat text and each game setting you changed on Flat UI's pages, at the next reload, each only while it still holds what Flat UI wrote. A value you changed yourself since is kept. A change of one of those rows that still waits for its reload is dropped.
+- Item comparison, quest page contrast, in-game navigation, the graphics settings of the quest sparkle, camera distance, combat text and each game setting you changed on Flat UI's pages, at the next reload, each only while it still holds what Flat UI wrote. A value you changed yourself since is kept. A change of one of those rows that still waits for its reload is dropped. Flat UI keeps the game's own values until that reload has put them back, so after a reload made in a fight, give back again.
 - The game's party and raid options, at the next reload, each only while it still holds what Flat UI wrote.
 - The action bars Flat UI turned on in the game's options are turned off again at the next reload, for this character.
 - Flat UI's two macros, Flat UI Drink and Flat UI Health, are deleted.
