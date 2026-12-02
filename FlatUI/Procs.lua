@@ -12,11 +12,11 @@ local K = {
 	COUNT = { SPELL_ACTIVATION_OVERLAY_SHOW = "show", SPELL_ACTIVATION_OVERLAY_HIDE = "hide", SPELL_ACTIVATION_OVERLAY_GLOW_SHOW = "glowShow",
 		SPELL_ACTIVATION_OVERLAY_GLOW_HIDE = "glowHide" },
 	USAGE = "Usage: /flatui tracker proc colour 1 ffd100, proc sound 1 bell, proc time 1 10, proc trigger 1 aura or proc reset 1. A proc of your class goes by its name or its number in Remove a proc, as proc colour Execute ff3030.",
-	AUTO_KINDS = { proc = true, reactive = true }, AUTO_LINE = 1000,
+	AUTO_KINDS = { proc = true, reactive = true }, AUTO_LINE = 1000, LATER = 0.05,
 }
 local A = { list = {}, byId = {}, stale = true }
-local P = { up = {}, since = {}, signalled = {}, glow = {}, ended = {}, played = {}, stopped = {}, triggers = {},
-	seen = { show = 0, hide = 0, glowShow = 0, glowHide = 0 } }
+local P = { up = {}, since = {}, signalled = {}, glow = {}, ended = {}, played = {}, stopped = {}, triggers = {}, expires = {}, ends = {}, dark = {}, gave = {}, hush = {},
+	spent = {}, seen = { show = 0, hide = 0, glowShow = 0, glowHide = 0 } }
 
 local function Plain(value, kind)
 	return not IsSecret(value) and type(value) == kind
@@ -257,15 +257,15 @@ local function Sound(entry, always)
 	return word
 end
 
-local function Start(entry)
+local function Start(entry, quiet)
 	local id, now = entry.id, Now()
 	local ended = P.stopped[id]
 	local previewed = P.preview ~= nil and P.preview.entry == entry
 	if previewed then
 		P.preview = nil
 	end
-	local again = (P.up[id] ~= nil and not previewed) or (ended ~= nil and now >= ended and now - ended <= K.AGAIN)
-	P.up[id], P.since[id] = entry, now
+	local again = quiet == true or P.hush[id] == true or (P.up[id] ~= nil and not previewed) or (ended ~= nil and now >= ended and now - ended <= K.AGAIN)
+	P.up[id], P.since[id], P.hush[id] = entry, now, nil
 	if not again then
 		Sound(entry, false)
 	end
@@ -280,12 +280,17 @@ local function Stop(entry)
 	Call(ns.ProcGlowStop, entry)
 end
 
+local function Forget(id)
+	P.ended[id], P.since[id], P.expires[id], P.ends[id], P.dark[id], P.gave[id], P.hush[id], P.spent[id] = nil, nil, nil, nil, nil, nil, nil, nil
+end
+
 local function Gone(id)
 	local entry = P.up[id]
 	if entry then
 		Stop(entry)
 	end
-	P.since[id], P.signalled[id], P.glow[id], P.ended[id], P.stopped[id] = nil, nil, nil, nil, nil
+	Forget(id)
+	P.signalled[id], P.glow[id], P.stopped[id] = nil, nil, nil
 	Call(ns.ProcArtDrop, id)
 	for _, def in pairs(P.triggers) do
 		if type(def.Forget) == "function" then
@@ -355,11 +360,83 @@ local function Raw(entry)
 	return reading
 end
 
+local function Dark(entry, reading, now)
+	local id = entry.id
+	P.dark[id] = now
+	if not P.up[id] or P.held == entry or (P.preview ~= nil and P.preview.entry == entry) then
+		return reading
+	end
+	if not P.gave[id] and type(ns.ProcArtGame) == "function" and ns.ProcArtGame(entry) == true then
+		P.gave[id] = true
+		Call(ns.ProcArtHide, entry, true)
+	end
+	local row, ends = RowOf(entry), P.ends[id]
+	if row and row.stay == true and not P.gave[id] then
+		return reading
+	end
+	if P.ended[id] or P.spent[id] or not Plain(ends, "number") or now >= ends or (row and row.stay == true) then
+		Stop(entry)
+	else
+		ns.TrackerWake(entry, ends)
+	end
+	return reading
+end
+
+local function Ends(entry, reading, now, most)
+	local id, time = entry.id, Number(entry.time)
+	local expires = Plain(reading.expires, "number") and reading.expires or nil
+	if expires and P.expires[id] and expires > P.expires[id] + K.LATER then
+		P.since[id], P.ended[id] = now, nil
+	end
+	P.expires[id] = expires
+	if P.ended[id] then
+		P.ends[id] = nil
+		return { state = "missing", hidden = false, icon = reading.icon }
+	end
+	P.since[id] = P.since[id] or now
+	if time <= 0 then
+		P.ends[id] = expires
+		return reading
+	end
+	if most and expires and expires > P.since[id] + time then
+		P.since[id] = expires - time
+	end
+	local ends = P.since[id] + time
+	if expires and expires < ends then
+		ends = expires
+	end
+	if now >= ends then
+		P.ended[id], P.ends[id] = true, nil
+		return { state = "missing", hidden = false, icon = reading.icon }
+	end
+	if reading.expires == nil or ends < reading.expires then
+		reading.expires, reading.length = ends, time
+	end
+	P.ends[id] = ends
+	ns.TrackerWake(entry, ends)
+	return reading
+end
+
+local function Back(entry, light, gave, came)
+	local id = entry.id
+	local quiet = gave == true or (came ~= nil and came <= light)
+	if P.up[id] then
+		if gave then
+			ShowArt(entry, true)
+		end
+	elseif type(ns.TrackerKept) == "function" and ns.TrackerKept(id) == "fine" then
+		Start(entry, quiet)
+	else
+		P.hush[id] = quiet or nil
+	end
+end
+
 local function Read(entry)
 	local id, now = entry.id, Now()
-	local most = (entry.trigger == nil or entry.trigger == "aura") and Most(RowOf(entry)) or nil
+	local aura = entry.trigger == nil or entry.trigger == "aura"
+	local most = aura and Most(RowOf(entry)) or nil
 	if Off(entry) then
-		P.ended[id], P.since[id] = nil, nil
+		Forget(id)
 		if most then
 			Call(ns.ProcArtStacks, entry, 0, most, false)
 		end
@@ -369,36 +446,31 @@ local function Read(entry)
 	if reading.state == "low" then
 		reading.state = "fine"
 	end
+	local hidden = reading.state == "unknown" and reading.hidden == true
+	if aura and not most then
+		Call(ns.ProcArtHidden, entry, hidden)
+	end
 	if most then
 		local count = reading.state == "fine" and math.max(1, Number(reading.count)) or 0
 		Call(ns.ProcArtStacks, entry, count, most, reading.state == "unknown")
 		if count > 0 and count < most then
-			P.ended[id], P.since[id] = nil, nil
+			Forget(id)
 			return { state = "missing", hidden = false, icon = reading.icon, count = count }
 		end
 	end
+	if hidden and aura then
+		return Dark(entry, reading, now)
+	end
 	if reading.state == "fine" then
-		local time = Number(entry.time)
-		if P.ended[id] then
-			return { state = "missing", hidden = false, icon = reading.icon }
-		end
-		P.since[id] = P.since[id] or now
-		if time > 0 then
-			if most and Plain(reading.expires, "number") and reading.expires > P.since[id] + time then
-				P.since[id] = reading.expires - time
-			end
-			local ends = P.since[id] + time
-			if now >= ends then
-				P.ended[id] = true
-				return { state = "missing", hidden = false, icon = reading.icon }
-			end
-			if reading.expires == nil or ends < reading.expires then
-				reading.expires, reading.length = ends, time
-			end
-			ns.TrackerWake(entry, ends)
+		local light, gave = P.dark[id], P.gave[id]
+		P.dark[id], P.gave[id], P.spent[id] = nil, nil, nil
+		local came = Plain(reading.expires, "number") and Plain(reading.length, "number") and reading.expires - reading.length or nil
+		reading = Ends(entry, reading, now, most)
+		if light and reading.state == "fine" then
+			Back(entry, light, gave, came)
 		end
 	elseif reading.state == "missing" then
-		P.ended[id], P.since[id] = nil, nil
+		Forget(id)
 	end
 	return reading
 end
@@ -414,17 +486,33 @@ local function Wanted(entry, state, how)
 	return 1
 end
 
+local function Used(entry, id)
+	if P.up[id] then
+		P.ended[id] = true
+	end
+	P.signalled[id], P.glow[id] = nil, nil
+	local trigger = P.triggers[entry.trigger]
+	if trigger and type(trigger.Used) == "function" then
+		pcall(trigger.Used, entry)
+	end
+	if P.dark[id] and P.up[id] and P.held ~= entry then
+		Stop(entry)
+	end
+	ns.TrackerDirty()
+end
+
 local function Cast(spellID)
 	for _, entry in ipairs(All()) do
-		if Lists(entry.lights, spellID) and (P.up[entry.id] or P.signalled[entry.id] or P.glow[entry.id]) then
+		local id = entry.id
+		if P.up[id] or P.signalled[id] or P.glow[id] then
 			local row = RowOf(entry)
-			if not (row and row.stay == true) then
-				P.ended[entry.id], P.signalled[entry.id], P.glow[entry.id] = true, nil, nil
-				local trigger = P.triggers[entry.trigger]
-				if trigger and type(trigger.Used) == "function" then
-					pcall(trigger.Used, entry)
+			local light = Lists(entry.lights, spellID)
+			if (light or Lists(row and row.spend, spellID)) and not (row and row.stay == true) then
+				if light or P.dark[id] then
+					Used(entry, id)
+				elseif P.up[id] then
+					P.spent[id] = true
 				end
-				ns.TrackerDirty()
 			end
 		end
 	end
@@ -1120,9 +1208,9 @@ function ns.ProcEnds(entry)
 		return nil
 	end
 	local now = Now()
-	local since = P.up[entry.id] == entry and P.since[entry.id]
-	if Plain(since, "number") and not P.ended[entry.id] and since + time > now then
-		return since + time
+	local ends = P.up[entry.id] == entry and P.ends[entry.id]
+	if Plain(ends, "number") and not P.ended[entry.id] and ends > now then
+		return ends
 	end
 	local preview = P.preview
 	local start = (preview ~= nil and preview.entry == entry and preview.since) or (P.held == entry and P.heldSince) or nil
@@ -1150,12 +1238,11 @@ function ns.ProcReal(entry)
 	if type(entry) ~= "table" or entry.id == nil or P.up[entry.id] ~= entry or P.ended[entry.id] then
 		return false
 	end
-	local since = P.since[entry.id]
-	if not Plain(since, "number") then
+	if not Plain(P.since[entry.id], "number") then
 		return false
 	end
-	local time = Number(entry.time)
-	return time <= 0 or since + time > Now()
+	local time, ends = Number(entry.time), P.ends[entry.id]
+	return time <= 0 or (Plain(ends, "number") and ends > Now())
 end
 
 local function HeldStart()

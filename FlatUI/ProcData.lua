@@ -439,6 +439,7 @@ ns.ProcData = {
 			},
 			name = "Clearcasting",
 			seconds = 15,
+			spend = { 403, 529, 548, 915, 943, 6041, 10391, 10392, 15207, 15208, 408490 },
 			watch = "aura",
 		},
 		{
