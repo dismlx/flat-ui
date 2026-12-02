@@ -119,6 +119,7 @@ UnitFrameHead.lua
 UnitText.lua
 UnitParts.lua
 UnitPartyBars.lua
+UnitFrameSizes.lua
 UnitExtras.lua
 UnitFrameSpots.lua
 UnitGroupMarks.lua

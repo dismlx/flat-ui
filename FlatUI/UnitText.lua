@@ -156,7 +156,7 @@ local function RowName(rec)
 end
 
 local function Visible(rec, on)
-	local off = on and not Off() and SWITCH[rec.kind] ~= nil and Opt(SWITCH[rec.kind]) == false
+	local off = on and not Off() and SWITCH[rec.kind] ~= nil and X.pick(SWITCH[rec.kind]) == false
 	if rec.row ~= nil and X.rowOn(rec) then
 		if off then
 			pcall(rec.row.name.Hide, rec.row.name)
@@ -362,7 +362,7 @@ local function Mode(rec, entry, on)
 	if not on or ns.PartStopped(KEY, TEXT) or keys[rec.kind] == nil then
 		return "game"
 	end
-	local mode = Opt(keys[rec.kind] .. (entry.role == "health" and "HealthText" or "PowerText"))
+	local mode = X.pick(keys[rec.kind] .. (entry.role == "health" and "HealthText" or "PowerText"))
 	if mode == "game" or mode == nil then
 		return "game"
 	elseif entry.textFaded then

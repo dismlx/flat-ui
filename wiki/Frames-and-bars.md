@@ -24,6 +24,30 @@ Under **Frames** on the **General** tab, untick a frame to leave it as the game 
 
 To move a frame, type `/flatui move` and drag its box. See [Layout](Layout).
 
+### Sizes of each frame
+
+Each frame's tab under **Per frame**, from **Player** to **Boss**, ends with a **Sizes** card. Tick **Own sizes** (off at first) to give that frame its own sizes, in units at 100%:
+
+- **Bar width**: how wide the health bar is.
+- **Health bar height** and **Power bar height**.
+- **Power bar width**: measured from the portrait's side, so a narrower power bar lines up with the portrait, and a wider one reaches past the health bar.
+- **Name row height**: the row with the name above the bars, while the frame has one.
+
+The rows start at the sizes the frame shows now, so ticking **Own sizes** alone changes little: the power bar moves just under the health bar, with **Space between parts** between them. The portrait, the name row and the border of **One frame** follow the bars. On the player, pet, target of target and party frames the bars grow to the right and down from their top left corner; on the target, focus and boss frames they grow to the left and up from the corner next to the portrait, where the game keeps them. Edit Mode's Frame Size, **Custom pet frame size** and the **Frame scale** rows still scale the whole frame. Raid frames take their size from the game's raid frame options and have no **Sizes** card.
+
+The game protects unit frames in a fight, so a size changed in a fight takes effect as it ends. Test mode and the drawings of setup show the sizes too.
+
+### Mirror another frame
+
+**Mirror** is the first row of each frame's tab. At **Its own settings** (the default) the frame uses its own rows. Pick another frame to make it follow that one: **Player frame**, **Target frame** or **Focus frame**, and on the **Pet**, **Target of target** and **Party** tabs also **Pet frame**, **Target of target frame** or **Party frames**.
+
+The frame then takes that frame's settings: its sizes, **Picture**, **Name**, **Level**, **Health bar colour**, **Health text**, **Power text**, **Power bar**, its portrait row under **Portraits** on the **General** tab, and any other row both frames have, such as **Long names**. While **Own sizes** is off on that frame, this frame takes the sizes the game gives that frame. It is laid out as the other frame's mirror image, with its portrait on its own side: for the target frame, the right. So for a target frame that looks like your player frame, set **Mirror** on the **Target** tab to **Player frame**. It then changes as you change the player frame.
+
+- The rows the mirror sets are dimmed on the frame's tab, and a click on one says it is set by **Mirror**. They keep their own values for when **Mirror** is back at **Its own settings**.
+- Rows only one of the two frames has stay the frame's own, such as **Combat icon** on the player frame.
+- A frame that follows one that follows another follows that one too. Frames that follow each other keep their own settings.
+- `/flatui status` says which frame each one follows, and the sizes each frame has.
+
 ### Frame style
 
 **Frame style**, at the top of the **Bars and pictures** tab, sets how each frame is put together:
@@ -272,7 +296,7 @@ Turning the bar on or off, and a new size, spacing or layout, wait for the end o
 
 ### Changes made in a fight
 
-The game protects unit frames in a fight, so some changes wait for its end. This covers the layout rows (**Frame style**, **Portrait size**, **Space between parts**, **Name room**, **Level position**, **Corners**, **Portrait shape**), **Shadow behind each frame**, **Custom pet frame size**, **Dim members out of range**, **Low health border**, the text formats, the party and raid marks and the heal over time squares. While the options window is open, chat says so once a fight, such as "Flat UI: unit frames take their new layout when the fight ends." The target of target's **Position** and **Combat and resting icons** have their own lines: "Flat UI: the target of target frame moves when the fight ends." and "Flat UI: the combat and resting icons move when the fight ends." A new target in a fight stays silent.
+The game protects unit frames in a fight, so some changes wait for its end. This covers the layout rows (**Frame style**, **Portrait size**, **Space between parts**, **Name room**, **Level position**, **Corners**, **Portrait shape**), **Own sizes** and the rows under it, **Mirror**, **Shadow behind each frame**, **Custom pet frame size**, **Dim members out of range**, **Low health border**, the text formats, the party and raid marks and the heal over time squares. While the options window is open, chat says so once a fight, such as "Flat UI: unit frames take their new layout when the fight ends." New sizes have their own line: "Flat UI: unit frame sizes change when the fight ends." The target of target's **Position** and **Combat and resting icons** have their own lines: "Flat UI: the target of target frame moves when the fight ends." and "Flat UI: the combat and resting icons move when the fight ends." A new target in a fight stays silent.
 
 ### Setup and test mode
 

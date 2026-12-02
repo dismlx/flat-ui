@@ -292,7 +292,7 @@ function X.powerHidden(rec)
 	if row == nil or rec.parts.power == nil or Off(POWER) or not X.active(rec) then
 		return false
 	end
-	return Opt(row) == false or Empty(rec) or NotHealer(rec)
+	return X.pick(row) == false or Empty(rec) or NotHealer(rec)
 end
 
 local function Power(rec, on)
@@ -302,7 +302,7 @@ local function Power(rec, on)
 	end
 	rec.emptyPower = Empty(rec)
 	rec.notHealer = NotHealer(rec)
-	local hide = on and not Off(POWER) and (Opt(row) == false or rec.emptyPower or rec.notHealer)
+	local hide = on and not Off(POWER) and (X.pick(row) == false or rec.emptyPower or rec.notHealer)
 	Fade(POWER, bar, hide)
 	local entry = rec.byRole.power
 	if hide and entry ~= nil then

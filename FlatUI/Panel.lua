@@ -449,7 +449,7 @@ local function Over(item)
 	if type(call) ~= "function" then
 		return false
 	end
-	local ok, over = pcall(call)
+	local ok, over = pcall(call, item)
 	return ok and over == true
 end
 
