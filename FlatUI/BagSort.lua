@@ -2,7 +2,7 @@ local _, ns = ...
 
 local KEY = "windows"
 local PART = "clean up bags"
-local CONFIRM_VAR, POPUP = "bankConfirmTabCleanUp", "FLATUI_BANK_CLEANUP"
+local CONFIRM_VAR = "bankConfirmTabCleanUp"
 local ASKS = {
 	bank = { "BANK_CONFIRM_CLEANUP_PROMPT", "Are you sure you want to automatically sort your items?|nThis will affect all tabs." },
 	account = { "ACCOUNT_BANK_CONFIRM_CLEANUP_PROMPT", "Are you sure you want to automatically sort your items?|nThis will affect all Account tabs." },
@@ -244,22 +244,18 @@ local function Word(name, fallback)
 	return fallback
 end
 
-local Register
+local Accepted
 local function Ask(kind, account)
-	if type(C_CVar) ~= "table" or type(C_CVar.GetCVarBool) ~= "function" or type(StaticPopupDialogs) ~= "table"
-		or ns.IsSecret(StaticPopupDialogs) or type(StaticPopup_Show) ~= "function" then
+	if type(C_CVar) ~= "table" or type(C_CVar.GetCVarBool) ~= "function" or type(ns.Confirm) ~= "function" then
 		return false
 	end
 	local ok, on = pcall(C_CVar.GetCVarBool, CONFIRM_VAR)
 	if not ok or ns.IsSecret(on) or not on then
 		return false
 	end
-	if not Register() then
-		return false
-	end
 	local ask = account and ASKS.account or ASKS.bank
-	local shown, popup = pcall(StaticPopup_Show, POPUP, Word(ask[1], ask[2]), nil, kind)
-	return shown and popup ~= nil and popup ~= false
+	return ns.Confirm({ key = "bank clean-up", text = Word(ask[1], ask[2]), yes = Word("ACCEPT", "Accept"), no = Word("CANCEL", "Cancel"), data = kind,
+		accept = Accepted }) == true
 end
 
 local function Sound()
@@ -330,32 +326,15 @@ local function Guard(fn, ...)
 	end
 end
 
-function Register()
-	local list = StaticPopupDialogs
-	if type(list) ~= "table" or ns.IsSecret(list) then
-		return false
-	end
-	if list[POPUP] == nil then
-		list[POPUP] = {
-			text = "%s",
-			button1 = Word("ACCEPT", "Accept"),
-			button2 = Word("CANCEL", "Cancel"),
-			timeout = 0,
-			whileDead = false,
-			hideOnEscape = true,
-			OnAccept = function(_, kind)
-				Guard(function()
-					if not Shown(Game(BANK) or {}) or BankKind() ~= kind then
-						Say(SAY.closed)
-						return
-					end
-					C_Container.SortBank(kind)
-					Sorted("bank")
-				end)
-			end,
-		}
-	end
-	return true
+function Accepted(kind)
+	Guard(function()
+		if not Shown(Game(BANK) or {}) or BankKind() ~= kind then
+			Say(SAY.closed)
+			return
+		end
+		C_Container.SortBank(kind)
+		Sorted("bank")
+	end)
 end
 
 local function Click(entry)
@@ -685,4 +664,3 @@ watcher:SetScript("OnEvent", function(_, event)
 		pcall(Direction)
 	end
 end)
-pcall(Register)

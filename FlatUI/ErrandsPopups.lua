@@ -256,7 +256,7 @@ local function BuyTokens(popup)
 	E.Say(("Bought %s with items or currency."):format(what))
 end
 
-local function SellTradeable(popup)
+local function SellTradeable()
 	if E.Ask(CursorHasItem) ~= true then
 		return
 	end
@@ -264,7 +264,6 @@ local function SellTradeable(popup)
 	if not ns.CursorCall("SellCursorItem") then
 		return
 	end
-	E.HideAlone(popup.which)
 	local what = kind == "item" and type(link) == "string" and link ~= "" and link or "the item"
 	lastAccepted = "the sale of " .. what
 	E.Say(("Sold %s, which you could still have traded."):format(what))
@@ -283,7 +282,7 @@ local function Confirm()
 	if popup.which == "CONFIRM_PURCHASE_TOKEN_ITEM" then
 		BuyTokens(popup)
 	else
-		SellTradeable(popup)
+		SellTradeable()
 	end
 end
 

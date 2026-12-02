@@ -3,7 +3,6 @@ local _, ns = ...
 local E = ns.Errands
 local part = E.Part({ label = "Bulk buy" })
 
-local POPUP = "FLATUI_BULK_BUY"
 local DELIVERY, PAUSE = 5, 0.15
 local LOOK = 0.1
 local WIDTH, GAP, BESIDE = 84, 4, 2
@@ -339,36 +338,14 @@ local function Accept(data)
 	Start(fresh, data.count)
 end
 
-local function Register()
-	local list = StaticPopupDialogs
-	if type(list) ~= "table" or ns.IsSecret(list) or type(StaticPopup_Show) ~= "function" then
-		return false
-	end
-	if list[POPUP] == nil then
-		list[POPUP] = {
-			text = "%s",
-			button1 = Word("YES", "Yes"),
-			button2 = Word("NO", "No"),
-			timeout = 0,
-			whileDead = false,
-			hideOnEscape = true,
-			OnAccept = function(_, data)
-				E.Run(part, Accept, data)
-			end,
-		}
-	end
-	return true
-end
-
 local function Ask(offer, count)
-	if not Register() then
-		print("Flat UI: Buy in bulk cannot ask first on this client, so it buys nothing.")
-		return
-	end
 	local text = ("Buy %d %s for %s?\nThe game's box stays open: Cancel closes it, and its Okay would buy more."):format(count, offer.name,
 		E.Money(Cost(offer, count)))
-	local ok, popup = pcall(StaticPopup_Show, POPUP, text, nil, { offer = offer, count = count, visit = visit })
-	if not ok or popup == nil or popup == false then
+	local asked = type(ns.Confirm) == "function" and ns.Confirm({ key = "bulk buy", text = text, yes = Word("YES", "Yes"), no = Word("NO", "No"),
+		data = { offer = offer, count = count, visit = visit }, accept = function(data)
+			E.Run(part, Accept, data)
+		end })
+	if not asked then
 		print("Flat UI: Buy in bulk could not ask first, so it buys nothing.")
 	end
 end

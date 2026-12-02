@@ -626,6 +626,68 @@ function TOC.stubWindow(W)
 	W.ns.OpenPanel = function() W.windowOpened = W.windowOpened + 1 return true end
 	return W
 end
+function TOC.confirm(W)
+	for _, f in ipairs(W.addonFrames) do
+		local raw = W.rawOf[f] or f
+		if raw.madeName == "FlatUIConfirm" then
+			return f, raw
+		end
+	end
+end
+function TOC.asking(W)
+	local box, raw = TOC.confirm(W)
+	if not (raw and raw.shown) then
+		return nil
+	end
+	local ask = { buttons = {}, labels = {} }
+	for _, region in ipairs(raw.regions) do
+		if region.kind == "FontString" and type(region.text) == "string" then
+			ask.text = region.text
+		end
+	end
+	for _, child in ipairs(W.addonFrames) do
+		local c = W.rawOf[child] or child
+		if rawequal(c.parent, box) then
+			for _, region in ipairs(c.regions or {}) do
+				if region.kind == "FontString" and type(region.text) == "string" and region.text ~= "" then
+					ask.buttons[region.text] = child
+					ask.labels[#ask.labels + 1] = region.text
+				end
+			end
+		end
+	end
+	ask.box = box
+	return ask
+end
+function TOC.press(W, frame)
+	local raw = W.rawOf[frame] or frame
+	raw.IsMouseOver = function() return true end
+	if raw.scripts.OnMouseDown then
+		raw.scripts.OnMouseDown(frame, "LeftButton")
+	end
+	raw.scripts.OnMouseUp(frame, "LeftButton")
+end
+function TOC.answer(W, label)
+	local ask = TOC.asking(W)
+	local button = ask and ask.buttons[label]
+	assert(button, "no answer " .. tostring(label))
+	TOC.press(W, button)
+end
+function TOC.escape(W)
+	local box, raw = TOC.confirm(W)
+	assert(raw and raw.scripts.OnKeyDown, "no question to close")
+	raw.scripts.OnKeyDown(box, "ESCAPE")
+end
+function TOC.labelled(W, text)
+	for _, f in ipairs(W.addonFrames) do
+		local raw = W.rawOf[f] or f
+		for _, region in ipairs(raw.regions or {}) do
+			if region.kind == "FontString" and region.text == text then
+				return f
+			end
+		end
+	end
+end
 TOC.help = "/flatui - the settings window\n/flatui options - the settings window, and where Flat UI's page in the game's options is\n/flatui status - what is styled, and any error\n"
 	.. "/flatui profile - the profile in use and the others\n/flatui profile Name - switch to a profile; in a fight it switches as the fight ends\n/flatui setup - walk round your screen in six short stops\n"
 	.. "/flatui profiles - the ready-made looks; a click puts one in use\n/flatui welcome - the welcome screen\n"
@@ -75982,93 +76044,98 @@ TOC.guard(function()
 	SB.click(W, "BankFrame")
 	said = SB.said(W)
 	local ASKED = "Are you sure you want to automatically sort your items?|nThis will affect all tabs."
-	local function one(kind, text)
-		local p = W.popups[1]
-		return #W.popups == 1 and p.which == "FLATUI_BANK_CLEANUP" and p.data == kind and p.a1 == text
+	local function one(text)
+		local ask = TOC.asking(W)
+		return #W.popups == 0 and ask ~= nil and ask.text == text and table.concat(ask.labels, ",") == "Accept,Cancel"
 	end
-	check("sortbags: with the game's question on, a click on the bank shows this popup with the type of the bank and asks for no sort yet", SB.asked(W) == "" and one(0, ASKED) and said == "",
-		tostring(#W.popups))
+	check("sortbags: with the game's question on, a click on the bank asks in Flat UI's own window with Accept and Cancel, sorts nothing yet and shows none of the game's popups",
+		SB.asked(W) == "" and one(ASKED) and said == "", tostring(#W.popups))
 	check("sortbags: the click makes its sound", table.concat(W.sounds, ",") == "43937")
-	local entry = W.env.StaticPopupDialogs.FLATUI_BANK_CLEANUP
-	check("sortbags: the popup is a plain entry with Accept and Cancel, no timeout, and no button handler besides OnAccept",
-		type(entry) == "table" and entry.text == "%s" and entry.button1 == "Accept" and entry.button2 == "Cancel" and entry.timeout == 0
-		and entry.hideOnEscape == true and entry.whileDead == false and type(entry.OnAccept) == "function" and entry.OnButton1 == nil and entry.editBoxSecureText == nil)
+	local box, boxRaw = TOC.confirm(W)
+	check("sortbags: the question is a frame of Flat UI's own at DIALOG strata, and the game's popup list gets no entry of Flat UI's",
+		box ~= nil and W.ns.Own[box] == true and boxRaw.strata == "DIALOG" and next(W.env.StaticPopupDialogs) == nil)
 	W.popups, W.sounds = {}, {}
 	SB.click(W, "ContainerFrame2")
-	check("sortbags: the question is for the bank only: a bag is sorted at once", SB.asked(W) == "SortBags" and #W.popups == 0)
+	check("sortbags: the question is for the bank only: a bag is sorted at once", SB.asked(W) == "SortBags" and #W.popups == 0 and one(ASKED))
+	TOC.escape(W)
+	check("sortbags: Escape closes the question and sorts nothing", SB.asked(W) == "" and TOC.asking(W) == nil and SB.said(W) == "" and allClean(W), problems(W))
 	W.rawOf[W.env.BankFrame].shown = true
 	W.popups, W.sounds = {}, {}
 	W.slash("sort bank")
-	check("sortbags: the bank command asks too, and makes no sound", SB.asked(W) == "" and one(0, ASKED) and #W.sounds == 0 and SB.said(W) == "")
-	W.popups = {}
-	entry.OnAccept(nil, 0)
-	check("sortbags: Accept sorts the bank that was asked about", SB.asked(W) == "SortBank 0" and SB.said(W) == "" and #W.sounds == 0 and allClean(W), problems(W))
+	check("sortbags: the bank command asks too, and makes no sound", SB.asked(W) == "" and one(ASKED) and #W.sounds == 0 and SB.said(W) == "")
+	TOC.answer(W, "Cancel")
+	check("sortbags: Cancel closes the question and sorts nothing", SB.asked(W) == "" and TOC.asking(W) == nil and SB.said(W) == "")
+	SB.click(W, "BankFrame")
+	TOC.answer(W, "Accept")
+	check("sortbags: Accept sorts the bank that was asked about and closes the question", SB.asked(W) == "SortBank 0" and SB.said(W) == "" and TOC.asking(W) == nil and allClean(W), problems(W))
 	W.rawOf[W.bankPanel].bankType = 2
 	W.popups = {}
 	SB.click(W, "BankFrame")
-	check("sortbags: the account bank asks as well, with the account bank's words and type", SB.asked(W) == "" and one(2, "Are you sure you want to automatically sort your items?|nThis will affect all Account tabs."))
-	entry.OnAccept(nil, 0)
+	check("sortbags: the account bank asks as well, with the account bank's words", SB.asked(W) == "" and one("Are you sure you want to automatically sort your items?|nThis will affect all Account tabs."))
+	W.rawOf[W.bankPanel].bankType = 0
+	TOC.answer(W, "Accept")
 	check("sortbags: Accept after the bank shown became another one sorts nothing and says the bank is not open", SB.asked(W) == "" and SB.said(W) == SB.closed)
-	entry.OnAccept(nil, 2)
+	W.rawOf[W.bankPanel].bankType = 2
+	SB.click(W, "BankFrame")
+	TOC.answer(W, "Accept")
 	check("sortbags: Accept for the type that is shown sorts it", SB.asked(W) == "SortBank 2" and SB.said(W) == "")
 	W.rawOf[W.bankPanel].bankType = 0
+	SB.click(W, "BankFrame")
 	W.rawOf[W.env.BankFrame].shown = false
-	entry.OnAccept(nil, 0)
+	TOC.answer(W, "Accept")
 	check("sortbags: Accept after the bank closed sorts nothing and says so", SB.asked(W) == "" and SB.said(W) == SB.closed)
 	W.rawOf[W.env.BankFrame].shown = true
+	SB.click(W, "BankFrame")
 	W.rawOf[W.bankPanel].shown = false
-	entry.OnAccept(nil, 0)
+	TOC.answer(W, "Accept")
 	check("sortbags: Accept with the bank panel hidden sorts nothing", SB.asked(W) == "" and SB.said(W) == SB.closed)
 	W.rawOf[W.bankPanel].shown = true
 	W.tabs[0] = 0
 	W.popups = {}
 	SB.click(W, "BankFrame")
 	said = SB.said(W)
-	check("sortbags: a bank with no tabs bought says so and does not ask", #W.popups == 0 and said == SB.tabs, said)
+	check("sortbags: a bank with no tabs bought says so and does not ask", TOC.asking(W) == nil and #W.popups == 0 and said == SB.tabs, said)
 	W.tabs[0] = 3
 	W.held = "item"
 	SB.click(W, "BankFrame")
 	W.held = nil
 	said = SB.said(W)
-	check("sortbags: an item on the cursor stops the question too", #W.popups == 0 and said == SB.cursor, said)
+	check("sortbags: an item on the cursor stops the question too", TOC.asking(W) == nil and said == SB.cursor, said)
 	W.cvars.bankConfirmTabCleanUp = "0"
 	SB.click(W, "BankFrame")
-	check("sortbags: with the question off again the tab is sorted at once", SB.asked(W) == "SortBank 0" and #W.popups == 0)
+	check("sortbags: with the question off again the tab is sorted at once", SB.asked(W) == "SortBank 0" and TOC.asking(W) == nil)
 	W.cvars.bankConfirmTabCleanUp = "1"
 	for _, fault in ipairs({ "secret", "error" }) do
 		W.askFault, W.secretType = fault, "boolean"
 		SB.click(W, "BankFrame")
 		W.askFault, W.secretType = nil, nil
-		check("sortbags: a setting that is " .. fault .. " does not ask, and the tab is sorted", SB.asked(W) == "SortBank 0" and #W.popups == 0 and allClean(W), problems(W))
+		check("sortbags: a setting that is " .. fault .. " does not ask, and the tab is sorted", SB.asked(W) == "SortBank 0" and TOC.asking(W) == nil and allClean(W), problems(W))
 	end
-	W.popupFault = true
+	local alive = W.env.UnitIsDeadOrGhost
+	W.env.UnitIsDeadOrGhost = function(unit) return unit == "player" end
 	SB.click(W, "BankFrame")
-	W.popupFault = nil
-	check("sortbags: a popup that cannot be shown leaves the tab to be sorted at once", SB.asked(W) == "SortBank 0" and #W.popups == 0 and allClean(W), problems(W))
+	W.env.UnitIsDeadOrGhost = alive
+	check("sortbags: while you are dead the question is not shown, as the game's would not be, and the tab is sorted at once", SB.asked(W) == "SortBank 0" and TOC.asking(W) == nil
+		and allClean(W), problems(W))
 	SB.click(W, "BankFrame")
-	check("sortbags: and the popup is shown again when it can be", SB.asked(W) == "" and #W.popups == 1)
+	check("sortbags: and the question is shown again when it can be", SB.asked(W) == "" and TOC.asking(W) ~= nil)
+	TOC.answer(W, "Cancel")
 	W.popups = {}
-	local saved = W.env.StaticPopup_Show
-	W.env.StaticPopup_Show = function() return nil end
+	local list, show = W.env.StaticPopupDialogs, W.env.StaticPopup_Show
+	W.env.StaticPopupDialogs, W.env.StaticPopup_Show = nil, nil
 	SB.click(W, "BankFrame")
-	check("sortbags: a popup call that gives nothing back leaves the tab to be sorted at once", SB.asked(W) == "SortBank 0" and allClean(W), problems(W))
-	W.env.StaticPopup_Show = nil
-	SB.click(W, "BankFrame")
-	check("sortbags: a client without StaticPopup_Show sorts at once", SB.asked(W) == "SortBank 0" and allClean(W), problems(W))
-	W.env.StaticPopup_Show = saved
-	local list = W.env.StaticPopupDialogs
-	W.env.StaticPopupDialogs = nil
-	SB.click(W, "BankFrame")
-	check("sortbags: a client without StaticPopupDialogs sorts at once", SB.asked(W) == "SortBank 0" and allClean(W), problems(W))
-	W.env.StaticPopupDialogs = list
+	check("sortbags: a client without StaticPopup_Show or StaticPopupDialogs still asks in Flat UI's window", SB.asked(W) == "" and one(ASKED) and allClean(W), problems(W))
+	TOC.answer(W, "Cancel")
+	W.env.StaticPopupDialogs, W.env.StaticPopup_Show = list, show
 	W.env.BANK_CONFIRM_CLEANUP_PROMPT = "Sort the bank?"
 	W.popups = {}
 	SB.click(W, "BankFrame")
-	check("sortbags: the words are the game's when it has them", SB.asked(W) == "" and one(0, "Sort the bank?"))
+	check("sortbags: the words are the game's when it has them", SB.asked(W) == "" and one("Sort the bank?"))
 	W.env.BANK_CONFIRM_CLEANUP_PROMPT = SECRET
 	W.popups = {}
 	SB.click(W, "BankFrame")
-	check("sortbags: a withheld text is not shown, the English words are", SB.asked(W) == "" and one(0, ASKED), tostring(#W.popups))
+	check("sortbags: a withheld text is not shown, the English words are", SB.asked(W) == "" and one(ASKED), tostring(#W.popups))
+	TOC.answer(W, "Cancel")
 	W.env.BANK_CONFIRM_CLEANUP_PROMPT = nil
 	W.env.C_CVar.GetCVarBool = nil
 	SB.click(W, "BankFrame")
@@ -118736,6 +118803,136 @@ TOC.guard(function()
 	check("delete: a box reached by its key gets the word", K.rawOf[K.eq.popups[1].box].text == "DELETE")
 	K.env.StaticPopup_Hide("DELETE_GOOD_QUEST_ITEM")
 	clean(K, "popups by key")
+end)
+
+TOC.guard(function()
+	local W = EQ.world({ bulkBuy = true })
+	local env, q = W.env, W.eq
+	q.dead, q.carried = false, 0
+	local link = "|cffffffff|Hitem:4540::::::::60:::::|h[Tough Hunk of Bread]|h|r"
+	env.GetMerchantItemLink = function(index) return index == 1 and link or nil end
+	env.C_MerchantFrame = {
+		GetItemInfo = function(index)
+			if index == 1 then
+				return { stackCount = 1, price = 25, numAvailable = -1, name = "Tough Hunk of Bread", hasExtendedCost = false, isPurchasable = true }
+			end
+		end,
+		IsMerchantItemRefundable = function() return false end,
+	}
+	env.GetMerchantItemMaxStack = function() return 20 end
+	env.C_Item.GetItemMaxStackSizeByID = function() return 20 end
+	env.C_Item.GetItemCount = function() return q.carried end
+	local guid = env.UnitGUID
+	env.UnitGUID = function(unit)
+		if unit == "npc" then
+			return "Creature-0-1-2-3-4-5"
+		end
+		return guid and guid(unit) or nil
+	end
+	env.IsModifiedClick = function(name) return name == "SPLITSTACK" end
+	env.GetCurrentKeyBoardFocus = function() return nil end
+	env.BuyMerchantItem = function(index, count) q.bought[#q.bought + 1] = index .. "x" .. tostring(count) end
+	env.MerchantItemButton_OnModifiedClick = function() end
+	env.StaticPopupDialogs = {}
+	local shows = 0
+	env.StaticPopup_Show = function() shows = shows + 1 end
+	local item = W.B(env.MerchantFrame, {}, { name = "MerchantItem1ItemButton", width = 37, height = 37 })
+	W.rawOf[item].GetID = function() return 1 end
+	local split = W.B(env.UIParent, {}, { name = "StackSplitFrame", width = 172, height = 96 })
+	env.StackSplitFrame = split
+	W.rawOf[split].owner = item
+	W.rawOf[env.MerchantFrame].selectedTab = 1
+	EQ.merchant(W)
+	local function stack()
+		env.MerchantItemButton_OnModifiedClick(item)
+		local button = TOC.labelled(W, "Stack")
+		if button then
+			TOC.press(W, button)
+		end
+		return TOC.asking(W)
+	end
+	local ask = stack()
+	check("bulk buy: Stack asks in Flat UI's own window with the same words, Yes and No, and none of the game's popups",
+		ask ~= nil and ask.text == "Buy 20 Tough Hunk of Bread for " .. W.ns.Errands.Money(500) .. "?\nThe game's box stays open: Cancel closes it, and its Okay would buy more."
+		and table.concat(ask.labels, ",") == "Yes,No" and shows == 0 and next(env.StaticPopupDialogs) == nil and #q.bought == 0, ask and ask.text or "no question")
+	TOC.answer(W, "No")
+	check("bulk buy: No buys nothing and closes the question", #q.bought == 0 and TOC.asking(W) == nil)
+	stack()
+	TOC.escape(W)
+	check("bulk buy: Escape buys nothing and closes the question", #q.bought == 0 and TOC.asking(W) == nil)
+	stack()
+	TOC.answer(W, "Yes")
+	check("bulk buy: Yes buys the stack", EQ.ids(q.bought) == "1x20" and TOC.asking(W) == nil and #W.errors == 0 and #W.violations == 0, EQ.ids(q.bought))
+end)
+
+TOC.guard(function()
+	local W = EQ.world({ confirmTradeable = true })
+	local env, q = W.env, W.eq
+	local sold = {}
+	env.CursorHasItem = function() return q.cursor ~= nil end
+	env.SellCursorItem = function()
+		if q.cursor then
+			sold[#sold + 1] = q.cursor.id
+			q.bags[q.cursor.bag].slots[q.cursor.slot] = nil
+			q.cursor, W.held = nil, nil
+		end
+	end
+	EQ.fill(W, { EQ.item(1001, 3, 1, 500) })
+	EQ.merchant(W)
+	env.C_Container.PickupContainerItem(0, 1)
+	q.hidden = {}
+	EQ.said(W)
+	env.StaticPopup_Show("CONFIRM_MERCHANT_TRADE_TIMER_REMOVAL")
+	check("popups: selling loot you could still trade sells it and leaves the game's question to the game, which closes it once the cursor is empty",
+		EQ.ids(sold) == "1001" and #q.hidden == 0 and has(EQ.said(W), "which you could still have traded") and #W.errors == 0, EQ.ids(q.hidden))
+end)
+
+TOC.guard(function()
+	local function world()
+		local W = newWorld({ hud = true, saved = { options = { ["hud.meterClear"] = "ask" } } })
+		W.meter = { resets = 0, shows = 0 }
+		W.env.C_DamageMeter = { ResetAllCombatSessions = function() W.meter.resets = W.meter.resets + 1 end, IsDamageMeterAvailable = function() return true end }
+		W.env.IsInInstance = function() return W.meter.inside == true, W.meter.inside and "party" or "none" end
+		W.env.GetInstanceInfo = function() return "The Deadmines", "party", 1, "Normal", 5, 0, false, 36 end
+		W.env.GetServerTime = function() return 1000000 end
+		W.env.StaticPopupDialogs = {}
+		W.env.StaticPopup_Show = function() W.meter.shows = W.meter.shows + 1 end
+		W.login()
+		W.meter.inside = true
+		W.fire("PLAYER_ENTERING_WORLD", false, false)
+		W.advance(2.5)
+		return W
+	end
+	local W = world()
+	local ask = TOC.asking(W)
+	check("damage meter: entering a dungeon asks in Flat UI's own window with Yes and No, and none of the game's popups",
+		ask ~= nil and ask.text == "Clear the damage meter for this dungeon?" and table.concat(ask.labels, ",") == "Yes,No" and W.meter.resets == 0 and W.meter.shows == 0
+		and next(W.env.StaticPopupDialogs) == nil, ask and ask.text or "no question")
+	TOC.answer(W, "Yes")
+	check("damage meter: Yes clears the meter and closes the question", W.meter.resets == 1 and TOC.asking(W) == nil and #W.errors == 0 and #W.violations == 0)
+	local L = world()
+	L.meter.inside = false
+	L.fire("ZONE_CHANGED_NEW_AREA")
+	check("damage meter: leaving the dungeon while it asks closes the question and clears nothing", TOC.asking(L) == nil and L.meter.resets == 0 and #L.errors == 0)
+end)
+
+TOC.guard(function()
+	local found = {}
+	for _, file in ipairs(FILES) do
+		local handle = io.open(ADDON_DIR .. "/" .. file, "r")
+		local text = handle and handle:read("*a") or ""
+		if handle then
+			handle:close()
+		end
+		local n = 0
+		for line in (text .. "\n"):gmatch("(.-)\n") do
+			n = n + 1
+			if line:find("StaticPopupDialogs", 1, true) or (line:find("StaticPopup_Show", 1, true) and not line:find('"StaticPopup_Show"', 1, true)) then
+				found[#found + 1] = file .. ":" .. n
+			end
+		end
+	end
+	check("popups: no file of Flat UI shows a popup of the game's or adds to the game's popup list; only the follow of the game's popups names them", #found == 0, table.concat(found, ", "))
 end)
 
 TOC.guard(function()
