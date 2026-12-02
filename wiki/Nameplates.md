@@ -301,7 +301,7 @@ These rows are on the **Marks and icons** tab.
 
 - **Target and focus border** (on) puts a coloured border on your target's and your focus's nameplates: **Target colour** (white) and **Focus colour** (orange). **Target and focus border thickness** is 1 px, up to 4.
 - **Flash as you change target** (on): the nameplate you take as your target flashes once. A thicker outline in **Target colour** fades over about a third of a second and leaves the normal border behind, in a fight too. With Tab in a pack, you see at once which nameplate it took. Setting a focus flashes the focus's nameplate in **Focus colour**. It needs **Health bar border** and **Target and focus border**.
-- **Target nameplate size** is the game's own size of your target's nameplate against the others, 120% as the game has it, up to 200%.
+- **Target nameplate size** is the game's own size of your target's nameplate against the others, 120% as the game has it, from 50%, smaller than the others, up to 300%.
 - **Other nameplates' opacity** is the game's own fade of every other nameplate while you have a target. 100% is no fade, and 80% is a light one.
 
 Both game rows show the game's value, and Flat UI writes nothing until you move them.
