@@ -15,14 +15,8 @@ local SCHOOLS = {
 	physical = { "5e666e", "d9dee3" },
 }
 local FIXED = {
-	hostile = { "3a0710", "b8202f", "ff6b78", "ffe2e5", "ff3348" },
-	self = { "2e1650", "8758d2", "c79bff", "f3e6ff", "a66cff" },
 	mana = { "13244f", "4573d6", "9cc0ff", "e3eeff", "5c8ef0" },
 	pet = { "0f3a16", "3e9a48", "9befa2", "e6ffe8", "5fc96a" },
-	hero = { "2a0c4d", "7a2bd6", "c58bff", "f3e6ff", "b48cff" },
-	shadow = { "24103f", "7a2bd6", "c58bff", "f3e6ff", "b48cff" },
-	crimson = { nil, "c8102e" },
-	broken = { "7a0a10", "7a0a10", "7a0a10" },
 }
 
 local palettes = {}
@@ -85,11 +79,13 @@ function ns.BandFrom(r, g, b)
 end
 
 local function Fixed(name)
-	local pal = palettes[name]
+	local themed = ns.ThemeBandStops(name)
+	local key = themed and (ns.ThemePaletteId() .. ":" .. name) or name
+	local pal = palettes[key]
 	if pal ~= nil then
 		return pal
 	end
-	local stops = FIXED[name]
+	local stops = themed or FIXED[name]
 	if stops then
 		if stops[1] == nil then
 			pal = ns.BandFrom(Hex(stops[2]))
@@ -108,7 +104,7 @@ local function Fixed(name)
 		local main, tip = Rgb(pair[1]), Rgb(pair[2])
 		pal = Finish({ deep = Scale(main, K.DEEP), main = main, tip = tip, spark = Whiter(tip), bloom = Scale(main, K.GLOW_GAIN) })
 	end
-	palettes[name] = pal
+	palettes[key] = pal
 	return pal
 end
 

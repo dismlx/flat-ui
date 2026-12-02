@@ -5,12 +5,10 @@ local K = {
 	ROW_ALPHA = 0.18,
 	NEAR = 0.02,
 	BNET = 2,
-	TEXT = { 1, 0.353, 0.431 },
 	BLUE_NAME = { 0.510, 0.773, 1 },
 	BLUE_BACK = { 0, 0.694, 0.941, 0.05 },
 	BLUE_TAG = { 0.345, 0.667, 0.867 },
 	GAME_SUFFIX = "|cff416380",
-	DARK_SUFFIX = "|cff7a0a10",
 	ART = "battlenet%-friends%-main",
 	FILE = { "GetTextureFilePath", "GetTexture" },
 	ROWS = "FriendsFrame_UpdateFriendButton",
@@ -21,7 +19,7 @@ local K = {
 local rows = setmetatable({}, { __mode = "k" })
 local invites = setmetatable({}, { __mode = "k" })
 local entered = setmetatable({}, { __mode = "k" })
-local S = { hooked = false, header = nil, art = nil, tip = nil, followed = {} }
+local S = { hooked = false, header = nil, art = nil, tip = nil, followed = {}, suffix = nil }
 
 local function Usable(value)
 	return value ~= nil and not ns.IsSecret(value) and type(value) == "table" and not ns.Forbidden(value)
@@ -89,7 +87,8 @@ local function Tip(button)
 			pcall(header.SetTextColor, header, r, g, b)
 		end
 		if Usable(text) then
-			pcall(text.SetTextColor, text, K.TEXT[1], K.TEXT[2], K.TEXT[3])
+			local tr, tg, tb = ns.ThemeRole("social")
+			pcall(text.SetTextColor, text, tr, tg, tb)
 		end
 		if Usable(icon) then
 			pcall(icon.SetDesaturated, icon, true)
@@ -228,13 +227,17 @@ local function Suffix(tag, dark)
 	if not ok or ns.IsSecret(text) or type(text) ~= "string" then
 		return
 	end
-	local from, to = K.GAME_SUFFIX, K.DARK_SUFFIX
-	if not dark then
-		from, to = to, from
-	end
-	local at = text:find(from, 1, true)
-	if at then
-		pcall(tag.SetText, tag, text:sub(1, at - 1) .. to .. text:sub(at + #from))
+	local ours = S.suffix or ("|cff" .. ns.ThemeRoleHex("edge"))
+	local to = dark and ("|cff" .. ns.ThemeRoleHex("edge")) or K.GAME_SUFFIX
+	for _, from in ipairs(dark and { ours, K.GAME_SUFFIX } or { ours }) do
+		local at = text:find(from, 1, true)
+		if at then
+			if from ~= to then
+				pcall(tag.SetText, tag, text:sub(1, at - 1) .. to .. text:sub(at + #from))
+			end
+			S.suffix = dark and to or nil
+			return
+		end
 	end
 end
 

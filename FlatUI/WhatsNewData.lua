@@ -2,7 +2,7 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
-		version = "0.5.60",
+		version = "0.5.61",
 		lines = {
 			"Unit frames: each frame's tab under \001Per frame\002 (player, target, focus, pet, target of target, party and boss) has a \001Sizes\002 card. \001Own sizes\002 (off at first) sets \001Health bar width\002, \001Health bar height\002, \001Power bar height\002, \001Power bar width\002 and \001Name row height\002 for that frame alone, in px at 100%, starting from the sizes the frame shows now. The power bar starts under the health bar with \001Space between parts\002 between them, lined up with it on the portrait's side (the right on boss frames), and the portrait, the name row, \001One frame\002's border and the frame shadow follow the bars, also round a power bar wider than the health bar. On the player, pet, target of target and party frames the bars grow right and down from their top left corner; on the target, focus and boss frames they grow left and up from their bottom right corner. The frame takes clicks wherever its bars reach, and the party and boss rows stop before the bars leave the space each frame has. \001Power bar width\002 on the \001Bars and pictures\002 tab no longer applies to a frame with these sizes, and Edit Mode's Frame Size and the \001Frame scale\002 rows still scale the whole frame. The game protects these frames, so a size changed in a fight takes effect as it ends, and chat says so once while the options window is open. /flatui status gives the sizes each frame takes, and test mode and the drawings of setup show them. With \001Own sizes\002 off and \001Mirror\002 at \001Its own settings\002, every frame looks as before.",
 			"Unit frames: \001Mirror\002, the first row of each of those tabs, makes the frame follow another one. \001Its own settings\002 (the default) keeps the frame's own rows; \001Player frame\002, \001Target frame\002 or \001Focus frame\002, and on the pet, target of target and party tabs also \001Pet frame\002, \001Target of target frame\002 or \001Party frames\002, give it that frame's sizes (the game's sizes for that frame while its \001Own sizes\002 is off), picture, name, level, health bar colour, health and power text, power bar, its portrait row on the \001General\002 tab and any other row both frames have on their own tabs, such as \001Long names\002, with its portrait on its own side. Sizes stay within the ranges of the frame's own rows, and Edit Mode's Frame Size and the \001Frame scale\002 rows stay each frame's own. With \001Mirror\002 at \001Player frame\002, the target frame is the player frame's mirror image and changes as you change the player frame. The rows \001Mirror\002 sets are dimmed and keep their own values for when it is back at \001Its own settings\002; the size rows read \001set by Mirror\002, and a click on any of them says it is set by \001Mirror\002. /flatui status says which frame each one follows, and test mode and the drawings of setup follow it too. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings.",
@@ -58,6 +58,19 @@ ns.WhatsNewData = {
 			"unitframes.bossPowerHeight",
 			"unitframes.bossPowerWidth",
 			"unitframes.bossRowHeight",
+		},
+	},
+	{
+		version = "0.5.60",
+		lines = {
+			"Windows: the dark theme is now \001Modern\002, beside \001Flat\002 under \001Theme\002. Its colours come from a \001Palette\002, shown while \001Modern\002 is picked. \001Your class\002, the default, takes the palette of the class you play: \001Starcaller\002 for a warlock, the deep red and crimson of the old Starcaller Dark Side, and for each other class a palette made from one colour of its own, such as bronze for a warrior, rose for a paladin, green for a hunter, gold for a rogue, ivory for a priest, blue for a shaman, ice blue for a mage and orange for a druid. Each of them can be picked by name too, and \001Neutral\002 is the same near-black with grey-blue edges and highlight. Every palette but Starcaller keeps the game's class colours. A theme you had keeps its look: a profile in Starcaller Dark Side is Modern with the Starcaller palette.",
+			"Warlock tools and the experience bar: in \001Modern\002 the warlock panel's icon edges, the Shadow Trance pop-up and the band of \001DoT damage on health bars\002 take shades of the palette's own colour, violet with \001Starcaller\002 as before, and the experience bar's band in its default colour is the palette's own band, violet with \001Starcaller\002 as before. The colours that tell you something, such as the next spell's gold or a missing DoT's rose, stay as they are.",
+			"Windows: a change of \001Palette\002 repaints at once, with no reload: windows and their glow, tooltips, chat, the friends list, unit frames, cast bars, nameplates, the HUD and the warlock tools.",
+			"Nameplates: \001Target nameplate size\002 goes from 50% to 300%, where it went from 100% to 200%. Under 100% your target's nameplate is smaller than the others. As before, the game keeps it for each character and it changes at the next reload.",
+			"Status: /flatui status names the theme Modern in its lines on windows, cast bars and nameplates.",
+		},
+		rows = {
+			"windows.palette",
 		},
 	},
 	{
@@ -268,13 +281,5 @@ ns.WhatsNewData = {
 			"questlines.autoFollow",
 			"questlines.say",
 		},
-	},
-	{
-		version = "0.5.55",
-		lines = {
-			"Ready-made looks: \001Starcaller\002 is now in the list for every character, and as a choice for \001Profile on a new character\002: near-black windows with deep red borders (the \001Starcaller Dark Side\002 theme) on its own layout. Action bars and trackers stay as you have them.",
-			"Ready-made looks: a look made for your character offers its update again, so it now brings the \001Theme\002 it was made with.",
-		},
-		rows = {},
 	},
 }

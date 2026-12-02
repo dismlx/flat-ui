@@ -19,13 +19,13 @@ Nameplate bars take the borders and backgrounds of the **Flat UI** page at first
 - **Background colour**, seen where a bar is empty.
 - **Background opacity** (85%). At 0% the background is clear.
 
-### Starcaller Dark Side
+### Modern
 
-With **Theme** on the **Windows** page set to **Starcaller Dark Side**, Flat UI's nameplates take its bar look, and they go back to their own look with **Flat**, both at once:
+With **Theme** on the **Windows** page set to **Modern**, Flat UI's nameplates take its bar look, and they go back to their own look with **Flat**, both at once:
 
-- Health and cast bars are a glowing band: a deep shade at the start, the main colour three quarters along and a bright tip at the moving end, where a thin near-white spark with a soft glow in the bar's colour stands just past the bar. The empty part is a near-black trough with a thin dark red edge.
+- Health and cast bars are a glowing band: a deep shade at the start, the main colour three quarters along and a bright tip at the moving end, where a thin near-white spark with a soft glow in the bar's colour stands just past the bar. The empty part is a near-black trough with a thin edge, dark red with the **Starcaller** palette.
 - Health is crimson on hostile enemies, the class colour on players coloured by class (warlocks violet) and the bar's own colour otherwise: neutral, friendly, tapped, and the colours of **Colour health bars by threat** and **Colour the target's health bar**, so threat still reads. With **Colour health bars by health left** on, the bar keeps its flat fill.
-- Cast bars take the colour of the spell's school, such as violet for Shadow and orange for Fire, and the theme's crimson when the school is not known; an interrupted cast turns dark red. A cast you can interrupt has a pale edge; one you cannot is dimmed, with the game's grey shield. Interrupt readiness does not colour the fill, and the finish flash is crimson.
+- Cast bars take the colour of the spell's school, such as violet for Shadow and orange for Fire, and the palette's highlight when the school is not known; an interrupted cast turns the palette's edge colour. The colours here are those of **Starcaller**. A cast you can interrupt has a pale edge; one you cannot is dimmed, with the game's grey shield. Interrupt readiness does not colour the fill, and the finish flash is crimson.
 - Your target's border and **Target mark** are crimson while **Target colour** and **Target mark colour** are at their white defaults. Auras have a crimson edge unless **Own aura border colour** is on.
 - Names with **Name colour** as the game has it, and white health text, are a warm white, and names, health text and spell names with the game's outline get a thin black outline. With **Name colour** set to class colour, a warlock's name is a light violet.
 - The level box, class icon, Overpower icon and combo point squares take the theme's edges. Threat, low health, focus, mouseover, Elite and Rare colours stay as you set them.
@@ -301,7 +301,7 @@ These rows are on the **Marks and icons** tab.
 
 - **Target and focus border** (on) puts a coloured border on your target's and your focus's nameplates: **Target colour** (white) and **Focus colour** (orange). **Target and focus border thickness** is 1 px, up to 4.
 - **Flash as you change target** (on): the nameplate you take as your target flashes once. A thicker outline in **Target colour** fades over about a third of a second and leaves the normal border behind, in a fight too. With Tab in a pack, you see at once which nameplate it took. Setting a focus flashes the focus's nameplate in **Focus colour**. It needs **Health bar border** and **Target and focus border**.
-- **Target nameplate size** is the game's own size of your target's nameplate against the others, 120% as the game has it, up to 200%.
+- **Target nameplate size** is the game's own size of your target's nameplate against the others, 120% as the game has it, from 50%, smaller than the others, up to 300%.
 - **Other nameplates' opacity** is the game's own fade of every other nameplate while you have a target. 100% is no fade, and 80% is a light one.
 
 Both game rows show the game's value, and Flat UI writes nothing until you move them.

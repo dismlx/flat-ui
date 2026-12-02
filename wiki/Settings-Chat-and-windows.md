@@ -1,8 +1,8 @@
-Every setting of the **Chat and windows** group of the options window, 139 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
+Every setting of the **Chat and windows** group of the options window, 140 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
 
 Pages: [Chat](#chat) · [Tooltips](#tooltips) · [Windows](#windows)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.61.
 
 ## Chat
 
@@ -104,7 +104,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 | **Colour by who is speaking** | On | The name of a Battle.net friend, a friend, a guild member or a member of your group takes a colour of its own in the game's chat windows: in whispers you get and send, Battle.net whispers, say, yell, emotes, party, raid, guild, officer, instance and the numbered channels. System, loot and combat lines stay as they are, and so do your own lines. Someone who is more than one takes the first: Battle.net friend, then friend, then guild, then group. Links, replies, whisper tabs and ignore work as before. |
 | **What takes the colour** | The name and a soft whisper tint | The name only; the name and, softly, the text of whispers; the name and the whole text of every line; or a small bar before the name, which keeps its class colour. Choices: The name, The name and a soft whisper tint, The name and the whole line, A bar before the name. Needs **Colour by who is speaking** on. |
 | **Battle.net friends** | On | Needs **Colour by who is speaking** on. |
-| **Battle.net friend colour** | #82C5FF | The game's Battle.net blue. In the Starcaller Dark Side theme this colour, left as it is, shows as a light crimson. Needs **Battle.net friends** on. |
+| **Battle.net friend colour** | #82C5FF | The game's Battle.net blue. In Modern this colour, left as it is, shows in the Battle.net colour of its Palette: a light crimson in Starcaller. Needs **Battle.net friends** on. |
 | **Friends** | On | Needs **Colour by who is speaking** on. |
 | **Friend colour** | #FEE15C | Needs **Friends** on. |
 | **Guild members** | On | Not in guild and officer chat, where everyone is. Needs **Colour by who is speaking** on. |
@@ -221,7 +221,8 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Theme** | Flat | Starcaller Dark Side gives the game's windows, Flat UI's own windows (bags and bank, gear comparison, item finder, trinket queue, What's new, copy boxes) and the options window near-black backgrounds and deep red borders, with small uppercase titles in a dim grey, the chosen tab, highlights and ticked check boxes in a deep red, and a faint red glow round each window that brightens a little while you point at it. It also reaches unit frames, cast bars, tooltips, chat, the friends list, the cursor ring, the minimap and HUD, the objective tracker, the loot window and the warlock tools. Flat UI's nameplates take its bar look too: a glowing band on health and cast bars in a near-black trough, a crimson border on your target and crimson edges on auras. Your colours below and the options window's accent stay as you set them, for Flat. Own title colour still colours the titles. Choices: Flat, Starcaller Dark Side. |
+| **Theme** | Flat | Modern gives the game's windows, Flat UI's own windows (bags and bank, gear comparison, item finder, trinket queue, What's new, copy boxes) and the options window near-black backgrounds and edges in the colours of its Palette, with small uppercase titles in a dim grey, the chosen tab, highlights and ticked check boxes in the palette's highlight, and a faint glow round each window that brightens a little while you point at it. It also reaches unit frames, cast bars, tooltips, chat, the friends list, the cursor ring, the minimap and HUD, the objective tracker, the loot window and the warlock tools. Flat UI's nameplates take its bar look too: a glowing band on health and cast bars in a near-black trough, an edge in the highlight on your target and on auras. Your colours below and the options window's accent stay as you set them, for Flat. Own title colour still colours the titles. Choices: Flat, Modern. |
+| **Palette** | Your class | The colours of Modern. Your class picks the palette of the class you play: Starcaller for a warlock, and for the others a palette in their own colour, such as bronze for a warrior, blue for a shaman or orange for a druid. Starcaller has deep red edges, a crimson highlight and a warlock's violet for warlocks. Neutral has grey-blue edges and highlight. Every palette but Starcaller keeps the game's class colours. Choices: Your class, Starcaller, Neutral, Warrior, Paladin, Hunter, Rogue, Priest, Shaman, Mage, Druid. Needs **Theme** at Modern. |
 | **Window opacity** | 80% |  |
 | **Button and slot colour** | #1E1E1E |  |
 | **Highlight colour** | #D9D9D9 |  |
@@ -275,7 +276,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **RestedXP's windows** | On | While that guide addon is loaded: its guide window and the steps in it, its arrow, its item and target buttons, its menus and its other windows take Flat UI's flat backdrop, thin border, bar texture and the fonts of the Fonts page, in the colours of Theme. Without it this row does nothing, and its own settings are never changed. Off gives it its own look back, in full after /reload. Turning it off takes full effect after a reload. |
-| **Polestar's windows** | On | While that guide addon is loaded, Flat UI offers it a skin: pick Flat UI once in its Theme settings. Its windows, guide steps, buttons and menus then take the colours of Theme, thin borders and the fonts of the Fonts page, and its arrow becomes Flat UI's flat dart in your Highlight colour, deep red with a faint glow in Starcaller Dark Side. Its own settings are never changed. Off gives it its own colours back at once and its own arrow after /reload. Turning it off takes full effect after a reload. |
+| **Polestar's windows** | On | While that guide addon is loaded, Flat UI offers it a skin: pick Flat UI once in its Theme settings. Its windows, guide steps, buttons and menus then take the colours of Theme, thin borders and the fonts of the Fonts page, and its arrow becomes Flat UI's flat dart in your Highlight colour, or in the palette's highlight with a faint glow in Modern. Its own settings are never changed. Off gives it its own colours back at once and its own arrow after /reload. Turning it off takes full effect after a reload. |
 
 ### Which windows
 

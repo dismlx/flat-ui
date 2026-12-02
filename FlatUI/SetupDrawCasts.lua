@@ -244,7 +244,7 @@ local CAST_TEXT_WIDTH = 185
 local CAST_LEFT, CAST_LABEL_GAP = 44, 30
 
 local D = {
-	LIFT = { 0.0858, 0.0858, 0.0932 }, RIM = { 0.910, 0.867, 1 }, FLASH = { 0.784, 0.063, 0.180 }, TICK = { 0, 0, 0, 0.55 }, INSET = 34, PAD = 4, GAP = 4,
+	TICK = { 0, 0, 0, 0.55 }, INSET = 34, PAD = 4, GAP = 4,
 	ROOM = 40, QUEUE = 0.1, DIM = 0.42, LOCK = 19244, LOCK_NAME = "Spell Lock", DOT = " · ", FLASH_UP = 0.08, FLASH_END = 0.3, FLICK_FROM = 0.06,
 	FLICK_TO = 0.16, FLICK_END = 0.25, FLICK_LOW = 0.15,
 	SCHOOL = { ["Shadow Bolt"] = "shadow", ["Drain Life"] = "shadow", Fear = "shadow", Firebolt = "fire", Fireball = "fire", Frostbolt = "frost",
@@ -680,7 +680,8 @@ local function DarkEdge(outline, on)
 	if on then
 		ns.ThemeOutline(outline)
 		ns.SetOutlineThickness(outline, 1)
-		ns.SetOutlineFill(outline, D.LIFT[1], D.LIFT[2], D.LIFT[3], ns.WindowOpacity(ns.OutlineBackdropAlpha(outline)))
+		local r, g, b = ns.ThemeRole("barBack")
+		ns.SetOutlineFill(outline, r, g, b, ns.WindowOpacity(ns.OutlineBackdropAlpha(outline)))
 	else
 		ns.SetOutlineFill(outline, nil, nil, nil, nil)
 		ns.SetOutlineThickness(outline, nil)
@@ -771,7 +772,8 @@ local function DarkRim(row, on, state)
 	end
 	if row.rim then
 		local lit = on and row.spec.small and (state == "cast" or state == "channel")
-		ns.BandRimShow(row.rim, lit, D.RIM[1], D.RIM[2], D.RIM[3], 1)
+		local r, g, b = ns.ThemeRole("rim")
+		ns.BandRimShow(row.rim, lit, r, g, b, 1)
 	end
 end
 
@@ -1003,7 +1005,8 @@ local function DarkBeat(row, state, part, now)
 	end
 	if f and row.rim then
 		local alpha = f < D.FLASH_UP and f / D.FLASH_UP or 1 - (f - D.FLASH_UP) / (D.FLASH_END - D.FLASH_UP)
-		ns.BandRimShow(row.rim, true, D.FLASH[1], D.FLASH[2], D.FLASH[3], Max(0, alpha))
+		local r, g, b = ns.ThemeRole("accent")
+		ns.BandRimShow(row.rim, true, r, g, b, Max(0, alpha))
 	end
 end
 

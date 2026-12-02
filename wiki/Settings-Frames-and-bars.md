@@ -2,7 +2,7 @@ Every setting of the **Frames and bars** group of the options window, 593 in all
 
 Pages: [Unit frames](#unit-frames) · [Nameplates](#nameplates) · [Cast bars](#cast-bars) · [Personal resource display](#personal-resource-display) · [Swing timers](#swing-timers)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.61.
 
 ## Unit frames
 
@@ -749,7 +749,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 | **Arrows turn red in Low health** | On | Once your target drops under Low health below, the two arrows turn Low health border colour, so Execute or Hammer of Wrath range shows on the brightest thing on screen. They turn back as the target heals or you change target. While Mark your focus too is on, your focus's arrows turn red the same way. Needs **Arrows at your target** on. |
 | **Arrows move** | On | On each new target the arrows slide in from a little further out, and while the target stays they push in and out a little about once a second, so your eye finds the target in a busy pull. Off keeps them still. Needs **Arrows at your target** on. |
 | **Mark your focus too** | Off | Your focus gets its own outline, glow and arrows in Focus colour, as your target does, turning red in Low health as your target's do, so a Polymorph or Sap you keep on it stays easy to find in a pack. They follow its nameplate in a fight too, and are left off while your focus is also your target. Needs **Target mark** on. |
-| **Target nameplate size** | 120% | The game's own size of your target's nameplate against the others, so the nameplate Tab takes stands out; 120% is the game's own. The game keeps it for each character, so an alt has its own, whatever the profile. Sets the game's `nameplateSelectedScale`. |
+| **Target nameplate size** | 120% | The game's own size of your target's nameplate against the others, so the nameplate Tab takes stands out; 120% is the game's own. Under 100% your target's nameplate is smaller than the others, over 200% it is more than twice their size. The game keeps it for each character, so an alt has its own, whatever the profile. Sets the game's `nameplateSelectedScale`. |
 | **Other nameplates' opacity** | 100% | While you have a target, the game fades every other nameplate to this, so your target stands out; 100% is no fade, as the game has it, and 80% a light one. The game keeps it on this computer, for every character, whatever the profile. Sets the game's `nameplateNotSelectedAlpha`. |
 
 **Class icons**

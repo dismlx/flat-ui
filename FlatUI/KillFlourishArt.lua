@@ -15,8 +15,6 @@ local K = {
 }
 A.K = K
 
-local HEX = { shadow = "07060A", sever = "FF3348", skull = "E8DDFF", main = "A66CFF", rend = "B8202F", crimson = "FF3348", tip = "C79BFF",
-	spark = "F3E6FF", deep = "8758D2", bind = "C8102E" }
 local VIOLET = { main = true, tip = true, deep = true }
 
 local function Step(kind, from, to, t0, t1, phase, smooth, extra)
@@ -279,7 +277,7 @@ end
 
 function A.Palette(dark, warlock)
 	local colours = {}
-	for role, hex in pairs(HEX) do
+	for role, hex in pairs(ns.ThemeFlourish(dark == true)) do
 		colours[role] = { Rgb(hex) }
 	end
 	if dark and warlock then

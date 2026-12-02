@@ -2955,6 +2955,9 @@ local function LoadSettings()
 			if type(dimmed) == "number" and dimmed == dimmed and ct["unitframes.partyRangeOpacity"] == nil then
 				ct["unitframes.partyRangeOpacity"] = 100 - dimmed
 			end
+			if ct["windows.theme"] == "dark" and ct["windows.palette"] == nil then
+				ct["windows.palette"] = "starcaller"
+			end
 			if ns.MigrateSounds then
 				ns.MigrateSounds(saved.options, not db.soundsMigrated)
 			end

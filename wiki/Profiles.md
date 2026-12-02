@@ -35,7 +35,7 @@ The ready-made looks are finished profiles. Open them with `/flatui profiles`, w
 | **Healer** | Missing health, heal over time squares and a low health border on party frames |
 | **Large** | Bigger text, bars and icons |
 | **Jon Default** | Jon Default's own settings and frame positions |
-| **Starcaller** | Near-black windows with deep red borders (the **Starcaller Dark Side** theme) on its own layout, with clear, simple party and raid frames on the left; your action bars and tracker list stay as they are, and missing trackers show as small icons with their name just right of the player frame |
+| **Starcaller** | Near-black windows with deep red borders (the **Modern** theme with its **Starcaller** palette) on its own layout, with clear, simple party and raid frames on the left; your action bars and tracker list stay as they are, and missing trackers show as small icons with their name just right of the player frame |
 
 How picking works:
 
