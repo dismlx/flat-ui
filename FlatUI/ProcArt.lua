@@ -1817,7 +1817,14 @@ function ns.ProcArtHidden(entry, hidden)
 end
 
 function ns.ProcArtGame(entry)
-	return type(entry) == "table" and (GAME.Live(entry) or GAME.Ready(entry) == true)
+	if type(entry) ~= "table" then
+		return false
+	end
+	if GameIcon(entry) then
+		return true
+	end
+	local rec = GAME.recs[entry.id]
+	return GAME.Ready(entry) == true and (rec.art.most ~= nil or not GAME.Live(entry))
 end
 
 function ns.ProcArtDrop(id)

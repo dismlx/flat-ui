@@ -16,7 +16,7 @@ local K = {
 }
 local A = { list = {}, byId = {}, stale = true }
 local P = { up = {}, since = {}, signalled = {}, glow = {}, ended = {}, played = {}, stopped = {}, triggers = {}, expires = {}, ends = {}, dark = {}, gave = {}, hush = {},
-	seen = { show = 0, hide = 0, glowShow = 0, glowHide = 0 } }
+	spent = {}, seen = { show = 0, hide = 0, glowShow = 0, glowHide = 0 } }
 
 local function Plain(value, kind)
 	return not IsSecret(value) and type(value) == kind
@@ -281,7 +281,7 @@ local function Stop(entry)
 end
 
 local function Forget(id)
-	P.ended[id], P.since[id], P.expires[id], P.ends[id], P.dark[id], P.gave[id], P.hush[id] = nil, nil, nil, nil, nil, nil, nil
+	P.ended[id], P.since[id], P.expires[id], P.ends[id], P.dark[id], P.gave[id], P.hush[id], P.spent[id] = nil, nil, nil, nil, nil, nil, nil, nil
 end
 
 local function Gone(id)
@@ -371,7 +371,10 @@ local function Dark(entry, reading, now)
 		Call(ns.ProcArtHide, entry, true)
 	end
 	local row, ends = RowOf(entry), P.ends[id]
-	if not Plain(ends, "number") or now >= ends or (row and row.stay == true) then
+	if row and row.stay == true and not P.gave[id] then
+		return reading
+	end
+	if P.ended[id] or P.spent[id] or not Plain(ends, "number") or now >= ends or (row and row.stay == true) then
 		Stop(entry)
 	else
 		ns.TrackerWake(entry, ends)
@@ -458,9 +461,9 @@ local function Read(entry)
 	if hidden and aura then
 		return Dark(entry, reading, now)
 	end
-	local light, gave = P.dark[id], P.gave[id]
-	P.dark[id], P.gave[id] = nil, nil
 	if reading.state == "fine" then
+		local light, gave = P.dark[id], P.gave[id]
+		P.dark[id], P.gave[id], P.spent[id] = nil, nil, nil
 		local came = Plain(reading.expires, "number") and Plain(reading.length, "number") and reading.expires - reading.length or nil
 		reading = Ends(entry, reading, now, most)
 		if light and reading.state == "fine" then
@@ -483,24 +486,33 @@ local function Wanted(entry, state, how)
 	return 1
 end
 
+local function Used(entry, id)
+	if P.up[id] then
+		P.ended[id] = true
+	end
+	P.signalled[id], P.glow[id] = nil, nil
+	local trigger = P.triggers[entry.trigger]
+	if trigger and type(trigger.Used) == "function" then
+		pcall(trigger.Used, entry)
+	end
+	if P.dark[id] and P.up[id] and P.held ~= entry then
+		Stop(entry)
+	end
+	ns.TrackerDirty()
+end
+
 local function Cast(spellID)
 	for _, entry in ipairs(All()) do
 		local id = entry.id
 		if P.up[id] or P.signalled[id] or P.glow[id] then
 			local row = RowOf(entry)
-			if (Lists(entry.lights, spellID) or Lists(row and row.spend, spellID)) and not (row and row.stay == true) then
-				if P.up[id] then
-					P.ended[id] = true
+			local light = Lists(entry.lights, spellID)
+			if (light or Lists(row and row.spend, spellID)) and not (row and row.stay == true) then
+				if light or P.dark[id] then
+					Used(entry, id)
+				elseif P.up[id] then
+					P.spent[id] = true
 				end
-				P.signalled[id], P.glow[id] = nil, nil
-				local trigger = P.triggers[entry.trigger]
-				if trigger and type(trigger.Used) == "function" then
-					pcall(trigger.Used, entry)
-				end
-				if P.dark[id] and P.up[id] and P.held ~= entry then
-					Stop(entry)
-				end
-				ns.TrackerDirty()
 			end
 		end
 	end
