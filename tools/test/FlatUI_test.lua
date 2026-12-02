@@ -67635,7 +67635,7 @@ function PT.runBuild()
 		local step = nav[3].bottom - nav[4].bottom
 		check("left side: a line and a gap between the fixed rows and the first group", nav[4].text == "Move frames" and nav[5].text == "Look" and gap > step + 5, g(gap) .. " " .. g(step))
 		check("left side: the first page is open, with its title and Reset page", PT.title(W) == PAGES[1].label and PT.button(W, "Reset page") ~= nil)
-		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale", "The game's setup" }),
+		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Motion", "Game action bars", "Scale", "The game's setup" }),
 			joined(PT.headers(W)))
 		PT.go(W, "Text")
 		check("left side: a click on a tab opens it under the title of its module, with its sections under the module", PT.title(W) == "Nameplates" and PT.page(W, "Level") ~= nil and PT.page(W, "Borders and backgrounds") == nil)
@@ -73346,8 +73346,8 @@ function PT.runSetup()
 			for _, row in ipairs(V.ns.SETUP_STEPS[3].rows) do
 				rows[#rows + 1] = row[1] .. ":" .. row[2]
 			end
-			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, the two rows under 65%, and Give back the game's setup under More choices", V.ns.SETUP_STEPS[3].id == "scale"
-				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:c,general.scaleSmall:c,general.giveBack:o", table.concat(rows, ","))
+			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, the two rows under 65%, and Motion and Give back the game's setup under More choices", V.ns.SETUP_STEPS[3].id == "scale"
+				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:c,general.scaleSmall:c,general.motion:o,general.giveBack:o", table.concat(rows, ","))
 			local low, high
 			for _, page in ipairs(V.ns.PAGES) do
 				for _, item in ipairs(page) do
@@ -76888,7 +76888,7 @@ function PT.runCards()
 			end
 		end
 		check("cards: a section is a panel as tall as its header and rows, 12 below the one before", ok and near(W.rectOf(panels[1]) - sl, 16, 0.01), #panels .. " " .. #counts)
-		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale", "The game's setup" }), joined(PT.headers(W)))
+		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Motion", "Game action bars", "Scale", "The game's setup" }), joined(PT.headers(W)))
 		check("cards: a row stands 32 in from the column", near(W.rectOf(PT.shownRows(W)[1]) - sl, 32, 0.01))
 
 		local before = changedTotal(W)
@@ -76913,7 +76913,7 @@ function PT.runCards()
 		ns.Set("panel.sections", "lines")
 		local lscroll = PT.right(W)
 		check("lines: the same headers, no panel, no count, and a row stands 16 in from the column", #backs(W) == 0 and #heads(W) == 0 and changedTotal(W) == 0
-			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Game action bars, Scale, The game's setup", joined(PT.headers(W)))
+			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Motion, Game action bars, Scale, The game's setup", joined(PT.headers(W)))
 		ns.Set("panel.sections", "cards")
 		check("lines: and Cards puts the panels back", #backs(W) == #counts and #heads(W) == #counts)
 
