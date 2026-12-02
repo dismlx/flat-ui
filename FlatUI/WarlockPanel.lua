@@ -16,12 +16,10 @@ local K = {
 	TIP_BANE = "Another of your banes is on your target.", TIP_CURSE = "Another of your curses is on your target.", TIP_CHANNEL = "Channelling.",
 	TIP_CLICK = "Click: choose and order the spells.", REFUSED = "Warlock: the game refused its own icon for debuffs, so in fights the panel shows Flat UI's count from your casts.",
 	SECONDS = "%d s", TENTHS = "%.1f s",
-	NIGHT = { EDGE = { 0.604, 0.561, 0.690 }, EDGE_PX = 1.2, BACK = { 1, 1, 1 }, BACK_A = 0.1, NEXT = { 1, 0.82, 0.4 }, NEXT_PX = 3, NEXT_A = 0.18, GROW = 1.22,
+	NIGHT = { EDGE_PX = 1.2, BACK = { 1, 1, 1 }, BACK_A = 0.1, NEXT = { 1, 0.82, 0.4 }, NEXT_PX = 3, NEXT_A = 0.18, GROW = 1.22,
 		MISS = { 0.761, 0.227, 0.42 }, MISS_A = 0.22, MISS_ALPHA = 0.75, DASH = 4, DASH_GAP = 3, CHAN = { 0.435, 0.827, 1 }, CHAN_PX = 3, CHAN_A = 0.18,
 		BAR = { 0.561, 0.82, 0.541 }, BAR_H = 3, BAR_GAP = 2, AURA_A = 0.08,
-		POP_BACK = { 0.102, 0.039, 0.149 }, POP_EDGE = { 0.231, 0.086, 0.322 }, POP_PX = 1.5, VOID = { 0.165, 0.059, 0.239 }, VOID_A = 0.95,
-		VOID_OUT = { 0.071, 0.024, 0.11 }, VOID_OUT_A = 0.7, RING_BASE = { 0.353, 0.118, 0.471 }, RING_BASE_A = 0.35, RING = { 0.478, 0.169, 0.702 }, RING_PX = 3,
-		POP_TEXT = { 0.949, 0.902, 1 } },
+		POP_PX = 1.5, VOID_A = 0.95, VOID_OUT_A = 0.7, RING_BASE_A = 0.35, RING_PX = 3 },
 	POP_TEXT = { 0.85, 0.75, 1 }, POP_SHADE = { 0.22, 0.04, 0.34 }, POP_SHADE_A = 0.95, POP_ICON = { 0.5, 0.36, 0.7 }, SHADE = 28, VOID = 40,
 }
 P.K = K
@@ -808,7 +806,7 @@ function P.NightEdges(rec, st)
 		elseif state == "channel" then
 			alpha = K.CHANNEL_ALPHA
 		end
-		P.SetEdges(rec, N.EDGE_PX, N.EDGE)
+		P.SetEdges(rec, N.EDGE_PX, ns.ThemeTool("edge"))
 	end
 	Colour(rec.back, N.BACK, N.BACK_A)
 	if wash then
@@ -1229,33 +1227,35 @@ end
 
 function P.PopPaint(look, made)
 	local dark = Dark()
-	if not look or look.dark == dark or (WL.Fighting() and not made) then
+	local tone = dark and ns.ThemePaletteId() or false
+	if not look or (look.dark == dark and look.tone == tone) or (WL.Fighting() and not made) then
 		return
 	end
-	look.dark = dark
-	local N = K.NIGHT
-	local shade = dark and N.VOID or K.POP_SHADE
+	look.dark, look.tone = dark, tone
+	local N, T = K.NIGHT, ns.ThemeTool
+	local shade = dark and T("void") or K.POP_SHADE
 	look.shade:SetVertexColor(shade[1], shade[2], shade[3], dark and N.VOID_A or K.POP_SHADE_A)
-	look.void:SetVertexColor(N.VOID_OUT[1], N.VOID_OUT[2], N.VOID_OUT[3], N.VOID_OUT_A)
+	local out = T("voidOut")
+	look.void:SetVertexColor(out[1], out[2], out[3], N.VOID_OUT_A)
 	look.void:SetShown(dark)
-	Colour(look.back, N.POP_BACK, 1)
+	Colour(look.back, T("popBack"), 1)
 	look.back:SetShown(dark)
 	look.icon:SetVertexColor(K.POP_ICON[1], K.POP_ICON[2], K.POP_ICON[3], 1)
 	for _, t in ipairs(look.edges) do
-		Colour(t, N.POP_EDGE)
+		Colour(t, T("popEdge"))
 		t:SetShown(dark)
 	end
 	for _, t in ipairs(look.base) do
-		Colour(t, N.RING_BASE, N.RING_BASE_A)
+		Colour(t, T("ringBase"), N.RING_BASE_A)
 		t:SetShown(dark)
 	end
-	local text = dark and N.POP_TEXT or K.POP_TEXT
+	local text = dark and T("text") or K.POP_TEXT
 	if look.text then
 		look.text:SetTextColor(text[1], text[2], text[3])
 	end
 	local cd = look.cd
 	if cd then
-		local swipe = dark and N.RING or K.VIOLET
+		local swipe = dark and T("ring") or K.VIOLET
 		Try(cd, "SetSwipeColor", swipe[1], swipe[2], swipe[3], 1)
 		local at = dark and "ring" or (look.cdAt and "inner")
 		if at ~= look.cdAt then

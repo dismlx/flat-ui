@@ -12,8 +12,8 @@ local SPARK_FILE = "Interface\\CastingBar\\UI-CastingBar-Spark"
 local REST = { low = 0.45, high = 0.65, solid = 0.7, inset = 0.25, least = 2 }
 local MARK = { flat = 2, dark = 3, light = 0.85, glow = 0.3, wide = 1.5, tall = 2.2, narrowest = 8 }
 local BAND = { tip = 24, spark = 3, glow = 0.45, deep = 0.3, bright = 0.55, white = 0.88, hue = 0.2, wide = 1.5, tall = 2.2, narrowest = 10 }
+local OWN_XP = "ff94008c"
 local PALETTE = {
-	ff94008c = { deep = { 0.180, 0.086, 0.314 }, main = { 0.529, 0.345, 0.824 }, tip = { 0.780, 0.608, 1 }, spark = { 0.953, 0.902, 1 }, bloom = { 0.651, 0.424, 1 } },
 	ff0063e0 = { deep = { 0.075, 0.141, 0.310 }, main = { 0.271, 0.451, 0.839 }, tip = { 0.612, 0.753, 1 }, spark = { 0.890, 0.933, 1 }, bloom = { 0.361, 0.557, 0.941 } },
 }
 local ART_MARK = { 0.9, 0.95, 1 }
@@ -144,6 +144,9 @@ end
 
 local function Stops(path, r, g, b)
 	local saved = path and ns.Get(path) or nil
+	if type(saved) == "string" and saved:lower() == OWN_XP then
+		return ns.BandNamed("self")
+	end
 	local known = type(saved) == "string" and PALETTE[saved:lower()] or nil
 	if known then
 		return known

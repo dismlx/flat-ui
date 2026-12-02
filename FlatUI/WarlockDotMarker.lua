@@ -8,7 +8,7 @@ local K = {
 	WHITE = "Interface\\Buttons\\WHITE8X8", SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", SKULL_BAR = 10000,
 	FRAME_SKULL = 24, PLATE_SKULL = 14, SEGMENTS = 4, PLATE_SEGMENTS = 4, FILL_ALPHA = 0.45, FLASH = 0.35, PLATES = 40,
 	SCHOOLS = { [32] = { 0.62, 0.32, 1 }, [4] = { 1, 0.5, 0.1 } }, OTHER = { 0.9, 0.2, 0.2 }, OUTLINE = { 1, 1, 1, 0.6 },
-	DARK = { 0.627, 0.431, 1, 0.55 }, SKULL_RIM = 1,
+	DARK_A = 0.55, SKULL_RIM = 1,
 	TARGET_PATH = { "TargetFrameContent", "TargetFrameContentMain", "HealthBarsContainer", "HealthBar" },
 	FOCUS_PATH = { "TargetFrameContent", "TargetFrameContentMain", "HealthBarsContainer", "HealthBar" },
 }
@@ -247,8 +247,8 @@ function M.Feed(rec, unit)
 			running = running + row.damage
 		end
 		if row or (index == count and #list > count) then
-			local c = dark and K.DARK or M.Colour(row and row.school)
-			seg:SetStatusBarColor(c[1], c[2], c[3], dark and (index == last and c[4] or 0) or K.FILL_ALPHA)
+			local c = dark and ns.ThemeTool("glow") or M.Colour(row and row.school)
+			seg:SetStatusBarColor(c[1], c[2], c[3], dark and (index == last and K.DARK_A or 0) or K.FILL_ALPHA)
 			pcall(seg.SetMinMaxValues, seg, 0, most)
 			Glide(seg, M.Within(running, most))
 		else

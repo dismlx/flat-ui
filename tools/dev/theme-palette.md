@@ -14,6 +14,7 @@ Starcaller and Neutral are written out by hand. The class palettes are made from
 | `ns.ThemeRoleValue(name)` | a number role |
 | `ns.ThemeClassRole(set, token)` | a class's own colour from `classes` or `classText` |
 | `ns.ThemeBandStops(name)` | the stops of a named band |
+| `ns.ThemeTool(name)` | a class tool's own shade, as a `{ r, g, b }` table |
 | `ns.ThemeTone()` | the options window's tone |
 | `ns.ThemeFlourish(themed)` | the kill flourish colours; `false` gives Starcaller's, for Flat |
 | `ns.ThemePalette()`, `ns.ThemePaletteId()` | the palette in use, and its id |
@@ -54,10 +55,30 @@ A new palette needs every role Starcaller has; a check in the suite holds each p
 
 `mana` and `pet` stay fixed in ThemeBand: they mean mana and your pet, not the look.
 
+## Class tools
+
+A class's own tools, such as the warlock panel, its Shadow Trance pop-up and the DoT marker, paint their own look from `tool`, a set of shades of one colour each palette has:
+
+| Tool role | Starcaller | Used for |
+| --- | --- | --- |
+| `edge` | #9A8FB0 | the edge of a tool's icons |
+| `glow` | #A06EFF | a band of light on a bar (the DoT marker, at 55%) |
+| `ring` | #7A2BB3 | a ring or swipe |
+| `ringBase` | #5A1E78 | under the ring |
+| `popEdge` | #3B1652 | a pop-up's edge |
+| `void` | #2A0F3D | a pop-up's shade |
+| `popBack` | #1A0A26 | a pop-up's back |
+| `voidOut` | #12061C | the dark round a pop-up |
+| `text` | #F2E6FF | text on a pop-up |
+
+Starcaller's are written by hand, in the warlock's violet. Every other palette makes its own with `Tool` from one colour, the class's colour or Neutral's highlight: `ring` is the colour, `ringBase` 70% of it, `popEdge` 47%, `void` 34%, `popBack` 21%, `voidOut` 15%, `glow` and `text` it lightened toward white, and `edge` it mixed with a mid grey.
+
+A new class tool follows the same pattern: status colours that carry meaning (ready, missing, a warning) stay fixed in the tool, and everything else is a theme role or a tool role read when it paints, with the palette id in any key that decides whether to paint again.
+
 ## Left out of the palette, on purpose
 
-- The warlock tools' own violets: `NIGHT` in WarlockPanel (but for its aura edge), `K.DARK` in WarlockDotMarker, and WarlockShards. They are the warlock tools' look, for the step that gives class tools roles of their own.
-- `PALETTE` in XpBar: the bands of the game's experience and rested colours, the same stops as the `self` and `mana` bands, in either theme.
+- The warlock tools' status colours: in `NIGHT` in WarlockPanel the next spell's gold, a missing debuff's rose, a channel's cyan and the bar's green, and in WarlockShards the Life Tap and shard warnings.
+- `PALETTE` in XpBar: the band of the game's rested colour, the same stops as the `mana` band. The game's experience colour takes the palette's `self` band in Modern.
 - Alphas that are a part's own share: `AURA_A` in UnitBand and WarlockPanel, `ROW_ALPHA` in SocialTint, the 0.35 fallback of the glow, `SHARE` in GuideSkinPolestar.
 - The neutral text of GuideSkinPolestar, which both themes use.
 - Colours that carry meaning: spell schools, dispel types, reaction, power, item quality, bag kinds, threat and ready states.

@@ -27,6 +27,9 @@ local PALETTES = {
 		glowOver = 0.42,
 		classes = { WARLOCK = { 0.608, 0.349, 0.910 } },
 		classText = { WARLOCK = { 0.690, 0.486, 1 } },
+		tool = { edge = { 0.604, 0.561, 0.690 }, glow = { 0.627, 0.431, 1 }, ring = { 0.478, 0.169, 0.702 }, ringBase = { 0.353, 0.118, 0.471 },
+			popEdge = { 0.231, 0.086, 0.322 }, void = { 0.165, 0.059, 0.239 }, popBack = { 0.102, 0.039, 0.149 }, voidOut = { 0.071, 0.024, 0.11 },
+			text = { 0.949, 0.902, 1 } },
 		bands = {
 			hostile = { "3a0710", "b8202f", "ff6b78", "ffe2e5", "ff3348" },
 			self = { "2e1650", "8758d2", "c79bff", "f3e6ff", "a66cff" },
@@ -91,6 +94,7 @@ local CLASSES = {
 	{ "DRUID", "druid", "Druid", "E07A1E" },
 }
 local SHARE = { edge = 0.61, calm = 0.30, trough = 0.28, faint = 0.18, panel = 0.055, raised = 0.095, hover = 0.175, rim = 0.85, social = 0.35 }
+local TOOL = { ringBase = 0.70, popEdge = 0.47, void = 0.34, popBack = 0.21, voidOut = 0.15, glow = 0.3, text = 0.9, grey = 0.62, edge = 0.6 }
 local ORDER = { "starcaller", "neutral" }
 local OWN = { WARLOCK = "starcaller" }
 local BASE, PLAIN, FOLLOW = "starcaller", "neutral", "class"
@@ -121,6 +125,15 @@ local function Lighter(colour, by)
 	return { colour[1] + (1 - colour[1]) * by, colour[2] + (1 - colour[2]) * by, colour[3] + (1 - colour[3]) * by }
 end
 
+local function Tool(seed)
+	local grey = TOOL.grey * TOOL.edge
+	return { edge = { seed[1] * (1 - TOOL.edge) + grey, seed[2] * (1 - TOOL.edge) + grey, seed[3] * (1 - TOOL.edge) + grey },
+		glow = Lighter(seed, TOOL.glow), ring = seed, ringBase = Times(seed, TOOL.ringBase), popEdge = Times(seed, TOOL.popEdge), void = Times(seed, TOOL.void),
+		popBack = Times(seed, TOOL.popBack), voidOut = Times(seed, TOOL.voidOut), text = Lighter(seed, TOOL.text) }
+end
+
+PALETTES[PLAIN].tool = Tool(PALETTES[PLAIN].accent)
+
 local function Derive(name, hex)
 	local base, seed = PALETTES[PLAIN], Rgb(hex)
 	local back = base.backdrop
@@ -131,7 +144,7 @@ local function Derive(name, hex)
 	p.name, p.seed, p.accent = name, hex, seed
 	p.edge, p.calmEdge, p.troughEdge = Times(seed, SHARE.edge), Times(seed, SHARE.calm), Times(seed, SHARE.trough)
 	p.panel, p.rim, p.social = Over(back, seed, SHARE.panel), Lighter(seed, SHARE.rim), Lighter(seed, SHARE.social)
-	p.classes, p.classText = {}, {}
+	p.classes, p.classText, p.tool = {}, {}, Tool(seed)
 	local edge = Hex(p.edge)
 	p.bands = { hostile = base.bands.hostile, self = { nil, hex }, hero = base.bands.hero, shadow = base.bands.shadow, crimson = { nil, hex },
 		broken = { edge, edge, edge } }
@@ -247,6 +260,12 @@ end
 function ns.ThemeBandStops(name)
 	local bands = Active().bands
 	return type(bands) == "table" and type(name) == "string" and bands[name] or nil
+end
+
+function ns.ThemeTool(name)
+	local tool = Active().tool
+	local colour = type(tool) == "table" and tool[name] or nil
+	return type(colour) == "table" and colour or nil
 end
 
 function ns.ThemeTone()
