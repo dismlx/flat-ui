@@ -23387,6 +23387,9 @@ do local PROBES = {
 		"fade.cast", "fade.proc", "fade.hurt", "fade.holdKey", "warlock.enabled", "warlock.dots", "warlock.lowTime", "warlock.size", "warlock.nightfall",
 		"warlock.debuffs", "warlock.marker", "warlock.plates", "warlock.skull", "warlock.shards", "warlock.shardsLow", "warlock.lifeTap", "warlock.lifeTapKeep",
 		"warlock.lifeTapButtons", "warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper",
+		"shaman.enabled", "shaman.panel", "shaman.lowTime", "shaman.size", "shaman.buttons", "shaman.totems", "shaman.imbue", "shaman.shield", "shaman.buttonSize",
+		"warrior.enabled", "warrior.panel", "warrior.lowTime", "warrior.size", "warrior.stanceMarks", "warrior.rage", "warrior.buttons", "warrior.stances", "warrior.shout",
+		"warrior.buttonSize",
 		"killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size", "killflourish.sound", "unitframes.groupGame",
 		"unitframes.raidLayout"
 	} }) do for _, path in ipairs(list) do
@@ -23475,7 +23478,8 @@ for _, path in ipairs({
 	"charges.remove", "bags.placed", "bags.order", "bags.folded", "bags.remove", "bags.hidden", "bags.custom", "bags.pins",
 	"bags.forget", "chat.copyChat", "chat.mentionWords", "chat.gearAdd", "chat.gearRemove", "chat.gearBar", "chat.gearReset", "chat.gearOpen",
 	"chat.gearWinReset", "chat.gearFind", "trinkets.window", "questlines.window", "consumables.pickup", "consumebar.add", "consumebar.remove", "consumebar.left", "consumebar.right",
-	"barblock.edit1", "barblock.add1", "barblock.edit2", "barblock.add2", "barblock.edit3", "barblock.add3", "mount.bind", "warlock.spells", "warlock.earlier", "warlock.later"
+	"barblock.edit1", "barblock.add1", "barblock.edit2", "barblock.add2", "barblock.edit3", "barblock.add3", "mount.bind", "warlock.spells", "warlock.earlier", "warlock.later",
+	"shaman.spells", "shaman.earlier", "shaman.later", "warrior.spells", "warrior.earlier", "warrior.later"
 }) do
 	covered[path] = true
 	TOC.guard(function()
