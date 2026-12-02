@@ -6,6 +6,7 @@
 - Warrior: **Stance and shout buttons** is a row of buttons for your stances, the one you are in lit, and Battle Shout with its time left, amber under 15 seconds.
 - Warlock: its spell list, picker, buttons and the drawing of its panel now come from the same kit as the shaman's and warrior's pages. Nothing changes in how it looks or works.
 - In **Modern** the new panels and buttons take the palette's tool shades, as the warlock's do.
+- Proc alerts: **Glow style** **Soft**, the glow on a button a proc lights, such as Chain Lightning with Clearcasting, is softer: a thin, faint line on the button's edge in place of the solid one, a wider glow that fades out past the edge, and a calmer, slower breath.
 
 ## 0.5.60
 

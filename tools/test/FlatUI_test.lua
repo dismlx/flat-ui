@@ -21493,9 +21493,9 @@ TOC.guard(function()
 	local stale = spill()
 	G.ns.ProcGlowSoftFit(look)
 	local h1, w1, c1 = spill()
-	local want = 4 * 768 / 1080 / 0.8
+	local want = 10 * 768 / 1080 / 0.8
 	check("live scale: a soft proc glow made before a scale change fits its halo to the new pixels the next time it lights, sides and corners",
-		near(h0, 4 * 768 / 1080 / 0.64, 1e-9) and near(stale, h0, 1e-12) and near(h1, want, 1e-9) and near(w1, want, 1e-9) and near(c1, want, 1e-9), g(h0) .. " " .. g(h1))
+		near(h0, 10 * 768 / 1080 / 0.64, 1e-9) and near(stale, h0, 1e-12) and near(h1, want, 1e-9) and near(w1, want, 1e-9) and near(c1, want, 1e-9), g(h0) .. " " .. g(h1))
 
 	local D = newWorld()
 	live(D)

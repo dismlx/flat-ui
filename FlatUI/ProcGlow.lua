@@ -6,7 +6,7 @@ local START_ATLAS = "UI-HUD-ActionBar-Proc-Start-Flipbook"
 local START_SIZE, START_SECONDS = 150 / 45, 0.7
 local SCALE = 1.4
 local GOLD = { 1, 0.82, 0 }
-local SOFT = { RING = 2, HALO = 4, HALO_ALPHA = 0.8, LOW = 0.25, HIGH = 0.6, SECONDS = 1.2, EDGE = 0.25,
+local SOFT = { RING = 1, RING_ALPHA = 0.5, HALO = 10, HALO_ALPHA = 0.6, LOW = 0.4, HIGH = 0.85, SECONDS = 1.8, EDGE = 0.25,
 	FILE = "Interface\\AddOns\\FlatUI\\Media\\Shadow.tga" }
 local REFUSED = "Proc glow: the game refused a call on an action button in a fight. The border is drawn without the glow."
 
@@ -430,6 +430,7 @@ function ns.ProcGlowSoft(parent, anchor)
 	if look.ring then
 		ns.SetOutline(look.ring, true, false)
 		ns.SetOutlineThickness(look.ring, SOFT.RING)
+		ns.SetOutlineAlpha(look.ring, SOFT.RING_ALPHA, nil)
 	end
 	look.spill = ns.Pixels(frame, SOFT.HALO)
 	look.halo = Halo(frame, look.spill)
