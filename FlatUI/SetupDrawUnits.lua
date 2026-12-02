@@ -77,11 +77,14 @@ local SIZED = { player = true, target = true, focus = true, pet = true, tot = tr
 
 local function Sized(kind)
 	local sizes = SIZED[kind] and ns.UnitFrameExtra and ns.UnitFrameExtra.sizes
-	local got = type(sizes) == "function" and sizes(kind) or nil
+	if type(sizes) ~= "function" then
+		return nil
+	end
+	local got, from, on = sizes(kind)
 	if got == nil then
 		return nil
 	end
-	return { bar = got.w, health = got.h, power = got.ph, powerWidth = got.pw, row = got.row }
+	return { bar = got.w, health = got.h, power = got.ph, powerWidth = got.pw, row = got.row, under = from == "player" and on ~= true }
 end
 
 local ROLES_LEFT_OUT = { support = { damage = true }, healer = { tank = true, damage = true } }
@@ -1027,7 +1030,7 @@ local function Layout(o, g)
 		drop = 2 * t + g.space
 	end
 	if own and not L.joined then
-		drop = 2 * t + g.space
+		drop = own.under and 2 * t or 2 * t + g.space
 	end
 	local y = start
 	if L.rowOn then

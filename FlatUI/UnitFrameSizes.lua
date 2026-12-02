@@ -4,9 +4,11 @@ local X = ns.UnitFrameExtra
 local KEY = "unitframes"
 local PART = "Frame sizes"
 local NEAR = 0.05
-local SHAPE = { player = { box = "textBox" }, party = { box = "textBox" }, pet = {}, tot = {}, target = { pin = true }, focus = { pin = true }, boss = { pin = true } }
+local SHAPE = { player = { box = "textBox" }, party = { box = "textBox" }, pet = { top = true }, tot = { top = true }, target = { pin = true }, focus = { pin = true },
+	boss = { pin = true } }
 local ORDER = { "player", "target", "focus", "pet", "tot", "party", "boss" }
 local LIMIT = { w = { 30, 400 }, h = { 4, 80 }, pw = { 20, 400 }, ph = { 2, 60 }, row = { 8, 40 } }
+local KEEP = { box = { "h" }, health = { "points", "w" }, power = { "h" } }
 local ART = { "ToPlayerArt", "ToCharacterStyleArt", "ToVehicleArt" }
 local LABEL = { player = "Player frame", target = "Target frame", focus = "Focus frame", pet = "Pet frame", tot = "Target of target frame", party = "Party frames",
 	boss = "Boss frames" }
@@ -16,12 +18,22 @@ local NOTE = { refused = "Unit frames: the game refused a size on one frame, whi
 
 local Fit
 
+local function Under(rec, from, on)
+	if from == "player" and on ~= true and type(X.playerGap) == "function" then
+		local gap = X.playerGap(rec.frame)
+		if ns.Finite(gap) then
+			return gap
+		end
+	end
+	return X.drop(rec)
+end
+
 local function Wanted(rec)
 	local kind = rec.kind
 	if SHAPE[kind] == nil or not rec.made or not X.active(rec) or ns.PartStopped(KEY, PART) then
 		return nil
 	end
-	local got = X.sizes(kind)
+	local got, from, on = X.sizes(kind)
 	if got == nil then
 		return nil
 	end
@@ -31,6 +43,10 @@ local function Wanted(rec)
 			return nil
 		end
 		spec[field] = math.min(limit[2], math.max(limit[1], got[field]))
+	end
+	spec.d = Under(rec, from, on)
+	if not ns.Finite(spec.d) then
+		return nil
 	end
 	return spec
 end
@@ -64,6 +80,23 @@ local function Size(region)
 	return nil
 end
 
+local function Edges(region)
+	local ok, left, bottom, width, height = pcall(region.GetRect, region)
+	local fine, scale = pcall(region.GetEffectiveScale, region)
+	if not (ok and fine and ns.Finite(left) and ns.Finite(bottom) and ns.Finite(width) and ns.Finite(height) and ns.Finite(scale) and scale > 0) then
+		return nil
+	end
+	return left * scale, bottom * scale, (left + width) * scale, (bottom + height) * scale
+end
+
+local function Insets(frame)
+	local ok, left, right, top, bottom = pcall(frame.GetHitRectInsets, frame)
+	if ok and ns.Finite(left) and ns.Finite(right) and ns.Finite(top) and ns.Finite(bottom) then
+		return { left, right, top, bottom }
+	end
+	return nil
+end
+
 local function Parts(rec)
 	local parts, shape = rec.parts, SHAPE[rec.kind]
 	local box = nil
@@ -89,7 +122,7 @@ end
 
 local function Capture(rec)
 	local box, health, power = Parts(rec)
-	local home = { health = Home(health), power = Home(power), box = false }
+	local home = { health = Home(health), power = Home(power), box = false, hit = Insets(rec.frame) or false }
 	if home.health == nil or home.power == nil then
 		return nil
 	end
@@ -113,11 +146,17 @@ local function Corner(box)
 	return nil
 end
 
+local function TopLeft(point, w, h)
+	local across = point:find("LEFT") and 0 or point:find("RIGHT") and 1 or 0.5
+	local down = point:find("TOP") and 0 or point:find("BOTTOM") and 1 or 0.5
+	return -across * w, down * h
+end
+
 local function Plan(rec, home, spec)
 	local box, health, power = Parts(rec)
-	local pin = SHAPE[rec.kind].pin
+	local shape = SHAPE[rec.kind]
 	local list, slot = {}, health
-	if pin then
+	if shape.pin then
 		local corner = Corner(box)
 		if corner == nil then
 			return nil
@@ -129,9 +168,18 @@ local function Plan(rec, home, spec)
 		if box ~= nil then
 			list[#list + 1] = { region = box, w = spec.w + home.box.w - home.health.w, h = spec.h + home.box.h - home.health.h }
 		end
-		list[#list + 1] = { region = health, w = spec.w, h = spec.h }
+		local entry = { region = health, w = spec.w, h = spec.h }
+		if shape.top then
+			local p = #home.health.points == 1 and home.health.points[1] or nil
+			if p == nil then
+				return nil
+			end
+			local dx, dy = TopLeft(p[1], home.health.w, home.health.h)
+			entry.set = { "TOPLEFT", p[2], p[3], p[4] + dx, p[5] + dy }
+		end
+		list[#list + 1] = entry
 	end
-	list[#list + 1] = { region = power, set = { pin and "TOPRIGHT" or "TOPLEFT", slot, pin and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, -spec.d }, w = spec.pw, h = spec.ph }
+	list[#list + 1] = { region = power, set = { shape.pin and "TOPRIGHT" or "TOPLEFT", slot, shape.pin and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, -spec.d }, w = spec.pw, h = spec.ph }
 	for _, entry in ipairs(list) do
 		if entry.w ~= nil then
 			entry.w, entry.h = math.max(1, entry.w), math.max(1, entry.h)
@@ -178,6 +226,41 @@ local function Put(list)
 	end
 end
 
+local function Reach(rec)
+	local home, frame = rec.sizeHome, rec.frame
+	if home == nil or not home.hit then
+		return
+	end
+	local frameLeft, frameBottom, frameRight, frameTop = Edges(frame)
+	local ok, scale = pcall(frame.GetEffectiveScale, frame)
+	if frameLeft == nil or not ok or not ns.Finite(scale) or scale <= 0 then
+		return
+	end
+	local box, health, power = Parts(rec)
+	local left, bottom, right, top
+	for _, region in ipairs({ box or false, not SHAPE[rec.kind].pin and health or false, power or false }) do
+		if region then
+			local l, b, r, t = Edges(region)
+			if l ~= nil then
+				left, bottom, right, top = math.min(left or l, l), math.min(bottom or b, b), math.max(right or r, r), math.max(top or t, t)
+			end
+		end
+	end
+	if left == nil then
+		return
+	end
+	local hit = home.hit
+	local want = { math.min(hit[1], (left - frameLeft) / scale), math.min(hit[2], (frameRight - right) / scale), math.min(hit[3], (frameTop - top) / scale),
+		math.min(hit[4], (bottom - frameBottom) / scale) }
+	local now, same = Insets(frame), true
+	for index = 1, 4 do
+		same = same and now ~= nil and math.abs(now[index] - want[index]) < NEAR
+	end
+	if not same then
+		frame:SetHitRectInsets(want[1], want[2], want[3], want[4])
+	end
+end
+
 local function Back(region, was, moved)
 	if region == nil or not was then
 		return
@@ -198,9 +281,13 @@ local function Restore(rec)
 		return
 	end
 	local box, health, power = Parts(rec)
-	Back(box, home.box, SHAPE[rec.kind].pin)
-	Back(health, home.health, false)
+	local shape = SHAPE[rec.kind]
+	Back(box, home.box, shape.pin)
+	Back(health, home.health, shape.top)
 	Back(power, home.power, true)
+	if home.hit then
+		rec.frame:SetHitRectInsets(home.hit[1], home.hit[2], home.hit[3], home.hit[4])
+	end
 end
 
 local function Say(rec, text)
@@ -236,10 +323,26 @@ local function Key(spec)
 	return ("%.2f:%.2f:%.2f:%.2f:%.2f:%.3f"):format(spec.w, spec.h, spec.pw, spec.ph, spec.row, spec.d)
 end
 
+local function Rehome(old, now)
+	for part, fields in pairs(KEEP) do
+		if type(old[part]) == "table" and type(now[part]) == "table" then
+			for _, field in ipairs(fields) do
+				now[part][field] = old[part][field]
+			end
+		end
+	end
+	now.hit = old.hit
+	return now
+end
+
 local function Rearted(frame)
 	local rec = X.known(frame)
 	if rec == nil or rec.sized == nil then
 		return
+	end
+	local old, now = rec.sizeHome, Capture(rec)
+	if old ~= nil and now ~= nil then
+		rec.sizeHome = Rehome(old, now)
 	end
 	if InCombatLockdown() then
 		Queue(rec)
@@ -288,7 +391,6 @@ function Fit(rec)
 		Queue(rec)
 		return
 	end
-	spec.d = X.drop(rec)
 	spec.key = Key(spec)
 	if rec.sizeHome == nil then
 		if rec.kind == "party" and rec.home ~= nil and type(X.partyUndo) == "function" then
@@ -321,6 +423,7 @@ function Fit(rec)
 	if rec.sized == nil or rec.sized.key ~= spec.key then
 		rec.sized = spec
 	end
+	pcall(Reach, rec)
 	Say(rec, nil)
 	Follow(rec)
 end
@@ -337,7 +440,9 @@ local function Check(rec)
 		end
 		return
 	end
-	spec.d = X.drop(rec)
+	if rec.sized == nil and rec.sizeNote ~= nil then
+		return
+	end
 	if rec.sized == nil or rec.sized.key ~= Key(spec) then
 		X.tell(TELL)
 		Queue(rec)
@@ -373,7 +478,7 @@ ns.AddStatus(KEY, function()
 	local lines = {}
 	for _, kind in ipairs(ORDER) do
 		local from = X.follows(kind)
-		if from ~= kind then
+		if from ~= kind and X.opt(kind) == true then
 			lines[#lines + 1] = ("%s: follows the %s"):format(LABEL[kind], LABEL[from]:lower())
 		end
 		local rec = First(kind)
@@ -385,8 +490,11 @@ ns.AddStatus(KEY, function()
 			elseif sized == nil then
 				lines[#lines + 1] = ("%s sizes: the game's, as the frame could not take its own"):format(LABEL[kind])
 			else
-				lines[#lines + 1] = ("%s sizes: health bar %s x %s, power bar %s x %s, name row %s"):format(LABEL[kind], Number(sized.w), Number(sized.h),
-					Number(sized.pw), Number(sized.ph), Number(sized.row))
+				local text = ("%s sizes: health bar %s x %s, power bar %s x %s"):format(LABEL[kind], Number(sized.w), Number(sized.h), Number(sized.pw), Number(sized.ph))
+				if X.rowOn(rec) then
+					text = text .. (", name row %s"):format(Number(sized.row))
+				end
+				lines[#lines + 1] = text
 			end
 		end
 	end

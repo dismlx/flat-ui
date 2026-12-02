@@ -1157,8 +1157,9 @@ local function BuildRow(parent, page, item, y)
 	end
 	local mark = ns.PanelTrust and ns.PanelTrust.Attach(row, item)
 	function row.Update()
-		local unmet = Unmet(page, item)
-		row.unmet, row.over = unmet, unmet == nil and Over(item)
+		local over = Over(item)
+		local unmet = not (over and item.overIf == "UnitMirrorOver") and Unmet(page, item) or nil
+		row.unmet, row.over = unmet, unmet == nil and over
 		SetActive(row, unmet == nil and not row.over)
 		show()
 		if mark then

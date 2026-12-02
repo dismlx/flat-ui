@@ -99,6 +99,10 @@ local function Hang(rec)
 	if rec.kind ~= "player" then
 		return
 	end
+	if X.sizesOn ~= nil and X.sizesOn(rec) == true then
+		rec.barHung = nil
+		return
+	end
 	local power, health = rec.parts.power, rec.parts.health
 	if power == nil or health == nil or ns.Forbidden(power) or ns.Forbidden(health) then
 		return
@@ -139,10 +143,19 @@ local function Hang(rec)
 	end
 end
 
+function X.playerGap(region)
+	if ns.PartStopped(KEY, BARS) or X.opt("player") ~= true then
+		return nil
+	end
+	return Gap(region)
+end
+
 function ns.PlayerBarStatus()
 	for _, rec in pairs(X.records) do
 		if rec.kind == "player" and rec.made then
-			if rec.barQueued then
+			if X.sizesOn ~= nil and X.sizesOn(rec) == true then
+				return nil
+			elseif rec.barQueued then
 				return "Player bars: waiting for the end of combat"
 			elseif not rec.barHung then
 				return "Player bars: the game's layout"

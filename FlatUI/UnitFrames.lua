@@ -99,7 +99,7 @@ ns.UnitFrameExtra.per = { picture = { player = true, target = true, focus = true
 	level = { player = true, target = true, focus = true, boss = true },
 	health = { player = true, target = true, focus = true, pet = true, tot = true, party = true, boss = true } }
 
-local MIRROR = { kinds = { "player", "target", "focus", "pet", "tot", "party", "boss" }, portrait = "@portrait", path = {},
+local MIRROR = { portrait = "@portrait", path = {},
 	sizes = { w = "BarWidth", h = "HealthHeight", pw = "PowerWidth", ph = "PowerHeight", row = "RowHeight" },
 	pages = { player = "unitframesPlayer", target = "unitframesTarget", focus = "unitframesFocus", pet = "unitframesPet", tot = "unitframesTot",
 		party = "unitframesParty", boss = "unitframesBoss" } }
@@ -183,6 +183,14 @@ function MIRROR.default(key)
 	return def and def.default
 end
 
+function MIRROR.clamp(key, value)
+	local def = ns.Def(KEY .. "." .. key)
+	if type(def) ~= "table" or not ns.Finite(def.min) or not ns.Finite(def.max) then
+		return value
+	end
+	return math.min(def.max, math.max(def.min, value))
+end
+
 function ns.UnitFrameExtra.sizes(kind)
 	if MIRROR.pages[kind] == nil then
 		return nil
@@ -195,13 +203,13 @@ function ns.UnitFrameExtra.sizes(kind)
 		if not ns.Finite(value) then
 			return nil
 		end
-		spec[field] = value
-		same = same and value == MIRROR.default(kind .. suffix)
+		spec[field] = MIRROR.clamp(kind .. suffix, value)
+		same = same and spec[field] == MIRROR.default(kind .. suffix)
 	end
 	if not on and (from == kind or same) then
 		return nil
 	end
-	return spec
+	return spec, from, on
 end
 
 function ns.UnitMirrorOver(item)
@@ -326,7 +334,7 @@ local function Describe(kind, frame)
 		return {
 			owner = container, art = List(Path(container, "FrameTexture")), flash = Path(container, "Flash"), clip = "right",
 			content = List(container, Path(frame, "TargetFrameContent"), main),
-			health = Path(box, "HealthBar"), healthBox = box, power = power, powerMask = Path(power, "ManaBarMask"),
+			health = Path(box, "HealthBar"), healthBox = box, fillMask = Path(box, "HealthBarMask"), power = power, powerMask = Path(power, "ManaBarMask"),
 			badges = main, level = Path(main, "LevelBackgroundCircle"), levelText = Path(main, "LevelText"), strip = Path(main, "ReputationColor"),
 			nameText = Path(main, "Name"), high = Path(frame, "TargetFrameContent", "TargetFrameContentContextual", "HighLevelTexture"),
 		}
@@ -834,6 +842,14 @@ function FRAME.powerOn(rec)
 	return rec.byRole.power ~= nil and (row == nil or ns.UnitFrameExtra.pick(row) ~= false)
 end
 
+function FRAME.wide(rec)
+	local sized, power = rec.sized, rec.byRole.power
+	if sized == nil or power == nil or sized.pw <= sized.w or not FRAME.powerOn(rec) then
+		return nil
+	end
+	return power.target
+end
+
 function FRAME.drop(rec)
 	if FRAME.want(rec) then
 		return math.max(FRAME.gap(rec), 1)
@@ -1113,9 +1129,10 @@ function FRAME.place(rec, g, rowOn)
 	local bottom = FRAME.powerOn(rec) and rec.byRole.power.target or slot
 	local near = FRAME.cell(rec) and rec.pic.frame or slot
 	local right = parts.side == "right"
+	local wide, leftward = FRAME.wide(rec), right or rec.kind == "boss"
 	body:ClearAllPoints()
-	body:SetPoint("LEFT", right and slot or near, "LEFT", -g, 0)
-	body:SetPoint("RIGHT", right and near or slot, "RIGHT", g, 0)
+	body:SetPoint("LEFT", (leftward and wide) or (right and slot) or near, "LEFT", -g, 0)
+	body:SetPoint("RIGHT", (not leftward and wide) or (right and near) or slot, "RIGHT", g, 0)
 	body:SetPoint("TOP", top, "TOP", 0, g)
 	body:SetPoint("BOTTOM", bottom, "BOTTOM", 0, -g)
 end
@@ -1218,6 +1235,7 @@ local function Layout(rec)
 	if pic ~= nil then
 		if again then
 			AnchorPicture(rec, t, rowOn, tall, g)
+			pic.fadeTex:SetHeight(math.max(1, ROW.of(rec)))
 			if pic.innerFrame ~= nil then
 				local inset = ns.Pixels(rec.frame, INNER_PX)
 				pic.innerFrame:SetPoint("TOPLEFT", pic.frame, "TOPLEFT", inset, -inset)
@@ -1402,7 +1420,7 @@ local function Clip(entry, fill, on)
 	if cut == nil or fill == nil then
 		return
 	end
-	local want = on and (cut.always or Radius() ~= nil or Smaller(entry)) and true or false
+	local want = on and (cut.always or entry.sizedCut or Radius() ~= nil or Smaller(entry)) and true or false
 	if (cut.on or false) == want then
 		return
 	end
@@ -1421,6 +1439,19 @@ local function PowerColour(bar)
 		end
 	end
 	return COLOUR.mana[1], COLOUR.mana[2], COLOUR.mana[3]
+end
+
+function FRAME.sizedCut(rec, entry, fill, sized)
+	local mask = entry.role == "health" and rec.parts.fillMask or nil
+	if mask == nil then
+		return
+	end
+	if sized and entry.cut == nil and not InCombatLockdown() then
+		entry.cut = { mask = CutMask(entry.bar, entry.target) }
+	end
+	local clipped = sized and entry.cut ~= nil
+	Unmask(rec, "fill", fill, mask, clipped)
+	entry.sizedCut = clipped or nil
 end
 
 local function ApplyFill(rec, entry, on)
@@ -1460,7 +1491,9 @@ local function ApplyFill(rec, entry, on)
 	end
 	local fill = entry.fill or ns.FillRegion(entry.bar)
 	entry.fill = fill
-	Unmask(rec, entry.role, fill, entry.mask, done or (ns.UnitFrameExtra.sizesOn ~= nil and ns.UnitFrameExtra.sizesOn(rec) == true))
+	local sized = ns.UnitFrameExtra.sizesOn ~= nil and ns.UnitFrameExtra.sizesOn(rec) == true
+	Unmask(rec, entry.role, fill, entry.mask, done or sized)
+	FRAME.sizedCut(rec, entry, fill, sized)
 	Clip(entry, fill, on)
 	entry.flatOn = done
 	return done
@@ -3558,6 +3591,7 @@ ns.UnitFrameExtra.joined = FRAME.joined
 ns.UnitFrameExtra.wantJoined = FRAME.want
 ns.UnitFrameExtra.gap = FRAME.gap
 ns.UnitFrameExtra.drop = FRAME.drop
+ns.UnitFrameExtra.widePower = FRAME.wide
 ns.UnitFrameExtra.tapped = FRAME.tapped
 ns.UnitFrameExtra.reaction = FRAME.reaction
 ns.UnitFrameExtra.body = function(rec)

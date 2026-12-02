@@ -34,24 +34,26 @@ local FADE_WHEN = { { "always", "Always" }, { "combat", "Only in combat" }, { "g
 	{ "outside", "Only outside an instance" }, { "unmounted", "Only when not mounted" } }
 local FADE_TO = { { "page", "As Faded opacity" }, { "0", "0%, gone until the mouse is over it" }, { "10", "10%" }, { "25", "25%" }, { "50", "50%" } }
 local GAME_PORTRAIT = "Game portrait draws the game's portrait in the frame, square or round as Portrait shape says. Flat UI portraits off keeps the game's own portrait where the game puts it."
-local MIRROR = { tip = "Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings.",
+local MIRROR = { tip = "Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings.",
 	over = "set by Mirror", own = { "own", "Its own settings" }, player = { "player", "Player frame" }, target = { "target", "Target frame" },
 	focus = { "focus", "Focus frame" }, pet = { "pet", "Pet frame" }, tot = { "tot", "Target of target frame" }, party = { "party", "Party frames" } }
-local SIZES = { own = "Gives this frame the bar and name row sizes below, at 100%. Edit Mode's Frame Size and the frame scale rows still scale the whole frame. Off keeps the sizes the game gives it. Changed out of combat.",
-	width = "The width of the health bar. The name row and the portrait follow it.",
-	health = "The portrait follows it while Portrait size is As tall as the frame or As tall as the bars.",
+local SIZES = { own = "Gives this frame the bar and name row sizes below, in px at 100%. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat.",
+	width = "The width of the health bar. The name row follows it.",
+	health = "The portrait Flat UI draws, on frames that have one, grows with the bars.",
 	power = "The power bar starts under the health bar, with Space between parts between them.",
-	powerWidth = "Measured from the portrait's side of the frame, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it.",
-	row = "The row with the name above the bars, while the frame has one." }
+	powerWidth = "Measured from the portrait's side of the frame, the right on boss frames, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it. Power bar width on the Bars and pictures tab leaves a frame with Own sizes alone.",
+	row = "The row with the name above the bars, while the frame has one.",
+	inside = " The sizes stop before the bars leave the space each frame has." }
 
-local function Sizes(kind, w, h, ph, row)
+local function Sizes(kind, w, h, ph, row, most)
+	most = most or {}
 	return { section = "Sizes" },
-		{ key = kind .. "Sizes", kind = "bool", default = false, label = "Own sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.own },
-		{ key = kind .. "BarWidth", kind = "number", default = w, min = 30, max = 400, step = 1, unit = " px", label = "Bar width", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.width },
-		{ key = kind .. "HealthHeight", kind = "number", default = h, min = 4, max = 80, step = 1, unit = " px", label = "Health bar height", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.health },
-		{ key = kind .. "PowerHeight", kind = "number", default = ph, min = 2, max = 60, step = 1, unit = " px", label = "Power bar height", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.power },
-		{ key = kind .. "PowerWidth", kind = "number", default = w, min = 20, max = 400, step = 1, unit = " px", label = "Power bar width", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.powerWidth },
-		{ key = kind .. "RowHeight", kind = "number", default = row, min = 8, max = 40, step = 1, unit = " px", label = "Name row height", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.row }
+		{ key = kind .. "Sizes", kind = "bool", default = false, label = "Own sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.own .. (most.h and SIZES.inside or "") },
+		{ key = kind .. "BarWidth", kind = "number", default = w, min = 30, max = most.w or 400, step = 1, unit = " px", label = "Health bar width", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.width },
+		{ key = kind .. "HealthHeight", kind = "number", default = h, min = 4, max = most.h or 80, step = 1, unit = " px", label = "Health bar height", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.health },
+		{ key = kind .. "PowerHeight", kind = "number", default = ph, min = 2, max = most.ph or 60, step = 1, unit = " px", label = "Power bar height", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.power },
+		{ key = kind .. "PowerWidth", kind = "number", default = w, min = 20, max = most.pw or 400, step = 1, unit = " px", label = "Power bar width", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.powerWidth },
+		{ key = kind .. "RowHeight", kind = "number", default = row, min = 8, max = most.row or 40, step = 1, unit = " px", label = "Name row height", needs = kind .. "Sizes", overIf = "UnitMirrorOver", overText = MIRROR.over, tip = SIZES.row }
 end
 
 ns.PAGES = {
@@ -2569,7 +2571,7 @@ ns.PAGES = {
 		{ section = "Range" },
 		{ key = "partyRangeDim", kind = "bool", default = false, label = "Dim members out of range", tip = "Darkens the member's picture, name and bars. Their pet's frame dims by its own range. Also dims a member whose range the game does not report." },
 		{ key = "partyRangeOpacity", kind = "number", default = 50, min = 10, max = 100, step = 5, unit = "%", label = "Out of range opacity", needs = "partyRangeDim" },
-		Sizes("party", 70, 10, 4, 13),
+		Sizes("party", 70, 10, 4, 13, { h = 18, ph = 10, row = 18 }),
 	},
 	{
 		key = "unitframesBoss", label = "Boss frames", parent = "unitframes", owner = "unitframes",
@@ -2583,7 +2585,7 @@ ns.PAGES = {
 		{ key = "bossHealthText", kind = "choice", default = "game", label = "Health text", overIf = "UnitMirrorOver", overText = MIRROR.over, choices = ns.TEXT_FORMAT_CHOICES },
 		{ key = "bossPowerText", kind = "choice", default = "game", label = "Power text", overIf = "UnitMirrorOver", overText = MIRROR.over, choices = ns.TEXT_FORMAT_CHOICES },
 		{ key = "bossPowerBar", kind = "bool", default = true, label = "Power bar", overIf = "UnitMirrorOver", overText = MIRROR.over },
-		Sizes("boss", 84, 10, 4, 13),
+		Sizes("boss", 84, 10, 4, 13, { w = 140, pw = 140, h = 30, ph = 30, row = 20 }),
 	},
 	{
 		key = "unitframesRaid", label = "Raid frames", parent = "unitframes", owner = "unitframes",
@@ -2622,7 +2624,7 @@ ns.PAGES = {
 		{ key = "powerTexture", kind = "choice", default = "default", label = "Power bar texture", needs = "flat", choices = "BarChoicesDefault" },
 		{ key = "manaColour", kind = "choice", default = "apart", label = "Mana bar colour", needs = "flat", tip = "Custom power colours on the Colours page changes the blue this starts from.",
 			choices = { { "game", "As the game has it" }, { "apart", "Sky blue next to a blue health bar" } } },
-		{ key = "powerWidth", kind = "choice", default = "same", label = "Power bar width", tip = "Game's width can run past the health bar on the target, focus and target of target frames.",
+		{ key = "powerWidth", kind = "choice", default = "same", label = "Power bar width", tip = "Game's width can run past the health bar on the target, focus and target of target frames. A frame with Own sizes on its own tab takes the Power bar width set there.",
 			needs = "frameStyle", needsIn = { "parts" }, choices = { { "same", "Same as the health bar" }, { "game", "Game's width" } } },
 		{ key = "hideEmptyPower", kind = "bool", default = true, label = "Hide empty power bar", tip = "Hides the power bar of a unit that has no power." },
 		{ key = "healthByLeft", kind = "bool", default = false, label = "Colour health bars by health left", needs = "flat", tip = "In the three colours of the Colours page, raid cells too." },
