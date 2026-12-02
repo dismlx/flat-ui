@@ -18,6 +18,16 @@ These rows are on the **General** tab.
 
 **Bar texture**, under **Bars**, sets the fill of every bar that has a flat fill: health, power, cast and the rest. The choices are **Flat**, **Soft shade** (the default), **Shaded**, **Gloss**, **Stripes**, **Bottom edge**, **Side fade**, **Game status bar**, **Skills bar** and **Targeting bar**. The list shows a small sample beside each texture while **Samples in lists** is on, on the **Options and setup** tab.
 
+### Motion
+
+**Motion**, under **Motion**, sets how Flat UI's flashes, pops, glows and fades move:
+
+- **Full** (the default) eases them in and out, with a small spring on pops, such as a stack count going up.
+- **Calm** moves half as far and a quarter slower, with no spring.
+- **Off** shows each change at once. Flashes that only decorate, such as a button's ready flash, do not play, and the auto attack flash blinks as the game's does.
+
+Proc art in the **Soft** look, the ready flash, the cooldown pulse, the low health border, the auto attack flash, charge counts and the class panels follow it.
+
 ### Leave the game's action bars alone
 
 **Leave the game's action bars alone**, under **Game action bars**, is on as Flat UI comes. While it is on, Flat UI does not move, group or fade:

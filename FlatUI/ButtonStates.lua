@@ -44,7 +44,7 @@ local lookDirty = true
 local refused = {}
 local watcher
 local readyFlash = setmetatable({}, { __mode = "k" })
-local READY = { PEAK = 0.6, RISE = 0.1, FALL = 0.25, pending = false }
+local READY = { PEAK = 0.65, RISE = 0.08, FALL = 0.42, pending = false }
 local SAMPLE = { frame = nil, button = nil, ends = nil, busy = false, running = false, grey = nil, TIME = 4 }
 local TINT = { button = nil, path = nil, ends = 0, TIME = 2 }
 local TINTS = { usableOwn = "manaColour", manaColour = "manaColour", unusableColour = "unusableColour", rangeTint = "rangeColour",
@@ -587,11 +587,13 @@ local function MakeReady(button)
 	rise:SetToAlpha(READY.PEAK)
 	rise:SetDuration(READY.RISE)
 	rise:SetOrder(1)
+	pcall(rise.SetSmoothing, rise, "OUT")
 	local fall = group:CreateAnimation("Alpha")
 	fall:SetFromAlpha(READY.PEAK)
 	fall:SetToAlpha(0)
 	fall:SetDuration(READY.FALL)
 	fall:SetOrder(2)
+	pcall(fall.SetSmoothing, fall, "IN_OUT")
 	return { frame = frame, group = group, texture = texture }
 end
 
@@ -641,8 +643,12 @@ local function OnReady(button, seconds)
 	if made == nil then
 		PrepareReady()
 	elseif made then
-		made.group:Stop()
-		made.group:Play()
+		if ns.Motion then
+			ns.Motion.Play(made.group)
+		else
+			made.group:Stop()
+			made.group:Play()
+		end
 	end
 end
 
@@ -707,8 +713,12 @@ local function SampleDone()
 		readyFlash[button] = made
 	end
 	if made then
-		made.group:Stop()
-		made.group:Play()
+		if ns.Motion then
+			ns.Motion.Play(made.group)
+		else
+			made.group:Stop()
+			made.group:Play()
+		end
 	end
 end
 

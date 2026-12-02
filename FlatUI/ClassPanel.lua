@@ -370,7 +370,18 @@ function Kit.Panel(C, P, K)
 		local size = P.Size()
 		local grow = st.next and K.NEXT or 1
 		rec.size = math.floor(size * grow + 0.5)
-		rec.frame:SetSize(rec.size, rec.size)
+		if rec.drawn ~= rec.size then
+			local frame = rec.frame
+			local function Apply(value)
+				rec.drawn = value
+				frame:SetSize(value, value)
+			end
+			if ns.Motion then
+				ns.Motion.To(rec, "size", rec.size, ns.Motion.TIME.normal, "outBack", Apply, nil, rec.drawn)
+			else
+				Apply(rec.size)
+			end
+		end
 		rec.icon:SetTexture(C.FamilyIcon(st.family))
 		local alpha = 1
 		if st.state == "missing" or st.state == "waiting" then
@@ -395,7 +406,14 @@ function Kit.Panel(C, P, K)
 		end
 		if rec.count then
 			local show = st.want and st.want > 1 and (st.stacks or 0) > 0
-			rec.count:SetText(show and tostring(st.stacks) or "")
+			local text = show and tostring(st.stacks) or ""
+			if text ~= rec.countText then
+				rec.countText = text
+				rec.count:SetText(text)
+				if text ~= "" and ns.Motion then
+					ns.Motion.Pop(rec.count, 1.5, ns.Motion.TIME.slow)
+				end
+			end
 		end
 		if rec.mark then
 			rec.mark:SetText(st.blocked and (type(C.MarkOf) == "function" and C.MarkOf(st.blocked) or st.blocked:sub(1, 1):upper()) or "")
@@ -410,6 +428,8 @@ function Kit.Panel(C, P, K)
 			rec.bar:SetStatusBarColor(tone[1], tone[2], tone[3], 1)
 			rec.bar:SetValue(math.max(0, math.min(1, left / st.length)))
 		end
+		rec.ends = barShown and st.expires or nil
+		rec.length = barShown and st.length or nil
 		rec.st = st
 		rec.frame:Show()
 	end
@@ -457,6 +477,13 @@ function Kit.Panel(C, P, K)
 		if P.wait <= 0 then
 			P.wait = K.TICK
 			P.Paint()
+			return
+		end
+		local now = C.Now()
+		for _, rec in ipairs(P.recs) do
+			if rec.ends and rec.length and rec.st then
+				rec.bar:SetValue(math.max(0, math.min(1, (rec.ends - now) / rec.length)))
+			end
 		end
 	end
 

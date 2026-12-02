@@ -39,6 +39,7 @@ ns.SETUP_STEPS = {
 		{ "general.pixelSize", "o", "mock-scale" },
 		{ "general.scaleBelow", "c", "mock-scale" },
 		{ "general.scaleSmall", "c", "mock-scale" },
+		{ "general.motion", "o", "behaviour", "Sets how Flat UI's flashes, pops, glows and fades move: eased with a small spring, calmer, or not at all." },
 		{ "general.giveBack", "o", "behaviour", "Puts back each game setting Flat UI changed and the action bars it turned on, and names the Edit Mode layout you had, so Flat UI can be turned off." },
 	} },
 	{ id = "fonts", area = "Look", title = "Fonts", draw = "mock-text", built = true, rows = {

@@ -10232,6 +10232,9 @@ local PAGES = {
 		S("general.barTexture", "choice", "flat", "Bar texture", "Used on every bar that has a flat fill.",
 			{ choices = { { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
 				{ "fade", "Side fade" }, { "game", "Game status bar" }, { "skills", "Skills bar" }, { "targeting", "Targeting bar" } } }),
+		"Motion",
+		S("general.motion", "choice", "full", "Motion", "How Flat UI's flashes, pops, glows and fades move. Full eases them in and out, with a small spring on pops. Calm moves half as far, a little slower, with no spring. Off shows each change at once, with no movement.",
+			{ choices = { { "full", "Full" }, { "calm", "Calm" }, { "off", "Off" } } }),
 		"Game action bars",
 		S("general.handsOff", "bool", true, "Leave the game's action bars alone", "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload."),
 		"Game menu",
@@ -23387,7 +23390,7 @@ do local PROBES = {
 		"fade.cast", "fade.proc", "fade.hurt", "fade.holdKey", "warlock.enabled", "warlock.dots", "warlock.lowTime", "warlock.size", "warlock.nightfall",
 		"warlock.debuffs", "warlock.marker", "warlock.plates", "warlock.skull", "warlock.shards", "warlock.shardsLow", "warlock.lifeTap", "warlock.lifeTapKeep",
 		"warlock.lifeTapButtons", "warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper",
-		"shaman.enabled", "shaman.panel", "shaman.lowTime", "shaman.size", "shaman.buttons", "shaman.totems", "shaman.imbue", "shaman.shield", "shaman.buttonSize",
+		"general.motion", "shaman.enabled", "shaman.panel", "shaman.lowTime", "shaman.size", "shaman.buttons", "shaman.totems", "shaman.imbue", "shaman.shield", "shaman.buttonSize",
 		"warrior.enabled", "warrior.panel", "warrior.lowTime", "warrior.size", "warrior.stanceMarks", "warrior.rage", "warrior.buttons", "warrior.stances", "warrior.shout",
 		"warrior.buttonSize",
 		"killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size", "killflourish.sound", "unitframes.groupGame",
@@ -59617,6 +59620,76 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local W = newWorld()
+	W.login()
+	W.flush()
+	local M = W.ns.Motion
+	local function step(seconds)
+		W.frame(math.max(1, math.floor(seconds / 0.016 + 0.5)))
+	end
+	local ends = true
+	for name, fn in pairs(M.Ease) do
+		ends = ends and math.abs(fn(0)) < 1e-9 and math.abs(fn(1) - 1) < 1e-9
+	end
+	check("motion: every easing starts at 0 and ends at 1, and the spring of outBack overshoots", ends and M.Ease.outBack(0.6) > 1 and M.Ease.outCubic(0.5) > 0.5
+		and M.Ease.inOutSine(0.5) > 0.49 and M.Ease.inOutSine(0.5) < 0.51)
+	check("motion: Full is the default, with the standard times", M.Level() == "full" and M.Time(0.2) == 0.2 and M.Amount(0.4) == 0.4)
+	local f = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+	f:SetAlpha(0.5)
+	M.Fade(f, 1, 0.2)
+	step(0.1)
+	local mid = f:GetAlpha()
+	M.Fade(f, 0, 0.2)
+	step(0.02)
+	local turned = f:GetAlpha()
+	step(0.4)
+	check("motion: a fade starts from where the alpha is, eases out, and a fade back mid-way turns from there without a jump",
+		mid > 0.85 and mid < 1 and turned < mid and turned > 0.8 and f:GetAlpha() == 0 and M.Count() == 0, ("%.3f %.3f %.3f"):format(mid, turned, f:GetAlpha()))
+	local low = 1
+	M.Pop(f, 1.4, 0.35)
+	local start = f:GetScale()
+	for _ = 1, 30 do
+		step(0.016)
+		low = math.min(low, f:GetScale())
+	end
+	check("motion: a pop starts large, springs a little past its size and settles at it", math.abs(start - 1.4) < 1e-9 and low < 1 and math.abs(f:GetScale() - 1) < 1e-9,
+		("%.3f %.3f %.3f"):format(start, low, f:GetScale()))
+	local done, peak = false, 0
+	f:SetAlpha(0)
+	M.Flash(f, 0.8, 0.06, 0.4, function() done = true end)
+	for _ = 1, 30 do
+		step(0.02)
+		peak = math.max(peak, f:GetAlpha())
+	end
+	check("motion: a flash rises fast to its peak and falls slowly to nothing, then calls back", math.abs(peak - 0.8) < 0.02 and f:GetAlpha() == 0 and done, ("%.3f %s"):format(peak, tostring(done)))
+	local seen = {}
+	M.Breathe(f, "alpha", 0.4, 1, 1)
+	for _ = 1, 80 do
+		step(0.016)
+		seen[#seen + 1] = f:GetAlpha()
+	end
+	local lo, hi = 1, 0
+	for _, a in ipairs(seen) do
+		lo, hi = math.min(lo, a), math.max(hi, a)
+	end
+	M.Stop(f, "alpha", true)
+	check("motion: a breath swings smoothly between its two ends and keeps going, and a stop puts it at rest", lo < 0.45 and hi > 0.95 and M.Active(f, "alpha") == false
+		and f:GetAlpha() == 1, ("%.3f %.3f"):format(lo, hi))
+	W.change("general.motion", "Calm")
+	W.flush()
+	check("motion: Calm is a quarter slower, moves half as far and has no spring", M.Time(0.2) == 0.25 and M.Amount(0.4) == 0.2 and M.Curve("outBack") == M.Ease.outCubic)
+	M.Breathe(f, "alpha", 0.4, 1, 1)
+	W.change("general.motion", "Off")
+	W.flush()
+	local after = f:GetAlpha()
+	M.Fade(f, 0.3, 0.2)
+	local faded = f:GetAlpha()
+	M.Pop(f, 1.5)
+	check("motion: Off stops what runs at its rest, fades at once and makes no pop", after == 1 and faded == 0.3 and f:GetScale() == 1 and M.Count() == 0 and #W.errors == 0 and #W.violations == 0,
+		("%.3f %.3f %.3f"):format(after, faded, f:GetScale()))
+end)
+
+TOC.guard(function()
 	local CK = {}
 	function CK.world(class, spells, o)
 		o = o or {}
@@ -67562,7 +67635,7 @@ function PT.runBuild()
 		local step = nav[3].bottom - nav[4].bottom
 		check("left side: a line and a gap between the fixed rows and the first group", nav[4].text == "Move frames" and nav[5].text == "Look" and gap > step + 5, g(gap) .. " " .. g(step))
 		check("left side: the first page is open, with its title and Reset page", PT.title(W) == PAGES[1].label and PT.button(W, "Reset page") ~= nil)
-		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale", "The game's setup" }),
+		check("left side: the first page's sections are the headers on the right", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Motion", "Game action bars", "Scale", "The game's setup" }),
 			joined(PT.headers(W)))
 		PT.go(W, "Text")
 		check("left side: a click on a tab opens it under the title of its module, with its sections under the module", PT.title(W) == "Nameplates" and PT.page(W, "Level") ~= nil and PT.page(W, "Borders and backgrounds") == nil)
@@ -69071,7 +69144,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1940 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1941 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69745,7 +69818,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 123 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 124 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -69938,9 +70011,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "123 new settings")[1]
+		local link = PT.byText(H, "124 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 123 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 124 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -72638,7 +72711,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1937 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1938 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -73159,7 +73232,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1532 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1533 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -73273,8 +73346,8 @@ function PT.runSetup()
 			for _, row in ipairs(V.ns.SETUP_STEPS[3].rows) do
 				rows[#rows + 1] = row[1] .. ":" .. row[2]
 			end
-			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, the two rows under 65%, and Give back the game's setup under More choices", V.ns.SETUP_STEPS[3].id == "scale"
-				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:c,general.scaleSmall:c,general.giveBack:o", table.concat(rows, ","))
+			check("scaletaint: the Scale step has Custom UI scale, Custom scale, Pixel-perfect scale and Pixels per unit, the two rows under 65%, and Motion and Give back the game's setup under More choices", V.ns.SETUP_STEPS[3].id == "scale"
+				and table.concat(rows, ",") == "general.scaleOn:c,general.scale:c,general.pixelPerfect:c,general.pixelSize:o,general.scaleBelow:c,general.scaleSmall:c,general.motion:o,general.giveBack:o", table.concat(rows, ","))
 			local low, high
 			for _, page in ipairs(V.ns.PAGES) do
 				for _, item in ipairs(page) do
@@ -76815,7 +76888,7 @@ function PT.runCards()
 			end
 		end
 		check("cards: a section is a panel as tall as its header and rows, 12 below the one before", ok and near(W.rectOf(panels[1]) - sl, 16, 0.01), #panels .. " " .. #counts)
-		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Game action bars", "Scale", "The game's setup" }), joined(PT.headers(W)))
+		check("cards: the headers are the sections, as before", joined(PT.headers(W)) == joined({ "Borders and backgrounds", "Bars", "Motion", "Game action bars", "Scale", "The game's setup" }), joined(PT.headers(W)))
 		check("cards: a row stands 32 in from the column", near(W.rectOf(PT.shownRows(W)[1]) - sl, 32, 0.01))
 
 		local before = changedTotal(W)
@@ -76840,7 +76913,7 @@ function PT.runCards()
 		ns.Set("panel.sections", "lines")
 		local lscroll = PT.right(W)
 		check("lines: the same headers, no panel, no count, and a row stands 16 in from the column", #backs(W) == 0 and #heads(W) == 0 and changedTotal(W) == 0
-			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Game action bars, Scale, The game's setup", joined(PT.headers(W)))
+			and near(W.rectOf(PT.shownRows(W)[1]) - W.rectOf(lscroll), 16, 0.01) and joined(PT.headers(W)) == "Borders and backgrounds, Bars, Motion, Game action bars, Scale, The game's setup", joined(PT.headers(W)))
 		ns.Set("panel.sections", "cards")
 		check("lines: and Cards puts the panels back", #backs(W) == #counts and #heads(W) == #counts)
 

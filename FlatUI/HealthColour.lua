@@ -280,7 +280,7 @@ table.insert(X.after.raid, { part = PART, fn = ApplyRaid })
 local LOW_FRAMES = "Low health border"
 local LOW_KINDS = { player = true, pet = true, party = true, partypet = true, raid = true }
 local ENEMY_KINDS = { target = true, focus = true, boss = true, tot = true }
-local PULSE = { low = 0.35, time = 0.45 }
+local PULSE = { low = 0.35, fall = 0.55, beat = 0.15 }
 local RADIUS = { slight = 1, soft = 2 }
 local lows = setmetatable({}, weak)
 
@@ -322,13 +322,13 @@ local function MakeLow(rec)
 	if type(pulse.CreateAnimationGroup) == "function" then
 		local okGroup, group = pcall(pulse.CreateAnimationGroup, pulse)
 		local made = okGroup and group ~= nil and pcall(group.SetLooping, group, "REPEAT")
-		for order, alphas in ipairs({ { 1, PULSE.low }, { PULSE.low, 1 } }) do
+		for order, alphas in ipairs({ { 1, PULSE.low, PULSE.fall, "IN_OUT" }, { PULSE.low, 1, PULSE.beat, "OUT" } }) do
 			local okFade, fade = false, nil
 			if made then
 				okFade, fade = pcall(group.CreateAnimation, group, "Alpha")
 			end
 			made = okFade and fade ~= nil and pcall(fade.SetFromAlpha, fade, alphas[1]) and pcall(fade.SetToAlpha, fade, alphas[2])
-				and pcall(fade.SetDuration, fade, PULSE.time) and pcall(fade.SetOrder, fade, order)
+				and pcall(fade.SetDuration, fade, alphas[3]) and pcall(fade.SetOrder, fade, order) and pcall(fade.SetSmoothing, fade, alphas[4])
 		end
 		if made then
 			beat = group
@@ -371,7 +371,7 @@ local function Beat(low, on)
 	if on then
 		if not Yes(pcall(beat.IsPlaying, beat)) then
 			local now = type(GetTime) == "function" and GetTime() or nil
-			if not (ns.Finite(now) and pcall(beat.Play, beat, false, now % (2 * PULSE.time))) then
+			if not (ns.Finite(now) and pcall(beat.Play, beat, false, now % (PULSE.fall + PULSE.beat))) then
 				pcall(beat.Play, beat)
 			end
 		end
