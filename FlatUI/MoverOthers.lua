@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local ADDON = "MoveAnything"
-local EVERY = 2
+local EVERY, SOON = 2, 0.1
 local KINDS = { pos = "move", forcedLock = "move", scale = "size", width = "size", height = "size", hidden = "hide", alpha = "fade" }
 local MODIFIED = { "pos", "hidden", "scale", "width", "height", "alpha", "frameStrata", "unregisterAllEvents", "groups", "forcedLock", "disableLayerArtwork",
 	"disableLayerBackground", "disableLayerBorder", "disableLayerHighlight", "disableLayerOverlay" }
@@ -30,7 +30,13 @@ local PATTERNS = {
 	{ "^StanceButton%d+$", "StanceBar" }, { "^ShapeshiftButton%d+$", "StanceBar" }, { "^BuffButton%d+$", "BuffFrame" }, { "^DebuffButton%d+$", "DebuffFrame" },
 	{ "^PartyMemberFrame%d$", "PartyFrame" }, { "^PartyMember%dDebuffsMover$", "PartyFrame" }, { "^Boss%dTargetFrame$", "BossTargetFrameContainer" },
 	{ "^BagFrame(%d+)$", "ContainerFrame%1" }, { "^CharacterBag%dSlot$", "BagsBar" }, { "^%a+MicroButton$", "MicroMenuContainer" },
-	{ "^MirrorTimer%d$", "MirrorTimerContainer" },
+	{ "^MirrorTimer%d$", "MirrorTimerContainer" }, { "^UIPanelMover%d$", "UIPanelMover" },
+}
+local PANELS = { "UIPanelMover1", "UIPanelMover2", "UIPanelMover3" }
+local HIDDEN = {
+	bags = "The game's bag windows stay hidden while Flat UI's bags show, so the place and size that addon gives them do not show. Flat UI's bag window keeps a size that addon gives it.",
+	bank = "The game's bank window stays hidden while Flat UI's bank window shows, so the place and size that addon gives it do not show. Flat UI's bank window keeps a size that addon gives it.",
+	both = "The game's bag and bank windows stay hidden while Flat UI's show, so the place and size that addon gives them do not show. Flat UI's windows keep a size that addon gives them.",
 }
 
 local cache = { at = nil, owned = {}, sig = "", told = false, later = false, odd = 0 }
@@ -127,6 +133,7 @@ end
 local function Read()
 	local owned, odd = {}, 0
 	local frames = Frames(rawget(_G, "MADB"))
+	cache.frames = frames
 	if not frames then
 		return owned, odd
 	end
@@ -215,6 +222,34 @@ local function Owned()
 	return cache.owned
 end
 
+local function Panel(name)
+	local attributes = Field(rawget(_G, "UIPanelWindows"), name)
+	return Plain(attributes, "table") and Field(attributes, "area") ~= "full"
+end
+
+local function Entry(frames, name)
+	local entry = Field(frames, name)
+	return entry ~= nil and Kinds(entry) or nil
+end
+
+local function Live(name)
+	local frames = cache.frames
+	if not frames then
+		return nil
+	end
+	local kinds = Field(frames, name) ~= nil and FlatName(name) == name and Entry(frames, name) or nil
+	local bag = name:match("^ContainerFrame(%d+)$")
+	if not kinds and bag then
+		kinds = Entry(frames, "BagFrame" .. bag)
+	end
+	if not kinds and Panel(name) then
+		for _, mover in ipairs(PANELS) do
+			kinds = kinds or Entry(frames, mover)
+		end
+	end
+	return kinds
+end
+
 function ns.OthersOwn(name, kind)
 	if not Plain(name, "string") then
 		return false
@@ -223,11 +258,24 @@ function ns.OthersOwn(name, kind)
 	if not owned then
 		return false
 	end
-	local kinds = owned[name] or owned[name:match("^([^.]+)%.") or ""]
+	local kinds = owned[name] or owned[name:match("^([^.]+)%.") or ""] or (owned.UIPanelMover and Panel(name) and owned.UIPanelMover) or nil
+	if kinds == nil then
+		kinds = Live(name)
+		if kinds and cache.at and Now() - cache.at >= SOON then
+			cache.at = cache.at - EVERY
+		end
+	end
 	return kinds ~= nil and (kind == nil or kinds[kind] == true)
 end
 
+function ns.OthersLoaded()
+	return Owned() ~= nil
+end
+
 local function Label(name)
+	if name == "UIPanelMover" then
+		return "Game windows"
+	end
 	local label = type(ns.MoverLabel) == "function" and ns.MoverLabel(name) or nil
 	local hide = ns.HideFrames
 	if not label and type(hide) == "table" then
@@ -237,10 +285,14 @@ local function Label(name)
 	return label
 end
 
+local function Replaced(name)
+	return type(ns.BagsReplace) == "function" and ns.BagsReplace(name) == true
+end
+
 function ns.OthersList()
 	local list, seen = {}, {}
 	for name in pairs(Owned() or {}) do
-		local label = Label(name)
+		local label = not Replaced(name) and Label(name) or nil
 		if label and not seen[label] then
 			seen[label] = true
 			list[#list + 1] = label
@@ -274,8 +326,19 @@ function ns.OthersStatus()
 	if not Active() then
 		return "Another frame mover is loaded. Flat UI places the frames it places too, as the Movers page asks."
 	end
+	if cache.at then
+		cache.at = cache.at - EVERY
+	end
 	local list = ns.OthersList()
 	local odd = cache.odd > 0 and (" %d of its entries could not be read and are skipped."):format(cache.odd) or ""
+	local bags, bank = false, false
+	for name in pairs(Owned() or {}) do
+		if Replaced(name) then
+			bank, bags = bank or name == "BankFrame", bags or name ~= "BankFrame"
+		end
+	end
+	local hidden = HIDDEN[bags and bank and "both" or bags and "bags" or bank and "bank" or ""]
+	odd = hidden and (odd .. " " .. hidden) or odd
 	if #list == 0 then
 		return "Left to another addon: none of the frames Flat UI places." .. odd
 	end

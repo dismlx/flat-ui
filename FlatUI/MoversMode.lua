@@ -329,7 +329,7 @@ local function Button(parent, text, width, onClick, primary, tip)
 	return button, label
 end
 
-MM.Button, MM.Surface, MM.Text = Button, Surface, Text
+MM.Button, MM.Surface, MM.Text, MM.Tipped = Button, Surface, Text, Tipped
 
 local function Field(parent, width, onEnter)
 	local box = Make("EditBox", parent)
@@ -1047,8 +1047,14 @@ local function Place(x, y)
 end
 
 local function ScaleOf(name)
-	local entry = (Kit().Saved() or {})[name]
-	return type(entry) == "table" and entry.scale and Rounded(entry.scale * 100) or 100
+	return Kit().Percent(name) or 100
+end
+
+local function Range(info)
+	if info and info.kind == "window" then
+		return WINDOW_MIN, WINDOW_MAX
+	end
+	return SCALE_MIN, SCALE_MAX
 end
 
 local function SetScale(percent)
@@ -1059,10 +1065,7 @@ local function SetScale(percent)
 		MM.Refresh(true)
 		return
 	end
-	local low, high = SCALE_MIN, SCALE_MAX
-	if info.kind == "window" then
-		low, high = WINDOW_MIN, WINDOW_MAX
-	end
+	local low, high = Range(info)
 	percent = math.max(low, math.min(high, Rounded(percent / SCALE_STEP) * SCALE_STEP))
 	ns.SetMoverScale({ frame = name }, percent)
 	MM.Refresh(true)
@@ -1174,8 +1177,9 @@ local function BuildInspector()
 	local function FromCursor()
 		local x = Kit().Cursor()
 		local left = Kit().Rect(track)
+		local low, high = Range(S.selected and Kit().Describe(S.selected))
 		if x and left then
-			SetScale(SCALE_MIN + math.max(0, math.min(1, (x - left) / TRACK_W)) * (SCALE_MAX - SCALE_MIN))
+			SetScale(low + math.max(0, math.min(1, (x - left) / TRACK_W)) * (high - low))
 		end
 	end
 	local function Stop()
@@ -1302,7 +1306,8 @@ function MM.Refresh(force)
 		if force or not ui.scale:HasFocus() then
 			ui.scale:SetText(percent .. "%")
 		end
-		ui.trackBar:SetWidth(math.max(1, TRACK_W * (percent - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)))
+		local low, high = Range(info)
+		ui.trackBar:SetWidth(math.max(1, TRACK_W * (percent - low) / (high - low)))
 		ui.track:EnableMouse(not info.noScale)
 		ui.trackBar:SetShown(not info.noScale)
 	end

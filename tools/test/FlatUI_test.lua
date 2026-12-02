@@ -43289,7 +43289,7 @@ TOC.guard(function()
 	W.drag("Error text", 400, 700)
 	W.combat = true
 	W.fire("PLAYER_REGEN_DISABLED")
-	check("combat starts: the handles and the bar are closed, and the player is told", #W.shownHandles() == 0 and not W.textFrame("Movers").shown and outText(W) == "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block.\nFlat UI: Movers pause for combat.", outText(W))
+	check("combat starts: the handles and the bar are closed, and the player is told", #W.shownHandles() == 0 and not W.textFrame("Movers").shown and outText(W) == "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size, and so does the grip at the corner of a window's box. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block.\nFlat UI: Movers pause for combat.", outText(W))
 	check("combat starts: the position that was saved stays", pts(W, W.env.UIErrorsFrame) == "TOP>UIParent:TOP -304,-320 @1")
 	W.out = {}
 	W.slash("move")
@@ -47441,7 +47441,7 @@ TOC.guard(function()
 	local on = mw({ saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }) })
 	on.slash("move")
 	check("movers on, tooltip fixed: the command opens the handles and says how to move things", #on.shownHandles() > 0 and on.out[2] == nil
-		and on.out[1] == "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block.", #on.shownHandles() .. " " .. table.concat(on.out, "|"))
+		and on.out[1] == "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size, and so does the grip at the corner of a window's box. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block.", #on.shownHandles() .. " " .. table.concat(on.out, "|"))
 	check("movers off: no violation", allClean(W) and allClean(cursor) and allClean(off), problems(W))
 end)
 
@@ -49424,6 +49424,333 @@ TOC.guard(function()
 		and allClean(O), g(scaleOf(O, "QuestFrame")) .. problems(O))
 end)
 
+local MA = {}
+function MA.world(options, frames, prep)
+	return windowWorld(function(W)
+		W.loadedAddons.MoveAnything = true
+		W.env.MADB = TOC.MA.data(frames or {})
+		W.env.MovAny = {}
+		if prep then
+			prep(W)
+		end
+	end, { character = "Mara - Realm", saved = opt(options) })
+end
+function MA.defaults(extra)
+	local options = { ["bags.enabled"] = false, ["movers.keepSpots"] = "reset", ["movers.editMode"] = false }
+	for key, value in pairs(extra or {}) do
+		options[key] = value
+	end
+	return options
+end
+function MA.together()
+	return { ["bags.enabled"] = false, ["movers.sizeScope"] = "all", ["movers.windowSize"] = 120, ["movers.editMode"] = false }
+end
+function MA.fitted(W)
+	W.env.UIPanelWindows.LegacySystemFrame.checkFit = 1
+end
+function MA.sizes(W, name, scale)
+	W.env.MADB.profiles.Mine.frames[name] = { name = name, scale = scale }
+	W.blizzard(function() W.env[name]:SetScale(scale) end)
+end
+function MA.lock(W, name, scale)
+	local raw = W.rawOf[W.env[name]]
+	local base = raw.SetScale
+	raw.SetScale = function(self, value)
+		base(self, value)
+		if math.abs(raw.scale - scale) > 1e-6 then
+			base(self, scale)
+		end
+	end
+end
+function MA.rect(W, frame)
+	local l, b, w, h = W.rectOf(frame)
+	return ("%s,%s %sx%s"):format(g(l), g(b), g(w), g(h))
+end
+function MA.grip(W, label)
+	local box = W.handle(label)
+	for _, f in ipairs(box and W.addonFrames or {}) do
+		local raw = W.rawOf[f]
+		if raw.parent == box and raw.width == 18 and raw.height == 18 then
+			return f, box
+		end
+	end
+	return nil, box
+end
+function MA.size(W, label, dx, dy, button)
+	local grip, box = MA.grip(W, label)
+	local l, b, w = W.rectOf(box)
+	local x, y = l + w - 6, b + 6
+	W.pressAt(x, y, button or "LeftButton", grip)
+	W.cursor = { x + dx, y + dy }
+	W.update(1 / 60)
+	return grip, box
+end
+
+TOC.guard(function()
+	for _, name in ipairs({ "CharacterFrame", "LegacySystemFrame" }) do
+		local W = MA.world(MA.together(), nil, MA.fitted)
+		W.openWindow(name)
+		local opened = scaleOf(W, name)
+		MA.sizes(W, name, 1.3)
+		W.update(1 / 60)
+		local soon = scaleOf(W, name)
+		W.run(3, 0.25)
+		local later = scaleOf(W, name)
+		W.openWindow("FriendsFrame")
+		W.run(1, 0.25)
+		check(("MoveAnything, every window together: %s that addon sizes for the first time keeps that size on the next frame, seconds later and when another window opens, which gets the size of every window")
+			:format(name == "CharacterFrame" and "a window" or "a window the game fits to the screen"),
+			near(opened, 1.2) and near(soon, 1.3) and near(later, 1.3) and near(scaleOf(W, name), 1.3) and near(scaleOf(W, "FriendsFrame"), 1.2) and allClean(W),
+			g(opened) .. " " .. g(soon) .. " " .. g(later) .. " " .. g(scaleOf(W, name)) .. " " .. g(scaleOf(W, "FriendsFrame")) .. problems(W))
+	end
+end)
+
+TOC.guard(function()
+	local W = MA.world(MA.together(), nil, MA.fitted)
+	W.openWindow("LegacySystemFrame")
+	W.run(3, 0.25)
+	MA.sizes(W, "LegacySystemFrame", 1.3)
+	MA.lock(W, "LegacySystemFrame", 1.3)
+	W.run(3, 0.25)
+	W.closeWindow("LegacySystemFrame")
+	W.fit("LegacySystemFrame", 1)
+	W.openWindow("LegacySystemFrame")
+	W.run(1, 0.25)
+	check("MoveAnything, every window together: Flat UI puts no hook on the size of a window while that addon is loaded, so the size that addon holds stays when the game fits the window again",
+		rawget(W.env.LegacySystemFrame, "SetScale") == nil and near(scaleOf(W, "LegacySystemFrame"), 1.3) and allClean(W), g(scaleOf(W, "LegacySystemFrame")) .. problems(W))
+end)
+
+TOC.guard(function()
+	local W = MA.world(MA.together(), { CharacterFrame = { name = "CharacterFrame", scale = 1.3 } }, function(W)
+		W.rawOf[W.env.CharacterFrame].scale = 1.3
+	end)
+	W.openWindow("CharacterFrame")
+	W.openWindow("FriendsFrame")
+	W.run(2, 0.25)
+	check("MoveAnything, every window together, after a reload: a window that addon sized keeps its size, another window gets the size of every window, and neither gets a hook of Flat UI's on its size",
+		near(scaleOf(W, "CharacterFrame"), 1.3) and near(scaleOf(W, "FriendsFrame"), 1.2) and rawget(W.env.CharacterFrame, "SetScale") == nil and rawget(W.env.FriendsFrame, "SetScale") == nil
+		and allClean(W), g(scaleOf(W, "CharacterFrame")) .. " " .. g(scaleOf(W, "FriendsFrame")) .. problems(W))
+end)
+
+TOC.guard(function()
+	local function sized()
+		local W = MA.world(MA.defaults())
+		W.openWindow("CharacterFrame")
+		pull(W, "CharacterFrame", { 200, 900 }, { 500, 700 }, true)
+		W.ns.SetMoverScale({ frame = "CharacterFrame" }, 110)
+		W.run(3.25, 0.25)
+		return W
+	end
+	local W = sized()
+	MA.sizes(W, "CharacterFrame", 1.3)
+	W.run(1, 0.25)
+	local soon = scaleOf(W, "CharacterFrame")
+	W.closeWindow("CharacterFrame")
+	W.run(3, 0.25)
+	W.openWindow("CharacterFrame")
+	W.run(1, 0.25)
+	local C = sized()
+	MA.sizes(C, "CharacterFrame", 1.3)
+	C.closeWindow("CharacterFrame")
+	check("MoveAnything with Flat UI's defaults: a window Flat UI moved and sized to 110% keeps the size that addon gives it a second later, after it closes and opens again, and when it closes at once",
+		near(soon, 1.3) and near(scaleOf(W, "CharacterFrame"), 1.3) and near(scaleOf(C, "CharacterFrame"), 1.3) and entry(W, "CharacterFrame") == nil and allClean(W) and allClean(C),
+		g(soon) .. " " .. g(scaleOf(W, "CharacterFrame")) .. " " .. g(scaleOf(C, "CharacterFrame")) .. problems(W) .. problems(C))
+end)
+
+TOC.guard(function()
+	local W = MA.world(MA.defaults())
+	W.openWindow("CharacterFrame")
+	local grip, corner = gripOf(W, "CharacterFrame"), cornerOf(W, "CharacterFrame")
+	MA.sizes(W, "CharacterFrame", 1.3)
+	W.run(1, 0.25)
+	local hidden = grip ~= nil and corner ~= nil and not W.rawOf[grip].shown and not W.rawOf[corner].shown
+	local x, y = cornerPoint(W, "CharacterFrame")
+	W.pressAt(x, y, "LeftButton", corner)
+	W.cursor = { x + 60, y - 60 }
+	W.update(1 / 60)
+	W.releaseAt("LeftButton")
+	pull(W, "CharacterFrame", { 200, 900 }, { 400, 800 }, true)
+	check("MoveAnything with Flat UI's defaults: once that addon sizes an open window, Flat UI's title bar and corner grip on it hide, and a press where they were neither sizes nor moves it",
+		hidden and near(scaleOf(W, "CharacterFrame"), 1.3) and entry(W, "CharacterFrame") == nil and has(W.status(), "Character cannot be dragged: another addon places it.") and allClean(W),
+		tostring(hidden) .. " " .. g(scaleOf(W, "CharacterFrame")) .. problems(W))
+end)
+
+TOC.guard(function()
+	local W = MA.world(MA.defaults(), { CharacterFrame = { name = "CharacterFrame", scale = 1.3, pos = { "TOPLEFT", "UIParent", "TOPLEFT", 40, -40 } } })
+	W.openWindow("CharacterFrame")
+	W.gamePlaces("CharacterFrame", "TOPLEFT", 40 / 1.3, -40 / 1.3)
+	W.blizzard(function() W.env.CharacterFrame:SetScale(1.3) end)
+	W.openWindow("FriendsFrame")
+	W.run(1, 0.25)
+	local C = MA.world(MA.defaults())
+	C.openWindow("CharacterFrame")
+	C.gamePlaces("CharacterFrame", "TOPLEFT", 40, -40)
+	C.openWindow("FriendsFrame")
+	C.run(1, 0.25)
+	check("MoveAnything with Flat UI's defaults: Open windows under the unit frames leaves a window that addon places over the player frame where it is, and still lowers another window there",
+		pts(W, W.env.CharacterFrame) == "TOPLEFT>UIParent:TOPLEFT 30.7692,-30.7692 @1.3" and pts(C, C.env.CharacterFrame) == "TOPLEFT>UIParent:TOPLEFT 40,-116 @1" and allClean(W) and allClean(C),
+		pts(W, W.env.CharacterFrame) .. " " .. pts(C, C.env.CharacterFrame))
+end)
+
+TOC.guard(function()
+	local W = MA.world(MA.together(), { UIPanelMover1 = { name = "UIPanelMover1", scale = 1.3 } })
+	W.openWindow("CharacterFrame")
+	W.blizzard(function() W.env.CharacterFrame:SetScale(1.3) end)
+	W.update(1 / 60)
+	W.run(3, 0.25)
+	check("MoveAnything: a window that addon sizes with its mover for the game's windows keeps that size and gets no title bar of Flat UI's, and /flatui status names the game's windows",
+		near(scaleOf(W, "CharacterFrame"), 1.3) and gripOf(W, "CharacterFrame") == nil and has(W.status(), "Left to another addon: 1 frame: Game windows.") and allClean(W),
+		g(scaleOf(W, "CharacterFrame")) .. " " .. W.status())
+end)
+
+TOC.guard(function()
+	local W = MA.world(MA.defaults())
+	W.openWindow("CharacterFrame")
+	MA.sizes(W, "CharacterFrame", 1.3)
+	check("MoveAnything: /flatui status names a window that addon sizes as soon as it saves it", has(W.status(), "Left to another addon: 1 frame: Character."), W.status())
+end)
+
+TOC.guard(function()
+	local W = MA.world({}, { BagFrame1 = { name = "BagFrame1", scale = 1.2, pos = { "BOTTOMRIGHT", "UIParent", "BOTTOMRIGHT", -100, 100 } } })
+	local said = table.concat(W.out, "|")
+	W.ns.BagsToggle()
+	W.flush()
+	local bags
+	for _, f in ipairs(W.addonFrames) do
+		if W.rawOf[f].madeName == "FlatUIBags" then
+			bags = f
+		end
+	end
+	W.env.MADB.profiles.Mine.frames.FlatUIBags = { name = "FlatUIBags", scale = 1.3 }
+	if bags then
+		W.blizzard(function() bags:SetScale(1.3) end)
+	end
+	W.run(3, 0.25)
+	W.ns.BagsToggle()
+	W.flush()
+	W.ns.BagsToggle()
+	W.flush()
+	W.slash("move")
+	W.slash("move")
+	check("MoveAnything with Flat UI's bags: a game bag window that addon sizes is not named as left to it, /flatui status says Flat UI's bags show in its place, and Flat UI's bag window keeps the size that addon gives it",
+		has(W.status(), "Left to another addon: 1 frame: Flat UI bags. The game's bag windows stay hidden while Flat UI's bags show, so the place and size that addon gives them do not show. "
+			.. "Flat UI's bag window keeps a size that addon gives it.") and not has(said, "Bag") and bags ~= nil and near(W.rawOf[bags].scale, 1.3) and allClean(W), said .. " " .. W.status())
+end)
+
+TOC.guard(function()
+	local W = windowWorld(nil, { saved = opt(MA.defaults()) })
+	W.openWindow("CharacterFrame")
+	W.slash("move")
+	local S, ui = W.ns.MoversMode.State()
+	local grip, box = MA.grip(W, "Character")
+	local raw = grip and W.rawOf[grip]
+	check("move mode: the box of an open window has a grip 18 square at its bottom right corner that takes the mouse, and the box of a HUD frame has none",
+		raw ~= nil and raw.mouse == true and raw.points[1] ~= nil and raw.points[1][1] == "BOTTOMRIGHT" and raw.points[1][3] == "BOTTOMRIGHT" and MA.grip(W, "Error text") == nil, tostring(grip))
+	local said = {}
+	W.env.GameTooltip = { SetOwner = function() said = {} end, SetText = function(_, text) said[#said + 1] = text end, AddLine = function(_, text) said[#said + 1] = text end,
+		Show = function() end, Hide = function() end, IsOwned = function() return true end }
+	local lit, unlit
+	if raw and raw.scripts.OnEnter and raw.scripts.OnLeave then
+		raw.scripts.OnEnter(grip)
+		lit = S.hover
+		raw.scripts.OnLeave(grip)
+		unlit = S.hover
+	end
+	check("move mode: pointing at the grip says what it does and keeps its box lit, as pointing at the box does",
+		table.concat(said, "|") == "Window size|Drag to size the window, from 60% to 150%. Double-click for 100%." and lit == "CharacterFrame" and unlit == nil,
+		table.concat(said, "|") .. " " .. tostring(lit) .. " " .. tostring(unlit))
+	MA.size(W, "Character", 95.25, -95.25)
+	local left, top = topLeft(W, "CharacterFrame")
+	local held = { scale = scaleOf(W, "CharacterFrame"), box = MA.rect(W, box), window = MA.rect(W, W.env.CharacterFrame), text = box.fonts[1].text, inspector = ui.scale:GetText() }
+	check("move mode: dragging the grip sizes the window in steps of 5% with its top left corner where it was, and the box, its label and the inspector's Scale follow it",
+		near(held.scale, 1.25) and held.box == held.window and near(left, 16) and near(top, 964) and held.text == "Character 125%" and held.inspector == "125%",
+		g(held.scale) .. " " .. held.box .. " " .. held.window .. " " .. tostring(held.text) .. " " .. held.inspector)
+	W.releaseAt("LeftButton")
+	local e = entry(W, "CharacterFrame")
+	check("move mode: letting go of the grip saves the spot and 125% as the inspector's Scale does, in one Undo step",
+		e ~= nil and e.point == "TOPLEFT" and near(e.x, 16) and near(e.y, -116) and near(e.scale or 1, 1.25) and ui.scale:GetText() == "125%" and #S.undo == 1
+		and MA.rect(W, box) == MA.rect(W, W.env.CharacterFrame), e and (e.point .. " " .. g(e.x) .. "," .. g(e.y) .. " " .. tostring(e.scale)) .. " " .. #S.undo or "no entry")
+	W.ns.MoversMode.Undo()
+	check("move mode: one Undo puts the window back at 100% where the game has it", e ~= nil and entry(W, "CharacterFrame") == nil and near(scaleOf(W, "CharacterFrame"), 1)
+		and pts(W, W.env.CharacterFrame) == HOME, pts(W, W.env.CharacterFrame))
+	W.ns.MoversMode.Select("CharacterFrame")
+	local track = W.rawOf[ui.track]
+	W.cursor = { W.rectOf(ui.track) + 40, 500 }
+	track.scripts.OnMouseDown(ui.track, "LeftButton")
+	track.scripts.OnMouseUp(ui.track, "LeftButton")
+	check("move mode: the Scale track of a window runs from 60% to 150%, so its middle is 105%", entry(W, "CharacterFrame") ~= nil and near(entry(W, "CharacterFrame").scale or 1, 1.05),
+		tostring(entry(W, "CharacterFrame") and entry(W, "CharacterFrame").scale))
+	MA.size(W, "Character", 2000, -2000)
+	W.releaseAt("LeftButton")
+	local big = scaleOf(W, "CharacterFrame")
+	MA.size(W, "Character", -2000, 2000)
+	W.releaseAt("LeftButton")
+	local small = scaleOf(W, "CharacterFrame")
+	check("move mode: the grip stops at 150% and at 60%, as the inspector's Scale does for a window", near(big, 1.5) and near(small, 0.6), g(big) .. " " .. g(small))
+	grip = MA.grip(W, "Character")
+	raw = grip and W.rawOf[grip]
+	if raw and raw.scripts.OnDoubleClick then
+		raw.scripts.OnDoubleClick(grip, "LeftButton")
+	end
+	local kept = entry(W, "CharacterFrame")
+	check("move mode: a double-click on the grip puts the window back at 100% and keeps its spot", near(small, 0.6) and near(scaleOf(W, "CharacterFrame"), 1) and kept ~= nil and kept.scale == nil
+		and W.handleText("Character") == "Character", g(scaleOf(W, "CharacterFrame")) .. " " .. tostring(W.handleText("Character")))
+	MA.size(W, "Character", 0, 0, "RightButton")
+	W.releaseAt("RightButton")
+	check("move mode: a right-click on the grip puts the window back where the game has it, as a right-click on its box does", kept ~= nil and entry(W, "CharacterFrame") == nil
+		and pts(W, W.env.CharacterFrame) == HOME and allClean(W), pts(W, W.env.CharacterFrame) .. problems(W))
+end)
+
+TOC.guard(function()
+	local W = windowWorld(nil, { saved = opt(MA.defaults()) })
+	W.openWindow("CharacterFrame")
+	W.openWindow("FriendsFrame")
+	W.gamePlaces("FriendsFrame", "TOPLEFT", 600, -116)
+	W.slash("move")
+	local S = W.ns.MoversMode.State()
+	W.ns.MoversMode.Select("CharacterFrame")
+	W.ns.MoversMode.Toggle("FriendsFrame")
+	local friends = MA.rect(W, W.env.FriendsFrame)
+	MA.size(W, "Character", 95.25, -95.25)
+	W.releaseAt("LeftButton")
+	local sized = scaleOf(W, "CharacterFrame")
+	W.drag("Character", 100, 300)
+	check("move mode: with two boxes selected the grip sizes its own window only and both stay selected, and a drag of the box still moves both",
+		near(sized, 1.25) and near(scaleOf(W, "FriendsFrame"), 1) and MA.rect(W, W.env.FriendsFrame) ~= friends and S.chosen.CharacterFrame == true and S.chosen.FriendsFrame == true
+		and near(select(2, W.rectOf(W.env.CharacterFrame)), 300) and allClean(W), g(sized) .. " " .. friends .. " " .. MA.rect(W, W.env.FriendsFrame) .. problems(W))
+	W.slash("grab")
+	local grip = MA.grip(W, "Character")
+	check("move mode: while a frame is being picked the grip takes no mouse, as the box does", grip ~= nil and W.rawOf[grip].mouse == false, tostring(grip))
+end)
+
+TOC.guard(function()
+	local W = windowWorld(nil, { saved = opt(MA.together()) })
+	W.openWindow("CharacterFrame")
+	W.openWindow("FriendsFrame")
+	W.gamePlaces("FriendsFrame", "TOPLEFT", 500, -96)
+	W.slash("move")
+	local _, ui = W.ns.MoversMode.State()
+	W.ns.MoversMode.Select("CharacterFrame")
+	local read, label = ui.scale:GetText(), W.handleText("Character")
+	ui.scale:SetText("110")
+	W.rawOf[ui.scale].scripts.OnEnterPressed(ui.scale)
+	check("move mode, every window together: the inspector's Scale and the box of a window read Size of every window, and setting Scale sets it for every window",
+		read == "120%" and label == "Character 120%" and W.ns.Get("movers.windowSize") == 110 and near(scaleOf(W, "CharacterFrame"), 1.1) and near(scaleOf(W, "FriendsFrame"), 1.1)
+		and ui.scale:GetText() == "110%" and W.handleText("Character") == "Character 110%" and allClean(W),
+		read .. " " .. tostring(label) .. " " .. tostring(W.ns.Get("movers.windowSize")) .. " " .. g(scaleOf(W, "CharacterFrame")) .. " " .. ui.scale:GetText() .. problems(W))
+	W.keys = { ctrl = true }
+	W.wheel("Character", 1)
+	W.keys = {}
+	W.update(0.2)
+	local wheeled = ui.scale:GetText()
+	MA.size(W, "Character", 200, -200)
+	W.releaseAt("LeftButton")
+	local size = W.ns.Get("movers.windowSize")
+	check("move mode, every window together: Ctrl and scroll and the grip set Size of every window too, and the inspector follows", wheeled == "115%" and size > 115
+		and near(scaleOf(W, "CharacterFrame"), size / 100) and near(scaleOf(W, "FriendsFrame"), size / 100) and ui.scale:GetText() == size .. "%" and allClean(W),
+		wheeled .. " " .. tostring(size) .. " " .. g(scaleOf(W, "FriendsFrame")) .. " " .. ui.scale:GetText() .. problems(W))
+end)
+
 TOC.guard(function()
 	local W = windowWorld(nil, { saved = opt({ ["movers.sizeScope"] = "all", ["movers.windowSize"] = 120 }) })
 	W.openWindow("HelpFrame")
@@ -50936,7 +51263,7 @@ end
 local function titles()
 local mwBefore, entry, pts = suiteKit.mwBefore, suiteKit.entry, suiteKit.pts
 local allClean, problems, outText = suiteKit.allClean, suiteKit.problems, suiteKit.outText
-local HOW = "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block."
+local HOW = "Flat UI: Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size, and so does the grip at the corner of a window's box. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block."
 local HOME = "TOPLEFT>UIParent:TOPLEFT 16,-116 @1"
 local function frameAt(W, name, point)
 	for _, f in ipairs(W.addonFrames) do
