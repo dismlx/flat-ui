@@ -1,1 +1,1 @@
-Flat UI 0.5.60 for WoW: Forever · [Download](https://github.com/dismlx/flat-ui/releases/latest) · [Changelog](https://github.com/dismlx/flat-ui/blob/main/CHANGELOG.md) · [Source and licence](https://github.com/dismlx/flat-ui)
+Flat UI 0.5.61 for WoW: Forever · [Download](https://github.com/dismlx/flat-ui/releases/latest) · [Changelog](https://github.com/dismlx/flat-ui/blob/main/CHANGELOG.md) · [Source and licence](https://github.com/dismlx/flat-ui)

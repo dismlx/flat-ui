@@ -12084,7 +12084,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.60" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.61" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -59933,6 +59933,188 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local CK = {}
+	function CK.world(class, spells, o)
+		o = o or {}
+		local options = { ["trackers.click"] = "none", ["charges.enabled"] = false, ["bags.enabled"] = false }
+		for k, v in pairs(o.options or {}) do
+			options[k] = v
+		end
+		local W = newWorld({ trackers = true, saved = { options = options } })
+		W.addLine({ name = class })
+		for _, row in ipairs(spells) do
+			W.addSpell(row[1], { name = row[2], icon = row[3] or (200000 + row[1]), base = 0 })
+		end
+		W.au.unit.player = { class = class, name = "Ann", guid = "Player-1-00000002", level = 60 }
+		W.au.unit.target = { name = "Mob", attack = true, guid = "Creature-0-1-1-1-1234-0002" }
+		if o.prep then
+			o.prep(W)
+		end
+		W.login()
+		W.flush()
+		CK.step(W, 0.3)
+		return W
+	end
+	function CK.step(W, seconds)
+		for _ = 1, math.max(1, math.floor((seconds or 0.1) / 0.1 + 0.5)) do
+			W.advance(0.1)
+			W.frameUpdate(0.1)
+		end
+	end
+	function CK.states(P)
+		local out = {}
+		for _, st in ipairs(P.states or {}) do
+			out[#out + 1] = st.key .. ":" .. st.state .. (st.next and "+next" or "") .. (st.blocked and ("!" .. st.blocked) or "")
+		end
+		return table.concat(out, " ")
+	end
+	function CK.order(C)
+		local names = {}
+		for _, family in ipairs(C.Order()) do
+			names[#names + 1] = C.Label(family)
+		end
+		return table.concat(names, ", ")
+	end
+	function CK.ok(W)
+		return #W.errors == 0 and #W.violations == 0
+	end
+	function CK.why(W)
+		return table.concat(W.violations, " | "):sub(1, 300) .. " || " .. table.concat(W.errors, " | "):sub(1, 400)
+	end
+	function CK.cells(W, R)
+		local out = {}
+		for index = 1, 8 do
+			local cell = R.cells[index]
+			if cell and W.rawOf[cell.button].shown then
+				out[#out + 1] = tostring(W.rawOf[cell.button].attributes and W.rawOf[cell.button].attributes.spell1 or cell.button:GetAttribute("spell1"))
+			end
+		end
+		return table.concat(out, ", ")
+	end
+
+	local Q = CK.world("WARLOCK", {})
+	local made = 0
+	for _, proxy in ipairs(Q.addonFrames) do
+		local raw = Q.rawOf[proxy]
+		if raw and raw.source and (raw.source:find("Shaman", 1, true) or raw.source:find("Warrior", 1, true) or raw.source:find("ClassPanel", 1, true) or raw.source:find("ClassButtons", 1, true)) then
+			made = made + 1
+		end
+	end
+	Q.fire("SPELLS_CHANGED")
+	Q.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 10448)
+	check("class tools: quiet: a warlock with Shaman and Warrior tools on makes no frame for them, saves nothing for them, and status says they are not used",
+		made == 0 and Q.env.FlatUICharDB.shaman == nil and Q.env.FlatUICharDB.warrior == nil and Q.ns.Shaman.Panel.frame == nil and Q.ns.Warrior.Panel.frame == nil
+		and has(Q.status(), "Shaman: not used, your character is not a shaman.") and has(Q.status(), "Warrior: not used, your character is not a warrior.") and CK.ok(Q),
+		tostring(made) .. " " .. CK.why(Q))
+
+	local S = CK.world("SHAMAN", { { 10432, "Lightning Shield" }, { 10448, "Flame Shock" }, { 17364, "Stormstrike" }, { 10414, "Earth Shock" }, { 408507, "Lava Lash" },
+		{ 10438, "Searing Totem" }, { 25361, "Strength of Earth Totem" }, { 10497, "Mana Spring Totem" }, { 10614, "Windfury Totem" }, { 16362, "Windfury Weapon" },
+		{ 16342, "Flametongue Weapon" }, { 16316, "Rockbiter Weapon" }, { 15208, "Lightning Bolt" } })
+	local SH = S.ns.Shaman
+	check("shaman: default order: a shaman who knows them sees Lightning Shield, Flame Shock, Stormstrike, Earth Shock and Lava Lash, saved for the character; Maelstrom Weapon waits in the list",
+		CK.order(SH) == "Lightning Shield, Flame Shock, Stormstrike, Earth Shock, Lava Lash" and S.env.FlatUICharDB.shaman ~= nil
+		and has(S.ns.ShamanSpellLines()[6][2], "Maelstrom Weapon: off"), CK.order(SH))
+	check("shaman: with nothing up, Lightning Shield is missing and the next to cast, Flame Shock missing, and the strikes and shocks ready",
+		CK.states(SH.Panel) == "lightningshield:missing+next flameshock:missing stormstrike:ready earthshock:ready lavalash:ready" and S.rawOf[SH.Panel.frame].shown and CK.ok(S),
+		CK.states(SH.Panel) .. " " .. CK.why(S))
+	S.au.auras[10432] = { name = "Lightning Shield", duration = 600, expires = S.now + 500, applications = 3 }
+	S.au.unitAuras.target = { [10448] = { name = "Flame Shock", duration = 12, expires = S.now + 8, harmful = true, mine = true } }
+	S.fire("UNIT_AURA", "target", {})
+	S.fire("UNIT_AURA", "player", {})
+	CK.step(S, 0.2)
+	check("shaman: with Lightning Shield on you and your Flame Shock on the target, both are lit and Stormstrike is the next to cast",
+		CK.states(SH.Panel) == "lightningshield:on flameshock:on stormstrike:ready+next earthshock:ready lavalash:ready", CK.states(SH.Panel))
+	S.sp.data[17364].cd = { active = true, gcd = false, enabled = true, start = S.now, duration = 20 }
+	S.fire("SPELL_UPDATE_COOLDOWN")
+	CK.step(S, 0.2)
+	local storm = SH.Panel.states[3]
+	check("shaman: Stormstrike cooling shows its seconds and hands the next to Earth Shock",
+		CK.states(SH.Panel) == "lightningshield:on flameshock:on stormstrike:cooling earthshock:ready+next lavalash:ready" and storm.left > 19 and storm.left <= 20,
+		CK.states(SH.Panel) .. " " .. tostring(storm.left))
+	S.combat = true
+	S.au.hidden = true
+	S.fire("PLAYER_REGEN_DISABLED")
+	S.au.unitAuras.target = {}
+	S.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-2", 10448)
+	CK.step(S, 0.2)
+	check("shaman: in a fight, where the game hides auras, a Flame Shock you cast counts as on from your cast", SH.Panel.states[2].state == "on" and SH.Panel.states[2].guess == true and CK.ok(S),
+		CK.states(SH.Panel) .. " " .. CK.why(S))
+	S.combat = false
+	S.au.hidden = false
+	S.fire("PLAYER_REGEN_ENABLED")
+	CK.step(S, 0.2)
+	local T = SH.Tools
+	check("shaman: the button row casts Searing, Strength of Earth, Mana Spring and Windfury Totem, Windfury Weapon and Lightning Shield, and shows in /flatui move",
+		CK.cells(S, T) == "Searing Totem, Strength of Earth Totem, Mana Spring Totem, Windfury Totem, Windfury Weapon, Lightning Shield" and S.ns.ShamanShownTools() == true
+		and S.ns.ShamanShownPanel() == true and CK.ok(S), CK.cells(S, T) .. " " .. CK.why(S))
+	T.Cycle(T.cells[5].slot)
+	check("shaman: a right-click on the imbue button out of a fight puts the next imbue you know on it, kept for the character",
+		has(CK.cells(S, T), "Flametongue Weapon") and S.env.FlatUICharDB.shaman.choice["FlatUIShamanTools:imbue"] == "flametongue", CK.cells(S, T))
+	S.au.totems[1] = { name = "Searing Totem", start = S.now, duration = 55 }
+	S.fire("PLAYER_TOTEM_UPDATE", 1)
+	local fire = T.cells[1].look
+	check("shaman: a Searing Totem you have down shows its time left on its button, the empty Earth button is dim",
+		S.rawOf[fire.count].text == "55" and S.rawOf[T.cells[2].look.icon].alpha < 1, tostring(S.rawOf[fire.count].text) .. " " .. tostring(S.rawOf[T.cells[2].look.icon].alpha))
+	S.change("shaman.totems", false)
+	S.flush()
+	check("shaman: A button for each element off leaves only the imbue and shield buttons", CK.cells(S, T) == "Flametongue Weapon, Lightning Shield", CK.cells(S, T))
+	check("shaman: status names the panel and the buttons", has(S.status(), "Shaman: priority panel: Lightning Shield, Flame Shock, Stormstrike, Earth Shock, Lava Lash.")
+		and has(S.status(), "Shaman: buttons: Weapon imbue Flametongue Weapon, Shield Lightning Shield."), tostring(S.status()))
+
+	local R = CK.world("WARRIOR", { { 25289, "Battle Shout" }, { 11597, "Sunder Armor" }, { 11574, "Rend" }, { 21553, "Mortal Strike" }, { 11585, "Overpower" },
+		{ 20662, "Execute" }, { 25286, "Heroic Strike" }, { 2457, "Battle Stance" }, { 71, "Defensive Stance" }, { 2458, "Berserker Stance" } },
+		{ options = { ["trackers.enabled"] = false }, prep = function(W)
+			W.au.forms = { { 132349, true, 2457 }, { 132341, false, 71 }, { 132275, false, 2458 } }
+			W.sp.usable[11585] = { false, false }
+			W.sp.usable[20662] = { false, true }
+		end })
+	local WR = R.ns.Warrior
+	check("warrior: default order: Battle Shout, Sunder Armor, Rend, Mortal Strike, Overpower and Execute, those known",
+		CK.order(WR) == "Battle Shout, Sunder Armor, Rend, Mortal Strike, Overpower, Execute", CK.order(WR))
+	check("warrior: with nothing up, Battle Shout is next; Overpower and Execute wait until the game makes them usable",
+		CK.states(WR.Panel) == "battleshout:missing+next sunder:missing rend:missing mortalstrike:ready overpower:waiting execute:waiting" and CK.ok(R),
+		CK.states(WR.Panel) .. " " .. CK.why(R))
+	R.au.auras[25289] = { name = "Battle Shout", duration = 120, expires = R.now + 100 }
+	R.au.unitAuras.target = { [11597] = { name = "Sunder Armor", duration = 30, expires = R.now + 25, harmful = true, mine = false, applications = 3 } }
+	R.sp.usable[11585] = { true, false }
+	R.fire("UNIT_AURA", "target", {})
+	R.fire("UNIT_AURA", "player", {})
+	R.fire("SPELL_UPDATE_USABLE")
+	CK.step(R, 0.2)
+	local sunder = WR.Panel.states[2]
+	check("warrior: anyone's Sunder Armor counts: three stacks of five is still building and the next to cast; Overpower lights as the game makes it usable",
+		CK.states(WR.Panel) == "battleshout:on sunder:stacking+next rend:missing mortalstrike:ready overpower:ready execute:waiting" and sunder.stacks == 3
+		and R.rawOf[WR.Panel.recs[2].count].text == "3", CK.states(WR.Panel) .. " " .. tostring(R.rawOf[WR.Panel.recs[2].count].text))
+	R.au.forms = { { 132349, false, 2457 }, { 132341, true, 71 }, { 132275, false, 2458 } }
+	R.fire("UPDATE_SHAPESHIFT_FORM")
+	CK.step(R, 0.2)
+	check("warrior: in Defensive Stance, Overpower and Execute need Battle Stance: marked Bat in red and never the next to cast; Rend works in both",
+		has(CK.states(WR.Panel), "overpower:ready!Battle Stance") and has(CK.states(WR.Panel), "execute:waiting!Battle Stance") and not has(CK.states(WR.Panel), "rend:missing!")
+		and R.rawOf[WR.Panel.recs[5].mark].text == "Bat", CK.states(WR.Panel))
+	check("warrior: the rage bar under the panel has a mark at each cost of its spells and Heroic Strike's", has(R.status(), "Warrior: rage marks at 5, 10, 15, 30.")
+		and R.rawOf[WR.Rage.bar].shown, tostring(R.status()))
+	local B = WR.Tools
+	check("warrior: the button row casts the three stances and Battle Shout, the stance you are in lit",
+		CK.cells(R, B) == "Battle Stance, Defensive Stance, Berserker Stance, Battle Shout" and R.rawOf[B.cells[2].look.auto].shown and not R.rawOf[B.cells[1].look.auto].shown
+		and R.ns.WarriorShownTools() == true and CK.ok(R), CK.cells(R, B) .. " " .. CK.why(R))
+	R.change("windows.theme", "Modern") R.change("windows.palette", "Starcaller")
+	R.flush()
+	CK.step(R, 0.2)
+	local rec = WR.Panel.recs[1]
+	local edge = R.rawOf[rec.edges[1]].color
+	check("warrior: in Modern the panel's icons take the palette's tool edge", edge ~= nil and ("%.3f,%.3f,%.3f"):format(edge[1], edge[2], edge[3]) == "0.604,0.561,0.690" and CK.ok(R),
+		edge and table.concat(edge, ",") or "none")
+	R.change("warrior.rage", false)
+	R.flush()
+	CK.step(R, 0.2)
+	check("warrior: Rage bar with cost marks off hides the bar", not R.rawOf[WR.Rage.bar].shown)
+	local lines = R.ns.WarriorSpellLines()
+	local pick = { R.ns.WarriorSpellPick("rend") }
+	check("warrior: the Spells on the panel row takes Rend off, and the panel follows", pick[1] == true and has(pick[2], "Rend is off the priority panel.") and not has(CK.order(WR), "Rend")
+		and #lines >= 6, tostring(pick[2]) .. " " .. CK.order(WR))
+end)
+
+TOC.guard(function()
 	local FK = { CRIMSON = "0.784,0.063,0.180", TINT = "0.478,0.039,0.063", BLUE = "0.510,0.773,1.000", TAG = "0.345,0.667,0.867", TEXT = "1.000,0.353,0.431" }
 	function FK.rgb(c)
 		return c and ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3]) or "none"
@@ -69844,7 +70026,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -69862,7 +70044,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -72761,7 +72943,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 75 and rows == 1863 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1888 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)

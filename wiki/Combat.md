@@ -612,6 +612,46 @@ As your Ritual of Summoning starts, **Say who you summon** writes in your party 
 | `/flatui warlock test` | Shows samples for 8 seconds |
 | `/flatui warlock summon test` | Sample summon lines in your own chat only |
 
+## Shaman
+
+The **Shaman** page is for shamans only: a character of another class sees none of it, and its rows are greyed. It is on by default.
+
+### Priority panel
+
+A row of large icons, one for each spell you choose, in your order. Each reads:
+
+- **On**: Lightning Shield and Water Shield while they are on you, Flame Shock while it is on your target: full colour, with a bar under it and the seconds left.
+- **Ready**: Stormstrike, Earth Shock, Frost Shock, Chain Lightning, Lava Lash and Molten Blast while they are ready: full colour. While they cool down they are dimmed and grey, with their seconds.
+- **Maelstrom Weapon**: dimmed with its stacks until it reaches five, then lit.
+- **Next to cast**: a quarter larger, with a bright gold edge: the first spell in your order that is missing, ready, or about to run out under **Running out under** (3 s).
+- **Missing**: dimmed, with a red dashed edge.
+
+It shows while you have an enemy targeted and in a fight. In a fight the game keeps auras to itself, so the panel counts from your own casts. Click the panel out of a fight, or type `/flatui shaman`, for its spell list; tick, untick and drag as on the warlock's. **Spells on the panel**, **Move a spell earlier** and **Move a spell later** on the page do the same.
+
+### Totem, imbue and shield buttons
+
+A row of buttons, one for each element, one for your weapon imbue and one for your shield: Searing, Strength of Earth, Mana Spring and Windfury Totem, Windfury Weapon and Lightning Shield at first. A click casts it. A right-click out of a fight puts the next one of that kind you know on the button, and the choice is kept for the character. Each shows the time left of the totem of its element you have down, of the imbue on your main hand (amber under a minute), or the charges of your shield, and is dim while it is not up. **A button for each element**, **Weapon imbue** and **Shield** turn the parts off, and **Button size** sets their size.
+
+## Warrior
+
+The **Warrior** page is for warriors only: a character of another class sees none of it, and its rows are greyed. It is on by default.
+
+### Priority panel
+
+A row of large icons, one for each spell you choose, in your order:
+
+- **On**: Battle Shout while it is on you; Sunder Armor, Rend, Demoralizing Shout, Thunder Clap and Hamstring while they are on your target. Anyone's Sunder Armor, Demoralizing Shout and Thunder Clap count, so you do not cast them again in a group. Sunder Armor shows its stacks and stays the next to cast until it has five.
+- **Ready**: Mortal Strike, Bloodthirst, Shield Slam and Whirlwind while they are ready; dimmed with their seconds while they cool down.
+- **Usable**: Overpower, Revenge, Execute and Victory Rush light the moment the game lets you use them, and stay dim otherwise.
+- **Next to cast**: a quarter larger, with a bright gold edge.
+- **Stance each spell needs** (on): a spell that needs another stance shows its short name in red in its corner, **Bat**, **Def** or **Ber**, and is never the next to cast.
+
+**Rage bar with cost marks** (on) puts a thin rage bar under the panel with a white mark at the rage each spell on the panel costs and at Heroic Strike's, so you see what you can afford. It keeps working in a fight. Click the panel out of a fight, or type `/flatui warrior`, for its spell list.
+
+### Stance and shout buttons
+
+A row of buttons for the stances you know and Battle Shout. A click casts it. The stance you are in is lit with a gold dot and the others dim; Battle Shout shows its time left, amber under 15 seconds.
+
 ## Enemy cooldowns
 
 The **Enemy cooldowns** page (on by default) puts icons for the cooldowns of enemy players beside their nameplates, so you see when an enemy has used Ice Block, Divine Shield or Kick, and when it will be back. It can also show bars for your target and focus.

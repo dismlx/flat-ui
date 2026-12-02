@@ -2,6 +2,44 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.61",
+		lines = {
+			"Shaman: a \001Shaman\002 page, under Combat, with \001Shaman tools\002 for a shaman. Its \001Priority panel\002 is a row of large icons for the spells you choose, in your order: Lightning Shield and Water Shield lit while they are on you, Flame Shock lit while it is on your target, Stormstrike, the shocks, Lava Lash and Molten Blast lit while they are ready and dim with their seconds while they cool down, and Maelstrom Weapon lit at five stacks. The next one to cast is larger with a gold edge. A click on the panel opens its spell list, where you tick and drag the order; \001Spells on the panel\002, \001Move a spell earlier\002 and \001Move a spell later\002 do the same on the page. In a fight the game hides your auras, so the panel counts from your own casts.",
+			"Shaman: \001Totem, imbue and shield buttons\002 is a row of buttons that cast a totem for each element, your weapon imbue and your shield. Each shows the time left of the totem you have down or of the imbue on your main hand, or your shield's charges, and is dim while it is not up. A right-click out of a fight puts the next one of the same kind you know on the button, kept for the character. /flatui move places the panel and the row.",
+			"Warrior: a \001Warrior\002 page, under Combat, with \001Warrior tools\002 for a warrior. Its \001Priority panel\002 shows Battle Shout while it is on you; Sunder Armor with its stacks, Rend, Demoralizing Shout, Thunder Clap and Hamstring while they are on your target, where anyone's Sunder Armor, Demoralizing Shout and Thunder Clap count; Mortal Strike, Bloodthirst, Shield Slam and Whirlwind while they are ready; and Overpower, Revenge, Execute and Victory Rush the moment the game makes them usable. \001Stance each spell needs\002 marks a spell that needs another stance with its short name, Bat, Def or Ber, in red, and never makes it the next to cast. \001Rage bar with cost marks\002 puts a thin rage bar under the panel with a mark at the rage each spell on it costs and at Heroic Strike's.",
+			"Warrior: \001Stance and shout buttons\002 is a row of buttons for your stances, the one you are in lit, and Battle Shout with its time left, amber under 15 seconds.",
+			"Warlock: its spell list, picker, buttons and the drawing of its panel now come from the same kit as the shaman's and warrior's pages. Nothing changes in how it looks or works.",
+			"In \001Modern\002 the new panels and buttons take the palette's tool shades, as the warlock's do.",
+		},
+		rows = {
+			"shaman.enabled",
+			"shaman.panel",
+			"shaman.spells",
+			"shaman.earlier",
+			"shaman.later",
+			"shaman.lowTime",
+			"shaman.size",
+			"shaman.buttons",
+			"shaman.totems",
+			"shaman.imbue",
+			"shaman.shield",
+			"shaman.buttonSize",
+			"warrior.enabled",
+			"warrior.panel",
+			"warrior.spells",
+			"warrior.earlier",
+			"warrior.later",
+			"warrior.lowTime",
+			"warrior.size",
+			"warrior.stanceMarks",
+			"warrior.rage",
+			"warrior.buttons",
+			"warrior.stances",
+			"warrior.shout",
+			"warrior.buttonSize",
+		},
+	},
+	{
 		version = "0.5.60",
 		lines = {
 			"Windows: the dark theme is now \001Modern\002, beside \001Flat\002 under \001Theme\002. Its colours come from a \001Palette\002, shown while \001Modern\002 is picked. \001Your class\002, the default, takes the palette of the class you play: \001Starcaller\002 for a warlock, the deep red and crimson of the old Starcaller Dark Side, and for each other class a palette made from one colour of its own, such as bronze for a warrior, rose for a paladin, green for a hunter, gold for a rogue, ivory for a priest, blue for a shaman, ice blue for a mage and orange for a druid. Each of them can be picked by name too, and \001Neutral\002 is the same near-black with grey-blue edges and highlight. Every palette but Starcaller keeps the game's class colours. A theme you had keeps its look: a profile in Starcaller Dark Side is Modern with the Starcaller palette.",
@@ -222,13 +260,5 @@ ns.WhatsNewData = {
 			"questlines.autoFollow",
 			"questlines.say",
 		},
-	},
-	{
-		version = "0.5.55",
-		lines = {
-			"Ready-made looks: \001Starcaller\002 is now in the list for every character, and as a choice for \001Profile on a new character\002: near-black windows with deep red borders (the \001Starcaller Dark Side\002 theme) on its own layout. Action bars and trackers stay as you have them.",
-			"Ready-made looks: a look made for your character offers its update again, so it now brings the \001Theme\002 it was made with.",
-		},
-		rows = {},
 	},
 }
