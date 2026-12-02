@@ -52932,6 +52932,13 @@ TOC.guard(function()
 	check("unit bars dark: the mana bars of the player, the target and the pet take the blue mana band",
 		UB.stops(UB.band(W, P.frame, "power")) == "13244f>4573d6>9cc0ff>e3eeff>5c8ef0" and UB.main(UB.band(W, T.frame, "power")) == "4573d6" and UB.main(UB.band(W, Pet.frame, "power")) == "4573d6",
 		UB.main(UB.band(W, T.frame, "power")) .. " " .. UB.main(UB.band(W, Pet.frame, "power")))
+	W.change("windows.palette", "Shaman")
+	W.flush()
+	local shamanSelf, shamanMana = UB.main(UB.band(W, P.frame, "health")), UB.main(UB.band(W, P.frame, "power"))
+	W.change("windows.palette", "Starcaller")
+	W.flush()
+	check("unit bars dark: a change of Palette gives the player's health band the palette's own colour at once, the shaman's blue, while mana keeps its blue band; Starcaller's violet comes back",
+		shamanSelf == "2f7fe0" and shamanMana == "4573d6" and UB.main(UB.band(W, P.frame, "health")) == "8758d2" and silent(W), shamanSelf .. " " .. shamanMana .. why(W))
 	check("unit bars dark: a hostile creature target takes the crimson band, the pet the green band, a party warlock violet #9B59E8 and a party mage the game's mage colour",
 		UB.stops(UB.band(W, T.frame, "health")) == "3a0710>b8202f>ff6b78>ffe2e5>ff3348" and UB.stops(UB.band(W, Pet.frame, "health")) == "0f3a16>3e9a48>9befa2>e6ffe8>5fc96a"
 			and UB.main(UB.band(W, M1.frame, "health")) == "9b59e8" and UB.main(UB.band(W, M2.frame, "health")) == "40c7eb",
@@ -53061,6 +53068,13 @@ TOC.guard(function()
 		return o and ("%s %s %.2f"):format(UB.hex({ o.r, o.g, o.b }), o.backShown and "B" or "b", back and back[4] or -1) or "none"
 	end
 	local crimson = auraLook()
+	A.change("windows.palette", "Neutral")
+	A.flush()
+	local steel = auraLook()
+	A.change("windows.palette", "Starcaller")
+	A.flush()
+	check("unit frames dark: a change of Palette repaints a frame aura icon's edge in the new highlight at once, and Starcaller gives #C8102E back",
+		steel == "9aa7ba B 0.08" and auraLook() == "c8102e B 0.08" and silent(A), steel .. " / " .. auraLook() .. why(A))
 	A.change("unitframes.auraTypeColours", true)
 	A.flush()
 	local typed = auraLook()
@@ -59540,6 +59554,29 @@ TOC.guard(function()
 	D.frame(10)
 	local _, _, rest = TK.glow(D, game)
 	check("tooltips: Modern, Starcaller: the glow is 42% while the mouse is over the tooltip and 22% again after", near(over, 0.42) and near(rest, 0.22), tostring(over) .. " " .. tostring(rest))
+	function TK.shade(W, f)
+		for _, t in ipairs(W.addonTextures) do
+			if t.owner == f and t.layer == "BACKGROUND" and t.sublevel == -8 and #t.points == 2 and t.gradient then
+				local strong = t.gradient[2].a == 1 and t.gradient[2] or t.gradient[3]
+				return ("%.3f,%.3f,%.3f"):format(strong.r, strong.g, strong.b)
+			end
+		end
+		return "none"
+	end
+	local tinted = {}
+	D.change("windows.palette", "Neutral")
+	D.flush()
+	for _, name in ipairs(TIPS) do
+		local f = D.tips[name].frame
+		if TK.edge(D, f) ~= "0.369,0.400,0.443" or TK.shade(D, f) ~= "0.604,0.655,0.729" then
+			tinted[#tinted + 1] = name .. " " .. TK.edge(D, f) .. " " .. TK.shade(D, f)
+		end
+	end
+	D.change("windows.palette", "Starcaller")
+	D.flush()
+	local again = TK.wrong(D, 0.94)
+	check("tooltips: a change of Palette repaints every tooltip's edge and glow in the new palette at once, and Starcaller gives the deep red and crimson back",
+		#tinted == 0 and #again == 0 and TK.shade(D, game) == TK.CRIMSON and #D.errors == 0 and #D.violations == 0, table.concat(tinted, "; ") .. " | " .. table.concat(again, "; "))
 	D.change("chat.tipOpacity", 100)
 	local full = TK.wrong(D, 1)
 	D.change("chat.tipShading", "Lighter at the top")
@@ -59870,6 +59907,27 @@ TOC.guard(function()
 		ns.ThemePaletteId() == "shaman" and p.seed == "2F7FE0" and rgb(p.accent) == rgb({ 0x2F / 255, 0x7F / 255, 0xE0 / 255 })
 		and rgb(edge) == rgb({ p.accent[1] * 0.61, p.accent[2] * 0.61, p.accent[3] * 0.61 }) and p.tone["line-strong"] == ns.ThemeRoleHex("edge"):upper()
 		and rgb({ ns.WindowColour("windows.accent") }) == rgb(p.accent) and #W.errors == 0, rgb(edge) .. " " .. tostring(p.tone["line-strong"]))
+	local selfBand, heroBand = ns.BandNamed("self"), ns.BandNamed("crimson")
+	W.change("windows.palette", "Starcaller")
+	W.flush()
+	local starSelf = ns.BandNamed("self")
+	check("palette: the self band, which the player's bars and the experience bar take in Modern, and the cast band follow the palette: the shaman's blue, Starcaller's violet",
+		rgb(selfBand.main) == rgb(p.accent) and rgb(heroBand.main) == rgb(p.accent) and rgb(starSelf.main) == rgb({ 0x87 / 255, 0x58 / 255, 0xD2 / 255 }) and starSelf ~= selfBand,
+		rgb(selfBand.main) .. " " .. rgb(starSelf.main))
+	local tools, missing = { "edge", "glow", "ring", "ringBase", "popEdge", "void", "popBack", "voidOut", "text" }, {}
+	for _, id in ipairs(ns.ThemePaletteIds()) do
+		ns.Set("windows.palette", id)
+		for _, role in ipairs(tools) do
+			if type(ns.ThemeTool(role)) ~= "table" then
+				missing[#missing + 1] = id .. "." .. role
+			end
+		end
+		local text, back = ns.ThemeTool("text"), ns.ThemeTool("popBack")
+		if text and back and (text[1] + text[2] + text[3]) - (back[1] + back[2] + back[3]) < 1.8 then
+			missing[#missing + 1] = id .. ": pop text too close to its back"
+		end
+	end
+	check("palette: every palette has every tool role for class tools, with the pop text well apart from the pop back", #missing == 0, table.concat(missing, ", "))
 	local N = started({ saved = { options = { ["windows.theme"] = "dark", ["windows.palette"] = "neutral" } } })
 	check("palette: a palette saved with Modern stays as it is", N.ns.Get("windows.palette") == "neutral" and N.ns.ThemePaletteId() == "neutral")
 end)
@@ -59974,6 +60032,16 @@ TOC.guard(function()
 		art.desaturated == true and FK.rgb(art.vertex) == FK.TINT and FK.rgb(tag.textColour) == FK.CRIMSON and tag.text == "Jon|cff7a0a10#1234|r"
 		and FK.rgb(W.rawOf[F.header].textColour) == FK.CRIMSON and FK.rgb(W.rawOf[F.text].textColour) == FK.TEXT and icon.desaturated == true and FK.rgb(icon.vertex) == FK.CRIMSON,
 		tostring(art.desaturated) .. " " .. FK.rgb(art.vertex) .. " " .. FK.rgb(tag.textColour) .. " " .. tostring(tag.text))
+	W.change("windows.palette", "Neutral")
+	W.flush()
+	FK.paint(W, F)
+	local neutralTag, neutralArt = tostring(tag.text), FK.rgb(art.vertex)
+	W.change("windows.palette", "Starcaller")
+	W.flush()
+	FK.paint(W, F)
+	check("friends: a change of Palette repaints the header: Neutral's edge on the art and in the BattleTag's suffix, and Starcaller's deep red back after",
+		neutralTag == "Jon|cff5e6671#1234|r" and neutralArt == "0.369,0.400,0.443" and tag.text == "Jon|cff7a0a10#1234|r" and FK.rgb(art.vertex) == FK.TINT
+		and #W.errors == 0 and #W.violations == 0, neutralTag .. " " .. neutralArt .. " " .. tostring(tag.text))
 	local invite = FK.row(W, F.invite)
 	W.change("windows.theme", "Flat")
 	W.flush()
@@ -123470,6 +123538,24 @@ TOC.guard(function()
 	check("warlock: dark: stone and summon cells are white at 7% with a 1 px #7A0A10 edge, the demon's buttons white at 6%",
 		stoneCell == "1.000,1.000,1.000,0.070/0.478,0.039,0.063,1.000" and summonCell == stoneCell and petCell == "1.000,1.000,1.000,0.060/0.478,0.039,0.063,1.000" and WK.ok(X),
 		stoneCell .. " " .. summonCell .. " " .. petCell .. " " .. WK.why(X))
+	function WK.want(c, a)
+		return c and ("%.3f,%.3f,%.3f,%.3f"):format(c[1], c[2], c[3], a) or "none"
+	end
+	X.change("windows.palette", "Shaman")
+	WK.step(X, 0.3)
+	local T = X.ns.ThemeTool
+	local sham = WK.look(X, "corruption")
+	local shamPop = WK.hx(pr(pop.back).color) .. "|" .. WK.hx(pr(pop.edges[1]).color) .. "|" .. WK.hx(pr(pop.cd).cd.swipeColour) .. "|" .. WK.hx(pr(pop.void).vertex)
+	local shamWant = WK.want(T("popBack"), 1) .. "|" .. WK.want(T("popEdge"), 1) .. "|" .. WK.want(T("ring"), 1) .. "|" .. WK.want(T("voidOut"), 0.7)
+	check("warlock: dark: a change of Palette repaints the panel's icon edges and the Shadow Trance pop in the new palette's tool shades and the debuff edges in its highlight, all blue for Shaman",
+		X.ns.ThemePaletteId() == "shaman" and sham.edge == WK.want(T("edge"), 1) and shamPop == shamWant and T("ring")[3] > T("ring")[1]
+		and WK.cell(X, auraLook) == "1.000,1.000,1.000,0.080/" .. WK.want(X.ns.ThemeRoleTable("accent"), 1) and WK.ok(X), sham.edge .. " " .. shamPop .. " " .. WK.why(X))
+	X.change("windows.palette", "Starcaller")
+	WK.step(X, 0.3)
+	check("warlock: dark: back to Starcaller the violet pop, the #9A8FB0 icon edge and the #C8102E debuff edges return",
+		WK.look(X, "corruption").edge == "0.604,0.561,0.690,1.000" and WK.hx(pr(pop.back).color) == "0.102,0.039,0.149,1.000"
+		and WK.hx(pr(pop.cd).cd.swipeColour) == "0.478,0.169,0.702,1.000" and WK.cell(X, auraLook) == "1.000,1.000,1.000,0.080/0.784,0.063,0.180,1.000" and WK.ok(X),
+		WK.look(X, "corruption").edge .. " " .. WK.hx(pr(pop.back).color))
 	X.change("windows.theme", "Flat")
 	WK.step(X, 0.3)
 	on, nx, miss, ch = WK.look(X, "corruption"), WK.look(X, "agony"), WK.look(X, "immolate"), WK.look(X, "drainlife")
