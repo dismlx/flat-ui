@@ -2447,7 +2447,11 @@ function TOC.acInstall(W, env, au)
 			if numeric > 1 then
 				bad(W, "AddBreakpoint: at most one numeric specifier")
 			end
-			formatter.breakpoints[#formatter.breakpoints + 1] = { threshold = breakpoint.threshold, format = breakpoint.format }
+			if (breakpoint.step ~= nil and not (isnum(breakpoint.step) and breakpoint.step > 0))
+				or (breakpoint.rounding ~= nil and not (isnum(breakpoint.rounding) and breakpoint.rounding >= 0 and breakpoint.rounding <= 2)) then
+				bad(W, "AddBreakpoint: a step above 0 and a rounding of the enum are expected")
+			end
+			formatter.breakpoints[#formatter.breakpoints + 1] = { threshold = breakpoint.threshold, format = breakpoint.format, step = breakpoint.step, rounding = breakpoint.rounding }
 			table.sort(formatter.breakpoints, function(a, b) return a.threshold < b.threshold end)
 		end
 		function formatter.FormatNumber(_, number)
@@ -2458,6 +2462,17 @@ function TOC.acInstall(W, env, au)
 				end
 			end
 			use = use or formatter.breakpoints[1]
+			if use and use.step then
+				local steps = number / use.step
+				if use.rounding == 1 then
+					steps = math.ceil(steps - 1e-9)
+				elseif use.rounding == 2 then
+					steps = math.floor(steps + 1e-9)
+				else
+					steps = math.floor(steps + 0.5)
+				end
+				number = steps * use.step
+			end
 			return use and string.format(use.format, number) or ""
 		end
 		return formatter
@@ -2468,6 +2483,7 @@ function TOC.acInstall(W, env, au)
 	env.AuraContainerSortMethod = { Default = 0, BigDefensive = 1, UnitFrameDebuff = 2, ImportantOnly = 3, Expiration = 4, ExpirationOnly = 5, Name = 6, NameOnly = 7, AuraInstanceIDOnly = 8 }
 	env.Enum.StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 }
 	env.Enum.DurationTextBindingProperty = { RemainingDuration = 0, RemainingPercent = 1, ElapsedDuration = 2, ElapsedPercent = 3, TotalDuration = 4, StartTime = 5, EndTime = 6 }
+	env.Enum.NumericRuleFormatRounding = { Nearest = 0, Up = 1, Down = 2 }
 	env.CreateColor = env.CreateColor or function(r, g, b, a)
 		argn(W, "CreateColor", r, g, b)
 		return setmetatable({ r = r, g = g, b = b, a = a or 1 }, COLOUR_MT)
@@ -2573,7 +2589,11 @@ function TOC.acInstall(W, env, au)
 		if text then
 			if a and (a.expires or 0) > 0 then
 				local left = a.expires - W.now
-				text.font.text = ("%ds"):format(math.max(0, math.floor(left + 1e-6)))
+				if text.formatter then
+					text.font.text = text.formatter:FormatNumber(math.max(0, left))
+				else
+					text.font.text = ("%ds"):format(math.max(0, math.floor(left + 1e-6)))
+				end
 				text.font.textColour = text.curve and text.curve:Evaluate(left) or nil
 			else
 				text.font.text = ""
@@ -2776,15 +2796,19 @@ function TOC.acInstall(W, env, au)
 				error("SetDurationText failed with a colour", 0)
 			end
 			local raw = need(font, "FontString", "SetDurationText")
-			local curve
+			local curve, formatter
 			if options ~= nil then
 				local colour = type(options) == "table" and options.textColor
 				if type(options) ~= "table" or (colour ~= nil and (type(colour) ~= "table" or not ac.curves[colour.curve] or not isnum(colour.property) or colour.property < 0 or colour.property > 6)) then
 					bad(W, "SetDurationText: options with a colour curve and a property are expected")
 				end
+				if type(options) == "table" and options.textFormatter ~= nil and not ac.formatters[options.textFormatter] then
+					bad(W, "SetDurationText: a numeric formatter is expected as textFormatter")
+				end
 				curve = colour and colour.curve or nil
+				formatter = type(options) == "table" and options.textFormatter or nil
 			end
-			braw.durationText = { font = raw, curve = curve, property = options and options.textColor and options.textColor.property }
+			braw.durationText = { font = raw, curve = curve, formatter = formatter, property = options and options.textColor and options.textColor.property }
 			ac.fill()
 		end
 		function braw.ClearDurationText()
@@ -69165,8 +69189,8 @@ function PT.runSearchProfiles()
 				covered = covered or show ~= nil
 			end
 		end
-		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 12 and beside and overs == 5 and not covered
-			and #PT.byText(V, "Show me") == 12, shows .. " " .. overs)
+		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 14 and beside and overs == 5 and not covered
+			and #PT.byText(V, "Show me") == 14, shows .. " " .. overs)
 		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 1, tostring(clear) .. " " .. plays)
 		local ground = K.row("Ground markers  New", true)
 		PT.press(V, PT.control(ground))
@@ -102999,6 +103023,7 @@ TOC.guard(function()
 			end,
 			UIParent = W.uiparent,
 			InCombatLockdown = function() return W.combat end,
+			GetTime = opts.clock,
 		}, { __index = _G })
 		local ns = {
 			Own = {}, IsSecret = function(value) return rawequal(value, PA.SECRET) end,
@@ -103376,6 +103401,32 @@ TOC.guard(function()
 		local data = f:read("*a")
 		f:close()
 		check("procart: ProcArc.tga is a 32-bit 64 by 128 picture", #data == 18 + 64 * 128 * 4 and data:byte(3) == 2 and data:byte(13) + data:byte(14) * 256 == 64 and data:byte(15) + data:byte(16) * 256 == 128 and data:byte(17) == 32, #data)
+	end)
+
+	TOC.guard(function()
+		local now = 10
+		local W = PA.up({ clock = function() return now end })
+		W.ns.ProcEnds = function()
+			return 11.5 > now and 11.5 or nil
+		end
+		W.ns.ProcArtShow(PA.entry("a"), { file = 449492, location = "Left", scale = 1, look = { breathe = true } })
+		local piece = W.live(449492)[1]
+		local function tick(seconds)
+			for _ = 1, math.floor(seconds * 10 + 0.5) do
+				now = now + 0.1
+				local update = W.holder().scripts.OnUpdate
+				if update then
+					update(W.holder(), 0.1)
+				end
+			end
+		end
+		tick(0.2)
+		local before = piece and piece.look
+		tick(1.5)
+		local past = piece and piece.look
+		tick(1)
+		check("procart: art still up past the end of its proc flickers for a second more at most, then breathes again", before == "soft+flicker" and past == "soft+flicker"
+			and piece.look == "soft+breathe", tostring(before) .. " " .. tostring(past) .. " " .. tostring(piece and piece.look))
 	end)
 end)
 TOC.guard(function()
@@ -111628,6 +111679,434 @@ TOC.guard(function()
 		local e = F.list(W)[1]
 		local p = F.of(W, e)
 		check("procfight: a login while the game hides buffs makes the pieces inside initializeFrame, and nothing late", #p.pieces == 2 and F.late(W) == 0 and artLine(W, e) == "Art in fights: ready." and F.ok(W), tostring(#p.pieces) .. " " .. F.late(W) .. " " .. tostring(artLine(W, e)) .. " " .. table.concat(W.violations, "|") .. " " .. table.concat(W.errors, "|"))
+	end)
+end)
+TOC.guard(function()
+	local CB = { BUFF = 16246, FILES = { [1057288] = true, [450921] = true, [450918] = true, [450929] = true },
+		STORM = { [450927] = true, [1028136] = true, [1028137] = true, [1028138] = true, [1028139] = true } }
+	CB.SPELLS = {
+		{ 403, "Lightning Bolt", 136048 }, { 421, "Chain Lightning", 136015 }, { 8042, "Earth Shock", 136026 }, { 8050, "Flame Shock", 135813 },
+		{ 16246, "Clearcasting", 136170, false }, { 408505, "Maelstrom Weapon", 136085, false }, { 133, "Fireball", 135812 }, { 116, "Frostbolt", 135846 },
+		{ 12536, "Clearcasting", 136170, false }, { 5185, "Healing Touch", 136041 }, { 16870, "Clearcasting", 136170, false },
+	}
+	function CB.group(W)
+		local group = { playing = false, scripts = {}, anims = {} }
+		function group.SetLooping(_, v) group.looping = v end
+		function group.SetScript(_, name, fn) group.scripts[name] = fn end
+		function group.Play()
+			group.playing, group.since = true, W.now
+			if group.scripts.OnPlay then
+				group.scripts.OnPlay(group)
+			end
+		end
+		function group.Stop()
+			local was = group.playing
+			group.playing = false
+			if was and group.scripts.OnStop then
+				group.scripts.OnStop(group)
+			end
+		end
+		function group.Pause() group.playing = false end
+		function group.IsPlaying() return group.playing end
+		function group.SetToFinalAlpha() end
+		function group.CreateAnimation()
+			local step = { duration = 0 }
+			for _, name in ipairs({ "SetFromAlpha", "SetToAlpha", "SetScaleFrom", "SetScaleTo", "SetSmoothing", "SetOrder", "SetStartDelay" }) do
+				step[name] = function() end
+			end
+			function step.SetDuration(_, d) step.duration = d end
+			group.anims[#group.anims + 1] = step
+			return step
+		end
+		W.anims[#W.anims + 1] = group
+		return group
+	end
+	function CB.world(o)
+		o = o or {}
+		local W = newWorld({ trackers = true, char = { trackers = {} }, saved = { options = { ["trackers.gameIcon"] = o.game == true } } })
+		W.addLine({ name = "General" })
+		for _, spell in ipairs(CB.SPELLS) do
+			W.addSpell(spell[1], { name = spell[2], icon = spell[3], base = 0, known = spell[4] })
+		end
+		W.au.unit.player = { class = o.class or "SHAMAN", guid = "Player-1" }
+		W.env.Enum.ScreenLocationType = { Center = 0, Left = 1, Right = 2, Top = 3, Bottom = 4, TopLeft = 5, TopRight = 6, LeftOutside = 7, RightOutside = 8,
+			LeftRight = 9, TopBottom = 10, LeftRightOutside = 11 }
+		local make = W.env.CreateFrame
+		W.anims = {}
+		W.env.CreateFrame = function(...)
+			local frame = make(...)
+			if type(frame) == "table" and frame.CreateAnimationGroup == nil then
+				frame.CreateAnimationGroup = function()
+					return CB.group(W)
+				end
+			end
+			return frame
+		end
+		if o.set then
+			o.set(W)
+		end
+		return W
+	end
+	function CB.step(W)
+		W.advance(0.1)
+		for _, list in ipairs({ W.addonFrames, W.eventFrames }) do
+			for _, frame in ipairs(list) do
+				local fn = frame.onUpdate
+				local info = fn and debug.getinfo(fn, "S")
+				if info and (info.source:find("ProcArt%.lua$") or info.source:find("ProcGlow%.lua$")) then
+					fn(frame, 0.1)
+				end
+			end
+		end
+		for _, group in ipairs(W.anims) do
+			if group.playing and (group.looping == nil or group.looping == "NONE") then
+				local long = 0
+				for _, step in ipairs(group.anims) do
+					long = math.max(long, step.duration)
+				end
+				if W.now - group.since >= long - 1e-9 then
+					group.playing = false
+					if group.scripts.OnFinished then
+						group.scripts.OnFinished(group)
+					end
+				end
+			end
+		end
+	end
+	function CB.run(W, seconds)
+		for _ = 1, math.floor(seconds * 10 + 0.5) do
+			CB.step(W)
+		end
+	end
+	function CB.up(o)
+		local W = CB.world(o)
+		W.login()
+		W.flush()
+		CB.run(W, 5)
+		local glow, name = { on = false, starts = 0 }, o and o.glow or "Clearcasting"
+		local start, stop = W.ns.ProcGlowStart, W.ns.ProcGlowStop
+		W.ns.ProcGlowStart = function(entry, ...)
+			if type(entry) == "table" and entry.name == name then
+				glow.on, glow.starts = true, glow.starts + 1
+			end
+			return start(entry, ...)
+		end
+		W.ns.ProcGlowStop = function(entry, ...)
+			if type(entry) == "table" and entry.name == name then
+				glow.on = false
+			end
+			return stop(entry, ...)
+		end
+		W.glow = glow
+		return W
+	end
+	function CB.entry(W)
+		for _, entry in ipairs(W.ns.ProcEntries()) do
+			if entry.name == "Clearcasting" then
+				return entry
+			end
+		end
+	end
+	function CB.give(W, remaining, id)
+		W.giveBuff(id or CB.BUFF, { remaining = remaining })
+		W.auraChanged()
+	end
+	function CB.take(W, id)
+		W.takeBuff(id or CB.BUFF)
+		W.auraChanged()
+	end
+	function CB.art(W, files)
+		local shown, text, flicker = 0, nil, false
+		for _, frame in ipairs(W.addonFrames) do
+			if frame.looks ~= nil and frame.animOut ~= nil and frame:IsShown() and frame:IsVisible() and frame.tex and (files or CB.FILES)[frame.tex.file] then
+				shown = shown + 1
+				local time = frame.time
+				if time and time:IsShown() and time:GetText() and time:GetText() ~= "" then
+					text = time:GetText()
+				end
+				flicker = flicker or (type(frame.look) == "string" and frame.look:find("flicker", 1, true) ~= nil)
+			end
+		end
+		return shown, text, flicker
+	end
+	function CB.game(W)
+		for _, frame in ipairs(W.addonFrames) do
+			local state = frame.ac
+			if state and state.slots and state.slots.art1 then
+				local shown = 0
+				for _, slot in pairs(state.slots) do
+					if slot.braw.shown then
+						shown = shown + 1
+					end
+				end
+				return { alpha = frame.alpha, shown = shown, button = state.slots.art1.braw }
+			end
+		end
+	end
+	function CB.say(W)
+		local n, text, flicker = CB.art(W)
+		local g = CB.game(W)
+		local d = g and g.button.durationText
+		return ("own %d %s %s, game %s, glow %s, played %d, %d violations %d errors %s"):format(n, tostring(text), tostring(flicker),
+			g and ("c" .. tostring(g.alpha) .. "/" .. g.shown .. " " .. tostring(d and d.font.text)) or "none", tostring(W.glow.on), #W.au.played, #W.violations, #W.errors,
+			(table.concat(W.violations, " | ") .. table.concat(W.errors, " | ")):sub(1, 200))
+	end
+
+	TOC.guard(function()
+		local W = CB.up()
+		local e = CB.entry(W)
+		CB.give(W, 15)
+		CB.run(W, 8)
+		CB.give(W, 15)
+		CB.run(W, 1.1)
+		local ends = W.ns.ProcEnds(e)
+		check("procbuff: a new proc while Clearcasting is up counts from the buff again: a second later Seconds left on the button has 14 to go", ends ~= nil and near(ends - W.now, 13.9, 0.01),
+			tostring(ends and ends - W.now))
+		CB.run(W, 7)
+		local n, text = CB.art(W)
+		check("procbuff: and its art stays past the end of the first buff, here with the 7 seconds the buff has left", n == 2 and text == "7", CB.say(W))
+		CB.run(W, 5.1)
+		local up, _, flicker = CB.art(W)
+		CB.run(W, 1.8)
+		CB.take(W)
+		CB.run(W, 0.4)
+		check("procbuff: it flickers only in the last 2 seconds of the buff and leaves with it", up == 2 and flicker and CB.art(W) == 0, CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up()
+		CB.give(W, 15)
+		CB.run(W, 5)
+		W.cast(8042)
+		CB.give(W, 15)
+		CB.run(W, 0.3)
+		local n, text = CB.art(W)
+		check("procbuff: Earth Shock spends it and a new one comes at once: the new one is up with its 15 seconds", n == 2 and text == "15", CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up()
+		local played = #W.au.played
+		W.beginFight()
+		CB.run(W, 0.5)
+		CB.give(W, 15)
+		CB.run(W, 4)
+		W.endFight()
+		CB.run(W, 0.3)
+		local n, text = CB.art(W)
+		check("procbuff: a proc that came in a fight is Flat UI's again as the fight ends, with the buff's own 11 seconds, no sound and one start of its glow", n == 2 and text == "11"
+			and #W.au.played == played and W.glow.starts == 1, CB.say(W) .. " " .. W.glow.starts)
+		CB.run(W, 9)
+		local _, left, flicker = CB.art(W)
+		check("procbuff: and it flickers in the last 2 seconds of the buff", flicker and left == "2", CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up()
+		local e = CB.entry(W)
+		CB.give(W, 15)
+		CB.run(W, 3)
+		W.beginFight()
+		CB.run(W, 0.3)
+		local n = CB.art(W)
+		local g = CB.game(W)
+		check("procbuff: in a fight the game draws the art of a proc that was up before it, and Flat UI's own steps aside", n == 0 and g ~= nil and g.alpha == 1 and g.shown == 2 and W.glow.on,
+			CB.say(W))
+		check("procbuff: the check says the game draws Clearcasting in fights", has(W.slash("tracker check"), "In fights the game draws it: ready."), W.slash("tracker check"))
+		CB.run(W, 2.7)
+		W.cast(403)
+		CB.take(W)
+		CB.run(W, 0.3)
+		g = CB.game(W)
+		check("procbuff: Lightning Bolt spends it in the fight: its art goes with the buff, and the glow and Seconds left on the button stop at the cast",
+			CB.art(W) == 0 and g ~= nil and g.shown == 0 and not W.glow.on and W.ns.ProcEnds(e) == nil and W.ns.ProcReal(e) == false and #W.violations == 0, CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up()
+		CB.give(W, 15)
+		CB.run(W, 3)
+		W.beginFight()
+		CB.run(W, 12)
+		CB.take(W)
+		CB.run(W, 0.3)
+		local n, _, flicker = CB.art(W)
+		local g = CB.game(W)
+		check("procbuff: a proc that runs out in a fight leaves with the buff, and its glow stops at its known end", n == 0 and not flicker and g ~= nil and g.shown == 0 and not W.glow.on, CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up()
+		CB.give(W, 15)
+		CB.run(W, 2)
+		W.beginFight()
+		CB.run(W, 4)
+		local inside, g = CB.art(W), CB.game(W)
+		local alpha, played = g and g.alpha, #W.au.played
+		W.endFight()
+		CB.run(W, 0.3)
+		local n, text = CB.art(W)
+		local after = CB.game(W)
+		check("procbuff: a fight that leaves it alone: the game draws it in the fight, and after it Flat UI's art is back with the buff's 9 seconds and no new sound",
+			inside == 0 and alpha == 1 and n == 2 and text == "9" and #W.au.played == played and after ~= nil and after.alpha == 0 and W.glow.starts == 1,
+			inside .. " " .. tostring(alpha) .. " " .. W.glow.starts .. " " .. CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up()
+		local played = #W.au.played
+		W.beginFight()
+		CB.run(W, 1)
+		CB.give(W, 15)
+		CB.step(W)
+		local g = CB.game(W)
+		local d = g and g.button.durationText
+		check("procbuff: a proc that comes in a fight is drawn by the game beside the character, with its seconds in a bare number",
+			g ~= nil and g.alpha == 1 and g.shown == 2 and d ~= nil and d.font.text == "15" and CB.art(W) == 0, CB.say(W))
+		local low = d and d.curve and d.curve:Evaluate(1.5)
+		local high = d and d.curve and d.curve:Evaluate(5)
+		check("procbuff: its seconds are in the proc's colour and turn white for the last 2", low ~= nil and high ~= nil and low[1] == 1 and low[2] == 1 and low[3] == 1
+			and near(high[1], 1) and near(high[2], 209 / 255) and near(high[3], 0), tostring(low and table.concat(low, ",")) .. " " .. tostring(high and table.concat(high, ",")))
+		local anims = g and g.button.shownAnimations or {}
+		check("procbuff: the game swells it in as it comes and lets it breathe while it is up", #anims == 2 and anims[1].plays == 1 and #anims[1].anims == 1 and anims[1].anims[1].kind == "Scale"
+			and anims[2].playing and anims[2].looping == "BOUNCE", tostring(#anims))
+		CB.run(W, 4)
+		d = g and g.button.durationText
+		check("procbuff: and counts the buff's own seconds down, 11 four seconds on", d ~= nil and d.font.text == "11", tostring(d and d.font.text))
+		CB.run(W, 11)
+		CB.take(W)
+		CB.run(W, 0.3)
+		g = CB.game(W)
+		check("procbuff: it leaves the moment the buff goes, and in the fight it plays no sound and lights no glow", g ~= nil and g.shown == 0 and #W.au.played == played and W.glow.starts == 0
+			and CB.art(W) == 0 and #W.violations == 0, CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up()
+		local g = CB.game(W)
+		local bound = g ~= nil and g.button.durationText ~= nil
+		W.ns.Set("trackers.artTime", false)
+		W.ns.ProcArtChanged()
+		local off = g ~= nil and g.button.durationText == nil
+		W.ns.Set("trackers.artTime", true)
+		W.ns.ProcArtChanged()
+		check("procbuff: Seconds left on the art off takes the seconds off the game's art, and on puts them back", bound and off and g.button.durationText ~= nil and #W.violations == 0, CB.say(W))
+		W.slash("tracker proc time Clearcasting 0")
+		local none = g ~= nil and g.button.durationText == nil
+		W.slash("tracker proc time Clearcasting 15")
+		check("procbuff: a proc given no time shows no seconds on the game's art either, and its time brings them back", none and g.button.durationText ~= nil, CB.say(W))
+		W.slash("tracker proc colour Clearcasting ff0000")
+		local art
+		for _, r in ipairs(g and g.button.regions or {}) do
+			if r.kind == "Texture" and r.file == 1057288 then
+				art = r
+			end
+		end
+		local d = g and g.button.durationText
+		local high = d and d.curve and d.curve:Evaluate(5)
+		check("procbuff: a colour for the proc reaches the game's art and its seconds", art ~= nil and art.vertex ~= nil and near(art.vertex[1], 1) and near(art.vertex[2], 0) and near(art.vertex[3], 0)
+			and high ~= nil and near(high[1], 1) and near(high[2], 0) and near(high[3], 0), tostring(art and art.vertex and table.concat(art.vertex, ",")))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up()
+		CB.give(W, 15)
+		CB.run(W, 2)
+		W.beginFight()
+		CB.run(W, 2)
+		W.cast(8042)
+		CB.take(W)
+		CB.run(W, 2)
+		CB.give(W, 15)
+		CB.run(W, 2)
+		W.endFight()
+		CB.run(W, 0.3)
+		local n, text = CB.art(W)
+		check("procbuff: Earth Shock spends it in a fight and a new one comes: as the fight ends Flat UI's art shows the new one with its 13 seconds", n == 2 and text == "13", CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up()
+		W.beginFight()
+		CB.run(W, 0.5)
+		CB.give(W, 15)
+		W.fire("SPELL_ACTIVATION_OVERLAY_SHOW", CB.BUFF, 450921, 9, 1, 255, 255, 255)
+		CB.run(W, 2)
+		W.cast(8042)
+		CB.take(W)
+		W.fire("SPELL_ACTIVATION_OVERLAY_HIDE", CB.BUFF)
+		CB.run(W, 1)
+		CB.give(W, 15)
+		W.fire("SPELL_ACTIVATION_OVERLAY_SHOW", CB.BUFF, 450921, 9, 1, 255, 255, 255)
+		CB.run(W, 3)
+		W.endFight()
+		CB.run(W, 0.3)
+		local n, text = CB.art(W)
+		check("procbuff: a cast while the game only signals the proc in a fight does not hide the next one: after the fight it is up with its 12 seconds", n == 2 and text == "12", CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up({ class = "MAGE" })
+		CB.give(W, 15, 12536)
+		CB.run(W, 2)
+		W.beginFight()
+		CB.run(W, 2)
+		W.cast(116)
+		CB.take(W, 12536)
+		CB.run(W, 0.3)
+		local g = CB.game(W)
+		check("procbuff: a mage's Clearcasting spent by Frostbolt in a fight goes with the buff", CB.art(W) == 0 and g ~= nil and g.shown == 0, CB.say(W))
+		local D = CB.up({ class = "DRUID" })
+		CB.give(D, 15, 16870)
+		CB.run(D, 2)
+		D.beginFight()
+		CB.run(D, 2)
+		CB.take(D, 16870)
+		CB.run(D, 0.3)
+		g = CB.game(D)
+		check("procbuff: a druid's Clearcasting spent in a fight by a blow Flat UI does not hear goes with the buff", CB.art(D) == 0 and g ~= nil and g.shown == 0, CB.say(D))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up({ glow = "Maelstrom Weapon" })
+		W.giveBuff(408505, { applications = 5, remaining = 30 })
+		W.auraChanged()
+		CB.run(W, 2)
+		local before = CB.art(W, CB.STORM)
+		W.beginFight()
+		CB.run(W, 0.3)
+		check("procbuff: Maelstrom Weapon at 5 stacks in a fight is drawn once, by the game, and its glow stops as the fight begins", before == 1 and CB.art(W, CB.STORM) == 0
+			and W.glow.starts == 1 and not W.glow.on, tostring(before) .. " " .. CB.art(W, CB.STORM) .. " " .. CB.say(W))
+		CB.run(W, 1.7)
+		W.cast(403)
+		W.takeBuff(408505)
+		W.auraChanged()
+		CB.run(W, 0.3)
+		check("procbuff: and when its stacks are spent in the fight, nothing of it stays", CB.art(W, CB.STORM) == 0 and not W.glow.on and #W.violations == 0, CB.art(W, CB.STORM) .. " " .. CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up({ game = true })
+		CB.give(W, 15)
+		CB.run(W, 2)
+		W.beginFight()
+		CB.run(W, 2)
+		W.cast(403)
+		CB.take(W)
+		CB.run(W, 0.3)
+		local g = CB.game(W)
+		check("procbuff: with Game's own icon in fights on, Lightning Bolt in a fight stops the glow at once, and only the icon draws the art", not W.glow.on and W.glow.starts == 1
+			and (g == nil or g.alpha == 0) and CB.art(W) == 0 and #W.violations == 0, CB.say(W))
+	end)
+
+	TOC.guard(function()
+		local W = CB.up({ set = function(X) X.au.hidden = true end })
+		local quiet = #W.violations == 0 and CB.game(W) == nil
+		W.showAuras()
+		W.auraChanged()
+		CB.run(W, 1)
+		check("procbuff: with buffs hidden at login out of a fight nothing reaches the aura buttons of the art, which is made once the game shows buffs again", quiet and CB.game(W) ~= nil
+			and #W.violations == 0, CB.say(W))
 	end)
 end)
 TOC.guard(function()
