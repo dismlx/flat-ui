@@ -391,6 +391,7 @@ local function CVarText(name)
 end
 
 local later = {}
+local laterState = { at = 0 }
 
 local function CVarParse(def, raw)
 	if raw == nil then
@@ -418,7 +419,10 @@ local function CVarParse(def, raw)
 end
 
 function ns.CVarGet(def)
-	local entry = later[def.cvar]
+	local entry = type(def.cvar) == "string" and later[def.cvar:lower()] or nil
+	if entry and not ns.CVarFresh(entry) then
+		entry = nil
+	end
 	return CVarParse(def, entry and entry.text or CVarText(def.cvar))
 end
 
@@ -469,55 +473,179 @@ function ns.CVarShown(def, now)
 	return "its own value"
 end
 
-function ns.CVarSet(def, value, quiet)
+function ns.CVarSet(def, value)
 	local text = CVarWrite(def, value)
 	if text == nil or type(C_CVar) ~= "table" or type(C_CVar.SetCVar) ~= "function" or CVarText(def.cvar) == nil then
 		return false
 	end
-	if def.later then
-		later[def.cvar] = not Same(CVarParse(def, CVarText(def.cvar)), value) and { text = text, book = true } or nil
-		if type(ns.ReloadNoticeUpdate) == "function" then
-			ns.ReloadNoticeUpdate()
-		end
-		return true, value
+	if Same(CVarParse(def, CVarText(def.cvar)), value) then
+		ns.CVarUnqueue(def.cvar)
+	else
+		ns.CVarQueue(def.cvar, text, true, def.path)
 	end
-	local kept
-	ns.OutOfCombat(function()
-		if type(ns.GameWrite) == "function" then
-			ns.GameWrite(def.cvar, C_CVar.SetCVar, def.cvar, text)
-		else
-			pcall(C_CVar.SetCVar, def.cvar, text)
-		end
-		local now = ns.CVarGet(def)
-		kept = now
-		refused[def.cvar] = not Same(now, value) or nil
-		if not Same(now, value) and not quiet then
-			print(("Flat UI: the game kept %s %s."):format(def.label or def.cvar, ns.CVarShown(def, now)))
-		end
-	end)
-	return true, kept
+	return true, value
 end
 
-function ns.CVarAtReload(name)
-	for _, def in pairs(defs) do
-		if def.later and def.cvar == name then
-			return true
-		end
+function ns.CVarTextSame(a, b)
+	if type(a) ~= "string" or type(b) ~= "string" then
+		return false
 	end
-	return false
+	local x, y = tonumber(a), tonumber(b)
+	if x and y then
+		return math.abs(x - y) <= 1e-6 * math.max(1, math.abs(y))
+	end
+	return a == b
 end
 
-function ns.CVarQueue(name, text)
-	if type(name) == "string" and type(text) == "string" then
-		later[name] = { text = text, book = false }
+function ns.CVarNoticeFor(entry)
+	if type(entry) == "table" and entry.path ~= nil and type(ns.ReloadNoticeUpdate) == "function" then
+		ns.ReloadNoticeUpdate()
+	end
+end
+
+function ns.CVarQueue(name, text, book, path)
+	if type(name) ~= "string" or type(text) ~= "string" then
+		return
+	end
+	local key = name:lower()
+	local was = later[key]
+	laterState.at = laterState.at + 1
+	later[key] = { name = name, text = text, book = book == true, path = path, at = was and was.at or laterState.at, from = CVarText(name) }
+	ns.CVarNoticeFor(was)
+	ns.CVarNoticeFor(later[key])
+end
+
+function ns.CVarQueued(name)
+	local entry = type(name) == "string" and later[name:lower()] or nil
+	return ns.CVarFresh(entry) and entry.text or nil
+end
+
+function ns.CVarUnqueue(name)
+	local key = type(name) == "string" and name:lower() or nil
+	local entry = key and later[key]
+	if entry then
+		later[key] = nil
+		ns.CVarNoticeFor(entry)
+	end
+end
+
+function ns.CVarBitKey(name, index)
+	if type(name) ~= "string" or not Finite(index) then
+		return nil
+	end
+	return ("%s#%d"):format(name:lower(), index)
+end
+
+function ns.CVarLiveBit(name, index)
+	local api = C_CVar
+	if type(api) ~= "table" or type(api.GetCVarBitfield) ~= "function" then
+		return nil
+	end
+	local ok, value = pcall(api.GetCVarBitfield, name, index)
+	if ok and not IsSecret(value) and type(value) == "boolean" then
+		return value
+	end
+	return nil
+end
+
+function ns.CVarFresh(entry)
+	if type(entry) ~= "table" then
+		return false
+	elseif entry.bit ~= nil then
+		local bit = ns.CVarLiveBit(entry.name, entry.bit)
+		return entry.from == nil or bit == nil or bit == entry.from
+	end
+	local live = CVarText(entry.name)
+	return entry.from == nil or live == nil or ns.CVarTextSame(live, entry.from)
+end
+
+function ns.CVarQueueBit(name, index, on, path)
+	local key = ns.CVarBitKey(name, index)
+	if key == nil then
+		return
+	end
+	local live = ns.CVarLiveBit(name, index)
+	local was = later[key]
+	if live == (on == true) then
+		later[key] = nil
+	else
+		laterState.at = laterState.at + 1
+		later[key] = { name = name, bit = index, on = on == true, book = true, path = path, at = was and was.at or laterState.at, from = live }
+	end
+	ns.CVarNoticeFor(was)
+	ns.CVarNoticeFor(later[key])
+end
+
+function ns.CVarQueuedBit(name, index)
+	local key = ns.CVarBitKey(name, index)
+	local entry = key and later[key]
+	if ns.CVarFresh(entry) then
+		return entry.on
+	end
+	return nil
+end
+
+function ns.CVarAim(name, text, path)
+	local now = CVarText(name)
+	if ns.CVarTextSame(now, text) then
+		ns.CVarUnqueue(name)
+		return "ok"
+	end
+	if ns.CVarTextSame(ns.CVarAsked(name), text) then
+		ns.CVarUnqueue(name)
+		return "refused"
+	end
+	ns.CVarQueue(name, text, nil, not (type(ns.GivenBack) == "function" and ns.GivenBack()) and path or nil)
+	return "later"
+end
+
+function ns.CVarAsked(name)
+	if laterState.asked == nil then
+		local account = ns.Account()
+		if type(account) ~= "table" then
+			return nil
+		end
+		local asked = {}
+		if type(account.cvarsAsked) == "table" then
+			for key, text in pairs(account.cvarsAsked) do
+				if type(key) == "string" and type(text) == "string" then
+					asked[key:lower()] = text
+				end
+			end
+		end
+		account.cvarsAsked = nil
+		laterState.asked = asked
+	end
+	return type(name) == "string" and laterState.asked[name:lower()] or nil
+end
+
+function ns.CVarsLogin()
+	ns.CVarAsked()
+	for _, page in ipairs(ns.PAGES) do
+		for _, item in ipairs(page) do
+			local text = item.path and item.cvar and ns.CVarAsked(item.cvar)
+			local held = text and CVarText(item.cvar)
+			if held ~= nil then
+				local now, wanted = CVarParse(item, held), CVarParse(item, text)
+				refused[item.cvar] = (wanted ~= nil and not Same(now, wanted)) or nil
+				if refused[item.cvar] then
+					print(("Flat UI: the game kept %s %s."):format(item.label or item.cvar, ns.CVarShown(item, now)))
+				end
+			end
+		end
 	end
 end
 
 function ns.CVarsDrop()
-	for name, entry in pairs(later) do
+	local dropped = false
+	for key, entry in pairs(later) do
 		if entry.book then
-			later[name] = nil
+			later[key] = nil
+			dropped = dropped or entry.path ~= nil
 		end
+	end
+	if dropped and type(ns.ReloadNoticeUpdate) == "function" then
+		ns.ReloadNoticeUpdate()
 	end
 end
 
@@ -525,13 +653,35 @@ function ns.CVarsNow()
 	if next(later) == nil or InCombatLockdown() or type(C_CVar) ~= "table" or type(C_CVar.SetCVar) ~= "function" then
 		return
 	end
-	local list = later
+	local list = {}
+	for _, entry in pairs(later) do
+		if ns.CVarFresh(entry) then
+			list[#list + 1] = entry
+		end
+	end
 	later = {}
-	for name, entry in pairs(list) do
-		if entry.book and type(ns.GameWrite) == "function" then
-			ns.GameWrite(name, C_CVar.SetCVar, name, entry.text)
+	table.sort(list, function(a, b)
+		return a.at < b.at
+	end)
+	ns.CVarAsked()
+	local account = ns.Account()
+	for _, entry in ipairs(list) do
+		if entry.bit ~= nil then
+			if type(C_CVar.SetCVarBitfield) == "function" and type(ns.GameWrite) == "function" then
+				ns.GameWrite(entry.name, C_CVar.SetCVarBitfield, entry.name, entry.bit, entry.on)
+			elseif type(C_CVar.SetCVarBitfield) == "function" then
+				pcall(C_CVar.SetCVarBitfield, entry.name, entry.bit, entry.on)
+			end
 		else
-			pcall(C_CVar.SetCVar, name, entry.text)
+			if type(account) == "table" then
+				account.cvarsAsked = type(account.cvarsAsked) == "table" and account.cvarsAsked or {}
+				account.cvarsAsked[entry.name:lower()] = entry.text
+			end
+			if entry.book and type(ns.GameWrite) == "function" then
+				ns.GameWrite(entry.name, C_CVar.SetCVar, entry.name, entry.text)
+			else
+				pcall(C_CVar.SetCVar, entry.name, entry.text)
+			end
 		end
 	end
 end
@@ -2093,7 +2243,7 @@ local function Changed(path)
 	end
 end
 
-function ns.Set(path, value, quiet)
+function ns.Set(path, value)
 	local def = defs[path]
 	if not (db and def) then
 		return
@@ -2115,7 +2265,7 @@ function ns.Set(path, value, quiet)
 				end
 			end
 		elseif def.cvar then
-			ns.CVarSet(def, value, quiet)
+			ns.CVarSet(def, value)
 		end
 		ns.settingsStamp = (ns.settingsStamp or 0) + 1
 		if def.changed or not ns.RowLive(def) then
@@ -2143,21 +2293,30 @@ function ns.ReloadStart()
 		return
 	end
 	reloadBase = {}
+	laterState.base = {}
 	for path, def in pairs(defs) do
-		if def.reload and not Unsaved(def) then
+		if not Unsaved(def) then
 			local value = profile.options and profile.options[path]
 			if value == nil then
 				value = def.default
 			end
-			reloadBase[path] = value
+			laterState.base[path] = value
+			if def.reload then
+				reloadBase[path] = value
+			end
 		end
 	end
 end
 
 function ns.ReloadLines()
-	local lines, seen = {}, {}
+	local lines, seen, waits = {}, {}, {}
 	if not (reloadBase and profile) then
 		return lines
+	end
+	for _, entry in pairs(later) do
+		if entry.path ~= nil and ns.CVarFresh(entry) then
+			waits[entry.path] = true
+		end
 	end
 	for _, page in ipairs(ns.PAGES) do
 		for _, item in ipairs(page) do
@@ -2173,10 +2332,25 @@ function ns.ReloadLines()
 					lines[#lines + 1] = { item.label, field, item.path, now, was }
 				end
 			end
-			local wait = item.later and item.cvar and later[item.cvar]
-			if wait and wait.book and item.path and not seen[item.path] then
+			local wait = item.cvar and later[item.cvar:lower()]
+			if item.path and not seen[item.path] and wait and wait.path ~= nil and ns.CVarFresh(wait) then
 				seen[item.path] = true
 				lines[#lines + 1] = { item.label, "change", item.path, CVarParse(item, wait.text), CVarParse(item, CVarText(item.cvar)) }
+			elseif item.path and not seen[item.path] and not item.cvar and waits[item.path] then
+				seen[item.path] = true
+				local now, live = ns.Get(item.path), laterState.base and laterState.base[item.path]
+				if item.get then
+					now = Routed(item)
+					local held = later
+					later = {}
+					live = Routed(item)
+					later = held
+				elseif Same(now, live) then
+					live = nil
+				end
+				if not (item.get and Same(now, live)) then
+					lines[#lines + 1] = { item.label, "change", item.path, now, live }
+				end
 			end
 		end
 	end
@@ -2200,6 +2374,13 @@ function ns.StatusLines()
 		("Border thickness: %d px"):format(ns.Get("general.thickness")) }
 	if ns.TaintLogging() then
 		lines[#lines + 1] = ("taintLog is on: %d game methods not followed. Turn it off and reload to follow them."):format(skippedCount)
+	end
+	local waiting = {}
+	for _, entry in ipairs(ns.ReloadLines()) do
+		waiting[#waiting + 1] = entry[1]
+	end
+	if #waiting > 0 then
+		lines[#lines + 1] = ("Needs a reload: %s."):format(table.concat(waiting, ", "))
 	end
 	for _, key in ipairs(MODULE_ORDER) do
 		local module, state = modules[key], status[key]
@@ -3487,6 +3668,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		if resetNotice then
 			resetNotice = false
 			print("Flat UI: Unit frames portrait settings are back at their defaults.")
+		end
+		local asked, why = pcall(ns.CVarsLogin)
+		if not asked then
+			geterrorhandler()(why)
 		end
 		for _, key in ipairs(MODULE_ORDER) do
 			if modules[key] then

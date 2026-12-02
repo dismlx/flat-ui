@@ -158,7 +158,7 @@ The **Tooltips** page has two tabs: **General** for the look of every tooltip, a
 
 #### Item comparison
 
-- **Compare items only while holding Shift** (on): the items you wear show beside an item's tooltip only while you hold Shift. This sets a game setting that the game's options do not show; turned off, the game's own value is back.
+- **Compare items only while holding Shift** (on): the items you wear show beside an item's tooltip only while you hold Shift. This sets a game setting that the game's options do not show, at the next reload, and the reload notice names the row until then; turned off, the game's own value is back at the next reload.
 - **Hint while Shift is up** (on): an item you could wear ends its tooltip with a dim line, "Shift: compare with what you wear", which goes as you hold Shift. It reads "and your spells" too while the gear lines wait for the comparison. Not on the items you wear.
 
 ## Windows
@@ -195,7 +195,7 @@ These rows choose which of the game's pictures and page art the restyled windows
 
 - **Race background on the Character window** (off): the picture behind your character.
 - **Spellbook parchment** (off): as Flat UI comes, the Spellbook has dark flat pages with light text. Spell names are white, the lines under them grey, and headers and the page number gold. Tick this row for the game's parchment pages and their dark text.
-- **Dark quest, gossip and book pages** (on): the quest giver, gossip, book and letter pages and the quest log details are dark with light text. This sets the game's own Quest Text Contrast to Dark for your account, and the game draws the dark page itself. Off, the parchment and the contrast you had before come back. A page already open changes the next time it opens. `/flatui status` says when the game kept its own value.
+- **Dark quest, gossip and book pages** (on): the quest giver, gossip, book and letter pages and the quest log details are dark with light text. This sets the game's own Quest Text Contrast to Dark for your account at the next reload, and the game draws the dark page itself. The reload notice names the row until then. Off, the parchment comes back, and the contrast you had before at the next reload. A page already open changes the next time it opens. `/flatui status` says when the game kept its own value.
 - **Talent window backdrop** (off): the class picture behind the talents and the Legacy pages.
 - **Looking For Group eye** (off) and **Looking For Group role backgrounds** (off).
 

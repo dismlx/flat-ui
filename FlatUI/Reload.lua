@@ -679,8 +679,8 @@ local function NoticeTip(owner, anchor, hint)
 		GameTooltip:SetText("Needs a reload", 1, 1, 1)
 		for _, entry in ipairs(lines) do
 			local label = type(entry[1]) == "string" and entry[1] or "a setting"
-			GameTooltip:AddDoubleLine(label, ("%s now, %s at login"):format(NoticeValue(entry[3], entry[4]), NoticeValue(entry[3], entry[5])), 1, 1, 1,
-				VALUE[1], VALUE[2], VALUE[3])
+			local value = entry[5] == nil and "at the next reload" or ("%s now, %s at login"):format(NoticeValue(entry[3], entry[4]), NoticeValue(entry[3], entry[5]))
+			GameTooltip:AddDoubleLine(label, value, 1, 1, 1, VALUE[1], VALUE[2], VALUE[3])
 		end
 		GameTooltip:AddLine(hint or ("Reload applies them. Undo puts them all back as the game runs them, with no reload. Later hides this until your "
 			.. "next change that needs a reload."), HINT[1], HINT[2], HINT[3], true)

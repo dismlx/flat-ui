@@ -604,10 +604,27 @@ function ns.SparkleGlowSoundPicked(path)
 	end
 end
 
+local SETUP_PATH = "general.sparkleSetup"
+local WAIT_LINE = "Flat UI: Enable Interact Key and Interact Key Icons turn on at the next reload. The glow shows after it."
+
+local function Waiting()
+	if ns.CVarQueued("SoftTargetInteract") ~= nil then
+		return true
+	end
+	for _, name in ipairs(SHOW_ALL) do
+		if ns.CVarQueued(name) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
 function ns.SparkleGlowSetupLines()
 	local ready = Ready()
 	if ready == nil then
 		return { { 3, "This client has no Interact Key" } }
+	elseif Waiting() then
+		return { { 2, "Turns on at the next reload" } }
 	elseif ready then
 		return { { 2, "Already on: Enable Interact Key and Interact Key Icons" } }
 	end
@@ -615,60 +632,39 @@ function ns.SparkleGlowSetupLines()
 end
 
 local function Write(name, value)
-	local cvar = _G.C_CVar
-	if type(cvar) ~= "table" or type(cvar.SetCVar) ~= "function" then
-		return false
-	end
-	local ok, done
-	if ns.GameWrite then
-		ok, done = ns.GameWrite(name, cvar.SetCVar, name, value)
-	else
-		ok, done = pcall(cvar.SetCVar, name, value)
-	end
-	return ok and done ~= false
+	ns.CVarQueue(name, value, true, SETUP_PATH)
+	return true
 end
 
 function ns.SparkleGlowSetup(id)
 	if id == 2 then
-		return true, "Flat UI: Enable Interact Key and Interact Key Icons are on already."
+		return true, Waiting() and WAIT_LINE or "Flat UI: Enable Interact Key and Interact Key Icons are on already."
 	elseif id ~= 1 then
 		return false, id == 3 and "Flat UI: this client has no Interact Key." or nil
 	end
-	if InCombatLockdown() then
-		return false, "Flat UI: not in a fight. Pick it again after the fight."
-	end
-	local changed, failed = {}, false
+	local changed = {}
 	local key = Setting("SoftTargetInteract")
 	if key ~= nil and key < KEY_ON then
 		local flags = type(Enum) == "table" and not ns.IsSecret(Enum) and Enum.SoftTargetEnableFlags or nil
 		local any = type(flags) == "table" and not ns.IsSecret(flags) and ns.Finite(flags.Any) and flags.Any or KEY_ANY
-		if Write("softTargetInteract", tostring(any)) then
+		if Write("SoftTargetInteract", tostring(any)) then
 			changed[#changed + 1] = "Enable Interact Key"
-		else
-			failed = true
 		end
 	end
 	local icons = false
 	for _, name in ipairs(SHOW_ALL) do
-		if Setting(name) ~= 1 then
-			if Write(name, "1") then
-				icons = true
-			else
-				failed = true
-			end
+		if Setting(name) ~= 1 and Write(name, "1") then
+			icons = true
 		end
 	end
 	if icons then
 		changed[#changed + 1] = "Interact Key Icons: Show All"
 	end
 	ns.SparkleGlowChanged()
-	if failed then
-		return false, "Flat UI: the game did not take every setting. Tick Enable Interact Key in its Controls options and set Interact Key Icons to "
-			.. "Show All in Accessibility."
-	elseif #changed == 0 then
-		return true, "Flat UI: Enable Interact Key and Interact Key Icons are on already."
+	if #changed == 0 then
+		return true, Waiting() and WAIT_LINE or "Flat UI: Enable Interact Key and Interact Key Icons are on already."
 	end
-	return true, ("Flat UI: %s on. The glow shows on the next herb, vein or quest object near you."):format(table.concat(changed, " and "))
+	return true, ("Flat UI: %s %s on at the next reload. The glow shows after it."):format(table.concat(changed, " and "), #changed == 1 and "turns" or "turn")
 end
 
 function ns.SparkleGlowStatus()
@@ -684,6 +680,9 @@ function ns.SparkleGlowStatus()
 	end
 	if seen then
 		return "Glow on the nearest object: on."
+	end
+	if Waiting() then
+		return "Glow on the nearest object: on. Turn on what the glow needs set Enable Interact Key and Interact Key Icons for the next reload; the glow shows after it."
 	end
 	if key < 2 then
 		return "Glow on the nearest object: on. It shows once Enable Interact Key is ticked in the game's Controls options and Interact Key Icons is at Show All in Accessibility: Turn on what the glow needs sets both."

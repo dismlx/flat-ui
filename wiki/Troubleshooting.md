@@ -45,7 +45,7 @@ The game keeps some actions to itself, many of them only in a fight. If the game
 | `/flatui check` | Says what the game shows and hides from add-ons where you stand: buffs, cooldowns, casts and names |
 | `/flatui check last` | Prints the last check again |
 | `/flatui cvar` | Lists each game setting that Flat UI sets: its value, default and secure flag |
-| `/flatui cvar check` | Tries whether each of those can be changed, out of combat |
+| `/flatui cvar check` | Says which of those the game keeps locked or read-only, may refuse as secure, or kept at the last reload, from the game's own flags; it changes nothing |
 
 ## The taint log box
 
@@ -60,7 +60,7 @@ Turning taintLog on during a session prints "Flat UI: taintLog is on. Turn it of
 
 ## The reload notice
 
-Most settings apply at once. A few need a reload, and some need one only when you turn them off. When a change needs one, a small notice at the top of the screen says so, with **Reload**, **Undo** and **Later**:
+Most settings apply at once. A few need a reload, and some need one only when you turn them off. A row that changes one of the game's own settings, such as the nameplate rows of **Size and clicks**, shows your choice at once and changes the game's setting right before the next reload, never while you play on. When a change needs a reload, a small notice at the top of the screen says so, with **Reload**, **Undo** and **Later**, and `/flatui status` lists it under "Needs a reload":
 
 - **Reload** works on WoW: Forever, where the game blocks reloads for add-ons, as long as you are out of a fight.
 - **Undo** puts the changes back, so no reload is needed.
@@ -145,7 +145,7 @@ Check **Flat UI button in the game menu** on the **Options and setup** tab of th
 
 - To drop one part, turn its switch off.
 - To try the game's look on one character, set **Keep this look uses** to **The game's look** and press **Use the game's look** on the welcome screen (`/flatui welcome`). It makes a profile named Game look with every Flat UI module off. Some parts, such as restyled action bars and windows, change after a `/reload`.
-- To stop Flat UI loading, first type `/flatui giveback` (or press **Give back the game's setup** on the **Flat UI** page), so the game's own scale and settings come back, with the party and raid options and action bars at the next reload, and choose your own Edit Mode layout in Edit Mode, then untick it in the game's **AddOns** list. See [Look](Look) and [Installing](Installing).
+- To stop Flat UI loading, first type `/flatui giveback` (or press **Give back the game's setup** on the **Flat UI** page), so the game's own scale comes back at once and its other settings, combat numbers among them, at the next reload, and choose your own Edit Mode layout in Edit Mode. Then untick it in the game's **AddOns** list: the reload or logout that follows puts the game's settings back first. See [Look](Look) and [Installing](Installing).
 
 ### What's new opens after every update, and I do not want it.
 
