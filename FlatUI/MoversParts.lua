@@ -183,7 +183,21 @@ local function Same(region, want)
 	return have ~= nil and #have == 1 and Matches(have[1], want)
 end
 
+local function Sure(done)
+	if not done then
+		error("refused", 0)
+	end
+end
+
 local function Anchor(region, list)
+	local ok, protected = pcall(region.IsProtected, region)
+	if ok and not ns.IsSecret(protected) and protected == true then
+		Sure(ns.SecureClear(region))
+		for _, p in ipairs(list) do
+			Sure(ns.SecurePoint(region, p[1], p[2] or region:GetParent(), p[3], p[4], p[5]))
+		end
+		return
+	end
 	region:ClearAllPoints()
 	for _, p in ipairs(list) do
 		region:SetPoint(p[1], p[2], p[3], p[4], p[5])
