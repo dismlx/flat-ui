@@ -26269,7 +26269,7 @@ TOC.guard(function()
 		and TOC.wrgb(flat.panelAlt) == "0.118,0.118,0.118" and TOC.wrgb(flat.accent) == "0.851,0.851,0.851" and TOC.wrgb(flat.glow) == "0.851,0.851,0.851" and flat.title == nil
 		and TOC.wrgb(flat.star, 4) == "1.000,1.000,1.000,0.000", TOC.wrgb(flat.bg, 4) .. " " .. TOC.wrgb(flat.accent))
 	local refresh = P.refresh
-	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
+	W.ns.Set("windows.palette", "starcaller") W.change("windows.theme", "Modern")
 	W.flush()
 	local dark = spec.resolve({})
 	check("guide skin: Modern, Starcaller repaints that guide once and its colours follow: near-black, deep red border, red highlight, the arrow's light in deep red, the title in the theme's dim grey",
