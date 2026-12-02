@@ -72807,7 +72807,7 @@ function PT.runSetup()
 			end
 			return frame
 		end
-		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.56" } }) do
+		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.57" } }) do
 			pcall(W.ns[pair[1]], pair[2])
 		end
 		W.flush()
@@ -72837,7 +72837,7 @@ function PT.runSetup()
 		for _, fs in ipairs(titles) do
 			words[#words + 1] = tostring(fs.text) .. (TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" and " grey" or "")
 		end
-		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.56",
+		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.57",
 			table.concat(words, "|"))
 		check("own titles: no error or violation in those windows through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	end)
