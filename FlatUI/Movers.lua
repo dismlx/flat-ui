@@ -112,7 +112,7 @@ local LIST = {
 	{ name = "FlatUIReloadNotice", label = "Reload notice", point = "TOP", kind = "hud", own = true, noScale = true, width = 520, height = 52, x = 0, y = -40,
 		gate = "ReloadNoticeShown", changed = "ReloadNoticeMoved" },
 	{ name = "FlatUIUprankNotice", label = "New spell ranks line", point = "TOP", kind = "hud", own = true, noScale = true, width = 360, height = 30, x = 0, y = -186,
-		gate = "ErrandsUprankShown", changed = "ErrandsUprankMoved" },
+		gate = "ErrandsUprankShown", changed = "ErrandsUprankMoved", widthOf = "ErrandsUprankWidth" },
 	{ name = "FlatUIThreat", label = "Threat list", point = "CENTER", kind = "hud", own = true, noScale = true, width = 188, height = 112, x = 420, y = 0,
 		gate = "ThreatListShown", changed = "ThreatListMoved" },
 	{ name = "FlatUIHealerMana", label = "Healer mana", point = "CENTER", kind = "hud", own = true, noScale = true, width = 158, height = 76, x = 420, y = -130,

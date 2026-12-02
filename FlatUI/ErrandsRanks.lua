@@ -29,13 +29,13 @@ local KEEP = {
 	one = "Keep %s",
 	some = "Keep a rank",
 	all = "All of these",
-	keptOne = "Flat UI: %s stays on your bars from now on. ",
-	keptSome = "Flat UI: %s stay on your bars from now on. ",
-	tipOne = "%s stays on your bars from now on, and this line no longer offers a new rank for it.",
-	tipSome = "Pick a rank to keep on your bars from now on, or All of these. This line no longer offers a new rank for what you keep.",
-	backOne = "To have it offered again, pick it in Stop keeping a rank on the Quests and levelling tab of the Errands page, or type /flatui rank %d.",
-	backSome = "To have one offered again, pick it in Stop keeping a rank on the Quests and levelling tab of the Errands page, or type /flatui rank and its spell link.",
-	sample = "A sample of test mode. After training, this button keeps a rank the line names where it is on your bars, and the line no longer offers it.",
+	keptOne = "Flat UI: %s stays on your bars from now on, for every character on your account. ",
+	keptSome = "Flat UI: %s stay on your bars from now on, for every character on your account. ",
+	tipOne = "Keeps %s on your bars from now on, for every character on your account, so this line no longer offers a new rank for it.",
+	tipSome = "Pick a rank, or All of these, to keep on your bars from now on, for every character on your account. This line no longer offers a new rank for what you keep.",
+	backOne = "To have its new rank offered again, pick it in Stop keeping a rank on the Quests and levelling tab of the Errands page, or type /flatui rank %d.",
+	backSome = "To have a new rank offered again for one of them, pick it in Stop keeping a rank on the Quests and levelling tab of the Errands page, or type /flatui rank and its spell link.",
+	sample = "A sample of test mode. After training, this button keeps a rank the line names where it is on your bars, and the line no longer offers a new rank for it.",
 }
 
 local notice, menu
@@ -495,8 +495,8 @@ local function Build()
 			end
 		end)
 		frame:SetScript("OnUpdate", function()
-			local fine, keep = pcall(Keep)
-			if not fine or not keep then
+			local fine, wanted = pcall(Keep)
+			if not fine or not wanted then
 				pcall(HideNotice)
 			end
 		end)
@@ -640,6 +640,17 @@ end
 
 function ns.ErrandsUprankShown()
 	return E.On("uprank")
+end
+
+function ns.ErrandsUprankWidth()
+	if not notice then
+		return nil
+	end
+	local ok, width = pcall(notice.frame.GetWidth, notice.frame)
+	if ok and ns.Finite(width) and width > 0 then
+		return width
+	end
+	return nil
 end
 
 function ns.ErrandsUprankMoved()
@@ -911,6 +922,9 @@ CloseMenu = function()
 	if menu then
 		menu.frame:Hide()
 		pcall(menu.listener.UnregisterEvent, menu.listener, "GLOBAL_MOUSE_DOWN")
+		if not E.InCombat() then
+			pcall(menu.frame.EnableKeyboard, menu.frame, false)
+		end
 	end
 end
 
@@ -940,6 +954,16 @@ local function Menu()
 	frame:SetSize(MENU_WIDTH, MENU_LINE)
 	frame:EnableMouse(true)
 	pcall(frame.SetClampedToScreen, frame, true)
+	pcall(frame.EnableKeyboard, frame, false)
+	frame:SetScript("OnKeyDown", function(self, key)
+		local escape = not ns.IsSecret(key) and key == "ESCAPE" and MenuOpen()
+		if not E.InCombat() then
+			pcall(self.SetPropagateKeyboardInput, self, not escape)
+		end
+		if escape then
+			E.Run(part, CloseMenu)
+		end
+	end)
 	local outline = ns.Outline(frame, frame, true)
 	if outline then
 		ns.SetOutlineFill(outline, 0.09, 0.09, 0.09, 0.95)
@@ -1008,6 +1032,10 @@ local function OpenMenu(rows)
 		m.frame:SetPoint("TOPRIGHT", notice.keep, "BOTTOMLEFT", MENU_WIDTH, -GAP)
 	end
 	m.frame:Show()
+	if not E.InCombat() then
+		pcall(m.frame.EnableKeyboard, m.frame, true)
+		pcall(m.frame.SetPropagateKeyboardInput, m.frame, true)
+	end
 	pcall(m.listener.RegisterEvent, m.listener, "GLOBAL_MOUSE_DOWN")
 	local tip = GameTooltip
 	if E.TipOwned(notice.keep) then
