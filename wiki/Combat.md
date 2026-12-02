@@ -325,7 +325,7 @@ Proc alerts show the moment a proc of yours is up, such as Overpower after a dod
 **Glow**
 
 - **Glow on the action button** (off) puts a glow on the button that casts the spell the proc is for, and a border in the proc's colour, which needs **Restyle action bars**. The glow eases out over about 0.2 seconds as the proc is used or runs out.
-- **Glow style**: **Soft** (the default) is a faint glow that hugs the button's edge and breathes slowly, with a slow, gentle pulse of the art. **As the game has it** is the game's burst and loop, which lie over the buttons beside it, and the game's own pulse and fade-in of the art. With **Art size** at 100% and **Art opacity** at 65%, it is the game's whole look. The art and **Glow on procs** of the cooldown icons follow this row, with or without **Glow on the action button**.
+- **Glow style**: **Soft** (the default) is a soft glow that spreads a little past the button's edge, with a thin, faint line on the edge, and breathes slowly, with a slow, gentle pulse of the art. **As the game has it** is the game's burst and loop, which lie over the buttons beside it, and the game's own pulse and fade-in of the art. With **Art size** at 100% and **Art opacity** at 65%, it is the game's whole look. The art and **Glow on procs** of the cooldown icons follow this row, with or without **Glow on the action button**.
 - **Seconds left on the button** (on) counts down the seconds left of a proc with a time, such as Overpower, Revenge, Riposte or Mongoose Bite, in a small number on its button in the proc's colour. With **Glow on the action button** off, the number shows alone, with no glow and no border, and fades as the proc is used or ends. It takes the **Hotkey size** and **Button text outline** of the **Button text** page, and sits in a corner the hotkey, macro name and count leave free. For its last 2 seconds the number turns white and grows a little. Execute and other procs with no time show none.
 
 With the options window open, out of a fight and test mode off, a change of **Art beside the character**, **Art size**, **Art opacity**, **Art height**, **Stacks build the art**, **Seconds left on the art**, **Glow on the action button**, **Glow style**, **Seconds left on the button** or **Colour** shows your class's first proc for 4 seconds in the new look, with no sound. A proc that stacks, such as Maelstrom Weapon, steps from 1 to 5 stacks in it and in test mode.
@@ -611,6 +611,46 @@ As your Ritual of Summoning starts, **Say who you summon** writes in your party 
 | `/flatui warlock` | Opens the spell list |
 | `/flatui warlock test` | Shows samples for 8 seconds |
 | `/flatui warlock summon test` | Sample summon lines in your own chat only |
+
+## Shaman
+
+The **Shaman** page is for shamans only: a character of another class sees none of it, and its rows are greyed. It is on by default.
+
+### Priority panel
+
+A row of large icons, one for each spell you choose, in your order. Each reads:
+
+- **On**: Lightning Shield and Water Shield while they are on you, Flame Shock while it is on your target: full colour, with a bar under it and the seconds left.
+- **Ready**: Stormstrike, Earth Shock, Frost Shock, Chain Lightning, Lava Lash and Molten Blast while they are ready: full colour. While they cool down they are dimmed and grey, with their seconds.
+- **Maelstrom Weapon**: dimmed with its stacks until it reaches five, then lit.
+- **Next to cast**: a quarter larger, with a bright gold edge: the first spell in your order that is missing, ready, or about to run out under **Running out under** (3 s).
+- **Missing**: dimmed, with a red dashed edge.
+
+It shows while you have an enemy targeted and in a fight. In a fight the game keeps auras to itself, so the panel counts from your own casts. Click the panel out of a fight, or type `/flatui shaman`, for its spell list; tick, untick and drag as on the warlock's. **Spells on the panel**, **Move a spell earlier** and **Move a spell later** on the page do the same.
+
+### Totem, imbue and shield buttons
+
+A row of buttons, one for each element, one for your weapon imbue and one for your shield: Searing, Strength of Earth, Mana Spring and Windfury Totem, Windfury Weapon and Lightning Shield at first. A click casts it. A right-click out of a fight puts the next one of that kind you know on the button, and the choice is kept for the character. Each shows the time left of the totem of its element you have down, of the imbue on your main hand (amber under a minute), or the charges of your shield, and is dim while it is not up. **A button for each element**, **Weapon imbue** and **Shield** turn the parts off, and **Button size** sets their size.
+
+## Warrior
+
+The **Warrior** page is for warriors only: a character of another class sees none of it, and its rows are greyed. It is on by default.
+
+### Priority panel
+
+A row of large icons, one for each spell you choose, in your order:
+
+- **On**: Battle Shout while it is on you; Sunder Armor, Rend, Demoralizing Shout, Thunder Clap and Hamstring while they are on your target. Anyone's Sunder Armor, Demoralizing Shout and Thunder Clap count, so you do not cast them again in a group. Sunder Armor shows its stacks and stays the next to cast until it has five.
+- **Ready**: Mortal Strike, Bloodthirst, Shield Slam and Whirlwind while they are ready; dimmed with their seconds while they cool down.
+- **Usable**: Overpower, Revenge, Execute and Victory Rush light the moment the game lets you use them, and stay dim otherwise.
+- **Next to cast**: a quarter larger, with a bright gold edge.
+- **Stance each spell needs** (on): a spell that needs another stance shows its short name in red in its corner, **Bat**, **Def** or **Ber**, and is never the next to cast.
+
+**Rage bar with cost marks** (on) puts a thin rage bar under the panel with a white mark at the rage each spell on the panel costs and at Heroic Strike's, so you see what you can afford. It keeps working in a fight. Click the panel out of a fight, or type `/flatui warrior`, for its spell list.
+
+### Stance and shout buttons
+
+A row of buttons for the stances you know and Battle Shout. A click casts it. The stance you are in is lit with a gold dot and the others dim; Battle Shout shows its time left, amber under 15 seconds.
 
 ## Enemy cooldowns
 

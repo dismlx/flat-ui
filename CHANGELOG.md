@@ -1,3 +1,13 @@
+## 0.5.62
+
+- Shaman: a **Shaman** page, under Combat, with **Shaman tools** for a shaman. Its **Priority panel** is a row of large icons for the spells you choose, in your order: Lightning Shield and Water Shield lit while they are on you, Flame Shock lit while it is on your target, Stormstrike, the shocks, Lava Lash and Molten Blast lit while they are ready and dim with their seconds while they cool down, and Maelstrom Weapon lit at five stacks. The next one to cast is larger with a gold edge. A click on the panel opens its spell list, where you tick and drag the order; **Spells on the panel**, **Move a spell earlier** and **Move a spell later** do the same on the page. In a fight the game hides your auras, so the panel counts from your own casts.
+- Shaman: **Totem, imbue and shield buttons** is a row of buttons that cast a totem for each element, your weapon imbue and your shield. Each shows the time left of the totem you have down or of the imbue on your main hand, or your shield's charges, and is dim while it is not up. A right-click out of a fight puts the next one of the same kind you know on the button, kept for the character. /flatui move places the panel and the row.
+- Warrior: a **Warrior** page, under Combat, with **Warrior tools** for a warrior. Its **Priority panel** shows Battle Shout while it is on you; Sunder Armor with its stacks, Rend, Demoralizing Shout, Thunder Clap and Hamstring while they are on your target, where anyone's Sunder Armor, Demoralizing Shout and Thunder Clap count; Mortal Strike, Bloodthirst, Shield Slam and Whirlwind while they are ready; and Overpower, Revenge, Execute and Victory Rush the moment the game makes them usable. **Stance each spell needs** marks a spell that needs another stance with its short name, Bat, Def or Ber, in red, and never makes it the next to cast. **Rage bar with cost marks** puts a thin rage bar under the panel with a mark at the rage each spell on it costs and at Heroic Strike's.
+- Warrior: **Stance and shout buttons** is a row of buttons for your stances, the one you are in lit, and Battle Shout with its time left, amber under 15 seconds.
+- Warlock: its spell list, picker, buttons and the drawing of its panel now come from the same kit as the shaman's and warrior's pages. Nothing changes in how it looks or works.
+- In **Modern** the new panels and buttons take the palette's tool shades, as the warlock's do.
+- Proc alerts: **Glow style** **Soft**, the glow on a button a proc lights, such as Chain Lightning with Clearcasting, is softer: a thin, faint line on the button's edge in place of the solid one, a wider glow that fades out past the edge, and a calmer, slower breath.
+
 ## 0.5.61
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.

@@ -14,10 +14,7 @@ local K = {
 }
 M.K = K
 
-local function Own(object)
-	ns.Own[object] = true
-	return object
-end
+local Own = ns.ClassKit.Own
 
 local function Field(object, key)
 	if object == nil or ns.IsSecret(object) or type(object) ~= "table" or ns.Forbidden(object) then

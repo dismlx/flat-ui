@@ -29,27 +29,7 @@ local function Dark()
 end
 P.Dark = Dark
 
-local function Own(object)
-	ns.Own[object] = true
-	return object
-end
-
-local function Try(object, method, ...)
-	local fn = object and object[method]
-	if type(fn) ~= "function" then
-		return false
-	end
-	return pcall(fn, object, ...)
-end
-
-local function Tex(parent, layer, sub)
-	local texture = Own(parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0))
-	return texture
-end
-
-local function Colour(texture, c, a)
-	texture:SetColorTexture(c[1], c[2], c[3], a or 1)
-end
+local Own, Try, Tex, Colour = ns.ClassKit.Own, ns.ClassKit.Try, ns.ClassKit.Tex, ns.ClassKit.Colour
 
 local function Seconds(left)
 	if not ns.Finite(left) or left <= 0 then
@@ -91,138 +71,13 @@ function P.Placed()
 	P.PlaceDebuffs()
 end
 
-function P.EdgeSet(frame, thick)
-	local list = {}
-	for index = 1, 4 do
-		list[index] = Tex(frame, "OVERLAY", 6)
-	end
-	list[1]:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-	list[1]:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, -thick)
-	list[2]:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, thick)
-	list[2]:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-	list[3]:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-	list[3]:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", thick, 0)
-	list[4]:SetPoint("TOPLEFT", frame, "TOPRIGHT", -thick, 0)
-	list[4]:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-	return list
-end
-
-function P.Edges(rec)
-	rec.thin = P.EdgeSet(rec.frame, K.THIN)
-	rec.bold = P.EdgeSet(rec.frame, K.BOLD)
-	rec.sets = {}
-	rec.edges = rec.thin
-	rec.dashes = {}
-end
-
-function P.EdgeFor(rec, thick)
-	if thick == K.THIN then
-		return rec.thin
-	elseif thick == K.BOLD then
-		return rec.bold
-	end
-	local set = rec.sets[thick]
-	if not set then
-		set = P.EdgeSet(rec.frame, thick)
-		rec.sets[thick] = set
-	end
-	return set
-end
-
-function P.HideEdges(rec, keep)
-	local lists = { rec.thin, rec.bold }
-	for _, list in pairs(rec.sets) do
-		lists[#lists + 1] = list
-	end
-	for _, list in ipairs(lists) do
-		if list ~= keep then
-			for _, t in ipairs(list) do
-				t:Hide()
-			end
-		end
-	end
-end
-
-function P.SetEdges(rec, thick, c)
-	local use = P.EdgeFor(rec, thick)
-	for _, t in ipairs(use) do
-		Colour(t, c)
-		t:Show()
-	end
-	P.HideEdges(rec, use)
-	for _, dash in ipairs(rec.dashes) do
-		dash:Hide()
-	end
-	rec.edges = use
-	rec.dashed = false
-end
+ns.ClassKit.Visuals(P, K)
 
 function P.DashSpec()
 	if Dark() then
 		return K.NIGHT.DASH, K.NIGHT.DASH_GAP, K.NIGHT.EDGE_PX
 	end
 	return K.DASH, K.DASH_GAP, K.BOLD
-end
-
-function P.PlaceDashes(rec, size)
-	local long, gap, thick = P.DashSpec()
-	local spec = size .. ":" .. long .. ":" .. gap .. ":" .. thick
-	if rec.dashSpec == spec then
-		return
-	end
-	rec.dashSize, rec.dashSpec = size, spec
-	local step = long + gap
-	local count = math.max(1, math.floor((size + gap) / step))
-	local frame, used = rec.frame, 0
-	for index = #rec.dashes + 1, count * 4 do
-		rec.dashes[index] = Tex(frame, "OVERLAY", 6)
-	end
-	for side = 1, 4 do
-		for n = 0, count - 1 do
-			used = used + 1
-			local dash, at = rec.dashes[used], n * step
-			dash:ClearAllPoints()
-			if side == 1 then
-				dash:SetPoint("TOPLEFT", frame, "TOPLEFT", at, 0)
-				dash:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", at + long, -thick)
-			elseif side == 2 then
-				dash:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", at, thick)
-				dash:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", at + long, 0)
-			elseif side == 3 then
-				dash:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -at)
-				dash:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", thick, -at - long)
-			else
-				dash:SetPoint("TOPLEFT", frame, "TOPRIGHT", -thick, -at)
-				dash:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, -at - long)
-			end
-		end
-	end
-	rec.dashUsed = used
-	for index = used + 1, #rec.dashes do
-		rec.dashes[index]:Hide()
-	end
-end
-
-function P.SetDashes(rec, c)
-	P.HideEdges(rec, nil)
-	for index = 1, rec.dashUsed or 0 do
-		local dash = rec.dashes[index]
-		Colour(dash, c)
-		dash:Show()
-	end
-	rec.dashed = true
-end
-
-function P.Bar(parent, c)
-	local bar = Own(CreateFrame("StatusBar", nil, parent))
-	bar:SetStatusBarTexture(K.WHITE)
-	bar:SetStatusBarColor(c[1], c[2], c[3], 1)
-	bar:SetMinMaxValues(0, 1)
-	bar:SetValue(0)
-	local back = Tex(bar, "BACKGROUND")
-	back:SetAllPoints(bar)
-	Colour(back, K.DARK, 0.6)
-	return bar, back
 end
 
 function P.MakeRec(index)
