@@ -12084,7 +12084,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.59" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.60" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -69619,8 +69619,8 @@ function PT.runSearchProfiles()
 			end
 			if data[index + 1] and not ns.WhatsNew.Newer(section.version, data[index + 1].version) then ordered = false end
 		end
-		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, panel.newMarks is in 0.5.54 and killflourish.enabled in 0.5.57",
-			allSettings and ordered and #data == 6 and has("0.5.54", "panel.newMarks") and has("0.5.57", "killflourish.enabled") and not has("0.5.57", "panel.newMarks"), joined(versions))
+		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, questlines.enabled is in 0.5.56 and killflourish.enabled in 0.5.57",
+			allSettings and ordered and #data == 6 and has("0.5.56", "questlines.enabled") and has("0.5.57", "killflourish.enabled") and not has("0.5.57", "questlines.enabled"), joined(versions))
 
 		ns.OpenPanel()
 		PT.goPage(W, "chatText")
@@ -69655,7 +69655,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -69673,7 +69673,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then

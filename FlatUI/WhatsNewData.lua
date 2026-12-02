@@ -2,6 +2,11 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.60",
+		lines = {},
+		rows = {},
+	},
+	{
 		version = "0.5.59",
 		lines = {
 			"Search: each setting found has \001Go to\002 at its right. It opens the setting's tab, scrolls to it and flashes it, also when the setting is dimmed or sits behind \001More choices\002 on a folded card, which it unfolds. While the cursor is in the search box, Enter does the same for the picked result. While results are listed, the strip at the foot says how to open them.",
@@ -227,21 +232,5 @@ ns.WhatsNewData = {
 			"Ready-made looks: a look made for your character offers its update again, so it now brings the \001Theme\002 it was made with.",
 		},
 		rows = {},
-	},
-	{
-		version = "0.5.54",
-		lines = {
-			"AddOns list: Flat UI's description now starts with \"Flat UI by JonW\".",
-			"Options: after an update, each setting that came since the version you last played shows \001New\002 after its name, until you change it. Nothing pops up. One behind \001More choices\002 is counted there, as \"More choices (6, 2 new)\".",
-			"Search: \001#new\002 lists the settings new since your last update, grouped by page, each working as on its page, then \001Updated settings\002: older settings the notes of those versions name. \001#new 0.5.52\002 lists one version; with no update to show, \001#new\002 lists the settings of the versions What's new holds. \001Clear marks\002 at the foot takes the New marks off the settings listed and keeps the list.",
-			"Search: in \001#new\002, a picture above the list shows the setting you rest the pointer on as setup draws it: off and on side by side with the part it changes outlined, or as it is now for a number or a colour. \001Show me\002 at the right of a row plays its sample on your screen for a few seconds, out of combat, with the options window faded: the pet warnings, charges, absorb shields, cooldown pulse, defensive icons, proc art and glow, combat text, and the announce lines, which show in your own chat window only and are never sent. The totem bar and the XP bar art rows have \001Test mode\002. A click on the window brings it back early. When a sample cannot show, as the proc art while test mode is on, the window stays and the foot says why.",
-			"Previews: pointing at a new setting on its page shows the page's drawing with it on, without changing it. Once you set it, the drawing shows it as you set it.",
-			"What's new: when the versions shown brought settings, its button reads \001See the 15 new settings\002 and opens \001#new\002. \001Home\002 has the same link beside \001What's new\002.",
-			"Setup: the drawing of \001Window look and controls\002 now shows the \001Theme\002 you pick.",
-			"Options: new row \001Mark new settings\002 (\001On\002), under \001Options window\002 on the \001Options and setup\002 tab of the \001Flat UI\002 page. \001Off\002 shows no New; \001#new\002 still lists them.",
-		},
-		rows = {
-			"panel.newMarks",
-		},
 	},
 }

@@ -1,3 +1,7 @@
+## 0.5.60
+
+- For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+
 ## 0.5.59
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
