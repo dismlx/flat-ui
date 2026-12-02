@@ -126,7 +126,7 @@ The **Share** section turns a profile into one line of text that you can keep or
 Paste a profile into **Import profile** (Ctrl+V). What it holds shows under the field:
 
 - **Pasted profile** names it, with the Flat UI version it came from and how many settings and positions it holds.
-- **Screen** shows when it was made on a screen of another size. **Fit positions to this screen** (on) scales each position to your screen, so a frame keeps its share of the screen and none lands off the edge. Turn it off to keep the positions as the text has them.
+- **Screen** shows when it was made on a screen of another size. **Fit positions to this screen** (on) scales each position to your screen, so a frame keeps its share of the screen and none lands off the edge. A moved part of a unit frame, such as the target's cast bar, keeps its place from its frame as the text has it. Turn it off to keep the positions as the text has them.
 - **Settings** and **Frame positions** choose what to import. With **Frame positions** off, no position is imported.
 - **Import as** puts the import in a **New profile**, under the name beside it, or replaces the profile in use (**Replace Raid**). Replace asks first, and **Bring back** puts the old profile back until you reload.
 

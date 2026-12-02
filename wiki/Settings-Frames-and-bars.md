@@ -101,7 +101,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Target frame, Focus frame. |
+| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar colour, health and power text and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. Sizes stay within the ranges of this frame's own rows. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. This frame changes as that frame's rows change. The rows Mirror sets are dimmed and keep their own values for when it is back at Its own settings. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Target frame, Focus frame. |
 | **Picture** | As Portrait style | Game portrait draws the game's portrait in the frame, square or round as Portrait shape says. Flat UI portraits off keeps the game's own portrait where the game puts it. Choices: As Portrait style, Face, 3D head, Game portrait, Class icon, None. |
 | **Name** | On |  |
 | **Level** | On |  |
@@ -123,18 +123,18 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100%. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
-| **Health bar width** | 124 px | The width of the health bar. The name row follows it. Needs **Own sizes** on. |
-| **Health bar height** | 20 px | The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
-| **Power bar height** | 10 px | The power bar starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
-| **Power bar width** | 124 px | Measured from the portrait's side of the frame, the right on boss frames, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it. Power bar width on the Bars and pictures tab leaves a frame with Own sizes alone. Needs **Own sizes** on. |
-| **Name row height** | 17 px | The row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
+| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100% scale. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
+| **Health bar width** | 124 px | Sets the width of the health bar. The name row above it grows and shrinks with it. Needs **Own sizes** on. |
+| **Health bar height** | 20 px | Sets the height of the health bar. The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
+| **Power bar height** | 10 px | Sets the height of the power bar. It starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
+| **Power bar width** | 124 px | Sets the width of the power bar. It starts at the health bar's edge on the portrait's side, the right on boss frames, so a narrower bar stays by the portrait and a wider one reaches past the health bar on the other side. Power bar width on the Bars and pictures tab does not apply while Own sizes is on. Needs **Own sizes** on. |
+| **Name row height** | 17 px | Sets the height of the row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
 
 #### Target
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Focus frame. |
+| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar colour, health and power text and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. Sizes stay within the ranges of this frame's own rows. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. This frame changes as that frame's rows change. The rows Mirror sets are dimmed and keep their own values for when it is back at Its own settings. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Focus frame. |
 | **Picture** | As Portrait style | Class icon applies to players. Other units keep their face. Game portrait draws the game's portrait in the frame, square or round as Portrait shape says. Flat UI portraits off keeps the game's own portrait where the game puts it. Choices: As Portrait style, Face, 3D head, Game portrait, Class icon, None. |
 | **Name** | On |  |
 | **Level** | On |  |
@@ -147,18 +147,18 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100%. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
-| **Health bar width** | 126 px | The width of the health bar. The name row follows it. Needs **Own sizes** on. |
-| **Health bar height** | 15 px | The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
-| **Power bar height** | 7 px | The power bar starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
-| **Power bar width** | 126 px | Measured from the portrait's side of the frame, the right on boss frames, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it. Power bar width on the Bars and pictures tab leaves a frame with Own sizes alone. Needs **Own sizes** on. |
-| **Name row height** | 17 px | The row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
+| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100% scale. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
+| **Health bar width** | 126 px | Sets the width of the health bar. The name row above it grows and shrinks with it. Needs **Own sizes** on. |
+| **Health bar height** | 15 px | Sets the height of the health bar. The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
+| **Power bar height** | 7 px | Sets the height of the power bar. It starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
+| **Power bar width** | 126 px | Sets the width of the power bar. It starts at the health bar's edge on the portrait's side, the right on boss frames, so a narrower bar stays by the portrait and a wider one reaches past the health bar on the other side. Power bar width on the Bars and pictures tab does not apply while Own sizes is on. Needs **Own sizes** on. |
+| **Name row height** | 17 px | Sets the height of the row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
 
 #### Focus
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame. |
+| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar colour, health and power text and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. Sizes stay within the ranges of this frame's own rows. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. This frame changes as that frame's rows change. The rows Mirror sets are dimmed and keep their own values for when it is back at Its own settings. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame. |
 | **Picture** | As Portrait style | Game portrait draws the game's portrait in the frame, square or round as Portrait shape says. Flat UI portraits off keeps the game's own portrait where the game puts it. Choices: As Portrait style, Face, 3D head, Game portrait, Class icon, None. |
 | **Name** | On |  |
 | **Level** | On |  |
@@ -171,18 +171,18 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100%. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
-| **Health bar width** | 126 px | The width of the health bar. The name row follows it. Needs **Own sizes** on. |
-| **Health bar height** | 15 px | The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
-| **Power bar height** | 7 px | The power bar starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
-| **Power bar width** | 126 px | Measured from the portrait's side of the frame, the right on boss frames, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it. Power bar width on the Bars and pictures tab leaves a frame with Own sizes alone. Needs **Own sizes** on. |
-| **Name row height** | 17 px | The row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
+| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100% scale. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
+| **Health bar width** | 126 px | Sets the width of the health bar. The name row above it grows and shrinks with it. Needs **Own sizes** on. |
+| **Health bar height** | 15 px | Sets the height of the health bar. The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
+| **Power bar height** | 7 px | Sets the height of the power bar. It starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
+| **Power bar width** | 126 px | Sets the width of the power bar. It starts at the health bar's edge on the portrait's side, the right on boss frames, so a narrower bar stays by the portrait and a wider one reaches past the health bar on the other side. Power bar width on the Bars and pictures tab does not apply while Own sizes is on. Needs **Own sizes** on. |
+| **Name row height** | 17 px | Sets the height of the row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
 
 #### Pet
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame, Focus frame, Target of target frame, Party frames. |
+| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar colour, health and power text and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. Sizes stay within the ranges of this frame's own rows. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. This frame changes as that frame's rows change. The rows Mirror sets are dimmed and keep their own values for when it is back at Its own settings. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame, Focus frame, Target of target frame, Party frames. |
 | **Picture** | As Portrait style | Game portrait draws the game's portrait in the frame, square or round as Portrait shape says. Flat UI portraits off keeps the game's own portrait where the game puts it. Choices: As Portrait style, Face, 3D head, Game portrait, None. |
 | **Name** | On |  |
 | **Long names** | Cut with dots | Smaller text goes down to 75%, then cuts. Needs Name row on small frames. Choices: Cut with dots, Smaller text. Needs **Name** on. |
@@ -200,18 +200,18 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100%. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
-| **Health bar width** | 70 px | The width of the health bar. The name row follows it. Needs **Own sizes** on. |
-| **Health bar height** | 11 px | The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
-| **Power bar height** | 4 px | The power bar starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
-| **Power bar width** | 70 px | Measured from the portrait's side of the frame, the right on boss frames, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it. Power bar width on the Bars and pictures tab leaves a frame with Own sizes alone. Needs **Own sizes** on. |
-| **Name row height** | 13 px | The row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
+| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100% scale. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
+| **Health bar width** | 70 px | Sets the width of the health bar. The name row above it grows and shrinks with it. Needs **Own sizes** on. |
+| **Health bar height** | 11 px | Sets the height of the health bar. The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
+| **Power bar height** | 4 px | Sets the height of the power bar. It starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
+| **Power bar width** | 70 px | Sets the width of the power bar. It starts at the health bar's edge on the portrait's side, the right on boss frames, so a narrower bar stays by the portrait and a wider one reaches past the health bar on the other side. Power bar width on the Bars and pictures tab does not apply while Own sizes is on. Needs **Own sizes** on. |
+| **Name row height** | 13 px | Sets the height of the row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
 
 #### Target of target
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame, Focus frame, Pet frame, Party frames. |
+| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar colour, health and power text and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. Sizes stay within the ranges of this frame's own rows. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. This frame changes as that frame's rows change. The rows Mirror sets are dimmed and keep their own values for when it is back at Its own settings. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame, Focus frame, Pet frame, Party frames. |
 | **Picture** | As Portrait style | Game portrait draws the game's portrait in the frame, square or round as Portrait shape says. Flat UI portraits off keeps the game's own portrait where the game puts it. Choices: As Portrait style, Face, Game portrait, Class icon, None. |
 | **Name** | On |  |
 | **Long names** | Smaller text | Smaller text goes down to 75%, then cuts. Needs Name row on small frames. Choices: Cut with dots, Smaller text. Needs **Name** on. |
@@ -224,18 +224,18 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100%. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
-| **Health bar width** | 70 px | The width of the health bar. The name row follows it. Needs **Own sizes** on. |
-| **Health bar height** | 11 px | The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
-| **Power bar height** | 4 px | The power bar starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
-| **Power bar width** | 70 px | Measured from the portrait's side of the frame, the right on boss frames, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it. Power bar width on the Bars and pictures tab leaves a frame with Own sizes alone. Needs **Own sizes** on. |
-| **Name row height** | 13 px | The row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
+| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100% scale. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. |
+| **Health bar width** | 70 px | Sets the width of the health bar. The name row above it grows and shrinks with it. Needs **Own sizes** on. |
+| **Health bar height** | 11 px | Sets the height of the health bar. The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
+| **Power bar height** | 4 px | Sets the height of the power bar. It starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
+| **Power bar width** | 70 px | Sets the width of the power bar. It starts at the health bar's edge on the portrait's side, the right on boss frames, so a narrower bar stays by the portrait and a wider one reaches past the health bar on the other side. Power bar width on the Bars and pictures tab does not apply while Own sizes is on. Needs **Own sizes** on. |
+| **Name row height** | 13 px | Sets the height of the row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
 
 #### Party
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame, Focus frame, Pet frame, Target of target frame. |
+| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar colour, health and power text and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. Sizes stay within the ranges of this frame's own rows. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. This frame changes as that frame's rows change. The rows Mirror sets are dimmed and keep their own values for when it is back at Its own settings. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame, Focus frame, Pet frame, Target of target frame. |
 | **Picture** | As Portrait style | Game portrait draws the game's portrait in the frame, square or round as Portrait shape says. Flat UI portraits off keeps the game's own portrait where the game puts it. Choices: As Portrait style, Face, 3D head, Game portrait, Class icon, None. |
 | **Party pet picture** | As Portrait style | Game portrait draws the game's portrait in the frame, square or round as Portrait shape says. Flat UI portraits off keeps the game's own portrait where the game puts it. Choices: As Portrait style, Face, 3D head, Game portrait, None. |
 | **Name** | On | On party members and their pets. |
@@ -257,18 +257,18 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100%. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. The sizes stop before the bars leave the space each frame has. |
-| **Health bar width** | 70 px | The width of the health bar. The name row follows it. Needs **Own sizes** on. |
-| **Health bar height** | 10 px | The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
-| **Power bar height** | 4 px | The power bar starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
-| **Power bar width** | 70 px | Measured from the portrait's side of the frame, the right on boss frames, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it. Power bar width on the Bars and pictures tab leaves a frame with Own sizes alone. Needs **Own sizes** on. |
-| **Name row height** | 13 px | The row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
+| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100% scale. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. The rows below stop before the bars leave the space each frame has. |
+| **Health bar width** | 70 px | Sets the width of the health bar. The name row above it grows and shrinks with it. Needs **Own sizes** on. |
+| **Health bar height** | 10 px | Sets the height of the health bar. The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
+| **Power bar height** | 4 px | Sets the height of the power bar. It starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
+| **Power bar width** | 70 px | Sets the width of the power bar. It starts at the health bar's edge on the portrait's side, the right on boss frames, so a narrower bar stays by the portrait and a wider one reaches past the health bar on the other side. Power bar width on the Bars and pictures tab does not apply while Own sizes is on. Needs **Own sizes** on. |
+| **Name row height** | 13 px | Sets the height of the row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
 
 #### Boss
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame, Focus frame. |
+| **Mirror** | Its own settings | Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar colour, health and power text and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. Sizes stay within the ranges of this frame's own rows. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. This frame changes as that frame's rows change. The rows Mirror sets are dimmed and keep their own values for when it is back at Its own settings. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings. Choices: Its own settings, Player frame, Target frame, Focus frame. |
 | **Name** | On |  |
 | **Long names** | Cut with dots | Smaller text goes down to 75%, then cuts. Needs Name row. Choices: Cut with dots, Smaller text. Needs **Name** on. |
 | **Level** | On |  |
@@ -281,12 +281,12 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100%. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. The sizes stop before the bars leave the space each frame has. |
-| **Health bar width** | 84 px | The width of the health bar. The name row follows it. Needs **Own sizes** on. |
-| **Health bar height** | 10 px | The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
-| **Power bar height** | 4 px | The power bar starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
-| **Power bar width** | 84 px | Measured from the portrait's side of the frame, the right on boss frames, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it. Power bar width on the Bars and pictures tab leaves a frame with Own sizes alone. Needs **Own sizes** on. |
-| **Name row height** | 13 px | The row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
+| **Own sizes** | Off | Gives this frame the bar and name row sizes below, in px at 100% scale. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat. The rows below stop before the bars leave the space each frame has. |
+| **Health bar width** | 84 px | Sets the width of the health bar. The name row above it grows and shrinks with it. Needs **Own sizes** on. |
+| **Health bar height** | 10 px | Sets the height of the health bar. The portrait Flat UI draws, on frames that have one, grows with the bars. Needs **Own sizes** on. |
+| **Power bar height** | 4 px | Sets the height of the power bar. It starts under the health bar, with Space between parts between them. Needs **Own sizes** on. |
+| **Power bar width** | 84 px | Sets the width of the power bar. It starts at the health bar's edge on the portrait's side, the right on boss frames, so a narrower bar stays by the portrait and a wider one reaches past the health bar on the other side. Power bar width on the Bars and pictures tab does not apply while Own sizes is on. Needs **Own sizes** on. |
+| **Name row height** | 13 px | Sets the height of the row with the name above the bars, while the frame has one. Needs **Own sizes** on. |
 
 #### Raid
 
@@ -321,7 +321,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.60.
 | **Health bar texture** | `default` | Needs **Flat bars** on. |
 | **Power bar texture** | `default` | Needs **Flat bars** on. |
 | **Mana bar colour** | Sky blue next to a blue health bar | Custom power colours on the Colours page changes the blue this starts from. Choices: As the game has it, Sky blue next to a blue health bar. Needs **Flat bars** on. |
-| **Power bar width** | Same as the health bar | Game's width can run past the health bar on the target, focus and target of target frames. A frame with Own sizes on its own tab takes the Power bar width set there. Choices: Same as the health bar, Game's width. Needs **Frame style** at Separate parts. |
+| **Power bar width** | Same as the health bar | Game's width can run past the health bar on the target, focus and target of target frames. A frame that has Own sizes on, or takes its sizes from another frame through Mirror, keeps the power bar width of those sizes. Choices: Same as the health bar, Game's width. Needs **Frame style** at Separate parts. |
 | **Hide empty power bar** | On | Hides the power bar of a unit that has no power. |
 | **Colour health bars by health left** | Off | In the three colours of the Colours page, raid cells too. Needs **Flat bars** on. |
 | **Lost health trail** | On | A pale band shows the health a hit took and drains to the new health. Not on raid cells, nor with Dark health bar, colour shows what is lost. Needs **Flat bars** on. |

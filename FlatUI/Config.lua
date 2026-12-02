@@ -34,16 +34,16 @@ local FADE_WHEN = { { "always", "Always" }, { "combat", "Only in combat" }, { "g
 	{ "outside", "Only outside an instance" }, { "unmounted", "Only when not mounted" } }
 local FADE_TO = { { "page", "As Faded opacity" }, { "0", "0%, gone until the mouse is over it" }, { "10", "10%" }, { "25", "25%" }, { "50", "50%" } }
 local GAME_PORTRAIT = "Game portrait draws the game's portrait in the frame, square or round as Portrait shape says. Flat UI portraits off keeps the game's own portrait where the game puts it."
-local MIRROR = { tip = "Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar, texts and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. The rows it sets are dimmed and change as that frame's do. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings.",
+local MIRROR = { tip = "Another frame picked here gives this frame that frame's settings: its sizes, picture, name, level, health bar colour, health and power text and power bar, its portrait row on the General tab and any other row both frames have on their own tabs. Edit Mode's Frame Size and the Frame scale rows stay each frame's own. While Own sizes is off on that frame, this frame takes the sizes the game gives that frame. Sizes stay within the ranges of this frame's own rows. The portrait stays on this frame's own side, so the target frame following the player frame is its mirror image. This frame changes as that frame's rows change. The rows Mirror sets are dimmed and keep their own values for when it is back at Its own settings. A frame that follows one that follows another follows that one too; frames that follow each other keep their own settings.",
 	over = "set by Mirror", own = { "own", "Its own settings" }, player = { "player", "Player frame" }, target = { "target", "Target frame" },
 	focus = { "focus", "Focus frame" }, pet = { "pet", "Pet frame" }, tot = { "tot", "Target of target frame" }, party = { "party", "Party frames" } }
-local SIZES = { own = "Gives this frame the bar and name row sizes below, in px at 100%. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat.",
-	width = "The width of the health bar. The name row follows it.",
-	health = "The portrait Flat UI draws, on frames that have one, grows with the bars.",
-	power = "The power bar starts under the health bar, with Space between parts between them.",
-	powerWidth = "Measured from the portrait's side of the frame, the right on boss frames, so a narrower bar lines up with the portrait. Wider than the health bar reaches past it. Power bar width on the Bars and pictures tab leaves a frame with Own sizes alone.",
-	row = "The row with the name above the bars, while the frame has one.",
-	inside = " The sizes stop before the bars leave the space each frame has." }
+local SIZES = { own = "Gives this frame the bar and name row sizes below, in px at 100% scale. Edit Mode's Frame Size and the Frame scale rows still scale the whole frame, and the frame takes clicks wherever its bars reach. Off keeps the sizes the game gives it. Changed out of combat.",
+	width = "Sets the width of the health bar. The name row above it grows and shrinks with it.",
+	health = "Sets the height of the health bar. The portrait Flat UI draws, on frames that have one, grows with the bars.",
+	power = "Sets the height of the power bar. It starts under the health bar, with Space between parts between them.",
+	powerWidth = "Sets the width of the power bar. It starts at the health bar's edge on the portrait's side, the right on boss frames, so a narrower bar stays by the portrait and a wider one reaches past the health bar on the other side. Power bar width on the Bars and pictures tab does not apply while Own sizes is on.",
+	row = "Sets the height of the row with the name above the bars, while the frame has one.",
+	inside = " The rows below stop before the bars leave the space each frame has." }
 
 local function Sizes(kind, w, h, ph, row, most)
 	most = most or {}
@@ -2624,7 +2624,7 @@ ns.PAGES = {
 		{ key = "powerTexture", kind = "choice", default = "default", label = "Power bar texture", needs = "flat", choices = "BarChoicesDefault" },
 		{ key = "manaColour", kind = "choice", default = "apart", label = "Mana bar colour", needs = "flat", tip = "Custom power colours on the Colours page changes the blue this starts from.",
 			choices = { { "game", "As the game has it" }, { "apart", "Sky blue next to a blue health bar" } } },
-		{ key = "powerWidth", kind = "choice", default = "same", label = "Power bar width", tip = "Game's width can run past the health bar on the target, focus and target of target frames. A frame with Own sizes on its own tab takes the Power bar width set there.",
+		{ key = "powerWidth", kind = "choice", default = "same", label = "Power bar width", tip = "Game's width can run past the health bar on the target, focus and target of target frames. A frame that has Own sizes on, or takes its sizes from another frame through Mirror, keeps the power bar width of those sizes.",
 			needs = "frameStyle", needsIn = { "parts" }, choices = { { "same", "Same as the health bar" }, { "game", "Game's width" } } },
 		{ key = "hideEmptyPower", kind = "bool", default = true, label = "Hide empty power bar", tip = "Hides the power bar of a unit that has no power." },
 		{ key = "healthByLeft", kind = "bool", default = false, label = "Colour health bars by health left", needs = "flat", tip = "In the three colours of the Colours page, raid cells too." },
