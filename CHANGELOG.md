@@ -7,6 +7,12 @@
 - Warlock: its spell list, picker, buttons and the drawing of its panel now come from the same kit as the shaman's and warrior's pages. Nothing changes in how it looks or works.
 - In **Modern** the new panels and buttons take the palette's tool shades, as the warlock's do.
 - Proc alerts: **Glow style** **Soft**, the glow on a button a proc lights, such as Chain Lightning with Clearcasting, is softer: a thin, faint line on the button's edge in place of the solid one, a wider glow that fades out past the edge, and a calmer, slower breath.
+- Flat UI page: **Motion**, under **Motion**, sets how Flat UI's flashes, pops, glows and fades move: **Full** (the default) eases them in and out with a small spring on pops, **Calm** moves half as far and a little slower with no spring, and **Off** shows each change at once.
+- Proc alerts: in the **Soft** look the art eases in, fades out over a quarter of a second in place of a tenth, and in its last 2 seconds pulses gently in place of flickering fast.
+- Action bars: **Ready flash** rises quickly and fades out softly, and the auto attack flash on Flat UI's own buttons breathes in and out in place of blinking on and off.
+- Cooldown pulse: the icon fades in and out eased, and its star burst slows as it spreads.
+- Unit frames: the **Low health** border pulses like a heartbeat: a quick beat up and a slow fall.
+- Charges: the count pops as it goes up. Class panels: the next spell to cast grows into its size with a small spring, the time bars move smoothly, and a stack count pops as it changes.
 
 ## 0.5.61
 

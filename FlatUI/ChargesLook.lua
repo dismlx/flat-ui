@@ -494,8 +494,10 @@ function L.Secret(d, value)
 		end
 	end
 	if d.number then
+		d.numberText = nil
 		if Opt("count") == false or not pcall(d.number.SetText, d.number, value) then
 			d.number:SetText("")
+			d.numberText = ""
 		end
 	end
 end
@@ -534,7 +536,15 @@ function L.Count(d, count, animate, now)
 	d.pulse = pulse
 	if d.number then
 		local shown = count > L.MOST or (count > 0 and Opt("count") ~= false)
-		d.number:SetText(shown and tostring(count) or "")
+		local text = shown and tostring(count) or ""
+		if d.numberText ~= text then
+			local grew = d.numberText ~= nil and text ~= "" and (tonumber(text) or 0) > (tonumber(d.numberText) or 0)
+			d.numberText = text
+			d.number:SetText(text)
+			if grew and ns.Motion then
+				ns.Motion.Pop(d.number, 1.35, ns.Motion.TIME.slow)
+			end
+		end
 	end
 end
 

@@ -1,4 +1,4 @@
-Every setting of the **Look** group of the options window, 71 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Look](Look).
+Every setting of the **Look** group of the options window, 72 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Look](Look).
 
 Pages: [Flat UI](#flat-ui) · [Fonts](#fonts)
 
@@ -23,6 +23,12 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.62.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **Bar texture** | Soft shade | Used on every bar that has a flat fill. Choices: Flat, Soft shade, Shaded, Gloss, Stripes, Bottom edge, Side fade, Game status bar, Skills bar, Targeting bar. |
+
+**Motion**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Motion** | Full | How Flat UI's flashes, pops, glows and fades move. Full eases them in and out, with a small spring on pops. Calm moves half as far, a little slower, with no spring. Off shows each change at once, with no movement. Choices: Full, Calm, Off. |
 
 **Game action bars**
 

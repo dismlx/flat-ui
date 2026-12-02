@@ -211,7 +211,7 @@ function M.Value(object, channel)
 	return Read(object, channel)
 end
 
-function M.To(object, channel, to, seconds, ease, apply, done)
+function M.To(object, channel, to, seconds, ease, apply, done, start)
 	if object == nil or not ns.Finite(to) then
 		return nil
 	end
@@ -221,6 +221,9 @@ function M.To(object, channel, to, seconds, ease, apply, done)
 	end
 	local length = M.Time(seconds)
 	local from = Read(object, channel)
+	if from == nil and ns.Finite(start) then
+		from = start
+	end
 	M.Stop(object, channel)
 	if length <= 0 or from == nil or from == to then
 		pcall(apply, to)
@@ -317,4 +320,27 @@ function ns.MotionChanged()
 			end
 		end
 	end
+end
+
+function M.Smooth(anim, smoothing)
+	if type(anim) == "table" and type(anim.SetSmoothing) == "function" then
+		pcall(anim.SetSmoothing, anim, smoothing or "OUT")
+	end
+	return anim
+end
+
+function M.Play(group)
+	if type(group) ~= "table" then
+		return false
+	end
+	if M.Off() then
+		pcall(group.Stop, group)
+		return false
+	end
+	if type(group.SetAnimationSpeedMultiplier) == "function" then
+		pcall(group.SetAnimationSpeedMultiplier, group, M.Level() == "calm" and 1 / M.CALM.time or 1)
+	end
+	pcall(group.Stop, group)
+	pcall(group.Play, group)
+	return true
 end

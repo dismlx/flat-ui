@@ -6,7 +6,7 @@ local MOVER = "FlatUIProcArt"
 
 local K = {
 	LONG = 204.8, SHORT = 102.4,
-	FADE_IN = 0.2, FADE_OUT = 0.1, PULSE_UP = 1.08, PULSE_DOWN = 0.9259, PULSE_TIME = 0.5,
+	FADE_IN = 0.2, FADE_OUT = 0.1, SOFT_FADE_OUT = 0.25, PULSE_UP = 1.08, PULSE_DOWN = 0.9259, PULSE_TIME = 0.5,
 	SOFT_FADE_IN = 0.4, SOFT_UP = 1.035, SOFT_DOWN = 1 / 1.035, SOFT_TIME = 1,
 	SIZE = 150, ALPHA = 40,
 	MAX = 3, POOL = 12,
@@ -26,7 +26,7 @@ local K = {
 	FONT = "NumberFontNormal", FULL_LOW = 0.35,
 	BURST_FROM = 1.35, BURST_TIME = 0.25, BURST_FADE = 0.1, BURST_BRIGHT = 2,
 	POP_FROM = 1.06, POP_TIME = 0.15, POP_BRIGHT = 1.5,
-	BREATHE_UP = 1.03, BREATHE_LOW = 0.6, BREATHE_TIME = 1, FLICKER_LOW = 0.35, FLICKER_TIME = 0.12, FLICKER_AT = 2, FLICKER_PAST = 1,
+	BREATHE_UP = 1.03, BREATHE_LOW = 0.6, BREATHE_TIME = 1, FLICKER_LOW = 0.5, FLICKER_TIME = 0.3, FLICKER_AT = 2, FLICKER_PAST = 1,
 	MIST_DEEP = 180, MIST_ALPHA = 0.5, MIST_IN = 0.4, MIST_OUT = 0.25, MIST_BLEND = "BLEND",
 }
 
@@ -304,12 +304,15 @@ local function Pulse(piece, up, down, seconds)
 	return group
 end
 
-local function FadeIn(piece, seconds)
+local function FadeIn(piece, seconds, smoothing)
 	local group = piece:CreateAnimationGroup()
 	local fadeIn = group:CreateAnimation("Alpha")
 	fadeIn:SetFromAlpha(0)
 	fadeIn:SetToAlpha(1)
 	fadeIn:SetDuration(seconds)
+	if smoothing then
+		fadeIn:SetSmoothing(smoothing)
+	end
 	group:SetScript("OnPlay", function()
 		piece:SetAlpha(0)
 	end)
@@ -462,7 +465,7 @@ local function MakePiece()
 	for look, steps in pairs({ game = { K.FADE_IN, K.PULSE_UP, K.PULSE_DOWN, K.PULSE_TIME },
 		soft = { K.SOFT_FADE_IN, K.SOFT_UP, K.SOFT_DOWN, K.SOFT_TIME } }) do
 		local pulse = Pulse(piece, steps[2], steps[3], steps[4])
-		piece.looks[look] = { pulse = pulse, fadeIn = FadeIn(piece, steps[1]) }
+		piece.looks[look] = { pulse = pulse, fadeIn = FadeIn(piece, steps[1], look == "soft" and "OUT" or nil) }
 	end
 	piece.own = { burst = Burst(piece), breathe = Breathe(piece), flicker = Flicker(piece) }
 	Aim(piece)
@@ -479,6 +482,7 @@ local function MakePiece()
 	fadeOut:SetFromAlpha(1)
 	fadeOut:SetToAlpha(0)
 	fadeOut:SetDuration(K.FADE_OUT)
+	piece.fadeOut = fadeOut
 	piece.animOut:SetScript("OnFinished", function()
 		Release(piece)
 	end)
@@ -1140,6 +1144,9 @@ function ns.ProcArtHide(entry, now)
 			piece.animIn:Stop()
 			piece.pulse:Pause()
 			fading[piece] = true
+			local soft = Look() == "soft"
+			piece.fadeOut:SetDuration(soft and (ns.Motion and ns.Motion.Time(K.SOFT_FADE_OUT) or K.SOFT_FADE_OUT) or K.FADE_OUT)
+			piece.fadeOut:SetSmoothing(soft and "IN_OUT" or "NONE")
 			piece.animOut:Play()
 		end
 	end

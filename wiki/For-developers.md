@@ -71,6 +71,10 @@ The **Modern** theme (`windows.theme` at `"dark"`) takes every colour it paints 
 
 The suite holds every palette to every role and tool role, to readable text and highlight on its backdrop, and checks that a change of palette repaints what keeps a colour. `tools/dev/theme-palette.md` lists the roles, the shares a class palette is made with, and what was left out of the palettes on purpose.
 
+## Motion
+
+`Motion.lua` (`ns.Motion`) is the shared motion kit. `M.Ease` holds the easings (`outQuad`, `outCubic`, `inOutSine`, `inOutCubic`, `outBack`), `M.TIME` the standard times, and `M.To`, `M.Fade`, `M.Pop`, `M.Flash`, `M.Breathe` and `M.Glide` move a value from where it is now, so a fade turned back half way goes back from there. One frame drives them and only runs while something moves. `M.Smooth` and `M.Play` are for animation groups. **Motion** on the Flat UI page (`general.motion`) scales them: `M.Time` and `M.Amount` give the time and the movement for Full, Calm and Off, and `M.Curve` drops the spring for Calm. New animations go through the kit rather than their own timers and easings.
+
 ## Class tools
 
 The warlock, shaman and warrior pages are built from one kit:
