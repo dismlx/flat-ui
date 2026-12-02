@@ -2393,6 +2393,8 @@ local function Drive(_, elapsed)
 		clock.keep = 0
 		if ns.Get("movers.keep") then
 			ns.Try(KEY, Check)
+		elseif win.Polled() then
+			ns.Try(KEY, win.SizeAll)
 		end
 	end
 	if open then
@@ -2413,7 +2415,7 @@ local function Drive(_, elapsed)
 end
 
 function UpdateDriver()
-	local wanted = running and ns.Enabled(KEY) and (open or (ns.Get("movers.keep") and HasGameEntries()))
+	local wanted = running and ns.Enabled(KEY) and (open or (ns.Get("movers.keep") and HasGameEntries()) or win.Polled())
 	if wanted and not driver then
 		driver = CreateFrame("Frame")
 		ns.Own[driver] = true
@@ -3252,7 +3254,7 @@ function Grips()
 		corner:SetShown(size and not fills and not hold.Others(name))
 	end
 	win.CornerMouse()
-	if win.drag and ((win.drag.mode == "move" and not drag) or (win.drag.mode == "size" and not size)) then
+	if win.drag and ((win.drag.mode == "move" and not drag) or (win.drag.mode == "size" and not size and not (win.drag.box and win.On()))) then
 		win.EndDrag()
 	end
 	if not win.On() then
@@ -3370,12 +3372,14 @@ function win.BoxReset(name)
 	if not (frame and info) or ns.Forbidden(frame) or hold.Others(name) or win.Locked(frame, "size") then
 		return
 	end
-	ns.MoversMode.Group(true)
-	win.Unsize(name)
-	Changed(info)
-	ns.MoversMode.Group(false)
+	win.Grouped(win.ResetSize, name, info)
 	ShowHandle(name)
 	ns.MoversMode.Refresh(true)
+end
+
+function win.ResetSize(name, info)
+	win.Unsize(name)
+	Changed(info)
 end
 
 function win.Start(name, frame, mode)
@@ -3477,32 +3481,45 @@ function win.EndDrag()
 	if not drag.moved then
 		return
 	end
-	local sizing = drag.mode == "size"
-	if sizing then
-		ns.MoversMode.Group(true)
-	end
-	Commit(drag.name, drag.info, drag.left, drag.bottom, drag.width, drag.height, drag.snapped)
-	if sizing then
-		if win.Shared() then
-			ns.Set("movers.windowSize", drag.percent)
-		else
-			local saved = Saved()
-			local entry = saved and saved[drag.name]
-			if type(entry) == "table" then
-				entry.scale = drag.percent ~= 100 and drag.percent / 100 or nil
-				Clean(entry)
-				ns.Each(KEY, ApplyEntry, drag.name)
-			end
-		end
-		Changed(drag.info)
-		ns.MoversMode.Group(false)
+	if drag.mode == "size" then
+		win.Grouped(win.KeepSize, drag)
 		ns.ResizeAll()
+	else
+		Commit(drag.name, drag.info, drag.left, drag.bottom, drag.width, drag.height, drag.snapped)
 	end
 	if drag.box then
 		ShowHandle(drag.name)
 		ns.MoversMode.Refresh(true)
 	end
 	UpdateDriver()
+end
+
+function win.KeepSize(drag)
+	local shared = win.Shared()
+	if not (drag.box and shared) then
+		Commit(drag.name, drag.info, drag.left, drag.bottom, drag.width, drag.height, drag.snapped)
+	end
+	if shared then
+		ns.Set("movers.windowSize", drag.percent)
+	else
+		local saved = Saved()
+		local entry = saved and saved[drag.name]
+		if type(entry) == "table" then
+			entry.scale = drag.percent ~= 100 and drag.percent / 100 or nil
+			Clean(entry)
+			ns.Each(KEY, ApplyEntry, drag.name)
+		end
+	end
+	Changed(drag.info)
+end
+
+function win.Grouped(fn, ...)
+	ns.MoversMode.Group(true)
+	local ok, err = pcall(fn, ...)
+	ns.MoversMode.Group(false)
+	if not ok then
+		error(err, 0)
+	end
 end
 
 function win.TitleDown(name, button)
@@ -3869,14 +3886,26 @@ function win.Others()
 	return type(ns.OthersLoaded) == "function" and ns.OthersLoaded() == true
 end
 
+function ns.MoverSizeHooked()
+	return next(win.scaleHooked) ~= nil
+end
+
+function win.Polled()
+	return win.Sizing() and win.Others()
+end
+
+function win.SizeAll()
+	win.Each(function(name)
+		local frame = GameFrame(name)
+		if frame and not ns.Forbidden(frame) and not win.Watch(name, frame) then
+			ns.Each(KEY, win.SizeWindow, name, frame)
+		end
+	end)
+end
+
 function win.CheckSizes()
 	if win.Sizing() then
-		win.Each(function(name)
-			local frame = GameFrame(name)
-			if frame and not ns.Forbidden(frame) and not win.Watch(name, frame) then
-				ns.Each(KEY, win.SizeWindow, name, frame)
-			end
-		end)
+		win.SizeAll()
 	end
 	for name, entry in pairs(Saved() or {}) do
 		if type(entry) == "table" and entry.kind == "window" and not stopped[name] then

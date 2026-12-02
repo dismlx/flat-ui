@@ -33,13 +33,14 @@ local PATTERNS = {
 	{ "^MirrorTimer%d$", "MirrorTimerContainer" }, { "^UIPanelMover%d$", "UIPanelMover" },
 }
 local PANELS = { "UIPanelMover1", "UIPanelMover2", "UIPanelMover3" }
+local SLOTS = { left = true, doublewide = true, centerOrLeft = true }
 local HIDDEN = {
 	bags = "The game's bag windows stay hidden while Flat UI's bags show, so the place and size that addon gives them do not show. Flat UI's bag window keeps a size that addon gives it.",
 	bank = "The game's bank window stays hidden while Flat UI's bank window shows, so the place and size that addon gives it do not show. Flat UI's bank window keeps a size that addon gives it.",
 	both = "The game's bag and bank windows stay hidden while Flat UI's show, so the place and size that addon gives them do not show. Flat UI's windows keep a size that addon gives them.",
 }
 
-local cache = { at = nil, owned = {}, sig = "", told = false, later = false, odd = 0 }
+local cache = { at = nil, owned = {}, sig = "", told = false, later = false, odd = 0, reload = false }
 
 local function Plain(value, kind)
 	return not ns.IsSecret(value) and type(value) == kind
@@ -223,8 +224,8 @@ local function Owned()
 end
 
 local function Panel(name)
-	local attributes = Field(rawget(_G, "UIPanelWindows"), name)
-	return Plain(attributes, "table") and Field(attributes, "area") ~= "full"
+	local area = Field(Field(rawget(_G, "UIPanelWindows"), name), "area")
+	return Plain(area, "string") and SLOTS[area] == true
 end
 
 local function Entry(frames, name)
@@ -350,4 +351,9 @@ function ns.OthersChanged()
 	cache.owned, cache.sig = {}, ""
 	Owned()
 	Later()
+	if cache.reload or not Active() or type(ns.MoverSizeHooked) ~= "function" or ns.MoverSizeHooked() ~= true then
+		return
+	end
+	cache.reload = true
+	print("Flat UI: Leave frames MoveAnything moves is on now. Type /reload so that a window the game fits to the screen keeps the size that addon gives it.")
 end
