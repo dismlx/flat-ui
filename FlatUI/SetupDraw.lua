@@ -292,8 +292,15 @@ function D.Card(parent, view)
 
 	function card.draw()
 		local get = ns.Get
+		local mine = ns.UnitFrameExtra and ns.UnitFrameExtra.pick
+		local function pick(key)
+			if type(mine) == "function" then
+				return mine(key)
+			end
+			return get("unitframes." .. key)
+		end
 		local square = get("unitframes.squarePortrait") == true
-		local pictured = square and get("unitframes.portraitPlayer") == true and get("unitframes.portraitStyle") ~= "none"
+		local pictured = square and pick("portraitPlayer") == true and get("unitframes.portraitStyle") ~= "none"
 		local left = pictured and 24 or 4
 		Shown(portrait, pictured)
 		name:SetPoint("TOPLEFT", player, "TOPLEFT", left, -3)
@@ -302,7 +309,7 @@ function D.Card(parent, view)
 		health.frame:SetPoint("TOPLEFT", player, "TOPLEFT", left, -17)
 		Resized(health, 136 - left, 10)
 		healthText:SetWidth(136 - left)
-		healthText:SetText(HealthText(get("unitframes.playerHealthText")))
+		healthText:SetText(HealthText(pick("playerHealthText")))
 		Sized(healthText, get("unitframes.healthTextSize"))
 		local r, g, b = FRIENDLY[1], FRIENDLY[2], FRIENDLY[3]
 		if get("unitframes.flat") == true and get("unitframes.healthByLeft") == true then
@@ -311,7 +318,7 @@ function D.Card(parent, view)
 		D.SetBar(health, 0.78, r, g, b)
 		power.frame:SetPoint("TOPLEFT", player, "TOPLEFT", left, -31)
 		Resized(power, 136 - left, 5)
-		power.frame:SetShown(get("unitframes.playerPowerBar") == true)
+		power.frame:SetShown(pick("playerPowerBar") == true)
 		D.SetBar(power, 0.7, Power("MANA"))
 		Shown(defensive, get("defensives.enabled") == true and get("defensives.own") == true)
 		local custom = get("castbars.playerSize") == true
@@ -327,7 +334,7 @@ function D.Card(parent, view)
 		Sized(castText, get("castbars.textSize"))
 		D.SetBar(cast, 0.6, ns.Colour("castbars.castColour"))
 		local on = get("unitframes.party") == true
-		local pictureOn = square and get("unitframes.partyPicture") ~= "none"
+		local pictureOn = square and pick("partyPicture") ~= "none"
 		local shade = get("unitframes.partyRangeDim") == true and get("unitframes.partyRangeOpacity") / 100 or 1
 		for index, row in ipairs(party) do
 			local y = 70 + (index - 1) * 14
@@ -337,7 +344,7 @@ function D.Card(parent, view)
 			row.bar.frame:SetShown(on)
 			row.bar.frame:SetAlpha(index == 3 and shade or 1)
 			row.picture:SetAlpha(index == 3 and shade or 1)
-			row.text:SetText(HealthText(get("unitframes.partyHealthText")))
+			row.text:SetText(HealthText(pick("partyHealthText")))
 			Sized(row.text, get("unitframes.healthTextSize"))
 			D.SetBar(row.bar, 0.78, r, g, b)
 		end

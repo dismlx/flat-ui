@@ -47,7 +47,7 @@ local function Now()
 end
 
 local function PowerBar(rec)
-	if X.active(rec) == true and Opt("playerPowerBar") == false then
+	if X.active(rec) == true and X.pick("playerPowerBar") == false then
 		return nil
 	end
 	local power = rec.byRole and rec.byRole.power

@@ -23567,7 +23567,14 @@ end
 for _, path in ipairs({ "nameplates.threatGlow", "nameplates.threatBorder", "nameplates.threatFade", "nameplates.threatFadeAlpha" }) do
 	covered[path] = true
 end
-for _, path in ipairs({ "pulse.spots", "pulse.size2", "pulse.size3", "pulse.iconSpot", "unitframes.hotSquares", "unitframes.hotCorner", "unitframes.hotSize" }) do
+for _, path in ipairs({ "pulse.spots", "pulse.size2", "pulse.size3", "pulse.iconSpot", "unitframes.hotSquares", "unitframes.hotCorner", "unitframes.hotSize",
+	"unitframes.playerMirror", "unitframes.playerSizes", "unitframes.playerBarWidth", "unitframes.playerHealthHeight", "unitframes.playerPowerHeight", "unitframes.playerPowerWidth", "unitframes.playerRowHeight",
+	"unitframes.targetMirror", "unitframes.targetSizes", "unitframes.targetBarWidth", "unitframes.targetHealthHeight", "unitframes.targetPowerHeight", "unitframes.targetPowerWidth", "unitframes.targetRowHeight",
+	"unitframes.focusMirror", "unitframes.focusSizes", "unitframes.focusBarWidth", "unitframes.focusHealthHeight", "unitframes.focusPowerHeight", "unitframes.focusPowerWidth", "unitframes.focusRowHeight",
+	"unitframes.petMirror", "unitframes.petSizes", "unitframes.petBarWidth", "unitframes.petHealthHeight", "unitframes.petPowerHeight", "unitframes.petPowerWidth", "unitframes.petRowHeight",
+	"unitframes.totMirror", "unitframes.totSizes", "unitframes.totBarWidth", "unitframes.totHealthHeight", "unitframes.totPowerHeight", "unitframes.totPowerWidth", "unitframes.totRowHeight",
+	"unitframes.partyMirror", "unitframes.partySizes", "unitframes.partyBarWidth", "unitframes.partyHealthHeight", "unitframes.partyPowerHeight", "unitframes.partyPowerWidth", "unitframes.partyRowHeight",
+	"unitframes.bossMirror", "unitframes.bossSizes", "unitframes.bossBarWidth", "unitframes.bossHealthHeight", "unitframes.bossPowerHeight", "unitframes.bossPowerWidth", "unitframes.bossRowHeight" }) do
 	covered[path] = true
 end
 for _, path in ipairs({ "nameplates.threatSameColours", "nameplates.threatDamageGood", "nameplates.threatDamageTransition", "nameplates.threatDamageBad",
@@ -68689,7 +68696,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1865 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1914 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69363,7 +69370,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 53 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 102 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		PT.type(box, "#new 0.5.55")
 		found = {}
@@ -69535,7 +69542,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "chatText")
 		local noTag = PT.row(O, "Colour by who is speaking") ~= nil and not tagged(O, "Colour by who is speaking")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "53 new settings") == 0
+		local noLink = #PT.byText(O, "102 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -69546,9 +69553,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "53 new settings")[1]
+		local link = PT.byText(H, "102 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 53 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 102 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -72245,7 +72252,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 75 and rows == 1862 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 75 and rows == 1911 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)

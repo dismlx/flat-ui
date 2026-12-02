@@ -81,6 +81,9 @@ function ROW.of(rec)
 	if ROW.none(rec) then
 		return 0
 	end
+	if rec.sized ~= nil and rec.sized.row ~= nil then
+		return rec.sized.row
+	end
 	return (LARGE[rec.kind] and ROW.height) or ROW.small
 end
 
@@ -96,11 +99,129 @@ ns.UnitFrameExtra.per = { picture = { player = true, target = true, focus = true
 	level = { player = true, target = true, focus = true, boss = true },
 	health = { player = true, target = true, focus = true, pet = true, tot = true, party = true, boss = true } }
 
+local MIRROR = { portrait = "@portrait", path = {},
+	sizes = { w = "BarWidth", h = "HealthHeight", pw = "PowerWidth", ph = "PowerHeight", row = "RowHeight" },
+	pages = { player = "unitframesPlayer", target = "unitframesTarget", focus = "unitframesFocus", pet = "unitframesPet", tot = "unitframesTot",
+		party = "unitframesParty", boss = "unitframesBoss" } }
+
+function MIRROR.rows()
+	local map = MIRROR.map
+	if map ~= nil then
+		return map
+	end
+	map = {}
+	for _, page in ipairs(ns.PAGES) do
+		local kind
+		for each, key in pairs(MIRROR.pages) do
+			if page.key == key then
+				kind = each
+			end
+		end
+		for _, item in ipairs(kind and page or {}) do
+			local key = item.key
+			local suffix = type(key) == "string" and key:sub(1, #kind) == kind and key:sub(#kind + 1) or nil
+			if suffix and suffix:find("^%u") and suffix ~= "Mirror" then
+				map[key] = { kind = kind, suffix = suffix }
+			end
+		end
+	end
+	for kind, key in pairs(ns.UnitFrameExtra.switches) do
+		if MIRROR.pages[kind] ~= nil then
+			map[key] = { kind = kind, suffix = MIRROR.portrait }
+		end
+	end
+	MIRROR.map = map
+	return map
+end
+
+function MIRROR.key(kind, suffix)
+	if suffix == MIRROR.portrait then
+		return ns.UnitFrameExtra.switches[kind]
+	end
+	return kind .. suffix
+end
+
+function MIRROR.from(kind, suffix)
+	local path, at, count = MIRROR.path, kind, 0
+	while true do
+		count = count + 1
+		path[count] = at
+		local to = Opt(at .. "Mirror")
+		local key = MIRROR.pages[to] ~= nil and MIRROR.key(to, suffix) or nil
+		if to == at or key == nil or MIRROR.rows()[key] == nil then
+			return at
+		end
+		for index = 1, count do
+			if path[index] == to then
+				return to
+			end
+		end
+		at = to
+	end
+end
+
+function ns.UnitFrameExtra.pick(key)
+	local row = MIRROR.rows()[key]
+	if row ~= nil then
+		local from = MIRROR.from(row.kind, row.suffix)
+		if from ~= row.kind then
+			return Opt(MIRROR.key(from, row.suffix))
+		end
+	end
+	return Opt(key)
+end
+
+function ns.UnitFrameExtra.follows(kind)
+	if MIRROR.pages[kind] == nil then
+		return kind
+	end
+	return MIRROR.from(kind, "HealthBy")
+end
+
+function MIRROR.default(key)
+	local def = ns.Def(KEY .. "." .. key)
+	return def and def.default
+end
+
+function MIRROR.clamp(key, value)
+	local def = ns.Def(KEY .. "." .. key)
+	if type(def) ~= "table" or not ns.Finite(def.min) or not ns.Finite(def.max) then
+		return value
+	end
+	return math.min(def.max, math.max(def.min, value))
+end
+
+function ns.UnitFrameExtra.sizes(kind)
+	if MIRROR.pages[kind] == nil then
+		return nil
+	end
+	local from = MIRROR.from(kind, "Sizes")
+	local on = Opt(from .. "Sizes") == true
+	local spec, same = {}, true
+	for field, suffix in pairs(MIRROR.sizes) do
+		local value = on and Opt(from .. suffix) or MIRROR.default(from .. suffix)
+		if not ns.Finite(value) then
+			return nil
+		end
+		spec[field] = MIRROR.clamp(kind .. suffix, value)
+		same = same and spec[field] == MIRROR.default(kind .. suffix)
+	end
+	if not on and (from == kind or same) then
+		return nil
+	end
+	return spec, from, on
+end
+
+function ns.UnitMirrorOver(item)
+	local row = type(item) == "table" and MIRROR.rows()[item.key] or nil
+	return row ~= nil and MIRROR.from(row.kind, row.suffix) ~= row.kind
+end
+
 function ns.UnitFrameExtra.pictureMode(rec)
 	local style = Opt("portraitStyle")
 	local switch = ns.UnitFrameExtra.switches[rec.kind]
-	local none = style == "none" or (switch ~= nil and Opt(switch) == false)
-	local pick = ns.UnitFrameExtra.per.picture[rec.kind] and Opt(rec.kind .. "Picture") or "auto"
+	local none = style == "none" or (switch ~= nil and ns.UnitFrameExtra.pick(switch) == false)
+	local pick = ns.UnitFrameExtra.per.picture[rec.kind] and ns.UnitFrameExtra.pick(rec.kind .. "Picture") or "auto"
 	if pick == "square" or pick == "game" then
 		return "picture", false
 	elseif pick == "class" then
@@ -114,11 +235,11 @@ function ns.UnitFrameExtra.pictureMode(rec)
 end
 
 function ns.UnitFrameExtra.levelWanted(rec)
-	return not ns.UnitFrameExtra.per.level[rec.kind] or Opt(rec.kind .. "Level") ~= false
+	return not ns.UnitFrameExtra.per.level[rec.kind] or ns.UnitFrameExtra.pick(rec.kind .. "Level") ~= false
 end
 
 function ns.UnitFrameExtra.healthBy(rec)
-	local by = ns.UnitFrameExtra.per.health[rec.kind] and Opt(rec.kind .. "HealthBy") or nil
+	local by = ns.UnitFrameExtra.per.health[rec.kind] and ns.UnitFrameExtra.pick(rec.kind .. "HealthBy") or nil
 	return (by == "class" or by == "reaction") and by or nil
 end
 
@@ -213,7 +334,7 @@ local function Describe(kind, frame)
 		return {
 			owner = container, art = List(Path(container, "FrameTexture")), flash = Path(container, "Flash"), clip = "right",
 			content = List(container, Path(frame, "TargetFrameContent"), main),
-			health = Path(box, "HealthBar"), healthBox = box, power = power, powerMask = Path(power, "ManaBarMask"),
+			health = Path(box, "HealthBar"), healthBox = box, fillMask = Path(box, "HealthBarMask"), power = power, powerMask = Path(power, "ManaBarMask"),
 			badges = main, level = Path(main, "LevelBackgroundCircle"), levelText = Path(main, "LevelText"), strip = Path(main, "ReputationColor"),
 			nameText = Path(main, "Name"), high = Path(frame, "TargetFrameContent", "TargetFrameContentContextual", "HighLevelTexture"),
 		}
@@ -718,7 +839,33 @@ end
 
 function FRAME.powerOn(rec)
 	local row = FRAME.POWER[rec.kind]
-	return rec.byRole.power ~= nil and (row == nil or Opt(row) ~= false)
+	return rec.byRole.power ~= nil and (row == nil or ns.UnitFrameExtra.pick(row) ~= false)
+end
+
+function FRAME.wide(rec)
+	local sized, power = rec.sized, rec.byRole.power
+	if sized == nil or power == nil or sized.pw <= sized.w or not FRAME.powerOn(rec) then
+		return nil
+	end
+	return power.target
+end
+
+function FRAME.drop(rec)
+	if FRAME.want(rec) then
+		return math.max(FRAME.gap(rec), 1)
+	end
+	return ns.Pixels(rec.frame, 2 * ns.Get("general.thickness") + (tonumber(Opt("powerSpace")) or 0))
+end
+
+function FRAME.standard(rec)
+	local standard, sized = rec.parts.standard, rec.sized
+	if standard == nil or sized == nil then
+		return standard
+	end
+	if sized.standard == nil then
+		sized.standard = { x = standard.x, top = standard.slotBottom + sized.h, slotBottom = standard.slotBottom, bottom = standard.slotBottom - sized.d - sized.ph }
+	end
+	return sized.standard
 end
 
 function FRAME.cell(rec)
@@ -897,12 +1044,13 @@ local function SideOf(rec, t, rowOn, tall, g)
 	if g ~= nil and not FRAME.powerOn(rec) then
 		power = nil
 	end
-	if parts.standard ~= nil then
-		local bottom = parts.standard.bottom
+	local standard = FRAME.standard(rec)
+	if standard ~= nil then
+		local bottom = standard.bottom
 		if g ~= nil and power == nil then
-			bottom = parts.standard.slotBottom
+			bottom = standard.slotBottom
 		end
-		return parts.standard.top + row - bottom, true
+		return standard.top + row - bottom, true
 	end
 	local slot = parts.healthBox or parts.health
 	local named = ROW.named(rec, rowOn)
@@ -925,8 +1073,9 @@ local function AnchorPicture(rec, t, rowOn, tall, g)
 	local apart = g or 3 * t
 	local row = tall and ROW.of(rec) + (g or 0) or 0
 	frame:ClearAllPoints()
-	if parts.standard ~= nil then
-		frame:SetPoint("TOPLEFT", parts.owner, "LEFT", parts.standard.x + apart, parts.standard.top + row)
+	local standard = FRAME.standard(rec)
+	if standard ~= nil then
+		frame:SetPoint("TOPLEFT", parts.owner, "LEFT", standard.x + apart, standard.top + row)
 		return
 	end
 	local slot = parts.healthBox or parts.health
@@ -969,7 +1118,7 @@ local function LayoutKey(rec)
 	local level, pvp = Rooms(rec, rowOn)
 	return table.concat({ tostring(ns.Pixels(rec.frame, ns.Get("general.thickness"))), tostring(rowOn), level, pvp, tostring(Opt("smallTextSize")), tostring(Opt("portraitSize")), tostring(ROW.at(rec)), tostring(Opt("powerWidth")), tostring(Opt("nameRoom")), tostring(Opt("powerSpace")),
 		tostring(Opt("frameStyle")), tostring(FRAME.want(rec)), tostring(FRAME.cell(rec)), tostring(FRAME.powerOn(rec)), tostring(FRAME.gap(rec)),
-		tostring(ns.UnitFrameExtra.barsKey and ns.UnitFrameExtra.barsKey(rec)) }, ":")
+		tostring(ns.UnitFrameExtra.barsKey and ns.UnitFrameExtra.barsKey(rec)), tostring(rec.sized and rec.sized.key) }, ":")
 end
 
 function FRAME.place(rec, g, rowOn)
@@ -980,9 +1129,10 @@ function FRAME.place(rec, g, rowOn)
 	local bottom = FRAME.powerOn(rec) and rec.byRole.power.target or slot
 	local near = FRAME.cell(rec) and rec.pic.frame or slot
 	local right = parts.side == "right"
+	local wide, leftward = FRAME.wide(rec), right or rec.kind == "boss"
 	body:ClearAllPoints()
-	body:SetPoint("LEFT", right and slot or near, "LEFT", -g, 0)
-	body:SetPoint("RIGHT", right and near or slot, "RIGHT", g, 0)
+	body:SetPoint("LEFT", (leftward and wide) or (right and slot) or near, "LEFT", -g, 0)
+	body:SetPoint("RIGHT", (not leftward and wide) or (right and near) or slot, "RIGHT", g, 0)
 	body:SetPoint("TOP", top, "TOP", 0, g)
 	body:SetPoint("BOTTOM", bottom, "BOTTOM", 0, -g)
 end
@@ -1006,7 +1156,9 @@ local function Layout(rec)
 	rec.pvpRoom = pvp > 0
 	local power = rec.byRole and rec.byRole.power
 	if again and power ~= nil and power.cut ~= nil and power.cut.place ~= nil then
-		if g ~= nil then
+		if rec.sized ~= nil then
+			power.cut.place("game", rec.sized.d)
+		elseif g ~= nil then
 			power.cut.place("same", math.max(g, 1))
 		else
 			power.cut.place(FRAME.partsCut(power.bar))
@@ -1083,6 +1235,7 @@ local function Layout(rec)
 	if pic ~= nil then
 		if again then
 			AnchorPicture(rec, t, rowOn, tall, g)
+			pic.fadeTex:SetHeight(math.max(1, ROW.of(rec)))
 			if pic.innerFrame ~= nil then
 				local inset = ns.Pixels(rec.frame, INNER_PX)
 				pic.innerFrame:SetPoint("TOPLEFT", pic.frame, "TOPLEFT", inset, -inset)
@@ -1267,7 +1420,7 @@ local function Clip(entry, fill, on)
 	if cut == nil or fill == nil then
 		return
 	end
-	local want = on and (cut.always or Radius() ~= nil or Smaller(entry)) and true or false
+	local want = on and (cut.always or entry.sizedCut or Radius() ~= nil or Smaller(entry)) and true or false
 	if (cut.on or false) == want then
 		return
 	end
@@ -1286,6 +1439,19 @@ local function PowerColour(bar)
 		end
 	end
 	return COLOUR.mana[1], COLOUR.mana[2], COLOUR.mana[3]
+end
+
+function FRAME.sizedCut(rec, entry, fill, sized)
+	local mask = entry.role == "health" and rec.parts.fillMask or nil
+	if mask == nil then
+		return
+	end
+	if sized and entry.cut == nil and not InCombatLockdown() then
+		entry.cut = { mask = CutMask(entry.bar, entry.target) }
+	end
+	local clipped = sized and entry.cut ~= nil
+	Unmask(rec, "fill", fill, mask, clipped)
+	entry.sizedCut = clipped or nil
 end
 
 local function ApplyFill(rec, entry, on)
@@ -1325,7 +1491,9 @@ local function ApplyFill(rec, entry, on)
 	end
 	local fill = entry.fill or ns.FillRegion(entry.bar)
 	entry.fill = fill
-	Unmask(rec, entry.role, fill, entry.mask, done)
+	local sized = ns.UnitFrameExtra.sizesOn ~= nil and ns.UnitFrameExtra.sizesOn(rec) == true
+	Unmask(rec, entry.role, fill, entry.mask, done or sized)
+	FRAME.sizedCut(rec, entry, fill, sized)
 	Clip(entry, fill, on)
 	entry.flatOn = done
 	return done
@@ -3422,6 +3590,8 @@ ns.UnitFrameExtra.colour = Colour
 ns.UnitFrameExtra.joined = FRAME.joined
 ns.UnitFrameExtra.wantJoined = FRAME.want
 ns.UnitFrameExtra.gap = FRAME.gap
+ns.UnitFrameExtra.drop = FRAME.drop
+ns.UnitFrameExtra.widePower = FRAME.wide
 ns.UnitFrameExtra.tapped = FRAME.tapped
 ns.UnitFrameExtra.reaction = FRAME.reaction
 ns.UnitFrameExtra.body = function(rec)

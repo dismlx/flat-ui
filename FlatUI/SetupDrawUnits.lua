@@ -65,6 +65,28 @@ local function Get(key)
 	return ns.Get(KEY .. "." .. key)
 end
 
+local function Mine(key)
+	local pick = ns.UnitFrameExtra and ns.UnitFrameExtra.pick
+	if type(pick) == "function" then
+		return pick(key)
+	end
+	return Get(key)
+end
+
+local SIZED = { player = true, target = true, focus = true, pet = true, tot = true, party = true, boss = true }
+
+local function Sized(kind)
+	local sizes = SIZED[kind] and ns.UnitFrameExtra and ns.UnitFrameExtra.sizes
+	if type(sizes) ~= "function" then
+		return nil
+	end
+	local got, from, on = sizes(kind)
+	if got == nil then
+		return nil
+	end
+	return { bar = got.w, health = got.h, power = got.ph, powerWidth = got.pw, row = got.row, under = from == "player" and on ~= true }
+end
+
 local ROLES_LEFT_OUT = { support = { damage = true }, healer = { tank = true, damage = true } }
 
 local function RoleShown(role)
@@ -909,8 +931,8 @@ end
 
 local function PictureMode(k)
 	local style = Get("portraitStyle")
-	local none = style == "none" or (k.sw ~= nil and Get(k.sw) == false)
-	local pick = k.pick and Get(k.pick) or "auto"
+	local none = style == "none" or (k.sw ~= nil and Mine(k.sw) == false)
+	local pick = k.pick and Mine(k.pick) or "auto"
 	if pick == "square" or pick == "game" then
 		return "picture", false
 	elseif pick == "class" then
@@ -938,7 +960,7 @@ local function Settings(root)
 		leaderIcon = Get("leaderIcon") == true, roleIcon = Get("roleIcon") == true, raidMarker = Get("raidMarker") == true, deadText = Get("deadText") == true,
 		combatIcon = Get("combatIcon") == true, iconSpot = Get("statusIconSpot"), petHappiness = Get("petHappiness") == true, restAnimation = Get("restAnimation"), auras = Get("auras") == true,
 		auraCrop = Get("auraCrop"), auraTypeColours = Get("auraTypeColours") == true, auraCountSize = Get("auraCountSize"),
-		auraNumbers = Get("auraNumbers") == true, lookShadow = Get("lookShadow") == true, radius = RADIUS[Get("corners")], fit = { tot = Get("totNameFit"), pet = Get("petNameFit"), party = Get("partyNameFit"), partypet = Get("partyNameFit"), boss = Get("bossNameFit") } }
+		auraNumbers = Get("auraNumbers") == true, lookShadow = Get("lookShadow") == true, radius = RADIUS[Get("corners")], fit = { tot = Mine("totNameFit"), pet = Mine("petNameFit"), party = Mine("partyNameFit"), partypet = Mine("partyNameFit"), boss = Mine("bossNameFit") } }
 	g.t = ns.Pixels(root, ns.Get("general.thickness"))
 	g.lowHealth, g.lowHealthAt = Get("lowHealth") == true, tonumber(Get("lowHealthAt")) or 20
 	g.lowTarget, g.lowHealthPulse = Get("lowHealthTarget") == true, Get("lowHealthPulse") == true
@@ -950,12 +972,12 @@ local function Settings(root)
 end
 
 local function PartyDown(L, s, k)
-	L.stretchDown = L.on and s.kind == "party" and (not L.power or L.powerFaded) or false
-	L.stretchLeft = L.on and s.kind == "party" and L.none == true or false
+	L.stretchDown = L.on and not L.own and s.kind == "party" and (not L.power or L.powerFaded) or false
+	L.stretchLeft = L.on and not L.own and s.kind == "party" and L.none == true or false
 	if not L.stretchDown then
 		return
 	end
-	L.nameInBar = L.nameTop ~= nil and not L.rowOn and k.ht ~= nil and (Get(k.ht .. "HealthText") or "game") ~= "game"
+	L.nameInBar = L.nameTop ~= nil and not L.rowOn and k.ht ~= nil and (Mine(k.ht .. "HealthText") or "game") ~= "game"
 	if L.nameInBar then
 		L.healthTop = L.nameTop
 	end
@@ -978,6 +1000,10 @@ local function Layout(o, g)
 	local t = g.t
 	local L = { size = size, t = t, large = LARGE[s.kind] == true, boss = k.group == "boss" }
 	L.on = g.enabled and Get(k.on) == true
+	local own = L.on and Sized(s.kind) or nil
+	if own ~= nil then
+		size, L.size, L.own = own, own, true
+	end
 	L.joined = L.on and g.joined
 	L.right = k.side == "right"
 	L.drawn, L.gameFace = false, false
@@ -992,8 +1018,8 @@ local function Layout(o, g)
 	L.round = L.drawn and L.style ~= "head" and g.classShape == "round" or false
 	L.nameless = L.joined and s.kind == "partypet"
 	L.rowOn = L.on and g.strip and g.square and ((not (k.group == "small" or k.group == "pet2")) or g.smallRow) and not L.nameless
-	L.rowH = L.rowOn and (L.large and ROW.height or ROW.small) or 0
-	L.power = size.power > 0 and (not L.on or k.power == nil or Get(k.power) ~= false)
+	L.rowH = L.rowOn and ((own and own.row) or (L.large and ROW.height or ROW.small)) or 0
+	L.power = size.power > 0 and (not L.on or k.power == nil or Mine(k.power) ~= false)
 	L.powerFaded = L.on and s.kind == "party" and Get("partyPowerFor") == "healer" and (s.role == "tank" or s.role == "damage")
 	L.tall = L.rowOn and g.portraitSize ~= "bars"
 	local bar = size.bar
@@ -1002,6 +1028,9 @@ local function Layout(o, g)
 		start, seam, nameSeam, drop, apart, inside = t + g.gap, g.gap, g.gap, g.gap, g.gap, 0
 	elseif L.on and s.kind ~= "player" and g.space > 0 and not ((L.right or L.boss) and Get("powerWidth") == "game") then
 		drop = 2 * t + g.space
+	end
+	if own and not L.joined then
+		drop = own.under and 2 * t or 2 * t + g.space
 	end
 	local y = start
 	if L.rowOn then
@@ -1027,21 +1056,23 @@ local function Layout(o, g)
 	end
 	L.side = math.max(L.bottom - L.picTop, 4)
 	L.cell = (k.pic and not L.gameFace and (L.drawn or not L.joined)) and true or false
-	L.barsLeft, L.picLeft = start, start
+	local reach = own and L.power and math.max(0, own.powerWidth - own.bar) or 0
+	local shift = (L.right or L.boss) and reach or 0
+	L.barsLeft, L.picLeft = start + shift, start
 	if L.cell and L.right then
-		L.picLeft = start + bar + apart
+		L.picLeft = start + shift + bar + apart
 	elseif L.cell then
 		L.barsLeft = start + L.side + apart
 	end
 	bar = PartyLeft(L, start, apart)
 	if L.rowOn and L.joined and L.cell and not L.tall then
-		L.rowLeft, L.rowWidth = start, L.side + apart + bar
+		L.rowLeft, L.rowWidth = start + shift, L.side + apart + bar
 	elseif L.rowOn and L.joined then
 		L.rowLeft, L.rowWidth = L.barsLeft, bar
 	elseif L.rowOn then
 		L.rowLeft, L.rowWidth = L.barsLeft - t, bar + 2 * t
 	end
-	L.width = (L.cell and L.side + apart or 0) + bar + 2 * start
+	L.width = (L.cell and L.side + apart or 0) + bar + reach + 2 * start
 	L.height = L.bottom + start
 	if L.gameFace then
 		local game = GAME[s.kind] or GAME.small
@@ -1058,9 +1089,13 @@ local function Layout(o, g)
 		L.width = math.max(L.width + dx, L.picLeft + L.side)
 		L.height = math.max(L.height + dy, L.picTop + L.side)
 	end
+	if own and L.power then
+		L.powerLeft = (L.right or L.boss) and (L.barsLeft + bar - own.powerWidth) or L.barsLeft
+	end
 	if L.joined then
-		local left = math.min(L.barsLeft, L.rowLeft or L.barsLeft, L.cell and L.picLeft or L.barsLeft)
-		local right = math.max(L.barsLeft + bar, L.rowLeft and (L.rowLeft + L.rowWidth) or 0, L.cell and (L.picLeft + L.side) or 0)
+		local left = math.min(L.barsLeft, L.rowLeft or L.barsLeft, L.cell and L.picLeft or L.barsLeft, L.powerLeft or L.barsLeft)
+		local right = math.max(L.barsLeft + bar, L.rowLeft and (L.rowLeft + L.rowWidth) or 0, L.cell and (L.picLeft + L.side) or 0,
+			L.powerLeft and (L.powerLeft + own.powerWidth) or 0)
 		local top = L.rowTop or (not L.large and L.nameTop) or L.healthTop
 		L.bodyLeft, L.bodyTop = left - g.gap, top - g.gap
 		L.bodyWidth, L.bodyHeight = right - left + 2 * g.gap, L.bottom - top + 2 * g.gap
@@ -1068,7 +1103,7 @@ local function Layout(o, g)
 		L.bodyLeft, L.bodyTop, L.bodyWidth, L.bodyHeight = 0, 0, L.width, L.height
 	end
 	L.radius = L.on and g.radius or nil
-	L.levelOn = (L.large or L.boss) and (not L.on or Get(k.level) ~= false)
+	L.levelOn = (L.large or L.boss) and (not L.on or Mine(k.level) ~= false)
 	L.at = g.levelPosition
 	if L.at == "portrait" and not (L.drawn and L.rowOn) then
 		L.at = "end"
@@ -1264,7 +1299,7 @@ end
 local function HealthColour(o, g)
 	local k = o.k
 	local r, gr, b = ns.Colour(KEY .. ".healthColour")
-	local by = k.by and Get(k.by) or nil
+	local by = k.by and Mine(k.by) or nil
 	if by ~= "class" and by ~= "reaction" then
 		by = nil
 	end
@@ -1297,8 +1332,9 @@ function E.bars(o, g, L)
 		local frame, fill = o[role], o[role .. "Fill"]
 		local live = role == "health" or (L.power and not L.powerFaded)
 		local height = role == "health" and size.health or size.power
+		local wide = role == "power" and L.powerLeft ~= nil and size.powerWidth or size.bar
 		frame:SetShown(live)
-		Box(frame, o.root, L.barsLeft, role == "health" and L.healthTop or L.powerTop, size.bar, height)
+		Box(frame, o.root, role == "power" and L.powerLeft or L.barsLeft, role == "health" and L.healthTop or L.powerTop, wide, height)
 		local r, gr, b, lost, file
 		if role == "health" then
 			r, gr, b = s.react[1], s.react[2], s.react[3]
@@ -1350,7 +1386,7 @@ function E.bars(o, g, L)
 		elseif s.offline then
 			part = 1
 		end
-		local width = size.bar * part
+		local width = wide * part
 		fill:SetShown(live and width > 0)
 		Stretch(fill, frame, 0, width, height)
 		Fill(fill, file, r, gr, b, 1)
@@ -1390,7 +1426,7 @@ function E.bars(o, g, L)
 		local row = role == "health" and k.ht or k.pt
 		local mode = "game"
 		if L.on and row then
-			mode = Get(row .. (role == "health" and "HealthText" or "PowerText")) or "game"
+			mode = Mine(row .. (role == "health" and "HealthText" or "PowerText")) or "game"
 		end
 		local words = Says(mode, numbers)
 		if mode == "game" and k.bare then
@@ -1532,7 +1568,7 @@ function E.row(o, g, L)
 	elseif L.on and (g.nameColour == "class" or g.nameColour == "reaction") then
 		nr, ng, nb = ByUnit(o, g.nameColour, nil, true)
 	end
-	o.name:SetShown(not L.on or Get(k.name) ~= false)
+	o.name:SetShown(not L.on or Mine(k.name) ~= false)
 	o.name:SetText(s.name)
 	local spec = { percent = 100, r = nr, g = ng, b = nb }
 	if L.on then

@@ -252,7 +252,9 @@ local function Place(rec)
 	end
 	local slot = parts.healthBox or parts.health
 	local drawn = pic ~= nil and pic.drawn == true
-	local at = { drawn and parts.side == "left" and pic.frame or slot, drawn and parts.side == "right" and pic.frame or slot,
+	local wide = type(X.widePower) == "function" and X.widePower(rec) or nil
+	local leftward = parts.side == "right" or rec.kind == "boss"
+	local at = { (leftward and wide) or (drawn and parts.side == "left" and pic.frame) or slot, (not leftward and wide) or (drawn and parts.side == "right" and pic.frame) or slot,
 		row ~= nil and X.rowOn(rec) and row.frame or slot, power ~= nil and power.bar or slot }
 	local was = rec.shadowAt
 	if type(was) == "table" and was[1] == at[1] and was[2] == at[2] and was[3] == at[3] and was[4] == at[4] then

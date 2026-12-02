@@ -438,6 +438,17 @@ local function SecurePoint(frame, point, relativeTo, relativePoint, x, y)
 	return Secure(frame, SNIPPET_POINT, { p = point, rp = relativePoint, x = x, y = y }, relativeTo)
 end
 ns.SecurePoint = SecurePoint
+ns.SecureClear = SecureClear
+
+function ns.SecureSize(frame, width, height)
+	return Secure(frame, [[
+	local f = self:GetFrameRef("f")
+	if f then
+		f:SetWidth(self:GetAttribute("w"))
+		f:SetHeight(self:GetAttribute("h"))
+	end
+]], { w = width, h = height })
+end
 
 function win.Guarded(call)
 	local guard = win.guards[call]

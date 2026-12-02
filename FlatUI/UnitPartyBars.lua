@@ -105,7 +105,8 @@ local function OwnText(rec)
 end
 
 local function Wanted(rec)
-	if rec.kind ~= "party" or not rec.made or rec.parts.textBox == nil or ns.PartStopped(KEY, PART) or not X.active(rec) then
+	if rec.kind ~= "party" or not rec.made or rec.parts.textBox == nil or ns.PartStopped(KEY, PART) or not X.active(rec)
+		or (X.sizesOn ~= nil and X.sizesOn(rec) == true) then
 		return nil
 	end
 	local down = X.powerHidden ~= nil and X.powerHidden(rec) == true
@@ -252,6 +253,12 @@ local function Failed(rec, failed)
 	elseif next(FAILED) == nil then
 		ns.ClearNote(KEY, NOTE)
 	end
+end
+
+function X.partyUndo(rec)
+	Undo(rec)
+	rec.barsAt = nil
+	Failed(rec, false)
 end
 
 local Fit
