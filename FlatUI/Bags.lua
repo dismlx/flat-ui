@@ -324,6 +324,15 @@ function SoonSync()
 	end
 end
 
+function ns.BagsReplace(name)
+	for _, kept in ipairs(KEPT) do
+		if kept == name then
+			return Wanted(name)
+		end
+	end
+	return false
+end
+
 function ns.BagsParked(frame)
 	if type(frame) ~= "table" or IsSecret(frame) or parked[frame] == nil then
 		return false

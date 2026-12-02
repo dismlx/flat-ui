@@ -24,7 +24,7 @@ local WIN = { height = 22, right = 28, level = 2, start = 4, corner = 18, min = 
 	loose = { Model = true, ModelScene = true },
 	scripts = { "OnMouseDown", "OnMouseUp", "OnDragStart" },
 	clear = { units = { "PlayerFrame", "TargetFrame" }, gap = 6, floor = 140 } }
-local HOW = "Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block."
+local HOW = "Every frame can be moved here. Drag a handle or a window's title. Ctrl and scroll changes size, and so does the grip at the corner of a window's box. Right-click puts it back, Shift and right-click hides a HUD frame of the game. Drag the tab on a bar of a bar block to give it another place in the block, or to put it in another block."
 local BAG_GRIP = { left = 44, level = 2 }
 local centre = { snap = 8, size = 14, alpha = 0.6, snapped = 1, ticked = {}, rows = { [0] = "BOTTOM", [0.5] = "CENTER", [1] = "TOP" } }
 
@@ -1725,6 +1725,10 @@ function ns.SetMoverScale(def, percent)
 		return
 	end
 	local percentNow = math.floor(percent + 0.5)
+	if info.kind == "window" and win.Shared() then
+		win.SetShared(name, percentNow)
+		return
+	end
 	local frame = GameFrame(name)
 	local entry = Ensure(name, info)
 	if not entry and frame and percentNow ~= 100 then
@@ -1871,9 +1875,7 @@ function ShowHandle(name)
 		handle:SetSize(width, height)
 		handle:SetFrameLevel(LevelOf(width, height))
 	end
-	local saved = Saved()
-	local entry = saved and saved[name]
-	local percent = type(entry) == "table" and entry.scale and Number(entry.scale) and math.floor(entry.scale * 100 + 0.5) or nil
+	local percent = win.Percent(name, info)
 	local placedByGame, follows = PlacedByGame(name, info)
 	if look.placedByGame ~= placedByGame then
 		look.placedByGame = placedByGame
@@ -1913,6 +1915,7 @@ function ShowHandle(name)
 		handle:Show()
 	end
 	centre.Look(name)
+	win.BoxGrip(name, info, look)
 end
 
 local function ShowHandles()
@@ -2274,6 +2277,9 @@ function centre.MakeTickBox(handle, name, mouse)
 end
 
 function centre.Mouse(look, wanted)
+	if look.size then
+		look.size:EnableMouse(wanted)
+	end
 	if look.button then
 		look.button:EnableMouse(wanted)
 	end
@@ -2387,6 +2393,8 @@ local function Drive(_, elapsed)
 		clock.keep = 0
 		if ns.Get("movers.keep") then
 			ns.Try(KEY, Check)
+		elseif win.Polled() then
+			ns.Try(KEY, win.SizeAll)
 		end
 	end
 	if open then
@@ -2407,7 +2415,7 @@ local function Drive(_, elapsed)
 end
 
 function UpdateDriver()
-	local wanted = running and ns.Enabled(KEY) and (open or (ns.Get("movers.keep") and HasGameEntries()))
+	local wanted = running and ns.Enabled(KEY) and (open or (ns.Get("movers.keep") and HasGameEntries()) or win.Polled())
 	if wanted and not driver then
 		driver = CreateFrame("Frame")
 		ns.Own[driver] = true
@@ -3094,14 +3102,14 @@ function win.Hover(name)
 	if not (frame and art) then
 		return
 	end
-	local alpha = 0
-	if ns.Get("movers.grip") == "always" or (win.drag and win.drag.name == name) then
-		alpha = 1
-	else
+	local alpha = 1
+	if hold.Others(name) then
+		alpha = 0
+	elseif not (ns.Get("movers.grip") == "always" or (win.drag and win.drag.name == name)) then
 		local x, y = win.Cursor()
 		local left, bottom, width, height = Rect(frame)
-		if x and left and x >= left and x <= left + width and y >= bottom and y <= bottom + height then
-			alpha = 1
+		if not (x and left and x >= left and x <= left + width and y >= bottom and y <= bottom + height) then
+			alpha = 0
 		end
 	end
 	for _, line in ipairs(art) do
@@ -3236,17 +3244,17 @@ function Grips()
 	local drag, size = win.DragOn(), win.SizeOn()
 	for name, grip in pairs(win.grips) do
 		local frame = GameFrame(name)
-		local fills = frame and not ns.Forbidden(frame) and win.Fills(frame) or nil
-		grip:SetShown(drag and not fills)
-		win.why[name] = fills and IsShown(frame) == true and fills or nil
+		local why = frame and not ns.Forbidden(frame) and win.Fills(frame) or (hold.Others(name) and "another addon places it") or nil
+		grip:SetShown(drag and not why)
+		win.why[name] = why and IsShown(frame) == true and why or nil
 	end
 	for name, corner in pairs(win.corners) do
 		local frame = GameFrame(name)
 		local fills = frame and not ns.Forbidden(frame) and win.Fills(frame) or nil
-		corner:SetShown(size and not fills)
+		corner:SetShown(size and not fills and not hold.Others(name))
 	end
 	win.CornerMouse()
-	if win.drag and ((win.drag.mode == "move" and not drag) or (win.drag.mode == "size" and not size)) then
+	if win.drag and ((win.drag.mode == "move" and not drag) or (win.drag.mode == "size" and not size and not (win.drag.box and win.On()))) then
 		win.EndDrag()
 	end
 	if not win.On() then
@@ -3256,6 +3264,122 @@ function Grips()
 		ns.EachPart(KEY, WIN.part, win.Grip, name)
 	end)
 	win.Looks()
+end
+
+function win.Percent(name, info)
+	local drag = win.drag
+	if drag and drag.name == name and drag.mode == "size" and drag.moved then
+		return drag.percent
+	elseif info and info.kind == "window" and win.Shared() then
+		local size = ns.Get("movers.windowSize")
+		return size ~= 100 and size or nil
+	end
+	local saved = Saved()
+	local entry = saved and saved[name]
+	return type(entry) == "table" and Number(entry.scale) and math.floor(entry.scale * 100 + 0.5) or nil
+end
+
+function win.SetShared(name, percent)
+	local wanted = math.max(WIN.min, math.min(WIN.max, math.floor(percent / WIN.step + 0.5) * WIN.step))
+	if ns.Get("movers.windowSize") ~= wanted then
+		ns.Set("movers.windowSize", wanted)
+		ns.ResizeAll()
+	end
+	ShowHandle(name)
+end
+
+function win.BoxGrip(name, info, look)
+	local frame = info.kind == "window" and not info.noScale and not look.placedByGame and win.On() and GameFrame(name) or nil
+	local usable = frame ~= nil and not ns.Forbidden(frame) and not win.Fills(frame)
+	if usable and not look.size then
+		look.size = win.MakeBoxGrip(name, handles[name], look.mouse)
+	end
+	if look.size and look.sizeOn ~= usable then
+		look.sizeOn = usable
+		look.size:SetShown(usable)
+	end
+end
+
+function win.MakeBoxGrip(name, handle, mouse)
+	local grip = CreateFrame("Button", nil, handle)
+	ns.Own[grip] = true
+	grip:SetSize(WIN.corner, WIN.corner)
+	grip:SetPoint("BOTTOMRIGHT", handle, "BOTTOMRIGHT", 0, 0)
+	grip:RegisterForClicks("LeftButtonUp")
+	grip:EnableMouse(mouse)
+	for _, size in ipairs({ { 12, 2 }, { 2, 12 } }) do
+		centre.Picture(grip, size[1], size[2]):SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -3, 3)
+	end
+	grip:SetScript("OnMouseDown", function(_, button)
+		ns.EachPart(KEY, WIN.part, win.BoxDown, name, button)
+	end)
+	grip:SetScript("OnMouseUp", function(_, button)
+		ns.EachPart(KEY, WIN.part, win.BoxUp, name, button)
+	end)
+	grip:SetScript("OnDoubleClick", function()
+		ns.EachPart(KEY, WIN.part, win.BoxReset, name)
+	end)
+	grip:SetScript("OnHide", function()
+		if win.drag and win.drag.name == name and win.drag.box then
+			win.EndDrag()
+		end
+	end)
+	ns.MoversMode.Tipped(grip, function()
+		return "Window size", ("Drag to size %s, from %d%% to %d%%. Double-click for 100%%."):format(win.Shared() and "every window" or "the window", WIN.min, WIN.max)
+	end, function(over)
+		win.BoxPass(name, over and "OnEnter" or "OnLeave")
+	end)
+	return grip
+end
+
+function win.BoxPass(name, script, button)
+	local handle = handles[name]
+	local call = handle and handle:GetScript(script)
+	if call then
+		call(handle, button)
+	end
+end
+
+function win.BoxDown(name, button)
+	if button ~= "LeftButton" then
+		win.BoxPass(name, "OnMouseDown", button)
+		return
+	end
+	local frame = GameFrame(name)
+	if not frame or ns.Forbidden(frame) or hold.Others(name) or win.Locked(frame, "size") then
+		return
+	end
+	if not ns.MoversMode.Chosen(name) then
+		ns.MoversMode.Select(name)
+	end
+	win.Start(name, frame, "size")
+	if win.drag and win.drag.name == name then
+		win.drag.box = true
+	end
+end
+
+function win.BoxUp(name, button)
+	if button ~= "LeftButton" then
+		win.BoxPass(name, "OnMouseUp", button)
+	elseif win.drag and win.drag.name == name then
+		win.EndDrag()
+	end
+end
+
+function win.BoxReset(name)
+	win.EndDrag()
+	local frame, info = GameFrame(name), Describe(name)
+	if not (frame and info) or ns.Forbidden(frame) or hold.Others(name) or win.Locked(frame, "size") then
+		return
+	end
+	win.Grouped(win.ResetSize, name, info)
+	ShowHandle(name)
+	ns.MoversMode.Refresh(true)
+end
+
+function win.ResetSize(name, info)
+	win.Unsize(name)
+	Changed(info)
 end
 
 function win.Start(name, frame, mode)
@@ -3332,6 +3456,10 @@ function win.Step()
 	if offsetX then
 		Move(drag.name, frame, { point = "TOPLEFT", x = offsetX, y = offsetY, scale = percent / 100 })
 	end
+	if open and drag.box then
+		ShowHandle(drag.name)
+		ns.MoversMode.Refresh()
+	end
 end
 
 function win.Update()
@@ -3353,26 +3481,49 @@ function win.EndDrag()
 	if not drag.moved then
 		return
 	end
-	Commit(drag.name, drag.info, drag.left, drag.bottom, drag.width, drag.height, drag.snapped)
 	if drag.mode == "size" then
-		if win.Shared() then
-			ns.Set("movers.windowSize", drag.percent)
-		else
-			local saved = Saved()
-			local entry = saved and saved[drag.name]
-			if type(entry) == "table" then
-				entry.scale = drag.percent ~= 100 and drag.percent / 100 or nil
-				Clean(entry)
-				ns.Each(KEY, ApplyEntry, drag.name)
-			end
-		end
+		win.Grouped(win.KeepSize, drag)
 		ns.ResizeAll()
+	else
+		Commit(drag.name, drag.info, drag.left, drag.bottom, drag.width, drag.height, drag.snapped)
+	end
+	if drag.box then
+		ShowHandle(drag.name)
+		ns.MoversMode.Refresh(true)
 	end
 	UpdateDriver()
 end
 
+function win.KeepSize(drag)
+	local shared = win.Shared()
+	if not (drag.box and shared) then
+		Commit(drag.name, drag.info, drag.left, drag.bottom, drag.width, drag.height, drag.snapped)
+	end
+	if shared then
+		ns.Set("movers.windowSize", drag.percent)
+	else
+		local saved = Saved()
+		local entry = saved and saved[drag.name]
+		if type(entry) == "table" then
+			entry.scale = drag.percent ~= 100 and drag.percent / 100 or nil
+			Clean(entry)
+			ns.Each(KEY, ApplyEntry, drag.name)
+		end
+	end
+	Changed(drag.info)
+end
+
+function win.Grouped(fn, ...)
+	ns.MoversMode.Group(true)
+	local ok, err = pcall(fn, ...)
+	ns.MoversMode.Group(false)
+	if not ok then
+		error(err, 0)
+	end
+end
+
 function win.TitleDown(name, button)
-	if button ~= "LeftButton" then
+	if button ~= "LeftButton" or hold.Others(name) then
 		return
 	end
 	win.barUsed = true
@@ -3392,7 +3543,7 @@ function win.TitleUp(name, button)
 		if win.drag and win.drag.name == name then
 			win.EndDrag()
 		end
-	elseif button == "RightButton" and win.DragOn() then
+	elseif button == "RightButton" and win.DragOn() and not hold.Others(name) then
 		local frame = GameFrame(name)
 		if frame and not ns.Forbidden(frame) and not win.Locked(frame, "move") then
 			ResetFrame(name)
@@ -3401,7 +3552,7 @@ function win.TitleUp(name, button)
 end
 
 function win.CornerDown(name, button)
-	if button ~= "LeftButton" or not win.SizeOn() then
+	if button ~= "LeftButton" or not win.SizeOn() or hold.Others(name) then
 		return
 	end
 	local frame = GameFrame(name)
@@ -3429,7 +3580,7 @@ function win.CornerUp(name, button)
 		if win.drag and win.drag.name == name then
 			win.EndDrag()
 		end
-	elseif button == "RightButton" and win.SizeOn() then
+	elseif button == "RightButton" and win.SizeOn() and not hold.Others(name) then
 		local frame = GameFrame(name)
 		if frame and not ns.Forbidden(frame) and not win.Locked(frame, "size") then
 			win.Unsize(name)
@@ -3643,7 +3794,7 @@ end
 
 function win.Fix(name, entry)
 	local frame = GameFrame(name)
-	if not frame or ns.Forbidden(frame) or win.Fills(frame) or IsShown(frame) ~= true then
+	if not frame or ns.Forbidden(frame) or win.Fills(frame) or IsShown(frame) ~= true or hold.Others(name) then
 		return
 	end
 	if InCombatLockdown() and ns.MaybeProtected(frame) then
@@ -3716,7 +3867,7 @@ function win.Watch(name, frame, quiet)
 		}
 		win.markers[name] = fns
 	end
-	if not win.scaleHooked[frame] and ns.Follow(frame, "SetScale", fns.scale) == true then
+	if not win.scaleHooked[frame] and not win.Others() and ns.Follow(frame, "SetScale", fns.scale) == true then
 		win.scaleHooked[frame] = true
 	end
 	if not win.showHooked[frame] and type(frame.HookScript) == "function" and pcall(frame.HookScript, frame, "OnShow", fns.show) then
@@ -3731,14 +3882,30 @@ function win.Watch(name, frame, quiet)
 	return false
 end
 
+function win.Others()
+	return type(ns.OthersLoaded) == "function" and ns.OthersLoaded() == true
+end
+
+function ns.MoverSizeHooked()
+	return next(win.scaleHooked) ~= nil
+end
+
+function win.Polled()
+	return win.Sizing() and win.Others()
+end
+
+function win.SizeAll()
+	win.Each(function(name)
+		local frame = GameFrame(name)
+		if frame and not ns.Forbidden(frame) and not win.Watch(name, frame) then
+			ns.Each(KEY, win.SizeWindow, name, frame)
+		end
+	end)
+end
+
 function win.CheckSizes()
 	if win.Sizing() then
-		win.Each(function(name)
-			local frame = GameFrame(name)
-			if frame and not ns.Forbidden(frame) and not win.Watch(name, frame) then
-				ns.Each(KEY, win.SizeWindow, name, frame)
-			end
-		end)
+		win.SizeAll()
 	end
 	for name, entry in pairs(Saved() or {}) do
 		if type(entry) == "table" and entry.kind == "window" and not stopped[name] then
@@ -3839,7 +4006,7 @@ function win.Hanging()
 	win.Each(function(name)
 		local frame = GameFrame(name)
 		if frame and not ns.Forbidden(frame) and type(saved[name]) ~= "table" and hold.by[name] == nil and not (win.drag and win.drag.name == name)
-			and IsShown(frame) == true and not Parked(frame) and not win.Fills(frame) and win.Hung(frame) then
+			and IsShown(frame) == true and not Parked(frame) and not win.Fills(frame) and win.Hung(frame) and not hold.Others(name) then
 			local left, bottom, width, height = Rect(frame)
 			if left and width > 0 and height > 0 then
 				list[#list + 1] = { frame = frame, left = left, bottom = bottom, width = width, top = bottom + height }
@@ -4405,6 +4572,7 @@ ns.MoverKit = {
 	LIST = LIST, BY_NAME = BY_NAME, handles = handles, looks = handleLooks, Saved = Saved, Describe = Describe, Rect = Rect, ScreenSize = ScreenSize,
 	BoxSize = BoxSize,
 	Commit = Commit, ShowHandle = function(name) ShowHandle(name) end, Cursor = function() return win.Cursor() end,
+	Percent = function(name) return win.Percent(name, Describe(name)) end,
 	IsOpen = function() return open == true end, Close = function() Close() end,
 	Centre = function(name) return centre.Do(name) end,
 	Readable = function(name)

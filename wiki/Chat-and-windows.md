@@ -231,7 +231,7 @@ Untick a row to leave those windows as the game draws them. Turning a row off ta
 
 ### Where windows open
 
-Where a window opens, how you drag it and its size are set in the **Windows** section of the **Movers** page, under **Layout**. With **Open windows under the unit frames** (on), a window the game would open with its title over the player or target frame at the top of the screen, as it does with the Character window, the Spellbook, the map and Professions, opens just under them. A window beside it opens at the same height. A window you drag by its title stays where you put it. See [Layout](Layout).
+Where a window opens, how you drag it and its size are set in the **Windows** section of the **Movers** page, under **Layout**. With **Open windows under the unit frames** (on), a window the game would open with its title over the player or target frame at the top of the screen, as it does with the Character window, the Spellbook, the map and Professions, opens just under them. A window beside it opens at the same height. A window you drag by its title stays where you put it. In `/flatui move`, drag the grip at the bottom right of a window's box to size the window. See [Layout](Layout).
 
 ## Commands
 
