@@ -69559,8 +69559,18 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 102 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 103 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
+		local function old55()
+			return { version = "0.5.55", rows = {}, lines = {
+				"Ready-made looks: \001Starcaller\002 is now in the list for every character, and as a choice for \001Profile on a new character\002: near-black windows with deep red borders (the \001Starcaller Dark Side\002 theme) on its own layout. Action bars and trackers stay as you have them.",
+				"Ready-made looks: a look made for your character offers its update again, so it now brings the \001Theme\002 it was made with.",
+			} }
+		end
+		if ns.WhatsNewData[#ns.WhatsNewData].version ~= "0.5.55" then
+			ns.WhatsNewData[#ns.WhatsNewData + 1] = old55()
+			ns.PanelNew.batch = nil
+		end
 		PT.type(box, "#new 0.5.55")
 		found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
@@ -69731,7 +69741,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "chatText")
 		local noTag = PT.row(O, "Colour by who is speaking") ~= nil and not tagged(O, "Colour by who is speaking")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "102 new settings") == 0
+		local noLink = #PT.byText(O, "103 new settings") == 0
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -69742,14 +69752,15 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "102 new settings")[1]
+		local link = PT.byText(H, "103 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 102 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 103 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
 		local N = PT.world()
 		local nns = N.ns
+		nns.WhatsNewData[#nns.WhatsNewData + 1] = old55()
 		quiet(N)
 		local labels = {}
 		for _, version in ipairs({ "0.5.56", "0.5.55", "0.5.50" }) do
