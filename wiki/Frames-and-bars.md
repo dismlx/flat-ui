@@ -22,7 +22,7 @@ Under **Frames** on the **General** tab, untick a frame to leave it as the game 
 
 **Custom pet frame size**, under **Pet frame size**, sets the pet frame's size yourself. **Pet frame size is measured against** picks what 100% means: **Player frame size** (as large as the player frame) or **Normal size** (the pet frame at Edit Mode's Frame Size of 100%). While the row is off, Edit Mode's Frame Size for the pet is used.
 
-To move a frame, type `/flatui move` and drag its box. The parts that hang on the frames have boxes too: the target's and the focus's cast bars, their buffs and debuffs, the target of target and focus target, the boss cast bars, the party frames' buffs and debuffs and your pet's cast bar. A moved part keeps its place from its frame and goes along with it. See [Layout](Layout).
+To move a frame, type `/flatui move` and drag its box. The parts that hang on the frames have boxes too: the target's and the focus's cast bars, their buffs and debuffs, the target of target and focus target, the boss cast bars and the party frames' buffs and debuffs. A moved part keeps its place from its frame and goes along with it. Your pet's cast bar has a box as well, which keeps a spot on the screen. See [Layout](Layout).
 
 ### Frame style
 

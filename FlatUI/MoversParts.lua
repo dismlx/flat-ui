@@ -15,9 +15,9 @@ local FRACTION = {
 local AURAS = { "TargetFrameContent", "TargetFrameContentContextual", "Auras" }
 local ART = { "TargetFrameContainer", "FrameTexture" }
 local SAY = {
-	wait = "%s moves when the fight ends.",
-	refused = "%s: the game refused the move, so it stays where the game puts it.",
-	loose = "%s: the game's own placement of it could not be followed, so it can go back to the game's spot until /reload.",
+	wait = "%s: the move waits for the fight to end.",
+	refused = "%s: the game refused the move, so the game's spot is kept.",
+	loose = "%s: the game's own placement could not be followed, so the game's spot can come back until /reload.",
 }
 local SPECS = {
 	{ name = "TargetFrameSpellBar", kind = "cast", owner = "TargetFrame", global = "TargetFrameSpellBar", avoid = "TargetFrameAuras", size = { 150, 10 } },
@@ -259,7 +259,19 @@ local function Active()
 end
 
 local function Off(spec)
-	return type(ns.MoverHandsOff) == "function" and ns.MoverHandsOff(spec.hold) == true
+	local off = ns.MoverHandsOff
+	if type(off) ~= "function" then
+		return false
+	end
+	if off(spec.hold) == true or off(spec.global or spec.name) == true then
+		return true
+	end
+	for index = 1, spec.kind == "boss" and spec.count or 0 do
+		if off("Boss" .. index .. "TargetFrameSpellBar") == true then
+			return true
+		end
+	end
+	return false
 end
 
 local function Held(spec)
@@ -393,7 +405,7 @@ end
 
 function P.One(spec)
 	local entry = Held(spec) and P.Entry(spec.name) or nil
-	local avoid = entry == nil and spec.avoid ~= nil and Held(BY[spec.avoid])
+	local avoid = entry == nil and spec.avoid ~= nil and not Off(spec) and Held(BY[spec.avoid])
 	if not (entry or avoid or S.touched[spec.name]) then
 		Count(spec, false)
 		return
@@ -406,9 +418,11 @@ function P.One(spec)
 		local want = entry and Want(pair, entry) or nil
 		if want then
 			again = Put(spec, pair, want) or again
-		elseif avoid and Hangs(pair) then
-			again = Put(spec, pair, Home(spec, pair)[1]) or again
-		elseif Release(spec, pair) then
+		elseif avoid then
+			if Hangs(pair) then
+				again = Put(spec, pair, Home(spec, pair)[1]) or again
+			end
+		elseif not entry and Release(spec, pair) then
 			again = true
 		end
 	end
@@ -611,7 +625,7 @@ function P.Status()
 		if S.waiting[spec.name] then
 			lines[#lines + 1] = SAY.wait:format(label)
 		end
-		if S.refused[spec.name] then
+		if S.refused[spec.name] and Held(spec) then
 			lines[#lines + 1] = SAY.refused:format(label)
 		end
 		if S.loose[spec.name] and Held(spec) then
@@ -626,9 +640,10 @@ function ns.MoverPartHeld(name)
 end
 
 function ns.MoverPartSpot(name)
-	if not Held(BY[name]) then
+	local spec = BY[name]
+	if not Held(spec) then
 		return nil
 	end
 	local entry = P.Entry(name)
-	return entry.point, entry.rel, entry.x, entry.y
+	return entry.point, entry.rel, entry.x, entry.y, spec.kind == "auras" and Flag(Global(spec.owner), "buffsOnTop")
 end

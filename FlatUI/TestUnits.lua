@@ -163,9 +163,9 @@ local function LayBlock(block, up)
 end
 
 local function PlaceBlock(block, box, name)
-	local point, rel, x, y
+	local point, rel, x, y, up
 	if type(ns.MoverPartSpot) == "function" then
-		point, rel, x, y = ns.MoverPartSpot(name)
+		point, rel, x, y, up = ns.MoverPartSpot(name)
 	end
 	if not point then
 		block:Hide()
@@ -173,7 +173,7 @@ local function PlaceBlock(block, box, name)
 	end
 	block:ClearAllPoints()
 	block:SetPoint(point, box, rel, x, y)
-	LayBlock(block, point:find("^BOTTOM") ~= nil)
+	LayBlock(block, up == true)
 	block:Show()
 end
 

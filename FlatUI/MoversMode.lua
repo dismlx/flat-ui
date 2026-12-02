@@ -853,13 +853,21 @@ local function Land(carry, name, info, left, bottom, width, height, middle)
 	if middle and not (sw and math.abs(left + width / 2 - sw / 2) < 1) then
 		middle = nil
 	end
-	kit.Commit(name, info, left, bottom, width, height, middle)
+	if not info.part then
+		kit.Commit(name, info, left, bottom, width, height, middle)
+	end
 	if dx ~= 0 or dy ~= 0 then
 		local boxes = {}
 		for _, box in pairs(carry.followers) do
 			boxes[#boxes + 1] = box
 		end
+		table.sort(boxes, function(a, b)
+			return a[5] < b[5]
+		end)
 		Shift(boxes, dx, dy)
+	end
+	if info.part then
+		kit.Commit(name, info, left, bottom, width, height, middle)
 	end
 end
 
