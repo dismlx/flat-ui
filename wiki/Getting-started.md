@@ -72,7 +72,7 @@ Closing setup asks whether to **Keep choices** or **Discard choices**. Kept choi
 
 ## The options window
 
-Type `/flatui` to open or close the options window. You can also use the **Flat UI** button in the game menu (see **Game menu** below), or the **Open Flat UI** button on Flat UI's page in the game's own options, under Options, AddOns, Flat UI (`/flatui options` says where it is).
+Type `/flatui` to open or close the options window. You can also use the **Flat UI** button in the game menu (see **Game menu** below), or the **Open Flat UI** button on Flat UI's page in the game's own options, under Options, AddOns, Flat UI (`/flatui options` says where it is). That page holds only this button: every setting is in the options window.
 
 If you have not opened the window since you logged in, a `/flatui` typed in a fight opens it as the fight ends.
 

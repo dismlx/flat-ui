@@ -3326,9 +3326,6 @@ function ns.PortraitStyleChanged(path)
 		local row = KEY .. "." .. kind .. "Picture"
 		if ns.UnitFrameExtra.per.picture[kind] and ns.Get(row) ~= "auto" then
 			ns.Set(row, "auto")
-			if type(ns.NotifyOption) == "function" then
-				ns.NotifyOption(row)
-			end
 		end
 	end
 	if ns.Enabled(KEY) then

@@ -2793,11 +2793,6 @@ local function Apply(wasSpots)
 	if loggedIn and ns.LavaChanged then
 		ns.LavaChanged("general.lavaTimer")
 	end
-	if ns.NotifyOption then
-		for path in pairs(defs) do
-			ns.NotifyOption(path)
-		end
-	end
 	if type(ns.RefreshPanel) == "function" then
 		local ok, err = pcall(ns.RefreshPanel)
 		if not ok then

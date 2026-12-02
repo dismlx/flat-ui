@@ -52,7 +52,7 @@ ns.PAGES = {
 			choices = ns.BAR_CHOICES },
 		{ section = "Game action bars" },
 		{ key = "handsOff", kind = "bool", default = true, label = "Leave the game's action bars alone", changed = "HandsOffChanged", reload = "change",
-			tip = "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload." },
+			tip = "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload." },
 		{ section = "Scale" },
 		{ key = "scaleOn", kind = "bool", default = true, label = "Custom UI scale", changed = "ScaleChanged",
 			tip = "Sets the game's own UI scale. Applies out of combat." },

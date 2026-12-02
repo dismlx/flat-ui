@@ -1648,16 +1648,6 @@ local function Dropped(name)
 	ShowHandle(name)
 end
 
-local SCALE_ROWS = { PlayerFrame = "unitframes.playerScale", TargetFrame = "unitframes.targetScale", FocusFrame = "unitframes.focusScale",
-	PartyFrame = "unitframes.partyScale", BossTargetFrameContainer = "unitframes.bossScale", CompactRaidFrameContainer = "unitframes.raidScale" }
-
-local function ScaleRowMoved(name)
-	local path = SCALE_ROWS[name]
-	if path and ns.NotifyOption then
-		ns.NotifyOption(path)
-	end
-end
-
 local function Wheel(name, delta)
 	local info = Describe(name)
 	local scaling = KeyDown(IsControlKeyDown)
@@ -1700,9 +1690,6 @@ local function Wheel(name, delta)
 	Changed(info)
 	if entry.scale ~= was then
 		ns.ResizeAll()
-		if scaling then
-			ScaleRowMoved(name)
-		end
 	end
 	ShowHandle(name)
 end
@@ -1732,11 +1719,6 @@ function ns.SetMoverScale(def, percent)
 			win.Say(text)
 		end
 		ns.moverTold = now
-		if def.path and C_Timer and C_Timer.After then
-			C_Timer.After(0, function()
-				ns.NotifyOption(def.path)
-			end)
-		end
 	end
 	if not ns.Get("movers.enabled") or (info.system and not ns.Get("movers.systems")) then
 		Refuse("Turn on Move frames and Move the game's own frames on the Movers page to set a frame scale.")
@@ -1966,7 +1948,6 @@ function ResetFrame(name, was)
 	local restored, released = RestoreFrame(name)
 	saved[name] = nil
 	Changed(info)
-	ScaleRowMoved(name)
 	stopped[name], corrections[name], refused[name] = nil, nil, nil
 	Uncount(name)
 	if frame and win.IsWindow(name) then
@@ -4454,7 +4435,6 @@ ns.MoverKit = {
 		ns.Each(KEY, ApplyEntry, name)
 		if was ~= entry.scale then
 			ns.ResizeAll()
-			ScaleRowMoved(name)
 		end
 		Changed(info)
 		ShowHandle(name)

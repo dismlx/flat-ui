@@ -3369,9 +3369,6 @@ end
 
 local function Reset()
 	ns.Set(KEY .. ".enabled", false)
-	if ns.NotifyOption then
-		ns.NotifyOption(KEY .. ".enabled")
-	end
 	if type(ns.RefreshPanel) == "function" then
 		pcall(ns.RefreshPanel)
 	end

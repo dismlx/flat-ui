@@ -7525,7 +7525,6 @@ local function newWorld(opts)
 					end
 					setValue(value)
 				end
-				W.trigger(variable, value)
 			end
 			function setting:SetValueToDefault() self:SetValue(self:GetDefaultValue()) end
 			W.settings[variable] = setting
@@ -7637,9 +7636,6 @@ local function newWorld(opts)
 		function S.NotifyUpdate(variable)
 			if type(variable) ~= "string" then
 				bad(W, "NotifyUpdate: a variable name is expected")
-			end
-			if W.settings[variable] then
-				W.trigger(variable)
 			end
 		end
 		env.Settings = S
@@ -7871,60 +7867,141 @@ local function newWorld(opts)
 	function W.variable(path)
 		return "FLATUI_" .. path:upper():gsub("%.", "_")
 	end
-	function W.setting(path) return W.settings[W.variable(path)] end
+	local ROW_KIND = { bool = "checkbox", number = "slider", colour = "swatch", choice = "dropdown", list = "dropdown" }
+	local ROW_TYPE = { bool = "boolean", number = "number", colour = "string", choice = "number", list = "number" }
+	local function optionRow(page, item)
+		local path, kind = item.path, item.kind
+		local function index(value)
+			for at, choice in ipairs(ns.Choices(item)) do
+				if choice[1] == value then
+					return at
+				end
+			end
+			return 1
+		end
+		local get, set
+		if kind == "choice" then
+			get = function() return index(ns.Get(path)) end
+			set = function(at)
+				local choice = ns.Choices(item)[at]
+				if choice then
+					ns.Set(path, choice[1])
+				end
+			end
+		elseif kind == "list" then
+			get = function() return item.default end
+			set = function(id)
+				local pick = ns[item.pick]
+				if id == item.default or type(pick) ~= "function" then
+					return
+				end
+				local ok, done, message = pcall(pick, id)
+				if not ok then
+					env.geterrorhandler()(done)
+				elseif type(message) == "string" then
+					env.print(message)
+				end
+			end
+		elseif kind == "bool" then
+			get = function() return ns.Get(path) == true end
+			set = function(value) ns.Set(path, value) end
+		else
+			get = function() return ns.Get(path) end
+			set = function(value) ns.Set(path, value) end
+		end
+		local setting = { variable = W.variable(path), type = ROW_TYPE[kind] }
+		function setting:GetName() return item.label end
+		function setting:GetVariable() return self.variable end
+		function setting:GetVariableType() return self.type end
+		function setting:GetDefaultValue()
+			if kind == "choice" then
+				return index(item.cvar and ns.Get(path) or item.default)
+			elseif (item.cvar or item.set == "CameraZoomSet") and ns.Get(path) ~= nil then
+				return ns.Get(path)
+			end
+			return item.default
+		end
+		function setting:GetValue() return get() end
+		function setting:SetValue(value)
+			if get() ~= value then
+				if type(value) ~= self.type then
+					bad(W, "SetValue '" .. item.label .. "' requires '" .. self.type .. "' type, not '" .. type(value) .. "' type.")
+				end
+				set(value)
+			end
+		end
+		function setting:SetValueToDefault() self:SetValue(self:GetDefaultValue()) end
+		local options
+		if kind == "number" then
+			options = { minValue = item.min, maxValue = item.max, steps = (item.max - item.min) / item.step, rate = item.step }
+		elseif kind == "choice" then
+			options = function()
+				local list = {}
+				for at, choice in ipairs(ns.Choices(item)) do
+					list[#list + 1] = { value = at, label = choice[2], text = choice[2] }
+				end
+				return list
+			end
+		elseif kind == "list" then
+			options = function()
+				local list = { { value = item.default, label = item.none, text = item.none } }
+				local rows = type(ns[item.items]) == "function" and ns[item.items]() or {}
+				for _, line in ipairs(rows) do
+					list[#list + 1] = { value = line[1], label = line[2], text = line[2] }
+				end
+				return list
+			end
+		end
+		return { kind = ROW_KIND[kind], list = kind == "list", path = path, page = page, item = item,
+			data = { setting = setting, name = item.label, options = options, tooltip = item.tip } }
+	end
+	function W.optionRows()
+		if not W.rowList then
+			W.rowList, W.rowOf = {}, {}
+			for _, page in ipairs(type(ns.PAGES) == "table" and ns.PAGES or {}) do
+				for _, item in ipairs(page) do
+					if item.key and item.path and ROW_KIND[item.kind] and ns.RowShown(item.path) and not W.rowOf[item.path] then
+						local row = optionRow(page, item)
+						W.rowList[#W.rowList + 1] = row
+						W.rowOf[item.path] = row
+					end
+				end
+			end
+		end
+		return W.rowList
+	end
 	function W.control(path)
-		local setting = W.setting(path)
-		if setting == nil then
-			return nil
-		end
-		for _, init in ipairs(W.controls) do
-			if init.data and init.data.setting == setting then
-				return init
-			end
-		end
+		W.optionRows()
+		return W.rowOf[path]
 	end
-	function W.openPanel()
-		for _, init in ipairs(W.controls) do
-			init.built = true
-			init.enabled = init:EvaluateModifyPredicates()
-			init.shown = init.data and init.data.setting and init.data.setting:GetValue()
-		end
-	end
-	function W.trigger(variable, value)
-		for _, init in ipairs(W.controls) do
-			if init.built then
-				for _, cvar in ipairs(init.cvars) do
-					if cvar == variable then
-						init.enabled = init:EvaluateModifyPredicates()
-						break
-					end
-				end
-				if init.data and init.data.setting and init.data.setting.variable == variable then
-					if value == nil then
-						init.shown = init.data.setting:GetValue()
-					else
-						init.shown = value
-					end
-				end
-			end
-		end
+	function W.setting(path)
+		local row = W.control(path)
+		return row and row.data.setting
 	end
 	function W.enabled(path)
-		local init = W.control(path)
-		if init == nil then
+		local row = W.control(path)
+		if row == nil then
 			return false
 		end
-		if not init.built then
-			W.openPanel()
+		return ns.PanelKit.Unmet(row.page, row.item) == nil
+	end
+	function W.waitsFor(path)
+		local row = W.control(path)
+		local asked = {}
+		if row then
+			local needMet = ns.NeedMet
+			ns.NeedMet = function(_, needed)
+				asked[#asked + 1] = needed
+				return true
+			end
+			local ok, err = pcall(ns.PanelKit.Unmet, row.page, row.item)
+			ns.NeedMet = needMet
+			assert(ok, err)
 		end
-		return init.enabled
+		return asked
 	end
 	function W.shown(path)
-		local init = W.control(path)
-		if not init.built then
-			W.openPanel()
-		end
-		return init.shown
+		return W.control(path).data.setting:GetValue()
 	end
 	function W.read(path)
 		local c = W.control(path)
@@ -7958,37 +8035,21 @@ local function newWorld(opts)
 			assert(found, path .. ": no option " .. tostring(value))
 			value = found
 		end
-		if c.kind == "dropdown" then
-			W.pick(c, value)
-		else
-			setting:SetValue(value)
-		end
+		setting:SetValue(value)
 		if path:find("^general%.") and path ~= "general.scale" and path ~= "general.scaleOn" then
 			W.advance(0.2)
 		end
 	end
 	function W.pick(c, value)
-		if c.OnShow then
-			c.OnShow()
-		end
 		c.data.setting:SetValue(value)
-		if c.OnHide then
-			c.OnHide()
-		end
 	end
 	function W.menu(path)
 		local c = W.control(path)
 		assert(c and c.kind == "dropdown", "no dropdown for " .. path)
 		c.menuOpens = (c.menuOpens or 0) + 1
-		if c.OnShow then
-			c.OnShow()
-		end
 		local labels = {}
 		for _, entry in ipairs(c.data.options()) do
 			labels[#labels + 1] = entry.label
-		end
-		if c.OnHide then
-			c.OnHide()
 		end
 		return labels
 	end
@@ -7998,36 +8059,14 @@ local function newWorld(opts)
 		assert(entry, path .. ": no line " .. tostring(index))
 		W.pick(c, entry.value)
 	end
-	function W.arrows(path)
-		local c = W.control(path)
-		assert(c and c.kind == "dropdown", "no dropdown for " .. path)
-		return c.data.forceSteppersHidden ~= true
-	end
-	function W.clickArrow(path, step)
-		assert(W.arrows(path), path .. ": the arrows are hidden")
-		W.dpad(path, step)
-	end
-	function W.dpad(path, step)
-		local c = W.control(path)
-		local list, selected = c.data.options(), nil
-		for index, entry in ipairs(list) do
-			if selected == nil and entry.value == c.data.setting:GetValue() then
-				selected = index
-			end
-		end
-		local entry = selected and list[selected + step]
-		if entry then
-			c.data.setting:SetValue(entry.value)
-		end
-	end
 	function W.chooseMany(list)
 		for _, pair in ipairs(list) do
 			W.change(pair[1], pair[2])
 		end
 	end
 	function W.defaults()
-		for _, setting in pairs(W.settings) do
-			setting:SetValueToDefault()
+		for _, row in ipairs(W.optionRows()) do
+			row.data.setting:SetValueToDefault()
 		end
 	end
 	return W
@@ -10101,7 +10140,7 @@ local PAGES = {
 			{ choices = { { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
 				{ "fade", "Side fade" }, { "game", "Game status bar" }, { "skills", "Skills bar" }, { "targeting", "Targeting bar" } } }),
 		"Game action bars",
-		S("general.handsOff", "bool", true, "Leave the game's action bars alone", "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload."),
+		S("general.handsOff", "bool", true, "Leave the game's action bars alone", "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload."),
 		"Game menu",
 		S("general.menuButton", "bool", true, "Flat UI button in the game menu", "A Flat UI button under Options. It does not work in combat, and it does not show while the game's taintLog is on."),
 		S("general.menuOpens", "choice", "options", "Flat UI button opens", nil, { needs = "general.menuButton", choices = { { "options", "Options window" }, { "setup", "Flat UI setup" } } }),
@@ -11906,33 +11945,16 @@ for _, page in ipairs(PAGES) do
 	end
 end
 local SHOWN = newWorld().ns.RowShown
-local COUNT = { settings = #ALL, built = 0, headers = 0, general = 0, bool = 0, number = 0, colour = 0, choice = 0, list = 0 }
-local PAGE_KEYS, PAGE_LABELS = {}, {}
+local COUNT = { settings = #ALL }
+local PAGE_KEYS = {}
 for index, page in ipairs(PAGES) do
 	PAGE_KEYS[index] = page.key
-	page.built = false
 	for _, row in ipairs(page.rows) do
 		if type(row) == "table" then
 			row.shown = SHOWN(row.path) == true
-			page.built = page.built or row.shown
-		end
-	end
-	if index > 1 and not page.panelOnly and page.built then
-		PAGE_LABELS[#PAGE_LABELS + 1] = page.label
-	end
-	for _, row in ipairs((index == 1 or page.built) and page.rows or {}) do
-		if type(row) ~= "table" then
-			COUNT.headers = COUNT.headers + 1
-		elseif row.shown then
-			COUNT[row.kind] = (COUNT[row.kind] or 0) + 1
-			COUNT.built = COUNT.built + 1
-		end
-		if index == 1 and (type(row) ~= "table" or row.shown) then
-			COUNT.general = COUNT.general + 1
 		end
 	end
 end
-COUNT.controls = COUNT.built + COUNT.headers
 local AREAS = {}
 for _, key in ipairs(newWorld().ns.MODULE_ORDER) do
 	if key ~= "fonts" and key ~= "fade" then
@@ -14738,7 +14760,6 @@ TOC.guard(function()
 		check("combat text, and on again: the rows are \"0\" at once and the next report shows", C.rows(P) == "0000" and C.say(P, "nameplate1", "WOUND", "", 4) == "4")
 		check("combat text, source and switch: no violations, errors or messages", C.quiet(W) and C.quiet(P), C.trouble(W) .. C.trouble(P))
 		local G = C.world()
-		G.openPanel()
 		G.change("combattext.enabled", false)
 		local greyed = true
 		for _, key in ipairs({ "source", "font", "outline", "shadow", "pop", "height", "crit", "size", "spread", "movement", "partial", "units", "school", "own", "inStyle", "ownSize" }) do
@@ -17446,35 +17467,12 @@ end)
 TOC.guard(function()
 	local W = newWorld()
 	W.login()
-	check("panel: a category with a subcategory for every other page, registered once", W.registered ~= nil and W.registered.name == "Flat UI" and #W.categories == #PAGE_LABELS + 1 and #W.registered.children == #PAGE_LABELS)
-	local names = {}
-	for i, child in ipairs(W.registered.children) do
-		names[i] = child.name
-	end
-	check("panel: subcategory names", table.concat(names, ",") == table.concat(PAGE_LABELS, ","), table.concat(names, ","))
-	check("panel: one control for each setting and each section header", #W.controls == COUNT.controls, #W.controls)
-	local categories = { W.registered, unpack(W.registered.children) }
-	local registered = {}
-	for index, page in ipairs(PAGES) do
-		if index == 1 or (not page.panelOnly and page.built) then
-			registered[#registered + 1] = page
-		end
-	end
-	check("panel: a page of the window's own is not in the game's options", #categories == #registered and W.layouts[categories[#registered + 1]] == nil)
-	for index, page in ipairs(registered) do
-		local list = W.layouts[categories[index]]
-		local rows = {}
+	check("panel: the game's options have Flat UI's one page and no row of its settings", W.registered ~= nil and W.registered.name == "Flat UI" and #W.categories == 1
+		and W.canvas ~= nil and W.canvas[W.registered] ~= nil and #W.controls == 0 and next(W.settings) == nil, #W.categories .. " " .. #W.controls)
+	for _, page in ipairs(PAGES) do
 		for _, row in ipairs(page.rows) do
-			if type(row) == "string" or row.shown then
-				rows[#rows + 1] = row
-			end
-		end
-		check("panel: " .. page.key .. " has " .. #rows .. " entries", #list == #rows, #list)
-		for i, row in ipairs(rows) do
-			local init = list[i]
-			if type(row) == "string" then
-				check("panel: " .. page.key .. " section " .. row, init and init.kind == "header" and init.data.name == row, init and init.kind)
-			else
+			if type(row) == "table" and row.shown then
+				local init = W.control(row.path)
 				local setting = init and init.data and init.data.setting
 				local ok = init and init.kind == CONTROL_KIND[row.kind] and setting and setting:GetName() == row.label and setting:GetVariableType() == VAR_TYPE[row.kind]
 					and setting:GetVariable() == "FLATUI_" .. row.path:upper():gsub("%.", "_") and init.data.tooltip == row.tip
@@ -17483,17 +17481,8 @@ TOC.guard(function()
 					if row.kind == "number" then
 						local o = init.data.options
 						check("panel: " .. row.path .. " slider from " .. row.min .. " to " .. row.max .. " by " .. row.step,
-							o.minValue == row.min and o.maxValue == row.max and near(o.steps, (row.max - row.min) / row.step) and o.formatters and o.formatters[2] ~= nil
+							o.minValue == row.min and o.maxValue == row.max and near(o.steps, (row.max - row.min) / row.step)
 							and setting:GetDefaultValue() == row.default and setting:GetValue() == row.default, o.steps)
-						local format = o.formatters and o.formatters[2]
-						local shown = {}
-						if type(format) == "function" then
-							for k = 0, (row.max - row.min) / row.step do
-								local v = row.min + k * row.step
-								shown[#shown + 1] = (format(v) == v .. (row.unit or "")) and "" or (v .. " shows " .. tostring(format(v)))
-							end
-						end
-						check("panel: " .. row.path .. " shows every position with the unit '" .. (row.unit or "") .. "'", type(format) == "function" and table.concat(shown) == "", table.concat(shown, "; "))
 					elseif row.kind == "choice" then
 						local list2 = init.data.options()
 						local labels, values = {}, {}
@@ -17537,7 +17526,7 @@ TOC.guard(function()
 		end
 		return table.concat(list, "; ")
 	end
-	local predicateBad, cvarBad = {}, {}
+	local chainBad = {}
 	for _, row in ipairs(ALL) do
 		local chain = {}
 		local needs = row.needs
@@ -17548,39 +17537,17 @@ TOC.guard(function()
 		if row.live ~= true and row.page ~= "general" and row.path ~= row.page .. ".enabled" then
 			chain[#chain + 1] = row.page .. ".enabled"
 		end
-		local control = W.control(row.path) or { predicates = {}, cvars = {} }
 		if not W.ns.RowShown(row.path) then
 			chain = {}
 		end
-		if #control.predicates ~= #chain then
-			predicateBad[#predicateBad + 1] = row.path .. " has " .. #control.predicates .. ", wants " .. #chain
-		end
-		local want, got = {}, { unpack(control.cvars) }
-		for i, path in ipairs(chain) do
-			want[i] = W.variable(path)
-		end
-		table.sort(want)
-		table.sort(got)
-		if table.concat(got, ",") ~= table.concat(want, ",") then
-			cvarBad[#cvarBad + 1] = row.path .. " looks at " .. table.concat(got, ",") .. ", wants " .. table.concat(want, ",")
+		local asked = W.waitsFor(row.path)
+		table.sort(chain)
+		table.sort(asked)
+		if table.concat(asked, ",") ~= table.concat(chain, ",") then
+			chainBad[#chainBad + 1] = row.path .. " waits for " .. table.concat(asked, ",") .. ", wants " .. table.concat(chain, ",")
 		end
 	end
-	check("needs: each control has one predicate for its area and one for each setting in its chain, none for a page's own switch", #predicateBad == 0, table.concat(predicateBad, "; "))
-	check("needs: and looks again when the setting of each of them changes", #cvarBad == 0, table.concat(cvarBad, "; "))
-	local registered = true
-	for _, init in ipairs(W.controls) do
-		for _, cvar in ipairs(init.cvars) do
-			registered = registered and W.settings[cvar] ~= nil
-		end
-	end
-	check("needs: every variable a control looks at is a registered setting", registered)
-	local headerPredicates = 0
-	for _, init in ipairs(W.controls) do
-		if init.kind == "header" then
-			headerPredicates = headerPredicates + #init.predicates + #init.cvars
-		end
-	end
-	check("needs: section headers have no predicate and look at nothing", headerPredicates == 0)
+	check("needs: each row of the window waits for its area and for each setting in its chain, a page's own switch for none", #chainBad == 0, table.concat(chainBad, "; "))
 	check("needs: everything usable at the defaults except the scale", mismatches(W) == "" and not W.enabled("general.scale") and W.enabled("nameplates.targetColour"), mismatches(W))
 	W.change("general.scaleOn", true)
 	check("needs: the scale slider is usable when the custom scale is on", W.enabled("general.scale") and mismatches(W) == "", mismatches(W))
@@ -17633,20 +17600,31 @@ TOC.guard(function()
 		W.change(area .. ".enabled", true)
 		check("needs: " .. area .. " on again", mismatches(W) == "")
 	end
-	W.change("nameplates.health", false)
-	W.change("actionbars.crop", 3)
-	W.change("general.border", "ff336699")
-	W.change("swing.outline", "Whole timer")
-	W.change("nameplates.level", "Default")
-	W.defaults()
-	local wrong = {}
-	for _, row in ipairs(ALL) do
-		if row.live ~= true and W.ns.Get(row.path) ~= row.default then
-			wrong[#wrong + 1] = row.path
+	clean(W, "panel use")
+end)
+
+TOC.guard(function()
+	local W = newWorld({ saved = { options = { ["general.handsOff"] = false } } })
+	local calls = {}
+	for name, fn in pairs(W.env.Settings) do
+		if type(fn) == "function" then
+			W.env.Settings[name] = function(...)
+				calls[name] = (calls[name] or 0) + 1
+				return fn(...)
+			end
 		end
 	end
-	check("panel: the Defaults button restores every setting", #wrong == 0, table.concat(wrong, " "))
-	clean(W, "panel use")
+	W.login()
+	local others = {}
+	for name, n in pairs(calls) do
+		if name ~= "RegisterCanvasLayoutCategory" and name ~= "RegisterAddOnCategory" then
+			others[#others + 1] = name .. " x" .. n
+		end
+	end
+	table.sort(others)
+	check("options: with Leave the game's action bars alone off, the game's options get only Flat UI's one page and no Settings row", W.ns.Get("general.handsOff") == false
+		and calls.RegisterCanvasLayoutCategory == 1 and calls.RegisterAddOnCategory == 1 and #others == 0 and #W.categories == 1 and W.canvas[W.registered] ~= nil and #W.controls == 0
+		and next(W.settings) == nil and #W.errors == 0, table.concat(others, ", "))
 end)
 
 TOC.guard(function()
@@ -19981,7 +19959,7 @@ TOC.guard(function()
 	V.login()
 	check("no Settings table at all: no error, and /flatui options says there is no page", TOC.stubWindow(V).slash("options") == TOC.noOptionsLine and #V.errors == 0 and #V.violations == 0)
 	local V2 = newWorld()
-	V2.env.Settings.RegisterVerticalLayoutCategory = nil
+	V2.env.Settings.RegisterCanvasLayoutCategory = nil
 	V2.login()
 	check("no way to register a category: no error, and /flatui options says there is no page", TOC.stubWindow(V2).slash("options") == TOC.noOptionsLine and #V2.errors == 0 and #V2.controls == 0)
 	local N = newWorld({ unknownEvents = { NAME_PLATE_UNIT_ADDED = true, PLAYER_TARGET_CHANGED = true, PLAYER_FOCUS_CHANGED = true, UNIT_AURA = true,
@@ -19996,62 +19974,23 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = newWorld({ without = { ["Settings.RegisterVerticalLayoutSubcategory"] = true } })
+	local W = newWorld({ without = { ["Settings.RegisterVerticalLayoutCategory"] = true, ["Settings.RegisterVerticalLayoutSubcategory"] = true, ["Settings.RegisterProxySetting"] = true,
+		["Settings.RegisterInitializer"] = true, ["Settings.CreateCheckbox"] = true, ["Settings.CreateSlider"] = true, ["Settings.CreateSliderOptions"] = true, ["Settings.CreateColorSwatch"] = true,
+		["Settings.CreateDropdown"] = true, ["Settings.CreateControlTextContainer"] = true, ["Settings.NotifyUpdate"] = true, ["Settings.OpenToCategory"] = true,
+		CreateSettingsListSectionHeaderInitializer = true, MinimalSliderWithSteppersMixin = true } })
 	W.login()
-	check("no subcategories: only the first page, no error", #W.categories == 1 and #W.controls == COUNT.general and #W.errors == 0 and W.registered == W.categories[1], #W.controls)
-	check("no subcategories: its options work", (function() W.change("general.thickness", 2) return W.ns.Get("general.thickness") == 2 end)())
-	check("no subcategories: /flatui options says where the page is and opens none of the game's", TOC.stubWindow(W).slash("options") == TOC.optionsLine and W.opened == nil and #W.errors == 0)
+	check("no settings rows on the client: Flat UI's one page is registered all the same and nothing raises", #W.categories == 1 and W.registered ~= nil and W.canvas[W.registered] ~= nil
+		and #W.errors == 0 and #W.violations == 0, #W.categories .. " " .. table.concat(W.errors, " | "))
+	check("no settings rows on the client: its options work", (function() W.change("general.thickness", 2) return W.ns.Get("general.thickness") == 2 end)())
+	check("no settings rows on the client: /flatui options says where the page is", TOC.stubWindow(W).slash("options") == TOC.optionsLine and #W.errors == 0)
 	local R2 = newWorld()
-	R2.env.Settings.RegisterVerticalLayoutSubcategory = function() error("not now", 0) end
+	R2.env.Settings.RegisterCanvasLayoutCategory = function() error("not now", 0) end
 	R2.login()
-	check("subcategories that raise: skipped without a word", #R2.categories == 1 and #R2.controls == COUNT.general and #R2.errors == 0 and R2.registered == R2.categories[1])
-	local R3 = newWorld()
-	R3.env.Settings.RegisterVerticalLayoutSubcategory = function() return nil end
-	R3.login()
-	check("subcategories that return nothing: skipped without a word", #R3.controls == COUNT.general and #R3.errors == 0)
-	local C = newWorld({ without = { ["Settings.CreateColorSwatch"] = true } })
-	C.login()
-	check("no colour swatch: one error for each colour, every other control is built", #C.errors == COUNT.colour and #C.controls == COUNT.controls - COUNT.colour and C.registered ~= nil, #C.errors .. " " .. #C.controls)
-	check("no colour swatch: the order of the page is kept and dependencies still work", C.control("general.backdropAlpha") ~= nil and C.control("general.border") == nil and C.control("nameplates.focusColour") == nil
-		and C.control("nameplates.targetThickness") ~= nil and #C.control("nameplates.targetThickness").predicates == 3)
-	local M = newWorld({ without = { MinimalSliderWithSteppersMixin = true } })
-	M.login()
-	check("no slider label mixin: one error for each slider, every other control is built", #M.errors == COUNT.number and #M.controls == COUNT.controls - COUNT.number, #M.errors .. " " .. #M.controls)
-	local D = newWorld({ without = { ["Settings.CreateDropdown"] = true } })
-	D.login()
-	check("no dropdown: one error for each choice and each list", #D.errors == COUNT.choice + COUNT.list and #D.controls == COUNT.controls - COUNT.choice - COUNT.list, #D.errors .. " " .. #D.controls)
-	local T = newWorld({ without = { ["Settings.CreateControlTextContainer"] = true } })
-	T.login()
-	check("no text container: the same", #T.errors == COUNT.choice + COUNT.list and #T.controls == COUNT.controls - COUNT.choice - COUNT.list, #T.errors .. " " .. #T.controls)
-	local H = newWorld({ without = { CreateSettingsListSectionHeaderInitializer = true } })
-	H.login()
-	check("no section header initializer: no headers, no error", #H.controls == COUNT.built and #H.errors == 0)
-	local H2 = newWorld({ without = { ["Settings.RegisterInitializer"] = true } })
-	H2.login()
-	check("no way to register an initializer: no headers, no error", #H2.controls == COUNT.built and #H2.errors == 0)
-	local FULL = newWorld()
-	FULL.login()
-	local P = newWorld({ noPredicates = true })
-	P.login()
-	check("initializers without AddModifyPredicate: everything is built, no error", #P.controls == #FULL.controls and #FULL.controls > 0 and #P.errors == 0, #P.controls .. " " .. #FULL.controls)
-	local R = newWorld({ noReturn = true })
-	R.login()
-	check("controls that return nothing: everything is built, no error", #R.controls == #FULL.controls and #R.errors == 0, #R.controls .. " " .. #FULL.controls)
+	check("a page the game will not register: one error, no page, and /flatui options says there is none", #R2.errors == 1 and R2.errors[1] == "not now" and #R2.categories == 0
+		and TOC.stubWindow(R2).slash("options") == TOC.noOptionsLine and #R2.errors == 1, table.concat(R2.errors, " | "))
 	local S2 = newWorld({ without = { SettingsPanel = true } })
 	S2.login()
 	check("no SettingsPanel: /flatui options still says where the page is", TOC.stubWindow(S2).slash("options") == TOC.optionsLine and S2.opened == nil and #S2.errors == 0)
-	local B2 = newWorld()
-	local original = B2.env.Settings.RegisterProxySetting
-	B2.env.Settings.RegisterProxySetting = function(category, variable, ...)
-		if variable == "FLATUI_NAMEPLATES_DIM" then
-			error("cannot register", 0)
-		end
-		return original(category, variable, ...)
-	end
-	B2.login()
-	check("one control that cannot be built does not cost the rest of the page", #B2.errors == 1 and B2.errors[1] == "cannot register" and #B2.controls == #FULL.controls - 1 and B2.control("nameplates.target") ~= nil
-		and B2.control("nameplates.auras") ~= nil, #B2.errors .. " " .. #B2.controls)
-	check("one control that cannot be built: the options are registered all the same", B2.registered ~= nil and TOC.stubWindow(B2).slash("options") == TOC.optionsLine)
 end)
 
 TOC.guard(function()
@@ -20067,9 +20006,10 @@ TOC.guard(function()
 	W.change("resource.health", false)
 	W.tick()
 	local unkeyed = 0
+	local page = W.canvas and W.registered and W.canvas[W.registered]
 	for _, frame in ipairs(W.addonFrames) do
 		local raw = W.rawOf[frame] or frame
-		if not (raw.objectType == "Button" and type(raw.madeName) == "string" and rawequal(raw.parent, W.env.UIParent)) then
+		if not (raw.objectType == "Button" and type(raw.madeName) == "string" and rawequal(raw.parent, W.env.UIParent)) and not rawequal(frame, page) and not rawequal(raw.parent, page) then
 			unkeyed = unkeyed + 1
 		end
 	end
@@ -20134,7 +20074,7 @@ TOC.guard(function()
 	R.login()
 	local before = #R.controls
 	local ok = pcall(R.ns.RegisterOptions)
-	check("options: registered once, not again", ok and #R.controls == before and #R.categories == #PAGE_LABELS + 1 and #R.violations == 0, #R.controls)
+	check("options: registered once, not again", ok and #R.controls == before and #R.categories == 1 and #R.violations == 0, #R.controls)
 	local A = newWorld()
 	A.login()
 	A.change("resource.health", false)
@@ -20703,11 +20643,8 @@ end)
 TOC.guard(function()
 	local W = newWorld({ uiScale = 0.8 })
 	W.login()
-	W.openPanel()
-	check("first tick: the panel shows the default before", W.shown("general.scale") == 65 and W.shown("general.scaleOn") == false)
 	W.change("general.scaleOn", true)
 	check("first tick: the scale starts from the scale on screen", W.ns.Get("general.scale") == 80 and W.ns.IsSet("general.scale"))
-	check("first tick: and the open panel shows it", W.shown("general.scale") == 80 and W.shown("general.scaleOn") == true, tostring(W.shown("general.scale")))
 	W.advance(1)
 	check("first tick: so nothing moves", W.setScaleCalls == 0 and near(W.scale(), 0.8))
 	W.change("general.scale", 70)
@@ -20715,7 +20652,6 @@ TOC.guard(function()
 	W.change("general.scaleOn", true)
 	W.advance(1)
 	check("first tick: the second time the saved scale is used", W.ns.Get("general.scale") == 70 and near(W.scale(), 0.7), tostring(W.ns.Get("general.scale")))
-	check("first tick: the panel shows the saved scale", W.shown("general.scale") == 70)
 	clean(W, "first tick")
 	for _, case in ipairs({ { 0.3, 65 }, { 0.349, 65 }, { 0.357, 65 }, { 1.2, 115 }, { 1.15, 115 }, { 0.646, 65 }, { 0.7, 70 } }) do
 		local V = newWorld({ uiScale = case[1] })
@@ -20743,32 +20679,6 @@ TOC.guard(function()
 	F.login()
 	F.change("general.scaleOn", true)
 	check("first tick: with a scale on screen that cannot be read nothing is stored and nothing raises", not F.ns.IsSet("general.scale") and #F.errors == 0 and #F.violations == 0 and #F.out == 0)
-
-	local N = newWorld()
-	N.login()
-	local told = {}
-	local original = N.env.Settings.NotifyUpdate
-	N.env.Settings.NotifyUpdate = function(variable)
-		told[#told + 1] = variable
-		return original(variable)
-	end
-	N.ns.NotifyOption("general.scale")
-	N.ns.NotifyOption("nameplates.dim")
-	N.ns.NotifyOption("bogus.path")
-	check("NotifyOption: calls NotifyUpdate with the variable of the setting, and for a path nothing uses not at all", table.concat(told, ",") == "FLATUI_GENERAL_SCALE,FLATUI_NAMEPLATES_DIM" and #N.violations == 0,
-		table.concat(told, ",") .. table.concat(N.violations, "|"))
-	N.env.Settings.NotifyUpdate = function() error("not now", 0) end
-	N.ns.NotifyOption("general.scale")
-	check("NotifyOption: a NotifyUpdate that raises is no error", #N.errors == 0 and #N.violations == 0)
-	local O = newWorld({ without = { ["Settings.NotifyUpdate"] = true }, uiScale = 0.8 })
-	O.login()
-	O.change("general.scaleOn", true)
-	check("NotifyOption: a client without NotifyUpdate is no problem", O.ns.Get("general.scale") == 80 and #O.errors == 0 and #O.violations == 0)
-	local R = newWorld({ noSettings = true, uiScale = 0.8 })
-	R.login()
-	R.ns.NotifyOption("general.scale")
-	R.ns.Set("general.scaleOn", true)
-	check("NotifyOption: and so is a client without the options", R.ns.Get("general.scale") == 80 and #R.errors == 0)
 end)
 
 TOC.guard(function()
@@ -21579,13 +21489,8 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = newWorld({ noEvaluateCVar = true })
-	W.login()
-	check("options: a client without AddEvaluateStateCVar: every control is built with its predicates and nothing raises", #W.controls == COUNT.controls and #W.errors == 0 and #W.violations == 0
-		and #W.control("nameplates.targetColour").predicates == 3 and #W.control("nameplates.targetColour").cvars == 0)
 	local V = newWorld()
 	V.login()
-	V.openPanel()
 	V.change("general.scaleOn", true)
 	check("options: ticking Custom UI scale makes the slider usable at once", V.enabled("general.scale") and V.shown("general.scaleOn") == true)
 	V.defaults()
@@ -23004,13 +22909,15 @@ TOC.guard(function()
 		end
 	end
 	check("all areas off: everything Blizzard drew has its alpha, visibility and texture coordinates back", #left == 0, table.concat(left, "; "):sub(1, 400))
+	local page = W.canvas and W.registered and W.canvas[W.registered]
+	local pageRaw = page and (W.rawOf[page] or page)
 	local function seen(t)
 		if not t.shown or t.alpha == 0 or (t.color and t.color[4] == 0) then
 			return false
 		end
 		local raw = t.owner and (W.rawOf[t.owner] or t.owner)
 		while raw do
-			if raw.shown == false or raw.alpha == 0 or raw.madeName == "FlatUIReloadNotice" then
+			if raw.shown == false or raw.alpha == 0 or raw.madeName == "FlatUIReloadNotice" or rawequal(raw, pageRaw) then
 				return false
 			end
 			raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
@@ -26236,7 +26143,6 @@ TOC.guard(function()
 		end
 		check("dependencies: " .. label, #wrong == 0, table.concat(wrong, " "))
 	end
-	W.openPanel()
 	agree("every control is usable at the start")
 	check("dependencies: the quality, crop and flat highlight settings and the square tab setting are usable", W.enabled("windows.quality") and W.enabled("windows.crop") and W.enabled("windows.slotTints") and W.enabled("windows.squareTabs"))
 	check("sidetab: Side tab size is usable while the side tabs are on", W.enabled("windows.sideTabSize") == true)
@@ -27181,7 +27087,7 @@ TOC.guard(function()
 	W.flush()
 	local line = W.line("Windows")
 	local styled = tonumber(line:match("^Windows: on, (%d+) styled$"))
-	check("status: the module has a line of its own, after the cooldowns, counting what it styled", styled and styled > 100 and select(2, W.status():gsub("\n", "")) == #W.ns.StatusLines() - 1 and W.status():match("Cooldowns: on, %d+ styled\nCooldown icons: [^\n]*\nTrackers: on, %d+ shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nWindows: on"), line)
+	check("status: the module has a line of its own, after the cooldowns, counting what it styled", styled and styled > 100 and select(2, W.status():gsub("\n", "")) == #W.ns.StatusLines() - 1 and W.status():match("Cooldowns: on, %d+ styled\nTrackers: on, %d+ shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nWindows: on"), line)
 	W.change("windows.enabled", false)
 	check("status: off", W.line("Windows") == "Windows: off")
 	W.change("windows.enabled", true)
@@ -27237,7 +27143,7 @@ TOC.guard(function()
 	W.fire("PLAYER_LOGIN")
 	W.fire("ADDON_LOADED", "Blizzard_GroupFinder_VanillaStyle")
 	W.flush()
-	check("ADDON_LOADED: before this addon's own, it is ignored; this addon's own loads the settings and the options once; one after is passed on", #W.categories == #PAGE_LABELS + 1 and W.ns.Get("windows.enabled") == true and #W.errors == 0)
+	check("ADDON_LOADED: before this addon's own, it is ignored; this addon's own loads the settings and the options once; one after is passed on", #W.categories == 1 and W.ns.Get("windows.enabled") == true and #W.errors == 0)
 end)
 
 TOC.guard(function()
@@ -27386,7 +27292,7 @@ TOC.guard(function()
 	W.fire("ADDON_LOADED", "AfterUsOne")
 	W.fire("ADDON_LOADED", "AfterUsTwo")
 	check("ADDON_LOADED: a module hears the addons that load after the player has logged in, by name, and not this addon's own, nor the ones before it", table.concat(seen, ",") == "AfterUsOne,AfterUsTwo", table.concat(seen, ","))
-	check("ADDON_LOADED: this addon's own load still read the settings and made the options once", #W.categories == #PAGE_LABELS + 1 and W.registered ~= nil and #W.errors == 0)
+	check("ADDON_LOADED: this addon's own load still read the settings and made the options once", #W.categories == 1 and W.registered ~= nil and #W.errors == 0)
 	local off = newWorld({ windows = true, saved = { options = { ["windows.enabled"] = false } } })
 	local heard = {}
 	off.ns.modules.windows.filters = nil
@@ -28448,7 +28354,6 @@ end)
 
 TOC.guard(function()
 	local W = winWorld()
-	W.openPanel()
 	check("windows page: the race background is greyed with the character window", W.enabled("windows.raceArt"))
 	W.change("windows.character", false)
 	check("windows page: and is greyed when the character window is switched off", not W.enabled("windows.raceArt") and W.enabled("windows.eye"))
@@ -29863,7 +29768,7 @@ TOC.guard(function()
 		check("nameplates page: the defaults that change the look, as the design gives them", byKey.healthFlat.default == true and byKey.castFlat.default == true and byKey.classEnemy.default == true
 			and byKey.classFriendly.default == false and byKey.nameOutline.default == "game" and byKey.healthText.default == true and byKey.healthTextOutline.default == "game" and byKey.classBorder.default == true)
 		local seen = 0
-		for _, init in ipairs(W.controls) do
+		for _, init in ipairs(W.optionRows()) do
 			local setting = init.data and init.data.setting
 			if setting and setting:GetVariable():find("^FLATUI_NAMEPLATES_") then
 				seen = seen + 1
@@ -35985,23 +35890,6 @@ TOC.guard(function()
 		check("PLAYER_ENTERING_WORLD: so the new item is styled then", W.state(item.icon) == "Sb" and cdQuiet(W), cdTrouble(W))
 	end)
 
-	TOC.guard(function()
-		local W = cdUp(nil, { SP.KIDNEY, SP.BLIND, SP.VANISH })
-		check("lists: Add a spell has no arrows beside it", W.arrows("cooldowns.add") == false)
-		check("lists: Remove a spell has none either", W.arrows("cooldowns.remove") == false)
-		check("lists: the dropdowns that hold a value keep theirs", W.arrows("cooldowns.place") and W.arrows("cooldowns.grow") and W.arrows("cooldowns.rows") and W.arrows("nameplates.level"))
-		local before = cdList(cdSaved(W))
-		for _, path in ipairs({ "cooldowns.remove", "cooldowns.add" }) do
-			if W.arrows(path) then
-				W.clickArrow(path, 1)
-			end
-		end
-		check("lists: nothing is added or removed from the arrows", cdList(cdSaved(W)) == before and cdRowIcons(W) == "132298,136175,132331", cdList(cdSaved(W)))
-		check("lists: no violation or error", cdQuiet(W), cdTrouble(W))
-		local N = cdUp({ noReturn = true }, { SP.KIDNEY })
-		check("lists: a client whose CreateDropdown returns nothing still gets both lists and raises nothing", N.control("cooldowns.add") ~= nil and N.control("cooldowns.remove") ~= nil and cdQuiet(N), cdTrouble(N))
-	end)
-
 	local CD_SWEEP_REFUSED = "Cooldown icons: the game refused to draw cooldown sweeps, so icons dim without a sweep."
 	TOC.guard(function()
 		local W = cdUp(nil, { SP.KIDNEY, SP.BLIND, SP.VANISH, SP.KICK, SP.CHARGED, SP.CLOAK })
@@ -36075,6 +35963,7 @@ TOC.guard(function()
 			cdBook(W)
 			W.login()
 			W.flush()
+			W.menu("cooldowns.add")
 			local other = case[2] == CD_NO_BOOK and CD_NO_COOLDOWNS or CD_NO_BOOK
 			check("lacking " .. case[1] .. ": /flatui status says so, once, and says nothing about the other piece", count(W.status(), case[2]) == 1 and not has(W.status(), other), W.status())
 			W.change("cooldowns.size", 38)
@@ -36251,44 +36140,6 @@ TOC.guard(function()
 			F.flush()
 			check("manager shown that cannot be told (" .. fault .. "): it is looked at as before", F.state(more.icon) == "Sb" and cdQuiet(F), cdTrouble(F))
 		end
-	end)
-
-	TOC.guard(function()
-		local W = cdUp(nil, { SP.KIDNEY, SP.BLIND, SP.VANISH })
-		local add, remove = W.control("cooldowns.add"), W.control("cooldowns.remove")
-		check("lists: each list gives the game a function to call when its menu opens and another for when it closes",
-			type(add.OnShow) == "function" and type(add.OnHide) == "function" and type(remove.OnShow) == "function" and type(remove.OnHide) == "function")
-		W.out = {}
-		W.dpad("cooldowns.remove", 1)
-		W.dpad("cooldowns.add", 1)
-		W.flush()
-		check("lists: the d-pad on Remove a spell and on Add a spell removes and adds nothing and prints nothing", cdList(cdSaved(W)) == "408,2094,1856" and #W.out == 0 and cdRowIcons(W) == "132298,136175,132331", cdList(cdSaved(W)))
-		local lines = W.menu("cooldowns.add")
-		W.menu("cooldowns.remove")
-		W.dpad("cooldowns.add", 1)
-		W.dpad("cooldowns.remove", 1)
-		W.flush()
-		check("lists: a menu opened and closed with no line chosen leaves the list shut to the d-pad", cdList(cdSaved(W)) == "408,2094,1856" and #W.out == 0, cdList(cdSaved(W)))
-		W.pickAt("cooldowns.add", 2)
-		W.flush()
-		check("lists: a line chosen in the open Add a spell adds the spell and prints its line", #cdSaved(W) == 4 and W.out[1] == "Added " .. lines[2] .. "." and #W.out == 1, W.out[1])
-		W.out = {}
-		W.dpad("cooldowns.add", 1)
-		W.flush()
-		check("lists: and the list is shut again once the line is chosen", #cdSaved(W) == 4 and #W.out == 0)
-		W.pickAt("cooldowns.remove", 2)
-		W.flush()
-		check("lists: a line chosen in the open Remove a spell removes the spell and prints its line", cdList(cdSaved(W)) == "2094,1856,100001" and W.out[1] == "Removed Kidney Shot." and #W.out == 1, W.out[1])
-		W.out = {}
-		W.dpad("cooldowns.remove", 1)
-		W.flush()
-		check("lists: and Remove a spell is shut again too", cdList(cdSaved(W)) == "2094,1856,100001" and #W.out == 0)
-		check("lists: no violation or error", cdQuiet(W), cdTrouble(W))
-		local N = cdUp({ noReturn = true }, { SP.KIDNEY })
-		N.out = {}
-		N.pickAt("cooldowns.add", 2)
-		N.flush()
-		check("lists: a client whose CreateDropdown returns nothing cannot say when the menu opens, so every line chosen acts", cdList(cdSaved(N)) == "408,2094" and N.out[1] == "Added Blind." and cdQuiet(N), N.out[1])
 	end)
 
 	TOC.guard(function()
@@ -37519,7 +37370,6 @@ end)
 TOC.guard(function()
 	local W = FH.res()
 	local health, power = FH.bars(W)
-	W.openPanel()
 	check("resource controls: the two colours are greyed until their switches are on", not W.enabled("resource.healthColour") and not W.enabled("resource.powerColour")
 		and W.enabled("resource.flat") and W.enabled("resource.healthOwn") and W.enabled("resource.powerOwn"))
 	W.change("resource.powerOwn", true)
@@ -38366,7 +38216,6 @@ end)
 
 TOC.guard(function()
 	local W = FH.world()
-	W.openPanel()
 	local function mismatches()
 		local list = {}
 		for _, row in ipairs(ALL) do
@@ -39391,7 +39240,6 @@ end)
 
 TOC.guard(function()
 	local W = FH.world()
-	W.openPanel()
 	check("swing class colour: its tip says it is used in place of the three colours", W.control("swing.classColour").data.tooltip == "Your class colour on all three timers, in place of the three colours above.")
 end)
 
@@ -42993,7 +42841,6 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = mw()
-	W.openPanel()
 	local wrong = {}
 	local function agree()
 		for _, row in ipairs(ALL) do
@@ -44069,7 +43916,6 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = mw({ layout = { tooltip = true } })
-	W.openPanel()
 	local wrong = {}
 	local function agree()
 		for _, row in ipairs(ALL) do
@@ -44787,7 +44633,6 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = mw({ layout = { casts = true } })
-	W.openPanel()
 	local wrong = {}
 	local function agree()
 		for _, row in ipairs(ALL) do
@@ -46566,7 +46411,6 @@ end)
 
 TOC.guard(function()
 	local W = FH.cast()
-	W.openPanel()
 	local page, from
 	for _, p in ipairs(W.ns.PAGES) do
 		if p.key == "generalColours" then
@@ -46605,7 +46449,7 @@ TOC.guard(function()
 	local all, usableNow = true, true
 	for _, key in ipairs(want) do
 		local okControl, control = pcall(W.control, "castbars." .. key)
-		all = all and W.setting("castbars." .. key) ~= nil and okControl and control ~= nil and #control.predicates == 0
+		all = all and W.setting("castbars." .. key) ~= nil and okControl and control ~= nil and #W.waitsFor("castbars." .. key) == 0
 		usableNow = usableNow and controlUsable(W, "castbars." .. key)
 	end
 	check("cast colours: each control has a setting of its own path, no predicate, and is usable", all and usableNow)
@@ -46646,7 +46490,6 @@ TOC.guard(function()
 		return (a and a.shown and FH.rgb(a.vertex) or "-") .. " " .. (b and b.shown and FH.rgb(b.vertex) or "-")
 	end
 	check("cast colours: both bars start in the default cast colour", colours() == FH.hex(FH.CAST_HEX.cast) .. " " .. FH.hex(FH.CAST_HEX.cast), colours())
-	W.openPanel()
 	W.change("castbars.castColour", "ff112233")
 	W.frame(2)
 	check("cast colours: the control on the first page paints the unit cast bar and the nameplate cast bar", colours() == FH.hex("ff112233") .. " " .. FH.hex("ff112233"), colours())
@@ -63998,19 +63841,12 @@ TOC.guard(function()
 	Q.login()
 	Q.change("nameplates.target", false)
 	check("greyed colour: the row is greyed out", not Q.enabled("nameplates.targetColour"))
-	Q.change("nameplates.targetColour", "ffaa0000")
-	check("greyed colour: a colour picked in it is dropped and nothing is saved", Q.ns.Get("nameplates.targetColour") == "ffffffff" and Q.options()["nameplates.targetColour"] == nil)
-	check("greyed colour: the game shows the colour picked until the setting is read again", Q.shown("nameplates.targetColour") == "ffaa0000", Q.shown("nameplates.targetColour"))
-	Q.tick()
-	check("greyed colour: and the swatch is put back on the next frame", Q.shown("nameplates.targetColour") == "ffffffff", Q.shown("nameplates.targetColour"))
 	Q.change("nameplates.target", true)
 	Q.change("nameplates.health", false)
-	Q.change("nameplates.focusColour", "ff00ff00")
-	check("greyed colour: a row greyed by a switch further up the chain drops it too", not Q.enabled("nameplates.focusColour") and Q.ns.Get("nameplates.focusColour") == "ffff9900")
+	check("greyed colour: a switch further up the chain greys the row too", not Q.enabled("nameplates.focusColour") and Q.ns.Get("nameplates.focusColour") == "ffff9900")
 	Q.change("nameplates.health", true)
 	Q.change("nameplates.enabled", false)
-	Q.change("nameplates.focusColour", "ff00ff00")
-	check("greyed colour: so does a row greyed by the switch of its page", Q.ns.Get("nameplates.focusColour") == "ffff9900")
+	check("greyed colour: so does the switch of its page", not Q.enabled("nameplates.focusColour") and Q.ns.Get("nameplates.focusColour") == "ffff9900")
 	Q.change("nameplates.enabled", true)
 	Q.change("nameplates.focusColour", "ff00ff00")
 	check("greyed colour: a row that is usable takes it", Q.ns.Get("nameplates.focusColour") == "ff00ff00" and Q.options()["nameplates.focusColour"] == "ff00ff00")
@@ -64796,15 +64632,6 @@ TOC.guard(function()
 		end
 		return seen
 	end
-	function H.missing(W, seen)
-		local n = 0
-		for variable in pairs(W.settings) do
-			if not seen.told[variable] then
-				n = n + 1
-			end
-		end
-		return n
-	end
 	H.THICK = "FlatUI1:b3xnZW5lcmFsLnRoaWNrbmVzc3wyBNr0YY"
 	H.BOTH = "FlatUI1:b3xnZW5lcmFsLnRoaWNrbmVzc3wyCm18VUlFcnJvcnNGcmFtZXxUT1B8LTMwNHwtMzIwfDEuMjV8aHVkfADWkLXQ"
 	H.WEIRD = "FlatUI1:bXxGcmFtZSU3Q09uZXxUT1B8MS41fC0yLjI1fHxodWR8YSU3Q2IlMjVjJTBBZAB_eL7J"
@@ -65176,10 +65003,9 @@ TOC.guard(function()
 	TOC.guard(function()
 		local P = H.world("Tester - Realm", H.saved({ Default = {}, Other = { options = { ["general.thickness"] = 3, ["nameplates.dim"] = true } } }))
 		local watched = H.watch(P)
-		P.openPanel()
 		P.ns.UseProfile("Other")
-		check("profiles, options page: it is told about every setting, and the controls show the new values",
-			H.missing(P, watched) == 0 and P.shown("general.thickness") == 3 and P.shown("nameplates.dim") == true and watched.refreshed == 1, H.missing(P, watched) .. " " .. watched.refreshed)
+		check("profiles, options page: the window is asked to read again once, and the settings have the new values",
+			P.ns.Get("general.thickness") == 3 and P.ns.Get("nameplates.dim") == true and watched.refreshed == 1 and next(watched.told) == nil, tostring(watched.refreshed))
 		P.ns.UseProfile("Other")
 		P.ns.UseProfile("Nowhere")
 		P.ns.DeleteProfile("Default")
@@ -70248,8 +70074,7 @@ function PT.runMsTree()
 		local names = {}
 		for _, category in ipairs(W.categories) do names[#names + 1] = category.name end
 		local listed = "," .. table.concat(names, ",") .. ","
-		check("ms-tree: a page with no setting is not in the game's options, nor a page whose only setting the client lacks; a page with a setting is", not listed:find(",Hollow page,", 1, true)
-			and not listed:find(",Gone page,", 1, true) and listed:find(",Here page,", 1, true) ~= nil, listed)
+		check("ms-tree: the game's options have only Flat UI's one page, whatever pages Flat UI has", listed == ",Flat UI,", listed)
 		PT.go(W, "Flat UI")
 		check("ms-tree: and the window leaves out the same pages", PT.tab(W, "Hollow page") == nil and PT.tab(W, "Gone page") == nil and PT.tab(W, "Here page") ~= nil)
 		PT.go(W, "Here page")
@@ -70304,7 +70129,7 @@ function PT.runMsTree()
 		local lines = PT.list(W) and PT.linesOf(W, PT.list(W)) or {}
 		check("ms-tree: with the switch on the dropdown lists the lines of the function", #lines == 2 and lines[1].text == "Alpha" and lines[2].text == "Beta", #lines)
 		PT.press(W, PT.button(W, "Close"))
-		check("ms-tree: in the game's options a live row has no predicate and a row of the module has one", #W.control("nameplates.msLive").predicates == 0 and #W.control("nameplates.msPlain").predicates >= 1)
+		check("ms-tree: in the window a live row waits for nothing and a row of the module waits for its switch", #W.waitsFor("nameplates.msLive") == 0 and #W.waitsFor("nameplates.msPlain") >= 1)
 		clean(W, "ms-tree: live rows")
 	end)
 	TOC.guard(function()
@@ -70950,13 +70775,7 @@ function PT.runTkEdit()
 		check("tkedit: Reset page leaves the own values of the trackers", W.ns.TrackerOwn(1, "shape") == "bar" and T.shown(W, "Shape") == "Bar")
 		PT.go(W, "Trackers")
 		check("tkedit: and the Trackers page still has its own rows", PT.row(W, "Show") ~= nil and PT.row(W, "Add a buff") ~= nil)
-		check("tkedit: the game's own options have no Tracker page and no control for it", (function()
-			local names = {}
-			for _, child in ipairs(W.registered.children) do
-				names[#names + 1] = child.name
-			end
-			return table.concat(names, ",") == table.concat(PAGE_LABELS, ",") and #W.controls == COUNT.controls
-		end)(), tostring(#W.controls))
+		check("tkedit: the game's own options have no Tracker page and no control for it", #W.categories == 1 and #W.registered.children == 0 and #W.controls == 0, tostring(#W.controls))
 		clean(W, "tkedit extra rows")
 	end)
 
@@ -71333,8 +71152,8 @@ function PT.runSetup()
 	TOC.guard(function()
 		local W = SU.world()
 		local ns = W.ns
-		local counts = {}
-		ns.NotifyOption = function(path) counts[path] = (counts[path] or 0) + 1 end
+		local refreshed = 0
+		ns.RefreshPanel = function() refreshed = refreshed + 1 end
 		local picks = { ["general.thickness"] = 9, ["general.border"] = "FF112233", ["bogus.path"] = 1, ["general.barTexture"] = "nope", ["unitframes.playerScale"] = 150,
 			["nameplates.maxDistance"] = 20 }
 		local done, message = ns.NewProfile("Quiet", nil, picks)
@@ -71344,9 +71163,8 @@ function PT.runSetup()
 		table.sort(keys)
 		check("setup: NewProfile with values stores only the paths that are settings the profile holds, each normalised", done == true and message == "Made Quiet." and joined(keys) == "general.border, general.thickness"
 			and options["general.thickness"] == 3 and options["general.border"] == "ff112233", joined(keys))
-		check("setup: and the new profile is in use, every module started once and every setting told once", ns.Profile() == "Quiet" and ns.Get("general.thickness") == 3
-			and counts["general.thickness"] == 1 and counts["general.border"] == 1 and counts["nameplates.enabled"] == 1 and #W.cvarWrites == 0,
-			tostring(counts["general.thickness"]) .. " " .. tostring(counts["nameplates.enabled"]))
+		check("setup: and the new profile is in use, every module started once and the window asked to read again once", ns.Profile() == "Quiet" and ns.Get("general.thickness") == 3
+			and refreshed == 1 and #W.cvarWrites == 0, tostring(refreshed))
 		local copy = ns.NewProfile("Copy", "Quiet", { ["general.thickness"] = 2 })
 		check("setup: NewProfile with values over a copy keeps the copy's other settings", copy == true and ns.Get("general.thickness") == 2 and ns.Get("general.border") == "ff112233")
 		check("setup: NewProfile with no values is what it was", ns.NewProfile("Plain") == true and ns.Get("general.thickness") == 1 and next(W.env.FlatUIDB.profiles.Plain.options) == nil)
@@ -76676,7 +76494,6 @@ TOC.guard(function()
 	check("sortbags: and it is hidden when the setting goes off, while the bags keep theirs", SB.lines(W) == SB.rows(SB.title, SB.away) and SB.made(W) == 9)
 	W.ns.Set("windows.sortButton", "slots")
 	check("sortbags: Under the slots with the bank off leaves the bank hidden", SB.lines(W) == SB.rows(SB.slots, SB.away))
-	W.openPanel()
 	local on = W.enabled("windows.sortBank")
 	W.change("windows.sortButton", "None")
 	local off = W.enabled("windows.sortBank")
@@ -100314,22 +100131,7 @@ TOC.guard(function()
 	local K = { mw = suiteKit.mw, mwBefore = suiteKit.mwBefore, opt = suiteKit.opt, entry = suiteKit.entry, allClean = suiteKit.allClean,
 		problems = suiteKit.problems, outText = suiteKit.outText, layout = { systems = true, allSystems = { "TargetFrame", "FocusFrame", "PartyFrame", "BossTargetFrameContainer", "CompactRaidFrameContainer", "PetFrame" } } }
 	K.world = function(options, spots)
-		return K.mwBefore({ layout = K.layout, saved = K.opt(options or {}, spots) }, function(W)
-			W.told = {}
-			local original = W.env.Settings.NotifyUpdate
-			W.env.Settings.NotifyUpdate = function(variable)
-				W.told[#W.told + 1] = variable
-				return original(variable)
-			end
-		end)
-	end
-	K.heard = function(W, variable)
-		for _, v in ipairs(W.told) do
-			if v == variable then
-				return true
-			end
-		end
-		return false
+		return K.mwBefore({ layout = K.layout, saved = K.opt(options or {}, spots) }, function() end)
 	end
 	local W = K.world()
 	local ns = W.ns
@@ -100358,29 +100160,25 @@ TOC.guard(function()
 	W.keys.ctrl = true
 	W.wheel("Player frame", 1)
 	W.wheel("Player frame", 1)
-	check("ms-scale: Ctrl and scroll on the handle moves the row, and the game is asked to read it again", ns.Get("unitframes.playerScale") == 110 and K.heard(W, "FLATUI_UNITFRAMES_PLAYERSCALE")
-		and near(W.env.PlayerFrame:GetScale(), 1.1), table.concat(W.told, ","))
+	check("ms-scale: Ctrl and scroll on the handle moves the row", ns.Get("unitframes.playerScale") == 110 and near(W.env.PlayerFrame:GetScale(), 1.1), ns.Get("unitframes.playerScale"))
 	W.keys.ctrl = false
-	W.told = {}
 	local handle = W.handle("Player frame")
 	local over = handle.IsMouseOver
 	handle.IsMouseOver = function() return true end
 	handle.scripts.OnMouseDown(handle, "RightButton")
 	W.rightClick("Player frame")
 	handle.IsMouseOver = over
-	check("ms-scale: putting the frame back puts the row back and tells the game", ns.Get("unitframes.playerScale") == 100 and K.entry(W, "PlayerFrame") == nil and near(W.env.PlayerFrame:GetScale(), 1)
-		and K.heard(W, "FLATUI_UNITFRAMES_PLAYERSCALE"), ns.Get("unitframes.playerScale"))
+	check("ms-scale: putting the frame back puts the row back", ns.Get("unitframes.playerScale") == 100 and K.entry(W, "PlayerFrame") == nil and near(W.env.PlayerFrame:GetScale(), 1),
+		ns.Get("unitframes.playerScale"))
 	local each, wrong = { { "target", "Target frame", "TargetFrame" }, { "focus", "Focus frame", "FocusFrame" }, { "party", "Party frames", "PartyFrame" },
 		{ "boss", "Boss frames", "BossTargetFrameContainer" }, { "raid", "Raid frames", "CompactRaidFrameContainer" } }, {}
 	W.keys.ctrl = true
 	for _, one in ipairs(each) do
 		local path = "unitframes." .. one[1] .. "Scale"
-		W.told = {}
 		ns.Set(path, 120)
 		local viaRow = near(W.env[one[3]]:GetScale(), 1.2) and K.entry(W, one[3]) ~= nil and ns.Get(path) == 120
-		W.told = {}
 		local turned = pcall(W.wheel, one[2], 1)
-		if not (turned and viaRow and ns.Get(path) == 125 and K.heard(W, "FLATUI_" .. path:upper():gsub("%.", "_")) and near(W.env[one[3]]:GetScale(), 1.25)) then
+		if not (turned and viaRow and ns.Get(path) == 125 and near(W.env[one[3]]:GetScale(), 1.25)) then
 			wrong[#wrong + 1] = one[1]
 		end
 	end
@@ -100391,7 +100189,6 @@ TOC.guard(function()
 	local none = K.world({ ["movers.enabled"] = false })
 	none.ns.Set("unitframes.playerScale", 150)
 	check("ms-scale: with Move frames off nothing is set, and the line says so", K.entry(none, "PlayerFrame") == nil and K.outText(none):find("Move frames", 1, true) ~= nil, K.outText(none))
-	none.told = {}
 	none.ns.Set("unitframes.playerScale", 120)
 	none.ns.Set("unitframes.playerScale", 130)
 	none.advance(0.1)
@@ -100399,7 +100196,7 @@ TOC.guard(function()
 	for _ in K.outText(none):gmatch("Move frames") do
 		lines = lines + 1
 	end
-	check("ms-scale: a refused slider says it once and the row goes back to the applied scale", lines == 1 and K.heard(none, "FLATUI_UNITFRAMES_PLAYERSCALE") and none.ns.Get("unitframes.playerScale") == 100, lines .. " " .. table.concat(none.told, ","))
+	check("ms-scale: a refused slider says it once and the row goes back to the applied scale", lines == 1 and none.ns.Get("unitframes.playerScale") == 100, lines)
 	local off = K.world({ ["movers.systems"] = false })
 	off.ns.Set("unitframes.targetScale", 150)
 	check("ms-scale: with Move the game's own frames off nothing is set, and the line says what to switch on", K.entry(off, "TargetFrame") == nil and near(off.env.TargetFrame:GetScale(), 1)
@@ -110389,7 +110186,8 @@ TOC.guard(function()
 			check("useaction: options: no error, no violation, and the status names no setting in the registry", #W.errors == 0 and #W.violations == 0 and W.status():find("in the game's settings registry", 1, true) == nil,
 				K.problems(W))
 			local O = K.mw({ saved = K.opt({ ["general.handsOff"] = false }) })
-			check("useaction: options: with the setting off the pages are registered as before and the status names how many settings", #O.controls > 100 and O.status():find("Flat UI settings are in the game's settings registry.", 1, true) ~= nil,
+			check("useaction: options: with the setting off the same one canvas category is registered and nothing else, and the status names no setting in the registry", O.registered ~= nil
+				and O.canvas[O.registered] ~= nil and #O.categories == 1 and #O.controls == 0 and next(O.settings) == nil and O.status():find("in the game's settings registry", 1, true) == nil,
 				tostring(#O.controls))
 		end
 
@@ -115667,7 +115465,7 @@ TOC.guard(function()
 		assist ~= nil and assist.tip == "Shows on the game's buttons only." and cast ~= nil and cast.tip:find("^On Flat UI's own buttons") ~= nil
 		and flash ~= nil and not flash.tip:find("game's buttons only", 1, true))
 	check("ownset: Leave the game's action bars alone names the bars it covers, leaves the bars of a block to the Bar block page, and the micro menu and bag bar to Fading and Hidden frames", hands ~= nil
-		and hands.tip == "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload.",
+		and hands.tip == "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload.",
 		hands and hands.tip)
 	local firstRow = step and step.rows[1]
 	check("ownset: the Action buttons step of setup starts with the new row as a main choice with its sentence", firstRow ~= nil and firstRow[1] == "actionbars.own" and firstRow[2] == "c" and firstRow[3] == "behaviour"
@@ -116435,7 +116233,7 @@ TOC.guard(function()
 		local want = { { "hud.xpOwn", "Experience bar", "The game's bar stays in place and is not drawn." }, { "hud.xpWidth", "Width", "100% is the game's bar at full width. While block 1 of the Bar block page holds the bar under it, the bar is as wide as the block." },
 			{ "hud.xpHeight", "Height" }, { "hud.xpShow", "Bars shown", "Reputation shows for the faction you watch." }, { "hud.xpRepMode", "Reputation fill" }, { "hud.xpRepColour", "Reputation colour" },
 			{ "hud.xpTooltip", "Tooltip", "Experience, rested and standing on mouse-over, and what is left to level or to the next standing, and a hunter's pet's experience while it is still levelling." }, { "general.handsOff", "Leave the game's action bars alone",
-				"Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload." } }
+				"Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload." } }
 		local missing = {}
 		for _, entry in ipairs(want) do
 			local row = W.ns.Def(entry[1])
