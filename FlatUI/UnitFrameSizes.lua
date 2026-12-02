@@ -211,17 +211,27 @@ local function Holds(entry)
 	return false
 end
 
+local function Sure(done)
+	if not done then
+		error("refused", 0)
+	end
+end
+
+local function Place(region, set)
+	Sure(ns.SecurePoint(region, set[1], set[2] or region:GetParent(), set[3], set[4], set[5]))
+end
+
 local function Put(list)
 	for _, entry in ipairs(list) do
 		local region, set = entry.region, entry.set or entry.add
 		if entry.set ~= nil then
-			region:ClearAllPoints()
+			Sure(ns.SecureClear(region))
 		end
 		if set ~= nil then
-			region:SetPoint(set[1], set[2], set[3], set[4], set[5])
+			Place(region, set)
 		end
 		if entry.w ~= nil then
-			region:SetSize(entry.w, entry.h)
+			Sure(ns.SecureSize(region, entry.w, entry.h))
 		end
 	end
 end
@@ -266,12 +276,12 @@ local function Back(region, was, moved)
 		return
 	end
 	if moved then
-		region:ClearAllPoints()
+		Sure(ns.SecureClear(region))
 		for _, p in ipairs(was.points) do
-			region:SetPoint(p[1], p[2], p[3], p[4], p[5])
+			Place(region, p)
 		end
 	end
-	region:SetSize(was.w, was.h)
+	Sure(ns.SecureSize(region, was.w, was.h))
 end
 
 local function Restore(rec)
