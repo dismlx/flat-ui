@@ -368,7 +368,7 @@ local function FitName(rec)
 	end
 	local name = rec.row.name
 	pcall(name.SetTextScale, name, 1)
-	if Opt(fit) ~= "shrink" then
+	if X.pick(fit) ~= "shrink" then
 		Measured(rec, true)
 		return
 	end

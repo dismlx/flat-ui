@@ -183,9 +183,8 @@ local function Block(rec)
 	return left, top, right
 end
 
-local function Saved(name)
-	local spots = type(ns.Spots) == "function" and ns.Spots() or nil
-	return type(spots) == "table" and type(ns.CleanSpot) == "function" and ns.CleanSpot(spots[name]) ~= nil
+local function Held(name)
+	return type(ns.MoverPartHeld) == "function" and ns.MoverPartHeld(name) == true
 end
 
 local JOBS = {}
@@ -249,8 +248,12 @@ local function Cast(bar, game)
 	if tot == nil or parent == nil or bar ~= Game(job.bar) then
 		return
 	end
+	if Held(job.bar) then
+		cast[bar] = nil
+		return
+	end
 	local shown = X.ask(tot, "IsShown") == true
-	local beside = moved[tot] == true and shown and not Off(TOT) and Opt("totSpot") == "beside"
+	local beside = shown and not Off(TOT) and (Held(job.tot) or (moved[tot] == true and Opt("totSpot") == "beside"))
 	local dark = job == JOBS.target and type(ns.CastDark) == "function" and ns.CastDark() == true
 	if game then
 		cast[bar] = nil
@@ -283,7 +286,7 @@ local function Cast(bar, game)
 	if p[5] >= CAST.far and not dark then
 		return
 	end
-	local auras = X.path(parent, "TargetFrameContent", "TargetFrameContentContextual", "Auras")
+	local auras = not Held(job.auras) and X.path(parent, "TargetFrameContent", "TargetFrameContentContextual", "Auras") or nil
 	local below = auras ~= nil and Points(auras) or nil
 	local tall = auras ~= nil and X.ask(auras, "GetHeight") or nil
 	local spot
@@ -306,7 +309,7 @@ end
 
 local function Move(job)
 	local tot, parent = Game(job.tot), Game(job.parent)
-	if tot == nil or parent == nil or Saved(job.tot) then
+	if tot == nil or parent == nil then
 		return
 	end
 	if job.focus and not followed then
@@ -314,6 +317,10 @@ local function Move(job)
 	end
 	if not job.cast then
 		job.cast = ns.Follow(Game(job.bar), "AdjustPosition", JOBS.cast) == true
+	end
+	if Held(job.tot) then
+		Cast(Game(job.bar))
+		return
 	end
 	local rec, owner = X.known(tot), X.known(parent)
 	local want = not Off(TOT) and Opt("totSpot") == "beside" and rec ~= nil and rec.made and X.active(rec) and owner ~= nil and owner.made
@@ -552,8 +559,8 @@ local function Group(job)
 end
 
 JOBS.icons = { part = ICONS, run = Icons }
-JOBS.target = { part = TOT, run = Move, tot = "TargetFrameToT", parent = "TargetFrame", bar = "TargetFrameSpellBar", ring = true }
-JOBS.focus = { part = TOT, run = Move, tot = "FocusFrameToT", parent = "FocusFrame", bar = "FocusFrameSpellBar", focus = true }
+JOBS.target = { part = TOT, run = Move, tot = "TargetFrameToT", parent = "TargetFrame", bar = "TargetFrameSpellBar", auras = "TargetFrameAuras", ring = true }
+JOBS.focus = { part = TOT, run = Move, tot = "FocusFrameToT", parent = "FocusFrame", bar = "FocusFrameSpellBar", auras = "FocusFrameAuras", focus = true }
 JOBS.combo = { part = COMBO, run = Combo }
 JOBS.targetMarks = { part = MARKS, run = Marks, parent = "TargetFrame" }
 JOBS.focusMarks = { part = MARKS, run = Marks, parent = "FocusFrame" }
@@ -569,6 +576,19 @@ end
 
 function JOBS.cast(bar)
 	X.run(TOT, Cast, bar, true)
+end
+
+function ns.UnitFrameSpotsAgain(name)
+	if not ns.Enabled(KEY) or ns.IsStopped(KEY) then
+		return
+	end
+	for _, job in ipairs({ JOBS.target, JOBS.focus }) do
+		if name == job.tot then
+			X.run(TOT, Move, job)
+		elseif name == job.bar then
+			X.run(TOT, Cast, Game(job.bar), true)
+		end
+	end
 end
 
 local function OnIcons(rec)
@@ -624,7 +644,7 @@ ns.AddStatus(KEY, function()
 	local lines = {}
 	local tot = Game(JOBS.target.tot)
 	if tot ~= nil and X.known(tot) ~= nil then
-		local where = Saved(JOBS.target.tot) and "at its saved spot"
+		local where = Held(JOBS.target.tot) and "where you put it in /flatui move"
 			or Where(tot, JOBS.target, "beside the target frame", "waits for the fight to end", "at the game's spot")
 		lines[#lines + 1] = "Target of target: " .. where
 	end

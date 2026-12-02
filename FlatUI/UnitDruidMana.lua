@@ -45,7 +45,7 @@ end
 local function Anchor(rec, joined)
 	local power = rec.byRole and rec.byRole.power
 	local health = rec.byRole and rec.byRole.health
-	if health ~= nil and (joined or X.active(rec) == true) and (power == nil or Opt("playerPowerBar") == false) then
+	if health ~= nil and (joined or X.active(rec) == true) and (power == nil or X.pick("playerPowerBar") == false) then
 		return health.target
 	end
 	return power and power.target or rec.parts.power

@@ -92,7 +92,7 @@ What waits:
 - **Profile changes.** A profile picked in a fight, by hand or by **Switch automatically**, switches as the fight ends. Creating, copying, deleting, renaming, resetting and importing profiles say "Profiles change after the fight."
 - **The UI scale and the Fonts page.** Chat says "Flat UI: the UI scale changes when the fight ends." or "Flat UI: fonts change when the fight ends."
 - **Action buttons and bars.** A new button look, and bars that hide or show, wait. Chat says "Flat UI: action buttons take their new look when the fight ends."
-- **Frame sizes and places**, such as the cast bar sizes and the pet frame's size.
+- **Frame sizes and places**, such as the cast bar sizes, the pet frame's size, a unit frame's **Own sizes**, and a target of target or focus target moved in `/flatui move`. For unit frame sizes, while the options window is open, chat says "Flat UI: unit frame sizes change when the fight ends."
 - **The options window**, if you have not opened it since you logged in: it opens as the fight ends, with your search if you typed one.
 - **`/flatui move`** opens when the fight ends. Boxes open before the fight pause and open again after it.
 - **Test mode** waits to come on, and pauses if a fight starts. See [Test mode](Test-mode).

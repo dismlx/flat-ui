@@ -33,6 +33,29 @@ A moved frame keeps its place from the nearest corner, edge or the middle of the
 
 A grey box moves with the frame it hangs from. A hidden frame the game has not placed yet has no box. A name too long for its box is cut short; point at the box to see it drawn over the others with its whole name.
 
+### Parts of unit frames
+
+The parts that hang on the game's unit frames have boxes of their own, listed under **Unit frames** in the frame list:
+
+| Box | What it moves |
+| --- | --- |
+| **Target cast bar**, **Focus cast bar** | The cast bar under the target or focus frame. |
+| **Target buffs and debuffs**, **Focus buffs and debuffs** | The block of auras on the target or focus frame. The game lays out a unit's buffs and debuffs as one block, debuffs first on an enemy and buffs first on a friend, so they move together. |
+| **Target of target**, **Focus target** | The small frame of the target's or the focus's target. |
+| **Boss cast bars** | The cast bar of each boss frame; one spot serves all five. |
+| **Party buffs and debuffs** | The auras on each party frame; one spot serves all four members. |
+
+Drag, scroll, the arrow keys, right-click and **Undo** work on them as on any other box, but a part has no size of its own: it takes the size of its frame. A moved part keeps its place from the nearest corner, edge or middle of its unit frame, so it goes along when the frame is moved, scaled or sized, and stays where you put it through a new target, auras coming and going, reloads and fights. Wherever the game puts it back, Flat UI puts it where you left it. A block of auras is held by its left edge, so it grows to the right, and down when it hangs below or beside the frame, up when it sits above it. Right-click puts a part back where the game puts it.
+
+- With the target's or the focus's auras moved and its cast bar not, the cast bar stays under the frame where the game puts it with no auras, rather than following the moved auras.
+- A moved target or focus cast bar, target of target or focus target is no longer placed by Flat UI's own spots for them, such as **Beside the target frame** for the target of target (see [Frames and bars](Frames-and-bars)); a right-click on the box gives those back. With the target of target or focus target moved and the unit frames restyled, the cast bar of that frame keeps the spot it has with no target of target, as with the frame beside the target frame, rather than dropping each time the target of target shows.
+- The game protects the target of target and the focus target in a fight, so a move they need then waits for the fight to end, as for any part the game protects, and `/flatui status` says so, as "Target of target: the move waits for the fight to end." If the game refuses a move, the part keeps the game's spot and `/flatui status` says so too.
+- A part has a box once its frame has been placed: a boss cast bar once a boss frame has shown or Edit Mode is open, and party auras once the party frames have shown.
+- With **Move the game's own frames** off, every part is back where the game puts it and has no box, as the game's other frames. A part left to another frame mover has no box either; see Next to another frame mover below.
+- In test mode, the samples of the target, focus, target of target, party frames and cast bars show the moved parts where they would be, with the rows of a block of auras in the order the game stacks them.
+
+**Pet cast bar**, also listed under **Unit frames**, moves your pet's cast bar. It hangs from your own cast bar, not from a unit frame, so it is not a part: its box works as the boxes of the game's other frames do. It keeps a spot on the screen, Ctrl and scroll size it, and it keeps its box and its spot with **Move the game's own frames** off, as **Error text** does.
+
 ### Snapping and centring
 
 - A box you drag snaps to the middle of the screen when its middle is within 8 units of it (**Snap while dragging**).
@@ -112,11 +135,11 @@ The **Movers** page holds the switches and rules behind `/flatui move`. Its firs
 
 ### Frames of the game
 
-- **Move the game's own frames** lets the boxes move the player frame, the minimap and the game's other frames. Edit Mode still works, and a frame moved here stays where you put it. While **Leave the game's action bars alone** is on (on the **Flat UI** page), the game's action bars stay where the game puts them, except the bars of a block of the **Bar block** page.
+- **Move the game's own frames** lets the boxes move the player frame, the minimap and the game's other frames, and the parts that hang on the unit frames. Edit Mode still works, and a frame moved here stays where you put it. While **Leave the game's action bars alone** is on (on the **Flat UI** page), the game's action bars stay where the game puts them, except the bars of a block of the **Bar block** page.
 - **Moved bars in Edit Mode**: Flat UI never writes into a preset or into an Edit Mode layout of yours. With **Copy into a Flat UI layout**, the Reload button copies the layout in use into a character layout named Flat UI, keeps the moved bars there and switches to it in the click that reloads the game, so your own layout stays as it was. Flat UI never switches the layout in use while you play on: if the game still has your old layout in use after the reload, `/flatui status` says so, and you choose Flat UI in Edit Mode. Every Reload of Flat UI saves these changes first: the welcome card, the options window, Home and the reload notice as well as the line's own. Only the line's own Reload takes you back to the layout named Flat UI after you chose another one in Edit Mode, or away from a layout of your own. **Leave the layout as it is** writes nothing, and moved bars go back to the game's spot in a fight. **Give back the game's setup** on the **Flat UI** page names your own layout, to choose in Edit Mode (see [Look](Look)).
 - **Edit Mode layout as text**: pick **Show as import text** to open a box with your layout as text. Copy it, open Edit Mode, choose Import in the layout list, paste it and name it Flat UI. Close Edit Mode first, and do it out of a fight.
 - **Show handles in Edit Mode** shows Flat UI's boxes while Edit Mode is open. It is off as Flat UI comes.
-- **Keep moved frames in place** puts a frame back when the game moves it.
+- **Keep moved frames in place** puts a frame back when the game moves it. A moved part of a unit frame goes back to its spot either way.
 - **Leave frames MoveAnything moves** is on as Flat UI comes. See Next to another frame mover below.
 
 ### Next to another frame mover
@@ -131,6 +154,7 @@ Next to that mover:
 - While that addon keeps anything for one of its movers for the game's windows, Flat UI leaves to it every game window that can open at the left of the screen, whether that mover holds the window or not: those windows get no title bar, corner grip, size or place from Flat UI, and are listed as "Game windows".
 - Flat UI's own windows, such as its bag window, keep a size that addon gives them. The game's bag and bank windows stay hidden while Flat UI's bags show in their place, so the place and size that addon gives them do not show; `/flatui status` says so and does not list them as left to it.
 - The bar block lays out its other bars without a bar that addon holds, and turns no such bar on in the game's options. A button of a bar held there counts for its whole bar.
+- A part of a unit frame, such as the target's cast bar, is left to it when that addon moves the part or the unit frame it hangs on: Flat UI does not place the part and gives it no box.
 - A ready-made look, **Starcaller** too, leaves out the spots of those frames, and turns on no action bar that addon places.
 - The other frames are placed by Flat UI as before.
 

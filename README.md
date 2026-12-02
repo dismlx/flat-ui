@@ -13,7 +13,7 @@ For WoW: Forever 1.60.1 (interface 16001).
 The options window groups its pages the same way as the list below; each group has a guide on the wiki and a page that lists every setting with its default.
 
 - **[Look](https://github.com/dismlx/flat-ui/wiki/Look)**: borders, backgrounds, bar textures, colours, the UI scale and fonts for everything Flat UI styles.
-- **[Frames and bars](https://github.com/dismlx/flat-ui/wiki/Frames-and-bars)**: unit frames with portraits, party and raid frames, cast bars with interrupt readiness, the personal resource display and swing timers.
+- **[Frames and bars](https://github.com/dismlx/flat-ui/wiki/Frames-and-bars)**: unit frames with portraits and bar sizes of their own, or mirroring another frame, party and raid frames, cast bars with interrupt readiness, the personal resource display and swing timers.
 - **[Nameplates](https://github.com/dismlx/flat-ui/wiki/Nameplates)**: flat nameplates with your threat on each enemy, a clear mark on your target, combo points, quest marks and the Overpower window.
 - **[Action bars](https://github.com/dismlx/flat-ui/wiki/Action-bars)**: styled buttons, cooldown numbers, proc glows, and bar blocks that line your bars up in one place.
 - **[Combat](https://github.com/dismlx/flat-ui/wiki/Combat)**: cooldown icons and pulse, trackers for the buffs and items you must keep up, proc alerts, defensives and absorb shields on you, charges, and enemy cooldowns.
@@ -24,7 +24,7 @@ The options window groups its pages the same way as the list below; each group h
 - **[Chat and windows](https://github.com/dismlx/flat-ui/wiki/Chat-and-windows)**: chat, tooltips and the game's windows in Flat UI's look, or black and red, with links to copy and your name in colour.
 - **[Bags and items](https://github.com/dismlx/flat-ui/wiki/Bags-and-items)**: one bag window with sections and a search, your bank and other characters away from the banker, and item slots that show more.
 - **[Helpers](https://github.com/dismlx/flat-ui/wiki/Helpers)**: errands such as selling, repairs and quests, drink and health macros, a consumables bar, a mount key and aids in the world.
-- **[Layout](https://github.com/dismlx/flat-ui/wiki/Layout)**: move and size any frame with `/flatui move`, fading, hidden frames and the tooltip's place.
+- **[Layout](https://github.com/dismlx/flat-ui/wiki/Layout)**: move and size any frame with `/flatui move`, and move the cast bars, buffs and debuffs on unit frames too, fading, hidden frames and the tooltip's place.
 
 ## Install
 
