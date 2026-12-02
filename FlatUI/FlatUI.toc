@@ -181,6 +181,7 @@ EditModeFit.lua
 Movers.lua
 MoversMode.lua
 MoversSnap.lua
+MoversParts.lua
 Hide.lua
 BarBlock.lua
 BarBlockLists.lua

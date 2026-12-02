@@ -22,7 +22,7 @@ Under **Frames** on the **General** tab, untick a frame to leave it as the game 
 
 **Custom pet frame size**, under **Pet frame size**, sets the pet frame's size yourself. **Pet frame size is measured against** picks what 100% means: **Player frame size** (as large as the player frame) or **Normal size** (the pet frame at Edit Mode's Frame Size of 100%). While the row is off, Edit Mode's Frame Size for the pet is used.
 
-To move a frame, type `/flatui move` and drag its box. See [Layout](Layout).
+To move a frame, type `/flatui move` and drag its box. The parts that hang on the frames have boxes too: the target's and the focus's cast bars, their buffs and debuffs, the target of target and focus target, the boss cast bars and the party frames' buffs and debuffs. A moved part keeps its place from its frame and goes along with it. Your pet's cast bar has a box as well, which keeps a spot on the screen. See [Layout](Layout).
 
 ### Sizes of each frame
 
@@ -206,6 +206,8 @@ The **Target of target frame** tab covers the target's target and the focus's ta
 
 With the frame beside the target frame, the target's and the focus's cast bars keep the spot the game gives them when there is no target of target: just under the frame, or under the aura rows while the unit has auras. They no longer drop as the enemy's target comes and goes, also in a fight.
 
+A target of target or focus target you drag in `/flatui move` stays where you put it, and **Position** no longer places it; the cast bar of its frame then keeps the spot it has with no target of target, as with the frame beside the target frame. A cast bar you drag there is left alone by these spots. A right-click on the box gives **Position** and those spots back.
+
 ### Pet frame and pet target
 
 The **Pet frame** tab adds **Long names** and **Happiness face** (on), the hunter's pet face beside the pet frame: green while the pet is happy, yellow while content, red while unhappy.
@@ -312,7 +314,7 @@ The nameplates have a guide of their own: [Nameplates](Nameplates).
 
 ## Cast bars
 
-The **Cast bars** page restyles four cast bars of the game: yours, your pet's, your target's and your focus's. **Restyle cast bars** turns all of it on or off. The page has three tabs: **General**, **Size**, and **Text and icon**. The cast bars on nameplates are set on the **Nameplates** page.
+The **Cast bars** page restyles four cast bars of the game: yours, your pet's, your target's and your focus's. **Restyle cast bars** turns all of it on or off. The page has three tabs: **General**, **Size**, and **Text and icon**. The cast bars on nameplates are set on the **Nameplates** page. To move a cast bar, drag its box in `/flatui move`: **Cast bar**, **Pet cast bar**, **Target cast bar**, **Focus cast bar** or **Boss cast bars** (see [Layout](Layout)).
 
 The colours that fill flat cast bars sit on the **Colours** tab of the **Flat UI** page: **Cast colour**, **Channel colour**, **Uninterruptible colour**, **Interrupted colour** and **Crafting colour**. See [Look](Look).
 

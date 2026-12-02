@@ -2858,7 +2858,9 @@ function ns.FitSpots(spots, screen, options)
 			copy[field] = value
 		end
 		if type(frameName) == "string" and ns.CleanSpot(copy) then
-			copy.x, copy.y = copy.x * across, copy.y * up
+			if copy.rel == nil then
+				copy.x, copy.y = copy.x * across, copy.y * up
+			end
 			if copy.scale ~= nil and up ~= 1 then
 				copy.scale = copy.scale * up
 				ns.CleanSpot(copy)
@@ -3651,7 +3653,7 @@ function ns.ExportProfile(opts)
 	for _, name in ipairs(names) do
 		local spot = profile.movers[name]
 		lines[#lines + 1] = table.concat({ "m", Escape(name), spot.point, ("%.17g"):format(spot.x), ("%.17g"):format(spot.y),
-			spot.scale and ("%.17g"):format(spot.scale) or "", spot.kind, Escape(spot.label or "") }, "|")
+			spot.scale and ("%.17g"):format(spot.scale) or "", spot.kind, Escape(spot.label or ""), spot.rel }, "|")
 	end
 	if opts then
 		table.insert(lines, 1, HeaderLine())
@@ -3717,7 +3719,7 @@ local function ReadProfile(text)
 			oldDim = tonumber(fields[3])
 		elseif fields[1] == "m" and fields[2] ~= "" then
 			spots[fields[2]] = ns.CleanSpot({ point = fields[3], x = tonumber(fields[4]), y = tonumber(fields[5]), scale = tonumber(fields[6]),
-				kind = fields[7], label = fields[8] ~= "" and fields[8] or nil })
+				kind = fields[7], label = fields[8] ~= "" and fields[8] or nil, rel = fields[9] ~= "" and fields[9] or nil })
 		end
 	end
 	if ns.MigrateSounds then

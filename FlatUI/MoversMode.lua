@@ -42,14 +42,14 @@ local function Copy(entry)
 	if type(entry) ~= "table" then
 		return nil
 	end
-	return { point = entry.point, x = entry.x, y = entry.y, scale = entry.scale, kind = entry.kind, label = entry.label }
+	return { point = entry.point, rel = entry.rel, x = entry.x, y = entry.y, scale = entry.scale, kind = entry.kind, label = entry.label }
 end
 
 local function Same(a, b)
 	if a == nil or b == nil then
 		return a == b
 	end
-	return a.point == b.point and math.abs(a.x - b.x) < 0.001 and math.abs(a.y - b.y) < 0.001 and a.scale == b.scale
+	return a.point == b.point and a.rel == b.rel and math.abs(a.x - b.x) < 0.001 and math.abs(a.y - b.y) < 0.001 and a.scale == b.scale
 end
 
 local function CopyAll(saved)
@@ -853,13 +853,21 @@ local function Land(carry, name, info, left, bottom, width, height, middle)
 	if middle and not (sw and math.abs(left + width / 2 - sw / 2) < 1) then
 		middle = nil
 	end
-	kit.Commit(name, info, left, bottom, width, height, middle)
+	if not info.part then
+		kit.Commit(name, info, left, bottom, width, height, middle)
+	end
 	if dx ~= 0 or dy ~= 0 then
 		local boxes = {}
 		for _, box in pairs(carry.followers) do
 			boxes[#boxes + 1] = box
 		end
+		table.sort(boxes, function(a, b)
+			return a[5] < b[5]
+		end)
 		Shift(boxes, dx, dy)
+	end
+	if info.part then
+		kit.Commit(name, info, left, bottom, width, height, middle)
 	end
 end
 
@@ -1333,6 +1341,8 @@ local function GroupOf(info)
 		return "Windows"
 	elseif info.name:find("^FlatUIBarBlock") then
 		return "Action bars"
+	elseif info.units then
+		return "Unit frames"
 	elseif info.own then
 		return "Flat UI"
 	elseif UNITS[info.name] then

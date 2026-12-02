@@ -33,6 +33,29 @@ A moved frame keeps its place from the nearest corner, edge or the middle of the
 
 A grey box moves with the frame it hangs from. A hidden frame the game has not placed yet has no box. A name too long for its box is cut short; point at the box to see it drawn over the others with its whole name.
 
+### Parts of unit frames
+
+The parts that hang on the game's unit frames have boxes of their own, listed under **Unit frames** in the frame list:
+
+| Box | What it moves |
+| --- | --- |
+| **Target cast bar**, **Focus cast bar** | The cast bar under the target or focus frame. |
+| **Target buffs and debuffs**, **Focus buffs and debuffs** | The block of auras on the target or focus frame. The game lays out a unit's buffs and debuffs as one block, debuffs first on an enemy and buffs first on a friend, so they move together. |
+| **Target of target**, **Focus target** | The small frame of the target's or the focus's target. |
+| **Boss cast bars** | The cast bar of each boss frame; one spot serves all five. |
+| **Party buffs and debuffs** | The auras on each party frame; one spot serves all four members. |
+
+Drag, scroll, the arrow keys, right-click and **Undo** work on them as on any other box, but a part has no size of its own: it takes the size of its frame. A moved part keeps its place from the nearest corner, edge or middle of its unit frame, so it goes along when the frame is moved, scaled or sized, and stays where you put it through a new target, auras coming and going, reloads and fights. Wherever the game puts it back, Flat UI puts it where you left it. A block of auras grows away from the frame: down when it hangs below or beside it, up when it sits above it. Right-click puts a part back where the game puts it.
+
+- With the target's auras moved and its cast bar not, the cast bar stays under the frame where the game puts it with no auras, rather than following the moved auras.
+- A moved target cast bar or target of target is no longer placed by Flat UI's own spots for them, such as **Beside the target frame** for the target of target (see [Frames and bars](Frames-and-bars)); a right-click on the box gives those back. With the target of target moved and the unit frames restyled, the cast bar keeps the spot it has with no target of target, as with the frame beside the target frame, rather than dropping each time the target of target shows.
+- The target of target and focus target are protected in a fight, so a move they need then waits for the fight to end, and `/flatui status` says so.
+- A part has a box once its frame has been placed: a boss cast bar once a boss frame has shown or Edit Mode is open, and party auras once the party frames have shown.
+- With **Move the game's own frames** off, every part is back where the game puts it and has no box, as the game's other frames. A part left to another frame mover has no box either; see Next to another frame mover below.
+- In test mode, the samples of the target, focus, target of target, party frames and cast bars show the moved parts where they would be, with the rows of a block of auras in the order the game stacks them.
+
+**Pet cast bar**, also listed under **Unit frames**, moves your pet's cast bar. It hangs from your own cast bar, not from a unit frame, so it is not a part: its box works as the boxes of the game's other frames do. It keeps a spot on the screen, Ctrl and scroll size it, and it keeps its box and its spot with **Move the game's own frames** off, as **Error text** does.
+
 ### Snapping and centring
 
 - A box you drag snaps to the middle of the screen when its middle is within 8 units of it (**Snap while dragging**).
@@ -131,6 +154,7 @@ Next to that mover:
 - While that addon keeps anything for one of its movers for the game's windows, Flat UI leaves to it every game window that can open at the left of the screen, whether that mover holds the window or not: those windows get no title bar, corner grip, size or place from Flat UI, and are listed as "Game windows".
 - Flat UI's own windows, such as its bag window, keep a size that addon gives them. The game's bag and bank windows stay hidden while Flat UI's bags show in their place, so the place and size that addon gives them do not show; `/flatui status` says so and does not list them as left to it.
 - The bar block lays out its other bars without a bar that addon holds, and turns no such bar on in the game's options. A button of a bar held there counts for its whole bar.
+- A part of a unit frame, such as the target's cast bar, is left to it when that addon moves the part or the unit frame it hangs on: Flat UI does not place the part and gives it no box.
 - A ready-made look, **Starcaller** too, leaves out the spots of those frames, and turns on no action bar that addon places.
 - The other frames are placed by Flat UI as before.
 
