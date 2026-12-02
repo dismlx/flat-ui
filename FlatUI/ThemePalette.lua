@@ -61,6 +61,9 @@ function ns.ThemeRole(name)
 	if type(colour) ~= "table" then
 		return nil
 	end
+	if colour[4] == nil then
+		return colour[1], colour[2], colour[3]
+	end
 	return colour[1], colour[2], colour[3], colour[4]
 end
 
