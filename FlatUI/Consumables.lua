@@ -83,7 +83,10 @@ end
 
 local function Blocked()
 	local store = Store()
-	return slotTripped or (store ~= nil and store.slotWrite == Build())
+	if store ~= nil and store.slotWrite ~= nil then
+		store.slotWrite = nil
+	end
+	return slotTripped or (store ~= nil and store.slotStop == Build())
 end
 
 local function Level()
@@ -326,13 +329,14 @@ end
 local function Call(deleting, fn, ...)
 	local listening = pcall(guard.RegisterEvent, guard, "ACTIONBAR_SLOT_CHANGED")
 	slotSeen, writing = false, true
-	local ok = pcall(fn, ...)
+	local ok = ns.Unheard("slots", fn, ...)
 	writing = false
 	if listening then
 		pcall(guard.UnregisterEvent, guard, "ACTIONBAR_SLOT_CHANGED")
 	end
-	if slotSeen then
-		slotSeen = false
+	local heard = slotSeen and ns.Overheard("slots")
+	slotSeen = false
+	if heard then
 		if deleting then
 			slotDeleted = true
 			Say("slotDelete", "the game updated an action button while Flat UI deleted its macro. Type /reload before a fight, so that button takes keys and clicks again.")
@@ -340,7 +344,7 @@ local function Call(deleting, fn, ...)
 			slotTripped = true
 			local store = Store(true)
 			if store then
-				store.slotWrite = Build()
+				store.slotStop = Build()
 			end
 			Say("slotWrite", "the game updated an action button while Flat UI wrote a macro, so that button may refuse keys and clicks until you type /reload. Flat UI no longer writes its drink and health macros on this version of the game.")
 		end
@@ -781,7 +785,7 @@ function ns.ConsumablesPickup(id)
 		return false, "Flat UI: not in a fight. Pick it again after the fight."
 	end
 	local index = Made(kind)
-	if not index or type(PickupMacro) ~= "function" or not pcall(PickupMacro, index) then
+	if not index or not ns.CursorCall("PickupMacro", index) then
 		return false, ("Flat UI: %s is not in your macro list now."):format(NAMES[kind])
 	end
 	return true, ("Flat UI: %s is on your cursor: click an action button to put it there."):format(NAMES[kind])

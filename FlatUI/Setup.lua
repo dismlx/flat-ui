@@ -1371,7 +1371,7 @@ function S.Finish()
 	for path, value in pairs(picks) do
 		local def = defs[path]
 		if def and ns.RowUnsaved(def) then
-			ns.Set(path, value, true)
+			ns.Set(path, value)
 			local now = def.cvar and ns.CVarGet(def)
 			if now ~= nil then
 				game = game + 1

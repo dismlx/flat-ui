@@ -620,7 +620,7 @@ function R.CursorHolds()
 end
 
 function R.ClearCursor()
-	Call(ClearCursor)
+	ns.CursorCall("ClearCursor")
 end
 
 function R.Heard(unit, spellID)
@@ -1091,23 +1091,24 @@ function D.Idle()
 	end
 end
 
-function R.PickUp(copy, slot)
-	local pick = Fn(C_Container, "PickupContainerItem")
-	if not pick or type(PickupInventoryItem) ~= "function" then
-		return false
-	end
-	if not pcall(pick, copy.bag, copy.slot) then
+function R.PickUpNow(copy, slot)
+	if not ns.CursorCall("PickupContainerItem", copy.bag, copy.slot) then
 		R.ClearCursor()
 		return false
 	end
 	local placed = false
 	if Ask(CursorHasItem) == true and Ask(Fn(C_PaperDollInfo, "CursorCanGoInSlot"), slot) == true and not R.Locked(slot) then
-		placed = pcall(PickupInventoryItem, slot)
+		placed = ns.CursorCall("PickupInventoryItem", slot)
 	end
 	if R.CursorHolds() then
 		R.ClearCursor()
 	end
 	return placed
+end
+
+function R.PickUp(copy, slot)
+	local ok, placed = ns.Unheard("grid", R.PickUpNow, copy, slot)
+	return ok and placed == true
 end
 
 function R.Mixed(id)

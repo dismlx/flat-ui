@@ -117,7 +117,7 @@ Colours apply at once, in a fight too. A new position made in a fight waits for 
 
 #### Cooldown numbers
 
-**Cooldown numbers** is the game's own **Show numbers on cooldowns**. It is a game setting, the same in every profile. Ticked, it puts the seconds left on every action button: Flat UI's, the game's, and the pet and stance bars. Ticked in a fight, it is written when the fight ends, and with the options window open chat says so: "Flat UI: cooldown numbers show when the fight ends."
+**Cooldown numbers** is the game's own **Show numbers on cooldowns**. It is a game setting, the same in every profile. Ticked, it puts the seconds left on every action button: Flat UI's, the game's, and the pet and stance bars. The game's setting changes right before the next reload, never while you play on, and the reload notice names the row until then.
 
 While the numbers show, three rows style them on every bar:
 

@@ -2066,7 +2066,7 @@ function Drop(target)
 	W.held, W.heldAt = value, now
 	if kind == "item" then
 		if Lifted() then
-			pcall(ClearCursor)
+			ns.CursorCall("ClearCursor")
 		end
 		if target == "against" then
 			W.base = value

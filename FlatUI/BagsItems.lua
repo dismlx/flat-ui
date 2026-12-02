@@ -1162,10 +1162,7 @@ local function BankSplit(button, amount)
 	if state == nil or state.kind ~= "bank" or not Whole(amount) or amount < 1 or Fighting() or not BankLive() then
 		return
 	end
-	local split = Container("SplitContainerItem")
-	if split then
-		pcall(split, state.bag, state.slot, amount)
-	end
+	ns.CursorCall("SplitContainerItem", state.bag, state.slot, amount)
 end
 
 local function CursorEmpty()
@@ -1217,10 +1214,7 @@ local function Use(state, mouse)
 			pcall(use, state.bag, state.slot)
 		end
 	else
-		local pickup = Container("PickupContainerItem")
-		if pickup then
-			pcall(pickup, state.bag, state.slot)
-		end
+		ns.CursorCall("PickupContainerItem", state.bag, state.slot)
 	end
 end
 

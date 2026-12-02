@@ -619,7 +619,76 @@ end
 function TOC.head(px)
 	return "Flat UI " .. TOC.Version .. "\nProfile: Default\nBorder thickness: " .. px .. " px"
 end
-TOC.help = "/flatui - the settings window\n/flatui options - the page in the game's options\n/flatui status - what is styled, and any error\n"
+TOC.optionsLine = "Flat UI: its page in the game's options is under Options, AddOns, Flat UI."
+TOC.noOptionsLine = "Flat UI: the game's options have no page for Flat UI."
+function TOC.stubWindow(W)
+	W.windowOpened = 0
+	W.ns.OpenPanel = function() W.windowOpened = W.windowOpened + 1 return true end
+	return W
+end
+function TOC.confirm(W)
+	for _, f in ipairs(W.addonFrames) do
+		local raw = W.rawOf[f] or f
+		if raw.madeName == "FlatUIConfirm" then
+			return f, raw
+		end
+	end
+end
+function TOC.asking(W)
+	local box, raw = TOC.confirm(W)
+	if not (raw and raw.shown) then
+		return nil
+	end
+	local ask = { buttons = {}, labels = {} }
+	for _, region in ipairs(raw.regions) do
+		if region.kind == "FontString" and type(region.text) == "string" then
+			ask.text = region.text
+		end
+	end
+	for _, child in ipairs(W.addonFrames) do
+		local c = W.rawOf[child] or child
+		if rawequal(c.parent, box) then
+			for _, region in ipairs(c.regions or {}) do
+				if region.kind == "FontString" and type(region.text) == "string" and region.text ~= "" then
+					ask.buttons[region.text] = child
+					ask.labels[#ask.labels + 1] = region.text
+				end
+			end
+		end
+	end
+	ask.box = box
+	return ask
+end
+function TOC.press(W, frame)
+	local raw = W.rawOf[frame] or frame
+	raw.IsMouseOver = function() return true end
+	if raw.scripts.OnMouseDown then
+		raw.scripts.OnMouseDown(frame, "LeftButton")
+	end
+	raw.scripts.OnMouseUp(frame, "LeftButton")
+end
+function TOC.answer(W, label)
+	local ask = TOC.asking(W)
+	local button = ask and ask.buttons[label]
+	assert(button, "no answer " .. tostring(label))
+	TOC.press(W, button)
+end
+function TOC.escape(W)
+	local box, raw = TOC.confirm(W)
+	assert(raw and raw.scripts.OnKeyDown, "no question to close")
+	raw.scripts.OnKeyDown(box, "ESCAPE")
+end
+function TOC.labelled(W, text)
+	for _, f in ipairs(W.addonFrames) do
+		local raw = W.rawOf[f] or f
+		for _, region in ipairs(raw.regions or {}) do
+			if region.kind == "FontString" and region.text == text then
+				return f
+			end
+		end
+	end
+end
+TOC.help = "/flatui - the settings window\n/flatui options - the settings window, and where Flat UI's page in the game's options is\n/flatui status - what is styled, and any error\n"
 	.. "/flatui profile - the profile in use and the others\n/flatui profile Name - switch to a profile; in a fight it switches as the fight ends\n/flatui setup - walk round your screen in six short stops\n"
 	.. "/flatui profiles - the ready-made looks; a click puts one in use\n/flatui welcome - the welcome screen\n"
 	.. "/flatui new - what changed in this version; /flatui new <version> shows that version (changes works too)\n"
@@ -627,10 +696,10 @@ TOC.help = "/flatui - the settings window\n/flatui options - the page in the gam
 	.. "/flatui <words> - opens the options window and searches for them\n/flatui #changed - every setting you changed; /flatui #changed nameplate narrows it to those words\n"
 	.. "/flatui #new - the settings new since your last update; /flatui #new 0.5.52 lists one version\n"
 	.. "/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work\n"
-	.. "/flatui taint - the action button click path, checked for values an add-on changed\n"
+	.. "/flatui taint - the action button click path, and the frames and settings the game reads around it, checked for values an add-on changed\n"
 	.. "/flatui lava - what the lava tick timer sees; lava test shows a sample, lava trace prints each hit on you\n"
-	.. "/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - whether each of those can be changed, out of combat\n"
-	.. "/flatui giveback - puts back the game's own settings, action bars and Edit Mode layout Flat UI changed, so Flat UI can be turned off"
+	.. "/flatui cvar - each game setting row: value, default, secure flag\n/flatui cvar check - which of those the game takes at the next reload, from its own flags; it changes nothing\n"
+	.. "/flatui giveback - puts back the game's own settings and action bars Flat UI changed, most of them at the next reload out of a fight, and names the Edit Mode layout to choose, so Flat UI can be turned off"
 function TOC.lines(text)
 	local list = {}
 	for line in (text .. "\n"):gmatch("(.-)\n") do
@@ -744,6 +813,13 @@ TOC.CT_PINNED = { ["combattext.style"] = "flat", ["combattext.inStyle"] = "arc",
 	["combattext.lowHealth"] = false, ["combattext.missSize"] = "same" }
 TOC.CT_PINNED["combattext.inSize"] = "own"
 TOC.CT_SCOPE = { "^Combat", "^ScrollText$" }
+function TOC.nextCVar(W, name)
+	local queued = W.ns.CVarQueued(name)
+	if queued ~= nil then
+		return queued
+	end
+	return W.cvars[name]
+end
 function TOC.pinCombatText(options)
 	for path, value in pairs(TOC.CT_PINNED) do
 		if options[path] == nil then
@@ -1944,6 +2020,14 @@ local function newFrame(W, parent, opts)
 		f.events[event] = nil
 		if f.unitEvents then
 			f.unitEvents[event] = nil
+		end
+	end
+	if W.opts.eventQueries then
+		function f.IsEventRegistered(_, event)
+			if type(event) ~= "string" then
+				bad(W, "IsEventRegistered: a name is expected")
+			end
+			return f.events[event] == true
 		end
 	end
 	if W.au and not W.au.opts.noUnitEvent then
@@ -7510,7 +7594,6 @@ local function newWorld(opts)
 					end
 					setValue(value)
 				end
-				W.trigger(variable, value)
 			end
 			function setting:SetValueToDefault() self:SetValue(self:GetDefaultValue()) end
 			W.settings[variable] = setting
@@ -7622,9 +7705,6 @@ local function newWorld(opts)
 		function S.NotifyUpdate(variable)
 			if type(variable) ~= "string" then
 				bad(W, "NotifyUpdate: a variable name is expected")
-			end
-			if W.settings[variable] then
-				W.trigger(variable)
 			end
 		end
 		env.Settings = S
@@ -7856,60 +7936,141 @@ local function newWorld(opts)
 	function W.variable(path)
 		return "FLATUI_" .. path:upper():gsub("%.", "_")
 	end
-	function W.setting(path) return W.settings[W.variable(path)] end
+	local ROW_KIND = { bool = "checkbox", number = "slider", colour = "swatch", choice = "dropdown", list = "dropdown" }
+	local ROW_TYPE = { bool = "boolean", number = "number", colour = "string", choice = "number", list = "number" }
+	local function optionRow(page, item)
+		local path, kind = item.path, item.kind
+		local function index(value)
+			for at, choice in ipairs(ns.Choices(item)) do
+				if choice[1] == value then
+					return at
+				end
+			end
+			return 1
+		end
+		local get, set
+		if kind == "choice" then
+			get = function() return index(ns.Get(path)) end
+			set = function(at)
+				local choice = ns.Choices(item)[at]
+				if choice then
+					ns.Set(path, choice[1])
+				end
+			end
+		elseif kind == "list" then
+			get = function() return item.default end
+			set = function(id)
+				local pick = ns[item.pick]
+				if id == item.default or type(pick) ~= "function" then
+					return
+				end
+				local ok, done, message = pcall(pick, id)
+				if not ok then
+					env.geterrorhandler()(done)
+				elseif type(message) == "string" then
+					env.print(message)
+				end
+			end
+		elseif kind == "bool" then
+			get = function() return ns.Get(path) == true end
+			set = function(value) ns.Set(path, value) end
+		else
+			get = function() return ns.Get(path) end
+			set = function(value) ns.Set(path, value) end
+		end
+		local setting = { variable = W.variable(path), type = ROW_TYPE[kind] }
+		function setting:GetName() return item.label end
+		function setting:GetVariable() return self.variable end
+		function setting:GetVariableType() return self.type end
+		function setting:GetDefaultValue()
+			if kind == "choice" then
+				return index(item.cvar and ns.Get(path) or item.default)
+			elseif (item.cvar or item.set == "CameraZoomSet") and ns.Get(path) ~= nil then
+				return ns.Get(path)
+			end
+			return item.default
+		end
+		function setting:GetValue() return get() end
+		function setting:SetValue(value)
+			if get() ~= value then
+				if type(value) ~= self.type then
+					bad(W, "SetValue '" .. item.label .. "' requires '" .. self.type .. "' type, not '" .. type(value) .. "' type.")
+				end
+				set(value)
+			end
+		end
+		function setting:SetValueToDefault() self:SetValue(self:GetDefaultValue()) end
+		local options
+		if kind == "number" then
+			options = { minValue = item.min, maxValue = item.max, steps = (item.max - item.min) / item.step, rate = item.step }
+		elseif kind == "choice" then
+			options = function()
+				local list = {}
+				for at, choice in ipairs(ns.Choices(item)) do
+					list[#list + 1] = { value = at, label = choice[2], text = choice[2] }
+				end
+				return list
+			end
+		elseif kind == "list" then
+			options = function()
+				local list = { { value = item.default, label = item.none, text = item.none } }
+				local rows = type(ns[item.items]) == "function" and ns[item.items]() or {}
+				for _, line in ipairs(rows) do
+					list[#list + 1] = { value = line[1], label = line[2], text = line[2] }
+				end
+				return list
+			end
+		end
+		return { kind = ROW_KIND[kind], list = kind == "list", path = path, page = page, item = item,
+			data = { setting = setting, name = item.label, options = options, tooltip = item.tip } }
+	end
+	function W.optionRows()
+		if not W.rowList then
+			W.rowList, W.rowOf = {}, {}
+			for _, page in ipairs(type(ns.PAGES) == "table" and ns.PAGES or {}) do
+				for _, item in ipairs(page) do
+					if item.key and item.path and ROW_KIND[item.kind] and ns.RowShown(item.path) and not W.rowOf[item.path] then
+						local row = optionRow(page, item)
+						W.rowList[#W.rowList + 1] = row
+						W.rowOf[item.path] = row
+					end
+				end
+			end
+		end
+		return W.rowList
+	end
 	function W.control(path)
-		local setting = W.setting(path)
-		if setting == nil then
-			return nil
-		end
-		for _, init in ipairs(W.controls) do
-			if init.data and init.data.setting == setting then
-				return init
-			end
-		end
+		W.optionRows()
+		return W.rowOf[path]
 	end
-	function W.openPanel()
-		for _, init in ipairs(W.controls) do
-			init.built = true
-			init.enabled = init:EvaluateModifyPredicates()
-			init.shown = init.data and init.data.setting and init.data.setting:GetValue()
-		end
-	end
-	function W.trigger(variable, value)
-		for _, init in ipairs(W.controls) do
-			if init.built then
-				for _, cvar in ipairs(init.cvars) do
-					if cvar == variable then
-						init.enabled = init:EvaluateModifyPredicates()
-						break
-					end
-				end
-				if init.data and init.data.setting and init.data.setting.variable == variable then
-					if value == nil then
-						init.shown = init.data.setting:GetValue()
-					else
-						init.shown = value
-					end
-				end
-			end
-		end
+	function W.setting(path)
+		local row = W.control(path)
+		return row and row.data.setting
 	end
 	function W.enabled(path)
-		local init = W.control(path)
-		if init == nil then
+		local row = W.control(path)
+		if row == nil then
 			return false
 		end
-		if not init.built then
-			W.openPanel()
+		return ns.PanelKit.Unmet(row.page, row.item) == nil
+	end
+	function W.waitsFor(path)
+		local row = W.control(path)
+		local asked = {}
+		if row then
+			local needMet = ns.NeedMet
+			ns.NeedMet = function(_, needed)
+				asked[#asked + 1] = needed
+				return true
+			end
+			local ok, err = pcall(ns.PanelKit.Unmet, row.page, row.item)
+			ns.NeedMet = needMet
+			assert(ok, err)
 		end
-		return init.enabled
+		return asked
 	end
 	function W.shown(path)
-		local init = W.control(path)
-		if not init.built then
-			W.openPanel()
-		end
-		return init.shown
+		return W.control(path).data.setting:GetValue()
 	end
 	function W.read(path)
 		local c = W.control(path)
@@ -7943,37 +8104,21 @@ local function newWorld(opts)
 			assert(found, path .. ": no option " .. tostring(value))
 			value = found
 		end
-		if c.kind == "dropdown" then
-			W.pick(c, value)
-		else
-			setting:SetValue(value)
-		end
+		setting:SetValue(value)
 		if path:find("^general%.") and path ~= "general.scale" and path ~= "general.scaleOn" then
 			W.advance(0.2)
 		end
 	end
 	function W.pick(c, value)
-		if c.OnShow then
-			c.OnShow()
-		end
 		c.data.setting:SetValue(value)
-		if c.OnHide then
-			c.OnHide()
-		end
 	end
 	function W.menu(path)
 		local c = W.control(path)
 		assert(c and c.kind == "dropdown", "no dropdown for " .. path)
 		c.menuOpens = (c.menuOpens or 0) + 1
-		if c.OnShow then
-			c.OnShow()
-		end
 		local labels = {}
 		for _, entry in ipairs(c.data.options()) do
 			labels[#labels + 1] = entry.label
-		end
-		if c.OnHide then
-			c.OnHide()
 		end
 		return labels
 	end
@@ -7983,36 +8128,14 @@ local function newWorld(opts)
 		assert(entry, path .. ": no line " .. tostring(index))
 		W.pick(c, entry.value)
 	end
-	function W.arrows(path)
-		local c = W.control(path)
-		assert(c and c.kind == "dropdown", "no dropdown for " .. path)
-		return c.data.forceSteppersHidden ~= true
-	end
-	function W.clickArrow(path, step)
-		assert(W.arrows(path), path .. ": the arrows are hidden")
-		W.dpad(path, step)
-	end
-	function W.dpad(path, step)
-		local c = W.control(path)
-		local list, selected = c.data.options(), nil
-		for index, entry in ipairs(list) do
-			if selected == nil and entry.value == c.data.setting:GetValue() then
-				selected = index
-			end
-		end
-		local entry = selected and list[selected + step]
-		if entry then
-			c.data.setting:SetValue(entry.value)
-		end
-	end
 	function W.chooseMany(list)
 		for _, pair in ipairs(list) do
 			W.change(pair[1], pair[2])
 		end
 	end
 	function W.defaults()
-		for _, setting in pairs(W.settings) do
-			setting:SetValueToDefault()
+		for _, row in ipairs(W.optionRows()) do
+			row.data.setting:SetValueToDefault()
 		end
 	end
 	return W
@@ -10086,7 +10209,7 @@ local PAGES = {
 			{ choices = { { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
 				{ "fade", "Side fade" }, { "game", "Game status bar" }, { "skills", "Skills bar" }, { "targeting", "Targeting bar" } } }),
 		"Game action bars",
-		S("general.handsOff", "bool", true, "Leave the game's action bars alone", "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload."),
+		S("general.handsOff", "bool", true, "Leave the game's action bars alone", "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload."),
 		"Game menu",
 		S("general.menuButton", "bool", true, "Flat UI button in the game menu", "A Flat UI button under Options. It does not work in combat, and it does not show while the game's taintLog is on."),
 		S("general.menuOpens", "choice", "options", "Flat UI button opens", nil, { needs = "general.menuButton", choices = { { "options", "Options window" }, { "setup", "Flat UI setup" } } }),
@@ -10098,8 +10221,8 @@ local PAGES = {
 		S("general.scaleBelow", "bool", false, "Scale below 65%", "The game can refuse presses of its own action buttons at these sizes. /reload after turning it off.", { needs = "general.scaleOn" }),
 		S("general.scaleSmall", "number", 60, "Small scale", "Used instead of Custom scale. Not used while Pixel-perfect scale is on: it sets the scale then.", { min = 35, max = 64, step = 1, unit = "%", needs = "general.scaleBelow" }),
 		"World",
-		S("general.questSparkle", "bool", true, "Quest item sparkle", "Quest items in the world sparkle. Sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start."),
-		S("general.cameraZoom", "bool", false, "Maximum camera distance", "The camera zooms out to 2.6, past the 2.0 that the game's Max Camera Distance allows, and glides out there as you tick it. A game setting, the same in every profile. Turned off, the distance you had is back. Ticked in a fight, it changes and glides out as the fight ends, and chat says so.", { live = true }),
+		S("general.questSparkle", "bool", true, "Quest item sparkle", "Quest items in the world sparkle from the next reload. Sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start."),
+		S("general.cameraZoom", "bool", false, "Maximum camera distance", "From the next reload the camera zooms out to 2.6, past the 2.0 that the game's Max Camera Distance allows. A game setting, the same in every profile. Turned off, the distance you had is back at the next reload.", { live = true }),
 		"Cursor",
 		S("general.cursorRing", "choice", "off", "Cursor ring", "A ring around the mouse pointer, so you find it at a glance. It takes no clicks, hides while you turn the camera with the mouse, and in combat only fades in and out with the fight. When you shake the mouse shows no ring until you shake the pointer from side to side: then it fades in swollen, eases back to its size and fades out about a second later. Changing the ring here out of a fight shows it for a moment.", { choices = { { "always", "Always" }, { "combat", "In combat only" }, { "shake", "When you shake the mouse" }, { "off", "Off" } } }),
 		S("general.cursorRingSize", "number", 48, "Cursor ring size", nil, { min = 16, max = 160, step = 4, unit = "", needs = "general.cursorRing", needsIn = { "always", "combat", "shake" } }),
@@ -11526,7 +11649,7 @@ local PAGES = {
 		S("chat.targetLine", "bool", true, "Target of units", "A line naming what a unit targets, in its class or reaction colour: You when it is you, in red while it is a unit you can attack."),
 		"Item comparison",
 		S("chat.compareShift", "bool", true, "Compare items only while holding Shift",
-			"The items you wear show beside the tooltip of an item only while you hold Shift. Sets a game setting that the game's options do not show. Turned off, the game's own value is back."),
+			"The items you wear show beside the tooltip of an item only while you hold Shift, from the next reload. Sets a game setting that the game's options do not show. Turned off, the game's own value is back at the next reload."),
 	} },
 	{ key = "errands", label = "Errands", rows = {
 		S("errands.enabled", "bool", false, "Run errands", "Each errand below and on the Popups and invites and Quests and levelling tabs has its own row. Selling, repairs, Make room, Train all, summons, invites, new spell ranks and talent reminders wait for the end of a fight."),
@@ -11891,33 +12014,16 @@ for _, page in ipairs(PAGES) do
 	end
 end
 local SHOWN = newWorld().ns.RowShown
-local COUNT = { settings = #ALL, built = 0, headers = 0, general = 0, bool = 0, number = 0, colour = 0, choice = 0, list = 0 }
-local PAGE_KEYS, PAGE_LABELS = {}, {}
+local COUNT = { settings = #ALL }
+local PAGE_KEYS = {}
 for index, page in ipairs(PAGES) do
 	PAGE_KEYS[index] = page.key
-	page.built = false
 	for _, row in ipairs(page.rows) do
 		if type(row) == "table" then
 			row.shown = SHOWN(row.path) == true
-			page.built = page.built or row.shown
-		end
-	end
-	if index > 1 and not page.panelOnly and page.built then
-		PAGE_LABELS[#PAGE_LABELS + 1] = page.label
-	end
-	for _, row in ipairs((index == 1 or page.built) and page.rows or {}) do
-		if type(row) ~= "table" then
-			COUNT.headers = COUNT.headers + 1
-		elseif row.shown then
-			COUNT[row.kind] = (COUNT[row.kind] or 0) + 1
-			COUNT.built = COUNT.built + 1
-		end
-		if index == 1 and (type(row) ~= "table" or row.shown) then
-			COUNT.general = COUNT.general + 1
 		end
 	end
 end
-COUNT.controls = COUNT.built + COUNT.headers
 local AREAS = {}
 for _, key in ipairs(newWorld().ns.MODULE_ORDER) do
 	if key ~= "fonts" and key ~= "fade" then
@@ -12116,6 +12222,20 @@ TOC.guard(function()
 		end
 		return table.concat(out)
 	end
+	function C.at(W, name)
+		local queued = type(W.ns.CVarQueued) == "function" and W.ns.CVarQueued(name) or nil
+		if queued ~= nil then
+			return queued
+		end
+		return W.cvars[name]
+	end
+	function C.next(W)
+		local out = {}
+		for index, name in ipairs(C.switch) do
+			out[index] = tostring(C.at(W, name))
+		end
+		return table.concat(out)
+	end
 	function C.writes(W)
 		local n = 0
 		for _, write in ipairs(W.cvarWrites) do
@@ -12270,9 +12390,10 @@ TOC.guard(function()
 	function C.trouble(W)
 		return table.concat(W.violations, "|") .. table.concat(W.errors, "|") .. table.concat(W.out, "|")
 	end
-	C.enter = "Numbers in front of nameplates: waiting for the first hit. The game's numbers show until then."
+	C.enter = "Numbers in front of nameplates: waiting for the first hit. The game's numbers show until the reload after it."
 	C.own = "Combat text for you: 0 shown."
-	C.friend = "Numbers over friendly units: waiting for the first hit. The game's healing numbers show until then.\nShields over friendly units show in the game's own numbers."
+	C.friend = "Numbers over friendly units: waiting for the first hit. The game's healing numbers show until the reload after it.\nShields over friendly units show in the game's own numbers."
+	C.waits = "Combat text: the game's own number settings change at the next reload."
 
 	TOC.guard(function()
 		local W = C.world(nil, { options = { ["combattext.enabled"] = false } })
@@ -12301,8 +12422,8 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = C.world()
-		check("combat text, before a hit: the four rows are the game's, nothing is written and the status says it waits", C.rows(W) == "1111" and C.writes(W) == 0 and C.noRecords(W)
-			and W.line("Combat text") == "Combat text: on" and has(W.status(), "Combat text: on\n" .. C.enter .. "\n" .. C.friend .. "\n" .. C.own .. "\nAction bars"), W.status())
+		check("combat text, before a hit: the four rows are the game's, nothing is written and the status says it waits", C.rows(W) == "1111" and C.next(W) == "1111" and C.writes(W) == 0 and C.noRecords(W)
+			and W.line("Combat text") == "Combat text: on" and has(W.status(), "Combat text: on\n" .. C.waits .. "\n" .. C.enter .. "\n" .. C.friend .. "\n" .. C.own .. "\nAction bars"), W.status())
 		check("combat text, before a hit: no frame of the addon runs a script, and no number exists", C.running(W) == 0 and #W.addonFonts == 0)
 	end)
 
@@ -12317,14 +12438,13 @@ TOC.guard(function()
 			and font.calls.SetFont == nil and font.calls.SetFontObject == 1 and host ~= nil and host.parent == W.env.UIParent and host.allPoints == W.env.UIParent, tostring(font.fontObject))
 		check("combat text, a hit of 412: it is anchored by its centre to the centre of the plate, 20 units up", C.spot(font) == "CENTER CENTER 0 20" and font.points[1][2] == W.cplate and #font.points == 1, C.spot(font))
 		check("combat text, a hit of 412: the host frame is one strata above the plate's BACKGROUND", host.strata == "LOW")
-		check("combat text, a hit of 412: the four rows are \"0\" and each remembered \"1\" before the write", C.rows(W) == "0000" and C.writes(W) == 4 and C.write(W, 1).remembered == "1"
-			and C.write(W, 4).remembered == "1" and C.write(W, 1).value == "0", C.rows(W))
-		check("combat text, a hit of 412: the status counts it, and the records are the game's \"1\" and the written \"0\"", has(W.status(), "Combat text: on\nNumbers in front of nameplates: 1 shown.\n" .. C.friend .. "\nCombat text for you: 0 shown.\nAction bars")
+		check("combat text, a hit of 412: the four rows are set to \"0\" for the next reload, and nothing is written while you play on", C.rows(W) == "1111" and C.next(W) == "0000" and C.writes(W) == 0, C.next(W))
+		check("combat text, a hit of 412: the status counts it, and the records are the game's \"1\" and the \"0\" set for the reload", has(W.status(), "Combat text: on\n" .. C.waits .. "\nNumbers in front of nameplates: 1 shown.\n" .. C.friend .. "\nCombat text for you: 0 shown.\nAction bars")
 			and W.env.FlatUIDB.cvars.floatingCombatTextPetSpellDamage_v2.game == "1" and W.env.FlatUIDB.cvars.floatingCombatTextPetSpellDamage_v2.wrote == "0", W.status())
 		check("combat text, a hit of 412: a script runs while the number is alive and the plate holds nothing of the addon's", C.running(W) == running + 1 and W.cplate.regions == nil and W.cplate.children == nil)
 		check("combat text, a hit of 412: no violations, errors or messages", C.quiet(W), C.trouble(W))
 		C.hit(W, "nameplate1", "WOUND", "", 413, 1)
-		check("combat text, a second hit: the rows are not written again", C.writes(W) == 4)
+		check("combat text, a second hit: the rows are still set once for the reload, and nothing is written", C.writes(W) == 0 and C.next(W) == "0000")
 		local ticker
 		for _, frame in ipairs(W.eventFrames) do
 			if frame.onUpdate then
@@ -12333,6 +12453,9 @@ TOC.guard(function()
 		end
 		check("combat text, two numbers alive: the script is set once, and the host frame and the font string are marked as the addon's own", ticker ~= nil and ticker.updateSets == 1
 			and W.ns.Own[host] == true and W.ns.Own[font] == true, tostring(ticker and ticker.updateSets))
+		W.fire("PLAYER_LOGOUT")
+		check("combat text, the reload after a hit: the four rows are written \"0\" once each, and each remembered \"1\" before the write", C.rows(W) == "0000" and C.writes(W) == 4
+			and C.write(W, 1).remembered == "1" and C.write(W, 4).remembered == "1" and C.write(W, 1).value == "0", C.rows(W))
 	end)
 
 	TOC.guard(function()
@@ -12485,9 +12608,10 @@ TOC.guard(function()
 			and B.ns.CombatMove("up", true) == "up" and B.ns.CombatMove("fall", true) == "fall")
 		B.N = newWorld({ worldText = true })
 		B.N.login()
-		B.out = { B.N.ns.Get("combattext.movement"), B.N.cvars.WorldTextGravity_v2 }
+		B.out = { B.N.ns.Get("combattext.movement"), C.at(B.N, "WorldTextGravity_v2") }
 		B.U = B.options({ ["combattext.movement"] = "up" })
-		check("burst: Movement starts as Burst, which leaves the game's gravity alone, and Straight up still writes 0.0", B.out[1] == "burst" and B.out[2] ~= "0.0" and B.U.cvars.WorldTextGravity_v2 == "0.0", tostring(B.out[2]))
+		check("burst: Movement starts as Burst, which leaves the game's gravity alone, and Straight up still sets 0.0 for the reload", B.out[1] == "burst" and B.out[2] ~= "0.0" and C.at(B.U, "WorldTextGravity_v2") == "0.0",
+			tostring(B.out[2]))
 		B.o = { select(2, B.ns.CombatOffsets({ movement = "burst", lane = 20, grow = 2 }, 0.1)), (B.ns.CombatOffsets({ movement = "burst", lane = 20, grow = 2 }, 0.1)) }
 		B.d = { B.ns.CombatOffsets({ movement = "burst", lane = 20, grow = 1 }, 0.45) }
 		B.f = { B.ns.CombatOffsets({ movement = "fall", lane = 20, grow = 1 }, 0.25) }
@@ -12550,7 +12674,7 @@ TOC.guard(function()
 		local font = C.hit(W, "nameplate1", "WOUND", "GLANCING", SECRET)
 		check("combat text, an amount the game withholds: the number is shown through SetFormattedText with the word after it", font ~= nil and font.text == "<withheld> (Glancing)" and font.withheld == 1
 			and font.calls.SetFormattedText == 1 and not has(W.status(), "Hit amounts the game would not tell") and not has(W.status(), "Kinds of hit"), W.status())
-		check("combat text, an amount the game withholds: nothing fails and the rows are written", C.quiet(W) and C.rows(W) == "0000", C.trouble(W))
+		check("combat text, an amount the game withholds: nothing fails and the rows are set for the reload", C.quiet(W) and C.next(W) == "0000", C.trouble(W))
 		local plain = C.hit(W, "nameplate1", "WOUND", SECRET, 412)
 		check("combat text, a kind the game withholds: the amount at plain size and no parentheses", plain.text == "412" and plain.textHeight == 35 and has(W.status(), "Hit types the game would not tell: 1."), W.status())
 		local before = #W.addonFonts
@@ -13001,7 +13125,7 @@ TOC.guard(function()
 			X.now = 104.6
 			local late = say(X)
 			check("ctown: a cast of a spell that hits one enemy opens 1.5 seconds on the target's plate: shown there, dropped on another plate, dropped after the window", first == "412" and other == "none" and inside == "412" and late == "none"
-				and C.rows(X) == "0000", first .. " " .. other .. " " .. inside .. " " .. late)
+				and C.next(X) == "0000", first .. " " .. other .. " " .. inside .. " " .. late)
 
 			local P = mineWorld()
 			P.units.pettarget = P.cplate
@@ -13069,25 +13193,25 @@ TOC.guard(function()
 			local O = mineWorld()
 			O.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			local shown = say(O)
-			local on = C.rows(O) == "0000"
+			local on = C.next(O) == "0000"
 			O.fire("PLAYER_ENTERING_WORLD")
 			O.combat = true
 			O.now = 200
 			for index = 1, 9 do
 				say(O, "nameplate2")
 			end
-			local before = C.rows(O) == "0000" and not has(O.status(), "none of your casts")
+			local before = C.next(O) == "0000" and not has(O.status(), "none of your casts")
 			say(O, "nameplate2")
 			O.now = 201
 			O.auras.nameplate2 = true
 			local byAura = say(O, "nameplate2")
 			O.auras.nameplate2 = nil
 			local line = "Whose hits: none of your casts or swings reached Flat UI here, so the game's own numbers show."
-			check("ctown: ten reports in combat with no signal switch the estimate off: the game's rows are written back, the status says so and nothing is drawn",
+			check("ctown: ten reports in combat with no signal switch the estimate off: the game's rows, still on, are no longer set off for the reload, the status says so and nothing is drawn",
 				shown == "412" and on and before and C.rows(O) == "1111" and has(O.status(), line) and say(O) == "none" and byAura == "none", O.status())
 			O.fire("PLAYER_ENTERING_WORLD")
 			O.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2)
-			check("ctown: a change of zone and then a signal turn it on again", say(O) == "412" and C.rows(O) == "0000" and not has(O.status(), "none of your casts"), O.status())
+			check("ctown: a change of zone and then a signal turn it on again", say(O) == "412" and C.next(O) == "0000" and not has(O.status(), "none of your casts"), O.status())
 			local M = mineWorld()
 			M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			M.combat = true
@@ -13139,8 +13263,9 @@ TOC.guard(function()
 				local ctownDeaf = { UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_CHANNEL_START = true, UNIT_SPELLCAST_CHANNEL_STOP = true }
 				local Zr = mineWorld({ unknownEvents = ctownDeaf, cvars = { floatingCombatTextCombatDamage_v2 = "0" } }, nil, nil, record)
 				Zr.fire("PLAYER_ENTERING_WORLD")
-				check("ctown: with a saved record and no cast event to register, the game's rows come back and the status says so", C.rows(Zr) == "1111" and say(Zr) == "none"
-					and has(Zr.status(), "none of your casts or swings reached Flat UI here"), C.rows(Zr))
+				check("ctown: with a saved record and no cast event to register, the game's rows come back at the next reload, Flat UI shows every hit until then and the status says so",
+					C.next(Zr) == "1111" and C.rows(Zr) == "0111" and say(Zr) == "412"
+					and has(Zr.status(), "Whose hits: none of your casts or swings reached Flat UI here, so Flat UI shows everyone's hits until the next reload, then the game's own numbers."), C.next(Zr))
 				local Hr = mineWorld({ cvars = placed() }, nil, nil, record)
 				check("ctown: with a saved record, the game's rows are off from login and a hit before your first cast is left out", C.rows(Hr) == "0000" and say(Hr) == "none", C.rows(Hr))
 				Hr.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
@@ -13184,7 +13309,7 @@ TOC.guard(function()
 			Y.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			check("ctown: a signal heard while the estimate is off turns it on", dead and not has(Y.status(), "none of your casts") and say(Y) == "412")
 			Y.change("combattext.whose", "Everyone's")
-			check("ctown: Everyone's shows the numbers again with the estimate off", say(Y, "nameplate2") == "412" and C.rows(Y) == "0000", C.rows(Y))
+			check("ctown: Everyone's shows the numbers again with the estimate off", say(Y, "nameplate2") == "412" and C.next(Y) == "0000", C.next(Y))
 
 			local J = mineWorld()
 			J.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
@@ -13194,9 +13319,9 @@ TOC.guard(function()
 			for _ = 1, 10 do
 				say(J, "nameplate2")
 			end
-			local written = C.rows(J) == "1111"
+			local written = C.next(J) == "1111"
 			J.change("combattext.whose", "Everyone's")
-			check("ctown: Everyone's writes the game's rows off again when the estimate was off", written and C.rows(J) == "0000", C.rows(J))
+			check("ctown: Everyone's sets the game's rows off again for the reload when the estimate was off", written and C.next(J) == "0000", C.next(J))
 
 			local K = mineWorld()
 			for _ = 1, 12 do
@@ -14017,7 +14142,7 @@ TOC.guard(function()
 			T.G.fire("GROUP_ROSTER_UPDATE")
 			check("ctown: leaving the group does not write the rows before a number shows", C.rows(T.G) == "1111")
 			T.g = say(T.G)
-			check("ctown: and the next hit in a slot shows and writes them", T.g == "412" and C.rows(T.G) == "0000" and not has(T.G.status(), "in a group"), C.rows(T.G))
+			check("ctown: and the next hit in a slot shows and sets them off for the reload", T.g == "412" and C.next(T.G) == "0000" and C.rows(T.G) == "1111" and not has(T.G.status(), "in a group"), C.next(T.G))
 			T.G.grouped = true
 			T.G.fire("GROUP_ROSTER_UPDATE")
 			check("ctown: joining a group puts the game's rows back", C.rows(T.G) == "1111" and has(T.G.status(), "in a group, the game's own numbers show"), C.rows(T.G))
@@ -14025,26 +14150,27 @@ TOC.guard(function()
 			check("ctown: and draws no number over an enemy", say(T.G) == "none" and say(T.G, "nameplate2") == "none")
 			T.G.grouped = false
 			T.G.fire("GROUP_ROSTER_UPDATE")
-			check("ctown: leaving it writes them off again", C.rows(T.G) == "0000", C.rows(T.G))
+			check("ctown: leaving it sets them off again for the reload", C.next(T.G) == "0000", C.next(T.G))
 
 			T.F = T.world(nil, "flat")
 			T.F.grouped = true
 			T.F.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.f = say(T.F)
-			check("ctown: in a group with Flat UI numbers a hit in a slot shows and the rows are written", T.f == "412" and C.rows(T.F) == "0000" and not has(T.F.status(), "Numbers over enemies: in a group"), T.F.status())
+			check("ctown: in a group with Flat UI numbers a hit in a slot shows and the rows are set off for the reload", T.f == "412" and C.next(T.F) == "0000" and not has(T.F.status(), "Numbers over enemies: in a group"), T.F.status())
 			T.F.change("combattext.group", "The game's own numbers")
 			check("ctown: changing to The game's own numbers in a group puts the rows back and stops drawing", C.rows(T.F) == "1111" and say(T.F, "nameplate2") == "none", C.rows(T.F))
 			T.F.grouped = false
 			T.F.fire("GROUP_ROSTER_UPDATE")
-			check("ctown: and out of a group the rows are written off again", C.rows(T.F) == "0000", C.rows(T.F))
+			check("ctown: and out of a group the rows are set off again for the reload", C.next(T.F) == "0000", C.next(T.F))
 
 			T.V0 = T.world({ }, "game")
 			T.V0.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			say(T.V0)
-			T.V0.cvarRefuse.floatingCombatTextCombatDamage_v2 = true
+			T.V0.fire("PLAYER_LOGOUT")
 			T.V0.grouped = true
 			T.V0.fire("GROUP_ROSTER_UPDATE")
-			check("ctown: in a group with the damage row still 0 the status does not say the game's numbers show", C.rows(T.V0) == "0111" and not has(T.V0.status(), "in a group"), C.rows(T.V0) .. " " .. T.V0.status())
+			check("ctown: in a group with the damage row still 0 until the reload the status does not say the game's numbers show", C.rows(T.V0) == "0000" and C.next(T.V0) == "1111"
+				and not has(T.V0.status(), "in a group"), C.rows(T.V0) .. " " .. T.V0.status())
 
 			T.E = T.world({ ["combattext.whose"] = "all" }, "game")
 			T.E.grouped = true
@@ -14053,13 +14179,13 @@ TOC.guard(function()
 			T.Z = T.world(nil, "game")
 			T.Z.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			say(T.Z)
-			T.z = T.Z.cvars.WorldTextScale_v2
+			T.z = C.at(T.Z, "WorldTextScale_v2")
 			T.Z.grouped = true
 			T.Z.fire("GROUP_ROSTER_UPDATE")
-			T.zg = T.Z.cvars.WorldTextScale_v2
+			T.zg = C.at(T.Z, "WorldTextScale_v2")
 			T.Z.ns.Set("combattext.gainSize", "enemy")
 			check("ctown: in a group with the game's own numbers Size of experience and other gains still sets their size, as out of it, and Same as numbers over enemies gives them Size",
-				T.z == "1.000000" and T.zg == "1.000000" and T.Z.cvars.WorldTextScale_v2 == "1.4", tostring(T.z) .. " " .. tostring(T.zg) .. " " .. tostring(T.Z.cvars.WorldTextScale_v2))
+				T.z == "1.000000" and T.zg == "1.000000" and C.at(T.Z, "WorldTextScale_v2") == "1.4", tostring(T.z) .. " " .. tostring(T.zg) .. " " .. tostring(C.at(T.Z, "WorldTextScale_v2")))
 
 			T.Q = T.world(nil, "game")
 			T.Q.grouped = true
@@ -14082,19 +14208,21 @@ TOC.guard(function()
 			T.J = T.world(nil, "game")
 			T.J.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			say(T.J)
+			T.J.fire("PLAYER_LOGOUT")
 			T.J.combat = true
-			T.J.cvarRefuseInCombat.floatingCombatTextCombatDamage_v2 = true
 			T.J.grouped = true
 			T.J.fire("GROUP_ROSTER_UPDATE")
-			T.j = C.rows(T.J)
+			T.j = C.rows(T.J) .. C.next(T.J)
 			T.J.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.jr = say(T.J)
 			T.J.combat = false
 			T.J.fire("PLAYER_REGEN_ENABLED")
+			T.J.fire("PLAYER_LOGOUT")
 			T.J.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
 			T.jp = say(T.J)
-			check("ctown: a hit while the game still refuses the row is shown, and none once the game's row is back", T.jr == "412" and T.jp == "none", T.jr .. " " .. T.jp)
-			check("ctown: a group joined in combat: the row the game refuses stays and is written after combat", T.j == "0111" and C.rows(T.J) == "1111" and not has(TOC.block(T.J, "combattext"), "the game refused"), T.j .. " " .. C.rows(T.J))
+			check("ctown: a hit while the game's rows are still off is shown, and none once the reload has put the game's rows back", T.jr == "412" and T.jp == "none", T.jr .. " " .. T.jp)
+			check("ctown: a group joined in combat: the rows are set back for the reload, which writes them", T.j == "00001111" and C.rows(T.J) == "1111" and not has(TOC.block(T.J, "combattext"), "the game refused"),
+				T.j .. " " .. C.rows(T.J))
 
 			for _, group in ipairs({ "game", "flat" }) do
 				T.N = T.world(nil, group)
@@ -14436,15 +14564,16 @@ TOC.guard(function()
 		local G = C.world()
 		local seen = {}
 		G.ns.Set("combattext.spreadWidth", 200)
-		seen[#seen + 1] = G.cvars.WorldTextStartPosRandomness_v2
+		seen[#seen + 1] = C.at(G, "WorldTextStartPosRandomness_v2")
 		G.ns.Set("combattext.spreadWidth", 100)
-		seen[#seen + 1] = G.cvars.WorldTextStartPosRandomness_v2
+		seen[#seen + 1] = C.at(G, "WorldTextStartPosRandomness_v2")
 		G.ns.Set("combattext.spreadWidth", 150)
 		G.ns.Set("combattext.spread", "tight")
-		seen[#seen + 1] = G.cvars.WorldTextStartPosRandomness_v2
+		seen[#seen + 1] = C.at(G, "WorldTextStartPosRandomness_v2")
 		G.ns.Set("combattext.size", 400)
-		seen[#seen + 1] = G.cvars.WorldTextScale_v2
-		check("ctspread: the game's variables: width 200 writes 2.0, width 100 the game's 1.0, Tight 0.0 and size 400 writes 4.0", table.concat(seen, " ") == "2.0 1.0 0.0 4.0", table.concat(seen, " "))
+		seen[#seen + 1] = C.at(G, "WorldTextScale_v2")
+		check("ctspread: the game's variables: width 200 sets 2.0, width 100 the game's 1.0, Tight 0.0 and size 400 sets 4.0, all for the reload", table.concat(seen, " ") == "2.0 1.0 0.0 4.0" and #G.cvarWrites == 0,
+			table.concat(seen, " "))
 
 		local L = C.world()
 		L.ns.Set("combattext.pop", "plain")
@@ -14686,7 +14815,7 @@ TOC.guard(function()
 		check("combat text, the game refuses the place of a number: nothing is shown, the status counts it and the module goes on", font == nil and has(W.status(), "Numbers the game would not position: 1.")
 			and not W.ns.IsStopped("combattext") and C.rows(W) == "1111", W.status())
 		W.pointFault = nil
-		check("combat text, and the next number is shown by the font string that was made, and no other", C.say(W, "nameplate1", "WOUND", "", 413) == "413" and C.rows(W) == "0000" and #W.addonFonts == 1)
+		check("combat text, and the next number is shown by the font string that was made, and no other", C.say(W, "nameplate1", "WOUND", "", 413) == "413" and C.next(W) == "0000" and #W.addonFonts == 1)
 		local alive = C.hit(W, "nameplate1", "WOUND", "", 414)
 		W.pointFault = true
 		C.draw(W, W.now + 0.1)
@@ -14711,7 +14840,8 @@ TOC.guard(function()
 			and C.say(W, "nameplate1", "WOUND", "", 3) == "none" and C.noRecords(W) and C.running(W) == 0, C.rows(W))
 		check("combat text, As the game has them: the status says nothing about numbers in front", not has(W.status(), "Numbers in front of nameplates") and W.line("Combat text") == "Combat text: on")
 		W.ns.Set("combattext.source", "front")
-		check("combat text, In front of nameplates again in the same session: the rows are \"0\" at once", C.rows(W) == "0000" and W.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.game == "1", C.rows(W))
+		check("combat text, In front of nameplates again in the same session: the rows are set to \"0\" again for the next reload", C.next(W) == "0000" and C.rows(W) == "1111" and C.writes(W) == 0
+			and W.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.game == "1", C.next(W))
 		check("combat text, and the next report shows", C.say(W, "nameplate1", "WOUND", "", 4) == "4")
 		local P = C.world()
 		local shown = { C.hit(P, "nameplate1", "WOUND", "", 1), C.hit(P, "nameplate1", "WOUND", "", 2) }
@@ -14720,10 +14850,9 @@ TOC.guard(function()
 			and C.rows(P) == "1111" and C.noRecords(P) and C.say(P, "nameplate1", "WOUND", "", 3) == "none" and P.line("Combat text") == "Combat text: off" and not has(P.status(), "Numbers in front"),
 			P.status())
 		P.change("combattext.enabled", true)
-		check("combat text, and on again: the rows are \"0\" at once and the next report shows", C.rows(P) == "0000" and C.say(P, "nameplate1", "WOUND", "", 4) == "4")
+		check("combat text, and on again: the rows are set to \"0\" again for the next reload and the next report shows", C.next(P) == "0000" and C.writes(P) == 0 and C.say(P, "nameplate1", "WOUND", "", 4) == "4")
 		check("combat text, source and switch: no violations, errors or messages", C.quiet(W) and C.quiet(P), C.trouble(W) .. C.trouble(P))
 		local G = C.world()
-		G.openPanel()
 		G.change("combattext.enabled", false)
 		local greyed = true
 		for _, key in ipairs({ "source", "font", "outline", "shadow", "pop", "height", "crit", "size", "spread", "movement", "partial", "units", "school", "own", "inStyle", "ownSize" }) do
@@ -14750,15 +14879,18 @@ TOC.guard(function()
 		check("combat text, records with the written values in place: login makes no write, and the rows are \"0\" before any hit", C.writes(W) == 0 and C.rows(W) == "0000"
 			and W.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.wrote == "0" and has(W.slash("combat"), "At login: the values written last session"), W.slash("combat"))
 		local L = C.world(nil, saved("1", "0"))
-		check("combat text, records with the game's values in place (written back at logout): login writes \"0\" before any hit, and remembers the game's value", C.rows(L) == "0000" and C.writes(L) == 4
-			and C.write(L, 1).remembered == "1" and L.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.game == "1" and has(L.slash("combat"), "At login: the game's own values"), L.slash("combat"))
+		check("combat text, records with the game's values in place: login sets \"0\" for the next reload before any hit, writes nothing and remembers the game's value", C.next(L) == "0000" and C.rows(L) == "1111"
+			and C.writes(L) == 0 and L.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.game == "1" and has(L.slash("combat"), "At login: the game's own values"), L.slash("combat"))
 		local O = C.world({ cvars = cvars }, (function()
 			local db = saved("1", "0")
 			db.options["combattext.enabled"] = false
 			return db
 		end)())
-		check("combat text, the page off and the written values in place: the frame of the module's own puts the game's values back at login and drops the records", C.rows(O) == "1111" and C.noRecords(O)
-			and C.writes(O) == 4 and O.line("Combat text") == "Combat text: off", C.rows(O))
+		check("combat text, the page off and the written values in place: the frame of the module's own sets the game's values back for the next reload at login, and writes nothing", C.next(O) == "1111"
+			and C.rows(O) == "0000" and C.writes(O) == 0 and not C.noRecords(O) and O.line("Combat text") == "Combat text: off", C.next(O))
+		local before = C.writes(O)
+		O.fire("PLAYER_LOGOUT")
+		check("combat text, the page off: the reload writes the game's values once each", before == 0 and C.rows(O) == "1111" and C.writes(O) == 4, before .. " " .. C.rows(O))
 		local other = {}
 		for _, name in ipairs(C.switch) do
 			other[name] = "5"
@@ -14783,15 +14915,22 @@ TOC.guard(function()
 
 		local stale = C.world({ cvars = cvars }, { options = {}, cvars = { floatingCombatTextCombatDamage_v2 = { game = "1", wrote = "5" } } })
 		stale.ns.Set("combattext.enabled", false)
-		check("combat text, a record with an older written value and the wanted value in place: the page off puts the game's value back", stale.cvars.floatingCombatTextCombatDamage_v2 == "1" and C.noRecords(stale),
-			tostring(stale.cvars.floatingCombatTextCombatDamage_v2))
+		check("combat text, a record with an older written value and the wanted value in place: the page off sets the game's value back for the reload and keeps the record until then",
+			C.at(stale, "floatingCombatTextCombatDamage_v2") == "1" and stale.cvars.floatingCombatTextCombatDamage_v2 == "0" and not C.noRecords(stale) and C.writes(stale) == 0,
+			tostring(C.at(stale, "floatingCombatTextCombatDamage_v2")))
+		local before = C.writes(stale)
+		stale.fire("PLAYER_LOGOUT")
+		local after = C.world({ cvars = { floatingCombatTextCombatDamage_v2 = stale.cvars.floatingCombatTextCombatDamage_v2 } }, stale.env.FlatUIDB)
+		check("combat text, and the reload writes it, and the next login with the page off drops the record", before == 0 and C.writes(stale) == 1 and stale.cvars.floatingCombatTextCombatDamage_v2 == "1"
+			and C.noRecords(after), before .. " " .. tostring(stale.cvars.floatingCombatTextCombatDamage_v2))
 
 		local same = {}
 		for _, name in ipairs(C.switch) do
 			same[name] = "1"
 		end
 		local alike = C.world({ cvars = same }, saved("1", "1"))
-		check("combat text, records whose written value is the game's: login says the values are the game's, and the rows are written", has(alike.slash("combat"), "At login: the game's own values") and C.rows(alike) == "0000",
+		check("combat text, records whose written value is the game's: login says the values are the game's, and the rows are set for the next reload", has(alike.slash("combat"), "At login: the game's own values")
+			and C.next(alike) == "0000" and C.rows(alike) == "1111" and C.writes(alike) == 0,
 			alike.slash("combat"))
 		local quiet = C.world({ cvars = same }, (function()
 			local db = saved("1", "1")
@@ -14804,48 +14943,55 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = C.world()
 		C.hit(W, "nameplate1", "WOUND", "", 412)
-		check("combat text, before logout: the rows are \"0\"", C.rows(W) == "0000")
+		check("combat text, before logout: the rows are set to \"0\" for the reload", C.next(W) == "0000" and C.rows(W) == "1111")
 		W.fire("PLAYER_LOGOUT")
-		check("combat text, logout: each row holds the remembered string, and the records stay", C.rows(W) == "1111" and W.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.wrote == "0"
+		check("combat text, logout: each row is written \"0\" once, and the records stay with the game's \"1\"", C.rows(W) == "0000" and C.writes(W) == 4 and W.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.wrote == "0"
 			and W.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.game == "1" and C.quiet(W), C.trouble(W))
 		local N = C.world({ cvars = W.cvars }, W.env.FlatUIDB)
-		check("combat text, the next login: the rows are \"0\" again before any hit, and the remembered strings are the same", C.rows(N) == "0000" and N.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.game == "1"
-			and has(N.slash("combat"), "At login: the game's own values"), N.slash("combat"))
+		check("combat text, the next login: the rows are still \"0\" before any hit, nothing waits for a reload, and the remembered strings are the same", C.rows(N) == "0000" and C.next(N) == "0000"
+			and C.writes(N) == 0 and N.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.game == "1" and has(N.slash("combat"), "At login: the values written last session"), N.slash("combat"))
 		local hand = C.world()
 		C.hit(hand, "nameplate1", "WOUND", "", 412)
 		hand.setCVarByPlayer("floatingCombatTextCombatDamage_v2", "7")
 		hand.fire("PLAYER_LOGOUT")
-		check("combat text, logout with a row changed by hand: that row is left as it is", hand.cvars.floatingCombatTextCombatDamage_v2 == "7" and hand.cvars.floatingCombatTextPetMeleeDamage_v2 == "1")
+		check("combat text, logout with a row changed by hand after Flat UI set it for the reload: the reload leaves that row as it is and writes the others", hand.cvars.floatingCombatTextCombatDamage_v2 == "7"
+			and hand.cvars.floatingCombatTextPetMeleeDamage_v2 == "0", tostring(hand.cvars.floatingCombatTextCombatDamage_v2))
 
 		local A = C.world({ character = "Alice - Realm" })
 		C.hit(A, "nameplate1", "WOUND", "", 412)
 		A.ns.NewProfile("Quiet")
 		A.ns.Set("combattext.enabled", false)
 		A.ns.UseProfile("Default")
-		check("combat text, two characters: the first has the page on and the rows \"0\"", C.rows(A) == "0000")
+		check("combat text, two characters: the first has the page on and the rows set to \"0\" for the reload", C.next(A) == "0000")
+		A.fire("PLAYER_LOGOUT")
 		local db = A.env.FlatUIDB
 		db.profileOf["Bob - Realm"] = "Quiet"
 		local B = C.world({ character = "Bob - Realm", cvars = A.cvars }, db)
-		check("combat text, two characters: the second, with the page off, finds every row restored at login", C.rows(B) == "1111" and C.noRecords(B) and B.line("Combat text") == "Combat text: off", C.rows(B))
+		local restored = C.next(B) == "1111" and C.rows(B) == "0000" and C.writes(B) == 0
+		B.fire("PLAYER_LOGOUT")
+		check("combat text, two characters: the second, with the page off, sets every row back at login and its reload writes them", restored and C.rows(B) == "1111" and C.writes(B) == 4
+			and B.line("Combat text") == "Combat text: off", C.rows(B))
 
 		local P = C.world()
 		C.hit(P, "nameplate1", "WOUND", "", 412)
 		P.ns.NewProfile("Quiet")
 		P.ns.Set("combattext.enabled", false)
-		check("combat text, the player changes to a profile with the page off: the rows go back, and later reports show nothing", C.rows(P) == "1111" and C.noRecords(P) and C.say(P, "nameplate1", "WOUND", "", 1) == "none")
+		check("combat text, the player changes to a profile with the page off: the rows go back, and later reports show nothing", C.rows(P) == "1111" and C.next(P) == "1111" and C.noRecords(P)
+			and C.say(P, "nameplate1", "WOUND", "", 1) == "none", C.next(P))
 		P.ns.UseProfile("Default")
-		check("combat text, and back to the profile with the page on: the rows are \"0\" at once", C.rows(P) == "0000" and C.say(P, "nameplate1", "WOUND", "", 2) == "2")
+		check("combat text, and back to the profile with the page on: the rows are set to \"0\" again for the reload", C.next(P) == "0000" and C.say(P, "nameplate1", "WOUND", "", 2) == "2")
 		local text
 		P.ns.UseProfile("Quiet")
 		text = P.ns.ExportProfile()
 		P.ns.UseProfile("Default")
 		P.ns.UseProfile("Quiet")
 		P.ns.Set("combattext.enabled", true)
-		check("combat text, the page on in the profile Quiet: the rows are \"0\"", C.rows(P) == "0000")
+		check("combat text, the page on in the profile Quiet: the rows are set to \"0\" for the reload", C.next(P) == "0000")
 		local imported, why = P.ns.ImportProfile(text)
-		check("combat text, a profile with the page off is imported: every row is back at the remembered string", imported and C.rows(P) == "1111" and C.noRecords(P) and P.line("Combat text") == "Combat text: off", tostring(why) .. C.rows(P))
+		check("combat text, a profile with the page off is imported: every row is back at the remembered string", imported and C.rows(P) == "1111" and C.next(P) == "1111" and C.noRecords(P)
+			and P.line("Combat text") == "Combat text: off", tostring(why) .. C.rows(P) .. " " .. C.next(P))
 		P.ns.ResetProfile()
-		check("combat text, a profile is reset: the page is on, and the rows are \"0\" again", C.rows(P) == "0000" and P.line("Combat text") == "Combat text: on")
+		check("combat text, a profile is reset: the page is on, and the rows are set to \"0\" again for the reload", C.next(P) == "0000" and P.line("Combat text") == "Combat text: on")
 		check("combat text, profiles: no violations, errors or messages", C.quiet(P) and C.quiet(A) and C.quiet(B), C.trouble(P) .. C.trouble(A))
 	end)
 
@@ -14871,8 +15017,9 @@ TOC.guard(function()
 			return get(name)
 		end
 		C.hit(W, "nameplate1", "WOUND", "", 412)
-		check("combat text, a variable the game withholds: it is skipped, the others are written and nothing fails", W.cvars.floatingCombatTextCombatDamage_v2 == "0" and W.cvars.floatingCombatTextPetMeleeDamage_v2 == "1"
-			and W.cvars.floatingCombatTextPetSpellDamage_v2 == "0" and W.env.FlatUIDB.cvars.floatingCombatTextPetMeleeDamage_v2 == nil and C.quiet(W), C.trouble(W))
+		check("combat text, a variable the game withholds: it is skipped, the others are set for the reload and nothing fails", C.at(W, "floatingCombatTextCombatDamage_v2") == "0"
+			and W.ns.CVarQueued("floatingCombatTextPetMeleeDamage_v2") == nil and C.at(W, "floatingCombatTextPetSpellDamage_v2") == "0" and W.env.FlatUIDB.cvars.floatingCombatTextPetMeleeDamage_v2 == nil
+			and C.writes(W) == 0 and C.quiet(W), C.trouble(W))
 		local V = C.world()
 		V.cvarFault = "secret"
 		C.hit(V, "nameplate1", "WOUND", "", 412)
@@ -14882,39 +15029,34 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = C.world()
 		W.combat = true
-		W.cvarRefuseInCombat.floatingCombatTextPetMeleeDamage_v2 = true
 		C.hit(W, "nameplate1", "WOUND", "", 412)
-		local note = "floatingCombatTextPetMeleeDamage_v2: the game refused 0."
-		check("combat text, a write refused in combat: the other rows are written and the status says so", C.rows(W) == "0010" and count(W.status(), note) == 1, C.rows(W))
-		C.hit(W, "nameplate1", "WOUND", "", 413)
-		W.ns.Set("combattext.partial", "off")
-		W.ns.Set("combattext.partial", "word")
-		check("combat text, and again after more changes: still the one line", count(W.status(), note) == 1 and W.env.FlatUIDB.cvars.floatingCombatTextPetMeleeDamage_v2 == nil, W.status())
+		local set = C.next(W) == "0000" and C.rows(W) == "1111" and C.writes(W) == 0
+		W.fire("PLAYER_LOGOUT")
+		local fight = C.writes(W)
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("combat text, after combat: the row is written and the line is gone", C.rows(W) == "0000" and not has(TOC.block(W, "combattext"), "the game refused") and W.env.FlatUIDB.cvars.floatingCombatTextPetMeleeDamage_v2.game == "1",
-			W.status())
-		W.combat = true
-		W.ns.Set("combattext.source", "game")
-		check("combat text, a second write refused in combat: the row the game would not take is the only one left written", C.rows(W) == "1101" and has(W.status(), "floatingCombatTextPetMeleeDamage_v2: the game refused 1."), C.rows(W))
-		W.combat = false
-		W.fire("PLAYER_REGEN_ENABLED")
-		check("combat text, and after that fight too the row is put back and the line is gone", C.rows(W) == "1111" and not has(TOC.block(W, "combattext"), "the game refused"), W.status())
+		check("combat text, numbers in a fight: the rows are set for the reload as out of one, and neither a logout in the fight nor its end writes them", set and fight == 0 and C.writes(W) == 0
+			and C.next(W) == "0000", C.next(W))
+		W.fire("PLAYER_LOGOUT")
+		check("combat text, and the next logout out of a fight writes them once", C.rows(W) == "0000" and C.writes(W) == 4, C.rows(W))
 		local O = C.world()
 		O.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = true
 		C.hit(O, "nameplate1", "WOUND", "", 412)
-		check("combat text, a write refused out of combat: the line appears once, nothing waits for combat to end and no record is left for that row", count(O.status(), "floatingCombatTextPetSpellDamage_v2: the game refused 0.") == 1
-			and C.writes(O) == 3 and O.env.FlatUIDB.cvars.floatingCombatTextPetSpellDamage_v2 == nil and C.rows(O) == "0001", O.status())
-		O.combat = true
-		O.combat = false
-		O.fire("PLAYER_REGEN_ENABLED")
-		check("combat text, and nothing is tried again after the fight", C.writes(O) == 3)
-		O.ns.Set("combattext.source", "game")
-		check("combat text, a line about a row the page no longer writes is gone", not has(TOC.block(O, "combattext"), "the game refused") and C.rows(O) == "1111", O.status())
-		O.ns.Set("combattext.source", "front")
-		O.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = nil
-		O.ns.Set("combattext.partial", "off")
-		check("combat text, and when the game takes it later, the line goes", C.rows(O) == "0000" and not has(TOC.block(O, "combattext"), "the game refused"), O.status())
+		O.fire("PLAYER_LOGOUT")
+		local note = "floatingCombatTextPetSpellDamage_v2: the game refused 0."
+		local N = C.world({ cvars = O.cvars }, O.env.FlatUIDB)
+		check("combat text, a row the game refuses at the reload: the next session names it once, the others are in place and nothing waits for a reload",
+			C.rows(N) == "0001" and count(N.status(), note) == 1 and C.next(N) == "0001" and C.writes(N) == 0 and N.ns.CVarQueued("floatingCombatTextPetSpellDamage_v2") == nil, N.status())
+		N.ns.Set("combattext.partial", "off")
+		N.ns.Set("combattext.partial", "word")
+		check("combat text, and after more changes: still the one line, and the row is not asked for again in that session", count(N.status(), note) == 1
+			and N.ns.CVarQueued("floatingCombatTextPetSpellDamage_v2") == nil, N.status())
+		N.ns.Set("combattext.source", "game")
+		check("combat text, a line about a row the page no longer sets is gone", not has(TOC.block(N, "combattext"), "the game refused") and C.next(N) == "1111", N.status())
+		N.ns.Set("combattext.source", "front")
+		N.fire("PLAYER_LOGOUT")
+		local L = C.world({ cvars = N.cvars }, N.env.FlatUIDB)
+		check("combat text, the session after it asks for the row again, and the line is gone", C.next(L) == "0000" and not has(TOC.block(L, "combattext"), "the game refused"), L.status())
 	end)
 
 	TOC.guard(function()
@@ -14923,14 +15065,27 @@ TOC.guard(function()
 		W.setCVarByPlayer("floatingCombatTextCombatDamage_v2", "3")
 		W.fire("PLAYER_ENTERING_WORLD", false, false)
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("combat text, a row changed by hand: nothing writes over it until a setting changes", W.cvars.floatingCombatTextCombatDamage_v2 == "3")
+		check("combat text, a row changed by hand: nothing sets anything over it until a setting changes", W.cvars.floatingCombatTextCombatDamage_v2 == "3" and C.at(W, "floatingCombatTextCombatDamage_v2") == "3")
 		W.ns.Set("combattext.partial", "off")
-		check("combat text, and then the row is written again, with the value set by hand remembered as the one to put back", W.cvars.floatingCombatTextCombatDamage_v2 == "0"
-			and W.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.game == "3", tostring(W.cvars.floatingCombatTextCombatDamage_v2))
+		check("combat text, and then the row is set again for the reload, with the value set by hand remembered as the one to put back", C.at(W, "floatingCombatTextCombatDamage_v2") == "0"
+			and W.cvars.floatingCombatTextCombatDamage_v2 == "3" and W.env.FlatUIDB.cvars.floatingCombatTextCombatDamage_v2.game == "3", tostring(C.at(W, "floatingCombatTextCombatDamage_v2")))
 		W.setCVarByPlayer("floatingCombatTextCombatDamage_v2", "4")
 		W.change("combattext.enabled", false)
 		check("combat text, a row changed by hand and the page switched off: the value set by hand stays", W.cvars.floatingCombatTextCombatDamage_v2 == "4" and W.cvars.floatingCombatTextPetMeleeDamage_v2 == "1"
 			and C.noRecords(W))
+	end)
+
+	TOC.guard(function()
+		local P = C.world()
+		C.hit(P, "nameplate1", "WOUND", "", 412)
+		P.fire("PLAYER_LOGOUT")
+		local W = C.world({ cvars = P.cvars }, P.env.FlatUIDB)
+		local took = W.cvars.floatingCombatTextCombatDamage_v2 == "0"
+		W.setCVarByPlayer("floatingCombatTextCombatDamage_v2", "1")
+		W.ns.Set("combattext.partial", "off")
+		check("combat text, a row the reload set and the player ticked again in the next session: it is set again for the next reload, not named as refused",
+			took and C.at(W, "floatingCombatTextCombatDamage_v2") == "0" and W.cvars.floatingCombatTextCombatDamage_v2 == "1" and not has(TOC.block(W, "combattext"), "the game refused"),
+			tostring(C.at(W, "floatingCombatTextCombatDamage_v2")) .. " " .. TOC.block(W, "combattext"))
 	end)
 
 	TOC.guard(function()
@@ -14959,14 +15114,15 @@ TOC.guard(function()
 		check("combat text, /flatui combat before a hit: each row with its value now, the client's default and what is wanted",
 			before == table.concat({ "floatingCombatTextCombatDamage_v2: now 1, default 1, wanted no change", "floatingCombatTextCombatLogPeriodicSpells_v2: now 1, default 1, wanted no change",
 				"floatingCombatTextPetMeleeDamage_v2: now 1, default 1, wanted no change", "floatingCombatTextPetSpellDamage_v2: now 1, default 1, wanted no change",
-				"WorldTextScreenY_v2: now 0.015, default 0.0, wanted 0.015", "WorldTextCritScreenY_v2: now 0.015, default 0.0, wanted 0.015", "WorldTextScale_v2: now 1.4, default 1.000000, wanted 1.4", "Size of experience and other gains: Same as your text, not in use.",
+				"WorldTextScreenY_v2: now 0.0, default 0.0, wanted 0.015, at the next reload 0.015", "WorldTextCritScreenY_v2: now 0.0, default 0.0, wanted 0.015, at the next reload 0.015",
+				"WorldTextScale_v2: now 1.000000, default 1.000000, wanted 1.4, at the next reload 1.4", "Size of experience and other gains: Same as your text, not in use.",
 				"WorldTextStartPosRandomness_v2: now 1.0, default 1.0, wanted 1.0", "WorldTextGravity_v2: now 0.500000, default 0.500000, wanted 0.500000",
 				"floatingCombatTextCombatHealing_v2: now 1, default 1, wanted no change", "enableFloatingCombatText: now 0, default 0, wanted 0", "classicStyleWorldText: 0",
 				"At login: nothing remembered", "Hit reports: 0 for nameplates, 0 for target.", "Shown: 0. No nameplate: 0. On friendly units: 0. Report unreadable: 0.", "Last hit report: none",
 				"Your hits: 0 shown, 0 left out. Casts and swings seen: 0. Swings and shots the game reported: 0. Auras the game would not tell about: 0. Last hit: none.",
 				"Friendly numbers: Both. Hit reports: 0 nameplate, 0 party or raid, 0 pet. Shown: 0. No frame or nameplate to show on: 0. Repeated reports skipped: 0. Yours, left to Combat text for you: 0. Target check failed: 0. Nameplates the game hides from interface mods: 0.",
 				"Last friendly hit report: none", "Friendly nameplate variables: players not known, pets not known, minions not known, NPCs not known.",
-				"The game's setting floatingCombatTextCombatHealing_v2 goes to 0 with the first friendly number. Changing Where friendly numbers show or Healing over friendly units, turning the page off, logging out and /flatui combat reset put it back.",
+				"The game's setting floatingCombatTextCombatHealing_v2 goes to 0 at the reload after the first friendly number. Changing Where friendly numbers show or Healing over friendly units, turning the page off and /flatui combat reset put it back at the next reload.",
 				"Nameplate layer: none. Numbers layer: none.", "Numbers kept after their nameplate went: 0. Removed with it: 0.", "Font: Fonts\\FRIZQT__.TTF, 64, flags none.",
 				"Outline styles from the game: thick \"OUTLINE, THICK\", thin \"OUTLINE\".", "Font size made at: 64.", "Width of the last number: no number drawn yet.", "Hit reports for you: 0. Shown: 0.", "Last hit report for you: none", "Hits shown in the Outgoing scroll area: 0.", "Start of your text: 790, 510.",
 				"Start of your hits: 1130, 510.", "Game world height is 768: the scroll areas are 240 long." }, "\n"), before)
@@ -14979,8 +15135,8 @@ TOC.guard(function()
 			and has(D.slash("combat"), "floatingCombatTextCombatLogPeriodicSpells_v2: now 1, default 1, wanted no change\n") and has(D.slash("combat"), "enableFloatingCombatText: now 0, default 0, wanted 0\n"), D.slash("combat"))
 		C.hit(W, "nameplate1", "WOUND", "GLANCING", 412, 1)
 		local after = W.slash("combat")
-		check("combat text, /flatui combat after a hit: the rows are written, and the report names the last hit",
-			has(after, "floatingCombatTextCombatDamage_v2: now 0, default 1, wanted 0\n") and has(after, "Hit reports: 1 for nameplates, 0 for target.") and has(after, "Shown: 1. No nameplate: 0. On friendly units: 0. Report unreadable: 0.")
+		check("combat text, /flatui combat after a hit: the rows are set for the next reload, and the report names the last hit",
+			has(after, "floatingCombatTextCombatDamage_v2: now 1, default 1, wanted 0, at the next reload 0\n") and has(after, "Hit reports: 1 for nameplates, 0 for target.") and has(after, "Shown: 1. No nameplate: 0. On friendly units: 0. Report unreadable: 0.")
 			and has(after, "Last hit report: nameplate1, WOUND, GLANCING, withheld, school 1\n") and has(after, "Nameplate layer: BACKGROUND. Numbers layer: LOW."), after)
 		C.hit(W, "nameplate1", "WOUND", SECRET, SECRET, SECRET)
 		check("combat text, the last hit report with withheld parts says withheld", has(W.slash("combat"), "Last hit report: nameplate1, WOUND, withheld, withheld, school withheld\n"), W.slash("combat"))
@@ -15078,17 +15234,27 @@ TOC.guard(function()
 		local W = C.world({ cvars = { floatingCombatTextPetMeleeDamage_v2 = "0" } })
 		C.hit(W, "nameplate1", "WOUND", "", 412)
 		local said = W.slash("combat reset")
-		check("combat text, /flatui combat reset: the page is off, every row holds the client's default, the records are gone and the lines say what changed",
-			said == "floatingCombatTextPetMeleeDamage_v2: 1\nPlace combat numbers: off. The game's defaults are back." and not W.ns.Get("combattext.enabled") and C.rows(W) == "1111"
-			and C.noRecords(W) and C.running(W) == 0, said)
+		check("combat text, /flatui combat reset: the page is off, every row is set to the client's default for the next reload, nothing is written and the lines say what changes",
+			said == "floatingCombatTextPetMeleeDamage_v2: 1 at the next reload.\nPlace combat numbers: off. The game's defaults come back at the next reload out of a fight." and not W.ns.Get("combattext.enabled")
+			and C.next(W) == "1111" and C.rows(W) == "1101" and C.writes(W) == 0 and C.running(W) == 0, said)
 		check("combat text, /flatui combat reset: the page shows as off, and later reports show nothing", W.line("Combat text") == "Combat text: off" and C.say(W, "nameplate1", "WOUND", "", 1) == "none")
-		check("combat text, /flatui combat reset a second time: only the closing line", W.slash("combat reset") == "Place combat numbers: off. The game's defaults are back.")
+		check("combat text, /flatui combat reset a second time: the same lines, as the default still waits for the reload", W.slash("combat reset") == said)
+		W.fire("PLAYER_LOGOUT")
+		check("combat text, /flatui combat reset: the reload writes the default once", C.rows(W) == "1111" and C.writes(W) == 1, C.rows(W))
 		local R = C.world()
 		C.hit(R, "nameplate1", "WOUND", "", 412)
-		R.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = true
-		local refused = R.slash("combat reset")
-		check("combat text, /flatui combat reset when the game refuses a row: the line names the row, and the records are dropped all the same", refused == "floatingCombatTextPetSpellDamage_v2: the game refused 1.\nPlace combat numbers: off. The game did not take 1 of the defaults."
-			and C.noRecords(R) and R.cvars.floatingCombatTextPetSpellDamage_v2 == "0", refused)
+		R.fire("PLAYER_LOGOUT")
+		local R2 = C.world({ cvars = R.cvars }, R.env.FlatUIDB)
+		R2.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = true
+		local resetting = R2.slash("combat reset")
+		R2.fire("PLAYER_LOGOUT")
+		local R3 = newWorld({ worldText = true, uiSize = true, cvars = R2.cvars, saved = R2.env.FlatUIDB })
+		R3.login()
+		R3.flush()
+		local note = "floatingCombatTextPetSpellDamage_v2: the game refused 1."
+		check("combat text, /flatui combat reset when the game refuses a row at the reload: the next session names the row once and does not ask for it again",
+			has(resetting, "floatingCombatTextPetSpellDamage_v2: 1 at the next reload.") and R3.cvars.floatingCombatTextPetSpellDamage_v2 == "0" and R3.cvars.floatingCombatTextCombatDamage_v2 == "1"
+			and count(R3.status(), note) == 1 and R3.ns.CVarQueued("floatingCombatTextPetSpellDamage_v2") == nil and #R3.cvarWrites == 0, R3.status())
 		check("combat text, /flatui combat reset: no violations or errors", #W.violations == 0 and #W.errors == 0, C.trouble(W))
 	end)
 
@@ -15153,6 +15319,13 @@ TOC.guard(function()
 		end
 		return table.concat(out, ",")
 	end
+	function C.wtNext(W)
+		local out = {}
+		for index, name in ipairs(C.names) do
+			out[index] = tostring(C.at(W, name))
+		end
+		return table.concat(out, ",")
+	end
 	C.game = "0.0,0.0,1.000000,1.0,0.500000"
 	C.picks = "0.015,0.015,1.4,1.0,0.500000"
 	function C.record(W, name)
@@ -15162,30 +15335,38 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = C.world()
-		check("combat text variables, login with the picks (60, 140%, Same height, Loose, Rise and fall): height and size are written, spread and movement are left, and exactly three writes were made",
-			C.wt(W) == C.picks and #W.cvarWrites == 3 and W.cvarWrites[1].name == "WorldTextScreenY_v2" and W.cvarWrites[2].name == "WorldTextCritScreenY_v2" and W.cvarWrites[3].name == "WorldTextScale_v2"
-			and W.cvarWrites[1].value == "0.015" and W.cvarWrites[3].value == "1.4", C.wt(W))
+		check("combat text variables, login with the picks (60, 140%, Same height, Loose, Rise and fall): height and size are set for the next reload, spread and movement are left, and nothing is written",
+			C.wtNext(W) == C.picks and C.wt(W) == C.game and #W.cvarWrites == 0, C.wtNext(W))
 		check("combat text variables, login with the picks: the four switch rows are still the game's, and spread and movement have no record", C.rows(W) == "1111" and C.record(W, "WorldTextStartPosRandomness_v2") == "none"
 			and C.record(W, "WorldTextGravity_v2") == "none" and C.noRecords(W))
-		check("combat text variables, login with the picks: each of the three records held the game's string at the moment SetCVar was called",
-			W.cvarWrites[1].remembered == "0.0" and W.cvarWrites[2].remembered == "0.0" and W.cvarWrites[3].remembered == "1.000000")
-		check("combat text variables, login with the picks: the records are the game's string and the written one", C.record(W, "WorldTextScreenY_v2") == "0.0 0.015" and C.record(W, "WorldTextCritScreenY_v2") == "0.0 0.015"
+		check("combat text variables, login with the picks: the records are the game's string and the one set for the reload", C.record(W, "WorldTextScreenY_v2") == "0.0 0.015" and C.record(W, "WorldTextCritScreenY_v2") == "0.0 0.015"
 			and C.record(W, "WorldTextScale_v2") == "1.000000 1.4", C.record(W, "WorldTextScale_v2"))
-		check("combat text variables, login with the picks: nothing is said, and the status has no note", C.quiet(W) and has(W.status(), "Combat text: on\n" .. C.enter .. "\n" .. C.friend .. "\n" .. C.own .. "\nAction bars"), W.status())
+		check("combat text variables, login with the picks: nothing is said, and the status has no note", C.quiet(W) and has(W.status(), "Combat text: on\n" .. C.waits .. "\n" .. C.enter .. "\n" .. C.friend .. "\n" .. C.own .. "\nAction bars"), W.status())
+		W.fire("PLAYER_LOGOUT")
+		check("combat text variables, the reload after login with the picks: exactly three writes, height and size in their order, each record holding the game's string at the moment SetCVar was called",
+			C.wt(W) == C.picks and #W.cvarWrites == 3 and W.cvarWrites[1].name == "WorldTextScreenY_v2" and W.cvarWrites[2].name == "WorldTextCritScreenY_v2" and W.cvarWrites[3].name == "WorldTextScale_v2"
+			and W.cvarWrites[1].value == "0.015" and W.cvarWrites[3].value == "1.4" and W.cvarWrites[1].remembered == "0.0" and W.cvarWrites[2].remembered == "0.0" and W.cvarWrites[3].remembered == "1.000000", C.wt(W))
 	end)
 
 	TOC.guard(function()
 		local W = C.world()
 		W.ns.Set("combattext.height", 40)
-		check("combat text variables, height 40: both rows hold the client's string character for character, and their records are gone", W.cvars.WorldTextScreenY_v2 == "0.0" and W.cvars.WorldTextCritScreenY_v2 == "0.0"
-			and C.record(W, "WorldTextScreenY_v2") == "none" and C.record(W, "WorldTextCritScreenY_v2") == "none" and C.record(W, "WorldTextScale_v2") == "1.000000 1.4", C.wt(W))
+		check("combat text variables, height 40: both rows hold the client's string character for character, and their records are gone", C.at(W, "WorldTextScreenY_v2") == "0.0" and C.at(W, "WorldTextCritScreenY_v2") == "0.0"
+			and C.record(W, "WorldTextScreenY_v2") == "none" and C.record(W, "WorldTextCritScreenY_v2") == "none" and C.record(W, "WorldTextScale_v2") == "1.000000 1.4", C.wtNext(W))
 		W.ns.Set("combattext.size", 100)
 		check("combat text variables, size 100%: the row holds the client's string character for character, and no record is left", W.cvars.WorldTextScale_v2 == "1.000000" and W.env.FlatUIDB.cvars == nil and C.wt(W) == C.game, C.wt(W))
-		local D = C.world(nil, nil, function(X)
+		local function zero(X)
 			X.cvarDefaults.WorldTextScreenY_v2 = "0"
-		end)
-		D.ns.Set("combattext.height", 40)
-		check("combat text variables, the client answers \"0\" for the default of the height: height 40 writes \"0\"", D.cvars.WorldTextScreenY_v2 == "0" and D.cvars.WorldTextCritScreenY_v2 == "0.0" and C.record(D, "WorldTextScreenY_v2") == "none", C.wt(D))
+		end
+		local D = C.world(nil, nil, zero)
+		D.fire("PLAYER_LOGOUT")
+		local D2 = C.world({ cvars = D.cvars }, D.env.FlatUIDB, zero)
+		D2.ns.Set("combattext.height", 40)
+		local zeroed = C.at(D2, "WorldTextScreenY_v2") == "0" and C.at(D2, "WorldTextCritScreenY_v2") == "0.0"
+		D2.fire("PLAYER_LOGOUT")
+		local D3 = C.world({ cvars = D2.cvars }, D2.env.FlatUIDB, zero)
+		check("combat text variables, the client answers \"0\" for the default of the height: height 40 sets \"0\" for the reload, and the next login drops the record", zeroed
+			and D3.cvars.WorldTextScreenY_v2 == "0" and D3.cvars.WorldTextCritScreenY_v2 == "0.0" and C.record(D3, "WorldTextScreenY_v2") == "none" and #D3.cvarWrites == 0, C.wtNext(D2))
 		local E = C.world(nil, { options = { ["combattext.height"] = 40, ["combattext.size"] = 100 }, cvars = { WorldTextScreenY_v2 = { game = "0.0", wrote = "0.015" } } })
 		check("combat text variables, a record whose game value is the wanted one and is in place: the record is dropped at login and nothing is written", E.env.FlatUIDB.cvars == nil and #E.cvarWrites == 0
 			and C.wt(E) == C.game, C.wt(E))
@@ -15201,25 +15382,25 @@ TOC.guard(function()
 		for height = 0, 100, 5 do
 			W.ns.Set("combattext.height", height)
 			local want = (height - 40) / 5 * 0.00375
-			if not (near(tonumber(W.cvars.WorldTextScreenY_v2), want, 1e-9) and near(tonumber(W.cvars.WorldTextCritScreenY_v2), want, 1e-9)) then
-				wrong[#wrong + 1] = height .. "=" .. tostring(W.cvars.WorldTextScreenY_v2)
+			if not (near(tonumber(C.at(W, "WorldTextScreenY_v2")), want, 1e-9) and near(tonumber(C.at(W, "WorldTextCritScreenY_v2")), want, 1e-9)) then
+				wrong[#wrong + 1] = height .. "=" .. tostring(C.at(W, "WorldTextScreenY_v2"))
 			end
 		end
-		check("combat text variables, height at each of its 21 positions: (height - 40) / 5 x 0.00375 every time", #wrong == 0, table.concat(wrong, " "))
+		check("combat text variables, height at each of its 21 positions: (height - 40) / 5 x 0.00375 every time, set for the reload and not written", #wrong == 0 and #W.cvarWrites == 0, table.concat(wrong, " "))
 		local text = {}
 		for _, height in ipairs({ 0, 5, 35, 40, 45, 60, 100 }) do
 			W.ns.Set("combattext.height", height)
-			text[#text + 1] = W.cvars.WorldTextScreenY_v2
+			text[#text + 1] = C.at(W, "WorldTextScreenY_v2")
 		end
-		check("combat text variables, height 0, 5, 35, 40, 45, 60 and 100 are written as -0.03, -0.02625, -0.00375, 0.0, 0.00375, 0.015 and 0.045", table.concat(text, " ") == "-0.03 -0.02625 -0.00375 0.0 0.00375 0.015 0.045",
+		check("combat text variables, height 0, 5, 35, 40, 45, 60 and 100 are set as -0.03, -0.02625, -0.00375, 0.0, 0.00375, 0.015 and 0.045", table.concat(text, " ") == "-0.03 -0.02625 -0.00375 0.0 0.00375 0.015 0.045",
 			table.concat(text, " "))
 		check("combat text variables, every 5 points is the same step across the range", (function()
 			local steps = {}
 			for height = 0, 95, 5 do
 				W.ns.Set("combattext.height", height)
-				local low = tonumber(W.cvars.WorldTextScreenY_v2)
+				local low = tonumber(C.at(W, "WorldTextScreenY_v2"))
 				W.ns.Set("combattext.height", height + 5)
-				steps[#steps + 1] = tonumber(W.cvars.WorldTextScreenY_v2) - low
+				steps[#steps + 1] = tonumber(C.at(W, "WorldTextScreenY_v2")) - low
 			end
 			for _, step in ipairs(steps) do
 				if not near(step, 0.00375, 1e-9) then
@@ -15236,11 +15417,11 @@ TOC.guard(function()
 		for _, pair in ipairs({ { 0, "-0.0175" }, { 40, "0.0125" }, { 60, "0.0275" }, { 100, "0.0575" } }) do
 			W.ns.Set("combattext.crit", "same")
 			W.ns.Set("combattext.height", pair[1])
-			local plain = W.cvars.WorldTextScreenY_v2
+			local plain = C.at(W, "WorldTextScreenY_v2")
 			W.ns.Set("combattext.crit", "higher")
-			seen[#seen + 1] = W.cvars.WorldTextCritScreenY_v2 .. (W.cvars.WorldTextScreenY_v2 == plain and "" or "!")
+			seen[#seen + 1] = C.at(W, "WorldTextCritScreenY_v2") .. (C.at(W, "WorldTextScreenY_v2") == plain and "" or "!")
 			W.ns.Set("combattext.crit", "same")
-			seen[#seen + 1] = tostring(W.cvars.WorldTextCritScreenY_v2 == W.cvars.WorldTextScreenY_v2)
+			seen[#seen + 1] = tostring(C.at(W, "WorldTextCritScreenY_v2") == C.at(W, "WorldTextScreenY_v2"))
 		end
 		check("combat text variables, critical hits on Higher at heights 0, 40, 60 and 100: the row is -0.0175, 0.0125, 0.0275 and 0.0575, the height is unchanged by the choice, and Same height gives the same number",
 			table.concat(seen, " ") == "-0.0175 true 0.0125 true 0.0275 true 0.0575 true", table.concat(seen, " "))
@@ -15249,29 +15430,31 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = C.world()
 		W.ns.Set("combattext.size", 60)
-		local low = W.cvars.WorldTextScale_v2
+		local low = C.at(W, "WorldTextScale_v2")
 		W.ns.Set("combattext.size", 160)
-		check("combat text variables, size 60% and 160%: 0.6 and 1.6", low == "0.6" and W.cvars.WorldTextScale_v2 == "1.6", low .. " " .. W.cvars.WorldTextScale_v2)
+		check("combat text variables, size 60% and 160%: 0.6 and 1.6 for the reload", low == "0.6" and C.at(W, "WorldTextScale_v2") == "1.6", low .. " " .. C.at(W, "WorldTextScale_v2"))
 		W.ns.Set("combattext.spread", "tight")
-		local tight = W.cvars.WorldTextStartPosRandomness_v2
-		check("combat text variables, spread Tight: 0.0, with a record of the game's 1.0", tight == "0.0" and C.record(W, "WorldTextStartPosRandomness_v2") == "1.0 0.0", tight)
+		local tight = C.at(W, "WorldTextStartPosRandomness_v2")
+		check("combat text variables, spread Tight: 0.0 for the reload, with a record of the game's 1.0", tight == "0.0" and C.record(W, "WorldTextStartPosRandomness_v2") == "1.0 0.0", tight)
 		W.ns.Set("combattext.spread", "loose")
-		check("combat text variables, and back to Loose: 1.0 and no record left", W.cvars.WorldTextStartPosRandomness_v2 == "1.0" and C.record(W, "WorldTextStartPosRandomness_v2") == "none")
+		check("combat text variables, and back to Loose: 1.0 and no record left", C.at(W, "WorldTextStartPosRandomness_v2") == "1.0" and C.record(W, "WorldTextStartPosRandomness_v2") == "none")
 		W.ns.Set("combattext.movement", "up")
-		local up = W.cvars.WorldTextGravity_v2
-		check("combat text variables, movement Straight up: 0.0, with a record of the game's 0.500000", up == "0.0" and C.record(W, "WorldTextGravity_v2") == "0.500000 0.0", up)
+		local up = C.at(W, "WorldTextGravity_v2")
+		check("combat text variables, movement Straight up: 0.0 for the reload, with a record of the game's 0.500000", up == "0.0" and C.record(W, "WorldTextGravity_v2") == "0.500000 0.0", up)
 		W.ns.Set("combattext.movement", "fall")
-		check("combat text variables, and back to Rise and fall: 0.500000 and no record left", W.cvars.WorldTextGravity_v2 == "0.500000" and C.record(W, "WorldTextGravity_v2") == "none")
+		check("combat text variables, and back to Rise and fall: 0.500000 and no record left", C.at(W, "WorldTextGravity_v2") == "0.500000" and C.record(W, "WorldTextGravity_v2") == "none")
 		local before = #W.cvarWrites
+		local others = { C.at(W, "WorldTextScreenY_v2"), C.at(W, "WorldTextCritScreenY_v2"), C.at(W, "WorldTextStartPosRandomness_v2"), C.at(W, "WorldTextGravity_v2") }
 		local names = {}
 		for _, size in ipairs({ 130, 120, 110, 100, 90 }) do
-			local was = #W.cvarWrites
 			W.change("combattext.size", size)
-			names[#names + 1] = (#W.cvarWrites - was) .. W.cvarWrites[#W.cvarWrites].name
+			names[#names + 1] = C.at(W, "WorldTextScale_v2")
 		end
-		check("combat text variables, a slider dragged through five steps: one write to the variable it drives at each, and none to any other", table.concat(names, " ") == string.rep("1WorldTextScale_v2 ", 4) .. "1WorldTextScale_v2"
-			and #W.cvarWrites == before + 5, table.concat(names, " "))
-		check("combat text variables, and the last step leaves 0.9", W.cvars.WorldTextScale_v2 == "0.9" and C.record(W, "WorldTextScale_v2") == "1.000000 0.9")
+		local same = others[1] == C.at(W, "WorldTextScreenY_v2") and others[2] == C.at(W, "WorldTextCritScreenY_v2") and others[3] == C.at(W, "WorldTextStartPosRandomness_v2")
+			and others[4] == C.at(W, "WorldTextGravity_v2")
+		check("combat text variables, a slider dragged through five steps: the variable it drives follows each step for the reload, no other changes and nothing is written",
+			table.concat(names, " ") == "1.3 1.2 1.1 1.000000 0.9" and same and #W.cvarWrites == before, table.concat(names, " "))
+		check("combat text variables, and the last step leaves 0.9", C.at(W, "WorldTextScale_v2") == "0.9" and C.record(W, "WorldTextScale_v2") == "1.000000 0.9")
 	end)
 
 	TOC.guard(function()
@@ -15281,7 +15464,7 @@ TOC.guard(function()
 			W.ns.Set("combattext.gainSize", gain)
 			W.ns.Set("combattext.size", size)
 			C.hit(W, "nameplate1", "WOUND", "", 412)
-			return W.cvars[G.var]
+			return C.at(W, G.var)
 		end
 		local row
 		for _, page in ipairs(C.world().ns.PAGES) do
@@ -15301,11 +15484,11 @@ TOC.guard(function()
 			and row.tip == "Text the game draws near you, such as experience, alone and in a group. In a group with The game's own numbers over enemies, those take this size too." and row.needs == "source" and row.needsIn[1] == "front" and #row.needsIn == 1)
 		check("gainsize: the four choices in their words", table.concat(words, "|") == "own=Same as your text|smaller=Smaller than your text|game=The game's own size|enemy=Same as numbers over enemies", table.concat(words, "|"))
 		local W = C.world()
-		check("gainsize: before a hit at the defaults the variable holds 1.4", W.cvars[G.var] == "1.4" and C.wt(W) == C.picks, C.wt(W))
+		check("gainsize: before a hit at the defaults the variable is set to 1.4 for the reload", C.at(W, G.var) == "1.4" and C.wtNext(W) == C.picks and C.wt(W) == C.game, C.wtNext(W))
 		local text = W.slash("combat")
 		check("gainsize: /flatui combat names the choice before a hit", has(text, "Size of experience and other gains: Same as your text, not in use."), text)
 		C.hit(W, "nameplate1", "WOUND", "", 412)
-		check("gainsize: after the first hit at the defaults the variable holds the game's string and its record is gone", W.cvars[G.var] == "1.000000" and C.record(W, G.var) == "none", W.cvars[G.var] .. " " .. C.record(W, G.var))
+		check("gainsize: after the first hit at the defaults the variable holds the game's string and its record is gone", C.at(W, G.var) == "1.000000" and C.record(W, G.var) == "none", C.at(W, G.var) .. " " .. C.record(W, G.var))
 		check("gainsize: /flatui combat names the choice in use", has(W.slash("combat"), "WorldTextScale_v2: now 1.000000, default 1.000000, wanted 1.000000\nSize of experience and other gains: Same as your text.\n"), W.slash("combat"))
 		local named = {}
 		for _, choice in ipairs(row.choices) do
@@ -15314,34 +15497,34 @@ TOC.guard(function()
 		end
 		check("gainsize: /flatui combat names each of the four choices in the choice's own words", table.concat(named, " ") == "yes yes yes yes", table.concat(named, " "))
 		W.ns.Set("combattext.gainSize", "smaller")
-		check("gainsize: Smaller than your text writes 0.75", W.cvars[G.var] == "0.75" and C.record(W, G.var) == "1.000000 0.75", W.cvars[G.var])
+		check("gainsize: Smaller than your text sets 0.75 for the reload", C.at(W, G.var) == "0.75" and C.record(W, G.var) == "1.000000 0.75", C.at(W, G.var))
 		W.ns.Set("combattext.ownSize", 150)
-		check("gainsize: your text at 150 writes 1.125 with Smaller", W.cvars[G.var] == "1.125", W.cvars[G.var])
+		check("gainsize: your text at 150 sets 1.125 with Smaller", C.at(W, G.var) == "1.125", C.at(W, G.var))
 		W.ns.Set("combattext.gainSize", "own")
-		check("gainsize: your text at 150 writes 1.5 with Same as your text", W.cvars[G.var] == "1.5", W.cvars[G.var])
+		check("gainsize: your text at 150 sets 1.5 with Same as your text", C.at(W, G.var) == "1.5", C.at(W, G.var))
 		W.ns.Set("combattext.gainSize", "game")
-		check("gainsize: The game's own size writes the client's string with your text at 150", W.cvars[G.var] == "1.000000" and C.record(W, G.var) == "none", W.cvars[G.var])
+		check("gainsize: The game's own size writes the client's string with your text at 150", C.at(W, G.var) == "1.000000" and C.record(W, G.var) == "none", C.at(W, G.var))
 		W.ns.Set("combattext.gainSize", "enemy")
-		check("gainsize: Same as numbers over enemies writes Size, 1.4", W.cvars[G.var] == "1.4", W.cvars[G.var])
+		check("gainsize: Same as numbers over enemies sets Size, 1.4", C.at(W, G.var) == "1.4", C.at(W, G.var))
 		W.ns.Set("combattext.size", 200)
-		check("gainsize: and follows Size, 2.0", W.cvars[G.var] == "2.0", W.cvars[G.var])
+		check("gainsize: and follows Size, 2.0", C.at(W, G.var) == "2.0", C.at(W, G.var))
 		local H = C.world()
 		H.ns.Set("combattext.ownSize", 50)
 		H.ns.Set("combattext.gainSize", "smaller")
 		C.hit(H, "nameplate1", "WOUND", "", 412)
-		check("gainsize: a text of 50 with Smaller writes 0.375", H.cvars[G.var] == "0.375", H.cvars[G.var])
+		check("gainsize: a text of 50 with Smaller sets 0.375", C.at(H, G.var) == "0.375", C.at(H, G.var))
 		local A = C.world()
 		A.ns.Set("combattext.source", "game")
 		A.ns.Set("combattext.gainSize", "smaller")
 		C.hit(A, "nameplate1", "WOUND", "", 412)
-		check("gainsize: Numbers over enemies As the game has them: Size drives the variable whatever the choice holds", A.cvars[G.var] == "1.4", A.cvars[G.var])
+		check("gainsize: Numbers over enemies As the game has them: Size drives the variable whatever the choice holds", C.at(A, G.var) == "1.4", C.at(A, G.var))
 		local M = C.world(nil, { options = { ["combattext.whose"] = "mine" } })
 		M.ns.Set("combattext.gainSize", "smaller")
-		check("gainsize: Whose hits Every hit while you attack with no cast event: Size drives the variable", M.cvars[G.var] == "1.4", M.cvars[G.var])
+		check("gainsize: Whose hits Every hit while you attack with no cast event: Size drives the variable", C.at(M, G.var) == "1.4", C.at(M, G.var))
 		local O = C.world()
 		C.hit(O, "nameplate1", "WOUND", "", 412)
 		O.ns.Set("combattext.enabled", false)
-		check("gainsize: the page off puts the game's value back", O.cvars[G.var] == "1.000000" and C.record(O, G.var) == "none", O.cvars[G.var])
+		check("gainsize: the page off puts the game's value back", C.at(O, G.var) == "1.000000" and C.record(O, G.var) == "none", C.at(O, G.var))
 	end)
 
 	TOC.guard(function()
@@ -15353,13 +15536,13 @@ TOC.guard(function()
 		W.ns.Set("combattext.size", 80)
 		W.ns.Set("combattext.spread", "tight")
 		W.ns.Set("combattext.movement", "up")
-		local changed = C.wt(W) .. "|" .. C.rows(W)
-		check("combat text variables, every setting changed and the four switch rows written", changed == "-0.015,-0.0025,0.8,0.0,0.0|0000", changed)
+		local changed = C.wtNext(W) .. "|" .. C.next(W)
+		check("combat text variables, every setting changed and the four switch rows set for the reload", changed == "-0.015,-0.0025,0.8,0.0,0.0|0000" and #W.cvarWrites == 0, changed)
 		W.ns.Set("combattext.enabled", false)
-		check("combat text variables, the page off: all nine variables hold the remembered strings character for character, and the records are gone", C.wt(W) == C.game .. "" and C.rows(W) == "1111"
-			and W.env.FlatUIDB.cvars == nil, C.wt(W) .. "|" .. C.rows(W))
+		check("combat text variables, the page off: all nine variables keep the remembered strings character for character, nothing waits for the reload and the records are gone",
+			C.wtNext(W) == C.game .. "" and C.next(W) == "1111" and W.env.FlatUIDB.cvars == nil, C.wtNext(W) .. "|" .. C.next(W))
 		W.ns.Set("combattext.enabled", true)
-		check("combat text variables, and on again: the same values are written again", C.wt(W) .. "|" .. C.rows(W) == changed, C.wt(W) .. "|" .. C.rows(W))
+		check("combat text variables, and on again: the same values are set again", C.wtNext(W) .. "|" .. C.next(W) == changed, C.wtNext(W) .. "|" .. C.next(W))
 		for _, page in ipairs(W.ns.PAGES) do
 			if page.key == "combattext" or page.owner == "combattext" then
 				for _, item in ipairs(page) do
@@ -15369,52 +15552,58 @@ TOC.guard(function()
 				end
 			end
 		end
-		check("combat text variables, Reset page: the variables hold the values of the picks, and the size of the gains is the game's", C.wt(W) == "0.015,0.015,1.000000,1.0,0.500000" and C.rows(W) == "0000", C.wt(W))
+		check("combat text variables, Reset page: the variables are set to the values of the picks, and the size of the gains is the game's", C.wtNext(W) == "0.015,0.015,1.000000,1.0,0.500000" and C.next(W) == "0000", C.wtNext(W))
 	end)
 
 	TOC.guard(function()
-		local W = C.world({ combat = true }, nil, function(X)
-			X.cvarRefuseInCombat.WorldTextScale_v2 = true
-		end)
-		local note = "WorldTextScale_v2: the game refused 1.4."
+		local W = C.world({ combat = true })
 		W.ns.Set("combattext.height", 70)
 		W.ns.Set("combattext.spread", "tight")
-		check("combat text variables, a write refused in combat: the other variables are written, the status has the line once, and no record of that variable is left", C.wt(W) == "0.0225,0.0225,1.000000,0.0,0.500000"
-			and count(W.status(), note) == 1 and C.record(W, "WorldTextScale_v2") == "none", C.wt(W) .. " " .. W.status())
+		local set = C.wtNext(W) == "0.0225,0.0225,1.4,0.0,0.500000" and C.wt(W) == C.game and #W.cvarWrites == 0
+		W.fire("PLAYER_LOGOUT")
+		local fight = #W.cvarWrites
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("combat text variables, after combat: the variable holds 1.4 and the line is gone", W.cvars.WorldTextScale_v2 == "1.4" and not has(TOC.block(W, "combattext"), "the game refused") and C.record(W, "WorldTextScale_v2") == "1.000000 1.4",
-			W.status())
+		check("combat text variables, changes in a fight are set for the reload like any other, and neither a logout in the fight nor its end writes them", set and fight == 0 and #W.cvarWrites == 0,
+			C.wtNext(W))
 		local O = C.world(nil, nil, function(X)
 			X.cvarRefuse.WorldTextScale_v2 = true
 		end)
-		local writes = #O.cvarWrites
-		O.fire("PLAYER_REGEN_ENABLED")
 		O.ns.Set("combattext.height", 70)
-		check("combat text variables, a write refused out of combat: the line appears once, nothing waits for the end of combat and no record is left", count(O.status(), note) == 1 and writes == 2
-			and #O.cvarWrites == 4 and C.record(O, "WorldTextScale_v2") == "none", O.status())
-		O.ns.Set("combattext.enabled", false)
-		check("combat text variables, and with the page off the line is gone and the other variables are back", not has(TOC.block(O, "combattext"), "the game refused") and C.wt(O) == C.game, O.status())
+		O.fire("PLAYER_LOGOUT")
+		local note = "WorldTextScale_v2: the game refused 1.4."
+		local N = C.world({ cvars = O.cvars }, O.env.FlatUIDB, function(X)
+			X.cvarRefuse.WorldTextScale_v2 = true
+		end)
+		check("combat text variables, a variable the game refuses at the reload: the next session says so once, does not ask for it again that session and the others are in place",
+			count(N.status(), note) == 1 and N.ns.CVarQueued("WorldTextScale_v2") == nil and N.cvars.WorldTextScreenY_v2 == "0.0225" and C.wtNext(N) == "0.0225,0.0225,1.000000,1.0,0.500000"
+			and #N.cvarWrites == 0, N.status())
+		N.ns.Set("combattext.enabled", false)
+		check("combat text variables, and with the page off the line is gone and the other variables are set back for the reload", not has(TOC.block(N, "combattext"), "the game refused")
+			and C.wtNext(N) == C.game, N.status())
 	end)
 
 	TOC.guard(function()
-		local W = C.world(nil, nil, function(X)
+		local function clamp(X)
 			X.cvarClamp.WorldTextScale_v2 = function(value)
 				return tonumber(value) > 1.5 and "1.5" or value
 			end
-		end)
+		end
+		local O = C.world(nil, nil, clamp)
+		O.ns.Set("combattext.size", 160)
+		O.fire("PLAYER_LOGOUT")
+		local W = C.world({ cvars = O.cvars }, O.env.FlatUIDB, clamp)
 		local note = "WorldTextScale_v2: the game keeps 1.5 for 1.6."
-		W.ns.Set("combattext.size", 160)
-		check("combat text variables, the client keeps 1.5 when 1.6 is written: the status says so and the record's written value is 1.5", W.cvars.WorldTextScale_v2 == "1.5" and count(W.status(), note) == 1
-			and C.record(W, "WorldTextScale_v2") == "1.000000 1.5", W.status())
+		check("combat text variables, the client keeps 1.5 when the reload writes 1.6: the next session says so, the record's written value is 1.5 and nothing waits", W.cvars.WorldTextScale_v2 == "1.5"
+			and count(W.status(), note) == 1 and C.record(W, "WorldTextScale_v2") == "1.000000 1.5" and W.ns.CVarQueued("WorldTextScale_v2") == nil, W.status())
 		W.ns.Set("combattext.height", 50)
 		check("combat text variables, and after another change it is still the same line, not a refusal", count(W.status(), note) == 1 and not has(W.status(), "WorldTextScale_v2: the game refused") and C.record(W, "WorldTextScale_v2") == "1.000000 1.5",
 			W.status())
 		W.ns.Set("combattext.size", 150)
-		check("combat text variables, a size the game takes: the line is gone", W.cvars.WorldTextScale_v2 == "1.5" and not has(W.status(), "the game keeps"), W.status())
+		check("combat text variables, a size the game takes: the line is gone", C.at(W, "WorldTextScale_v2") == "1.5" and not has(W.status(), "the game keeps"), W.status())
 		W.ns.Set("combattext.size", 160)
 		W.ns.Set("combattext.enabled", false)
-		check("combat text variables, the page off puts the game's string back", W.cvars.WorldTextScale_v2 == "1.000000" and not has(W.status(), "the game keeps") and C.wt(W) == C.game, C.wt(W))
+		check("combat text variables, the page off sets the game's string back for the reload", C.at(W, "WorldTextScale_v2") == "1.000000" and not has(W.status(), "the game keeps") and C.wtNext(W) == C.game, C.wtNext(W))
 	end)
 
 	TOC.guard(function()
@@ -15423,14 +15612,14 @@ TOC.guard(function()
 		W.ns.Set("combattext.enabled", false)
 		check("combat text variables, the player changes to a profile whose page is off: every variable is back at its remembered string", C.wt(W) == C.game and W.env.FlatUIDB.cvars == nil)
 		W.ns.UseProfile("Default")
-		check("combat text variables, and back: the wanted values are written again", C.wt(W) == C.picks)
+		check("combat text variables, and back: the wanted values are set again for the reload", C.wtNext(W) == C.picks and #W.cvarWrites == 0)
 		W.ns.NewProfile("Far")
 		W.ns.Set("combattext.height", 80)
 		W.ns.Set("combattext.size", 100)
-		check("combat text variables, a profile with height 80 and size 100: 0.03 and the client's string for the size", W.cvars.WorldTextScreenY_v2 == "0.03" and W.cvars.WorldTextScale_v2 == "1.000000"
-			and C.record(W, "WorldTextScale_v2") == "none", C.wt(W))
+		check("combat text variables, a profile with height 80 and size 100: 0.03 and the client's string for the size", C.at(W, "WorldTextScreenY_v2") == "0.03" and C.at(W, "WorldTextScale_v2") == "1.000000"
+			and C.record(W, "WorldTextScale_v2") == "none", C.wtNext(W))
 		W.ns.UseProfile("Default")
-		check("combat text variables, and back to the first profile: the picks", C.wt(W) == C.picks and C.quiet(W), C.wt(W))
+		check("combat text variables, and back to the first profile: the picks", C.wtNext(W) == C.picks and C.quiet(W), C.wtNext(W))
 	end)
 
 	TOC.guard(function()
@@ -15440,7 +15629,8 @@ TOC.guard(function()
 		W.fire("PLAYER_REGEN_ENABLED")
 		check("combat text variables, a variable set by hand: entering the world and the end of combat leave it", W.cvars.WorldTextScreenY_v2 == "0.03")
 		W.ns.Set("combattext.spread", "tight")
-		check("combat text variables, and a change of Spread writes 0.015 again, with the hand's value remembered", W.cvars.WorldTextScreenY_v2 == "0.015" and C.record(W, "WorldTextScreenY_v2") == "0.03 0.015", C.wt(W))
+		check("combat text variables, and a change of Spread sets 0.015 again for the reload, with the hand's value remembered", C.at(W, "WorldTextScreenY_v2") == "0.015" and W.cvars.WorldTextScreenY_v2 == "0.03"
+			and C.record(W, "WorldTextScreenY_v2") == "0.03 0.015", C.wtNext(W))
 		W.ns.Set("combattext.enabled", false)
 		check("combat text variables, and the page off leaves the hand's value", W.cvars.WorldTextScreenY_v2 == "0.03" and W.cvars.WorldTextScale_v2 == "1.000000" and W.env.FlatUIDB.cvars == nil)
 	end)
@@ -15448,11 +15638,12 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = C.world()
 		W.fire("PLAYER_LOGOUT")
-		check("combat text variables, logout with three variables written: each holds its remembered string and the three records stay", C.wt(W) == C.game and C.record(W, "WorldTextScreenY_v2") == "0.0 0.015"
+		check("combat text variables, logout with three variables set for the reload: each is written, and the three records stay", C.wt(W) == C.picks and C.record(W, "WorldTextScreenY_v2") == "0.0 0.015"
 			and C.record(W, "WorldTextCritScreenY_v2") == "0.0 0.015" and C.record(W, "WorldTextScale_v2") == "1.000000 1.4", C.wt(W))
 		local N = C.world({ cvars = W.cvars }, W.env.FlatUIDB)
-		check("combat text variables, a new world from those saved tables: the wanted values are written at login and the remembered strings are unchanged", C.wt(N) == C.picks
-			and C.record(N, "WorldTextScreenY_v2") == "0.0 0.015" and C.record(N, "WorldTextScale_v2") == "1.000000 1.4" and has(N.slash("combat"), "At login: the game's own values"), N.slash("combat"))
+		check("combat text variables, a new world from those saved tables: the values are in place, nothing waits for the reload and the remembered strings are unchanged", C.wt(N) == C.picks
+			and C.wtNext(N) == C.picks and #N.cvarWrites == 0 and C.record(N, "WorldTextScreenY_v2") == "0.0 0.015" and C.record(N, "WorldTextScale_v2") == "1.000000 1.4"
+			and has(N.slash("combat"), "At login: the values written last session"), N.slash("combat"))
 		local function saved(options)
 			return { options = options or {}, cvars = { WorldTextScreenY_v2 = { game = "0.0", wrote = "0.015" }, WorldTextCritScreenY_v2 = { game = "0.0", wrote = "0.015" },
 				WorldTextScale_v2 = { game = "1.000000", wrote = "1.4" } } }
@@ -15461,7 +15652,11 @@ TOC.guard(function()
 		check("combat text variables, saved records with the written values still in place: login makes no write", #P.cvarWrites == 0 and C.wt(P) == C.picks and has(P.slash("combat"), "At login: the values written last session"),
 			P.slash("combat"))
 		local O = C.world({ cvars = { WorldTextScreenY_v2 = "0.015", WorldTextCritScreenY_v2 = "0.015", WorldTextScale_v2 = "1.4" } }, saved({ ["combattext.enabled"] = false }))
-		check("combat text variables, the page off and the records' written values in place: the module's own frame puts the remembered strings back at login", C.wt(O) == C.game and O.env.FlatUIDB.cvars == nil, C.wt(O))
+		check("combat text variables, the page off and the records' written values in place: the module's own frame sets the remembered strings back for the next reload at login", C.wtNext(O) == C.game
+			and C.wt(O) == C.picks and #O.cvarWrites == 0, C.wtNext(O))
+		local before = #O.cvarWrites
+		O.fire("PLAYER_LOGOUT")
+		check("combat text variables, the page off: the reload writes the remembered strings", before == 0 and C.wt(O) == C.game and #O.cvarWrites == 3, before .. " " .. C.wt(O))
 	end)
 
 	TOC.guard(function()
@@ -15469,10 +15664,14 @@ TOC.guard(function()
 		A.ns.NewProfile("Quiet")
 		A.ns.Set("combattext.enabled", false)
 		A.ns.UseProfile("Default")
+		A.fire("PLAYER_LOGOUT")
 		local db = A.env.FlatUIDB
 		db.profileOf["Bob - Realm"] = "Quiet"
 		local B = C.world({ character = "Bob - Realm", cvars = A.cvars }, db)
-		check("combat text variables, the first character with the page on and the second with it off: the second's login restores every variable", C.wt(A) == C.picks and C.wt(B) == C.game and B.env.FlatUIDB.cvars == nil, C.wt(B))
+		local back = C.wtNext(B) == C.game and C.wt(B) == C.picks and #B.cvarWrites == 0
+		B.fire("PLAYER_LOGOUT")
+		check("combat text variables, the first character with the page on and the second with it off: the second's login sets every variable back for its reload, which writes them",
+			C.wt(A) == C.picks and back and C.wt(B) == C.game, C.wt(B))
 	end)
 
 	TOC.guard(function()
@@ -15485,8 +15684,8 @@ TOC.guard(function()
 			return get(name)
 		end
 		V.ns.Set("combattext.height", 70)
-		check("combat text variables, the game withholds one variable: it is skipped, the others are written and nothing fails", V.cvars.WorldTextScreenY_v2 == "0.0225" and V.cvars.WorldTextScale_v2 == "1.4" and C.quiet(V)
-			and V.env.FlatUIDB.cvars.WorldTextScale_v2 ~= nil, C.trouble(V))
+		check("combat text variables, the game withholds one variable: it is skipped, the others are set for the reload and nothing fails", C.at(V, "WorldTextScreenY_v2") == "0.0225" and C.at(V, "WorldTextScale_v2") == "1.4"
+			and C.quiet(V) and V.env.FlatUIDB.cvars.WorldTextScale_v2 ~= nil, C.trouble(V))
 	end)
 
 	TOC.guard(function()
@@ -15507,7 +15706,9 @@ TOC.guard(function()
 				return get(name)
 			end
 		end)
-		check("combat text variables, a variable the game does not answer after the write: no record is left for it and nothing fails", C.record(W, "WorldTextScale_v2") == "none" and C.quiet(W), C.trouble(W))
+		W.fire("PLAYER_LOGOUT")
+		check("combat text variables, a variable the game does not answer after the reload's write: nothing fails and nothing waits for it", W.cvarFault == "silent" and W.ns.CVarQueued("WorldTextScale_v2") == nil
+			and C.quiet(W), C.trouble(W))
 	end)
 
 	TOC.guard(function()
@@ -16248,7 +16449,7 @@ TOC.guard(function()
 			check("scrolling: Outgoing: Scroll area takes the report of the target and leaves the nameplate's, so one enemy gives one copy: 412 in white, 35 high, at the handle to the right of the character",
 				viaPlate == nil and viaTarget ~= nil and viaTarget.text == "412" and C.colour(viaTarget) == "1,1,1" and viaTarget.textHeight == 35 and C.spot(viaTarget) == "CENTER BOTTOMLEFT 1130 510" and #S.addonFonts == 2,
 				C.spot(viaTarget))
-			check("scrolling: Outgoing: the first hit switches the game's rows for damage over enemies off, as the numbers over enemies do", C.rows(S) == "0000", C.rows(S))
+			check("scrolling: Outgoing: the first hit sets the game's rows for damage over enemies off for the reload, as the numbers over enemies do", C.next(S) == "0000", C.next(S))
 			C.draw(S, 0.95)
 			check("scrolling: Outgoing: Straight goes up 103.64 units in 0.95 seconds and not sideways", near(viaTarget.points[1][5], 510 + 240 * 0.95 / 2.2, 1e-9) and near(viaTarget.points[1][4], 1130), C.spot(viaTarget))
 			S.attackable.target = false
@@ -16361,7 +16562,7 @@ TOC.guard(function()
 			local Gs = world("scroll", { ["combattext.group"] = "game" })
 			Gs.grouped = true
 			local inGroup = C.hit(Gs, "target", "WOUND", "", 1)
-			check("scrolling: Scroll area in a group: the area shows the hit and the game's rows are still 0, since there are no numbers over enemies to hand to the game", inGroup ~= nil and C.rows(Gs) == "0000", C.rows(Gs))
+			check("scrolling: Scroll area in a group: the area shows the hit and the game's rows are still set to 0, since there are no numbers over enemies to hand to the game", inGroup ~= nil and C.next(Gs) == "0000", C.next(Gs))
 			local Gb = world("both", { ["combattext.group"] = "game" })
 			Gb.grouped = true
 			local mixed = C.hit(Gb, "nameplate1", "WOUND", "", 1)
@@ -16407,7 +16608,7 @@ TOC.guard(function()
 			check("scrolling: Both: a glancing hit has its word, grey, in the area, and the word after the number over the enemy", #words == 1 and words[1].shown and C.colour(words[1]) == "0.7,0.7,0.7", #words)
 			local Gr = world("scroll", { ["combattext.source"] = "game" })
 			C.hit(Gr, "target", "WOUND", "", 1)
-			check("scrolling: Scroll area with As the game has them: the game's rows for damage over enemies are 0 after the first hit, since the area repeats them", C.rows(Gr) == "0000", C.rows(Gr))
+			check("scrolling: Scroll area with As the game has them: the game's rows for damage over enemies are set to 0 for the reload after the first hit, since the area repeats them", C.next(Gr) == "0000", C.next(Gr))
 			local Sg = world("scroll", { ["combattext.source"] = "game", ["combattext.whose"] = "one" })
 			C.strike(Sg)
 			Sg.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
@@ -16657,15 +16858,14 @@ TOC.guard(function()
 			C.hit(T.B, "player", "HEAL", "", 1, 1)
 			C.hit(T.B, "player", "HEAL", "", 2, 1)
 			check("ctlook: of two mistakes in the player's text the status counts both and gives the first", has(T.B.status(), "Numbers in the Incoming scroll area that raised an error: 2. The first: first mistake"), T.B.status())
-			T.Q = C.world({ cvars = { enableFloatingCombatText = "1" } })
-			T.Q.cvarRefuse.enableFloatingCombatText = true
+			T.Q = C.world({ cvars = { enableFloatingCombatText = "0" } }, { options = {}, cvars = { enableFloatingCombatText = { game = "1", wrote = "0" } } })
 			T.Q.slash("combat reset")
 			T.kept = T.Q.env.FlatUIDB.cvars and T.Q.env.FlatUIDB.cvars.enableFloatingCombatText
-			T.Q.cvarRefuse.enableFloatingCombatText = nil
+			T.waits = T.Q.ns.CVarQueued("enableFloatingCombatText")
 			T.Q.cvars.enableFloatingCombatText = "1"
 			T.Q.slash("combat reset")
-			check("ctlook: /flatui combat reset drops the record of the game's text once the game's own value is back", T.kept ~= nil and (T.Q.env.FlatUIDB.cvars == nil or T.Q.env.FlatUIDB.cvars.enableFloatingCombatText == nil),
-				tostring(T.kept) .. " " .. tostring(T.Q.env.FlatUIDB.cvars and T.Q.env.FlatUIDB.cvars.enableFloatingCombatText))
+			check("ctlook: /flatui combat reset keeps the record of the game's text while its 1 waits for the reload, and drops it once the game's own value is back", T.kept ~= nil and T.waits == "1"
+				and (T.Q.env.FlatUIDB.cvars == nil or T.Q.env.FlatUIDB.cvars.enableFloatingCombatText == nil), tostring(T.kept) .. " " .. tostring(T.Q.env.FlatUIDB.cvars and T.Q.env.FlatUIDB.cvars.enableFloatingCombatText))
 			T.items = {}
 			for _, page in ipairs(T.W.ns.PAGES) do
 				if page.key == "combattext" or page.owner == "combattext" then
@@ -16739,20 +16939,24 @@ TOC.guard(function()
 				return C.world({ cvars = { enableFloatingCombatText = value } }, saved)
 			end
 			local W = world("1")
-			check("ctlook: with the game's text for the player on at login and Combat text for you on, the variable is written 0 and the 1 is remembered before the write", W.cvars.enableFloatingCombatText == "0"
-				and K.writes(W) == "0<1" and W.env.FlatUIDB.cvars.enableFloatingCombatText.game == "1" and W.env.FlatUIDB.cvars.enableFloatingCombatText.wrote == "0", K.writes(W))
+			check("ctlook: with the game's text for the player on at login and Combat text for you on, the variable is set to 0 for the reload, nothing is written and the 1 is remembered",
+				C.at(W, "enableFloatingCombatText") == "0" and W.cvars.enableFloatingCombatText == "1" and K.writes(W) == "" and W.env.FlatUIDB.cvars.enableFloatingCombatText.game == "1"
+				and W.env.FlatUIDB.cvars.enableFloatingCombatText.wrote == "0", K.writes(W))
 			W.ns.Set("combattext.own", "off")
 			check("ctlook: Off puts the 1 back and drops the record", W.cvars.enableFloatingCombatText == "1" and (W.env.FlatUIDB.cvars == nil or W.env.FlatUIDB.cvars.enableFloatingCombatText == nil), tostring(W.cvars.enableFloatingCombatText))
 			W.ns.Set("combattext.own", "take")
-			check("ctlook: and choosing it again writes 0 once more, with the 1 remembered again", W.cvars.enableFloatingCombatText == "0" and K.writes(W) == "0<1,1<1,0<1", K.writes(W))
+			check("ctlook: and choosing it again sets 0 once more for the reload, with the 1 remembered again", C.at(W, "enableFloatingCombatText") == "0" and K.writes(W) == ""
+				and W.env.FlatUIDB.cvars.enableFloatingCombatText.game == "1", K.writes(W))
 			W.ns.Set("combattext.enabled", false)
 			check("ctlook: the page off puts the 1 back", W.cvars.enableFloatingCombatText == "1" and (W.env.FlatUIDB.cvars == nil or W.env.FlatUIDB.cvars.enableFloatingCombatText == nil))
 			W.ns.Set("combattext.enabled", true)
 			W.fire("PLAYER_LOGOUT")
 			local rec = W.env.FlatUIDB.cvars and W.env.FlatUIDB.cvars.enableFloatingCombatText
-			check("ctlook: logout puts the 1 back and the record stays for the next login", W.cvars.enableFloatingCombatText == "1" and rec ~= nil and rec.game == "1" and rec.wrote == "0", tostring(W.cvars.enableFloatingCombatText))
+			check("ctlook: logout writes the 0 once, with the 1 remembered before the write, and the record stays for the next login", W.cvars.enableFloatingCombatText == "0" and K.writes(W) == "0<1" and rec ~= nil
+				and rec.game == "1" and rec.wrote == "0", tostring(W.cvars.enableFloatingCombatText))
 			local N = C.world({ cvars = { enableFloatingCombatText = W.cvars.enableFloatingCombatText } }, W.env.FlatUIDB)
-			check("ctlook: and the next login writes 0 again, with the same 1 remembered", N.cvars.enableFloatingCombatText == "0" and N.env.FlatUIDB.cvars.enableFloatingCombatText.game == "1", tostring(N.cvars.enableFloatingCombatText))
+			check("ctlook: and the next login finds the 0 in place, writes nothing and keeps the same 1 remembered", N.cvars.enableFloatingCombatText == "0" and K.writes(N) == ""
+				and N.ns.CVarQueued("enableFloatingCombatText") == nil and N.env.FlatUIDB.cvars.enableFloatingCombatText.game == "1", tostring(N.cvars.enableFloatingCombatText))
 			local Z = world("0")
 			check("ctlook: with the variable at 0 at login nothing is written to it and nothing is remembered", K.writes(Z) == "" and Z.cvars.enableFloatingCombatText == "0" and (Z.env.FlatUIDB.cvars == nil or Z.env.FlatUIDB.cvars.enableFloatingCombatText == nil))
 			C.hit(Z, "player", "WOUND", "", 5, 1)
@@ -16760,35 +16964,51 @@ TOC.guard(function()
 			check("ctlook: /flatui combat reset makes no write to it", K.writes(Z) == "" and Z.cvars.enableFloatingCombatText == "0")
 			local R = world("1")
 			local said = R.slash("combat reset")
-			check("ctlook: /flatui combat reset with the game's text on before: the page goes off, the 1 is back, the line for the variable is not in what it printed and no record is left",
-				R.cvars.enableFloatingCombatText == "1" and not has(said, "enableFloatingCombatText") and said == "Place combat numbers: off. The game's defaults are back, except Scrolling Combat Text for Self, which stays as you have it." and (R.env.FlatUIDB.cvars == nil or R.env.FlatUIDB.cvars.enableFloatingCombatText == nil), said)
-			local Q = world("1")
-			Q.cvarRefuse.enableFloatingCombatText = true
+			check("ctlook: /flatui combat reset with the game's text on before: the page goes off, the 1 stays, the line for the variable is not in what it printed and no record is left",
+				R.cvars.enableFloatingCombatText == "1" and R.ns.CVarQueued("enableFloatingCombatText") == nil and not has(said, "enableFloatingCombatText")
+				and said == "Place combat numbers: off. The game's defaults come back at the next reload out of a fight, except Scrolling Combat Text for Self, which stays as you have it."
+				and (R.env.FlatUIDB.cvars == nil or R.env.FlatUIDB.cvars.enableFloatingCombatText == nil), said)
+			local Q0 = world("1")
+			Q0.fire("PLAYER_LOGOUT")
+			local function refusing(X)
+				X.cvarRefuse.enableFloatingCombatText = true
+				X.cvarRefuse.WorldTextScale_v2 = true
+			end
+			local Q = C.world({ cvars = { enableFloatingCombatText = Q0.cvars.enableFloatingCombatText, WorldTextScale_v2 = Q0.cvars.WorldTextScale_v2 } }, Q0.env.FlatUIDB, refusing)
+			local waits = Q.ns.CVarQueued("enableFloatingCombatText") == nil
 			Q.slash("combat reset")
+			waits = waits and Q.ns.CVarQueued("enableFloatingCombatText") == "1" and Q.ns.CVarQueued("WorldTextScale_v2") == "1.000000"
+			Q.fire("PLAYER_LOGOUT")
 			local kept = Q.env.FlatUIDB.cvars and Q.env.FlatUIDB.cvars.enableFloatingCombatText
-			check("ctlook: and when the game refuses that write, the remembered 1 is kept until it is back", Q.cvars.enableFloatingCombatText == "0" and kept ~= nil and kept.game == "1", tostring(Q.cvars.enableFloatingCombatText))
-			local Q2 = world("1")
-			local scale = Q2.env.FlatUIDB.cvars and Q2.env.FlatUIDB.cvars.WorldTextScale_v2
-			Q2.cvarRefuse.enableFloatingCombatText = true
-			Q2.cvarRefuse.WorldTextScale_v2 = true
-			Q2.slash("combat reset")
-			local left = Q2.env.FlatUIDB.cvars
-			check("ctlook: and it keeps no other record: a variable of the numbers over enemies, written at the login at 1.4, that the game refused to put back is dropped", scale ~= nil and scale.wrote == "1.4" and Q2.cvars.WorldTextScale_v2 == "1.4"
-				and left ~= nil and left.enableFloatingCombatText ~= nil and left.WorldTextScale_v2 == nil, tostring(scale and scale.wrote) .. " " .. tostring(Q2.cvars.WorldTextScale_v2) .. " " .. tostring(left and left.WorldTextScale_v2))
+			check("ctlook: and when the game refuses to put the 1 back at the reload, the remembered 1 is kept until it is back", waits and Q.cvars.enableFloatingCombatText == "0" and kept ~= nil and kept.game == "1",
+				tostring(Q.cvars.enableFloatingCombatText))
+			local left = Q.env.FlatUIDB.cvars
+			check("ctlook: and the variable of the numbers over enemies that reset set back keeps its record too, as the game refused it: written at 1.4, the game's 1.000000 remembered",
+				Q0.cvars.WorldTextScale_v2 == "1.4" and Q.cvars.WorldTextScale_v2 == "1.4" and left ~= nil and left.WorldTextScale_v2 ~= nil and left.WorldTextScale_v2.game == "1.000000",
+				tostring(Q.cvars.WorldTextScale_v2) .. " " .. tostring(left and left.WorldTextScale_v2))
 			local U = world("1")
 			U.cvarFault = "secret"
 			U.slash("combat reset")
 			local held = U.env.FlatUIDB.cvars and U.env.FlatUIDB.cvars.enableFloatingCombatText
 			check("ctlook: /flatui combat reset keeps the remembered 1 when the game does not say what the variable holds now", held ~= nil and held.game == "1", tostring(held))
-			Q.cvarRefuse.enableFloatingCombatText = nil
-			Q.fire("PLAYER_LOGIN")
-			check("ctlook: the next time the module's own frame looks at the variables the 1 is written back and the record goes", Q.cvars.enableFloatingCombatText == "1" and (Q.env.FlatUIDB.cvars == nil or Q.env.FlatUIDB.cvars.enableFloatingCombatText == nil),
-				tostring(Q.cvars.enableFloatingCombatText))
+			local Q2 = C.world({ cvars = { enableFloatingCombatText = Q.cvars.enableFloatingCombatText } }, Q.env.FlatUIDB)
+			local note = has(Q2.status(), "enableFloatingCombatText: the game refused 1.") and Q2.ns.CVarQueued("enableFloatingCombatText") == nil
+			Q2.fire("PLAYER_LOGOUT")
+			local Q3 = C.world({ cvars = { enableFloatingCombatText = Q2.cvars.enableFloatingCombatText } }, Q2.env.FlatUIDB)
+			local again = Q3.ns.CVarQueued("enableFloatingCombatText") == "1"
+			Q3.fire("PLAYER_LOGOUT")
+			local Q4 = C.world({ cvars = { enableFloatingCombatText = Q3.cvars.enableFloatingCombatText } }, Q3.env.FlatUIDB)
+			check("ctlook: the session after the refusal says so and does not ask again, the one after it asks again, its reload writes the 1 back and the next login drops the record",
+				note and again and Q3.cvars.enableFloatingCombatText == "1" and Q4.cvars.enableFloatingCombatText == "1"
+				and (Q4.env.FlatUIDB.cvars == nil or Q4.env.FlatUIDB.cvars.enableFloatingCombatText == nil), tostring(Q3.cvars.enableFloatingCombatText))
 			local T = world("0")
 			T.setCVarByPlayer("enableFloatingCombatText", "1")
-			check("ctlook: the game's text ticked during the session: the status says the game kept it on, the numbers may show twice and /reload unticks it", has(T.status(), "Scrolling Combat Text for Self is ticked in the game's options and the game kept it on, so your numbers may show twice. /reload unticks it."), T.status())
+			check("ctlook: the game's text ticked during the session: the status says it is ticked and the numbers may show twice until the next reload, which unticks it", has(T.status(), "Scrolling Combat Text for Self is ticked in the game's options, so your numbers may show twice until the next reload, which unticks it."), T.status())
 			T.ns.Set("combattext.partial", "off")
-			check("ctlook: and the next change of a setting writes 0 again and takes the line away", T.cvars.enableFloatingCombatText == "0" and not has(T.status(), "Scrolling Combat Text for Self"), T.status())
+			check("ctlook: and the next change of a setting keeps the 0 set for the reload and the line until then", C.at(T, "enableFloatingCombatText") == "0" and T.cvars.enableFloatingCombatText == "1"
+				and has(T.status(), "Scrolling Combat Text for Self is ticked"), T.status())
+			T.fire("PLAYER_LOGOUT")
+			check("ctlook: and the reload writes 0 and takes the line away", T.cvars.enableFloatingCombatText == "0" and not has(T.status(), "Scrolling Combat Text for Self"), T.status())
 			local O = world("1")
 			O.ns.Set("combattext.own", "off")
 			O.setCVarByPlayer("enableFloatingCombatText", "1")
@@ -17074,30 +17294,32 @@ TOC.guard(function()
 			local W = F.world()
 			check("ctfriend: before a friendly number the game's healing row is not written", F.heal(W) == 0 and W.cvars[F.HEAL] == "1")
 			local damage = C.hit(W, "nameplate1", "WOUND", "", 4)
-			check("ctfriend: a friendly number writes the healing row \"0\" once and remembers \"1\"", damage ~= nil and W.cvars[F.HEAL] == "0" and F.heal(W) == 1 and W.env.FlatUIDB.cvars[F.HEAL].game == "1", W.cvars[F.HEAL])
+			check("ctfriend: a friendly number sets the healing row \"0\" for the reload, writes nothing and remembers \"1\"", damage ~= nil and C.at(W, F.HEAL) == "0" and W.cvars[F.HEAL] == "1" and F.heal(W) == 0
+				and W.env.FlatUIDB.cvars[F.HEAL].game == "1", C.at(W, F.HEAL))
 			W.change("combattext.friendHeal", "Healing you do")
 			check("ctfriend: Healing you do puts the row back and shows no heal", W.cvars[F.HEAL] == "1" and C.say(W, "nameplate1", "HEAL", "", 8) == "none")
 			W.change("combattext.friendHeal", "Healing they take from anyone")
-			check("ctfriend: and Healing they take from anyone writes it again", W.cvars[F.HEAL] == "0")
+			check("ctfriend: and Healing they take from anyone sets it again", C.at(W, F.HEAL) == "0")
 			W.change("combattext.friend", "Off")
 			check("ctfriend: Where friendly numbers show Off puts it back", W.cvars[F.HEAL] == "1" and (W.env.FlatUIDB.cvars == nil or W.env.FlatUIDB.cvars[F.HEAL] == nil))
 			W.change("combattext.friend", "Both")
-			check("ctfriend: and Both writes it again", W.cvars[F.HEAL] == "0")
+			check("ctfriend: and Both sets it again", C.at(W, F.HEAL) == "0")
 			W.change("combattext.enabled", false)
 			check("ctfriend: the page off puts it back", W.cvars[F.HEAL] == "1")
 			W.change("combattext.enabled", true)
-			check("ctfriend: and on again writes it", W.cvars[F.HEAL] == "0")
+			check("ctfriend: and on again sets it", C.at(W, F.HEAL) == "0")
 			W.change("combattext.friend", "Off")
 			check("ctfriend: Where friendly numbers show Off takes the friendly numbers off the screen", C.shownCount(W) == 0)
 			W.change("combattext.friend", "Both")
 			W.fire("PLAYER_LOGOUT")
-			check("ctfriend: logout puts it back", W.cvars[F.HEAL] == "1")
+			check("ctfriend: logout writes the healing row \"0\" once", W.cvars[F.HEAL] == "0" and F.heal(W) == 1)
 			local R = F.world()
 			C.hit(R, "nameplate1", "WOUND", "", 4)
 			R.slash("combat reset")
 			check("ctfriend: /flatui combat reset writes the game's default for it", R.cvars[F.HEAL] == "1" and has(R.slash("combat"), F.HEAL .. ": now 1, default 1, wanted no change"), R.slash("combat"))
 			local L = F.world({ options = {}, cvars = { [F.HEAL] = { game = "1", wrote = "0" } } })
-			check("ctfriend: a record of the row left by an earlier session counts as a friendly number shown: the row is \"0\" from login", L.cvars[F.HEAL] == "0" and has(L.status(), "Numbers over friendly units: 0 shown."), L.cvars[F.HEAL])
+			check("ctfriend: a record of the row left by an earlier session counts as a friendly number shown: the row is set to \"0\" from login", C.at(L, F.HEAL) == "0"
+				and has(L.status(), "Numbers over friendly units: 0 shown."), C.at(L, F.HEAL))
 			local D = F.world({ options = { ["combattext.friendHeal"] = "done" } })
 			C.hit(D, "nameplate1", "WOUND", "", 4)
 			check("ctfriend: Healing you do never writes the row and shows no heal", D.cvars[F.HEAL] == "1" and F.heal(D) == 0 and C.say(D, "nameplate1", "HEAL", "", 9) == "none")
@@ -17431,35 +17653,12 @@ end)
 TOC.guard(function()
 	local W = newWorld()
 	W.login()
-	check("panel: a category with a subcategory for every other page, registered once", W.registered ~= nil and W.registered.name == "Flat UI" and #W.categories == #PAGE_LABELS + 1 and #W.registered.children == #PAGE_LABELS)
-	local names = {}
-	for i, child in ipairs(W.registered.children) do
-		names[i] = child.name
-	end
-	check("panel: subcategory names", table.concat(names, ",") == table.concat(PAGE_LABELS, ","), table.concat(names, ","))
-	check("panel: one control for each setting and each section header", #W.controls == COUNT.controls, #W.controls)
-	local categories = { W.registered, unpack(W.registered.children) }
-	local registered = {}
-	for index, page in ipairs(PAGES) do
-		if index == 1 or (not page.panelOnly and page.built) then
-			registered[#registered + 1] = page
-		end
-	end
-	check("panel: a page of the window's own is not in the game's options", #categories == #registered and W.layouts[categories[#registered + 1]] == nil)
-	for index, page in ipairs(registered) do
-		local list = W.layouts[categories[index]]
-		local rows = {}
+	check("panel: the game's options have Flat UI's one page and no row of its settings", W.registered ~= nil and W.registered.name == "Flat UI" and #W.categories == 1
+		and W.canvas ~= nil and W.canvas[W.registered] ~= nil and #W.controls == 0 and next(W.settings) == nil, #W.categories .. " " .. #W.controls)
+	for _, page in ipairs(PAGES) do
 		for _, row in ipairs(page.rows) do
-			if type(row) == "string" or row.shown then
-				rows[#rows + 1] = row
-			end
-		end
-		check("panel: " .. page.key .. " has " .. #rows .. " entries", #list == #rows, #list)
-		for i, row in ipairs(rows) do
-			local init = list[i]
-			if type(row) == "string" then
-				check("panel: " .. page.key .. " section " .. row, init and init.kind == "header" and init.data.name == row, init and init.kind)
-			else
+			if type(row) == "table" and row.shown then
+				local init = W.control(row.path)
 				local setting = init and init.data and init.data.setting
 				local ok = init and init.kind == CONTROL_KIND[row.kind] and setting and setting:GetName() == row.label and setting:GetVariableType() == VAR_TYPE[row.kind]
 					and setting:GetVariable() == "FLATUI_" .. row.path:upper():gsub("%.", "_") and init.data.tooltip == row.tip
@@ -17468,17 +17667,8 @@ TOC.guard(function()
 					if row.kind == "number" then
 						local o = init.data.options
 						check("panel: " .. row.path .. " slider from " .. row.min .. " to " .. row.max .. " by " .. row.step,
-							o.minValue == row.min and o.maxValue == row.max and near(o.steps, (row.max - row.min) / row.step) and o.formatters and o.formatters[2] ~= nil
+							o.minValue == row.min and o.maxValue == row.max and near(o.steps, (row.max - row.min) / row.step)
 							and setting:GetDefaultValue() == row.default and setting:GetValue() == row.default, o.steps)
-						local format = o.formatters and o.formatters[2]
-						local shown = {}
-						if type(format) == "function" then
-							for k = 0, (row.max - row.min) / row.step do
-								local v = row.min + k * row.step
-								shown[#shown + 1] = (format(v) == v .. (row.unit or "")) and "" or (v .. " shows " .. tostring(format(v)))
-							end
-						end
-						check("panel: " .. row.path .. " shows every position with the unit '" .. (row.unit or "") .. "'", type(format) == "function" and table.concat(shown) == "", table.concat(shown, "; "))
 					elseif row.kind == "choice" then
 						local list2 = init.data.options()
 						local labels, values = {}, {}
@@ -17522,7 +17712,7 @@ TOC.guard(function()
 		end
 		return table.concat(list, "; ")
 	end
-	local predicateBad, cvarBad = {}, {}
+	local chainBad = {}
 	for _, row in ipairs(ALL) do
 		local chain = {}
 		local needs = row.needs
@@ -17533,39 +17723,17 @@ TOC.guard(function()
 		if row.live ~= true and row.page ~= "general" and row.path ~= row.page .. ".enabled" then
 			chain[#chain + 1] = row.page .. ".enabled"
 		end
-		local control = W.control(row.path) or { predicates = {}, cvars = {} }
 		if not W.ns.RowShown(row.path) then
 			chain = {}
 		end
-		if #control.predicates ~= #chain then
-			predicateBad[#predicateBad + 1] = row.path .. " has " .. #control.predicates .. ", wants " .. #chain
-		end
-		local want, got = {}, { unpack(control.cvars) }
-		for i, path in ipairs(chain) do
-			want[i] = W.variable(path)
-		end
-		table.sort(want)
-		table.sort(got)
-		if table.concat(got, ",") ~= table.concat(want, ",") then
-			cvarBad[#cvarBad + 1] = row.path .. " looks at " .. table.concat(got, ",") .. ", wants " .. table.concat(want, ",")
+		local asked = W.waitsFor(row.path)
+		table.sort(chain)
+		table.sort(asked)
+		if table.concat(asked, ",") ~= table.concat(chain, ",") then
+			chainBad[#chainBad + 1] = row.path .. " waits for " .. table.concat(asked, ",") .. ", wants " .. table.concat(chain, ",")
 		end
 	end
-	check("needs: each control has one predicate for its area and one for each setting in its chain, none for a page's own switch", #predicateBad == 0, table.concat(predicateBad, "; "))
-	check("needs: and looks again when the setting of each of them changes", #cvarBad == 0, table.concat(cvarBad, "; "))
-	local registered = true
-	for _, init in ipairs(W.controls) do
-		for _, cvar in ipairs(init.cvars) do
-			registered = registered and W.settings[cvar] ~= nil
-		end
-	end
-	check("needs: every variable a control looks at is a registered setting", registered)
-	local headerPredicates = 0
-	for _, init in ipairs(W.controls) do
-		if init.kind == "header" then
-			headerPredicates = headerPredicates + #init.predicates + #init.cvars
-		end
-	end
-	check("needs: section headers have no predicate and look at nothing", headerPredicates == 0)
+	check("needs: each row of the window waits for its area and for each setting in its chain, a page's own switch for none", #chainBad == 0, table.concat(chainBad, "; "))
 	check("needs: everything usable at the defaults except the scale", mismatches(W) == "" and not W.enabled("general.scale") and W.enabled("nameplates.targetColour"), mismatches(W))
 	W.change("general.scaleOn", true)
 	check("needs: the scale slider is usable when the custom scale is on", W.enabled("general.scale") and mismatches(W) == "", mismatches(W))
@@ -17618,20 +17786,31 @@ TOC.guard(function()
 		W.change(area .. ".enabled", true)
 		check("needs: " .. area .. " on again", mismatches(W) == "")
 	end
-	W.change("nameplates.health", false)
-	W.change("actionbars.crop", 3)
-	W.change("general.border", "ff336699")
-	W.change("swing.outline", "Whole timer")
-	W.change("nameplates.level", "Default")
-	W.defaults()
-	local wrong = {}
-	for _, row in ipairs(ALL) do
-		if row.live ~= true and W.ns.Get(row.path) ~= row.default then
-			wrong[#wrong + 1] = row.path
+	clean(W, "panel use")
+end)
+
+TOC.guard(function()
+	local W = newWorld({ saved = { options = { ["general.handsOff"] = false } } })
+	local calls = {}
+	for name, fn in pairs(W.env.Settings) do
+		if type(fn) == "function" then
+			W.env.Settings[name] = function(...)
+				calls[name] = (calls[name] or 0) + 1
+				return fn(...)
+			end
 		end
 	end
-	check("panel: the Defaults button restores every setting", #wrong == 0, table.concat(wrong, " "))
-	clean(W, "panel use")
+	W.login()
+	local others = {}
+	for name, n in pairs(calls) do
+		if name ~= "RegisterCanvasLayoutCategory" and name ~= "RegisterAddOnCategory" then
+			others[#others + 1] = name .. " x" .. n
+		end
+	end
+	table.sort(others)
+	check("options: with Leave the game's action bars alone off, the game's options get only Flat UI's one page and no Settings row", W.ns.Get("general.handsOff") == false
+		and calls.RegisterCanvasLayoutCategory == 1 and calls.RegisterAddOnCategory == 1 and #others == 0 and #W.categories == 1 and W.canvas[W.registered] ~= nil and #W.controls == 0
+		and next(W.settings) == nil and #W.errors == 0, table.concat(others, ", "))
 end)
 
 TOC.guard(function()
@@ -17670,32 +17849,28 @@ end)
 TOC.guard(function()
 	local W = newWorld()
 	W.login()
-	check("slash: options opens the page in the game's options", W.slash("options") == "" and W.opened == W.registered.id, tostring(W.opened))
-	W.opened = nil
-	check("slash: options leaves the window alone", W.slash("options") == "" and W.opened == W.registered.id and #W.violations == 0 and #W.errors == 0)
-	W.opened = nil
-	check("slash: any case, spaces around", W.slash("  OPTIONS  ") == "" and W.opened == W.registered.id)
+	local opened, shown = 0, false
+	W.ns.OpenPanel = function() opened, shown = opened + 1, not shown return shown end
+	W.ns.PanelShown = function() return shown end
+	check("slash: options opens Flat UI's own window and says where its page in the game's options is", W.slash("options") == TOC.optionsLine and opened == 1 and shown and W.opened == nil, opened .. " " .. tostring(W.opened))
+	check("slash: options again leaves the window open", W.slash("options") == TOC.optionsLine and opened == 1 and shown and W.opened == nil and #W.violations == 0 and #W.errors == 0)
+	check("slash: any case, spaces around", W.slash("  OPTIONS  ") == TOC.optionsLine and opened == 1 and shown and W.opened == nil)
+	shown = false
 	W.combat = true
-	W.opened = nil
-	check("slash: in combat it says the options open after combat, prints no status, and does not open", W.slash("options") == "Flat UI: the game's options open after the fight."
-		and W.slash("  OPTIONS  ") == "Flat UI: the game's options open after the fight." and W.opened == nil, W.slash("options"))
+	check("slash: in combat it opens the window too, says the same, prints no status and opens no page of the game's", W.slash("options") == TOC.optionsLine
+		and W.slash("  OPTIONS  ") == TOC.optionsLine and opened == 2 and shown and W.opened == nil, W.slash("options"))
 	check("slash: status", has(W.slash("status"), "Action bars: on, 118 styled") and count(W.slash("status"), "\n") == #W.ns.StatusLines() - 1, W.slash("status"))
 	W.combat = false
 	W.out = {}
 	W.fire("PLAYER_REGEN_ENABLED")
-	check("slash: the options asked for in combat open once as the fight ends", W.opened == W.registered.id and #W.out == 0, tostring(W.opened))
-	W.opened = nil
-	W.fire("PLAYER_REGEN_ENABLED")
-	check("slash: and not again at the next fight's end", W.opened == nil, tostring(W.opened))
-	check("slash: out of combat it opens again", W.slash("options") == "" and W.opened == W.registered.id)
-	W.opened = nil
+	check("slash: the fight's end opens nothing more", W.opened == nil and opened == 2 and #W.out == 0, tostring(W.opened))
 	check("slash: status in any case", has(W.slash(" Status "), "Cast bars: on, 5 styled"))
 	check("slash: help: the lines of the command, then the help each module registers, in the order of the modules", W.slash("help") == TOC.allHelp(W) and W.slash(" ? ") == TOC.allHelp(W), W.slash("help"))
-	W.env.Settings.OpenToCategory = function() end
-	W.env.SettingsPanel.shown = false
-	check("slash: the panel did not open, so the status is printed", has(W.slash("options"), TOC.head(1)))
-	W.env.Settings.OpenToCategory = function() error("blocked") end
-	check("slash: opening raised, so the status is printed", has(W.slash("options"), "Cast bars: on, 5 styled") and #W.violations == 0)
+	W.ns.OpenPanel = function() error("no window", 0) end
+	shown = false
+	local errors = #W.errors
+	check("slash: /flatui with a window that raises reports it and prints the status", has(W.slash(""), TOC.head(1)) and #W.errors == errors + 1 and W.errors[#W.errors] == "no window" and #W.violations == 0)
+	check("slash: options with a window that raises reports it and still says where the page is", W.slash("options") == TOC.optionsLine and #W.errors == errors + 2 and W.opened == nil and #W.violations == 0)
 end)
 
 TOC.guard(function()
@@ -17707,7 +17882,7 @@ TOC.guard(function()
 	check("migration: the thickness", o["general.thickness"] == 2 and W.ns.Get("general.thickness") == 2)
 	local db = W.env.FlatUIDB
 	check("migration: the old keys are gone", db.nameplates == nil and db.actionbars == nil and db.resource == nil and db.swing == nil and db.castbars == nil and db.thickness == nil)
-	check("migration: status", has(W.status(), TOC.head(2) .. "\nNameplates: off\nFlash as you change target: off (it needs Health bar border and Target and focus border), 0 flashes played, 0 plates waited for the end of a fight for theirs.\nTarget mark: off, 0 targets marked so far, in a fight too.\nCombat text: on\nNumbers in front of nameplates: waiting for the first hit. The game's numbers show until then.\nWhose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: 0.\nOutgoing scroll area: 0 shown.\nNumbers over friendly units: waiting for the first hit. The game's healing numbers show until then.\nShields over friendly units show in the game's own numbers.\nCombat text for you: 0 shown.\nLow health warning: under 20% health, under 20% mana, only in a fight.\nAction bars: on, 118 styled\nPersonal resource display: off\nYour buffs: on\nSwing timers: off\nCast bars: off"), W.status())
+	check("migration: status", has(W.status(), TOC.head(2) .. "\nNameplates: off\nFlash as you change target: off (it needs Health bar border and Target and focus border), 0 flashes played, 0 plates waited for the end of a fight for theirs.\nTarget mark: off, 0 targets marked so far, in a fight too.\nCombat text: on\nNumbers in front of nameplates: waiting for the first hit. The game's numbers show until the reload after it.\nWhose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: 0.\nOutgoing scroll area: 0 shown.\nNumbers over friendly units: waiting for the first hit. The game's healing numbers show until the reload after it.\nShields over friendly units show in the game's own numbers.\nCombat text for you: 0 shown.\nLow health warning: under 20% health, under 20% mana, only in a fight.\nAction bars: on, 118 styled\nPersonal resource display: off\nYour buffs: on\nSwing timers: off\nCast bars: off"), W.status())
 	check("migration: the panel shows the migrated values", W.control("nameplates.enabled").data.setting:GetValue() == false and W.control("general.thickness").data.setting:GetValue() == 2)
 	clean(W, "migration")
 	local W2 = newWorld({ saved = db })
@@ -18288,7 +18463,7 @@ TOC.guard(function()
 		W.hooks .. " " .. table.concat(otherHooks, " "))
 	check("off: swing timers untouched", W.swing.SwingTimerMainHandFrame.Border.shown and W.state(W.swing.SwingTimerMainHandFrame.StatusBar) == "." and W.state(W.swing.SwingTimerMainHandFrame.timer) == ".")
 	check("off: the rest still styled, at the saved thickness", ringed(W, W.holderOn(W.cast.PlayerCastingBarFrame.bar), 2) and ringed(W, W.holderOn(W.prd.power[1]), 2))
-	check("off: status", has(W.status(), TOC.head(2) .. "\nNameplates: off\nFlash as you change target: off (it needs Health bar border and Target and focus border), 0 flashes played, 0 plates waited for the end of a fight for theirs.\nTarget mark: off, 0 targets marked so far, in a fight too.\nCombat text: on\nNumbers in front of nameplates: waiting for the first hit. The game's numbers show until then.\nWhose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: 0.\nOutgoing scroll area: 0 shown.\nNumbers over friendly units: waiting for the first hit. The game's healing numbers show until then.\nShields over friendly units show in the game's own numbers.\nCombat text for you: 0 shown.\nLow health warning: under 20% health, under 20% mana, only in a fight.\nAction bars: off\n") and has(W.status(), "Swing timers: off"), W.status())
+	check("off: status", has(W.status(), TOC.head(2) .. "\nNameplates: off\nFlash as you change target: off (it needs Health bar border and Target and focus border), 0 flashes played, 0 plates waited for the end of a fight for theirs.\nTarget mark: off, 0 targets marked so far, in a fight too.\nCombat text: on\nNumbers in front of nameplates: waiting for the first hit. The game's numbers show until the reload after it.\nWhose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: 0.\nOutgoing scroll area: 0 shown.\nNumbers over friendly units: waiting for the first hit. The game's healing numbers show until the reload after it.\nShields over friendly units show in the game's own numbers.\nCombat text for you: 0 shown.\nLow health warning: under 20% health, under 20% mana, only in a fight.\nAction bars: off\n") and has(W.status(), "Swing timers: off"), W.status())
 	W.change("swing.enabled", true)
 	check("on: starts at once from the options", W.swing.SwingTimerMainHandFrame.Border.shown == false and W.state(W.swing.SwingTimerMainHandFrame.StatusBar) == "SB" and W.ns.Get("swing.enabled") == true)
 	W.change("nameplates.enabled", true)
@@ -19178,31 +19353,49 @@ TOC.guard(function()
 	local GAME = { alwaysCompareItems = "1", questTextContrast = "0", showInGameNavigation = "0", [SPARK] = "0", cameraDistanceMaxZoomFactor = "1.9" }
 	local OPTIONS = { ["general.scaleOn"] = true, ["general.scale"] = 72, ["chat.compareShift"] = true, ["windows.npc"] = true, ["windows.questPages"] = true,
 		["errands.enabled"] = true, ["errands.navigation"] = true, ["general.questSparkle"] = true }
-	local function count(W)
-		return #W.cvarWrites
+	local function keep(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local c = {}
+		for k, x in pairs(v) do
+			c[k] = keep(x)
+		end
+		return c
 	end
-	local W = newWorld({ cvars = GAME, saved = { options = OPTIONS } })
-	W.login()
-	W.change("general.scale", 70)
-	W.advance(1)
-	W.change("general.cameraZoom", true)
-	W.change("nameplates.maxDistance", 40)
-	W.advance(1)
+	local function count(W)
+		return #W.cvarWrites - W.scaleWrites()
+	end
+	local function first()
+		local P = newWorld({ cvars = keep(GAME), saved = { options = OPTIONS } })
+		P.login()
+		P.change("general.scale", 70)
+		P.advance(1)
+		P.change("general.cameraZoom", true)
+		P.change("nameplates.maxDistance", 40)
+		P.advance(1)
+		P.fire("PLAYER_LOGOUT")
+		return P
+	end
+	local function session(P)
+		local N = newWorld({ cvars = keep(P.cvars), saved = keep(P.env.FlatUIDB) })
+		N.login()
+		N.advance(1)
+		return N
+	end
+	local W = session(first())
 	local held = W.status()
-	check("give back: Flat UI wrote the game's settings and /flatui status lists what it changed", W.cvars.uiscale == "0.7" and W.cvars.useUiScale == "1"
+	check("give back: the reload wrote the game's settings and /flatui status lists what Flat UI changed", W.cvars.uiscale == "0.7" and W.cvars.useUiScale == "1"
 		and W.cvars.alwaysCompareItems == "0" and W.cvars.questTextContrast == "4" and W.cvars.showInGameNavigation == "1" and W.cvars[SPARK] == "1"
 		and W.cvars.cameraDistanceMaxZoomFactor ~= "1.9" and W.cvars.nameplateMaxDistance == "40" and has(held, "Game setup: Flat UI changed the game's UI scale, item comparison")
 		and has(held, "camera distance and game settings changed on Flat UI's pages. /flatui giveback puts the game's own back."), held)
 	local said = W.slash("giveback")
-	check("give back: every value Flat UI wrote is the game's own again, the UI scale through Custom UI scale's own way back", W.cvars.uiscale == "0.64" and W.cvars.useUiScale == "0"
-		and W.cvars.alwaysCompareItems == "1" and W.cvars.questTextContrast == "0" and W.cvars.showInGameNavigation == "0" and W.cvars[SPARK] == "0"
-		and W.cvars.cameraDistanceMaxZoomFactor == "1.9" and W.cvars.nameplateMaxDistance == "45.000000", said)
-	check("give back: the records are gone", W.env.FlatUIDB.scaleGame == nil and W.env.FlatUIDB.compareGame == nil and W.env.FlatUIDB.questContrastGame == nil
-		and W.env.FlatUIDB.navigationGame == nil and W.env.FlatUIDB.sparkleGame == nil and W.env.FlatUIDB.cameraGame == nil and W.env.FlatUIDB.gameCVars == nil)
-	check("give back: one chat line says what came back and that Flat UI can be turned off", select(2, said:gsub("\n", "")) == 0
-		and has(said, "Flat UI: gave back the game's own UI scale, item comparison, quest page contrast, in-game navigation, graphics settings for the quest sparkle, camera distance and game settings changed on Flat UI's pages.")
+	check("give back: the UI scale is the game's own at once, through Custom UI scale's own way back, and no other setting is written while you play on", W.cvars.uiscale == "0.64" and W.cvars.useUiScale == "0"
+		and count(W) == 0 and W.cvars.alwaysCompareItems == "0" and W.cvars.questTextContrast == "4" and W.cvars.showInGameNavigation == "1" and W.cvars[SPARK] == "1"
+		and W.cvars.nameplateMaxDistance == "40", said)
+	check("give back: one chat line says what came back, that the rest comes back at the next reload out of a fight, and that Flat UI can be turned off", select(2, said:gsub("\n", "")) == 0
+		and has(said, "Flat UI: gave back the game's own UI scale. The game's own item comparison, quest page contrast, in-game navigation, graphics settings for the quest sparkle, camera distance and game settings changed on Flat UI's pages come back at the next reload out of a fight.")
 		and has(said, "It is safe to turn Flat UI off now. Until a /reload it leaves the game's settings alone.") and not has(said, "Not given back"), said)
-	local writes = count(W)
 	W.advance(2)
 	W.fire("PLAYER_ENTERING_WORLD", false, false)
 	W.fire("UI_SCALE_CHANGED")
@@ -19214,31 +19407,59 @@ TOC.guard(function()
 	W.change("errands.navigation", false)
 	W.change("errands.navigation", true)
 	W.advance(2)
-	check("give back: until a reload Flat UI writes none of them again, whatever changes", count(W) == writes and W.cvars.uiscale == "0.64" and W.cvars.alwaysCompareItems == "1"
-		and has(W.status(), "Game setup: given back. Flat UI leaves the game's settings alone until a /reload."), count(W) - writes)
+	check("give back: until a reload Flat UI writes none of them again, whatever changes, and the game's own values still wait for the reload", count(W) == 0 and W.cvars.uiscale == "0.64"
+		and W.ns.CVarQueued("alwaysCompareItems") == "1" and W.ns.CVarQueued("questTextContrast") == "0" and W.ns.CVarQueued("showInGameNavigation") == "0" and W.ns.CVarQueued(SPARK) == "0"
+		and W.ns.CVarQueued("cameraDistanceMaxZoomFactor") == "1.9" and W.ns.CVarQueued("nameplateMaxDistance") == "45.000000"
+		and has(W.status(), "Game setup: given back. Flat UI leaves the game's settings alone until a /reload."), count(W))
 	local again = W.slash("giveback")
 	check("give back a second time: nothing is left to give back, and it says so", has(again, "Flat UI: nothing of the game's setup was changed, so there is nothing to give back."), again)
-	local H = newWorld({ cvars = GAME, saved = { options = OPTIONS } })
-	H.login()
-	H.advance(1)
-	H.change("nameplates.maxDistance", 40)
-	H.advance(1)
+	local mark = #W.cvarWrites
+	W.fire("PLAYER_LOGOUT")
+	local back = {}
+	for index = mark + 1, #W.cvarWrites do
+		back[W.cvarWrites[index].name] = true
+	end
+	check("give back: PLAYER_LOGOUT writes them, and after it every value is the game's own again", back.alwaysCompareItems and back.questTextContrast and back.showInGameNavigation and back[SPARK]
+		and back.cameraDistanceMaxZoomFactor and back.nameplateMaxDistance and W.cvars.uiscale == "0.64" and W.cvars.alwaysCompareItems == "1" and W.cvars.questTextContrast == "0"
+		and W.cvars.showInGameNavigation == "0" and W.cvars[SPARK] == "0" and W.cvars.cameraDistanceMaxZoomFactor == "1.9" and W.cvars.nameplateMaxDistance == "45.000000", count(W))
+	check("give back: and every record is gone", W.env.FlatUIDB.scaleGame == nil and W.env.FlatUIDB.compareGame == nil and W.env.FlatUIDB.questContrastGame == nil
+		and W.env.FlatUIDB.navigationGame == nil and W.env.FlatUIDB.sparkleGame == nil and W.env.FlatUIDB.cameraGame == nil and W.env.FlatUIDB.gameCVars == nil)
+	local H = session(first())
 	H.setCVarByPlayer("nameplateMaxDistance", "38")
 	H.setCVarByPlayer("alwaysCompareItems", "1")
 	H.advance(2)
 	H.slash("giveback")
+	H.fire("PLAYER_LOGOUT")
 	check("give back: a value they changed themselves after Flat UI wrote it is left as they set it", H.cvars.nameplateMaxDistance == "38" and H.cvars.alwaysCompareItems == "1"
 		and H.env.FlatUIDB.gameCVars == nil, H.cvars.nameplateMaxDistance)
-	local F = newWorld({ cvars = GAME, saved = { options = OPTIONS } })
-	F.login()
-	F.advance(1)
+	local F = session(first())
 	F.combat = true
 	local fight = F.slash("giveback")
 	check("give back in a fight: nothing is written until it ends, and it says so", fight == "Flat UI: the game's setup is given back when the fight ends." and F.cvars.alwaysCompareItems == "0", fight)
 	F.combat = false
 	F.fire("PLAYER_REGEN_ENABLED")
-	check("give back in a fight: when it ends the values come back", F.cvars.alwaysCompareItems == "1" and F.cvars.questTextContrast == "0" and #F.violations == 0 and #F.errors == 0,
-		F.cvars.alwaysCompareItems)
+	local waits = count(F) == 0 and F.ns.CVarQueued("alwaysCompareItems") == "1"
+	F.fire("PLAYER_LOGOUT")
+	check("give back in a fight: when it ends the values are set back for the reload, which writes them", waits and F.cvars.alwaysCompareItems == "1" and F.cvars.questTextContrast == "0" and #F.violations == 0
+		and #F.errors == 0, F.cvars.alwaysCompareItems)
+	local G = session(first())
+	local wrote = G.cvars.alwaysCompareItems .. "/" .. G.cvars.questTextContrast .. "/" .. G.cvars.nameplateMaxDistance .. "/" .. G.cvars.showInGameNavigation .. "/" .. G.cvars[SPARK]
+	G.slash("giveback")
+	G.combat = true
+	G.fire("PLAYER_LOGOUT")
+	local db = G.env.FlatUIDB
+	local held = db.compareGame == "1" and db.questContrastGame == "0" and db.navigationGame == "0" and db.sparkleGame == "0" and db.cameraGame == "1.9"
+		and type(db.gameCVars) == "table" and type(db.gameCVars.nameplateMaxDistance) == "table" and G.cvars.alwaysCompareItems == "0"
+	local A = session(G)
+	local again = A.slash("giveback")
+	A.fire("PLAYER_LOGOUT")
+	local adb = A.env.FlatUIDB
+	check("give back in a session that ends in a fight: the game's own values are kept, and a later give back still puts each back at its reload and then forgets it",
+		wrote == "0/4/40/1/1" and held and has(again, "come back at the next reload out of a fight.") and A.cvars.alwaysCompareItems == "1" and A.cvars.questTextContrast == "0"
+		and A.cvars.nameplateMaxDistance == "45.000000" and A.cvars.showInGameNavigation == "0" and A.cvars[SPARK] == "0" and A.cvars.cameraDistanceMaxZoomFactor == "1.9"
+		and adb.compareGame == nil and adb.questContrastGame == nil and adb.navigationGame == nil and adb.sparkleGame == nil and adb.cameraGame == nil and adb.gameCVars == nil,
+		wrote .. " " .. tostring(held) .. " | " .. again .. " | " .. tostring(A.cvars.alwaysCompareItems) .. " " .. tostring(A.cvars.questTextContrast) .. " "
+		.. tostring(A.cvars.nameplateMaxDistance) .. " " .. tostring(A.cvars.cameraDistanceMaxZoomFactor))
 	local N = newWorld()
 	N.login()
 	N.advance(1)
@@ -19247,7 +19468,21 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = newWorld({ worldText = true, uiSize = true, saved = { options = { ["combattext.enabled"] = true } } })
+	local function keep(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local c = {}
+		for k, x in pairs(v) do
+			c[k] = keep(x)
+		end
+		return c
+	end
+	local P = newWorld({ worldText = true, uiSize = true, saved = { options = { ["combattext.enabled"] = true } } })
+	P.login()
+	P.flush()
+	P.fire("PLAYER_LOGOUT")
+	local W = newWorld({ worldText = true, uiSize = true, cvars = keep(P.cvars), saved = keep(P.env.FlatUIDB) })
 	W.login()
 	W.flush()
 	local records = W.env.FlatUIDB.cvars or {}
@@ -19256,17 +19491,39 @@ TOC.guard(function()
 		game[name] = rec.game
 		wrote = wrote + ((W.cvars[name] ~= rec.game) and 1 or 0)
 	end
-	check("give back, combat text: Flat UI wrote the game's combat text settings and kept the game's values", wrote > 0 and has(W.status(), "combat text settings"), wrote .. " " .. W.status())
+	check("give back, combat text: the reload wrote the game's combat text settings, Flat UI kept the game's values and /flatui status lists them", wrote > 0 and has(W.status(), "combat text settings"),
+		wrote .. " " .. W.status())
+	local F = newWorld({ worldText = true, uiSize = true, cvars = keep(W.cvars), saved = keep(W.env.FlatUIDB) })
+	F.login()
+	F.flush()
+	F.slash("giveback")
+	F.combat = true
+	F.fire("PLAYER_LOGOUT")
+	local kept = type(F.env.FlatUIDB.cvars) == "table" and next(F.env.FlatUIDB.cvars) ~= nil
 	local said = W.slash("giveback")
+	local waits = #W.cvarWrites == 0 and type(W.env.FlatUIDB.cvars) == "table" and next(W.env.FlatUIDB.cvars) ~= nil
+	W.fire("PLAYER_LOGOUT")
 	local back = true
 	for name, value in pairs(game) do
 		back = back and W.cvars[name] == value
 	end
-	check("give back, combat text: each is the game's own again at once, not only at logout, and the records go", back and W.env.FlatUIDB.cvars == nil and has(said, "combat text settings"), said)
+	check("give back, combat text: nothing is written at once, the records stay until the next reload puts each of the game's own values back, then go, as the line says",
+		waits and back and W.env.FlatUIDB.cvars == nil and has(said, "combat text settings come back at the next reload out of a fight."), said)
+	local L = newWorld({ worldText = true, uiSize = true, cvars = keep(F.cvars), saved = keep(F.env.FlatUIDB) })
+	L.login()
+	L.flush()
+	local later = L.slash("giveback")
+	L.fire("PLAYER_LOGOUT")
+	local home = true
+	for name, value in pairs(game) do
+		home = home and L.cvars[name] == value
+	end
+	check("give back, combat text: a give back whose session ends in a fight keeps the records, so a later one still puts the game's own values back",
+		kept and home and L.env.FlatUIDB.cvars == nil and has(later, "combat text settings come back at the next reload out of a fight."), later)
 	local writes = #W.cvarWrites
-	W.fire("PLAYER_LOGOUT")
 	W.fire("CVAR_UPDATE", "enableFloatingCombatText", "1")
 	W.advance(2)
+	W.fire("PLAYER_LOGOUT")
 	check("give back, combat text: nothing is written again before a reload", #W.cvarWrites == writes and #W.errors == 0, #W.cvarWrites - writes)
 end)
 
@@ -19449,6 +19706,551 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local NAMES = { "floatingCombatTextCombatDamage_v2", "floatingCombatTextCombatLogPeriodicSpells_v2", "floatingCombatTextPetMeleeDamage_v2", "floatingCombatTextPetSpellDamage_v2",
+		"WorldTextScreenY_v2", "WorldTextCritScreenY_v2", "WorldTextScale_v2", "WorldTextStartPosRandomness_v2", "WorldTextGravity_v2", "floatingCombatTextCombatHealing_v2",
+		"enableFloatingCombatText" }
+	local function keep(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local c = {}
+		for k, x in pairs(v) do
+			c[k] = keep(x)
+		end
+		return c
+	end
+	local function queued(W, name)
+		return type(W.ns.CVarQueued) == "function" and W.ns.CVarQueued(name) or nil
+	end
+	local function waiting(W)
+		local list = {}
+		for _, name in ipairs(NAMES) do
+			local text = queued(W, name)
+			if text ~= nil then
+				list[name] = text
+			end
+		end
+		return list
+	end
+	local function count(list)
+		local n = 0
+		for _ in pairs(list) do
+			n = n + 1
+		end
+		return n
+	end
+	local function hit(W, unit)
+		local before = {}
+		for index, font in ipairs(W.addonFonts) do
+			before[index] = font.calls.Show or 0
+		end
+		W.fire("UNIT_COMBAT", unit or "nameplate1", "WOUND", "", 412, 1)
+		W.now = W.now + 0.15
+		for _, frame in ipairs(W.eventFrames) do
+			if frame.onUpdate then
+				frame.onUpdate(frame, 0)
+			end
+		end
+		for index, font in ipairs(W.addonFonts) do
+			if (font.calls.Show or 0) > (before[index] or 0) then
+				return font.text
+			end
+		end
+		return "none"
+	end
+	local function plates(W)
+		local plate, other = W.newPlate(), W.newPlate()
+		W.showPlate("nameplate1", plate)
+		W.showPlate("nameplate2", other)
+		W.units.target = plate
+	end
+	local function world(opts)
+		local W = newWorld(opts or { worldText = true })
+		W.login()
+		W.flush()
+		W.now = 100
+		W.env.C_Spell = setmetatable({ IsSpellHarmful = function(id) return id == 1 end, GetSpellName = function(id) return id == 1 and "Sinister Strike" or nil end },
+			{ __index = W.env.C_Spell or {} })
+		plates(W)
+		return W
+	end
+
+	local W = world()
+	W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+	local shown = hit(W)
+	local proven = queued(W, NAMES[1]) == "0"
+	W.grouped = true
+	W.fire("GROUP_ROSTER_UPDATE")
+	W.fire("UNIT_PET", "player")
+	W.grouped = false
+	W.fire("GROUP_ROSTER_UPDATE")
+	W.fire("PLAYER_ENTERING_WORLD")
+	W.combat = true
+	for _ = 1, 11 do
+		hit(W, "nameplate2")
+	end
+	W.combat = false
+	W.slash("combat reset")
+	W.advance(1)
+	check("combat text: a session writes no game setting until the reload: login, the first number, a group, a pet, a fight with no casts heard and /flatui combat reset",
+		#W.cvarWrites == 0 and shown == "412" and proven, #W.cvarWrites .. " " .. shown .. " " .. tostring(proven))
+
+	local B = world()
+	B.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+	hit(B)
+	local want = waiting(B)
+	B.combat = true
+	B.fire("PLAYER_LOGOUT")
+	local fight = #B.cvarWrites
+	B.combat = false
+	B.fire("PLAYER_LOGOUT")
+	local once, bad = {}, {}
+	for _, write in ipairs(B.cvarWrites) do
+		once[write.name] = (once[write.name] or 0) + 1
+	end
+	for name, text in pairs(want) do
+		if once[name] ~= 1 or B.cvars[name] ~= text then
+			bad[#bad + 1] = name .. "=" .. tostring(B.cvars[name]) .. "x" .. tostring(once[name])
+		end
+	end
+	check("combat text: PLAYER_LOGOUT out of a fight writes the queued values once, and in a fight writes none",
+		count(want) >= 5 and want[NAMES[1]] == "0" and fight == 0 and #B.cvarWrites == count(want) and #bad == 0 and count(waiting(B)) == 0,
+		fight .. " " .. #B.cvarWrites .. " " .. count(want) .. " " .. table.concat(bad, ","))
+
+	local cvars = {}
+	for _, name in ipairs(NAMES) do
+		cvars[name] = B.cvars[name]
+	end
+	local N = world({ worldText = true, cvars = cvars, saved = keep(B.env.FlatUIDB) })
+	N.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)
+	local again = hit(N)
+	N.fire("PLAYER_LOGOUT")
+	check("combat text: the next session with those values writes nothing", again == "412" and #N.cvarWrites == 0 and count(waiting(N)) == 0, #N.cvarWrites .. " " .. again)
+
+	local S = newWorld({ worldText = true })
+	local sets = {}
+	S.env.Settings = S.env.Settings or {}
+	S.env.Settings.GetSetting = function(name)
+		if name == "enableFloatingCombatText" then
+			return { GetValue = function() return S.cvars.enableFloatingCombatText == "1" end }
+		end
+		return nil
+	end
+	S.env.Settings.SetValue = function(...)
+		sets[#sets + 1] = select("#", ...)
+	end
+	S.env.C_AddOns = S.env.C_AddOns or {}
+	local loaded = S.env.C_AddOns.IsAddOnLoaded
+	S.env.C_AddOns.IsAddOnLoaded = function(name)
+		if name == "Blizzard_CombatText" then
+			return true
+		end
+		return loaded ~= nil and loaded(name) or false
+	end
+	S.login()
+	S.flush()
+	S.setCVarByPlayer("enableFloatingCombatText", "1")
+	S.advance(1)
+	check("combat text: Scrolling Combat Text for Self is never set through the game's Settings", #sets == 0 and queued(S, "enableFloatingCombatText") == "0" and S.cvars.enableFloatingCombatText == "1"
+		and #S.cvarWrites == 0 and has(S.status(), "Scrolling Combat Text for Self is ticked in the game's options"), #sets .. " " .. tostring(queued(S, "enableFloatingCombatText")))
+
+	local off = { floatingCombatTextCombatDamage_v2 = "0", floatingCombatTextCombatLogPeriodicSpells_v2 = "0", floatingCombatTextPetMeleeDamage_v2 = "0", floatingCombatTextPetSpellDamage_v2 = "0" }
+	local records = {}
+	for name in pairs(off) do
+		records[name] = { game = "1", wrote = "0" }
+	end
+	local E = world({ worldText = true, cvars = off, saved = { cvars = records } })
+	E.fire("PLAYER_ENTERING_WORLD")
+	E.combat = true
+	for _ = 1, 10 do
+		hit(E, "nameplate2")
+	end
+	local everyone = hit(E, "nameplate2")
+	check("combat text: with no casts heard and the game's numbers still off, Flat UI shows everyone's hits", everyone == "412" and E.cvars.floatingCombatTextCombatDamage_v2 == "0"
+		and queued(E, "floatingCombatTextCombatDamage_v2") == "1" and #E.cvarWrites == 0
+		and has(E.status(), "Whose hits: none of your casts or swings reached Flat UI here, so Flat UI shows everyone's hits until the next reload, then the game's own numbers."), everyone .. " " .. E.status())
+end)
+
+TOC.guard(function()
+	local SPARK = "outlineModeShowLootEffectWhenDisabled"
+	local GAME = { alwaysCompareItems = "1", questTextContrast = "0", showInGameNavigation = "0", [SPARK] = "0" }
+	local OPTIONS = { ["chat.compareShift"] = true, ["windows.npc"] = true, ["windows.questPages"] = true, ["errands.enabled"] = true, ["errands.navigation"] = true,
+		["general.questSparkle"] = true }
+	local WANT = { alwaysCompareItems = "0", questTextContrast = "4", showInGameNavigation = "1", [SPARK] = "1" }
+	local function queued(W, name)
+		return type(W.ns.CVarQueued) == "function" and W.ns.CVarQueued(name) or nil
+	end
+	local function keep(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local c = {}
+		for k, x in pairs(v) do
+			c[k] = keep(x)
+		end
+		return c
+	end
+	local W = newWorld({ cvars = keep(GAME), saved = { options = OPTIONS } })
+	W.login()
+	W.advance(2)
+	W.fire("PLAYER_ENTERING_WORLD", false, false)
+	W.advance(2)
+	local bad = {}
+	for name, text in pairs(WANT) do
+		if queued(W, name) ~= text or W.cvars[name] ~= GAME[name] then
+			bad[#bad + 1] = name .. "=" .. tostring(W.cvars[name]) .. "/" .. tostring(queued(W, name))
+		end
+	end
+	local status = W.status()
+	check("login writers: a session writes none of the game settings of item comparison, quest pages, in-game navigation and the quest sparkle, and each waits for the reload",
+		#W.cvarWrites == 0 and #bad == 0 and has(status, "Compare items: only while holding Shift, from the next reload.") and has(status, "Quest pages: dark from the next reload, the game's Quest Text Contrast at Dark.")
+		and has(status, "In-game navigation: on from the next reload.") and has(status, "Quest item sparkle: on from the next reload."), #W.cvarWrites .. " " .. table.concat(bad, ",") .. " " .. status)
+	local before = #W.cvarWrites
+	W.fire("PLAYER_LOGOUT")
+	bad = {}
+	for name, text in pairs(WANT) do
+		if W.cvars[name] ~= text then
+			bad[#bad + 1] = name .. "=" .. tostring(W.cvars[name])
+		end
+	end
+	local db = W.env.FlatUIDB
+	check("login writers: PLAYER_LOGOUT writes each once, and each module keeps the game's own value for give back", before == 0 and #W.cvarWrites == 4 and #bad == 0 and db.compareGame == "1"
+		and db.questContrastGame == "0" and db.navigationGame == "0" and db.navigationWrote == "1" and db.sparkleGame == "0", before .. " " .. #W.cvarWrites .. " " .. table.concat(bad, ","))
+	local asked = 0
+	for name, text in pairs(WANT) do
+		if type(db.cvarsAsked) == "table" and db.cvarsAsked[name] == text then
+			asked = asked + 1
+		end
+	end
+	local N = newWorld({ cvars = keep(W.cvars), saved = keep(db) })
+	N.login()
+	N.advance(2)
+	N.fire("PLAYER_LOGOUT")
+	check("login writers: the reload keeps the four values it asked for, and the next session takes that list, finds them in place, writes nothing and says they are on", asked == 4
+		and N.env.FlatUIDB.cvarsAsked == nil and N.env.FlatUIDB.cvarsAskedBy == nil and #N.cvarWrites == 0 and has(N.status(), "Compare items: only while holding Shift.")
+		and has(N.status(), "In-game navigation: on, turned on by Flat UI.") and has(N.status(), "Quest item sparkle: on."), asked .. " " .. #N.cvarWrites .. " " .. N.status())
+
+	local Alpha = newWorld({ character = "Alpha - Realm", cvars = { nameplateMaxDistance = "45.000000" } })
+	Alpha.login()
+	Alpha.ns.Set("nameplates.maxDistance", 40)
+	Alpha.fire("PLAYER_LOGOUT")
+	local Beta = newWorld({ character = "Beta - Realm", cvars = { nameplateMaxDistance = "45.000000" }, saved = keep(Alpha.env.FlatUIDB) })
+	Beta.login()
+	local other = table.concat(Beta.out, "\n")
+	local Again = newWorld({ character = "Alpha - Realm", cvars = { nameplateMaxDistance = "45.000000" }, saved = keep(Alpha.env.FlatUIDB) })
+	Again.login()
+	local own = table.concat(Again.out, "\n")
+	check("asked values: what a reload asked for is judged at the next login of the same character only, not at another character's",
+		Alpha.env.FlatUIDB.cvarsAskedBy == "Alpha - Realm" and not has(other, "the game kept") and not has(Beta.status(), "Game settings: the game kept")
+		and has(own, "Flat UI: the game kept Nameplate distance at 45 yd.") and has(Again.status(), "Game settings: the game kept Nameplate distance"), other .. " || " .. own)
+
+	local U = newWorld({ cvars = keep(W.cvars), saved = keep(db) })
+	U.login()
+	U.advance(2)
+	local quiet = #U.ns.ReloadLines() == 0 and not has(U.status(), "Needs a reload")
+	U.change("chat.compareShift", false)
+	U.change("windows.questPages", false)
+	U.change("errands.navigation", false)
+	U.change("general.questSparkle", false)
+	U.advance(2)
+	local listed = {}
+	for _, entry in ipairs(U.ns.ReloadLines()) do
+		listed[#listed + 1] = entry[1] .. "=" .. tostring(entry[4]) .. "/" .. tostring(entry[5])
+	end
+	table.sort(listed)
+	local status = U.status()
+	check("login writer rows: turned off, each is set back for the next reload, writes nothing and is listed in the reload notice and in /flatui status with its value at login",
+		quiet and #U.cvarWrites == 0 and table.concat(listed, ",") == "Compare items only while holding Shift=false/true,Dark quest, gossip and book pages=false/true,In-game navigation=false/true,Quest item sparkle=false/true"
+		and has(status, "Needs a reload: ") and has(status, "Compare items only while holding Shift") and has(status, "In-game navigation") and queued(U, "alwaysCompareItems") == "1"
+		and queued(U, "questTextContrast") == "0" and queued(U, "showInGameNavigation") == "0" and queued(U, SPARK) == "0", table.concat(listed, ",") .. " " .. #U.cvarWrites .. " " .. status)
+	local tip = { lines = {} }
+	U.env.GameTooltip = { IsForbidden = function() return false end, SetOwner = function() tip.lines = {} end, SetText = function(_, text) tip.lines[#tip.lines + 1] = text end,
+		AddDoubleLine = function(_, left, right) tip.lines[#tip.lines + 1] = left .. " | " .. right end, AddLine = function(_, text) tip.lines[#tip.lines + 1] = text end,
+		Show = function() end, Hide = function() end, IsOwned = function() return false end }
+	for _, frame in ipairs(U.addonFrames) do
+		local raw = U.rawOf[frame] or frame
+		if raw.madeName == "FlatUIReloadNotice" and raw.scripts.OnEnter then
+			raw.scripts.OnEnter(frame)
+		end
+	end
+	check("reload notice: pointing at it says Undo puts back the changes you made, with no reload, and that the rest still wait for one",
+		tip.lines[1] == "Needs a reload" and tip.lines[#tip.lines] == "Reload applies them. Undo puts back the changes you made, with no reload; the rest still wait for a reload. "
+		.. "Later hides this until your next change that needs a reload.", table.concat(tip.lines, " / "))
+	local undo
+	for _, frame in ipairs(U.addonFrames) do
+		local raw = U.rawOf[frame] or frame
+		local up = raw.parent and (U.rawOf[raw.parent] or raw.parent)
+		for _, region in ipairs(raw.regions or {}) do
+			if region.kind == "FontString" and region.text == "Undo" and up and up.madeName == "FlatUIReloadNotice" then
+				undo = frame
+			end
+		end
+	end
+	if undo then
+		TOC.press(U, undo)
+	end
+	U.advance(2)
+	check("login writer rows: the notice's Undo puts each row back, so nothing waits for the reload, nothing is written and the status has no reload line",
+		undo ~= nil and #U.ns.ReloadLines() == 0 and queued(U, "alwaysCompareItems") == nil and queued(U, "questTextContrast") == nil and queued(U, "showInGameNavigation") == nil and queued(U, SPARK) == nil
+		and #U.cvarWrites == 0 and not has(U.status(), "Needs a reload"), #U.ns.ReloadLines() .. " " .. #U.cvarWrites .. " " .. U.status())
+
+	local V = newWorld({ cvars = { showInGameNavigation = "0" }, saved = { options = { ["errands.enabled"] = true, ["errands.navigation"] = true } } })
+	V.login()
+	V.advance(2)
+	V.fire("CVAR_UPDATE", "showInGameNavigation", "0")
+	V.advance(2)
+	V.change("errands.navigation", false)
+	V.change("errands.navigation", true)
+	V.fire("CVAR_UPDATE", "showInGameNavigation", "0")
+	V.advance(2)
+	local raised = queued(V, "showInGameNavigation") == "1" and V.env.FlatUIDB.navigationOff == nil and has(V.status(), "In-game navigation: on from the next reload.")
+	V.fire("PLAYER_LOGOUT")
+	check("navigation: a raise queued this session is not taken for the player turning it off", raised and #V.cvarWrites == 1 and V.cvars.showInGameNavigation == "1"
+		and V.env.FlatUIDB.navigationOff == nil, tostring(raised) .. " " .. #V.cvarWrites .. " " .. V.status())
+end)
+
+TOC.guard(function()
+	local ICONS = { "SoftTargetIconEnemy", "SoftTargetIconInteract", "SoftTargetIconGameObject", "SoftTargetLowPriorityIcons" }
+	local function queued(W, name)
+		return type(W.ns.CVarQueued) == "function" and W.ns.CVarQueued(name) or nil
+	end
+	local cvars = { SoftTargetInteract = "0" }
+	for _, name in ipairs(ICONS) do
+		cvars[name] = "0"
+	end
+	local W = newWorld({ cvars = cvars, saved = { options = { ["general.questSparkle"] = true, ["general.sparkleGlow"] = true } } })
+	W.login()
+	W.advance(1)
+	local lines = W.ns.SparkleGlowSetupLines()
+	local ok, said = W.ns.SparkleGlowSetup(lines[1][1])
+	W.advance(1)
+	local waits = queued(W, "SoftTargetInteract") == "3"
+	for _, name in ipairs(ICONS) do
+		waits = waits and queued(W, name) == "1"
+	end
+	local listed
+	for _, entry in ipairs(W.ns.ReloadLines()) do
+		if entry[3] == "general.sparkleSetup" then
+			listed = entry
+		end
+	end
+	check("sparkle glow: Turn on what the glow needs writes nothing in play, and queues softTargetInteract and the four icon settings with give-back records",
+		ok == true and said == "Flat UI: Enable Interact Key and Interact Key Icons: Show All turn on at the next reload. The glow shows after it." and waits and #W.cvarWrites == 0
+		and listed ~= nil and listed[1] == "Turn on what the glow needs" and W.ns.SparkleGlowSetupLines()[1][2] == "Turns on at the next reload"
+		and has(W.status(), "Needs a reload: Turn on what the glow needs."), tostring(said) .. " " .. #W.cvarWrites .. " " .. tostring(waits))
+	W.fire("PLAYER_LOGOUT")
+	local book = W.env.FlatUIDB.gameCVars or {}
+	local held = W.cvars.SoftTargetInteract == "3" and type(book.SoftTargetInteract) == "table" and book.SoftTargetInteract.game == "0" and book.SoftTargetInteract.wrote == "3"
+	for _, name in ipairs(ICONS) do
+		held = held and W.cvars[name] == "1" and type(book[name]) == "table" and book[name].game == "0" and book[name].wrote == "1"
+	end
+	check("sparkle glow: after PLAYER_LOGOUT the values hold and FlatUIDB.gameCVars lists each one", held and #W.cvarWrites == 5, #W.cvarWrites)
+end)
+
+TOC.guard(function()
+	local function queued(W, name)
+		return type(W.ns.CVarQueued) == "function" and W.ns.CVarQueued(name) or nil
+	end
+	local function listed(W, path)
+		for _, entry in ipairs(W.ns.ReloadLines()) do
+			if entry[3] == path then
+				return entry
+			end
+		end
+		return nil
+	end
+	local function bits(W, env)
+		W.bits = { nameplateStackingTypes = {} }
+		env.C_CVar.GetCVarBitfield = function(name, index)
+			local list = W.bits[name]
+			return list ~= nil and list[index] == true
+		end
+		env.C_CVar.SetCVarBitfield = function(name, index, value)
+			local list = W.bits[name]
+			if list == nil then
+				return
+			end
+			list[index] = value == true
+			local number = 0
+			for bit, on in pairs(list) do
+				if on then
+					number = number + 2 ^ bit
+				end
+			end
+			W.cvars[name] = ("%d"):format(number)
+			W.cvarWrites[#W.cvarWrites + 1] = { name = name, value = tostring(value), bit = index }
+			return true
+		end
+		env.C_CVar.GetCVarBool = function(name)
+			return W.cvars[name] == "1"
+		end
+	end
+	local W = newWorld({ cvars = { countdownForCooldowns = "0", nameplateStackingTypes = "0", cameraDistanceMaxZoomFactor = "1.9" }, beforeLoad = bits })
+	W.login()
+	W.advance(1)
+	local ns = W.ns
+	ns.Set("actionbars.cdNumbers", true)
+	ns.Set("nameplates.stackEnemies", true)
+	ns.Set("nameplates.stackFriends", true)
+	ns.Set("general.cameraZoom", true)
+	W.advance(1)
+	local numbers, enemies, friends, camera = listed(W, "actionbars.cdNumbers"), listed(W, "nameplates.stackEnemies"), listed(W, "nameplates.stackFriends"), listed(W, "general.cameraZoom")
+	check("game setting rows with their own get and set: a change writes nothing, the row shows the new value and the reload notice lists it",
+		#W.cvarWrites == 0 and ns.Get("actionbars.cdNumbers") == true and ns.Get("nameplates.stackEnemies") == true and ns.Get("nameplates.stackFriends") == true
+		and ns.Get("general.cameraZoom") == true and numbers ~= nil and numbers[1] == "Cooldown numbers" and numbers[4] == true and numbers[5] == false
+		and enemies ~= nil and enemies[4] == true and enemies[5] == false and friends ~= nil and camera ~= nil and camera[1] == "Maximum camera distance" and camera[4] == true and camera[5] == false
+		and queued(W, "countdownForCooldowns") == "1" and queued(W, "cameraDistanceMaxZoomFactor") == "2.6" and W.cvars.cameraDistanceMaxZoomFactor == "1.9"
+		and has(W.status(), "Maximum camera distance: on from the next reload."), #W.cvarWrites .. " " .. tostring(numbers) .. tostring(enemies) .. tostring(camera))
+	local before = #W.cvarWrites
+	W.fire("PLAYER_LOGOUT")
+	local stacked = 0
+	for _, write in ipairs(W.cvarWrites) do
+		stacked = stacked + ((write.name == "nameplateStackingTypes" and write.bit ~= nil and write.value == "true") and 1 or 0)
+	end
+	local book = W.env.FlatUIDB.gameCVars or {}
+	check("game setting rows with their own get and set: PLAYER_LOGOUT writes each, the stacking rows as bits, and the countdown and stacking keep the game's value for give back",
+		W.cvars.countdownForCooldowns == "1" and W.bits.nameplateStackingTypes[1] == true and W.bits.nameplateStackingTypes[2] == true and stacked == 2
+		and W.cvars.cameraDistanceMaxZoomFactor == "2.6" and type(book.countdownForCooldowns) == "table" and book.countdownForCooldowns.game == "0"
+		and type(book.nameplateStackingTypes) == "table" and book.nameplateStackingTypes.game == "0" and W.env.FlatUIDB.cameraGame == "1.9" and before == 0 and #W.cvarWrites == 4,
+		before .. " " .. #W.cvarWrites .. " " .. tostring(W.cvars.nameplateStackingTypes))
+	ns.Set("actionbars.cdNumbers", false)
+	local off = queued(W, "countdownForCooldowns") == "0" and listed(W, "actionbars.cdNumbers") ~= nil
+	ns.Set("actionbars.cdNumbers", true)
+	check("game setting rows with their own get and set: changed and changed back, nothing waits and nothing is listed", off and queued(W, "countdownForCooldowns") == nil and listed(W, "actionbars.cdNumbers") == nil
+		and ns.Get("actionbars.cdNumbers") == true and #W.cvarWrites == 4, tostring(off) .. " " .. #W.cvarWrites)
+	local function keep(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local c = {}
+		for k, x in pairs(v) do
+			c[k] = keep(x)
+		end
+		return c
+	end
+	local START = { countdownForCooldowns = "0", nameplateStackingTypes = "0", cameraDistanceMaxZoomFactor = "1.9", nameplateShowClassColor = "0" }
+	local function session(P, prep)
+		local N = newWorld({ cvars = keep(P.cvars), saved = keep(P.env.FlatUIDB), char = keep(P.env.FlatUICharDB), beforeLoad = function(X, env)
+			bits(X, env)
+			X.bits.nameplateStackingTypes = keep(P.bits.nameplateStackingTypes)
+			if prep then
+				prep(X)
+			end
+		end })
+		N.login()
+		N.advance(1)
+		return N
+	end
+	local Refusing = newWorld({ cvars = keep(START), beforeLoad = function(X, env)
+		bits(X, env)
+		local set = env.C_CVar.SetCVarBitfield
+		env.C_CVar.SetCVarBitfield = function(name, ...)
+			if X.refuseBits then
+				return false
+			end
+			return set(name, ...)
+		end
+	end })
+	Refusing.login()
+	Refusing.advance(1)
+	Refusing.ns.Set("actionbars.cdNumbers", true)
+	Refusing.ns.Set("nameplates.stackEnemies", true)
+	Refusing.ns.Set("general.cameraZoom", true)
+	Refusing.cvarRefuse.countdownForCooldowns, Refusing.cvarRefuse.cameraDistanceMaxZoomFactor, Refusing.refuseBits = true, true, true
+	Refusing.fire("PLAYER_LOGOUT")
+	local Refused = session(Refusing)
+	local said = table.concat(Refused.out, "\n")
+	local Taking = newWorld({ cvars = keep(START), beforeLoad = bits })
+	Taking.login()
+	Taking.advance(1)
+	Taking.ns.Set("actionbars.cdNumbers", true)
+	Taking.ns.Set("nameplates.stackEnemies", true)
+	Taking.ns.Set("general.cameraZoom", true)
+	Taking.fire("PLAYER_LOGOUT")
+	local Taken = session(Taking)
+	local quiet = table.concat(Taken.out, "\n")
+	local Off = newWorld({ cvars = { countdownForCooldowns = "1", nameplateStackingTypes = "0", cameraDistanceMaxZoomFactor = "1.9", nameplateShowClassColor = "0" }, beforeLoad = bits })
+	Off.login()
+	Off.advance(1)
+	Off.ns.Set("actionbars.cdNumbers", false)
+	Off.cvarRefuse.countdownForCooldowns = true
+	Off.fire("PLAYER_LOGOUT")
+	local kept = table.concat(session(Off).out, "\n")
+	check("game setting rows with their own get and set: a value the game does not take at the reload is named in chat at the next login, and one it takes is not",
+		has(said, "Flat UI: the game kept Cooldown numbers off.") and has(said, "Flat UI: the game kept Stack enemy nameplates off.")
+		and has(said, "Flat UI: the game kept Maximum camera distance off.") and Refused.ns.Get("actionbars.cdNumbers") == false and not has(quiet, "the game kept")
+		and Taken.ns.Get("actionbars.cdNumbers") == true and Taken.ns.Get("general.cameraZoom") == true and has(kept, "Flat UI: the game kept Cooldown numbers on."),
+		said .. " || " .. quiet .. " || " .. kept)
+	Taken.out = {}
+	Taken.setCVarByPlayer("cameraDistanceMaxZoomFactor", "1.9")
+	Taken.ns.Set("general.cameraZoom", true)
+	local zoom = table.concat(Taken.out, "\n")
+	check("game setting rows with their own get and set: after a reload the game took 2.6 at, the camera set lower in the game's options and the row turned on again is set for the next reload, not taken for a refusal",
+		Taken.ns.CVarQueued("cameraDistanceMaxZoomFactor") == "2.6" and not has(zoom, "the game kept") and has(Taken.status(), "Maximum camera distance: on from the next reload."),
+		tostring(Taken.ns.CVarQueued("cameraDistanceMaxZoomFactor")) .. " " .. zoom)
+	local P = newWorld({ cvars = keep(START), beforeLoad = bits })
+	P.login()
+	P.advance(1)
+	P.change("nameplates.classColoursEnemy", true)
+	P.ns.Set("actionbars.cdNumbers", true)
+	P.ns.Set("nameplates.stackEnemies", true)
+	local shown = P.ns.Get("nameplates.classColoursEnemy") == true and P.ns.Get("actionbars.cdNumbers") == true
+	P.combat = true
+	P.fire("PLAYER_LOGOUT")
+	local fight = #P.cvarWrites
+	local N = session(P)
+	local waiting = {}
+	for _, entry in ipairs(N.ns.ReloadLines()) do
+		waiting[#waiting + 1] = entry[1]
+	end
+	table.sort(waiting)
+	local carried = N.ns.Get("nameplates.classColoursEnemy") == true and N.ns.Get("actionbars.cdNumbers") == true and N.ns.Get("nameplates.stackEnemies") == true
+		and N.cvars.nameplateShowClassColor == "0" and N.cvars.countdownForCooldowns == "0" and #N.cvarWrites == 0 and has(N.status(), "Needs a reload: ")
+	N.fire("PLAYER_LOGOUT")
+	check("game setting rows: a change made in a session that ends in a fight waits for the next reload out of one, shows on its row and in the notice until then, and is written by it",
+		shown and fight == 0 and carried and table.concat(waiting, ",") == "Class colours on enemy players,Cooldown numbers,Stack enemy nameplates"
+		and N.cvars.nameplateShowClassColor == "1" and N.cvars.countdownForCooldowns == "1" and N.bits.nameplateStackingTypes[1] == true
+		and N.env.FlatUICharDB.cvarsWaiting == nil, fight .. " " .. tostring(carried) .. " " .. table.concat(waiting, ",") .. " " .. tostring(N.cvars.nameplateShowClassColor))
+	local M = session(P, function(X)
+		X.cvars.nameplateShowClassColor = "1"
+	end)
+	check("game setting rows: such a change the player made in the game's own options before the next login is theirs, and is not set again",
+		M.ns.CVarQueued("nameplateShowClassColor") == nil and M.ns.Get("nameplates.classColoursEnemy") == true and M.ns.CVarQueued("countdownForCooldowns") == "1",
+		tostring(M.ns.CVarQueued("nameplateShowClassColor")) .. " " .. tostring(M.ns.CVarQueued("countdownForCooldowns")))
+end)
+
+TOC.guard(function()
+	local ALLOWED = { ["Core.lua"] = { ["function ns.CVarsNow()"] = true }, ["UnitGroupGame.lua"] = { ["local function Write(name, text)"] = true },
+		["Reload.lua"] = { ["local function TaintTurnOff()"] = true }, ["Scale.lua"] = true }
+	local writers, settings = {}, {}
+	for _, file in ipairs(FILES) do
+		local handle = file:match("%.lua$") and io.open(ADDON_DIR .. "/" .. file, "r") or nil
+		if handle then
+			local text = handle:read("*a")
+			handle:close()
+			local owner, number = nil, 0
+			for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+				number = number + 1
+				if line:match("^local function ") or line:match("^function ") then
+					owner = line
+				end
+				local code = line:gsub('"[^"]*"', '""'):gsub("'[^']*'", "''"):gsub("type%b()", "")
+				if code:find("Settings%.SetValue") then
+					settings[#settings + 1] = file .. ":" .. number
+				end
+				local allowed = ALLOWED[file]
+				if code:find("SetCVar") and not (allowed == true or (type(allowed) == "table" and owner ~= nil and allowed[owner])) then
+					writers[#writers + 1] = file .. ":" .. number
+				end
+			end
+		end
+	end
+	check("game settings: only Core.lua's CVarsNow, UnitGroupGame.lua's Write, Reload.lua's TaintTurnOff and Scale.lua pass SetCVar or SetCVarBitfield to a call", #writers == 0,
+		table.concat(writers, ","))
+	check("game settings: no file calls Settings.SetValue", #settings == 0, table.concat(settings, ","))
+end)
+
+TOC.guard(function()
 	local function macros(W, env)
 		W.macros = {}
 		local function find(name)
@@ -19517,6 +20319,124 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local function macros(W, env)
+		W.macros, W.edits, W.onBar = {}, 0, {}
+		local function find(name)
+			for index, macro in ipairs(W.macros) do
+				if macro.name == name then
+					return index
+				end
+			end
+			return 0
+		end
+		env.GetMacroIndexByName = function(name) return find(name) end
+		env.GetMacroInfo = function(index)
+			local macro = W.macros[index]
+			if macro then
+				return macro.name, macro.icon, macro.body
+			end
+		end
+		env.GetNumMacros = function() return #W.macros, 0 end
+		env.CreateMacro = function(name, icon, body)
+			W.macros[#W.macros + 1] = { name = name, icon = icon, body = body }
+			return #W.macros
+		end
+		env.EditMacro = function(index, name, icon, body)
+			local macro = W.macros[index]
+			if macro then
+				macro.body = body or macro.body
+				W.edits = W.edits + 1
+				W.fire("ACTIONBAR_SLOT_CHANGED", 7)
+			end
+			return index
+		end
+		env.DeleteMacro = function(index)
+			table.remove(W.macros, index)
+		end
+		env.GetActionInfo = function(slot) return W.onBar[slot] and "macro" or nil end
+		env.C_ActionBar = env.C_ActionBar or {}
+		env.C_ActionBar.GetActionText = function(slot) return W.onBar[slot] end
+	end
+	local function world(frame, more)
+		more = more or {}
+		local saved = { options = { ["consumables.enabled"] = true, ["consumables.drink"] = true, ["consumables.health"] = true }, consumables = more.consumables }
+		local W = newWorld({ saved = saved, beforeLoad = function(X, env)
+			macros(X, env)
+			if more.build then
+				env.GetBuildInfo = function() return "1.60.1", more.build, "Oct 1 2026", 16001 end
+			end
+		end, eventQueries = true })
+		W.heard, W.zone = 0, 0
+		if frame then
+			local events = W.B(nil, {}, { name = "ActionBarButtonEventsFrame" })
+			W.env.ActionBarButtonEventsFrame = events
+			W.rawOf[events].events.ACTIONBAR_SLOT_CHANGED = true
+			W.rawOf[events].script = function()
+				W.heard = W.heard + 1
+			end
+			W.eventFrames[#W.eventFrames + 1] = events
+		end
+		if more.zone then
+			local zone = W.B(nil, {}, { name = "ZoneAbilityFrame" })
+			W.env.ZoneAbilityFrame = zone
+			W.rawOf[zone].events.ACTIONBAR_SLOT_CHANGED = true
+			W.rawOf[zone].script = function()
+				W.zone = W.zone + 1
+			end
+			W.eventFrames[#W.eventFrames + 1] = zone
+		end
+		W.login()
+		W.advance(3)
+		return W
+	end
+	local function rewrite(W)
+		local index, before = W.env.GetMacroIndexByName("Flat UI Health"), W.edits
+		local macro = W.macros[index]
+		if not macro then
+			return false
+		end
+		W.onBar[7] = "Flat UI Health"
+		macro.body = "old"
+		W.fire("BAG_UPDATE_DELAYED")
+		W.advance(1)
+		return W.edits > before and macro.body ~= "old"
+	end
+	local function stopped(W)
+		local store = W.env.FlatUIDB.consumables
+		return store ~= nil and store.slotStop ~= nil
+	end
+	local W = world(true)
+	local first = rewrite(W)
+	local heard = W.heard
+	local again = rewrite(W)
+	check("macros: rewriting a macro on a bar reaches no game action button, the events frame hears slot changes again, and Flat UI keeps writing",
+		first and again and heard == 0 and W.heard == 0 and W.rawOf[W.env.ActionBarButtonEventsFrame].events.ACTIONBAR_SLOT_CHANGED == true and not stopped(W)
+		and not has(W.status(), "no longer written"), tostring(first) .. " " .. tostring(again) .. " heard " .. W.heard .. " " .. W.status():sub(1, 200))
+	local N = world(false)
+	local was = rewrite(N)
+	local after = rewrite(N)
+	local Y = world(true)
+	local yes = rewrite(Y) and rewrite(Y)
+	check("macros: the old guard stops writes only when there is no events frame to quiet: without one a slot change inside a write stops them, with one it does not",
+		was and not after and stopped(N) and has(N.status(), "the macros are no longer written") and yes and not stopped(Y),
+		tostring(was) .. " " .. tostring(after) .. " " .. tostring(yes) .. " " .. tostring(stopped(Y)))
+	local O = world(true, { build = "70938", consumables = { slotWrite = "70938" } })
+	local made = #O.macros
+	local rewritten = rewrite(O)
+	check("macros: a stop 0.5.58 saved on this build of the game no longer stops the macros; it is dropped, and they are made and rewritten",
+		made == 2 and rewritten and O.heard == 0 and O.env.FlatUIDB.consumables.slotWrite == nil and not stopped(O) and not has(O.status(), "no longer written"),
+		made .. " " .. tostring(rewritten) .. " " .. tostring(O.env.FlatUIDB.consumables.slotWrite) .. " " .. O.status():sub(1, 200))
+	local S = world(true, { build = "70938", consumables = { slotStop = "70938" } })
+	local R = world(true, { build = "70939", consumables = { slotStop = "70938" } })
+	check("macros: a stop of this version, saved when the game's buttons heard a write, still stops them on that build of the game, and not on another",
+		#S.macros == 0 and has(S.status(), "the macros are no longer written") and #R.macros == 2, #S.macros .. " " .. #R.macros)
+	local Z = world(true, { zone = true })
+	local zoned = rewrite(Z) and rewrite(Z)
+	check("macros: the zone ability button is kept from hearing a macro write too, and hears slot changes again after it",
+		zoned and Z.zone == 0 and Z.heard == 0 and Z.rawOf[Z.env.ZoneAbilityFrame].events.ACTIONBAR_SLOT_CHANGED == true and not stopped(Z), tostring(zoned) .. " zone heard " .. Z.zone)
+end)
+
+TOC.guard(function()
 	local SPARK = "outlineModeShowLootEffectWhenDisabled"
 	local function writes(W)
 		local n = 0
@@ -19527,60 +20447,108 @@ TOC.guard(function()
 		end
 		return n
 	end
+	local function queued(W)
+		return W.ns.CVarQueued(SPARK)
+	end
+	local function keep(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local c = {}
+		for k, x in pairs(v) do
+			c[k] = keep(x)
+		end
+		return c
+	end
 	local W = newWorld({ cvars = { [SPARK] = "0", graphicsQuality = "3" } })
 	check("sparkle: on by default", W.ns.Get("general.questSparkle") == true)
 	check("sparkle: nothing is written before login", W.cvars[SPARK] == "0" and writes(W) == 0)
 	W.login()
-	check("sparkle: login writes 1 once, keeps the game's value for the account and the status says so", W.cvars[SPARK] == "1" and writes(W) == 1
-		and W.env.FlatUIDB.sparkleGame == "0" and has(W.status(), "Quest item sparkle: on."), W.cvars[SPARK] .. " " .. writes(W) .. " " .. W.status())
+	check("sparkle: login sets 1 for the next reload, writes nothing, keeps the game's value for the account and the status says so", W.cvars[SPARK] == "0" and queued(W) == "1" and writes(W) == 0
+		and W.env.FlatUIDB.sparkleGame == "0" and has(W.status(), "Quest item sparkle: on from the next reload."), W.cvars[SPARK] .. " " .. writes(W) .. " " .. W.status())
+	local before = writes(W)
+	W.fire("PLAYER_LOGOUT")
+	check("sparkle: the reload writes 1 once", before == 0 and W.cvars[SPARK] == "1" and writes(W) == 1 and queued(W) == nil, before .. " " .. writes(W))
 	W.advance(2)
-	check("sparkle: its own write is looked at a second later and not written again", writes(W) == 1 and W.cvars[SPARK] == "1", writes(W))
+	check("sparkle: its own write is looked at a second later and nothing more is set", writes(W) == 1 and queued(W) == nil and has(W.status(), "Quest item sparkle: on."), writes(W))
 	W.setCVarByPlayer(SPARK, "0")
 	W.setCVarByPlayer("graphicsQuality", "1")
-	check("sparkle: a preset that puts it back is not written at once", W.cvars[SPARK] == "0" and writes(W) == 1)
+	check("sparkle: a preset that puts it back is not followed at once", W.cvars[SPARK] == "0" and queued(W) == nil and writes(W) == 1)
 	W.advance(0.99)
-	check("sparkle: nor before a second has passed", W.cvars[SPARK] == "0" and writes(W) == 1)
+	check("sparkle: nor before a second has passed", queued(W) == nil and writes(W) == 1)
 	W.advance(0.01)
-	check("sparkle: a second after the preset it is 1 again, written once", W.cvars[SPARK] == "1" and writes(W) == 2, writes(W))
+	check("sparkle: a second after the preset 1 is set again for the next reload, and nothing is written", queued(W) == "1" and W.cvars[SPARK] == "0" and writes(W) == 1, writes(W))
 	W.advance(2)
-	check("sparkle: and not again", writes(W) == 2)
-	W.setCVarByPlayer(SPARK, "0")
+	check("sparkle: and not again", writes(W) == 1 and queued(W) == "1")
 	W.setCVarByPlayer("raidGraphicsQuality", "2")
 	W.advance(1)
-	check("sparkle: a raid graphics preset is followed the same way", W.cvars[SPARK] == "1" and writes(W) == 3, writes(W))
+	check("sparkle: a raid graphics preset is followed the same way", queued(W) == "1" and writes(W) == 1, writes(W))
 	W.setCVarByPlayer("nameplateMaxDistance", "40")
 	W.advance(2)
-	check("sparkle: a change of another variable writes nothing", writes(W) == 3)
+	check("sparkle: a change of another variable sets nothing more", writes(W) == 1 and queued(W) == "1")
 	W.change("general.thickness", 2)
 	W.advance(2)
-	check("sparkle: another option writes nothing", writes(W) == 3)
+	check("sparkle: another option sets nothing more", writes(W) == 1 and queued(W) == "1")
+	W.fire("PLAYER_LOGOUT")
 	W.change("general.questSparkle", false)
-	check("sparkle off: the game's value is written back and the account keeps nothing", W.cvars[SPARK] == "0" and writes(W) == 4 and W.env.FlatUIDB.sparkleGame == nil, writes(W))
-	check("sparkle off: the status says when it applies", has(W.status(), "Quest item sparkle: off. The game's own value applies from its next start."), W.status())
-	W.setCVarByPlayer(SPARK, "1")
-	W.advance(2)
-	check("sparkle off: a value set by hand is left alone", W.cvars[SPARK] == "1" and writes(W) == 4)
-	W.change("general.questSparkle", true)
-	check("sparkle on again: the variable already holds 1, so nothing is written", writes(W) == 4 and has(W.status(), "Quest item sparkle: on.") and W.env.FlatUIDB.sparkleGame == nil, W.status())
-	W.change("general.questSparkle", false)
-	check("sparkle off again: nothing was written, so the value set by hand stays and the status has no line", W.cvars[SPARK] == "1" and writes(W) == 4
-		and not has(W.status(), "Quest item sparkle"), W.status())
-	W.change("general.thickness", 1)
+	check("sparkle off: the game's value is set back for the next reload, the account keeps it until then, and nothing is written", W.cvars[SPARK] == "1" and queued(W) == "0" and writes(W) == 2
+		and W.env.FlatUIDB.sparkleGame == "0", writes(W))
+	check("sparkle off: the status says when it applies", has(W.status(), "Quest item sparkle: off. The game's own value comes back at the next reload and applies from the game's next start."), W.status())
+	before = writes(W)
+	W.fire("PLAYER_LOGOUT")
+	check("sparkle off: the reload writes the game's value once", before == 2 and W.cvars[SPARK] == "0" and writes(W) == 3, before .. " " .. writes(W))
 	clean(W, "sparkle")
+	local B = newWorld({ cvars = { [SPARK] = W.cvars[SPARK], graphicsQuality = "3" }, saved = keep(W.env.FlatUIDB) })
+	B.login()
+	B.advance(2)
+	check("sparkle off: the next login finds the game's value back, keeps nothing for the account and the status has no line", B.env.FlatUIDB.sparkleGame == nil and #B.cvarWrites == 0
+		and not has(B.status(), "Quest item sparkle"), B.status())
+	B.setCVarByPlayer(SPARK, "1")
+	B.advance(2)
+	check("sparkle off: a value set by hand is left alone", B.cvars[SPARK] == "1" and queued(B) == nil)
+	B.change("general.questSparkle", true)
+	check("sparkle on again: the variable already holds 1, so nothing is set", queued(B) == nil and has(B.status(), "Quest item sparkle: on.") and B.env.FlatUIDB.sparkleGame == nil, B.status())
+	B.change("general.questSparkle", false)
+	check("sparkle off again: nothing was set, so the value set by hand stays and the status has no line", B.cvars[SPARK] == "1" and queued(B) == nil and #B.cvarWrites == 0
+		and not has(B.status(), "Quest item sparkle"), B.status())
+	B.change("general.thickness", 1)
+	clean(B, "sparkle again")
 	local C = newWorld({ combat = true, cvars = { [SPARK] = "0" } })
 	C.login()
-	check("sparkle in combat: a login in combat writes nothing and the status says it waits", C.cvars[SPARK] == "0" and writes(C) == 0
-		and has(C.status(), "Quest item sparkle: on. Waiting for combat to end."), C.status())
+	check("sparkle in combat: a login in combat sets 1 for the reload as out of one, writes nothing and the status says so", C.cvars[SPARK] == "0" and writes(C) == 0 and queued(C) == "1"
+		and has(C.status(), "Quest item sparkle: on from the next reload."), C.status())
+	C.fire("PLAYER_LOGOUT")
+	local fight = writes(C)
 	C.combat = false
 	C.fire("PLAYER_REGEN_ENABLED")
-	check("sparkle in combat: written once after combat", C.cvars[SPARK] == "1" and writes(C) == 1 and has(C.status(), "Quest item sparkle: on.")
-		and not has(C.status(), "Quest item sparkle: on. Waiting"), C.status())
+	C.advance(1)
+	local ended = writes(C)
+	C.fire("PLAYER_LOGOUT")
+	check("sparkle in combat: neither a logout in the fight nor the fight's end writes it, and the next logout out of it writes 1 once", fight == 0 and ended == 0 and C.cvars[SPARK] == "1"
+		and writes(C) == 1, fight .. " " .. ended .. " " .. writes(C))
 	clean(C, "sparkle in combat")
 	local R = newWorld({ cvars = { [SPARK] = "0" } })
 	R.cvarRefuse[SPARK] = true
 	R.login()
-	check("sparkle refused: the status says the game kept it off", R.cvars[SPARK] == "0" and has(R.status(), "Quest item sparkle: on, but the game kept it off."), R.status())
-	clean(R, "sparkle refused")
+	R.fire("PLAYER_LOGOUT")
+	local R2 = newWorld({ cvars = { [SPARK] = R.cvars[SPARK] }, saved = keep(R.env.FlatUIDB) })
+	R2.login()
+	check("sparkle refused: the next session says the game kept it off and does not ask again", R2.cvars[SPARK] == "0" and queued(R2) == nil
+		and has(R2.status(), "Quest item sparkle: on, but the game kept it off."), R2.status())
+	clean(R2, "sparkle refused")
+	local A = newWorld({ cvars = { [SPARK] = "0", graphicsQuality = "3" } })
+	A.login()
+	A.fire("PLAYER_LOGOUT")
+	local B = newWorld({ cvars = { [SPARK] = A.cvars[SPARK], graphicsQuality = "3" }, saved = keep(A.env.FlatUIDB) })
+	B.login()
+	B.advance(2)
+	local took = B.cvars[SPARK] == "1" and queued(B) == nil
+	B.setCVarByPlayer(SPARK, "0")
+	B.setCVarByPlayer("graphicsQuality", "1")
+	B.advance(2)
+	check("sparkle: in the session after a reload the game took it at, a preset that puts it back off is set again for the next reload, not taken for a refusal",
+		took and queued(B) == "1" and not has(B.status(), "the game kept it off") and has(B.status(), "Quest item sparkle: on from the next reload."),
+		tostring(took) .. " " .. tostring(queued(B)) .. " " .. (B.status():match("Quest item sparkle[^\n]*") or "no line"))
 	local O = newWorld({ cvars = { [SPARK] = "0" }, saved = { options = { ["general.questSparkle"] = false } } })
 	O.login()
 	check("sparkle off at login: nothing is written and the status has no line", O.cvars[SPARK] == "0" and writes(O) == 0 and not has(O.status(), "Quest item sparkle"), O.status())
@@ -19590,6 +20558,35 @@ TOC.guard(function()
 	check("sparkle: a client without the variable is left alone and the status has no line", N.cvars[SPARK] == nil and writes(N) == 0
 		and not has(N.status(), "Quest item sparkle"), N.status())
 	clean(N, "sparkle without the variable")
+end)
+
+TOC.guard(function()
+	local SPARK = "outlineModeShowLootEffectWhenDisabled"
+	local function line(W)
+		for text in (W.status() .. "\n"):gmatch("([^\n]*)\n") do
+			if text:find("^Quest item sparkle") then
+				return text
+			end
+		end
+	end
+	local W = newWorld({ cvars = { [SPARK] = "1", graphicsParticleDensity = "1", raidGraphicsParticleDensity = "4" }, saved = { options = { ["general.sparkleStrength"] = "strongest" } } })
+	W.login()
+	W.advance(2)
+	local listed = {}
+	for _, entry in ipairs(W.ns.ReloadLines()) do
+		listed[#listed + 1] = entry[1]
+	end
+	local said = line(W)
+	check("sparkle strength: Strongest at login sets 4 for the next reload on the one Particle Density below it, writes nothing, the notice names the row and the status line says so",
+		W.ns.CVarQueued("graphicsParticleDensity") == "4" and W.ns.CVarQueued("raidGraphicsParticleDensity") == nil and #W.cvarWrites == 0 and table.concat(listed, ",") == "Sparkle strength"
+		and said == "Quest item sparkle: on. Sparkle strength: Strongest. The game's Particle Density changes at the next reload.", table.concat(listed, ",") .. " | " .. tostring(said))
+	W.fire("PLAYER_LOGOUT")
+	local wrote = W.cvars.graphicsParticleDensity == "4" and #W.cvarWrites == 1 and W.env.FlatUIDB.sparkleParticleGame == "1" and line(W) == "Quest item sparkle: on. Sparkle strength: Strongest."
+	W.ns.Set("general.sparkleStrength", "game")
+	W.advance(2)
+	check("sparkle strength: the reload writes 4 once and keeps the player's own 1, and As the game has it sets that 1 back for the next reload, as the status line says",
+		wrote and W.ns.CVarQueued("graphicsParticleDensity") == "1" and W.cvars.graphicsParticleDensity == "4" and #W.cvarWrites == 1
+		and line(W) == "Quest item sparkle: on. Sparkle strength: As the game has it. The game's Particle Density changes at the next reload.", tostring(wrote) .. " " .. tostring(line(W)))
 end)
 
 TOC.guard(function()
@@ -19757,7 +20754,7 @@ TOC.guard(function()
 	ns.Note("nameplates", "First note")
 	ns.Note("nameplates", "First note")
 	ns.Note("nameplates", "Second note")
-	check("Note: a line each under its module, the same one once", has(W.status(), "Nameplates: on, 4 styled\nFirst note\nSecond note\nMark enemies you are losing: off while you do not count as a tank.\nQuest marks on nameplates: 0 shown, 0 plates waited for the end of a fight for their mark.\nFlash as you change target: on, 0 flashes played, 0 plates waited for the end of a fight for theirs.\nTarget mark: on, no target nameplate in view, 0 targets marked so far, in a fight too.\nCombat text: on\nNumbers in front of nameplates: waiting for the first hit. The game's numbers show until then.\nWhose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: 0.\nOutgoing scroll area: 0 shown.\nNumbers over friendly units: waiting for the first hit. The game's healing numbers show until then.\nShields over friendly units show in the game's own numbers.\nCombat text for you: 0 shown.\nLow health warning: under 20% health, under 20% mana, only in a fight.\nAction bars: on"), W.status())
+	check("Note: a line each under its module, the same one once", has(W.status(), "Nameplates: on, 4 styled\nFirst note\nSecond note\nMark enemies you are losing: off while you do not count as a tank.\nQuest marks on nameplates: 0 shown, 0 plates waited for the end of a fight for their mark.\nFlash as you change target: on, 0 flashes played, 0 plates waited for the end of a fight for theirs.\nTarget mark: on, no target nameplate in view, 0 targets marked so far, in a fight too.\nCombat text: on\nNumbers in front of nameplates: waiting for the first hit. The game's numbers show until the reload after it.\nWhose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: 0.\nOutgoing scroll area: 0 shown.\nNumbers over friendly units: waiting for the first hit. The game's healing numbers show until the reload after it.\nShields over friendly units show in the game's own numbers.\nCombat text for you: 0 shown.\nLow health warning: under 20% health, under 20% mana, only in a fight.\nAction bars: on"), W.status())
 	ns.Note("castbars", "A note on a stopped module")
 	check("Note: under a stopped module too", has(W.status(), "Cast bars: stopped. bad 1\nA note on a stopped module"), W.status())
 	check("status: the lines of the modules in their order", (function()
@@ -19871,19 +20868,19 @@ TOC.guard(function()
 	local W = newWorld({ noSettings = true, unknownEvents = { EDIT_MODE_LAYOUTS_UPDATED = true, PLAYER_FOCUS_CHANGED = true } })
 	W.login()
 	check("old client: starts without the missing events and options", #W.errors == 0 and #W.out == 0 and #W.violations == 0 and has(W.status(), "Nameplates: on, 0 styled"), table.concat(W.errors, " | "))
-	local out = W.slash("options")
-	check("old client: /flatui options prints the status when there are no options", has(out, TOC.head(1)) and has(out, "Cast bars: on, 5 styled"), out)
+	local out = TOC.stubWindow(W).slash("options")
+	check("old client: /flatui options opens the window and says the game's options have no page for Flat UI", out == TOC.noOptionsLine and W.windowOpened == 1 and W.opened == nil and #W.errors == 0, out)
 	check("old client: and the status command prints it too", has(W.slash("status"), "Cast bars: on, 5 styled"))
 	local plate = W.newPlate()
 	W.showPlate("nameplate1", plate)
 	check("old client: the rest of the addon works", plate.healthBar.bgTexture.alpha == 0)
 	local V = newWorld({ without = { Settings = true } })
 	V.login()
-	check("no Settings table at all: no error, status instead of options", #V.errors == 0 and has(V.slash("options"), TOC.head(1)) and #V.violations == 0)
+	check("no Settings table at all: no error, and /flatui options says there is no page", TOC.stubWindow(V).slash("options") == TOC.noOptionsLine and #V.errors == 0 and #V.violations == 0)
 	local V2 = newWorld()
-	V2.env.Settings.RegisterVerticalLayoutCategory = nil
+	V2.env.Settings.RegisterCanvasLayoutCategory = nil
 	V2.login()
-	check("no way to register a category: no error, status instead of options", #V2.errors == 0 and #V2.controls == 0 and has(V2.slash("options"), TOC.head(1)))
+	check("no way to register a category: no error, and /flatui options says there is no page", TOC.stubWindow(V2).slash("options") == TOC.noOptionsLine and #V2.errors == 0 and #V2.controls == 0)
 	local N = newWorld({ unknownEvents = { NAME_PLATE_UNIT_ADDED = true, PLAYER_TARGET_CHANGED = true, PLAYER_FOCUS_CHANGED = true, UNIT_AURA = true,
 		UI_SCALE_CHANGED = true, DISPLAY_SIZE_CHANGED = true, PLAYER_ENTERING_WORLD = true, EDIT_MODE_LAYOUTS_UPDATED = true, ADDON_ACTION_BLOCKED = true,
 		ADDON_ACTION_FORBIDDEN = true } })
@@ -19896,62 +20893,23 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = newWorld({ without = { ["Settings.RegisterVerticalLayoutSubcategory"] = true } })
+	local W = newWorld({ without = { ["Settings.RegisterVerticalLayoutCategory"] = true, ["Settings.RegisterVerticalLayoutSubcategory"] = true, ["Settings.RegisterProxySetting"] = true,
+		["Settings.RegisterInitializer"] = true, ["Settings.CreateCheckbox"] = true, ["Settings.CreateSlider"] = true, ["Settings.CreateSliderOptions"] = true, ["Settings.CreateColorSwatch"] = true,
+		["Settings.CreateDropdown"] = true, ["Settings.CreateControlTextContainer"] = true, ["Settings.NotifyUpdate"] = true, ["Settings.OpenToCategory"] = true,
+		CreateSettingsListSectionHeaderInitializer = true, MinimalSliderWithSteppersMixin = true } })
 	W.login()
-	check("no subcategories: only the first page, no error", #W.categories == 1 and #W.controls == COUNT.general and #W.errors == 0 and W.registered == W.categories[1], #W.controls)
-	check("no subcategories: its options work", (function() W.change("general.thickness", 2) return W.ns.Get("general.thickness") == 2 end)())
-	check("no subcategories: /flatui options opens it", W.slash("options") == "" and W.opened == W.registered.id)
+	check("no settings rows on the client: Flat UI's one page is registered all the same and nothing raises", #W.categories == 1 and W.registered ~= nil and W.canvas[W.registered] ~= nil
+		and #W.errors == 0 and #W.violations == 0, #W.categories .. " " .. table.concat(W.errors, " | "))
+	check("no settings rows on the client: its options work", (function() W.change("general.thickness", 2) return W.ns.Get("general.thickness") == 2 end)())
+	check("no settings rows on the client: /flatui options says where the page is", TOC.stubWindow(W).slash("options") == TOC.optionsLine and #W.errors == 0)
 	local R2 = newWorld()
-	R2.env.Settings.RegisterVerticalLayoutSubcategory = function() error("not now", 0) end
+	R2.env.Settings.RegisterCanvasLayoutCategory = function() error("not now", 0) end
 	R2.login()
-	check("subcategories that raise: skipped without a word", #R2.categories == 1 and #R2.controls == COUNT.general and #R2.errors == 0 and R2.registered == R2.categories[1])
-	local R3 = newWorld()
-	R3.env.Settings.RegisterVerticalLayoutSubcategory = function() return nil end
-	R3.login()
-	check("subcategories that return nothing: skipped without a word", #R3.controls == COUNT.general and #R3.errors == 0)
-	local C = newWorld({ without = { ["Settings.CreateColorSwatch"] = true } })
-	C.login()
-	check("no colour swatch: one error for each colour, every other control is built", #C.errors == COUNT.colour and #C.controls == COUNT.controls - COUNT.colour and C.registered ~= nil, #C.errors .. " " .. #C.controls)
-	check("no colour swatch: the order of the page is kept and dependencies still work", C.control("general.backdropAlpha") ~= nil and C.control("general.border") == nil and C.control("nameplates.focusColour") == nil
-		and C.control("nameplates.targetThickness") ~= nil and #C.control("nameplates.targetThickness").predicates == 3)
-	local M = newWorld({ without = { MinimalSliderWithSteppersMixin = true } })
-	M.login()
-	check("no slider label mixin: one error for each slider, every other control is built", #M.errors == COUNT.number and #M.controls == COUNT.controls - COUNT.number, #M.errors .. " " .. #M.controls)
-	local D = newWorld({ without = { ["Settings.CreateDropdown"] = true } })
-	D.login()
-	check("no dropdown: one error for each choice and each list", #D.errors == COUNT.choice + COUNT.list and #D.controls == COUNT.controls - COUNT.choice - COUNT.list, #D.errors .. " " .. #D.controls)
-	local T = newWorld({ without = { ["Settings.CreateControlTextContainer"] = true } })
-	T.login()
-	check("no text container: the same", #T.errors == COUNT.choice + COUNT.list and #T.controls == COUNT.controls - COUNT.choice - COUNT.list, #T.errors .. " " .. #T.controls)
-	local H = newWorld({ without = { CreateSettingsListSectionHeaderInitializer = true } })
-	H.login()
-	check("no section header initializer: no headers, no error", #H.controls == COUNT.built and #H.errors == 0)
-	local H2 = newWorld({ without = { ["Settings.RegisterInitializer"] = true } })
-	H2.login()
-	check("no way to register an initializer: no headers, no error", #H2.controls == COUNT.built and #H2.errors == 0)
-	local FULL = newWorld()
-	FULL.login()
-	local P = newWorld({ noPredicates = true })
-	P.login()
-	check("initializers without AddModifyPredicate: everything is built, no error", #P.controls == #FULL.controls and #FULL.controls > 0 and #P.errors == 0, #P.controls .. " " .. #FULL.controls)
-	local R = newWorld({ noReturn = true })
-	R.login()
-	check("controls that return nothing: everything is built, no error", #R.controls == #FULL.controls and #R.errors == 0, #R.controls .. " " .. #FULL.controls)
+	check("a page the game will not register: one error, no page, and /flatui options says there is none", #R2.errors == 1 and R2.errors[1] == "not now" and #R2.categories == 0
+		and TOC.stubWindow(R2).slash("options") == TOC.noOptionsLine and #R2.errors == 1, table.concat(R2.errors, " | "))
 	local S2 = newWorld({ without = { SettingsPanel = true } })
 	S2.login()
-	check("no SettingsPanel: the status is printed", has(S2.slash("options"), TOC.head(1)))
-	local B2 = newWorld()
-	local original = B2.env.Settings.RegisterProxySetting
-	B2.env.Settings.RegisterProxySetting = function(category, variable, ...)
-		if variable == "FLATUI_NAMEPLATES_DIM" then
-			error("cannot register", 0)
-		end
-		return original(category, variable, ...)
-	end
-	B2.login()
-	check("one control that cannot be built does not cost the rest of the page", #B2.errors == 1 and B2.errors[1] == "cannot register" and #B2.controls == #FULL.controls - 1 and B2.control("nameplates.target") ~= nil
-		and B2.control("nameplates.auras") ~= nil, #B2.errors .. " " .. #B2.controls)
-	check("one control that cannot be built: the options are registered all the same", B2.registered ~= nil and B2.slash("options") == "")
+	check("no SettingsPanel: /flatui options still says where the page is", TOC.stubWindow(S2).slash("options") == TOC.optionsLine and S2.opened == nil and #S2.errors == 0)
 end)
 
 TOC.guard(function()
@@ -19967,9 +20925,10 @@ TOC.guard(function()
 	W.change("resource.health", false)
 	W.tick()
 	local unkeyed = 0
+	local page = W.canvas and W.registered and W.canvas[W.registered]
 	for _, frame in ipairs(W.addonFrames) do
 		local raw = W.rawOf[frame] or frame
-		if not (raw.objectType == "Button" and type(raw.madeName) == "string" and rawequal(raw.parent, W.env.UIParent)) then
+		if not (raw.objectType == "Button" and type(raw.madeName) == "string" and rawequal(raw.parent, W.env.UIParent)) and not rawequal(frame, page) and not rawequal(raw.parent, page) then
 			unkeyed = unkeyed + 1
 		end
 	end
@@ -20034,7 +20993,7 @@ TOC.guard(function()
 	R.login()
 	local before = #R.controls
 	local ok = pcall(R.ns.RegisterOptions)
-	check("options: registered once, not again", ok and #R.controls == before and #R.categories == #PAGE_LABELS + 1 and #R.violations == 0, #R.controls)
+	check("options: registered once, not again", ok and #R.controls == before and #R.categories == 1 and #R.violations == 0, #R.controls)
 	local A = newWorld()
 	A.login()
 	A.change("resource.health", false)
@@ -20603,11 +21562,8 @@ end)
 TOC.guard(function()
 	local W = newWorld({ uiScale = 0.8 })
 	W.login()
-	W.openPanel()
-	check("first tick: the panel shows the default before", W.shown("general.scale") == 65 and W.shown("general.scaleOn") == false)
 	W.change("general.scaleOn", true)
 	check("first tick: the scale starts from the scale on screen", W.ns.Get("general.scale") == 80 and W.ns.IsSet("general.scale"))
-	check("first tick: and the open panel shows it", W.shown("general.scale") == 80 and W.shown("general.scaleOn") == true, tostring(W.shown("general.scale")))
 	W.advance(1)
 	check("first tick: so nothing moves", W.setScaleCalls == 0 and near(W.scale(), 0.8))
 	W.change("general.scale", 70)
@@ -20615,7 +21571,6 @@ TOC.guard(function()
 	W.change("general.scaleOn", true)
 	W.advance(1)
 	check("first tick: the second time the saved scale is used", W.ns.Get("general.scale") == 70 and near(W.scale(), 0.7), tostring(W.ns.Get("general.scale")))
-	check("first tick: the panel shows the saved scale", W.shown("general.scale") == 70)
 	clean(W, "first tick")
 	for _, case in ipairs({ { 0.3, 65 }, { 0.349, 65 }, { 0.357, 65 }, { 1.2, 115 }, { 1.15, 115 }, { 0.646, 65 }, { 0.7, 70 } }) do
 		local V = newWorld({ uiScale = case[1] })
@@ -20643,32 +21598,6 @@ TOC.guard(function()
 	F.login()
 	F.change("general.scaleOn", true)
 	check("first tick: with a scale on screen that cannot be read nothing is stored and nothing raises", not F.ns.IsSet("general.scale") and #F.errors == 0 and #F.violations == 0 and #F.out == 0)
-
-	local N = newWorld()
-	N.login()
-	local told = {}
-	local original = N.env.Settings.NotifyUpdate
-	N.env.Settings.NotifyUpdate = function(variable)
-		told[#told + 1] = variable
-		return original(variable)
-	end
-	N.ns.NotifyOption("general.scale")
-	N.ns.NotifyOption("nameplates.dim")
-	N.ns.NotifyOption("bogus.path")
-	check("NotifyOption: calls NotifyUpdate with the variable of the setting, and for a path nothing uses not at all", table.concat(told, ",") == "FLATUI_GENERAL_SCALE,FLATUI_NAMEPLATES_DIM" and #N.violations == 0,
-		table.concat(told, ",") .. table.concat(N.violations, "|"))
-	N.env.Settings.NotifyUpdate = function() error("not now", 0) end
-	N.ns.NotifyOption("general.scale")
-	check("NotifyOption: a NotifyUpdate that raises is no error", #N.errors == 0 and #N.violations == 0)
-	local O = newWorld({ without = { ["Settings.NotifyUpdate"] = true }, uiScale = 0.8 })
-	O.login()
-	O.change("general.scaleOn", true)
-	check("NotifyOption: a client without NotifyUpdate is no problem", O.ns.Get("general.scale") == 80 and #O.errors == 0 and #O.violations == 0)
-	local R = newWorld({ noSettings = true, uiScale = 0.8 })
-	R.login()
-	R.ns.NotifyOption("general.scale")
-	R.ns.Set("general.scaleOn", true)
-	check("NotifyOption: and so is a client without the options", R.ns.Get("general.scale") == 80 and #R.errors == 0)
 end)
 
 TOC.guard(function()
@@ -21479,13 +22408,8 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local W = newWorld({ noEvaluateCVar = true })
-	W.login()
-	check("options: a client without AddEvaluateStateCVar: every control is built with its predicates and nothing raises", #W.controls == COUNT.controls and #W.errors == 0 and #W.violations == 0
-		and #W.control("nameplates.targetColour").predicates == 3 and #W.control("nameplates.targetColour").cvars == 0)
 	local V = newWorld()
 	V.login()
-	V.openPanel()
 	V.change("general.scaleOn", true)
 	check("options: ticking Custom UI scale makes the slider usable at once", V.enabled("general.scale") and V.shown("general.scaleOn") == true)
 	V.defaults()
@@ -21647,17 +22571,17 @@ do local PROBES = {
 		saved = { options = { ["general.scale"] = 65 } } },
 	{ "nameplates.enabled", false, function(S) return art(S, S.o) end, "0SB", "1hb" },
 	{ "combattext.enabled", false, function(S) return S.hit() and "shown" or "none" end, "shown", "none", world = { worldText = true } },
-	{ "combattext.source", "As the game has them", function(S) return (S.hit() and "shown" or "none") .. "/" .. S.W.cvars.floatingCombatTextCombatDamage_v2 end, "shown/0", "none/1",
+	{ "combattext.source", "As the game has them", function(S) return (S.hit() and "shown" or "none") .. "/" .. TOC.nextCVar(S.W, "floatingCombatTextCombatDamage_v2") end, "shown/0", "none/1",
 		world = { worldText = true }, from = "In front of nameplates" },
-	{ "combattext.height", 100, function(S) return g(S.hit().points[1][5]) .. "/" .. S.W.cvars.WorldTextScreenY_v2 end, "20/0.015", "60/0.045", world = { worldText = true }, saved = { options = { ["combattext.overlap"] = "turn" } } },
-	{ "combattext.crit", "Higher", function(S) return g(S.hit("nameplate1", "WOUND", "CRITICAL", 824).points[1][5]) .. "/" .. S.W.cvars.WorldTextCritScreenY_v2 end, "20/0.015", "30/0.0275", world = { worldText = true }, from = "Same height", saved = { options = { ["combattext.overlap"] = "turn" } } },
-	{ "combattext.size", 100, function(S) return g(S.hit().textHeight) .. "/" .. S.W.cvars.WorldTextScale_v2 end, "35/1.4", "25/1.000000", world = { worldText = true }, pre = { { "combattext.gainSize", "Same as numbers over enemies" } } },
-	{ "combattext.gainSize", "Smaller than your text", function(S) S.hit() return S.W.cvars.WorldTextScale_v2 end, "1.000000", "0.75", world = { worldText = true }, from = "Same as your text" },
+	{ "combattext.height", 100, function(S) return g(S.hit().points[1][5]) .. "/" .. TOC.nextCVar(S.W, "WorldTextScreenY_v2") end, "20/0.015", "60/0.045", world = { worldText = true }, saved = { options = { ["combattext.overlap"] = "turn" } } },
+	{ "combattext.crit", "Higher", function(S) return g(S.hit("nameplate1", "WOUND", "CRITICAL", 824).points[1][5]) .. "/" .. TOC.nextCVar(S.W, "WorldTextCritScreenY_v2") end, "20/0.015", "30/0.0275", world = { worldText = true }, from = "Same height", saved = { options = { ["combattext.overlap"] = "turn" } } },
+	{ "combattext.size", 100, function(S) return g(S.hit().textHeight) .. "/" .. TOC.nextCVar(S.W, "WorldTextScale_v2") end, "35/1.4", "25/1.000000", world = { worldText = true }, pre = { { "combattext.gainSize", "Same as numbers over enemies" } } },
+	{ "combattext.gainSize", "Smaller than your text", function(S) S.hit() return TOC.nextCVar(S.W, "WorldTextScale_v2") end, "1.000000", "0.75", world = { worldText = true }, from = "Same as your text" },
 	{ "combattext.spread", "Tight", function(S)
 		S.W.showPlate("nameplate1", S.t)
-		return g(S.hit().points[1][4]) .. "," .. g(S.hit().points[1][4]) .. "/" .. S.W.cvars.WorldTextStartPosRandomness_v2
+		return g(S.hit().points[1][4]) .. "," .. g(S.hit().points[1][4]) .. "/" .. TOC.nextCVar(S.W, "WorldTextStartPosRandomness_v2")
 	end, "0,20/1.0", "0,0/0.0", world = { worldText = true }, from = "Loose", saved = { options = { ["combattext.overlap"] = "turn" } } },
-	{ "combattext.spreadWidth", 200, function(S) return S.W.cvars.WorldTextStartPosRandomness_v2 end, "1.0", "2.0", world = { worldText = true } },
+	{ "combattext.spreadWidth", 200, function(S) return TOC.nextCVar(S.W, "WorldTextStartPosRandomness_v2") end, "1.0", "2.0", world = { worldText = true } },
 	{ "combattext.overlap", "Stay in turn", function(S)
 		local a, b = S.hit(), S.hit()
 		return g(a.points[1][4]) .. "," .. g(b.points[1][4]) .. "," .. g(b.points[1][5])
@@ -21669,7 +22593,7 @@ do local PROBES = {
 		end
 		return g(last.points[1][5])
 	end, "130.25", "20", world = { worldText = true }, back = "93.5" },
-	{ "combattext.movement", "Straight up", function(S) return g(S.hit(nil, nil, nil, nil, nil, 0.625).points[1][5]) .. "/" .. S.W.cvars.WorldTextGravity_v2 end, "51.25/0.500000", "45/0.0", world = { worldText = true }, from = "Rise and fall", saved = { options = { ["combattext.overlap"] = "turn" } } },
+	{ "combattext.movement", "Straight up", function(S) return g(S.hit(nil, nil, nil, nil, nil, 0.625).points[1][5]) .. "/" .. TOC.nextCVar(S.W, "WorldTextGravity_v2") end, "51.25/0.500000", "45/0.0", world = { worldText = true }, from = "Rise and fall", saved = { options = { ["combattext.overlap"] = "turn" } } },
 	{ "combattext.movement", "Burst", function(S) return S.hit("nameplate1", "WOUND", "CRITICAL", 824).textHeight end, 42, 92, world = { worldText = true }, from = "Rise and fall", saved = { options = { ["combattext.movement"] = "fall" } } },
 	{ "combattext.partial", "Off", function(S) return S.hit("nameplate1", "WOUND", "GLANCING").text end, "412 (Glancing)", "412", world = { worldText = true }, from = "Word after the number" },
 	{ "combattext.whose", "Everyone's", function(S) return S.hit("nameplate2") and "shown" or "none" end, "none", "shown", world = { worldText = true }, from = "Yours",
@@ -22904,13 +23828,15 @@ TOC.guard(function()
 		end
 	end
 	check("all areas off: everything Blizzard drew has its alpha, visibility and texture coordinates back", #left == 0, table.concat(left, "; "):sub(1, 400))
+	local page = W.canvas and W.registered and W.canvas[W.registered]
+	local pageRaw = page and (W.rawOf[page] or page)
 	local function seen(t)
 		if not t.shown or t.alpha == 0 or (t.color and t.color[4] == 0) then
 			return false
 		end
 		local raw = t.owner and (W.rawOf[t.owner] or t.owner)
 		while raw do
-			if raw.shown == false or raw.alpha == 0 or raw.madeName == "FlatUIReloadNotice" then
+			if raw.shown == false or raw.alpha == 0 or raw.madeName == "FlatUIReloadNotice" or rawequal(raw, pageRaw) then
 				return false
 			end
 			raw = raw.parent and (W.rawOf[raw.parent] or raw.parent)
@@ -25084,7 +26010,7 @@ local W_PROBES = {
 		return tostring(wraw(S.W, slot.NewItemTexture).shown) .. tostring(wraw(S.W, slot.flash).shown)
 	end, "truetrue", "falsefalse", prep = IP.glow, saved = { options = { ["bags.enabled"] = false } } },
 	{ "windows.theme", "Starcaller Dark Side", function(S) return wedge(S, "CharacterFrame") .. "|" .. wedge(S, "ContainerFrame1") end, "0.00,0.00,0.00|0.00,0.00,0.00", "0.24,0.04,0.06|0.24,0.04,0.06", from = "Flat" },
-	{ "windows.questPages", false, function(S) return tostring(S.W.cvars.questTextContrast) end, "4", "0", prep = function(W) W.cvars.questTextContrast = "0" end },
+	{ "windows.questPages", false, function(S) return tostring(TOC.nextCVar(S.W, "questTextContrast")) end, "4", "0", prep = function(W) W.cvars.questTextContrast = "0" end },
 	{ "windows.durabilitySlots", "Off", function(S) return TOC.wfont(S, "^%d+%%$") end, "shown 10%,shown 40%", "hidden 10%,hidden 40%", from = "At 50% or less",
 		prep = function(W) W.env.GetInventoryItemDurability = function(slot) if slot == 5 then return 10, 100 elseif slot == 1 then return 40, 100 end return 100, 100 end end },
 	{ "windows.bagKey", false, function(S) return tostring((S.W.line("Backpack key"))) end, "Backpack key: no key is bound to Toggle Backpack.", "nil" },
@@ -26136,7 +27062,6 @@ TOC.guard(function()
 		end
 		check("dependencies: " .. label, #wrong == 0, table.concat(wrong, " "))
 	end
-	W.openPanel()
 	agree("every control is usable at the start")
 	check("dependencies: the quality, crop and flat highlight settings and the square tab setting are usable", W.enabled("windows.quality") and W.enabled("windows.crop") and W.enabled("windows.slotTints") and W.enabled("windows.squareTabs"))
 	check("sidetab: Side tab size is usable while the side tabs are on", W.enabled("windows.sideTabSize") == true)
@@ -27081,7 +28006,7 @@ TOC.guard(function()
 	W.flush()
 	local line = W.line("Windows")
 	local styled = tonumber(line:match("^Windows: on, (%d+) styled$"))
-	check("status: the module has a line of its own, after the cooldowns, counting what it styled", styled and styled > 100 and select(2, W.status():gsub("\n", "")) == #W.ns.StatusLines() - 1 and W.status():match("Cooldowns: on, %d+ styled\nCooldown icons: [^\n]*\nTrackers: on, %d+ shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nWindows: on"), line)
+	check("status: the module has a line of its own, after the cooldowns, counting what it styled", styled and styled > 100 and select(2, W.status():gsub("\n", "")) == #W.ns.StatusLines() - 1 and W.status():match("Cooldowns: on, %d+ styled\nTrackers: on, %d+ shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nWindows: on"), line)
 	W.change("windows.enabled", false)
 	check("status: off", W.line("Windows") == "Windows: off")
 	W.change("windows.enabled", true)
@@ -27137,7 +28062,7 @@ TOC.guard(function()
 	W.fire("PLAYER_LOGIN")
 	W.fire("ADDON_LOADED", "Blizzard_GroupFinder_VanillaStyle")
 	W.flush()
-	check("ADDON_LOADED: before this addon's own, it is ignored; this addon's own loads the settings and the options once; one after is passed on", #W.categories == #PAGE_LABELS + 1 and W.ns.Get("windows.enabled") == true and #W.errors == 0)
+	check("ADDON_LOADED: before this addon's own, it is ignored; this addon's own loads the settings and the options once; one after is passed on", #W.categories == 1 and W.ns.Get("windows.enabled") == true and #W.errors == 0)
 end)
 
 TOC.guard(function()
@@ -27286,7 +28211,7 @@ TOC.guard(function()
 	W.fire("ADDON_LOADED", "AfterUsOne")
 	W.fire("ADDON_LOADED", "AfterUsTwo")
 	check("ADDON_LOADED: a module hears the addons that load after the player has logged in, by name, and not this addon's own, nor the ones before it", table.concat(seen, ",") == "AfterUsOne,AfterUsTwo", table.concat(seen, ","))
-	check("ADDON_LOADED: this addon's own load still read the settings and made the options once", #W.categories == #PAGE_LABELS + 1 and W.registered ~= nil and #W.errors == 0)
+	check("ADDON_LOADED: this addon's own load still read the settings and made the options once", #W.categories == 1 and W.registered ~= nil and #W.errors == 0)
 	local off = newWorld({ windows = true, saved = { options = { ["windows.enabled"] = false } } })
 	local heard = {}
 	off.ns.modules.windows.filters = nil
@@ -28348,7 +29273,6 @@ end)
 
 TOC.guard(function()
 	local W = winWorld()
-	W.openPanel()
 	check("windows page: the race background is greyed with the character window", W.enabled("windows.raceArt"))
 	W.change("windows.character", false)
 	check("windows page: and is greyed when the character window is switched off", not W.enabled("windows.raceArt") and W.enabled("windows.eye"))
@@ -29763,7 +30687,7 @@ TOC.guard(function()
 		check("nameplates page: the defaults that change the look, as the design gives them", byKey.healthFlat.default == true and byKey.castFlat.default == true and byKey.classEnemy.default == true
 			and byKey.classFriendly.default == false and byKey.nameOutline.default == "game" and byKey.healthText.default == true and byKey.healthTextOutline.default == "game" and byKey.classBorder.default == true)
 		local seen = 0
-		for _, init in ipairs(W.controls) do
+		for _, init in ipairs(W.optionRows()) do
 			local setting = init.data and init.data.setting
 			if setting and setting:GetVariable():find("^FLATUI_NAMEPLATES_") then
 				seen = seen + 1
@@ -33763,7 +34687,8 @@ TOC.guard(function()
 		check("slash: the general help is the lines of the command and then the help of each module, whatever the word, and has the three cooldown lines", (function()
 			local all = TOC.allHelp(W)
 			return W.slash("help") == all and W.slash("HELP") == all and W.slash("?") == all and has(all, help)
-				and has(all, "\n/flatui taint - the action button click path, checked for values an add-on changed\n") and has(all, "\n/flatui cvar - each game setting row")
+				and has(all, "\n/flatui taint - the action button click path, and the frames and settings the game reads around it, checked for values an add-on changed\n")
+				and has(all, "\n/flatui cvar - each game setting row")
 		end)())
 		check("list: no violation or error", cdQuiet(W) and #W.out >= 0, cdTrouble(W))
 	end)
@@ -35885,23 +36810,6 @@ TOC.guard(function()
 		check("PLAYER_ENTERING_WORLD: so the new item is styled then", W.state(item.icon) == "Sb" and cdQuiet(W), cdTrouble(W))
 	end)
 
-	TOC.guard(function()
-		local W = cdUp(nil, { SP.KIDNEY, SP.BLIND, SP.VANISH })
-		check("lists: Add a spell has no arrows beside it", W.arrows("cooldowns.add") == false)
-		check("lists: Remove a spell has none either", W.arrows("cooldowns.remove") == false)
-		check("lists: the dropdowns that hold a value keep theirs", W.arrows("cooldowns.place") and W.arrows("cooldowns.grow") and W.arrows("cooldowns.rows") and W.arrows("nameplates.level"))
-		local before = cdList(cdSaved(W))
-		for _, path in ipairs({ "cooldowns.remove", "cooldowns.add" }) do
-			if W.arrows(path) then
-				W.clickArrow(path, 1)
-			end
-		end
-		check("lists: nothing is added or removed from the arrows", cdList(cdSaved(W)) == before and cdRowIcons(W) == "132298,136175,132331", cdList(cdSaved(W)))
-		check("lists: no violation or error", cdQuiet(W), cdTrouble(W))
-		local N = cdUp({ noReturn = true }, { SP.KIDNEY })
-		check("lists: a client whose CreateDropdown returns nothing still gets both lists and raises nothing", N.control("cooldowns.add") ~= nil and N.control("cooldowns.remove") ~= nil and cdQuiet(N), cdTrouble(N))
-	end)
-
 	local CD_SWEEP_REFUSED = "Cooldown icons: the game refused to draw cooldown sweeps, so icons dim without a sweep."
 	TOC.guard(function()
 		local W = cdUp(nil, { SP.KIDNEY, SP.BLIND, SP.VANISH, SP.KICK, SP.CHARGED, SP.CLOAK })
@@ -35975,6 +36883,7 @@ TOC.guard(function()
 			cdBook(W)
 			W.login()
 			W.flush()
+			W.menu("cooldowns.add")
 			local other = case[2] == CD_NO_BOOK and CD_NO_COOLDOWNS or CD_NO_BOOK
 			check("lacking " .. case[1] .. ": /flatui status says so, once, and says nothing about the other piece", count(W.status(), case[2]) == 1 and not has(W.status(), other), W.status())
 			W.change("cooldowns.size", 38)
@@ -36151,44 +37060,6 @@ TOC.guard(function()
 			F.flush()
 			check("manager shown that cannot be told (" .. fault .. "): it is looked at as before", F.state(more.icon) == "Sb" and cdQuiet(F), cdTrouble(F))
 		end
-	end)
-
-	TOC.guard(function()
-		local W = cdUp(nil, { SP.KIDNEY, SP.BLIND, SP.VANISH })
-		local add, remove = W.control("cooldowns.add"), W.control("cooldowns.remove")
-		check("lists: each list gives the game a function to call when its menu opens and another for when it closes",
-			type(add.OnShow) == "function" and type(add.OnHide) == "function" and type(remove.OnShow) == "function" and type(remove.OnHide) == "function")
-		W.out = {}
-		W.dpad("cooldowns.remove", 1)
-		W.dpad("cooldowns.add", 1)
-		W.flush()
-		check("lists: the d-pad on Remove a spell and on Add a spell removes and adds nothing and prints nothing", cdList(cdSaved(W)) == "408,2094,1856" and #W.out == 0 and cdRowIcons(W) == "132298,136175,132331", cdList(cdSaved(W)))
-		local lines = W.menu("cooldowns.add")
-		W.menu("cooldowns.remove")
-		W.dpad("cooldowns.add", 1)
-		W.dpad("cooldowns.remove", 1)
-		W.flush()
-		check("lists: a menu opened and closed with no line chosen leaves the list shut to the d-pad", cdList(cdSaved(W)) == "408,2094,1856" and #W.out == 0, cdList(cdSaved(W)))
-		W.pickAt("cooldowns.add", 2)
-		W.flush()
-		check("lists: a line chosen in the open Add a spell adds the spell and prints its line", #cdSaved(W) == 4 and W.out[1] == "Added " .. lines[2] .. "." and #W.out == 1, W.out[1])
-		W.out = {}
-		W.dpad("cooldowns.add", 1)
-		W.flush()
-		check("lists: and the list is shut again once the line is chosen", #cdSaved(W) == 4 and #W.out == 0)
-		W.pickAt("cooldowns.remove", 2)
-		W.flush()
-		check("lists: a line chosen in the open Remove a spell removes the spell and prints its line", cdList(cdSaved(W)) == "2094,1856,100001" and W.out[1] == "Removed Kidney Shot." and #W.out == 1, W.out[1])
-		W.out = {}
-		W.dpad("cooldowns.remove", 1)
-		W.flush()
-		check("lists: and Remove a spell is shut again too", cdList(cdSaved(W)) == "2094,1856,100001" and #W.out == 0)
-		check("lists: no violation or error", cdQuiet(W), cdTrouble(W))
-		local N = cdUp({ noReturn = true }, { SP.KIDNEY })
-		N.out = {}
-		N.pickAt("cooldowns.add", 2)
-		N.flush()
-		check("lists: a client whose CreateDropdown returns nothing cannot say when the menu opens, so every line chosen acts", cdList(cdSaved(N)) == "408,2094" and N.out[1] == "Added Blind." and cdQuiet(N), N.out[1])
 	end)
 
 	TOC.guard(function()
@@ -37419,7 +38290,6 @@ end)
 TOC.guard(function()
 	local W = FH.res()
 	local health, power = FH.bars(W)
-	W.openPanel()
 	check("resource controls: the two colours are greyed until their switches are on", not W.enabled("resource.healthColour") and not W.enabled("resource.powerColour")
 		and W.enabled("resource.flat") and W.enabled("resource.healthOwn") and W.enabled("resource.powerOwn"))
 	W.change("resource.powerOwn", true)
@@ -38266,7 +39136,6 @@ end)
 
 TOC.guard(function()
 	local W = FH.world()
-	W.openPanel()
 	local function mismatches()
 		local list = {}
 		for _, row in ipairs(ALL) do
@@ -38500,7 +39369,7 @@ end)
 
 TOC.guard(function()
 	local W = FH.world({ trackers = true })
-	check("status: with the fills made the lines are the same as before, and none says stopped or failed", TOC.inOrder(TOC.lines(W.status()), { TOC.head(1), "Nameplates: on, 0 styled", "Combat text: on", "Numbers in front of nameplates: waiting for the first hit. The game's numbers show until then.", "Combat text for you: 0 shown.", "Action bars: on, 118 styled", "Personal resource display: on, 3 styled",
+	check("status: with the fills made the lines are the same as before, and none says stopped or failed", TOC.inOrder(TOC.lines(W.status()), { TOC.head(1), "Nameplates: on, 0 styled", "Combat text: on", "Numbers in front of nameplates: waiting for the first hit. The game's numbers show until the reload after it.", "Combat text for you: 0 shown.", "Action bars: on, 118 styled", "Personal resource display: on, 3 styled",
 		"Swing timers: on, 3 styled", "Cast bars: on, 5 styled", "Cooldowns: on, 0 styled",
 		W.line("Trackers"), "Defensives on you: on", "Party cooldowns: on", "Enemy cooldowns: on", "Windows: on, 0 styled", W.line("Unit frames"), W.line("Minimap and HUD"), W.line("Minimap in cities"), W.line("Chat and tooltips"), "Movers: on, 0 moved", "Bar block: off", "Class and item bars: on", "Tooltip: off", "Fonts: off", "Fading: off", "Game settings: 16 of 16 rows not turned down so far" }) and not has(W.status(), "stopped") and not has(W.status(), "failed"), W.status())
 	local X = FH.world({ trackers = true }, function(Y)
@@ -39291,7 +40160,6 @@ end)
 
 TOC.guard(function()
 	local W = FH.world()
-	W.openPanel()
 	check("swing class colour: its tip says it is used in place of the three colours", W.control("swing.classColour").data.tooltip == "Your class colour on all three timers, in place of the three colours above.")
 end)
 
@@ -42893,7 +43761,6 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = mw()
-	W.openPanel()
 	local wrong = {}
 	local function agree()
 		for _, row in ipairs(ALL) do
@@ -43969,7 +44836,6 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = mw({ layout = { tooltip = true } })
-	W.openPanel()
 	local wrong = {}
 	local function agree()
 		for _, row in ipairs(ALL) do
@@ -44687,7 +45553,6 @@ TOC.guard(function()
 end)
 TOC.guard(function()
 	local W = mw({ layout = { casts = true } })
-	W.openPanel()
 	local wrong = {}
 	local function agree()
 		for _, row in ipairs(ALL) do
@@ -46466,7 +47331,6 @@ end)
 
 TOC.guard(function()
 	local W = FH.cast()
-	W.openPanel()
 	local page, from
 	for _, p in ipairs(W.ns.PAGES) do
 		if p.key == "generalColours" then
@@ -46505,7 +47369,7 @@ TOC.guard(function()
 	local all, usableNow = true, true
 	for _, key in ipairs(want) do
 		local okControl, control = pcall(W.control, "castbars." .. key)
-		all = all and W.setting("castbars." .. key) ~= nil and okControl and control ~= nil and #control.predicates == 0
+		all = all and W.setting("castbars." .. key) ~= nil and okControl and control ~= nil and #W.waitsFor("castbars." .. key) == 0
 		usableNow = usableNow and controlUsable(W, "castbars." .. key)
 	end
 	check("cast colours: each control has a setting of its own path, no predicate, and is usable", all and usableNow)
@@ -46546,7 +47410,6 @@ TOC.guard(function()
 		return (a and a.shown and FH.rgb(a.vertex) or "-") .. " " .. (b and b.shown and FH.rgb(b.vertex) or "-")
 	end
 	check("cast colours: both bars start in the default cast colour", colours() == FH.hex(FH.CAST_HEX.cast) .. " " .. FH.hex(FH.CAST_HEX.cast), colours())
-	W.openPanel()
 	W.change("castbars.castColour", "ff112233")
 	W.frame(2)
 	check("cast colours: the control on the first page paints the unit cast bar and the nameplate cast bar", colours() == FH.hex("ff112233") .. " " .. FH.hex("ff112233"), colours())
@@ -63898,19 +64761,12 @@ TOC.guard(function()
 	Q.login()
 	Q.change("nameplates.target", false)
 	check("greyed colour: the row is greyed out", not Q.enabled("nameplates.targetColour"))
-	Q.change("nameplates.targetColour", "ffaa0000")
-	check("greyed colour: a colour picked in it is dropped and nothing is saved", Q.ns.Get("nameplates.targetColour") == "ffffffff" and Q.options()["nameplates.targetColour"] == nil)
-	check("greyed colour: the game shows the colour picked until the setting is read again", Q.shown("nameplates.targetColour") == "ffaa0000", Q.shown("nameplates.targetColour"))
-	Q.tick()
-	check("greyed colour: and the swatch is put back on the next frame", Q.shown("nameplates.targetColour") == "ffffffff", Q.shown("nameplates.targetColour"))
 	Q.change("nameplates.target", true)
 	Q.change("nameplates.health", false)
-	Q.change("nameplates.focusColour", "ff00ff00")
-	check("greyed colour: a row greyed by a switch further up the chain drops it too", not Q.enabled("nameplates.focusColour") and Q.ns.Get("nameplates.focusColour") == "ffff9900")
+	check("greyed colour: a switch further up the chain greys the row too", not Q.enabled("nameplates.focusColour") and Q.ns.Get("nameplates.focusColour") == "ffff9900")
 	Q.change("nameplates.health", true)
 	Q.change("nameplates.enabled", false)
-	Q.change("nameplates.focusColour", "ff00ff00")
-	check("greyed colour: so does a row greyed by the switch of its page", Q.ns.Get("nameplates.focusColour") == "ffff9900")
+	check("greyed colour: so does the switch of its page", not Q.enabled("nameplates.focusColour") and Q.ns.Get("nameplates.focusColour") == "ffff9900")
 	Q.change("nameplates.enabled", true)
 	Q.change("nameplates.focusColour", "ff00ff00")
 	check("greyed colour: a row that is usable takes it", Q.ns.Get("nameplates.focusColour") == "ff00ff00" and Q.options()["nameplates.focusColour"] == "ff00ff00")
@@ -64696,15 +65552,6 @@ TOC.guard(function()
 		end
 		return seen
 	end
-	function H.missing(W, seen)
-		local n = 0
-		for variable in pairs(W.settings) do
-			if not seen.told[variable] then
-				n = n + 1
-			end
-		end
-		return n
-	end
 	H.THICK = "FlatUI1:b3xnZW5lcmFsLnRoaWNrbmVzc3wyBNr0YY"
 	H.BOTH = "FlatUI1:b3xnZW5lcmFsLnRoaWNrbmVzc3wyCm18VUlFcnJvcnNGcmFtZXxUT1B8LTMwNHwtMzIwfDEuMjV8aHVkfADWkLXQ"
 	H.WEIRD = "FlatUI1:bXxGcmFtZSU3Q09uZXxUT1B8MS41fC0yLjI1fHxodWR8YSU3Q2IlMjVjJTBBZAB_eL7J"
@@ -65076,10 +65923,9 @@ TOC.guard(function()
 	TOC.guard(function()
 		local P = H.world("Tester - Realm", H.saved({ Default = {}, Other = { options = { ["general.thickness"] = 3, ["nameplates.dim"] = true } } }))
 		local watched = H.watch(P)
-		P.openPanel()
 		P.ns.UseProfile("Other")
-		check("profiles, options page: it is told about every setting, and the controls show the new values",
-			H.missing(P, watched) == 0 and P.shown("general.thickness") == 3 and P.shown("nameplates.dim") == true and watched.refreshed == 1, H.missing(P, watched) .. " " .. watched.refreshed)
+		check("profiles, options page: the window is asked to read again once, and the settings have the new values",
+			P.ns.Get("general.thickness") == 3 and P.ns.Get("nameplates.dim") == true and watched.refreshed == 1 and next(watched.told) == nil, tostring(watched.refreshed))
 		P.ns.UseProfile("Other")
 		P.ns.UseProfile("Nowhere")
 		P.ns.DeleteProfile("Default")
@@ -65110,10 +65956,10 @@ TOC.guard(function()
 		L.env.Settings.OpenToCategory = function() tried = tried + 1 end
 		L.ns.OpenPanel = function() opened = opened + 1 return true end
 		check("profiles, command: /flatui alone opens the window when there is one, and leaves the options page shut", L.slash("") == "" and opened == 1 and tried == 0, L.slash(""))
-		check("profiles, command: /flatui options opens the game's options page whatever the window", (function() L.slash("options") return tried == 1 and opened == 2 end)(), tried .. " " .. opened)
+		check("profiles, command: /flatui options opens the window while it is shut and never the game's options page", (function() L.slash("options") return tried == 0 and opened == 3 end)(), tried .. " " .. opened)
 		L.ns.OpenPanel = function() error("no window", 0) end
-		L.slash("")
-		check("profiles, command: a window that fails is reported and the options page opens", #L.errors == 1 and L.errors[1] == "no window" and tried == 2, #L.errors .. " " .. tried)
+		local said = L.slash("")
+		check("profiles, command: a window that fails is reported, the status printed and the options page left shut", #L.errors == 1 and L.errors[1] == "no window" and tried == 0 and has(said, "\nProfile: raid heal\n"), #L.errors .. " " .. tried)
 	end)
 end)
 
@@ -68319,8 +69165,8 @@ function PT.runSearchProfiles()
 				covered = covered or show ~= nil
 			end
 		end
-		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 11 and beside and overs == 5 and not covered
-			and #PT.byText(V, "Show me") == 11, shows .. " " .. overs)
+		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 12 and beside and overs == 5 and not covered
+			and #PT.byText(V, "Show me") == 12, shows .. " " .. overs)
 		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 1, tostring(clear) .. " " .. plays)
 		local ground = K.row("Ground markers  New", true)
 		PT.press(V, PT.control(ground))
@@ -69066,9 +69912,10 @@ function PT.runWindow()
 			typed .. " " .. tostring(W.opened))
 		check("slash: typed again it hides the window", W.slash("") == "" and not ns.PanelShown() and PT.window(W) ~= nil and W.opened == nil)
 		check("slash: and once more it shows it", W.slash("") == "" and ns.PanelShown() and W.opened == nil)
-		check("slash: /flatui options opens the page in the game's options and leaves the window as it is", W.slash("options") == "" and W.opened == W.registered.id and ns.PanelShown())
+		check("slash: /flatui options leaves the open window as it is and says where its page in the game's options is", W.slash("options") == TOC.optionsLine and W.opened == nil and ns.PanelShown())
 		local O = PT.world()
-		check("slash: /flatui options builds no window", O.slash("options") == "" and O.opened == O.registered.id and PT.window(O) == nil and #O.errors == 0 and #O.violations == 0)
+		check("slash: /flatui options builds and opens the window, and opens no page of the game's", O.slash("options") == TOC.optionsLine and O.opened == nil and PT.window(O) ~= nil and O.ns.PanelShown()
+			and #O.errors == 0 and #O.violations == 0)
 
 		local C = PT.world()
 		C.combat = true
@@ -69085,7 +69932,29 @@ function PT.runWindow()
 		local opened = B.slash("")
 		check("slash: with the window built, /flatui opens it in combat", opened == "" and B.ns.PanelShown() and B.opened == nil and #B.protectedCalls == 0 and #B.violations == 0, opened)
 		check("slash: and hides it in combat", B.slash("") == "" and not B.ns.PanelShown() and #B.protectedCalls == 0 and #B.violations == 0)
-		check("slash: /flatui options in combat says the options open after combat and opens nothing", B.slash("options") == "Flat UI: the game's options open after the fight." and B.opened == nil and not B.ns.PanelShown())
+		check("slash: /flatui options in combat opens the window built before and opens no page of the game's", B.slash("options") == TOC.optionsLine and B.opened == nil and B.ns.PanelShown() and #B.protectedCalls == 0 and #B.violations == 0)
+	end)
+
+	TOC.guard(function()
+		local function world(combat)
+			local W = PT.world()
+			local tried = 0
+			W.env.Settings.OpenToCategory = function() tried = tried + 1 end
+			W.combat = combat
+			local said = W.slash("options")
+			if combat then
+				W.combat = false
+				W.fire("PLAYER_REGEN_ENABLED")
+				W.flush()
+			end
+			return W, said, tried
+		end
+		local O, said, tried = world(false)
+		local C, saidC, triedC = world(true)
+		check("options: /flatui options opens Flat UI's window, says where its page is and never calls Settings.OpenToCategory, in or out of a fight",
+			said == TOC.optionsLine and O.ns.PanelShown() and tried == 0 and O.opened == nil
+			and saidC == "Flat UI: the options window opens after the fight.\n" .. TOC.optionsLine and C.ns.PanelShown() and triedC == 0 and C.opened == nil
+			and #O.errors + #C.errors + #O.violations + #C.violations == 0, said .. " | " .. saidC .. " | " .. tried .. " " .. triedC)
 	end)
 
 	TOC.guard(function()
@@ -69970,8 +70839,16 @@ function PT.runTaintLog()
 				end
 			end)(N.env.CreateFrame)
 		end)
+		N.out = {}
+		local before = #N.cvarWrites
 		T.press(N, T.reload(N))
-		check("taintlog: without a secure button a click turns it off and says to reload", T.overlay(N) == nil and N.cvars.taintLog == "0" and #N.out >= 1 and not T.shown(N) and #N.errors == 0, #N.out)
+		local writes = #N.cvarWrites - before
+		local held = N.cvars.taintLog
+		N.fire("PLAYER_LOGOUT")
+		check("taintlog: without a secure button a click writes nothing while you play, sets taintLog off for the next reload and says so, and the reload writes it",
+			T.overlay(N) == nil and writes == 0 and held == "2" and N.cvars.taintLog == "0" and N.cvarWrites[#N.cvarWrites].name == "taintLog"
+			and table.concat(N.out, "|"):find("Flat UI: taintLog turns off at the next reload. Type /reload to follow the game frames again.", 1, true) ~= nil and not T.shown(N)
+			and #N.errors == 0, writes .. " " .. table.concat(N.out, "|"))
 	end)
 	TOC.guard(function()
 		local W = T.world("2", function(W) W.combat = true end)
@@ -70125,8 +71002,7 @@ function PT.runMsTree()
 		local names = {}
 		for _, category in ipairs(W.categories) do names[#names + 1] = category.name end
 		local listed = "," .. table.concat(names, ",") .. ","
-		check("ms-tree: a page with no setting is not in the game's options, nor a page whose only setting the client lacks; a page with a setting is", not listed:find(",Hollow page,", 1, true)
-			and not listed:find(",Gone page,", 1, true) and listed:find(",Here page,", 1, true) ~= nil, listed)
+		check("ms-tree: the game's options have only Flat UI's one page, whatever pages Flat UI has", listed == ",Flat UI,", listed)
 		PT.go(W, "Flat UI")
 		check("ms-tree: and the window leaves out the same pages", PT.tab(W, "Hollow page") == nil and PT.tab(W, "Gone page") == nil and PT.tab(W, "Here page") ~= nil)
 		PT.go(W, "Here page")
@@ -70181,18 +71057,29 @@ function PT.runMsTree()
 		local lines = PT.list(W) and PT.linesOf(W, PT.list(W)) or {}
 		check("ms-tree: with the switch on the dropdown lists the lines of the function", #lines == 2 and lines[1].text == "Alpha" and lines[2].text == "Beta", #lines)
 		PT.press(W, PT.button(W, "Close"))
-		check("ms-tree: in the game's options a live row has no predicate and a row of the module has one", #W.control("nameplates.msLive").predicates == 0 and #W.control("nameplates.msPlain").predicates >= 1)
+		check("ms-tree: in the window a live row waits for nothing and a row of the module waits for its switch", #W.waitsFor("nameplates.msLive") == 0 and #W.waitsFor("nameplates.msPlain") >= 1)
 		clean(W, "ms-tree: live rows")
 	end)
 	TOC.guard(function()
-		local W = suiteKit.mwBefore({ cvars = { msVar = "1", msNum = "0.5", msPick = "x" } }, function(W)
-			local pages = W.ns.PAGES
-			pages[#pages + 1] = { key = "mscvar", label = "Game page", parent = "general", owner = "general",
+		local function pages(W)
+			local list = W.ns.PAGES
+			list[#list + 1] = { key = "mscvar", label = "Game page", parent = "general", owner = "general",
 				{ key = "msVar", kind = "bool", default = true, label = "Game switch", cvar = "msVar" },
 				{ key = "msNum", kind = "number", default = 50, min = 0, max = 100, step = 5, unit = "%", label = "Game percent", cvar = "msNum", scale = 100 },
 				{ key = "msPick", kind = "choice", default = "off", label = "Game pick", cvar = "msPick", values = { off = "x", on = "y" },
 					choices = { { "off", "Off" }, { "on", "On" } } } }
-		end)
+		end
+		local function keep(v)
+			if type(v) ~= "table" then
+				return v
+			end
+			local c = {}
+			for k, x in pairs(v) do
+				c[k] = keep(x)
+			end
+			return c
+		end
+		local W = suiteKit.mwBefore({ cvars = { msVar = "1", msNum = "0.5", msPick = "x" } }, pages)
 		local ns = W.ns
 		check("ms-tree: a CVar row shows the game's value: a bool, a number times its scale, a choice by its text", ns.Get("general.msVar") == true and ns.Get("general.msNum") == 50 and ns.Get("general.msPick") == "off")
 		ns.Set("general.msVar", true)
@@ -70201,22 +71088,24 @@ function PT.runMsTree()
 		ns.Set("general.msVar", false)
 		ns.Set("general.msNum", 75)
 		ns.Set("general.msPick", "on")
-		check("ms-tree: a change is written to the game as 0, a share of one and the text of the choice, and nothing is saved", W.cvars.msVar == "0" and W.cvars.msNum == "0.75" and W.cvars.msPick == "y"
+		check("ms-tree: a change is set for the next reload as 0, a share of one and the text of the choice, the row shows it, nothing is written and nothing is saved",
+			ns.CVarQueued("msVar") == "0" and ns.CVarQueued("msNum") == "0.75" and ns.CVarQueued("msPick") == "y" and W.cvars.msVar == "1" and #W.cvarWrites == 0
 			and ns.Get("general.msVar") == false and ns.Get("general.msNum") == 75 and ns.Get("general.msPick") == "on" and #W.out == 0 and W.options()["general.msVar"] == nil,
-			tostring(W.cvars.msVar) .. " " .. tostring(W.cvars.msNum) .. " " .. tostring(W.cvars.msPick))
-		W.cvarRefuse.msVar = true
-		W.out = {}
-		ns.Set("general.msVar", true)
-		check("ms-tree: when the read-back differs, one line says the game kept its value", ns.Get("general.msVar") == false and #W.out == 1 and W.out[1] == "Flat UI: the game kept Game switch off.", table.concat(W.out, " | "))
-		W.cvarRefuse.msVar = nil
-		W.out = {}
+			tostring(ns.CVarQueued("msVar")) .. " " .. tostring(ns.CVarQueued("msNum")) .. " " .. tostring(ns.CVarQueued("msPick")))
 		W.combat = true
-		ns.Set("general.msVar", true)
-		check("ms-tree: in combat the write waits", W.cvars.msVar == "0")
+		ns.Set("general.msNum", 80)
+		check("ms-tree: in a fight a change is set for the reload as out of one, and nothing is written", ns.CVarQueued("msNum") == "0.8" and ns.Get("general.msNum") == 80 and #W.cvarWrites == 0)
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("ms-tree: and is made when combat ends", W.cvars.msVar == "1" and ns.Get("general.msVar") == true)
-		check("ms-tree: no violation, error or stray line", #W.violations == 0 and #W.errors == 0 and #W.out == 0, table.concat(W.out, " | "))
+		W.cvarRefuse.msVar = true
+		W.fire("PLAYER_LOGOUT")
+		check("ms-tree: the reload writes each once, and a value the game refuses stays the game's", W.cvars.msVar == "1" and W.cvars.msNum == "0.8" and W.cvars.msPick == "y" and #W.cvarWrites == 2,
+			#W.cvarWrites .. " " .. tostring(W.cvars.msVar))
+		local N = suiteKit.mwBefore({ cvars = { msVar = W.cvars.msVar, msNum = W.cvars.msNum, msPick = W.cvars.msPick }, saved = keep(W.env.FlatUIDB) }, pages)
+		local said = table.concat(N.out, "\n")
+		check("ms-tree: the next login says in one line that the game kept its value, and the row shows the game's value", N.ns.Get("general.msVar") == true and count(said, "Flat UI: the game kept") == 1
+			and has(said, "Flat UI: the game kept Game switch on.") and N.ns.Get("general.msNum") == 80, said)
+		check("ms-tree: no violation, error or stray line", #W.violations == 0 and #W.errors == 0 and #W.out == 0 and #N.errors == 0, table.concat(W.out, " | "))
 	end)
 end
 
@@ -70282,7 +71171,7 @@ function PT.runMsGame()
 		for _, row in ipairs(ROWS) do
 			ns.Set(row[1], row[4])
 		end
-		local waits = before ~= nil and W.cvars.nameplateShowCastBars == before
+		local waits = before ~= nil and W.cvars.nameplateShowCastBars == before and #W.cvarWrites == 0
 		W.fire("PLAYER_LOGOUT")
 		local bad = {}
 		for _, row in ipairs(ROWS) do
@@ -70294,7 +71183,7 @@ function PT.runMsGame()
 				bad[#bad + 1] = row[1] .. " reads " .. tostring(value(W, row))
 			end
 		end
-		check("ms-game: each row writes its CVar as a bool, a number, a share of one or the game's text, and reads it back, Cast bars on nameplates only at the next reload", #bad == 0 and waits,
+		check("ms-game: each row sets its CVar for the next reload as a bool, a number, a share of one or the game's text, writes it then and reads it back", #bad == 0 and waits,
 			joined(bad) .. " " .. tostring(waits))
 		local saved = {}
 		for _, row in ipairs(ROWS) do
@@ -70307,6 +71196,53 @@ function PT.runMsGame()
 		clean(W, "ms-game: writes")
 	end)
 	TOC.guard(function()
+		local W = PT.world()
+		local ns = W.ns
+		local function listed(path)
+			for _, entry in ipairs(ns.ReloadLines()) do
+				if entry[3] == path then
+					return entry
+				end
+			end
+			return nil
+		end
+		local bad, labels = {}, {}
+		for _, row in ipairs(ROWS) do
+			ns.Set(row[1], row[4])
+			local entry = listed(row[1])
+			if entry == nil or entry[4] ~= row[4] or entry[5] ~= row[2] or value(W, row) ~= row[4] then
+				bad[#bad + 1] = row[1] .. " " .. tostring(entry and entry[4]) .. "/" .. tostring(entry and entry[5]) .. "/" .. tostring(value(W, row))
+			end
+			labels[#labels + 1] = entry and entry[1] or row[1]
+		end
+		W.advance(1)
+		local status, names = W.status(), {}
+		for _, entry in ipairs(ns.ReloadLines()) do
+			names[#names + 1] = entry[1]
+		end
+		local all = true
+		for _, label in ipairs(labels) do
+			all = all and has(status, label)
+		end
+		check("game setting rows: changing any game-setting row writes nothing until the reload, shows the new value and is listed in the reload notice and in /flatui status",
+			#bad == 0 and #W.cvarWrites == 0 and #names == #ROWS and all and has(status, "Needs a reload: " .. table.concat(names, ", ") .. "."), joined(bad) .. " " .. #W.cvarWrites)
+		local before = #W.cvarWrites
+		W.fire("PLAYER_LOGOUT")
+		local once = {}
+		for _, write in ipairs(W.cvarWrites) do
+			once[write.name] = (once[write.name] or 0) + 1
+		end
+		local twice = {}
+		for _, row in ipairs(ROWS) do
+			if once[row[3]] ~= 1 then
+				twice[#twice + 1] = row[3] .. "x" .. tostring(once[row[3]])
+			end
+		end
+		check("game setting rows: PLAYER_LOGOUT writes each once and the notice is empty after it", before == 0 and #twice == 0 and #ns.ReloadLines() == 0 and not has(W.status(), "Needs a reload"),
+			before .. " " .. joined(twice))
+		clean(W, "game setting rows")
+	end)
+	TOC.guard(function()
 		local W = PT.world({ cvars = { nameplateOverlapV = "1.100000", nameplateSelectedScale = "1.700000", nameplateStyle = "4", showTimestamps = "%I:%M %p ", chatClassColorOverride = "2" } })
 		local ns = W.ns
 		check("ms-game: the game's 1.1 reads 110 exactly and 1.7 reads 170", ns.Get("nameplates.overlapV") == 110 and ns.Get("nameplates.selectedScale") == 170 and string.format("%d", ns.Get("nameplates.overlapV")) == "110")
@@ -70316,10 +71252,17 @@ function PT.runMsGame()
 			lines[#lines + 1] = choice[1] .. "=" .. choice[2]
 		end
 		check("ms-game: Nameplate style lists Thin, Modern, Block and Cast focus", table.concat(lines, ",") == "thin=Thin,modern=Modern,block=Block,castfocus=Cast focus", table.concat(lines, ","))
+		local seen = {}
 		ns.Set("nameplates.style", "modern")
+		seen[#seen + 1] = tostring(ns.CVarQueued("nameplateStyle"))
 		ns.Set("nameplates.style", "castfocus")
+		seen[#seen + 1] = tostring(ns.CVarQueued("nameplateStyle")) .. "/" .. tostring(ns.Get("nameplates.style"))
 		ns.Set("nameplates.style", "thin")
-		check("ms-game: and writes 0, 4 and 1", #W.cvarWrites == 3 and W.cvarWrites[1].value == "0" and W.cvarWrites[2].value == "4" and W.cvarWrites[3].value == "1", #W.cvarWrites)
+		seen[#seen + 1] = tostring(ns.CVarQueued("nameplateStyle"))
+		local played = #W.cvarWrites
+		W.fire("PLAYER_LOGOUT")
+		check("ms-game: and sets 0, nothing for the game's own 4 and then 1 for the reload, which writes only the last pick", table.concat(seen, " ") == "0 nil/castfocus 1" and played == 0
+			and #W.cvarWrites == 1 and W.cvarWrites[1].value == "1", table.concat(seen, " ") .. " " .. #W.cvarWrites)
 	end)
 	TOC.guard(function()
 		local W = PT.world()
@@ -70328,22 +71271,36 @@ function PT.runMsGame()
 		ns.Set("nameplates.notSelectedAlpha", 100)
 		check("ms-game: and picking 100 while it reads 100 writes nothing", #W.cvarWrites == 0 and W.cvars.nameplateNotSelectedAlpha == "-1.000000")
 		ns.Set("nameplates.notSelectedAlpha", 40)
-		check("ms-game: 40 is written as 0.4", tonumber(W.cvars.nameplateNotSelectedAlpha) == 0.4 and ns.Get("nameplates.notSelectedAlpha") == 40)
+		check("ms-game: 40 is set for the reload as 0.4", tonumber(ns.CVarQueued("nameplateNotSelectedAlpha")) == 0.4 and ns.Get("nameplates.notSelectedAlpha") == 40 and #W.cvarWrites == 0)
+		W.fire("PLAYER_LOGOUT")
 		ns.Set("nameplates.notSelectedAlpha", 100)
-		check("ms-game: and 100 after a pick writes the game's -1", W.cvars.nameplateNotSelectedAlpha == "-1" and ns.Get("nameplates.notSelectedAlpha") == 100)
+		check("ms-game: and 100 after the reload wrote 0.4 sets the game's -1", ns.CVarQueued("nameplateNotSelectedAlpha") == "-1" and ns.Get("nameplates.notSelectedAlpha") == 100)
 	end)
 	TOC.guard(function()
+		local function keep(v)
+			if type(v) ~= "table" then
+				return v
+			end
+			local c = {}
+			for k, x in pairs(v) do
+				c[k] = keep(x)
+			end
+			return c
+		end
 		local W = PT.world()
-		local ns = W.ns
 		W.cvarRefuse.nameplateMaxDistance = true
-		W.out = {}
-		ns.Set("nameplates.maxDistance", 30)
-		check("ms-game: a CVar the game refuses prints one line and the row shows the game's value", #W.out == 1 and W.out[1] == "Flat UI: the game kept Nameplate distance at 45 yd." and ns.Get("nameplates.maxDistance") == 45, joined(W.out))
-		check("ms-game: the status says fifteen of sixteen rows are not refused and names the row", has(W.status(), "Game settings: 15 of 16 rows not turned down so far") and has(W.status(), "Game settings: the game kept Nameplate distance"), W.status())
-		W.cvarRefuse.nameplateMaxDistance = nil
-		W.out = {}
-		ns.Set("nameplates.maxDistance", 30)
-		check("ms-game: and once the game takes a write the row counts again", W.cvars.nameplateMaxDistance == "30" and has(W.status(), "Game settings: 16 of 16 rows not turned down so far") and #W.out == 0, W.status())
+		W.ns.Set("nameplates.maxDistance", 30)
+		W.fire("PLAYER_LOGOUT")
+		local N = PT.world({ cvars = keep(W.cvars), saved = keep(W.env.FlatUIDB) })
+		local said = joined(N.out)
+		check("ms-game: a CVar the game refuses at the reload: the next login prints one line and the row shows the game's value", count(said, "Flat UI: the game kept") == 1
+			and has(said, "Flat UI: the game kept Nameplate distance at 45 yd.") and N.ns.Get("nameplates.maxDistance") == 45, said)
+		check("ms-game: the status says fifteen of sixteen rows are not refused and names the row", has(N.status(), "Game settings: 15 of 16 rows not turned down so far") and has(N.status(), "Game settings: the game kept Nameplate distance"), N.status())
+		N.ns.Set("nameplates.maxDistance", 30)
+		N.fire("PLAYER_LOGOUT")
+		local L = PT.world({ cvars = keep(N.cvars), saved = keep(N.env.FlatUIDB) })
+		check("ms-game: and once the game takes it at a reload the row counts again", L.cvars.nameplateMaxDistance == "30" and has(L.status(), "Game settings: 16 of 16 rows not turned down so far")
+			and not has(joined(L.out), "the game kept"), L.status())
 	end)
 	TOC.guard(function()
 		local W = PT.world()
@@ -70359,10 +71316,12 @@ function PT.runMsGame()
 		local ns = W.ns
 		W.combat = true
 		ns.Set("nameplates.minScale", 60)
-		check("ms-game: in combat the write waits", W.cvars.nameplateMinScale == "0.800000" and #W.cvarWrites == 0)
+		check("ms-game: in a fight the change is set for the reload as out of one", W.cvars.nameplateMinScale == "0.800000" and #W.cvarWrites == 0 and ns.Get("nameplates.minScale") == 60)
 		W.combat = false
 		W.fire("PLAYER_REGEN_ENABLED")
-		check("ms-game: and is made when combat ends", tonumber(W.cvars.nameplateMinScale) == 0.6 and #W.cvarWrites == 1 and #W.out == 0, joined(W.out))
+		local after = #W.cvarWrites
+		W.fire("PLAYER_LOGOUT")
+		check("ms-game: and the end of the fight writes nothing; the reload writes it once", after == 0 and tonumber(W.cvars.nameplateMinScale) == 0.6 and #W.cvarWrites == 1 and #W.out == 0, joined(W.out))
 	end)
 	TOC.guard(function()
 		local W = PT.open()
@@ -70410,12 +71369,13 @@ function PT.runMsGame()
 	end)
 	TOC.guard(function()
 		local W = PT.world()
+		W.locked, W.readOnly = {}, {}
 		W.env.C_CVar.GetCVarInfo = function(name)
 			local text = W.cvars[name]
 			if text == nil then
 				return nil
 			end
-			return text, W.cvarDefaults[name] or "d", false, false, false, name:find("^nameplate") ~= nil, false
+			return text, W.cvarDefaults[name] or "d", false, false, W.locked[name] == true, name:find("^nameplate") ~= nil, W.readOnly[name] == true
 		end
 		local said = W.slash("cvar")
 		local _, lineCount = said:gsub("\n", "\n")
@@ -70430,26 +71390,30 @@ function PT.runMsGame()
 		W.cvars.combinedBags = nil
 		check("ms-game: and says when the client does not have one", has(W.slash("cvar"), "combinedBags: not in this client"))
 		W.cvars.combinedBags = "0"
+		local info = W.env.C_CVar.GetCVarInfo
 		W.env.C_CVar.GetCVarInfo = nil
 		check("ms-game: with no GetCVarInfo it falls back to the value and the default and says the flag is unknown", has(W.slash("cvar"), "userFontScale: 1.000000, default unknown, secure unknown"), W.slash("cvar"))
-		W.cvarRefuse.nameplateStyle = true
-		W.cvarRefuse.nameplateSize = true
+		W.env.C_CVar.GetCVarInfo = info
+		W.readOnly.nameplateStyle = true
+		W.locked.nameplateSize = true
 		local checked = W.slash("cvar check")
-		check("ms-game: /flatui cvar check writes each CVar its own value and says accepted or refused", has(checked, "nameplateMaxDistance: accepted") and has(checked, "nameplateStyle: refused")
-			and has(checked, "nameplateSize: refused") and has(checked, "userFontScale: accepted") and #W.cvarWrites == 14 and W.cvars.nameplateMaxDistance == "45.000000", checked)
+		check("ms-game: /flatui cvar check writes nothing and says, from the game's flags, which rows the game refuses, which it may refuse as secure and which it takes",
+			has(checked, "nameplateStyle: refused (the game keeps it read-only)") and has(checked, "nameplateSize: refused (the game keeps it locked)")
+			and has(checked, "nameplateMaxDistance: secure, so the game may refuse a change at the next reload") and has(checked, "userFontScale: not secure, so the game takes a change at the next reload")
+			and #W.cvarWrites == 0 and W.cvars.nameplateMaxDistance == "45.000000", checked)
 		check("ms-game: and the status counts the two as refused", has(W.status(), "Game settings: 14 of 16 rows not turned down so far") and has(W.status(), "Game settings: the game kept Nameplate style, Nameplate size"), W.status())
-		W.cvarRefuse.nameplateStyle = nil
-		W.cvarRefuse.nameplateSize = nil
+		W.readOnly.nameplateStyle = nil
+		W.locked.nameplateSize = nil
 		W.slash("cvar check")
-		check("ms-game: a later check that is accepted puts them back in the count", has(W.status(), "Game settings: 16 of 16 rows not turned down so far"), W.status())
+		check("ms-game: a later check that finds them open puts them back in the count", has(W.status(), "Game settings: 16 of 16 rows not turned down so far"), W.status())
 		W.combat = true
-		local before = #W.cvarWrites
-		local waits = W.slash("cvar check")
-		check("ms-game: the check does nothing in combat and says so", #W.cvarWrites == before and has(waits, "works out of combat"), waits)
+		local fight = W.slash("cvar check")
+		check("ms-game: the check works in a fight too, as it writes nothing", #W.cvarWrites == 0 and has(fight, "userFontScale: not secure, so the game takes a change at the next reload"), fight)
 		W.combat = false
-		W.env.C_CVar.SetCVar = function() error("blocked by the game") end
+		W.env.C_CVar.GetCVarInfo = function() error("blocked by the game") end
 		local raised = W.slash("cvar check")
-		check("ms-game: a call that raises is refused with its message", has(raised, "nameplateMaxDistance: refused (") and has(raised, "blocked by the game"), raised)
+		check("ms-game: with GetCVarInfo raising, each row is read from its value, it says the game does not say whether it is secure, and nothing is written",
+			has(raised, "nameplateMaxDistance: the game does not say whether it is secure, so it may refuse a change at the next reload") and #W.cvarWrites == 0, raised)
 		check("ms-game: /flatui cvar with another word says what it takes", has(W.slash("cvar what"), "/flatui cvar check"))
 		clean(W, "ms-game: the command")
 	end)
@@ -70827,13 +71791,7 @@ function PT.runTkEdit()
 		check("tkedit: Reset page leaves the own values of the trackers", W.ns.TrackerOwn(1, "shape") == "bar" and T.shown(W, "Shape") == "Bar")
 		PT.go(W, "Trackers")
 		check("tkedit: and the Trackers page still has its own rows", PT.row(W, "Show") ~= nil and PT.row(W, "Add a buff") ~= nil)
-		check("tkedit: the game's own options have no Tracker page and no control for it", (function()
-			local names = {}
-			for _, child in ipairs(W.registered.children) do
-				names[#names + 1] = child.name
-			end
-			return table.concat(names, ",") == table.concat(PAGE_LABELS, ",") and #W.controls == COUNT.controls
-		end)(), tostring(#W.controls))
+		check("tkedit: the game's own options have no Tracker page and no control for it", #W.categories == 1 and #W.registered.children == 0 and #W.controls == 0, tostring(#W.controls))
 		clean(W, "tkedit extra rows")
 	end)
 
@@ -71210,8 +72168,13 @@ function PT.runSetup()
 	TOC.guard(function()
 		local W = SU.world()
 		local ns = W.ns
-		local counts = {}
-		ns.NotifyOption = function(path) counts[path] = (counts[path] or 0) + 1 end
+		local refreshed, told = 0, 0
+		ns.RefreshPanel = function() refreshed = refreshed + 1 end
+		local notify = W.env.Settings.NotifyUpdate
+		W.env.Settings.NotifyUpdate = function(...)
+			told = told + 1
+			return notify(...)
+		end
 		local picks = { ["general.thickness"] = 9, ["general.border"] = "FF112233", ["bogus.path"] = 1, ["general.barTexture"] = "nope", ["unitframes.playerScale"] = 150,
 			["nameplates.maxDistance"] = 20 }
 		local done, message = ns.NewProfile("Quiet", nil, picks)
@@ -71221,9 +72184,8 @@ function PT.runSetup()
 		table.sort(keys)
 		check("setup: NewProfile with values stores only the paths that are settings the profile holds, each normalised", done == true and message == "Made Quiet." and joined(keys) == "general.border, general.thickness"
 			and options["general.thickness"] == 3 and options["general.border"] == "ff112233", joined(keys))
-		check("setup: and the new profile is in use, every module started once and every setting told once", ns.Profile() == "Quiet" and ns.Get("general.thickness") == 3
-			and counts["general.thickness"] == 1 and counts["general.border"] == 1 and counts["nameplates.enabled"] == 1 and #W.cvarWrites == 0,
-			tostring(counts["general.thickness"]) .. " " .. tostring(counts["nameplates.enabled"]))
+		check("setup: and the new profile is in use, the window asked to read again once and the game's options told nothing", ns.Profile() == "Quiet" and ns.Get("general.thickness") == 3
+			and refreshed == 1 and told == 0 and #W.cvarWrites == 0, tostring(refreshed) .. " " .. told)
 		local copy = ns.NewProfile("Copy", "Quiet", { ["general.thickness"] = 2 })
 		check("setup: NewProfile with values over a copy keeps the copy's other settings", copy == true and ns.Get("general.thickness") == 2 and ns.Get("general.border") == "ff112233")
 		check("setup: NewProfile with no values is what it was", ns.NewProfile("Plain") == true and ns.Get("general.thickness") == 1 and next(W.env.FlatUIDB.profiles.Plain.options) == nil)
@@ -71869,8 +72831,9 @@ function PT.runSetup()
 		local options = W.env.FlatUIDB.profiles.Quiet and W.env.FlatUIDB.profiles.Quiet.options or {}
 		check("setup: Finish makes the profile with the draft's values, puts it in use and writes the character's profile", ns.Profile() == "Quiet" and options["general.thickness"] == 3 and options["general.border"] == "ff112233"
 			and W.env.FlatUIDB.profileOf[SU.CHARACTER] == "Quiet" and ns.Get("general.thickness") == 3)
-		check("setup: the game's setting and the frame scale are written once Finish has the new profile in use", #W.cvarWrites == 1 and W.cvarWrites[1].name == "nameplateMaxDistance" and W.cvarWrites[1].value == "20"
-			and ns.Get("unitframes.playerScale") == 150 and options["nameplates.maxDistance"] == nil and options["unitframes.playerScale"] == nil, #W.cvarWrites .. " " .. tostring(ns.Get("unitframes.playerScale")))
+		check("setup: once Finish has the new profile in use the game's setting is set for the next reload, written then, and the frame scale changes", #W.cvarWrites == 0 and W.ns.CVarQueued("nameplateMaxDistance") == "20"
+			and ns.Get("nameplates.maxDistance") == 20 and ns.Get("unitframes.playerScale") == 150 and options["nameplates.maxDistance"] == nil and options["unitframes.playerScale"] == nil,
+			#W.cvarWrites .. " " .. tostring(ns.Get("unitframes.playerScale")))
 		check("setup: the draft is gone, the character is marked as offered, and no Reload is offered", W.env.FlatUIDB.setup.drafts[SU.CHARACTER] == nil and W.env.FlatUICharDB.setupOffered == true
 			and SU.welcomeHas(W, "Reload") == nil and not ns.SetupHasDraft())
 		check("setup: Finish closes the setup window and the card that follows names the profile and says it is in use, with Move frames, Options and Done", not ns.PanelShown()
@@ -71966,15 +72929,19 @@ function PT.runSetup()
 		R.made = R.W.env.FlatUIDB.profiles.Rep and R.W.env.FlatUIDB.profiles.Rep.options or {}
 		check("setup report: the count is the choices of the draft, and the new profile is a copy of the profile in use with them over it", R.r.settings == 7 and R.r.saved == false and R.r.name == "Rep"
 			and R.made["general.thickness"] == 3 and R.made["general.backdropAlpha"] == 60 and R.made["castbars.textSize"] == 90 and R.ns.Profile() == "Rep", tostring(R.r.settings) .. " " .. tostring(R.r.name))
-		check("setup report: two game settings were written and the game kept one of them", R.r.game == 2 and #R.r.kept == 1 and R.r.kept[1] == "Nameplate distance at 45 yd", tostring(R.r.game) .. " " .. tostring(R.r.kept[1]))
-		check("setup report: the card after Finish names the profile and says what the game kept", SU.welcomeHas(R.W, "Rep is your new profile, now in use.") ~= nil
-			and SU.welcomeHas(R.W, "The game kept Nameplate distance at 45 yd.") ~= nil)
+		check("setup report: two game settings are set for the next reload, and none is reported kept before it", R.r.game == 2 and #R.r.kept == 0 and #R.W.cvarWrites == 0
+			and R.W.ns.CVarQueued("nameplateMaxDistance") == "20", tostring(R.r.game) .. " " .. tostring(R.r.kept[1]))
+		check("setup report: the card after Finish names the profile and says nothing of the game keeping a value", SU.welcomeHas(R.W, "Rep is your new profile, now in use.") ~= nil
+			and SU.welcomeHas(R.W, "The game kept Nameplate distance at 45 yd.") == nil)
 		check("setup report: the card says each reload need", SU.welcomeHas(R.W, "|cffffffffAction buttons|r applies after /reload.") ~= nil
 			and SU.welcomeHas(R.W, "Turning off |cffffffffMain bar buttons|r takes full effect after /reload.") ~= nil and SU.welcomeHas(R.W, "Reload") ~= nil)
-		check("setup report: the chat line is one line, and the per-setting line of the game is left to the report", #R.W.out == 1 and R.W.out[1] == "Flat UI: Rep is in use. 7 settings, 2 game settings, 1 kept by the game.", table.concat(R.W.out, " | "))
-		check("setup report: Status says which profile setup made and what the game kept", has(R.W.status(), "Setup: Rep, 7 settings, 2 game settings, 1 kept by the game.")
-			and has(R.W.status(), "Setup: the game kept Nameplate distance at 45 yd."), R.W.status())
-		check("setup report: the result is kept for the character", R.W.env.FlatUICharDB.setupResult and R.W.env.FlatUICharDB.setupResult.name == "Rep" and R.W.env.FlatUICharDB.setupResult.kept[1] == "Nameplate distance at 45 yd")
+		check("setup report: the chat line is one line, and the per-setting line of the game is left to the report", #R.W.out == 1 and R.W.out[1] == "Flat UI: Rep is in use. 7 settings, 2 game settings.", table.concat(R.W.out, " | "))
+		check("setup report: Status says which profile setup made, and the reload it waits for", has(R.W.status(), "Setup: Rep, 7 settings, 2 game settings.")
+			and not has(R.W.status(), "Setup: the game kept") and has(R.W.status(), "Nameplate distance"), R.W.status())
+		check("setup report: the result is kept for the character", R.W.env.FlatUICharDB.setupResult and R.W.env.FlatUICharDB.setupResult.name == "Rep" and #R.W.env.FlatUICharDB.setupResult.kept == 0)
+		R.W.env.FlatUICharDB.setupResult.kept = { "Nameplate distance at 45 yd" }
+		R.W.env.FlatUICharDB.setupResult.keptAt = { { path = "nameplates.maxDistance", value = 20 } }
+		R.W.ns.CVarUnqueue("nameplateMaxDistance")
 		R.was = R.W.cvars.nameplateMaxDistance
 		R.W.cvars.nameplateMaxDistance = nil
 		R.u = has(R.W.status(), "Setup: the game kept Nameplate distance at 45 yd.")
@@ -71987,12 +72954,17 @@ function PT.runSetup()
 			tostring(R.u) .. " " .. tostring(R.v) .. " " .. tostring(R.x))
 		R.def = R.S.Defs()["nameplates.maxDistance"]
 		R.W.out = {}
-		R.a, R.b = R.ns.CVarSet(R.def, 30, true)
-		check("setup report: CVarSet gives the value the game kept, and says nothing when quiet", R.a == true and R.b == 45 and #R.W.out == 0, tostring(R.a) .. " " .. tostring(R.b))
 		R.a, R.b = R.ns.CVarSet(R.def, 30)
-		check("setup report: and without quiet it still says one line", R.b == 45 and #R.W.out == 1 and R.W.out[1] == "Flat UI: the game kept Nameplate distance at 45 yd.", table.concat(R.W.out, " | "))
+		check("setup report: CVarSet sets the value for the next reload, gives it back, writes nothing and says nothing", R.a == true and R.b == 30 and #R.W.out == 0 and R.W.ns.CVarQueued("nameplateMaxDistance") == "30"
+			and R.W.cvars.nameplateMaxDistance == "45.000000", tostring(R.a) .. " " .. tostring(R.b))
+		R.W.fire("PLAYER_LOGOUT")
+		R.N = newWorld({ cvars = SU.deep(R.W.cvars), saved = SU.deep(R.W.env.FlatUIDB), char = SU.deep(R.W.env.FlatUICharDB) })
+		R.N.login()
+		check("setup report: when the game refuses it at the reload, the next login says one line and the status names it", R.N.cvars.nameplateMaxDistance == "45.000000"
+			and table.concat(R.N.out, " | "):find("Flat UI: the game kept Nameplate distance at 45 yd.", 1, true) ~= nil and has(R.N.status(), "Game settings: the game kept Nameplate distance"),
+			table.concat(R.N.out, " | "))
 		R.W.cvarRefuse.nameplateMaxDistance = nil
-		R.a, R.b = R.ns.CVarSet(R.def, 30, true)
+		R.a, R.b = R.ns.CVarSet(R.def, 30)
 		check("setup report: a value the game takes comes back as written", R.a == true and R.b == 30, tostring(R.b))
 		clean(R.W, "setup report")
 	end)
@@ -73954,6 +74926,64 @@ function PT.runSetup()
 
 		do
 			local key = "Xx Nikkibreanne - Realm"
+			local REASON = "Flat UI: the game placed none of your spells on your bars."
+			local function press(busy)
+				local W = OWN.world(key, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [key] = "Default" } } })
+				local env, slots = W.env, {}
+				local known = { [686] = true, [695] = true, [348] = true, [980] = true, [172] = true, [688] = true }
+				for n = 1, 72 do
+					slots[n] = (n < 25 or n > 48) and { "spell", 500 + n } or false
+				end
+				slots[1], slots[2] = { "spell", 695 }, false
+				W.slots = slots
+				env.GetActionInfo = function(n) local s = slots[n] if s then return s[1], s[2] end end
+				env.HasAction = function(n) return slots[n] and true or false end
+				env.GetCursorInfo = function() if W.held then return W.held[1], W.held[2] end end
+				env.ClearCursor = function() W.held = nil end
+				env.PickupAction = function(n) local held = slots[n] or false slots[n] = W.held or false W.held = held or nil end
+				env.PlaceAction = function() end
+				env.PickupSpell = function(id) W.held = { "spell", id } end
+				if type(env.C_Spell) == "table" then env.C_Spell.PickupSpell = env.PickupSpell end
+				env.IsPlayerSpell = function(id) return known[id] == true end
+				if type(env.C_SpellBook) == "table" then env.C_SpellBook.IsSpellKnown = env.IsPlayerSpell end
+				for _, name in ipairs({ "MultiBarRight", "MultiBarLeft", "MultiBarBottomRight" }) do
+					env[name] = { IsForbidden = function() return false end, IsShown = function() return true end }
+				end
+				W.advance(3)
+				local raw, use = OWN.find(W, "Use it")
+				if use then
+					PT.move(W, PT.centre(W, use))
+					SU.click(raw)
+				end
+				W.advance(1)
+				local offered = OWN.has(W, "1 of your spells is ready for an empty bar button.")
+				local overlay
+				for _, f in ipairs(W.addonFrames) do
+					local r = W.rawOf[f]
+					if r.scripts.PreClick then overlay = r end
+				end
+				if busy then
+					W.held = { "item", 5 }
+				end
+				W.out = {}
+				if overlay then
+					PT.fire(overlay, "PreClick", "LeftButton", false)
+				end
+				return W, offered and overlay ~= nil, overlay and overlay.attributes and overlay.attributes.type
+			end
+			local W, shown, kept = press(false)
+			local stored, now = W.env.FlatUICharDB.readyBarsWhy, OWN.told(W, REASON)
+			local R = OWN.world(key, { saved = W.env.FlatUIDB, char = W.env.FlatUICharDB })
+			local after = OWN.told(R, REASON)
+			local B, plain, cleared = press(true)
+			check("ready bars: a press that picked a spell up but placed none keeps /reload and prints the reason after it, and one that touched nothing clears /reload as before",
+				shown and kept == "macro" and W.slots[2] == false and W.held == nil and stored == REASON and now == 0 and after == 1 and R.env.FlatUICharDB.readyBarsWhy == nil
+				and plain and cleared == nil and OWN.told(B, "Flat UI: put down what the cursor holds first.") == 1 and B.env.FlatUICharDB.readyBarsWhy == nil,
+				table.concat({ tostring(shown), tostring(kept), tostring(stored), tostring(now), tostring(after), tostring(plain), tostring(cleared) }, " "))
+		end
+
+		do
+			local key = "Xx Nikkibreanne - Realm"
 			local W = OWN.world(key, { saved = { profiles = { Default = { options = {}, movers = {} } }, profileOf = { [key] = "Default" } } })
 			local ns = W.ns
 			ns.Set("setup.newCharacter", "preset:starcaller")
@@ -75756,6 +76786,39 @@ function SB.world(opts, prep)
 	end)
 end
 
+TOC.guard(function()
+	local W = SB.world()
+	local function free(raw)
+		return raw ~= nil and (raw.keyboard ~= true or raw.propagate == true)
+	end
+	W.combat = true
+	W.fire("PLAYER_REGEN_DISABLED")
+	local shown = W.ns.Confirm({ key = "fight", text = "A question in a fight?", whileDead = true })
+	local _, raw = TOC.confirm(W)
+	local first = shown == true and raw ~= nil and raw.shown == true and free(raw)
+	W.ns.ConfirmHide("fight")
+	W.combat = false
+	W.fire("PLAYER_REGEN_ENABLED")
+	W.ns.Confirm({ key = "calm", text = "A question out of a fight?", whileDead = true })
+	local calm = raw.keyboard == true and raw.propagate == true
+	TOC.escape(W)
+	local closed = TOC.asking(W) == nil and raw.keyboard ~= true
+	W.combat = true
+	W.fire("PLAYER_REGEN_DISABLED")
+	W.ns.Confirm({ key = "fight", text = "Another question in a fight?", whileDead = true })
+	local after = free(raw) and raw.shown == true
+	W.combat = false
+	W.fire("PLAYER_REGEN_ENABLED")
+	local back = raw.keyboard == true and raw.propagate == true
+	W.ns.Confirm({ key = "calm", text = "A question as a fight starts?", whileDead = true })
+	W.fire("PLAYER_REGEN_DISABLED")
+	W.combat = true
+	local starts = free(raw)
+	check("questions: one shown in a fight leaves every key to the game, also after Escape closed one, and out of a fight it takes Escape and passes the other keys on",
+		first and calm and closed and after and back and starts, ("%s %s %s %s %s %s keyboard %s propagate %s"):format(tostring(first), tostring(calm), tostring(closed), tostring(after),
+		tostring(back), tostring(starts), tostring(raw and raw.keyboard), tostring(raw and raw.propagate)))
+end)
+
 function SB.over(W)
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
@@ -75983,93 +77046,98 @@ TOC.guard(function()
 	SB.click(W, "BankFrame")
 	said = SB.said(W)
 	local ASKED = "Are you sure you want to automatically sort your items?|nThis will affect all tabs."
-	local function one(kind, text)
-		local p = W.popups[1]
-		return #W.popups == 1 and p.which == "FLATUI_BANK_CLEANUP" and p.data == kind and p.a1 == text
+	local function one(text)
+		local ask = TOC.asking(W)
+		return #W.popups == 0 and ask ~= nil and ask.text == text and table.concat(ask.labels, ",") == "Accept,Cancel"
 	end
-	check("sortbags: with the game's question on, a click on the bank shows this popup with the type of the bank and asks for no sort yet", SB.asked(W) == "" and one(0, ASKED) and said == "",
-		tostring(#W.popups))
+	check("sortbags: with the game's question on, a click on the bank asks in Flat UI's own window with Accept and Cancel, sorts nothing yet and shows none of the game's popups",
+		SB.asked(W) == "" and one(ASKED) and said == "", tostring(#W.popups))
 	check("sortbags: the click makes its sound", table.concat(W.sounds, ",") == "43937")
-	local entry = W.env.StaticPopupDialogs.FLATUI_BANK_CLEANUP
-	check("sortbags: the popup is a plain entry with Accept and Cancel, no timeout, and no button handler besides OnAccept",
-		type(entry) == "table" and entry.text == "%s" and entry.button1 == "Accept" and entry.button2 == "Cancel" and entry.timeout == 0
-		and entry.hideOnEscape == true and entry.whileDead == false and type(entry.OnAccept) == "function" and entry.OnButton1 == nil and entry.editBoxSecureText == nil)
+	local box, boxRaw = TOC.confirm(W)
+	check("sortbags: the question is a frame of Flat UI's own at DIALOG strata, and the game's popup list gets no entry of Flat UI's",
+		box ~= nil and W.ns.Own[box] == true and boxRaw.strata == "DIALOG" and next(W.env.StaticPopupDialogs) == nil)
 	W.popups, W.sounds = {}, {}
 	SB.click(W, "ContainerFrame2")
-	check("sortbags: the question is for the bank only: a bag is sorted at once", SB.asked(W) == "SortBags" and #W.popups == 0)
+	check("sortbags: the question is for the bank only: a bag is sorted at once", SB.asked(W) == "SortBags" and #W.popups == 0 and one(ASKED))
+	TOC.escape(W)
+	check("sortbags: Escape closes the question and sorts nothing", SB.asked(W) == "" and TOC.asking(W) == nil and SB.said(W) == "" and allClean(W), problems(W))
 	W.rawOf[W.env.BankFrame].shown = true
 	W.popups, W.sounds = {}, {}
 	W.slash("sort bank")
-	check("sortbags: the bank command asks too, and makes no sound", SB.asked(W) == "" and one(0, ASKED) and #W.sounds == 0 and SB.said(W) == "")
-	W.popups = {}
-	entry.OnAccept(nil, 0)
-	check("sortbags: Accept sorts the bank that was asked about", SB.asked(W) == "SortBank 0" and SB.said(W) == "" and #W.sounds == 0 and allClean(W), problems(W))
+	check("sortbags: the bank command asks too, and makes no sound", SB.asked(W) == "" and one(ASKED) and #W.sounds == 0 and SB.said(W) == "")
+	TOC.answer(W, "Cancel")
+	check("sortbags: Cancel closes the question and sorts nothing", SB.asked(W) == "" and TOC.asking(W) == nil and SB.said(W) == "")
+	SB.click(W, "BankFrame")
+	TOC.answer(W, "Accept")
+	check("sortbags: Accept sorts the bank that was asked about and closes the question", SB.asked(W) == "SortBank 0" and SB.said(W) == "" and TOC.asking(W) == nil and allClean(W), problems(W))
 	W.rawOf[W.bankPanel].bankType = 2
 	W.popups = {}
 	SB.click(W, "BankFrame")
-	check("sortbags: the account bank asks as well, with the account bank's words and type", SB.asked(W) == "" and one(2, "Are you sure you want to automatically sort your items?|nThis will affect all Account tabs."))
-	entry.OnAccept(nil, 0)
+	check("sortbags: the account bank asks as well, with the account bank's words", SB.asked(W) == "" and one("Are you sure you want to automatically sort your items?|nThis will affect all Account tabs."))
+	W.rawOf[W.bankPanel].bankType = 0
+	TOC.answer(W, "Accept")
 	check("sortbags: Accept after the bank shown became another one sorts nothing and says the bank is not open", SB.asked(W) == "" and SB.said(W) == SB.closed)
-	entry.OnAccept(nil, 2)
+	W.rawOf[W.bankPanel].bankType = 2
+	SB.click(W, "BankFrame")
+	TOC.answer(W, "Accept")
 	check("sortbags: Accept for the type that is shown sorts it", SB.asked(W) == "SortBank 2" and SB.said(W) == "")
 	W.rawOf[W.bankPanel].bankType = 0
+	SB.click(W, "BankFrame")
 	W.rawOf[W.env.BankFrame].shown = false
-	entry.OnAccept(nil, 0)
+	TOC.answer(W, "Accept")
 	check("sortbags: Accept after the bank closed sorts nothing and says so", SB.asked(W) == "" and SB.said(W) == SB.closed)
 	W.rawOf[W.env.BankFrame].shown = true
+	SB.click(W, "BankFrame")
 	W.rawOf[W.bankPanel].shown = false
-	entry.OnAccept(nil, 0)
+	TOC.answer(W, "Accept")
 	check("sortbags: Accept with the bank panel hidden sorts nothing", SB.asked(W) == "" and SB.said(W) == SB.closed)
 	W.rawOf[W.bankPanel].shown = true
 	W.tabs[0] = 0
 	W.popups = {}
 	SB.click(W, "BankFrame")
 	said = SB.said(W)
-	check("sortbags: a bank with no tabs bought says so and does not ask", #W.popups == 0 and said == SB.tabs, said)
+	check("sortbags: a bank with no tabs bought says so and does not ask", TOC.asking(W) == nil and #W.popups == 0 and said == SB.tabs, said)
 	W.tabs[0] = 3
 	W.held = "item"
 	SB.click(W, "BankFrame")
 	W.held = nil
 	said = SB.said(W)
-	check("sortbags: an item on the cursor stops the question too", #W.popups == 0 and said == SB.cursor, said)
+	check("sortbags: an item on the cursor stops the question too", TOC.asking(W) == nil and said == SB.cursor, said)
 	W.cvars.bankConfirmTabCleanUp = "0"
 	SB.click(W, "BankFrame")
-	check("sortbags: with the question off again the tab is sorted at once", SB.asked(W) == "SortBank 0" and #W.popups == 0)
+	check("sortbags: with the question off again the tab is sorted at once", SB.asked(W) == "SortBank 0" and TOC.asking(W) == nil)
 	W.cvars.bankConfirmTabCleanUp = "1"
 	for _, fault in ipairs({ "secret", "error" }) do
 		W.askFault, W.secretType = fault, "boolean"
 		SB.click(W, "BankFrame")
 		W.askFault, W.secretType = nil, nil
-		check("sortbags: a setting that is " .. fault .. " does not ask, and the tab is sorted", SB.asked(W) == "SortBank 0" and #W.popups == 0 and allClean(W), problems(W))
+		check("sortbags: a setting that is " .. fault .. " does not ask, and the tab is sorted", SB.asked(W) == "SortBank 0" and TOC.asking(W) == nil and allClean(W), problems(W))
 	end
-	W.popupFault = true
+	local alive = W.env.UnitIsDeadOrGhost
+	W.env.UnitIsDeadOrGhost = function(unit) return unit == "player" end
 	SB.click(W, "BankFrame")
-	W.popupFault = nil
-	check("sortbags: a popup that cannot be shown leaves the tab to be sorted at once", SB.asked(W) == "SortBank 0" and #W.popups == 0 and allClean(W), problems(W))
+	W.env.UnitIsDeadOrGhost = alive
+	check("sortbags: while you are dead the question is not shown, as the game's would not be, and the tab is sorted at once", SB.asked(W) == "SortBank 0" and TOC.asking(W) == nil
+		and allClean(W), problems(W))
 	SB.click(W, "BankFrame")
-	check("sortbags: and the popup is shown again when it can be", SB.asked(W) == "" and #W.popups == 1)
+	check("sortbags: and the question is shown again when it can be", SB.asked(W) == "" and TOC.asking(W) ~= nil)
+	TOC.answer(W, "Cancel")
 	W.popups = {}
-	local saved = W.env.StaticPopup_Show
-	W.env.StaticPopup_Show = function() return nil end
+	local list, show = W.env.StaticPopupDialogs, W.env.StaticPopup_Show
+	W.env.StaticPopupDialogs, W.env.StaticPopup_Show = nil, nil
 	SB.click(W, "BankFrame")
-	check("sortbags: a popup call that gives nothing back leaves the tab to be sorted at once", SB.asked(W) == "SortBank 0" and allClean(W), problems(W))
-	W.env.StaticPopup_Show = nil
-	SB.click(W, "BankFrame")
-	check("sortbags: a client without StaticPopup_Show sorts at once", SB.asked(W) == "SortBank 0" and allClean(W), problems(W))
-	W.env.StaticPopup_Show = saved
-	local list = W.env.StaticPopupDialogs
-	W.env.StaticPopupDialogs = nil
-	SB.click(W, "BankFrame")
-	check("sortbags: a client without StaticPopupDialogs sorts at once", SB.asked(W) == "SortBank 0" and allClean(W), problems(W))
-	W.env.StaticPopupDialogs = list
+	check("sortbags: a client without StaticPopup_Show or StaticPopupDialogs still asks in Flat UI's window", SB.asked(W) == "" and one(ASKED) and allClean(W), problems(W))
+	TOC.answer(W, "Cancel")
+	W.env.StaticPopupDialogs, W.env.StaticPopup_Show = list, show
 	W.env.BANK_CONFIRM_CLEANUP_PROMPT = "Sort the bank?"
 	W.popups = {}
 	SB.click(W, "BankFrame")
-	check("sortbags: the words are the game's when it has them", SB.asked(W) == "" and one(0, "Sort the bank?"))
+	check("sortbags: the words are the game's when it has them", SB.asked(W) == "" and one("Sort the bank?"))
 	W.env.BANK_CONFIRM_CLEANUP_PROMPT = SECRET
 	W.popups = {}
 	SB.click(W, "BankFrame")
-	check("sortbags: a withheld text is not shown, the English words are", SB.asked(W) == "" and one(0, ASKED), tostring(#W.popups))
+	check("sortbags: a withheld text is not shown, the English words are", SB.asked(W) == "" and one(ASKED), tostring(#W.popups))
+	TOC.answer(W, "Cancel")
 	W.env.BANK_CONFIRM_CLEANUP_PROMPT = nil
 	W.env.C_CVar.GetCVarBool = nil
 	SB.click(W, "BankFrame")
@@ -76495,7 +77563,6 @@ TOC.guard(function()
 	check("sortbags: and it is hidden when the setting goes off, while the bags keep theirs", SB.lines(W) == SB.rows(SB.title, SB.away) and SB.made(W) == 9)
 	W.ns.Set("windows.sortButton", "slots")
 	check("sortbags: Under the slots with the bank off leaves the bank hidden", SB.lines(W) == SB.rows(SB.slots, SB.away))
-	W.openPanel()
 	local on = W.enabled("windows.sortBank")
 	W.change("windows.sortButton", "None")
 	local off = W.enabled("windows.sortBank")
@@ -77939,40 +79006,58 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
+		local LAST = "Place combat numbers: off. The game's defaults come back at the next reload out of a fight."
+		local function keep(v)
+			if type(v) ~= "table" then
+				return v
+			end
+			local c = {}
+			for k, x in pairs(v) do
+				c[k] = keep(x)
+			end
+			return c
+		end
 		local W = K.world()
 		K.hit(W, "nameplate1", 412)
 		W.cvars.floatingCombatTextPetMeleeDamage_v2 = "0"
-		W.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = true
 		W.cvars.floatingCombatTextPetSpellDamage_v2 = "0"
 		local said = W.slash("combat reset")
-		local last = "Place combat numbers: off. The game did not take 1 of the defaults."
-		check("correct: reset names the row the game refused and says how many it did not take", has(said, "floatingCombatTextPetSpellDamage_v2: the game refused 1.\n")
-			and said:sub(-#last) == last, (said:gsub("\n", " | ")))
+		check("correct: reset names each row it sets back for the next reload and ends with the closing line", has(said, "floatingCombatTextPetSpellDamage_v2: 1 at the next reload.\n")
+			and has(said, "floatingCombatTextPetMeleeDamage_v2: 1 at the next reload.\n") and said:sub(-#LAST) == LAST and #W.cvarWrites == 0, (said:gsub("\n", " | ")))
 		local R = K.world()
 		K.hit(R, "nameplate1", 1)
-		R.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = true
-		R.cvarRefuse.floatingCombatTextPetMeleeDamage_v2 = true
-		R.cvars.floatingCombatTextPetSpellDamage_v2, R.cvars.floatingCombatTextPetMeleeDamage_v2 = "0", "0"
-		local two = R.slash("combat reset")
-		check("correct: two refused rows are two lines and the count", count(two, "the game refused 1.") == 2 and has(two, "The game did not take 2 of the defaults."), two)
+		R.fire("PLAYER_LOGOUT")
+		local R2 = newWorld({ worldText = true, uiSize = true, scope = { "^CombatText$", "^ScrollText$" }, cvars = keep(R.cvars), saved = keep(R.env.FlatUIDB) })
+		R2.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = true
+		R2.cvarRefuse.floatingCombatTextPetMeleeDamage_v2 = true
+		R2.login()
+		R2.flush()
+		R2.slash("combat reset")
+		R2.fire("PLAYER_LOGOUT")
+		local R3 = newWorld({ worldText = true, uiSize = true, scope = { "^CombatText$", "^ScrollText$" }, cvars = keep(R2.cvars), saved = keep(R2.env.FlatUIDB) })
+		R3.login()
+		R3.flush()
+		check("correct: two rows the game refuses at the reload: the next session names both, once each", count(R3.status(), "the game refused 1.") == 2
+			and R3.cvars.floatingCombatTextCombatDamage_v2 == "1" and R3.cvars.floatingCombatTextPetSpellDamage_v2 == "0", R3.status())
 		local A = K.world()
 		K.hit(A, "nameplate1", 1)
 		local all = A.slash("combat reset")
-		check("correct: when the game took every row the line says the defaults are back", all == "Place combat numbers: off. The game's defaults are back.", all)
+		check("correct: when every row is at its default already the line is the closing line alone", all == LAST, all)
 		local O = K.world(function(X)
 			X.cvars.enableFloatingCombatText = "1"
 		end)
 		local kept = O.slash("combat reset")
 		check("correct: with the game's own text for the player ticked, the line names it and says it stays as it is",
-			has(kept, "The game's defaults are back, except Scrolling Combat Text for Self, which stays as you have it.") and O.cvars.enableFloatingCombatText == "1", kept)
+			has(kept, "The game's defaults come back at the next reload out of a fight, except Scrolling Combat Text for Self, which stays as you have it.") and O.cvars.enableFloatingCombatText == "1", kept)
 		local B = K.world(function(X)
 			X.cvars.enableFloatingCombatText = "1"
+			X.cvars.floatingCombatTextPetSpellDamage_v2 = "0"
+			X.env.FlatUIDB.cvars = { floatingCombatTextPetSpellDamage_v2 = { game = "1", wrote = "0" } }
+			X.env.FlatUIDB.cvarsAsked = { floatingCombatTextPetSpellDamage_v2 = "1" }
 		end)
-		K.hit(B, "nameplate1", 1)
-		B.cvarRefuse.floatingCombatTextPetSpellDamage_v2 = true
-		B.cvars.floatingCombatTextPetSpellDamage_v2 = "0"
 		local both = B.slash("combat reset")
-		check("correct: a refused row gives the closing line of the refusal even with the player's own text ticked", has(both, "The game did not take 1 of the defaults.") and not has(both, "except"), both)
+		check("correct: a row the game refused at the last reload is named as refused, and the closing line still names the player's own text", has(both, "floatingCombatTextPetSpellDamage_v2: the game refused 1.")
+			and has(both, "except Scrolling Combat Text for Self, which stays as you have it.") and B.ns.CVarQueued("floatingCombatTextPetSpellDamage_v2") == nil, both)
 	end)
 
 	TOC.guard(function()
@@ -100142,14 +101227,6 @@ TOC.guard(function()
 			end
 		end)
 	end
-	K.heard = function(W, variable)
-		for _, v in ipairs(W.told) do
-			if v == variable then
-				return true
-			end
-		end
-		return false
-	end
 	local W = K.world()
 	local ns = W.ns
 	check("ms-scale: six frame rows, from 50% to 200%, and no row for the pet frame, whose size is its own setting", ns.Get("unitframes.playerScale") == 100 and ns.Get("unitframes.targetScale") == 100
@@ -100177,29 +101254,26 @@ TOC.guard(function()
 	W.keys.ctrl = true
 	W.wheel("Player frame", 1)
 	W.wheel("Player frame", 1)
-	check("ms-scale: Ctrl and scroll on the handle moves the row, and the game is asked to read it again", ns.Get("unitframes.playerScale") == 110 and K.heard(W, "FLATUI_UNITFRAMES_PLAYERSCALE")
-		and near(W.env.PlayerFrame:GetScale(), 1.1), table.concat(W.told, ","))
+	check("ms-scale: Ctrl and scroll on the handle moves the row, and the game's options are told nothing", ns.Get("unitframes.playerScale") == 110 and near(W.env.PlayerFrame:GetScale(), 1.1)
+		and #W.told == 0, ns.Get("unitframes.playerScale") .. " " .. table.concat(W.told, ","))
 	W.keys.ctrl = false
-	W.told = {}
 	local handle = W.handle("Player frame")
 	local over = handle.IsMouseOver
 	handle.IsMouseOver = function() return true end
 	handle.scripts.OnMouseDown(handle, "RightButton")
 	W.rightClick("Player frame")
 	handle.IsMouseOver = over
-	check("ms-scale: putting the frame back puts the row back and tells the game", ns.Get("unitframes.playerScale") == 100 and K.entry(W, "PlayerFrame") == nil and near(W.env.PlayerFrame:GetScale(), 1)
-		and K.heard(W, "FLATUI_UNITFRAMES_PLAYERSCALE"), ns.Get("unitframes.playerScale"))
+	check("ms-scale: putting the frame back puts the row back and tells the game's options nothing", ns.Get("unitframes.playerScale") == 100 and K.entry(W, "PlayerFrame") == nil
+		and near(W.env.PlayerFrame:GetScale(), 1) and #W.told == 0, ns.Get("unitframes.playerScale") .. " " .. table.concat(W.told, ","))
 	local each, wrong = { { "target", "Target frame", "TargetFrame" }, { "focus", "Focus frame", "FocusFrame" }, { "party", "Party frames", "PartyFrame" },
 		{ "boss", "Boss frames", "BossTargetFrameContainer" }, { "raid", "Raid frames", "CompactRaidFrameContainer" } }, {}
 	W.keys.ctrl = true
 	for _, one in ipairs(each) do
 		local path = "unitframes." .. one[1] .. "Scale"
-		W.told = {}
 		ns.Set(path, 120)
 		local viaRow = near(W.env[one[3]]:GetScale(), 1.2) and K.entry(W, one[3]) ~= nil and ns.Get(path) == 120
-		W.told = {}
 		local turned = pcall(W.wheel, one[2], 1)
-		if not (turned and viaRow and ns.Get(path) == 125 and K.heard(W, "FLATUI_" .. path:upper():gsub("%.", "_")) and near(W.env[one[3]]:GetScale(), 1.25)) then
+		if not (turned and viaRow and ns.Get(path) == 125 and near(W.env[one[3]]:GetScale(), 1.25)) then
 			wrong[#wrong + 1] = one[1]
 		end
 	end
@@ -100210,7 +101284,6 @@ TOC.guard(function()
 	local none = K.world({ ["movers.enabled"] = false })
 	none.ns.Set("unitframes.playerScale", 150)
 	check("ms-scale: with Move frames off nothing is set, and the line says so", K.entry(none, "PlayerFrame") == nil and K.outText(none):find("Move frames", 1, true) ~= nil, K.outText(none))
-	none.told = {}
 	none.ns.Set("unitframes.playerScale", 120)
 	none.ns.Set("unitframes.playerScale", 130)
 	none.advance(0.1)
@@ -100218,7 +101291,8 @@ TOC.guard(function()
 	for _ in K.outText(none):gmatch("Move frames") do
 		lines = lines + 1
 	end
-	check("ms-scale: a refused slider says it once and the row goes back to the applied scale", lines == 1 and K.heard(none, "FLATUI_UNITFRAMES_PLAYERSCALE") and none.ns.Get("unitframes.playerScale") == 100, lines .. " " .. table.concat(none.told, ","))
+	check("ms-scale: a refused slider says it once and the row goes back to the applied scale", lines == 1 and none.ns.Get("unitframes.playerScale") == 100 and #none.told == 0,
+		lines .. " " .. table.concat(none.told, ","))
 	local off = K.world({ ["movers.systems"] = false })
 	off.ns.Set("unitframes.targetScale", 150)
 	check("ms-scale: with Move the game's own frames off nothing is set, and the line says what to switch on", K.entry(off, "TargetFrame") == nil and near(off.env.TargetFrame:GetScale(), 1)
@@ -110187,7 +111261,9 @@ TOC.guard(function()
 			local W = K.mw({ handsOff = true })
 			check("useaction: options: with the bars left alone one canvas category is registered and nothing else", W.registered ~= nil and W.canvas ~= nil and W.canvas[W.registered] ~= nil
 				and #W.categories == 1 and #W.controls == 0 and next(W.settings) == nil and #W.layouts[W.registered] == 0, #W.categories .. " " .. #W.controls)
-			check("useaction: options: and the game's Options page opens on it", W.ns.OpenOptions() == true and W.opened == W.registered:GetID())
+			local slashOpened = 0
+			W.ns.OpenPanel = function() slashOpened = slashOpened + 1 end
+			check("useaction: options: /flatui options opens Flat UI's window and says where the page is without opening it", W.ns.OptionsPage() == true and W.slash("options") == TOC.optionsLine and slashOpened == 1 and W.opened == nil)
 			local button = W.textFrame("Open Flat UI")
 			local panelOpened = 0
 			W.ns.OpenPanel = function() panelOpened = panelOpened + 1 end
@@ -110206,7 +111282,8 @@ TOC.guard(function()
 			check("useaction: options: no error, no violation, and the status names no setting in the registry", #W.errors == 0 and #W.violations == 0 and W.status():find("in the game's settings registry", 1, true) == nil,
 				K.problems(W))
 			local O = K.mw({ saved = K.opt({ ["general.handsOff"] = false }) })
-			check("useaction: options: with the setting off the pages are registered as before and the status names how many settings", #O.controls > 100 and O.status():find("Flat UI settings are in the game's settings registry.", 1, true) ~= nil,
+			check("useaction: options: with the setting off the same one canvas category is registered and nothing else, and the status names no setting in the registry", O.registered ~= nil
+				and O.canvas[O.registered] ~= nil and #O.categories == 1 and #O.controls == 0 and next(O.settings) == nil and O.status():find("in the game's settings registry", 1, true) == nil,
 				tostring(#O.controls))
 		end
 
@@ -113239,6 +114316,44 @@ TOC.guard(function()
 		check("taintscan: and the checked line counts them", has(W.status(), "Checked: 96 buttons, 1 bar, 30 globals, 2 mixins, 3 settings, 1 party or raid frame, 1 Edit Mode system."), W.status())
 		clean(W, "taintscan carriers")
 	end)
+
+	TOC.guard(function()
+		local W = X.world()
+		local env, owners, expected = W.env, { MainActionBar = W.game.bar }, {}
+		for _, name in ipairs({ "StatusTrackingBarManager", "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "MultiBarBottomLeft",
+			"MultiBarBottomRight", "StanceBar", "PossessActionBar" }) do
+			owners[name] = {}
+			env[name] = owners[name]
+		end
+		local cache, categories = {}, {}
+		env.CVarCallbackRegistry = { cvarValueCache = cache }
+		env.SettingsPanel.CategoryList = categories
+		local function mark(label, owner, keys)
+			for _, key in ipairs(keys) do
+				X.mark(owner, key, "FlatUI")
+				expected[#expected + 1] = label .. "." .. key .. " by FlatUI"
+			end
+		end
+		mark("StatusTrackingBarManager", owners.StatusTrackingBarManager, { "shownBarIndices" })
+		for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
+			mark(name, owners[name], { "pendingBarToShowIndex", "snappedToFrame" })
+		end
+		for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar", "PossessActionBar" }) do
+			mark(name, owners[name], { "snappedToFrame" })
+		end
+		mark("CVarCallbackRegistry.cvarValueCache", cache, { "SoftTargetIconEnemy", "SoftTargetIconInteract", "SoftTargetIconGameObject", "SoftTargetLowPriorityIcons",
+			"countdownForCooldowns" })
+		mark("SettingsPanel.CategoryList", categories, { "currentCategory", "categorySet" })
+		X.fire(W, "ADDON_ACTION_FORBIDDEN", "FlatUI", "ClearTarget()")
+		local got = {}
+		for _, item in ipairs(X.saved(W)[1] and X.saved(W)[1].tainted or {}) do
+			got[#got + 1] = item.name .. " by " .. item.by
+		end
+		table.sort(got)
+		table.sort(expected)
+		check("taintscan: names the status bars' shown and pending bars, the snapped bars, the cached soft target and countdown settings and the open settings category when issecurevariable says Flat UI wrote them",
+			table.concat(got, "|") == table.concat(expected, "|") and #W.errors == 0 and #W.violations == 0, #got .. " of " .. #expected .. ": " .. table.concat(got, "|"):sub(1, 300))
+	end)
 end)
 TOC.guard(function()
 	local function world() return newWorld({ own = true }) end
@@ -115446,7 +116561,7 @@ TOC.guard(function()
 		assist ~= nil and assist.tip == "Shows on the game's buttons only." and cast ~= nil and cast.tip:find("^On Flat UI's own buttons") ~= nil
 		and flash ~= nil and not flash.tip:find("game's buttons only", 1, true))
 	check("ownset: Leave the game's action bars alone names the bars it covers, leaves the bars of a block to the Bar block page, and the micro menu and bag bar to Fading and Hidden frames", hands ~= nil
-		and hands.tip == "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload.",
+		and hands.tip == "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload.",
 		hands and hands.tip)
 	local firstRow = step and step.rows[1]
 	check("ownset: the Action buttons step of setup starts with the new row as a main choice with its sentence", firstRow ~= nil and firstRow[1] == "actionbars.own" and firstRow[2] == "c" and firstRow[3] == "behaviour"
@@ -116214,7 +117329,7 @@ TOC.guard(function()
 		local want = { { "hud.xpOwn", "Experience bar", "The game's bar stays in place and is not drawn." }, { "hud.xpWidth", "Width", "100% is the game's bar at full width. While block 1 of the Bar block page holds the bar under it, the bar is as wide as the block." },
 			{ "hud.xpHeight", "Height" }, { "hud.xpShow", "Bars shown", "Reputation shows for the faction you watch." }, { "hud.xpRepMode", "Reputation fill" }, { "hud.xpRepColour", "Reputation colour" },
 			{ "hud.xpTooltip", "Tooltip", "Experience, rested and standing on mouse-over, and what is left to level or to the next standing, and a hunter's pet's experience while it is still levelling." }, { "general.handsOff", "Leave the game's action bars alone",
-				"Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload." } }
+				"Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload." } }
 		local missing = {}
 		for _, entry in ipairs(want) do
 			local row = W.ns.Def(entry[1])
@@ -117592,8 +118707,12 @@ TOC.setup(function()
 		C.PickupContainerItem = function(bag, slot)
 			local it = q.bags[bag] and q.bags[bag].slots[slot]
 			if it then
+				local was = q.cursor
 				q.cursor = { bag = bag, slot = slot, id = it.id, link = it.link }
 				W.held = "item"
+				if not was then
+					W.fire("ACTIONBAR_SHOWGRID")
+				end
 			end
 		end
 		env.GetCursorInfo = function()
@@ -117610,10 +118729,15 @@ TOC.setup(function()
 				q.deleted[#q.deleted + 1] = q.cursor.id
 				q.bags[q.cursor.bag].slots[q.cursor.slot] = nil
 				q.cursor, W.held = nil, nil
+				W.fire("ACTIONBAR_HIDEGRID")
 			end
 		end
 		env.ClearCursor = function()
+			local was = q.cursor
 			q.cursor, W.held = nil, nil
+			if was then
+				W.fire("ACTIONBAR_HIDEGRID")
+			end
 		end
 		env.C_Item = env.C_Item or {}
 		env.C_Item.GetItemInfo = function(link)
@@ -118229,6 +119353,362 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
+	local CU = { BARS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" },
+		FIGHT = "Flat UI: Bags: an item is put in a section out of combat only." }
+	function CU.bars(W)
+		W.grid = {}
+		for _, name in ipairs(CU.BARS) do
+			local bar = W.env[name]
+			if bar == nil then
+				bar = W.B(nil, {}, { name = name })
+				W.env[name] = bar
+			end
+			local raw = W.rawOf[bar]
+			raw.events.ACTIONBAR_SHOWGRID, raw.events.ACTIONBAR_HIDEGRID = true, true
+			raw.script = function(_, event)
+				W.grid[#W.grid + 1] = name .. " " .. event
+			end
+			W.eventFrames[#W.eventFrames + 1] = bar
+		end
+	end
+	function CU.hearing(W)
+		local n = 0
+		for _, name in ipairs(CU.BARS) do
+			local raw = W.rawOf[W.env[name]]
+			if raw.events.ACTIONBAR_SHOWGRID == true and raw.events.ACTIONBAR_HIDEGRID == true then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	function CU.cursor(W)
+		local env, q = W.env, W.eq
+		q.worn = {}
+		W.calls = {}
+		local function set(c)
+			local was = q.cursor
+			q.cursor = c
+			W.held = c and "item" or nil
+			if c and not was then
+				W.fire("ACTIONBAR_SHOWGRID")
+			elseif was and not c then
+				W.fire("ACTIONBAR_HIDEGRID")
+			end
+		end
+		local function take(from)
+			if from.worn then
+				local it = q.worn[from.worn]
+				q.worn[from.worn] = nil
+				return it
+			end
+			local it = q.bags[from.bag].slots[from.slot]
+			q.bags[from.bag].slots[from.slot] = nil
+			return it
+		end
+		env.C_Container.PickupContainerItem = function(bag, slot)
+			W.calls[#W.calls + 1] = "PickupContainerItem"
+			local b = q.bags[bag]
+			local it = b and b.slots[slot]
+			local c = q.cursor
+			if not c then
+				if it then
+					set({ bag = bag, slot = slot, id = it.id, link = it.link })
+				end
+				return
+			end
+			if not b or slot < 1 or slot > b.size then
+				return
+			end
+			local moving = take(c)
+			if c.worn then
+				q.worn[c.worn] = it
+			elseif it then
+				q.bags[c.bag].slots[c.slot] = it
+			end
+			b.slots[slot] = moving
+			set(nil)
+		end
+		env.PickupInventoryItem = function(slot)
+			W.calls[#W.calls + 1] = "PickupInventoryItem"
+			local c, worn = q.cursor, q.worn[slot]
+			if not c then
+				if worn then
+					set({ worn = slot, id = worn.id, link = worn.link })
+				end
+				return
+			end
+			local moving = take(c)
+			q.worn[slot] = moving
+			if worn and c.bag then
+				q.bags[c.bag].slots[c.slot] = worn
+			end
+			set(nil)
+		end
+		env.ClearCursor = function()
+			W.calls[#W.calls + 1] = "ClearCursor"
+			set(nil)
+		end
+		env.DeleteCursorItem = function()
+			W.calls[#W.calls + 1] = "DeleteCursorItem"
+			if q.cursor then
+				q.deleted[#q.deleted + 1] = q.cursor.id
+				take(q.cursor)
+				set(nil)
+			end
+		end
+		env.GetCursorInfo = function()
+			if q.cursor then
+				return "item", q.cursor.id, q.cursor.link
+			end
+			return nil
+		end
+		env.C_Cursor = env.C_Cursor or {}
+		env.C_Cursor.GetCursorItem = function()
+			local c = q.cursor
+			if not c then
+				return nil
+			end
+			return { bagID = c.bag, slotIndex = c.slot, equipmentSlotIndex = c.worn, IsBagAndSlot = function() return c.bag ~= nil end,
+				IsEquipmentSlot = function() return c.worn ~= nil end }
+		end
+		env.C_Item.IsLocked = function() return q.cursor ~= nil end
+		env.GetInventoryItemID = function(_, slot)
+			return q.worn[slot] and q.worn[slot].id
+		end
+		env.GetInventoryItemLink = function(_, slot)
+			return q.worn[slot] and q.worn[slot].link
+		end
+		env.C_PaperDollInfo = { CursorCanGoInSlot = function() return q.cursor ~= nil end }
+		env.SpellIsTargeting = function() return false end
+	end
+	function CU.world(prep, options)
+		return suiteKit.mwBefore({ beforeLoad = EQ.client, eventQueries = true, saved = { options = options or {} } }, function(W)
+			local env = W.env
+			local create = env.CreateFrame
+			env.CreateFrame = function(kind, name, parent, template)
+				if kind == "ItemButton" then
+					return create("Button", name, parent)
+				end
+				return create(kind, name, parent, template)
+			end
+			CU.cursor(W)
+			CU.bars(W)
+			if prep then
+				prep(W)
+			end
+		end)
+	end
+	function CU.shown(W)
+		return tostring(#W.grid) .. " to the bars: " .. table.concat(W.grid, ", "):sub(1, 160) .. "; " .. CU.hearing(W) .. " hear both"
+	end
+	function CU.sections()
+		return { which = "bags", mine = true, view = "sections", live = true }
+	end
+
+	TOC.guard(function()
+		local W = CU.world(function(X)
+			X.env.BankFrame = X.B(X.env.UIParent, {}, { name = "BankFrame", hidden = true })
+			X.eq.bags[6] = { size = 4, family = 0, slots = { EQ.item(301, 1, 5, 10) } }
+		end)
+		W.fire("BANKFRAME_OPENED")
+		W.flush()
+		local button = W.ns.Bags.Buttons.Bank(6, 1)
+		local raw = button and W.rawOf[button]
+		W.grid = {}
+		if raw and raw.scripts and raw.scripts.OnClick then
+			raw.scripts.OnClick(button, "LeftButton")
+		end
+		local held = W.eq.cursor
+		check("cursor: a click on a Flat UI bank slot picks the item up with no grid event reaching any of the game's action bars, and each bar hears both grid events again afterwards",
+			W.ns.Bags.Bank.Live() == true and raw ~= nil and held ~= nil and held.id == 301 and #W.grid == 0 and CU.hearing(W) == 8, tostring(held and held.id) .. " " .. CU.shown(W))
+	end)
+
+	TOC.guard(function()
+		local W = CU.world()
+		W.eq.bags[0].slots[1] = EQ.item(401, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 1)
+		W.grid = {}
+		local handled = W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local placed = W.env.FlatUIDB.bags and W.env.FlatUIDB.bags.placed
+		check("cursor: an item dropped on a section title is filed and put back with no grid event reaching a game bar",
+			handled == true and placed ~= nil and placed[401] == "consumable" and W.eq.cursor == nil and W.eq.bags[0].slots[1] ~= nil and #W.grid == 0 and CU.hearing(W) == 8,
+			tostring(placed and placed[401]) .. " " .. CU.shown(W))
+	end)
+
+	TOC.guard(function()
+		local W = CU.world()
+		W.eq.bags[0].slots[1] = EQ.item(402, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 1)
+		W.combat = true
+		W.fire("PLAYER_REGEN_DISABLED")
+		W.out, W.calls, W.grid = {}, {}, {}
+		local handled = W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local taken = W.ns.Bags.Layout.Take(CU.sections(), { key = "consumable" })
+		local said = 0
+		for _, line in ipairs(W.out) do
+			if line == CU.FIGHT then
+				said = said + 1
+			end
+		end
+		check("cursor: in a fight a drop on a section title calls no cursor function and prints the fight line",
+			handled == true and taken == false and #W.calls == 0 and said == 2 and W.eq.cursor ~= nil and W.eq.cursor.id == 402 and #W.grid == 0,
+			table.concat(W.calls, ",") .. " / " .. table.concat(W.out, " | "))
+	end)
+	TOC.guard(function()
+		local W = CU.world(function(X)
+			X.env.CharacterFrame = X.B(X.env.UIParent, {}, { name = "CharacterFrame", width = 338, height = 424 })
+		end, { ["chat.enabled"] = true, ["chat.gearCharButton"] = true })
+		local q = W.eq
+		q.bags[0].slots[5] = EQ.item(501, 1, 1, 10)
+		W.ns.Character().bagPins = { ["0:1"] = 501 }
+		W.grid = {}
+		local going = W.ns.Bags.Pins.AfterSort()
+		local pinned = q.bags[0].slots[1] ~= nil and q.bags[0].slots[1].id == 501 and q.bags[0].slots[5] == nil and #W.grid == 0
+		q.worn[13], q.worn[14] = EQ.item(602, 3, 1, 0), EQ.item(601, 3, 1, 0)
+		q.bags[0].slots[3] = EQ.item(601, 3, 1, 0)
+		W.grid = {}
+		W.ns.TrinketQueue.Swap("top", 601, { bag = 0, slot = 3, link = q.bags[0].slots[3].link }, "higher", false)
+		local swapped = q.worn[13] ~= nil and q.worn[13].id == 601 and q.bags[0].slots[3] ~= nil and q.bags[0].slots[3].id == 602 and q.cursor == nil and #W.grid == 0
+		W.ns.GearButtonChanged()
+		W.run(1, 0.1)
+		local gear = W.env.FlatUIGearButton
+		q.bags[0].slots[7] = EQ.item(701, 3, 1, 0)
+		W.env.C_Container.PickupContainerItem(0, 7)
+		W.grid = {}
+		local raw = gear and W.rawOf[gear]
+		if raw and raw.scripts and raw.scripts.OnReceiveDrag then
+			raw.scripts.OnReceiveDrag(gear)
+		end
+		local dropped = raw ~= nil and q.cursor == nil and q.bags[0].slots[7] ~= nil and #W.grid == 0
+		local E = EQ.world(nil, { eventQueries = true })
+		CU.bars(E)
+		local full = {}
+		for slot = 1, 16 do
+			full[slot] = EQ.item(100 + slot, 1, 1, 50)
+		end
+		full[7] = EQ.item(207, 0, 1, 12)
+		EQ.fill(E, full)
+		E.eq.loot = { { name = "Cloth" } }
+		E.rawOf[E.env.LootFrame].shown = true
+		E.fire("LOOT_OPENED")
+		local made = EQ.buttons(E, E.env.LootFrame)
+		E.grid = {}
+		if made[1] then
+			EQ.click(E, made[1])
+		end
+		local room = EQ.ids(E.eq.deleted) == "207" and #E.grid == 0 and CU.hearing(E) == 8
+		check("cursor: pinned items put back after a clean up, Make room, a trinket swap and a drop on the gear button each reach no game bar with a grid event",
+			going == true and pinned and swapped and dropped and room and CU.hearing(W) == 8,
+			("pins %s %s, trinket %s, gear %s, make room %s; %s / %s"):format(tostring(going), tostring(pinned), tostring(swapped), tostring(dropped), tostring(room), CU.shown(W), CU.shown(E)))
+	end)
+
+	TOC.guard(function()
+		local W = CU.world()
+		local raw = W.rawOf[W.env.MultiBar7]
+		raw.RegisterEvent = function() end
+		W.eq.bags[0].slots[1] = EQ.item(403, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 1)
+		W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local line = "Item moves: the game kept action bar 8 from hearing item drags, so its empty slots do not light up while you drag until you type /reload."
+		check("cursor: when the game will not re-register a bar's event, /flatui status says so, naming the bar as the game's options do", has(W.status(), line) and CU.hearing(W) == 7
+			and raw.events.ACTIONBAR_SHOWGRID == nil and not has(W.status(), "MultiBar7"), W.line("Action bars") .. " " .. CU.hearing(W))
+		W.eq.bags[0].slots[2] = EQ.item(404, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 2)
+		W.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local count = 0
+		for found in W.status():gmatch("Item moves: ") do
+			count = count + 1
+		end
+		check("cursor: and it says it once", count == 1, count)
+	end)
+
+	TOC.guard(function()
+		local STUCK = "Item moves: the game would not let Flat UI keep its action bars from hearing item drags, so Flat UI's item moves still run the bars' code."
+		local UNSURE = "Item moves: the game would not say whether its action bars hear item drags again. /reload makes sure they do."
+		local W = CU.world()
+		local raw = W.rawOf[W.env.MultiBar7]
+		local register, asked = raw.RegisterEvent, raw.IsEventRegistered
+		raw.RegisterEvent = function(...)
+			raw.IsEventRegistered = function() error("forbidden", 0) end
+			return register(...)
+		end
+		W.eq.bags[0].slots[1] = EQ.item(405, 1, 1, 10)
+		W.env.C_Container.PickupContainerItem(0, 1)
+		W.ns.CursorCall("ClearCursor")
+		local once = has(W.status(), UNSURE) and not has(W.status(), "the game kept action bar 8") and not has(W.status(), STUCK) and raw.events.ACTIONBAR_SHOWGRID == true
+			and raw.events.ACTIONBAR_HIDEGRID == true
+		W.ns.CursorCall("ClearCursor")
+		check("cursor: a bar the game hears again but will not say so is not named as kept; /flatui status says a /reload makes sure, and that later item moves still run the bars' code",
+			once and has(W.status(), STUCK) and not has(W.status(), "the game kept action bar 8"), W.line("Action bars") .. " | " .. (W.status():match("Item moves[^\n]*") or ""))
+		raw.IsEventRegistered = asked
+		local V = CU.world()
+		local vraw = V.rawOf[V.env.MultiBar7]
+		vraw.IsEventRegistered = function() error("forbidden", 0) end
+		V.eq.bags[0].slots[1] = EQ.item(406, 1, 1, 10)
+		V.env.C_Container.PickupContainerItem(0, 1)
+		V.grid = {}
+		V.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local heard = #V.grid == 1 and V.grid[1] == "MultiBar7 ACTIONBAR_HIDEGRID"
+		local said = 0
+		for _ in V.status():gmatch("Item moves: ") do
+			said = said + 1
+		end
+		V.eq.bags[0].slots[2] = EQ.item(407, 1, 1, 10)
+		V.env.C_Container.PickupContainerItem(0, 2)
+		V.ns.Bags.Custom.DropOn(CU.sections(), { key = "consumable" })
+		local again = 0
+		for _ in V.status():gmatch("Item moves: ") do
+			again = again + 1
+		end
+		check("cursor: when the game will not say whether a bar hears item drags, /flatui status says once that Flat UI's item moves still run the bars' code",
+			has(V.status(), STUCK) and said == 1 and again == 1 and heard and CU.hearing(V) == 8,
+			said .. " " .. again .. " " .. CU.shown(V))
+	end)
+
+	TOC.guard(function()
+		local NAMES = { "ClearCursor", "PickupContainerItem", "PickupInventoryItem", "PutItemInBag", "PutItemInBackpack", "PickupBagFromSlot", "SplitContainerItem",
+			"DeleteCursorItem", "PickupMacro", "PickupSpell", "PickupAction", "PlaceAction", "PickupItem", "SellCursorItem" }
+		local LEFT = { ["Core.lua"] = true, ["SetupBars.lua"] = true, ["ErrandsRanks.lua"] = true }
+		local HOOK = 'ns.FollowTable(_G.C_Container, "SplitContainerItem", Splitting)'
+		local found, scanned = {}, 0
+		for _, file in ipairs(FILES) do
+			if not LEFT[file] then
+				local handle = io.open(ADDON_DIR .. "/" .. file, "rb")
+				local text = handle and handle:read("*a") or ""
+				if handle then
+					handle:close()
+				end
+				scanned = scanned + 1
+				local number = 0
+				for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+					number = number + 1
+					if line:match("^%s*(.-)%s*$") ~= HOOK then
+						for _, name in ipairs(NAMES) do
+							local at = 1
+							while true do
+								local first, last = line:find("%f[%w_]" .. name .. "%f[^%w_]", at)
+								if not first then
+									break
+								end
+								local before = line:sub(1, first - 1)
+								local routed = before:match('ns%.CursorCall%("$') ~= nil
+								local field = before:match("[%w_]%.$") ~= nil and before:match("C_Container%.$") == nil and before:match("_G%.$") == nil
+								if not routed and not field then
+									found[#found + 1] = file .. ":" .. number .. " " .. name
+								end
+								at = last + 1
+							end
+						end
+					end
+				end
+			end
+		end
+		check("cursor: outside Core.lua, SetupBars.lua and ErrandsRanks.lua no file names a cursor function but through ns.CursorCall, beside the follow of the bag split",
+			scanned > 100 and #found == 0, #found .. ": " .. table.concat(found, ", "):sub(1, 300))
+	end)
+end)
+
+TOC.guard(function()
 	local W = EQ.world()
 	W.env.ClassTrainerFrame = W.B(W.env.UIParent, {}, { name = "ClassTrainerFrame", width = 338, height = 424 })
 	W.env.ClassTrainerTrainButton = W.B(W.env.ClassTrainerFrame, {}, { name = "ClassTrainerTrainButton", width = 80, height = 22 })
@@ -118395,6 +119875,136 @@ TOC.guard(function()
 	check("delete: a box reached by its key gets the word", K.rawOf[K.eq.popups[1].box].text == "DELETE")
 	K.env.StaticPopup_Hide("DELETE_GOOD_QUEST_ITEM")
 	clean(K, "popups by key")
+end)
+
+TOC.guard(function()
+	local W = EQ.world({ bulkBuy = true })
+	local env, q = W.env, W.eq
+	q.dead, q.carried = false, 0
+	local link = "|cffffffff|Hitem:4540::::::::60:::::|h[Tough Hunk of Bread]|h|r"
+	env.GetMerchantItemLink = function(index) return index == 1 and link or nil end
+	env.C_MerchantFrame = {
+		GetItemInfo = function(index)
+			if index == 1 then
+				return { stackCount = 1, price = 25, numAvailable = -1, name = "Tough Hunk of Bread", hasExtendedCost = false, isPurchasable = true }
+			end
+		end,
+		IsMerchantItemRefundable = function() return false end,
+	}
+	env.GetMerchantItemMaxStack = function() return 20 end
+	env.C_Item.GetItemMaxStackSizeByID = function() return 20 end
+	env.C_Item.GetItemCount = function() return q.carried end
+	local guid = env.UnitGUID
+	env.UnitGUID = function(unit)
+		if unit == "npc" then
+			return "Creature-0-1-2-3-4-5"
+		end
+		return guid and guid(unit) or nil
+	end
+	env.IsModifiedClick = function(name) return name == "SPLITSTACK" end
+	env.GetCurrentKeyBoardFocus = function() return nil end
+	env.BuyMerchantItem = function(index, count) q.bought[#q.bought + 1] = index .. "x" .. tostring(count) end
+	env.MerchantItemButton_OnModifiedClick = function() end
+	env.StaticPopupDialogs = {}
+	local shows = 0
+	env.StaticPopup_Show = function() shows = shows + 1 end
+	local item = W.B(env.MerchantFrame, {}, { name = "MerchantItem1ItemButton", width = 37, height = 37 })
+	W.rawOf[item].GetID = function() return 1 end
+	local split = W.B(env.UIParent, {}, { name = "StackSplitFrame", width = 172, height = 96 })
+	env.StackSplitFrame = split
+	W.rawOf[split].owner = item
+	W.rawOf[env.MerchantFrame].selectedTab = 1
+	EQ.merchant(W)
+	local function stack()
+		env.MerchantItemButton_OnModifiedClick(item)
+		local button = TOC.labelled(W, "Stack")
+		if button then
+			TOC.press(W, button)
+		end
+		return TOC.asking(W)
+	end
+	local ask = stack()
+	check("bulk buy: Stack asks in Flat UI's own window with the same words, Yes and No, and none of the game's popups",
+		ask ~= nil and ask.text == "Buy 20 Tough Hunk of Bread for " .. W.ns.Errands.Money(500) .. "?\nThe game's box stays open: Cancel closes it, and its Okay would buy more."
+		and table.concat(ask.labels, ",") == "Yes,No" and shows == 0 and next(env.StaticPopupDialogs) == nil and #q.bought == 0, ask and ask.text or "no question")
+	TOC.answer(W, "No")
+	check("bulk buy: No buys nothing and closes the question", #q.bought == 0 and TOC.asking(W) == nil)
+	stack()
+	TOC.escape(W)
+	check("bulk buy: Escape buys nothing and closes the question", #q.bought == 0 and TOC.asking(W) == nil)
+	stack()
+	TOC.answer(W, "Yes")
+	check("bulk buy: Yes buys the stack", EQ.ids(q.bought) == "1x20" and TOC.asking(W) == nil and #W.errors == 0 and #W.violations == 0, EQ.ids(q.bought))
+end)
+
+TOC.guard(function()
+	local W = EQ.world({ confirmTradeable = true })
+	local env, q = W.env, W.eq
+	local sold = {}
+	env.CursorHasItem = function() return q.cursor ~= nil end
+	env.SellCursorItem = function()
+		if q.cursor then
+			sold[#sold + 1] = q.cursor.id
+			q.bags[q.cursor.bag].slots[q.cursor.slot] = nil
+			q.cursor, W.held = nil, nil
+		end
+	end
+	EQ.fill(W, { EQ.item(1001, 3, 1, 500) })
+	EQ.merchant(W)
+	env.C_Container.PickupContainerItem(0, 1)
+	q.hidden = {}
+	EQ.said(W)
+	env.StaticPopup_Show("CONFIRM_MERCHANT_TRADE_TIMER_REMOVAL")
+	check("popups: selling loot you could still trade sells it and leaves the game's question to the game, which closes it once the cursor is empty",
+		EQ.ids(sold) == "1001" and #q.hidden == 0 and has(EQ.said(W), "which you could still have traded") and #W.errors == 0, EQ.ids(q.hidden))
+end)
+
+TOC.guard(function()
+	local function world()
+		local W = newWorld({ hud = true, saved = { options = { ["hud.meterClear"] = "ask" } } })
+		W.meter = { resets = 0, shows = 0 }
+		W.env.C_DamageMeter = { ResetAllCombatSessions = function() W.meter.resets = W.meter.resets + 1 end, IsDamageMeterAvailable = function() return true end }
+		W.env.IsInInstance = function() return W.meter.inside == true, W.meter.inside and "party" or "none" end
+		W.env.GetInstanceInfo = function() return "The Deadmines", "party", 1, "Normal", 5, 0, false, 36 end
+		W.env.GetServerTime = function() return 1000000 end
+		W.env.StaticPopupDialogs = {}
+		W.env.StaticPopup_Show = function() W.meter.shows = W.meter.shows + 1 end
+		W.login()
+		W.meter.inside = true
+		W.fire("PLAYER_ENTERING_WORLD", false, false)
+		W.advance(2.5)
+		return W
+	end
+	local W = world()
+	local ask = TOC.asking(W)
+	check("damage meter: entering a dungeon asks in Flat UI's own window with Yes and No, and none of the game's popups",
+		ask ~= nil and ask.text == "Clear the damage meter for this dungeon?" and table.concat(ask.labels, ",") == "Yes,No" and W.meter.resets == 0 and W.meter.shows == 0
+		and next(W.env.StaticPopupDialogs) == nil, ask and ask.text or "no question")
+	TOC.answer(W, "Yes")
+	check("damage meter: Yes clears the meter and closes the question", W.meter.resets == 1 and TOC.asking(W) == nil and #W.errors == 0 and #W.violations == 0)
+	local L = world()
+	L.meter.inside = false
+	L.fire("ZONE_CHANGED_NEW_AREA")
+	check("damage meter: leaving the dungeon while it asks closes the question and clears nothing", TOC.asking(L) == nil and L.meter.resets == 0 and #L.errors == 0)
+end)
+
+TOC.guard(function()
+	local found = {}
+	for _, file in ipairs(FILES) do
+		local handle = io.open(ADDON_DIR .. "/" .. file, "r")
+		local text = handle and handle:read("*a") or ""
+		if handle then
+			handle:close()
+		end
+		local n = 0
+		for line in (text .. "\n"):gmatch("(.-)\n") do
+			n = n + 1
+			if line:find("StaticPopupDialogs", 1, true) or (line:find("StaticPopup_Show", 1, true) and not line:find('"StaticPopup_Show"', 1, true)) then
+				found[#found + 1] = file .. ":" .. n
+			end
+		end
+	end
+	check("popups: no file of Flat UI shows a popup of the game's or adds to the game's popup list; only the follow of the game's popups names them", #found == 0, table.concat(found, ", "))
 end)
 
 TOC.guard(function()

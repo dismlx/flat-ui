@@ -75,42 +75,49 @@ end
 
 local function CVarsHeld()
 	for name, rec in pairs(Book(false) or {}) do
-		if type(rec) == "table" and type(rec.wrote) == "string" and Text(name) == rec.wrote then
+		if type(rec) == "table" and type(rec.wrote) == "string" and Text(name) == rec.wrote and not ns.CVarTextSame(ns.CVarQueued(name), rec.game) then
 			return true
 		end
 	end
 	return false
 end
 
+local function Forget(name)
+	local book = Book(false)
+	if book then
+		book[name] = nil
+		if next(book) == nil then
+			ns.Account().gameCVars = nil
+		end
+	end
+end
+
 local function CVarsBack()
 	if type(ns.CVarsDrop) == "function" then
 		ns.CVarsDrop()
 	end
+	local had = CVarsHeld()
 	local book = Book(false)
 	if not book then
 		return nil
 	end
-	local api, done, kept, waits = _G.C_CVar, false, false, false
+	local waits, gone = false, {}
 	for name, rec in pairs(book) do
 		local now = Text(name)
 		if type(rec) == "table" and type(rec.game) == "string" and type(rec.wrote) == "string" and now == rec.wrote and now ~= rec.game then
-			if type(ns.CVarAtReload) == "function" and ns.CVarAtReload(name) and type(ns.CVarQueue) == "function" then
-				ns.CVarQueue(name, rec.game)
-				waits = true
-			else
-				if type(api) == "table" and type(api.SetCVar) == "function" then
-					pcall(api.SetCVar, name, rec.game)
-				end
-				if Text(name) == rec.game then
-					done = true
-				else
-					kept = true
-				end
-			end
+			ns.CVarQueue(name, rec.game)
+			ns.CVarWhenWritten(name, function()
+				Forget(name)
+			end)
+			waits = true
+		else
+			gone[#gone + 1] = name
 		end
 	end
-	ns.Account().gameCVars = nil
-	return kept and "kept" or (done and "back" or (waits and "later" or nil))
+	for _, name in ipairs(gone) do
+		Forget(name)
+	end
+	return (had and waits) and "later" or nil
 end
 
 ns.GiveBackPart(90, "game settings changed on Flat UI's pages", CVarsHeld, CVarsBack)

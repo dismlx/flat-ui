@@ -1513,7 +1513,7 @@ function C.Drop(entry)
 	local at = entry.list and entry.place or (entry.plus and #C.List() + 1) or nil
 	local ok, line = C.Insert(id, at)
 	if ok then
-		pcall(ClearCursor)
+		ns.CursorCall("ClearCursor")
 	end
 	print("Flat UI: " .. line)
 end

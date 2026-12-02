@@ -9,11 +9,8 @@ local LABEL = "In-game navigation"
 local E = ns.Errands
 local part = E.Part({ label = LABEL })
 
-local pending = false
 local settling = false
 local result = nil
-local stuck = nil
-local restored = false
 
 local function Calls()
 	local cvar = _G.C_CVar
@@ -38,15 +35,6 @@ end
 local function Number(text)
 	local number = type(text) == "string" and tonumber(text) or nil
 	return ns.Finite(number) and number or nil
-end
-
-local function Write(text)
-	local cvar = Calls()
-	if not cvar or type(cvar.SetCVar) ~= "function" then
-		return nil
-	end
-	pcall(cvar.SetCVar, CVAR, text)
-	return Text()
 end
 
 local function Wanted()
@@ -85,9 +73,10 @@ local function Settle(db, wanted)
 		result = nil
 		return nil, false
 	end
-	local ours = Ours(db, value)
+	local queued = Number(ns.CVarQueued(CVAR))
+	local ours = Ours(db, value) or (value == 0 and queued == 1 and Ours(db, 1))
 	if not ours then
-		if wanted and value == 0 and db and db.navigationOn == true then
+		if wanted and value == 0 and queued ~= 1 and db and db.navigationOn == true then
 			db.navigationOff = true
 		end
 		Forget(db)
@@ -97,39 +86,35 @@ local function Settle(db, wanted)
 	local raise = wanted and ownValue == 0 and (ours or not Declined(db))
 	local want = raise and 1 or ownValue
 	if want == value then
-		stuck, result = nil, wanted and "ok" or nil
+		if ours or wanted then
+			ns.CVarUnqueue(CVAR)
+		end
+		if not raise then
+			Forget(db)
+		end
+		result = wanted and "ok" or nil
 		return value, false
 	end
-	if stuck and stuck.want == want and stuck.value == value then
+	local aim = ns.CVarAim(CVAR, raise and ON or own, KEY .. ".navigation")
+	if raise then
+		if aim == "later" and db then
+			db.navigationGame, db.navigationWrote = own, ON
+		end
+		result = aim
+		return value, false
+	end
+	if aim == "refused" then
+		Forget(db)
 		result = "refused"
 		return value, false
 	end
-	local after = Write(raise and ON or own)
-	local afterValue = Number(after)
-	stuck = afterValue ~= want and { want = want, value = afterValue } or nil
-	if raise then
-		if db and afterValue ~= nil and afterValue ~= value then
-			db.navigationGame, db.navigationWrote = own, after
-		end
-		result = afterValue == want and "ok" or "refused"
-		return afterValue, false
-	end
-	if afterValue == want then
-		Forget(db)
-		restored, result = true, nil
-		return afterValue, true
-	end
-	result = "refused"
-	return afterValue, false
+	result = nil
+	return value, true
 end
 
 local function Apply()
-	pending = false
 	local db = Account()
 	local wanted = Wanted()
-	if wanted then
-		restored = false
-	end
 	local value, back = Settle(db, wanted)
 	if not db or value == nil then
 		return
@@ -141,24 +126,19 @@ local function Apply()
 	end
 end
 
-local function Queue()
-	if pending then
-		return
-	end
-	pending = true
-	ns.OutOfCombat(Apply)
+local function Held()
+	local db = Account()
+	return Kept(db, "navigationGame") ~= nil and Ours(db, Number(Text())) and Number(ns.CVarQueued(CVAR)) ~= Number(Kept(db, "navigationGame"))
 end
 
 if ns.GiveBackPart then
-	ns.GiveBackPart(40, "in-game navigation", function()
-		local db = Account()
-		return Kept(db, "navigationGame") ~= nil and Ours(db, Number(Text()))
-	end, function()
-		local db = Account()
-		local had = Kept(db, "navigationGame") ~= nil and Ours(db, Number(Text()))
-		pending = false
+	ns.GiveBackPart(40, "in-game navigation", Held, function()
+		local had = Held()
 		Apply()
-		return had and (Kept(db, "navigationGame") == nil and "back" or "kept") or nil
+		ns.CVarWhenWritten(CVAR, function()
+			Forget(Account())
+		end)
+		return had and (ns.CVarQueued(CVAR) ~= nil and "later" or "back") or nil
 	end)
 end
 
@@ -167,7 +147,7 @@ function ns.ErrandsNavigationChanged(path)
 	if type(path) == "string" and db then
 		db.navigationOff, db.navigationOn = nil, nil
 	end
-	Queue()
+	Apply()
 end
 
 function ns.ErrandsNavigationCVar(name)
@@ -178,35 +158,37 @@ function ns.ErrandsNavigationCVar(name)
 	local timer = type(C_Timer) == "table" and C_Timer.After or nil
 	local ok = type(timer) == "function" and pcall(timer, SETTLE, function()
 		settling = false
-		Queue()
+		Apply()
 	end)
 	if not ok then
 		settling = false
-		Queue()
+		Apply()
 	end
 end
 
-part.Start = Queue
-part.Refresh = Queue
+part.Start = Apply
+part.Refresh = Apply
 
 ns.AddStatus(KEY, function()
 	local value = Number(Text())
 	if value == nil then
 		return {}
 	end
-	if pending then
-		return { LABEL .. ": waiting for combat to end." }
-	end
 	local wanted = Wanted()
+	local queued = Number(ns.CVarQueued(CVAR))
 	if value == 0 then
-		if wanted and Declined(Account()) then
+		if wanted and queued == 1 then
+			return { LABEL .. ": on from the next reload." }
+		elseif wanted and Declined(Account()) then
 			return { LABEL .. ": off. It was turned off outside Flat UI, with /console or by another addon, so Flat UI leaves it off until you change the row." }
 		elseif wanted and result == "refused" then
 			return { LABEL .. ": on, but the game kept it off." }
 		end
-		return { LABEL .. (restored and not wanted and ": off. Your own setting is back." or ": off.") }
+		return { LABEL .. ": off." }
 	end
-	if not wanted and result == "refused" then
+	if not wanted and queued == 0 then
+		return { LABEL .. ": on until the next reload, which puts your own setting back." }
+	elseif not wanted and result == "refused" then
 		return { LABEL .. ": on. The game kept it on when Flat UI put your own setting back." }
 	end
 	if Ours(Account(), value) then

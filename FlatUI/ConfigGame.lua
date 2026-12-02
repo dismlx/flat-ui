@@ -16,17 +16,25 @@ local function Ask(call, name)
 	if type(C_CVar) ~= "table" or type(C_CVar[call]) ~= "function" then
 		return nil
 	end
-	local ok, first, second, third, fourth, fifth, sixth = pcall(C_CVar[call], name)
+	local ok, first, second, third, fourth, fifth, sixth, seventh = pcall(C_CVar[call], name)
 	if not ok or ns.IsSecret(first) then
 		return nil
 	end
-	return first, second, third, fourth, fifth, sixth
+	return first, second, third, fourth, fifth, sixth, seventh
+end
+
+local function Flag(value)
+	if ns.IsSecret(value) or type(value) ~= "boolean" then
+		return nil
+	end
+	return value
 end
 
 local function List()
 	local lines = {}
 	for _, item in ipairs(Rows()) do
 		local value, default, _, _, _, secure = Ask("GetCVarInfo", item.cvar)
+		secure = Flag(secure)
 		if value == nil then
 			value = Ask("GetCVar", item.cvar)
 			default = Ask("GetCVarDefault", item.cvar)
@@ -41,27 +49,34 @@ local function List()
 	return lines
 end
 
+local marked = {}
+
 local function Check()
-	if InCombatLockdown() then
-		return { "/flatui cvar check works out of combat." }
-	end
 	local lines = {}
 	for _, item in ipairs(Rows()) do
-		local text = Ask("GetCVar", item.cvar)
-		if text == nil then
+		local value, _, _, _, locked, secure, readOnly = Ask("GetCVarInfo", item.cvar)
+		locked, secure, readOnly = Flag(locked), Flag(secure), Flag(readOnly)
+		if value == nil then
+			value = Ask("GetCVar", item.cvar)
+		end
+		if value ~= nil and not (readOnly == true or locked == true) and marked[item.cvar] then
+			marked[item.cvar] = nil
+			ns.CVarMarkRefused(item.cvar, false)
+		end
+		if value == nil then
 			lines[#lines + 1] = ("%s: not in this client"):format(item.cvar)
-		elseif type(C_CVar.SetCVar) ~= "function" then
+		elseif readOnly == true or locked == true then
+			marked[item.cvar] = true
 			ns.CVarMarkRefused(item.cvar, true)
-			lines[#lines + 1] = ("%s: refused (this client has no SetCVar)"):format(item.cvar)
+			lines[#lines + 1] = ("%s: refused (the game keeps it %s)"):format(item.cvar, readOnly == true and "read-only" or "locked")
+		elseif ns.CVarRefused(item.cvar) then
+			lines[#lines + 1] = ("%s: refused (the game kept its own value at the last reload)"):format(item.cvar)
+		elseif secure == true then
+			lines[#lines + 1] = ("%s: secure, so the game may refuse a change at the next reload"):format(item.cvar)
+		elseif secure == false then
+			lines[#lines + 1] = ("%s: not secure, so the game takes a change at the next reload"):format(item.cvar)
 		else
-			local ok, result = pcall(C_CVar.SetCVar, item.cvar, text)
-			if ok and result == true then
-				ns.CVarMarkRefused(item.cvar, false)
-				lines[#lines + 1] = ("%s: accepted"):format(item.cvar)
-			else
-				ns.CVarMarkRefused(item.cvar, true)
-				lines[#lines + 1] = ("%s: refused (%s)"):format(item.cvar, ok and "the game answered no" or tostring(result))
-			end
+			lines[#lines + 1] = ("%s: the game does not say whether it is secure, so it may refuse a change at the next reload"):format(item.cvar)
 		end
 	end
 	return lines
@@ -75,7 +90,7 @@ function ns.CVarCommand(rest)
 	elseif word == "check" then
 		lines = Check()
 	else
-		lines = { "/flatui cvar lists each game setting row. /flatui cvar check tries each one out of combat." }
+		lines = { "/flatui cvar lists each game setting row. /flatui cvar check says which ones the game takes at the next reload, and changes nothing." }
 	end
 	for _, line in ipairs(lines) do
 		print(line)

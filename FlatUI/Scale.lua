@@ -270,9 +270,6 @@ function ns.ScaleChanged(path)
 		local current = Current()
 		if current then
 			ns.Set("general.scale", Percent(current))
-			if ns.NotifyOption then
-				ns.NotifyOption("general.scale")
-			end
 		end
 	end
 	generation = generation + 1

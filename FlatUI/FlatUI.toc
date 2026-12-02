@@ -13,6 +13,7 @@
 Config.lua
 Core.lua
 GiveBack.lua
+Confirm.lua
 MoverOthers.lua
 WindowTheme.lua
 ThemeBand.lua

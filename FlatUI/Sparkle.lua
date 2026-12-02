@@ -15,11 +15,8 @@ for _, var in ipairs(VARS) do
 end
 local SETTLE = 1
 
-local pending = false
 local settling = false
 local results = {}
-local stuck = {}
-local restored, graphicsBack = false, false
 
 local function Calls()
 	local cvar = _G.C_CVar
@@ -67,15 +64,6 @@ local function KeepWrote(var, db, text)
 			db.sparkleWrote = nil
 		end
 	end
-end
-
-local function Write(name, text)
-	local cvar = Calls()
-	if not cvar or type(cvar.SetCVar) ~= "function" then
-		return nil
-	end
-	pcall(cvar.SetCVar, name, text)
-	return Text(name)
 end
 
 local function Video(name)
@@ -149,7 +137,8 @@ local function Settle(var, db)
 		kept = nil
 	end
 	local mine = Wrote(var, db) or (kept ~= nil and var.kind == "loot" and "1" or nil)
-	local ours = kept ~= nil and Number(mine) == value and Number(kept) ~= value
+	local queued = Number(ns.CVarQueued(var.name))
+	local ours = kept ~= nil and Number(kept) ~= Number(mine) and (Number(mine) == value or (queued == Number(mine) and Number(kept) == value))
 	if not ours then
 		kept = nil
 		if db then
@@ -160,74 +149,57 @@ local function Settle(var, db)
 	local own = ours and kept or now
 	local ownValue = Number(own)
 	local target = Target(var)
-	if target ~= nil and var.kind ~= "loot" then
-		graphicsBack = false
-	end
 	local raise = target ~= nil and ownValue < target
 	local want = raise and target or ownValue
 	if want == value then
-		stuck[var.name] = nil
+		if ours or target ~= nil then
+			ns.CVarUnqueue(var.name)
+		end
+		if not raise and db then
+			db[var.key] = nil
+			KeepWrote(var, db, nil)
+		end
 		results[var.name] = target ~= nil and "ok" or nil
 		return
 	end
-	local block = stuck[var.name]
-	if block and block.want == want and block.value == value then
-		results[var.name] = target ~= nil and "refused" or nil
-		return
-	end
-	local after = Write(var.name, raise and tostring(target) or own)
-	local afterValue = Number(after)
-	stuck[var.name] = afterValue ~= want and { want = want, value = afterValue } or nil
+	local text = raise and tostring(target) or own
+	local aim = ns.CVarAim(var.name, text, var.kind == "loot" and "general.questSparkle" or "general.sparkleStrength")
 	if raise then
-		if afterValue ~= nil and afterValue ~= value then
-			if db then
-				db[var.key] = own
-			end
-			KeepWrote(var, db, after)
+		if aim == "later" and db then
+			db[var.key] = own
+			KeepWrote(var, db, text)
 		end
-		results[var.name] = afterValue == target and "ok" or "refused"
+		results[var.name] = aim
 		return
 	end
-	if afterValue == ownValue then
-		if db then
-			db[var.key] = nil
-		end
+	if aim == "refused" and db then
+		db[var.key] = nil
 		KeepWrote(var, db, nil)
-		if var.kind == "loot" then
-			restored = true
-		else
-			graphicsBack = true
-		end
 	end
-	results[var.name] = target ~= nil and (afterValue == want and "ok" or "refused") or nil
+	results[var.name] = target ~= nil and aim or nil
 end
 
 local function Apply()
-	pending = false
 	if Text(LOOT) == nil then
 		return
 	end
 	local db = type(FlatUIDB) == "table" and FlatUIDB or nil
-	if Wanted() then
-		restored = false
-	end
 	for _, var in ipairs(VARS) do
 		Settle(var, db)
 	end
 end
 
-local function Queue()
-	if pending then
-		return
-	end
-	pending = true
-	ns.OutOfCombat(Apply)
+local function Back(var, db)
+	local kept = db and db[var.key]
+	return type(kept) == "string" and ns.CVarTextSame(ns.CVarQueued(var.name), kept)
 end
 
 local function Held()
 	local db = type(FlatUIDB) == "table" and FlatUIDB or nil
 	for _, var in ipairs(VARS) do
-		if db and type(db[var.key]) == "string" then
+		local kept = db and db[var.key]
+		local mine = Number(Wrote(var, db) or (type(kept) == "string" and var.kind == "loot" and "1" or nil))
+		if type(kept) == "string" and mine ~= nil and mine == Number(Text(var.name)) and mine ~= Number(kept) and not Back(var, db) then
 			return true
 		end
 	end
@@ -237,14 +209,29 @@ end
 if ns.GiveBackPart then
 	ns.GiveBackPart(50, "graphics settings for the quest sparkle", Held, function()
 		local had = Held()
-		pending = false
 		Apply()
-		return had and (Held() and "kept" or "back") or nil
+		local waits = false
+		for _, var in ipairs(VARS) do
+			if ns.CVarQueued(var.name) ~= nil then
+				waits = true
+				ns.CVarWhenWritten(var.name, function()
+					local db = type(FlatUIDB) == "table" and FlatUIDB or nil
+					if db then
+						db[var.key] = nil
+						KeepWrote(var, db, nil)
+					end
+				end)
+			end
+		end
+		if not had then
+			return nil
+		end
+		return waits and "later" or "back"
 	end)
 end
 
 function ns.SparkleChanged(path)
-	Queue()
+	Apply()
 	if ns.SparkleGlowChanged then
 		ns.SparkleGlowChanged(path)
 	end
@@ -261,20 +248,27 @@ function ns.SparkleCVar(name)
 		settling = true
 		C_Timer.After(SETTLE, function()
 			settling = false
-			Queue()
+			Apply()
 		end)
 	else
-		Queue()
+		Apply()
 	end
 end
 
+local function Joined(list)
+	local last = table.remove(list)
+	return #list > 0 and (table.concat(list, ", ") .. " and " .. last) or last
+end
+
 local function StrengthStatus()
-	local any, refused = false, {}
+	local any, refused, later = false, {}, {}
 	for _, var in ipairs(VARS) do
 		if var.kind ~= "loot" and Text(var.name) ~= nil then
 			any = true
 			if results[var.name] == "refused" then
 				refused[#refused + 1] = var.label
+			elseif ns.CVarQueued(var.name) ~= nil then
+				later[#later + 1] = var.label
 			end
 		end
 	end
@@ -284,12 +278,11 @@ local function StrengthStatus()
 	local strength = Strength()
 	local line = "Sparkle strength: " .. STRENGTHS[strength or "game"] .. "."
 	if #refused > 0 then
-		local last = table.remove(refused)
-		local names = #refused > 0 and (table.concat(refused, ", ") .. " and " .. last) or last
-		line = line .. " The game kept its own " .. names .. "."
+		line = line .. " The game kept its own " .. Joined(refused) .. "."
 	end
-	if strength == nil and graphicsBack then
-		line = line .. " Your own graphics values are back."
+	if #later > 0 then
+		local verb = #later == 1 and " changes" or " change"
+		line = line .. " The game's " .. Joined(later) .. verb .. " at the next reload."
 	end
 	return line
 end
@@ -299,15 +292,18 @@ function ns.SparkleStatus()
 		return nil
 	end
 	if not Wanted() then
-		local line = restored and "Quest item sparkle: off. The game's own value applies from its next start." or nil
-		if graphicsBack then
-			line = (line or "Quest item sparkle: off.") .. " Your own graphics values are back."
+		local db = type(FlatUIDB) == "table" and FlatUIDB or nil
+		local line = Back(VARS[1], db) and "Quest item sparkle: off. The game's own value comes back at the next reload and applies from the game's next start." or nil
+		for index = 2, #VARS do
+			if Back(VARS[index], db) then
+				return (line or "Quest item sparkle: off.") .. " Your own graphics values come back at the next reload."
+			end
 		end
 		return line
 	end
 	local line
-	if pending then
-		line = "Quest item sparkle: on. Waiting for combat to end."
+	if results[LOOT] == "later" then
+		line = "Quest item sparkle: on from the next reload."
 	elseif results[LOOT] == "refused" then
 		line = "Quest item sparkle: on, but the game kept it off."
 	else

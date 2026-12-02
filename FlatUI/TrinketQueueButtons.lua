@@ -262,8 +262,8 @@ local function Drop(n)
 		return false
 	end
 	local done, message = q.Add(n, link or id)
-	if done and Lifted() and type(ClearCursor) == "function" then
-		pcall(ClearCursor)
+	if done and Lifted() then
+		ns.CursorCall("ClearCursor")
 	end
 	if not done and type(message) == "string" then
 		print("Flat UI: " .. message)
