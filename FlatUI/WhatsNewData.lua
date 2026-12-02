@@ -20,7 +20,7 @@ ns.WhatsNewData = {
 			"Action bars: \001Grey out icon on cooldown\002 fades the grey in as a cooldown starts and out as it ends, over a fifth of a second, where the game can grey an icon part way.",
 			"Trackers: an icon fading in or out that is told to go the other way turns from where it is, eased, in place of jumping back to full or clear first.",
 			"Unit frames: \001Fade as one runs out\002 on the heal over time squares fades smoothly, in place of in tenths of a second.",
-			"Options window: a setting that \001Go to\002 brings you to holds its flash a moment and fades it out softly.",
+			"Options window: a setting that \001Go to\002 brings you to holds its flash a moment and fades it out softly. The window and its questions fade in eased, and the switches slide eased.",
 		},
 		rows = {
 			"general.motion",
