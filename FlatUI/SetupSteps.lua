@@ -11,6 +11,7 @@ ns.SETUP_STEPS = {
 	} },
 	{ id = "bars", area = "Look", title = "Bar texture and colours", draw = "mock-bars", built = true, rows = {
 		{ "general.barTexture", "c", "mock-bars" },
+		{ "general.motion", "o", "behaviour", "Sets how Flat UI's flashes, pops, glows and fades move: eased with a small spring, calmer, or not at all." },
 		{ "castbars.castColour", "c", "mock-bars" },
 		{ "castbars.channelColour", "c", "mock-bars" },
 		{ "castbars.shieldColour", "r", "mock-bars" },

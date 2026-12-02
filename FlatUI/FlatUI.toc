@@ -18,6 +18,7 @@ MoverOthers.lua
 ThemePalette.lua
 WindowTheme.lua
 ThemeBand.lua
+Motion.lua
 TestMode.lua
 TestUnits.lua
 TestHud.lua
