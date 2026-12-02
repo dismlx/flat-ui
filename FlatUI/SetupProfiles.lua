@@ -472,6 +472,7 @@ ns.SETUP_PROFILES = {
 		["unitframes.threatTanks"] = "hidden",
 		["unitframes.tot"] = true,
 		["unitframes.totSpot"] = "game",
+		["windows.palette"] = "starcaller",
 		["windows.theme"] = "dark",
 	}, movers = {
 		{ frame = "BagsBar", point = "BOTTOMRIGHT", x = -4, y = 4, kind = "hud" },

@@ -2,7 +2,9 @@
 
 This note is for working on the Modern theme, once Starcaller Dark Side. It is not part of the wiki.
 
-The theme is on when `windows.theme` is `"dark"`, shown as **Modern**; code asks `ns.ThemeDark()` or its other name `ns.ThemeModern()`. Every colour the theme paints comes from `FlatUI/ThemePalette.lua`. `windows.palette` picks the palette, `starcaller` (the default, the old Starcaller Dark Side) or `neutral`, and a value it does not know gives `starcaller`. Its row shows while Theme is Modern, and a change calls `ns.ThemeChanged`, as Theme does. The files read a colour by its role, when they paint:
+The theme is on when `windows.theme` is `"dark"`, shown as **Modern**; code asks `ns.ThemeDark()` or its other name `ns.ThemeModern()`. Every colour the theme paints comes from `FlatUI/ThemePalette.lua`. `windows.palette` picks the palette: `class` (the default) takes the player's class's palette, `starcaller` for a warlock and `neutral` for a class not known; or a palette by id: `starcaller` (the old Starcaller Dark Side), `neutral`, or a class's, such as `shaman`. A value it does not know gives `starcaller`. At load, a profile with `windows.theme` at `"dark"` and no palette gets `starcaller` saved, so a profile from before palettes keeps its look.
+
+Starcaller and Neutral are written out by hand. The class palettes are made from one colour each (`CLASSES` in ThemePalette.lua) by `Derive`, on top of Neutral: the colour is the highlight, `edge` 61% of it, `calmEdge` 30%, `troughEdge` 28%, `panel` the backdrop plus 5.5% of it, `rim` and `social` it lightened toward white, the `self` and `crimson` bands it, `broken` the edge, the options window's tone the same shares, and the flourish Starcaller's with the rim and the colour. Its row shows while Theme is Modern, and a change calls `ns.ThemeChanged`, as Theme does. The files read a colour by its role, when they paint:
 
 | Call | Gives |
 | --- | --- |
@@ -16,6 +18,7 @@ The theme is on when `windows.theme` is `"dark"`, shown as **Modern**; code asks
 | `ns.ThemeFlourish(themed)` | the kill flourish colours; `false` gives Starcaller's, for Flat |
 | `ns.ThemePalette()`, `ns.ThemePaletteId()` | the palette in use, and its id |
 | `ns.ThemePaletteIds()`, `ns.ThemePaletteName(id)` | every palette's id, in order, and a palette's name |
+| `ns.ThemePaletteOfClass(token)` | the palette `class` gives a class |
 
 A new palette needs every role Starcaller has; a check in the suite holds each palette to that, and to text and labels at 7:1 or more on its backdrop, quiet text and titles at 4.5:1 and the highlight at 3:1.
 

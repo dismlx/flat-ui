@@ -1,6 +1,6 @@
 ## 0.5.60
 
-- Windows: the dark theme is now **Modern**, beside **Flat** under **Theme**. Its colours come from a **Palette**, shown while **Modern** is picked: **Starcaller**, the deep red and crimson of the old Starcaller Dark Side, and **Neutral**, the same near-black with grey-blue edges and highlight and the game's class colours. A theme you had keeps its look: Starcaller Dark Side is Modern with the Starcaller palette.
+- Windows: the dark theme is now **Modern**, beside **Flat** under **Theme**. Its colours come from a **Palette**, shown while **Modern** is picked. **Your class**, the default, takes the palette of the class you play: **Starcaller** for a warlock, the deep red and crimson of the old Starcaller Dark Side, and for each other class a palette made from one colour of its own, such as bronze for a warrior, rose for a paladin, green for a hunter, gold for a rogue, ivory for a priest, blue for a shaman, ice blue for a mage and orange for a druid. Each of them can be picked by name too, and **Neutral** is the same near-black with grey-blue edges and highlight. Every palette but Starcaller keeps the game's class colours. A theme you had keeps its look: a profile in Starcaller Dark Side is Modern with the Starcaller palette.
 - Windows: a change of **Palette** repaints at once, with no reload: windows and their glow, tooltips, chat, the friends list, unit frames, cast bars, nameplates, the HUD and the warlock tools.
 - Status: `/flatui status` names the theme Modern in its lines on windows, cast bars and nameplates.
 

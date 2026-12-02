@@ -80,12 +80,94 @@ local PALETTES = {
 			spark = "F3E6FF", deep = "8758D2", bind = "9AA7BA" },
 	},
 }
+local CLASSES = {
+	{ "WARRIOR", "warrior", "Warrior", "C27A3A" },
+	{ "PALADIN", "paladin", "Paladin", "D9649E" },
+	{ "HUNTER", "hunter", "Hunter", "7DAF3E" },
+	{ "ROGUE", "rogue", "Rogue", "D6B42C" },
+	{ "PRIEST", "priest", "Priest", "D9D0AE" },
+	{ "SHAMAN", "shaman", "Shaman", "2F7FE0" },
+	{ "MAGE", "mage", "Mage", "3FB8DC" },
+	{ "DRUID", "druid", "Druid", "E07A1E" },
+}
+local SHARE = { edge = 0.61, calm = 0.30, trough = 0.28, faint = 0.18, panel = 0.055, raised = 0.095, hover = 0.175, rim = 0.85, social = 0.35 }
 local ORDER = { "starcaller", "neutral" }
-local BASE = "starcaller"
+local OWN = { WARLOCK = "starcaller" }
+local BASE, PLAIN, FOLLOW = "starcaller", "neutral", "class"
 local PATH = "windows.palette"
+local S = { class = nil }
+
+local function Byte(value)
+	return math.max(0, math.min(255, math.floor(value * 255 + 0.5)))
+end
+
+local function Hex(colour)
+	return ("%02X%02X%02X"):format(Byte(colour[1]), Byte(colour[2]), Byte(colour[3]))
+end
+
+local function Rgb(hex)
+	return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
+end
+
+local function Times(colour, by)
+	return { colour[1] * by, colour[2] * by, colour[3] * by }
+end
+
+local function Over(base, colour, by)
+	return { math.min(1, base[1] + colour[1] * by), math.min(1, base[2] + colour[2] * by), math.min(1, base[3] + colour[3] * by) }
+end
+
+local function Lighter(colour, by)
+	return { colour[1] + (1 - colour[1]) * by, colour[2] + (1 - colour[2]) * by, colour[3] + (1 - colour[3]) * by }
+end
+
+local function Derive(name, hex)
+	local base, seed = PALETTES[PLAIN], Rgb(hex)
+	local back = base.backdrop
+	local p = {}
+	for key, value in pairs(base) do
+		p[key] = value
+	end
+	p.name, p.seed, p.accent = name, hex, seed
+	p.edge, p.calmEdge, p.troughEdge = Times(seed, SHARE.edge), Times(seed, SHARE.calm), Times(seed, SHARE.trough)
+	p.panel, p.rim, p.social = Over(back, seed, SHARE.panel), Lighter(seed, SHARE.rim), Lighter(seed, SHARE.social)
+	p.classes, p.classText = {}, {}
+	local edge = Hex(p.edge)
+	p.bands = { hostile = base.bands.hostile, self = { nil, hex }, hero = base.bands.hero, shadow = base.bands.shadow, crimson = { nil, hex },
+		broken = { edge, edge, edge } }
+	p.tone = { window = base.tone.window, sidebar = base.tone.sidebar, tooltip = base.tone.tooltip, stage = base.tone.stage,
+		card = Hex(Over(back, seed, SHARE.panel)), raised = Hex(Over(back, seed, SHARE.raised)), hover = Hex(Over(back, seed, SHARE.hover)),
+		["line-faint"] = Hex(Times(seed, SHARE.faint)), line = Hex(p.calmEdge), ["line-strong"] = edge }
+	local flourish = {}
+	for role, value in pairs(PALETTES[BASE].flourish) do
+		flourish[role] = value
+	end
+	flourish.skull, flourish.bind = Hex(p.rim), hex
+	p.flourish = flourish
+	return p
+end
+
+for _, class in ipairs(CLASSES) do
+	PALETTES[class[2]] = Derive(class[3], class[4])
+	ORDER[#ORDER + 1] = class[2]
+	OWN[class[1]] = class[2]
+end
+
+local function PlayerClass()
+	if S.class == nil and type(UnitClass) == "function" then
+		local ok, _, token = pcall(UnitClass, "player")
+		if ok and not ns.IsSecret(token) and type(token) == "string" and token ~= "" then
+			S.class = token
+		end
+	end
+	return S.class
+end
 
 local function Chosen()
 	local id = type(ns.Get) == "function" and ns.Get(PATH) or nil
+	if id == FOLLOW then
+		return OWN[PlayerClass() or ""] or PLAIN
+	end
 	return type(id) == "string" and PALETTES[id] ~= nil and id or BASE
 end
 
@@ -114,6 +196,10 @@ function ns.ThemePaletteName(id)
 	return palette and palette.name or nil
 end
 
+function ns.ThemePaletteOfClass(token)
+	return type(token) == "string" and OWN[token] or PLAIN
+end
+
 function ns.ThemeRole(name)
 	local colour = Active()[name]
 	if type(colour) ~= "table" then
@@ -131,10 +217,6 @@ function ns.ThemeRoleTable(name)
 		return nil
 	end
 	return colour
-end
-
-local function Byte(value)
-	return math.max(0, math.min(255, math.floor(value * 255 + 0.5)))
 end
 
 function ns.ThemeRoleHex(name)

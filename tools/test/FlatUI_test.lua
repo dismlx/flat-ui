@@ -26033,7 +26033,8 @@ local W_PROBES = {
 		S.W.win.updateBags()
 		return tostring(wraw(S.W, slot.NewItemTexture).shown) .. tostring(wraw(S.W, slot.flash).shown)
 	end, "truetrue", "falsefalse", prep = IP.glow, saved = { options = { ["bags.enabled"] = false } } },
-	{ "windows.theme", "Modern", function(S) return wedge(S, "CharacterFrame") .. "|" .. wedge(S, "ContainerFrame1") end, "0.00,0.00,0.00|0.00,0.00,0.00", "0.24,0.04,0.06|0.24,0.04,0.06", from = "Flat" },
+	{ "windows.theme", "Modern", function(S) return wedge(S, "CharacterFrame") .. "|" .. wedge(S, "ContainerFrame1") end, "0.00,0.00,0.00|0.00,0.00,0.00", "0.24,0.04,0.06|0.24,0.04,0.06", from = "Flat",
+		saved = { options = { ["windows.palette"] = "starcaller" } } },
 	{ "windows.palette", "Neutral", function(S) return wedge(S, "CharacterFrame") .. "|" .. wedge(S, "ContainerFrame1") end, "0.24,0.04,0.06|0.24,0.04,0.06", "0.18,0.20,0.22|0.18,0.20,0.22",
 		from = "Starcaller", saved = { options = { ["windows.theme"] = "dark" } } },
 	{ "windows.questPages", false, function(S) return tostring(TOC.nextCVar(S.W, "questTextContrast")) end, "4", "0", prep = function(W) W.cvars.questTextContrast = "0" end },
@@ -26268,7 +26269,7 @@ TOC.guard(function()
 		and TOC.wrgb(flat.panelAlt) == "0.118,0.118,0.118" and TOC.wrgb(flat.accent) == "0.851,0.851,0.851" and TOC.wrgb(flat.glow) == "0.851,0.851,0.851" and flat.title == nil
 		and TOC.wrgb(flat.star, 4) == "1.000,1.000,1.000,0.000", TOC.wrgb(flat.bg, 4) .. " " .. TOC.wrgb(flat.accent))
 	local refresh = P.refresh
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	local dark = spec.resolve({})
 	check("guide skin: Modern, Starcaller repaints that guide once and its colours follow: near-black, deep red border, red highlight, the arrow's light in deep red, the title in the theme's dim grey",
@@ -26308,7 +26309,7 @@ TOC.guard(function()
 	W.change("windows.accent", "ff336699")
 	W.flush()
 	check("guide skin: a new highlight colour reaches the arrow and repaints", P.refresh == refresh + 3 and TOC.wrgb(spec.resolve({}).accent) == "0.200,0.400,0.600")
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	W.change("windows.polestarSkin", false)
 	W.flush()
@@ -26339,7 +26340,7 @@ TOC.guard(function()
 	L.W.flush()
 	check("guide skin: and the skin is registered as it loads", L.W.polestar.calls == 1 and L.W.polestar.specs.flatui ~= nil)
 	local U = wscene(nil, nil, function(W) TOC.wpolestar(W, { inUse = "polestar" }) end)
-	U.W.change("windows.theme", "Modern")
+	U.W.change("windows.theme", "Modern") U.W.change("windows.palette", "Starcaller")
 	U.W.flush()
 	check("guide skin: another skin picked in that guide: a theme change repaints nothing there", U.W.polestar.calls == 1 and U.W.polestar.refresh == 0)
 	local A = wscene(nil, nil, function(W) TOC.wpolestar(W, { api = 1 }) end)
@@ -26347,7 +26348,7 @@ TOC.guard(function()
 		A.W.polestar.calls == 0 and has(A.W.status(), "Windows: the guide window skin needs a newer version of that guide") and #A.W.errors == 0, A.W.status())
 	local C = wscene(nil, nil, function(W) TOC.wpolestar(W) end)
 	C.W.combat = true
-	C.W.change("windows.theme", "Modern")
+	C.W.change("windows.theme", "Modern") C.W.change("windows.palette", "Starcaller")
 	C.W.flush()
 	local inFight = C.W.polestar.refresh
 	C.W.combat = false
@@ -26392,7 +26393,7 @@ TOC.guard(function()
 	W.change("windows.theme", "Flat")
 	W.flush()
 	check("guide windows: Flat: the arrow has its own gold back", TOC.wrgb(texture.vertex, 4) == "1.000,0.820,0.000,1.000" and texture.desaturated == false, TOC.wrgb(texture.vertex, 4))
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	check("guide windows: and deep red again", TOC.wrgb(texture.vertex, 4) == "0.784,0.063,0.180,1.000" and texture.desaturated == true and #W.errors == 0 and #W.violations == 0)
 end)
@@ -26587,7 +26588,7 @@ TOC.guard(function()
 	check("window art: Flat: the quest header and body have the game's last colours", TOC.wrgb(wraw(W, B.header).textColour) == "0.200,0.100,0.000"
 		and TOC.wrgb(wraw(W, B.body).textColour) == "0.100,0.050,0.000", TOC.wrgb(wraw(W, B.header).textColour))
 	check("window art: Flat: status says nothing about the theme", not has(W.status(), "Modern windows"))
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	B.game = { 0.3, 0.2, 0.1 }
 	W.blizzard(function() W.env.QuestInfo_Display() end)
@@ -26609,14 +26610,14 @@ TOC.guard(function()
 	W.change("windows.titleOwn", false)
 	wraw(W, B.title).fault.text = "secret"
 	W.change("windows.theme", "Flat")
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	check("window titles: dark: a title the client withholds keeps the game's text, in grey, with no mirror", not mirror.shown and wa(W, B.title) == 1
 		and TOC.wartColour(wraw(W, B.title)) == "0.54,0.53,0.57", TOC.wartColour(wraw(W, B.title)))
 	check("window titles: dark: no error or violation with a withheld title", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	wraw(W, B.title).fault.text = nil
 	W.change("windows.theme", "Flat")
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	local was = mirror.shown
 	wraw(W, B.title).fault.text = "secret"
@@ -26658,7 +26659,7 @@ TOC.guard(function()
 	W.group = was
 	W.seal()
 	W.change("windows.theme", "Flat")
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	local edge = function() return TOC.wartEdge(W, icon) end
 	check("talent slots: dark: a bought talent is a square with a crimson edge, its round mask gone and the game's state border transparent",
@@ -26681,7 +26682,7 @@ TOC.guard(function()
 	W.group = was
 	W.seal()
 	W.change("windows.bookArt", true)
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	check("talent slots: dark: with Talent window backdrop on, the class picture and the bottom bar stay", wa(W, back) == 1 and wa(W, bottom) == 1,
 		tostring(wa(W, back)) .. " " .. tostring(wa(W, bottom)))
@@ -27022,7 +27023,7 @@ TOC.guard(function()
 		buttons[#buttons + 1] = g(wa(W, r.states.Normal)) .. g(wa(W, r.states.Pushed)) .. W.state(wboxes(W, item.button)[1]) .. tostring(wraw(W, item.icon).desaturated)
 	end
 	check("charlook: Flat: the zoom buttons have their art back, the square hidden and the icon in colour", table.concat(buttons, ",") == ("11hbfalse,"):rep(4) .. "11hbfalse", table.concat(buttons, ","))
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	check("charlook: dark again: the level line, the header and the slots take the look again",
 		level.text == "Level 10 Druid" and title.text == "ATTRIBUTES" and shirtIcon.alpha == 0.3 and W.look(N.CharacterHeadSlot).thick == frameThick and TOC.charShown(shades) == "4/4",
@@ -27054,7 +27055,7 @@ TOC.guard(function()
 	W.frame(40)
 	check("charlook: Flat: the open window does not light the edge, it keeps the general border", wedge(S, "FlatUIGearButton") == "0.00,0.00,0.00", wedge(S, "FlatUIGearButton"))
 	W.combat = true
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	W.flush()
 	local shirtIcon = wraw(W, wraw(W, N.CharacterShirtSlot).icon)
 	local shirtId = wraw(W, N.CharacterShirtSlot).slotId
@@ -42161,7 +42162,7 @@ TOC.guard(function()
 	cls.env.UnitClass = function() return "Warlock", "WARLOCK", 9 end
 	cls.env.RAID_CLASS_COLORS = { WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
 	cls.change("windows.theme", "Flat")
-	cls.change("windows.theme", "Modern")
+	cls.change("windows.theme", "Modern") cls.change("windows.palette", "Starcaller")
 	local cr, cg, cb = cls.ns.ClassColour()
 	local ownArt, clsArt = CR.parts(own).regions[1], CR.parts(cls).regions[1]
 	check("cursor ring, Modern, Starcaller: a ring colour of your own and class colour still win, on the fine ring, and a warlock's class colour is the violet",
@@ -42220,7 +42221,7 @@ TOC.guard(function()
 		art.file:find("\\Ring.tga", 1, true) ~= nil and CR.rgba(art) == ("%.3f,%.3f,%.3f,1.00"):format(fr, fg, fb) and #ghosts == 0, CR.rgba(art) .. " " .. #ghosts)
 	CR.move(D, 6)
 	check("cursor ring: in Flat moving the pointer drops no ring", #CR.ghosts(D) == 0)
-	D.change("windows.theme", "Modern")
+	D.change("windows.theme", "Modern") D.change("windows.palette", "Starcaller")
 	check("cursor ring: back to Modern, Starcaller the fine ring returns", art.file:find("RingFine", 1, true) ~= nil and CR.rgba(art) == "0.784,0.063,0.180,0.60", CR.rgba(art))
 
 	local S = CR.world({ ["windows.theme"] = "dark", ["general.cursorRingCast"] = true, ["general.cursorRingGcd"] = true })
@@ -42246,7 +42247,7 @@ TOC.guard(function()
 	for _, file in ipairs(flatSwipes) do
 		plainAll = plainAll and file:find("\\Ring.tga", 1, true) ~= nil
 	end
-	S.change("windows.theme", "Modern")
+	S.change("windows.theme", "Modern") S.change("windows.palette", "Starcaller")
 	local againSwipes = CR.swipes(S)
 	check("cursor ring, Modern, Starcaller: the cast and global cooldown progress on the ring use the fine ring; Flat gives them Ring.tga back, and dark the fine ring again",
 		fineAll and plainAll and #againSwipes == #darkSwipes and againSwipes[1]:find("RingFine", 1, true) ~= nil and #S.violations == 0 and #S.errors == 0,
@@ -52871,7 +52872,7 @@ TOC.kit(function()
 		end
 		W.flush()
 		if dark then
-			W.change("windows.theme", "Modern")
+			W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 		end
 		return W
 	end
@@ -52992,7 +52993,7 @@ TOC.guard(function()
 	local UB = FH.unitBand
 	local W = UB.world({})
 	W.combat = true
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	local waiting = UB.band(W, W.player.frame, "health") == nil and has(W.status(), "Unit frames dark bars: on, 0 banded") and not has(W.status(), " 0 waiting for the end of a fight")
 	W.combat = false
 	W.fire("PLAYER_REGEN_ENABLED")
@@ -53071,7 +53072,7 @@ TOC.guard(function()
 		crimson .. " / " .. typed .. " / " .. flat .. why(A))
 	A.combat = true
 	A.fire("PLAYER_REGEN_DISABLED")
-	A.change("windows.theme", "Modern")
+	A.change("windows.theme", "Modern") A.change("windows.palette", "Starcaller")
 	A.flush()
 	local fightDark = auraLook()
 	A.change("windows.theme", "Flat")
@@ -53085,7 +53086,7 @@ TOC.guard(function()
 		fightDark .. " / " .. fightFlat .. why(A))
 
 	local ns = W.ns
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	local bar = W.env.CreateFrame("StatusBar", nil, W.env.UIParent)
 	local holder = {}
 	local shown = ns.UnitBandOwn(holder, bar, bar:GetStatusBarTexture(), ns.BandNamed("mana"))
@@ -53108,7 +53109,7 @@ TOC.guard(function()
 			end
 		end }
 	W.env.GetPlayerInfoByGUID = function(guid) if guid == "lock" then return "Warlock", "WARLOCK" end return "Mage", "MAGE" end
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	ns.ChatNamesSync()
 	local violet = filters[1]
 	local function say(name, guid)
@@ -53127,7 +53128,7 @@ TOC.guard(function()
 	check("chat dark: a warlock's name in the game's warlock colour comes out #B07CFF, a mage's and one another filter coloured are left, and Flat drops the filter",
 		violet ~= nil and not kept and lock == "|cffb07cffBozo|r" and mage == nil and other == nil, tostring(lock) .. " " .. tostring(mage) .. " " .. tostring(other) .. " " .. #filters)
 	local flatHex = ns.DataPanels.ClassHex("WARLOCK")
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	check("class colour dark: data panels write a warlock's name in #B07CFF and the game's colour in Flat", ns.DataPanels.ClassHex("WARLOCK") == "|cffb07cff" and flatHex == "|cff9482c9",
 		tostring(ns.DataPanels.ClassHex("WARLOCK")) .. " " .. tostring(flatHex))
 end)
@@ -53164,7 +53165,7 @@ TOC.guard(function()
 			return real(holder, ...)
 		end
 	end)
-	Pt.change("windows.theme", "Modern")
+	Pt.change("windows.theme", "Modern") Pt.change("windows.palette", "Starcaller")
 	local pet = seen[#seen]
 	local petMain = pet and UB.main(pet.band) or "none"
 	Pt.change("windows.theme", "Flat")
@@ -59586,7 +59587,7 @@ TOC.guard(function()
 	end
 	local textures = TK.owned(C)
 	C.combat = true
-	C.change("windows.theme", "Modern")
+	C.change("windows.theme", "Modern") C.change("windows.palette", "Starcaller")
 	C.flush()
 	local made = TK.owned(C) == textures
 	local back = C.backdropOn(C.tips.GameTooltip.frame)
@@ -59766,7 +59767,7 @@ TOC.guard(function()
 	end
 	local W = started({ saved = { options = { ["windows.theme"] = "dark" } } })
 	local ns, one = W.ns, W.windows[1]
-	check("palette: Modern starts on Starcaller, and the Palette row needs Theme at Modern", ns.Get("windows.palette") == "starcaller" and ns.ThemePaletteId() == "starcaller"
+	check("palette: a profile saved in Modern before palettes keeps Starcaller, and the Palette row needs Theme at Modern", ns.Get("windows.palette") == "starcaller" and ns.ThemePaletteId() == "starcaller"
 		and ns.Needs("windows.palette") == "windows.theme" and PK.rgb(ns.WindowColour("windows.accent")) == PK.STAR_ACCENT and PK.edge(W, one.bg) == PK.STAR_EDGE,
 		tostring(ns.Get("windows.palette")) .. " " .. PK.edge(W, one.bg))
 	local star = PK.rgb(ns.ThemeClassRGB("WARLOCK"))
@@ -59830,8 +59831,47 @@ TOC.guard(function()
 	end
 	local G = started({ saved = { options = { ["windows.theme"] = "dark", ["windows.palette"] = "gone" } } })
 	local fallback = G.ns.ThemePaletteId()
-	check("palette: every palette has every role Starcaller has, its text, labels, titles and highlight readable on its backdrop, and a palette not known falls back to Starcaller",
-		#ids >= 2 and ids[1] == "starcaller" and #wrong == 0 and fallback == "starcaller", table.concat(wrong, "; ") .. " " .. tostring(fallback))
+	check("palette: every palette has every role Starcaller has, its text, labels, titles and highlight readable on its backdrop, and a palette not known gives one that is",
+		#ids == 10 and ids[1] == "starcaller" and ids[2] == "neutral" and #wrong == 0 and G.ns.ThemePaletteName(fallback) ~= nil, table.concat(wrong, "; ") .. " " .. tostring(fallback))
+end)
+
+TOC.guard(function()
+	local W = started({ saved = { options = { ["windows.theme"] = "flat" } } })
+	local ns = W.ns
+	local def, listed, known = ns.Def("windows.palette"), {}, { class = true }
+	for _, id in ipairs(ns.ThemePaletteIds()) do
+		known[id] = true
+	end
+	local same = #def.choices == #ns.ThemePaletteIds() + 1
+	for _, choice in ipairs(def.choices) do
+		listed[#listed + 1] = choice[1]
+		same = same and known[choice[1]] == true
+	end
+	check("palette: Your class is the default and the first choice, and the other choices are the palettes", def.default == "class" and listed[1] == "class" and same,
+		table.concat(listed, ","))
+	check("palette: Your class picks Starcaller for a warlock, a class's own palette for the others and Neutral for a class not known",
+		ns.ThemePaletteOfClass("WARLOCK") == "starcaller" and ns.ThemePaletteOfClass("SHAMAN") == "shaman" and ns.ThemePaletteOfClass("DRUID") == "druid"
+		and ns.ThemePaletteOfClass("DEATHKNIGHT") == "neutral" and ns.ThemePaletteOfClass(nil) == "neutral")
+	local ok, _, token = pcall(W.env.UnitClass, "player")
+	token = ok and type(token) == "string" and token or nil
+	W.change("windows.theme", "Modern")
+	W.flush()
+	check("palette: a profile in Flat that turns Modern on takes the palette of the player's class, and saves no palette", ns.Get("windows.palette") == "class"
+		and not ns.IsSet("windows.palette") and ns.ThemePaletteId() == ns.ThemePaletteOfClass(token) and #W.errors == 0 and #W.violations == 0,
+		tostring(token) .. " " .. ns.ThemePaletteId())
+	W.change("windows.palette", "Shaman")
+	W.flush()
+	local p = ns.ThemePalette()
+	local function rgb(c)
+		return ("%.3f,%.3f,%.3f"):format(c[1], c[2], c[3])
+	end
+	local edge = ns.ThemeRoleTable("edge")
+	check("palette: a class palette is made from its one colour: the shaman's blue is the highlight, its edge 61% of it, and the options window's strong line that edge",
+		ns.ThemePaletteId() == "shaman" and p.seed == "2F7FE0" and rgb(p.accent) == rgb({ 0x2F / 255, 0x7F / 255, 0xE0 / 255 })
+		and rgb(edge) == rgb({ p.accent[1] * 0.61, p.accent[2] * 0.61, p.accent[3] * 0.61 }) and p.tone["line-strong"] == ns.ThemeRoleHex("edge"):upper()
+		and rgb({ ns.WindowColour("windows.accent") }) == rgb(p.accent) and #W.errors == 0, rgb(edge) .. " " .. tostring(p.tone["line-strong"]))
+	local N = started({ saved = { options = { ["windows.theme"] = "dark", ["windows.palette"] = "neutral" } } })
+	check("palette: a palette saved with Modern stays as it is", N.ns.Get("windows.palette") == "neutral" and N.ns.ThemePaletteId() == "neutral")
 end)
 
 TOC.guard(function()
@@ -60388,7 +60428,7 @@ TOC.guard(function()
 	check("chat tab colours: with Chat tab opacity as the game has it the strip and tint follow the tab's own alpha", game.ignoreParentAlpha == false and near(game.alpha, 1)
 		and gameTint.ignoreParentAlpha == false and near(gameTint.alpha, 1) and K.look(E, E.windows[8]) == K.want("GUILD"), tostring(game.ignoreParentAlpha) .. " " .. tostring(game.alpha))
 	E.change("chat.tabOpacity", "Selected 100%, others 60%")
-	E.change("windows.theme", "Modern")
+	E.change("windows.theme", "Modern") E.change("windows.palette", "Starcaller")
 	E.flush()
 	local dark = K.label(E, E.windows[8]) == "0.95,0.94,1.00" and K.label(E, E.windows[1]) == "0.95,0.94,1.00" and K.look(E, E.windows[8]) == K.want("GUILD")
 	local darkLabel = K.label(E, E.windows[8])
@@ -61955,7 +61995,7 @@ TOC.guard(function()
 		W.blizzard(function() env.CompactUnitFrame_UpdatePowerColor(R.frame) end)
 		X.update(R)
 	end
-	W.change("windows.theme", "Modern")
+	W.change("windows.theme", "Modern") W.change("windows.palette", "Starcaller")
 	local lock, mage, mana = UB.main(UB.band(W, A.frame, "health")), UB.main(UB.band(W, M.frame, "health")), UB.main(UB.band(W, A.frame, "power"))
 	Q.tint.raid1 = { 0.2, 0.9, 0.3 }
 	X.update(A)
@@ -96254,7 +96294,7 @@ TOC.guard(function()
 			return c and ("%.2f,%.2f,%.2f"):format(c[1], c[2], c[3]) or "none"
 		end
 		T.units.mouseover = "player"
-		ns.Set("windows.theme", "dark")
+		ns.Set("windows.theme", "dark") ns.Set("windows.palette", "starcaller")
 		ns.Set("chat.unitBorder", "class")
 		ns.Set("chat.nameClass", true)
 		T.unit(W, "GameTooltip", "mouseover", { r = 1, g = 0, b = 0 })
@@ -101564,7 +101604,7 @@ TOC.guard(function()
 		V.fills.castHide(TARGET)
 		V.frame(1)
 		V.combat = true
-		V.change("windows.theme", "Modern")
+		V.change("windows.theme", "Modern") V.change("windows.palette", "Starcaller")
 		V.fills.castStart(TARGET, "cast")
 		V.frame(2)
 		local waited = tonumber(tostring(V.status()):match("(%d+) waited for the end of a fight"))
@@ -101634,7 +101674,7 @@ TOC.guard(function()
 		local bar, frame = U.env.TargetFrameSpellBar, U.env.TargetFrame
 		local raw = U.rawOf[bar]
 		raw.points = { { "TOPLEFT", frame, "BOTTOMLEFT", 43, 5 } }
-		U.change("windows.theme", "Modern")
+		U.change("windows.theme", "Modern") U.change("windows.palette", "Starcaller")
 		U.flush()
 		local p = raw.points[1]
 		check("castdark: in Modern, Starcaller the target cast bar sits right under the target frame, its right end at the portrait", #raw.points == 1 and p[1] == "TOPRIGHT"
@@ -109014,7 +109054,7 @@ TOC.guard(function()
 
 		local DC = W.ns.DrawCasts
 		local holder = W.env.CreateFrame("Frame", nil, W.env.UIParent)
-		W.ns.Set("windows.theme", "dark")
+		W.ns.Set("windows.theme", "dark") W.ns.Set("windows.palette", "starcaller")
 		local row = DC.Cast(holder, { opt = "player", shield = true, time = "", name = "Shadow Bolt", ticks = 5 })
 		DC.PaintCast(row, "player", "channel", 0.6, 208, 18, "Drain Life")
 		DC.CastProgress(row, "channel", 0.5, 2, "Drain Life", 5)
@@ -110408,7 +110448,7 @@ TOC.guard(function()
 			end
 			return n
 		end
-		ns.Set("windows.theme", "dark")
+		ns.Set("windows.theme", "dark") ns.Set("windows.palette", "starcaller")
 		drawing.draw(stage)
 		local textures = #W.addonTextures
 		drawing.draw(stage)
@@ -110426,7 +110466,7 @@ TOC.guard(function()
 		ns.Set("chat.nameClass", true)
 		ns.Set("chat.tipOwn", true)
 		ns.Set("chat.tipBorder", "ff336699")
-		ns.Set("windows.theme", "dark")
+		ns.Set("windows.theme", "dark") ns.Set("windows.palette", "starcaller")
 		drawing.draw(stage)
 		local darkName = D.font(W, from, title)
 		local darkColour = darkName and darkName.textColour
@@ -122592,7 +122632,7 @@ TOC.guard(function()
 			and #secretDark == 0 and #secretText == 0, table.concat(dark, " "))
 	check("class colour: in Flat every lookup is the game's colour, the text one too",
 		table.concat(flat, " ") == "0.580,0.510,0.790 0.580,0.510,0.790 0.580,0.510,0.790 0.580,0.510,0.790 0.250,0.780,0.920 0.580,0.510,0.790", table.concat(flat, " "))
-	D.change("windows.theme", "Modern")
+	D.change("windows.theme", "Modern") D.change("windows.palette", "Starcaller")
 
 	local P = { sandbox = setmetatable({ PlateExtra = { show = {}, layout = {}, leave = {}, refresh = {}, status = {} } }, { __index = ns }) }
 	P.sandbox.PlateTint = function() return nil end
@@ -122685,7 +122725,7 @@ TOC.guard(function()
 	ns.ThemeWords(game, true, ns.ThemeUpper)
 	game:SetText("Pet")
 	ns.ThemeWords(game, false)
-	D.change("windows.theme", "Modern")
+	D.change("windows.theme", "Modern") D.change("windows.palette", "Starcaller")
 	local sized = holder:CreateFontString(nil, "OVERLAY")
 	sized.IsForbidden = function() return false end
 	sized:SetFontObject("GameFontHighlight")
@@ -122710,7 +122750,7 @@ TOC.guard(function()
 	local sizedBack = sized.fontObject == "GameFontHighlight" and type(sized.font) == "table" and sized.font[1] == "Fonts\\ARIALN.TTF" and sized.font[2] == 15 and sized.font[3] == "OUTLINE"
 		and sized.text == "Item finder"
 	local bareBack = bare.text
-	D.change("windows.theme", "Modern")
+	D.change("windows.theme", "Modern") D.change("windows.palette", "Starcaller")
 	check("titles: an own title with its own font size gets that size back in Flat, a title you chose a colour for keeps it in the dark, and a title registered without words follows the window's newest text",
 		sizedBack and ownColour and greyAgain and bareDark == "BAGS OF JON" and bareBack == "Bags of Jon" and E.ok(D),
 		tostring(sizedBack) .. tostring(ownColour) .. tostring(greyAgain) .. " " .. tostring(bareDark) .. " " .. tostring(bareBack) .. " " .. E.why(D))
