@@ -6,12 +6,12 @@ function ns.GivenBack()
 	return state.given
 end
 
-function ns.GiveBackPart(order, label, has, back)
+function ns.GiveBackPart(order, label, has, back, names)
 	if type(order) ~= "number" or type(label) ~= "string" or type(has) ~= "function" or type(back) ~= "function" then
 		return
 	end
 	local parts = state.parts
-	parts[#parts + 1] = { order = order, label = label, has = has, back = back }
+	parts[#parts + 1] = { order = order, label = label, has = has, back = back, names = names == true }
 	table.sort(parts, function(a, b)
 		return a.order < b.order
 	end)
@@ -75,34 +75,49 @@ end
 
 local function CVarsHeld()
 	for name, rec in pairs(Book(false) or {}) do
-		if type(rec) == "table" and type(rec.wrote) == "string" and Text(name) == rec.wrote then
+		if type(rec) == "table" and type(rec.wrote) == "string" and Text(name) == rec.wrote and not ns.CVarTextSame(ns.CVarQueued(name), rec.game) then
 			return true
 		end
 	end
 	return false
 end
 
+local function Forget(name)
+	local book = Book(false)
+	if book then
+		book[name] = nil
+		if next(book) == nil then
+			ns.Account().gameCVars = nil
+		end
+	end
+end
+
 local function CVarsBack()
+	if type(ns.CVarsDrop) == "function" then
+		ns.CVarsDrop()
+	end
+	local had = CVarsHeld()
 	local book = Book(false)
 	if not book then
 		return nil
 	end
-	local api, done, kept = _G.C_CVar, false, false
+	local waits, gone = false, {}
 	for name, rec in pairs(book) do
 		local now = Text(name)
 		if type(rec) == "table" and type(rec.game) == "string" and type(rec.wrote) == "string" and now == rec.wrote and now ~= rec.game then
-			if type(api) == "table" and type(api.SetCVar) == "function" then
-				pcall(api.SetCVar, name, rec.game)
-			end
-			if Text(name) == rec.game then
-				done = true
-			else
-				kept = true
-			end
+			ns.CVarQueue(name, rec.game)
+			ns.CVarWhenWritten(name, function()
+				Forget(name)
+			end)
+			waits = true
+		else
+			gone[#gone + 1] = name
 		end
 	end
-	ns.Account().gameCVars = nil
-	return kept and "kept" or (done and "back" or nil)
+	for _, name in ipairs(gone) do
+		Forget(name)
+	end
+	return (had and waits) and "later" or nil
 end
 
 ns.GiveBackPart(90, "game settings changed on Flat UI's pages", CVarsHeld, CVarsBack)
@@ -148,13 +163,17 @@ function ns.GiveBackNow()
 		return false
 	end
 	state.given = true
-	local back, kept, notes = {}, {}, {}
+	local back, kept, notes, later, named = {}, {}, {}, {}, 0
 	for _, part in ipairs(state.parts) do
 		local ok, result, note = pcall(part.back)
 		if not ok or result == "kept" then
 			kept[#kept + 1] = part.label
 		elseif result == "back" then
 			back[#back + 1] = part.label
+		elseif result == "later" then
+			later[#later + 1] = part.label
+		elseif result == "named" then
+			named = named + 1
 		end
 		if ok and type(note) == "string" then
 			notes[#notes + 1] = note
@@ -166,11 +185,14 @@ function ns.GiveBackNow()
 	local parts = {}
 	if #back > 0 then
 		parts[#parts + 1] = ("gave back the game's own %s."):format(Joined(back))
-	else
+	elseif #later == 0 and #kept == 0 and named == 0 then
 		parts[#parts + 1] = "nothing of the game's setup was changed, so there is nothing to give back."
 	end
-	if #kept > 0 then
-		parts[#parts + 1] = ("The game did not take back %s; set it in the game's options."):format(Joined(kept))
+	for _, line in ipairs({ { later, "the game's own %s come back at the next reload out of a fight." }, { kept, "the game did not take back %s; set it in the game's options." } }) do
+		if #line[1] > 0 then
+			local text = line[2]:format(Joined(line[1]))
+			parts[#parts + 1] = #parts == 0 and text or (text:gsub("^%l", string.upper))
+		end
 	end
 	if #notes > 0 then
 		local text = Joined(notes)
@@ -202,9 +224,23 @@ function ns.GiveBackStatus()
 	if state.given then
 		return "Game setup: given back. Flat UI leaves the game's settings alone until a /reload."
 	end
-	local held = ns.GiveBackHeld()
+	local held, named, put = {}, false, false
+	for _, part in ipairs(state.parts) do
+		local ok, has = pcall(part.has)
+		if ok and has == true then
+			held[#held + 1] = part.label
+			named = named or part.names
+			put = put or not part.names
+		end
+	end
 	if #held == 0 then
 		return nil
 	end
-	return ("Game setup: Flat UI changed the game's %s. /flatui giveback puts the game's own back."):format(Joined(held))
+	local how = "/flatui giveback puts the game's own back."
+	if named and not put then
+		how = "/flatui giveback names the one you had, to choose in Edit Mode."
+	elseif named then
+		how = "/flatui giveback puts the game's own back and names the Edit Mode layout you had, to choose in Edit Mode."
+	end
+	return ("Game setup: Flat UI changed the game's %s. %s"):format(Joined(held), how)
 end

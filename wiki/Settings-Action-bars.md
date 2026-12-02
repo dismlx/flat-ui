@@ -2,7 +2,7 @@ Every setting of the **Action bars** group of the options window, 126 in all, wi
 
 Pages: [Action bars](#action-bars) · [Bar block](#bar-block) · [Class and item bars](#class-and-item-bars)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.58.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.59.
 
 ## Action bars
 
@@ -120,7 +120,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.58.
 | **Global cooldown sweep** | On | Off: a button that only waits for the global cooldown shows no sweep. Flat UI's buttons only. |
 | **Edge line** | Off | A bright line along the edge of the sweep. Not on the pet and stance bars. |
 | **Edge colour** | #FFFFFF | The colour of the line along the edge of the sweep. Needs **Edge line** on. |
-| **Cooldown numbers** | Off | The game's Show numbers on cooldowns: the seconds left on every action button, Flat UI's and the game's, the pet and stance bars too. A game setting, the same in every profile. Changed in a fight, it is written when the fight ends. |
+| **Cooldown numbers** | Off | The game's Show numbers on cooldowns: the seconds left on every action button, Flat UI's and the game's, the pet and stance bars too. A game setting, the same in every profile, changed at the next reload. |
 | **Cooldown number size** | As the game has it | Numbers show while Cooldown numbers is on. Also on the pet and stance bars. Choices: As the game has it, Small, Normal, Large, Huge. |
 | **Cooldown number colour** | #FFFFFF | Also on the pet and stance bars. |
 | **Tenths below** | 0 s | Under this many seconds the number shows tenths, as 2.4. 0 means never. Also on the pet and stance bars. |

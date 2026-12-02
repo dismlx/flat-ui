@@ -29,6 +29,23 @@ local BARS = { { "ActionButton", "MainActionBar" }, { "MultiBarBottomLeftButton"
 local OWN_FIELDS = { "popup", "bar", "isExtra", "buttonType", "action" }
 local OWN_BAR_FIELDS = { "actionButtons", "isShownExternal", "flyoutDirection", "showAllButtons" }
 
+local GROUP_FRAMES = { { "CompactPartyFrameMember", 5 }, { "CompactRaidFrame", 40 } }
+local GROUP_FIELDS = { "isLootObject", "optionTable", "updateAllSetupFunc", "updateAllEvent", "unit", "displayedUnit", "groupType", "inDistance", "outOfRange",
+	"centerStatusIcon" }
+local GROUP_TABLES = { "DefaultCompactUnitFrameOptions", "DefaultCompactUnitFrameSetupOptions", "DefaultCompactMiniFrameOptions", "DefaultCompactMiniFrameSetUpOptions" }
+local GROUP_GLOBALS = { "DefaultCompactUnitFrameSetup", "CompactUnitFrame_UpdateAll", "CompactUnitFrame_UpdateCenterStatusIcon", "CompactUnitFrame_GetRangeAlpha",
+	"CompactUnitFrame_UpdateInRange", "CompactUnitFrame_OnEvent", "CompactUnitFrame_SetUnit", "CompactPartyFrame", "CompactRaidFrameContainer", "EditModeManagerFrame" }
+local MANAGER_FIELDS = { "editModeActive", "layoutInfo", "registeredSystemFrames", "accountSettings" }
+local SNAPPED = { { "StatusTrackingBarManager", { "shownBarIndices" } }, { "MainStatusTrackingBarContainer", { "pendingBarToShowIndex", "snappedToFrame" } },
+	{ "SecondaryStatusTrackingBarContainer", { "pendingBarToShowIndex", "snappedToFrame" } }, { "MainActionBar", { "snappedToFrame" } },
+	{ "MultiBarBottomLeft", { "snappedToFrame" } }, { "MultiBarBottomRight", { "snappedToFrame" } }, { "StanceBar", { "snappedToFrame" } },
+	{ "PossessActionBar", { "snappedToFrame" } } }
+local CACHED = { "SoftTargetIconEnemy", "SoftTargetIconInteract", "SoftTargetIconGameObject", "SoftTargetLowPriorityIcons", "countdownForCooldowns" }
+local CATEGORY_FIELDS = { "currentCategory", "categorySet" }
+local SYSTEM_FIELDS = { "systemInfo", "settingMap", "savedSystemInfo", "flyoutDirection" }
+local TABLE_KEYS_MAX = 200
+local SYSTEMS_MAX = 80
+
 local session = {}
 
 local function Plain(value)
@@ -98,8 +115,87 @@ local function Keys(owner, limit)
 	return keys
 end
 
+local function Carriers(result, Add)
+	local function Each(label, owner, keys)
+		for _, key in ipairs(keys) do
+			local by = ChangedBy(owner, key)
+			if by then
+				Add(label .. "." .. tostring(key), by)
+			end
+		end
+	end
+	for _, group in ipairs(GROUP_FRAMES) do
+		for index = 1, group[2] do
+			local name = group[1] .. index
+			local frame = Table(name)
+			if frame then
+				result.groupFrames = result.groupFrames + 1
+				Each(name, frame, GROUP_FIELDS)
+			end
+		end
+	end
+	for _, name in ipairs(GROUP_GLOBALS) do
+		local by = ChangedBy(_G, name)
+		if by then
+			Add(name, by)
+		end
+	end
+	for _, name in ipairs(GROUP_TABLES) do
+		local owner = Table(name)
+		if owner then
+			local by, count, total = {}, 0, 0
+			for _, key in ipairs(Keys(owner, TABLE_KEYS_MAX)) do
+				total = total + 1
+				local who = ChangedBy(owner, key)
+				if who then
+					count = count + 1
+					by[who] = true
+				end
+			end
+			if count > 0 then
+				local names = {}
+				for who in pairs(by) do
+					names[#names + 1] = who
+				end
+				table.sort(names)
+				Add(("%s (%d of %d keys)"):format(name, count, total), table.concat(names, ", "))
+			end
+		end
+	end
+	for _, item in ipairs(SNAPPED) do
+		local owner = Table(item[1])
+		if owner then
+			Each(item[1], owner, item[2])
+		end
+	end
+	local registry = Table("CVarCallbackRegistry")
+	local cache = registry and Field(registry, "cvarValueCache")
+	if cache then
+		Each("CVarCallbackRegistry.cvarValueCache", cache, CACHED)
+	end
+	local panel = Table("SettingsPanel")
+	local categories = panel and Field(panel, "CategoryList")
+	if categories then
+		Each("SettingsPanel.CategoryList", categories, CATEGORY_FIELDS)
+	end
+	local manager = Table("EditModeManagerFrame")
+	if not manager then
+		return
+	end
+	Each("EditModeManagerFrame", manager, MANAGER_FIELDS)
+	local systems = Field(manager, "registeredSystemFrames")
+	for index = 1, systems and SYSTEMS_MAX or 0 do
+		local ok, frame = pcall(rawget, systems, index)
+		if not ok or not Plain(frame) or type(frame) ~= "table" then
+			break
+		end
+		result.systems = result.systems + 1
+		Each(NameOf(frame) or ("EditModeSystem" .. index), frame, SYSTEM_FIELDS)
+	end
+end
+
 local function Scan(hovered)
-	local result = { tainted = {}, more = 0, buttons = 0, bars = 0, globals = 0, mixins = 0, settings = 0, settingsTainted = 0, keys = 0 }
+	local result = { tainted = {}, more = 0, buttons = 0, bars = 0, globals = 0, mixins = 0, settings = 0, settingsTainted = 0, keys = 0, groupFrames = 0, systems = 0 }
 	local function Add(name, by)
 		if #result.tainted < STORE then
 			result.tainted[#result.tainted + 1] = { name = name, by = by }
@@ -243,6 +339,7 @@ local function Scan(hovered)
 			Add(("SettingsPanel.settings (%d of %d keys)"):format(result.settingsTainted, result.settings), table.concat(names, ", "))
 		end
 	end
+	Carriers(result, Add)
 	return result
 end
 
@@ -280,6 +377,12 @@ local function Format(record, title)
 		.. Count(record.mixins or 0, "mixin", "mixins")
 	if (record.settings or 0) > 0 then
 		checked = checked .. ", " .. Count(record.settings, "setting", "settings")
+	end
+	if (record.groupFrames or 0) > 0 then
+		checked = checked .. ", " .. Count(record.groupFrames, "party or raid frame", "party and raid frames")
+	end
+	if (record.systems or 0) > 0 then
+		checked = checked .. ", " .. Count(record.systems, "Edit Mode system", "Edit Mode systems")
 	end
 	lines[#lines + 1] = checked .. "."
 	return lines

@@ -434,8 +434,8 @@ function U.Drop()
 		return true
 	end
 	local done, message = q.Add(W.n, link or id)
-	if U.Lifted() and type(ClearCursor) == "function" then
-		pcall(ClearCursor)
+	if U.Lifted() then
+		ns.CursorCall("ClearCursor")
 	end
 	if not done then
 		W.message, W.messageAt = message, GetTime()

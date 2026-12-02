@@ -2390,19 +2390,11 @@ end
 do
 	local CVAR = "questTextContrast"
 	local DARK = "4"
-	local queued, result = false, nil
-
-	local function Calls()
-		local cvar = _G.C_CVar
-		if type(cvar) == "table" and not ns.IsSecret(cvar) then
-			return cvar
-		end
-		return nil
-	end
+	local result = nil
 
 	local function Text()
-		local cvar = Calls()
-		if not cvar or type(cvar.GetCVar) ~= "function" then
+		local cvar = _G.C_CVar
+		if type(cvar) ~= "table" or ns.IsSecret(cvar) or type(cvar.GetCVar) ~= "function" then
 			return nil
 		end
 		local ok, value = pcall(cvar.GetCVar, CVAR)
@@ -2412,39 +2404,22 @@ do
 		return nil
 	end
 
-	local function Write(text)
-		local cvar = Calls()
-		if not cvar or type(cvar.SetCVar) ~= "function" then
-			return false
-		end
-		pcall(cvar.SetCVar, CVAR, text)
-		return Text() == text
-	end
-
 	local function Wanted()
 		return ns.Enabled(KEY) and Opt("npc") == true and Opt("questPages") == true and not (ns.GivenBack ~= nil and ns.GivenBack())
 	end
 
 	local function Apply()
-		queued = false
 		local now, db = Text(), ns.Account()
 		if now == nil or type(db) ~= "table" then
 			return
 		end
 		if Wanted() then
-			if now == DARK then
-				result = "ok"
-				return
-			end
-			if db.questContrastGame == nil then
+			result = ns.CVarAim(CVAR, DARK, KEY .. ".questPages")
+			if result == "later" and db.questContrastGame == nil then
 				db.questContrastGame = now
+			elseif result == "refused" then
+				db.questContrastGame = nil
 			end
-			if Write(DARK) then
-				result = "ok"
-				return
-			end
-			db.questContrastGame = nil
-			result = "refused"
 			return
 		end
 		result = nil
@@ -2452,38 +2427,42 @@ do
 		if type(game) ~= "string" then
 			return
 		end
-		db.questContrastGame = nil
-		if now == DARK and game ~= DARK then
-			Write(game)
+		if now == DARK and game ~= DARK and ns.CVarAim(CVAR, game, KEY .. ".questPages") == "later" then
+			return
 		end
+		db.questContrastGame = nil
+		ns.CVarUnqueue(CVAR)
+	end
+
+	local function Held()
+		local db = ns.Account()
+		return type(db) == "table" and type(db.questContrastGame) == "string" and Text() == DARK and ns.CVarQueued(CVAR) ~= db.questContrastGame
 	end
 
 	if ns.GiveBackPart then
-		ns.GiveBackPart(30, "quest page contrast", function()
-			local db = ns.Account()
-			return type(db) == "table" and type(db.questContrastGame) == "string"
-		end, function()
-			local db = ns.Account()
-			local game = type(db) == "table" and db.questContrastGame
+		ns.GiveBackPart(30, "quest page contrast", Held, function()
+			local had = Held()
 			Apply()
-			return type(game) == "string" and ((game == DARK or Text() ~= DARK) and "back" or "kept") or nil
+			ns.CVarWhenWritten(CVAR, function()
+				local db = ns.Account()
+				if type(db) == "table" then
+					db.questContrastGame = nil
+				end
+			end)
+			return had and (ns.CVarQueued(CVAR) ~= nil and "later" or "back") or nil
 		end)
 	end
 
 	function ns.QuestPagesSync()
-		if queued then
-			return
-		end
-		queued = true
-		ns.OutOfCombat(Apply)
+		Apply()
 	end
 
 	function Watch.QuestPagesStatus()
 		if not Wanted() or Text() == nil then
 			return {}
 		end
-		if queued then
-			return { "Quest pages: dark. Waiting for combat to end." }
+		if result == "later" then
+			return { "Quest pages: dark from the next reload, the game's Quest Text Contrast at Dark." }
 		elseif result == "refused" then
 			return { "Quest pages: the game kept its own Quest Text Contrast, so they keep their parchment." }
 		end

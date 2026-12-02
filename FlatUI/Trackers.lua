@@ -1157,6 +1157,11 @@ function ns.TrackerUnkeep(id)
 	mem.kept[id], mem.drops[id] = nil, nil
 end
 
+function ns.TrackerKept(id)
+	local kept = mem.kept[id]
+	return kept and kept.state or nil
+end
+
 function ns.TrackerPicked()
 	local rows = {}
 	for position, entry in ipairs(Entries()) do

@@ -264,7 +264,7 @@ function Trust.Attach(row, item)
 		dot:Hide()
 	end
 	return function(unmet)
-		row.need = unmet and (Trust.Reason(unmet, item) .. " Click to go to it.") or nil
+		row.need = unmet and (Trust.Reason(unmet, item) .. (row.found and " Click to show it here." or " Click to go to it.")) or nil
 		if not dot then
 			return
 		end

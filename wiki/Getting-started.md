@@ -72,7 +72,7 @@ Closing setup asks whether to **Keep choices** or **Discard choices**. Kept choi
 
 ## The options window
 
-Type `/flatui` to open or close the options window. You can also use the **Flat UI** button in the game menu (see **Game menu** below), or the **Open Flat UI** button on Flat UI's page in the game's own options (`/flatui options` opens that page).
+Type `/flatui` to open or close the options window. You can also use the **Flat UI** button in the game menu (see **Game menu** below), or the **Open Flat UI** button on Flat UI's page in the game's own options, under Options, AddOns, Flat UI (`/flatui options` says where it is). That page holds only this button: every setting is in the options window.
 
 If you have not opened the window since you logged in, a `/flatui` typed in a fight opens it as the fight ends.
 
@@ -112,6 +112,7 @@ Settings new since your last update show **New** after their name instead of a d
 - "Profile: Raid", dim, names the profile your changes go into. Point at it to see how many characters use that profile, and click it for the **Profiles** page. Right-click it for the same list as **Profile in use**, right under the name: a pick switches at once, or as the fight ends when you pick in a fight. It lights up for a second when the profile changes while the window is open. While a switch waits for the end of a fight, a second line in the accent says so, as "Raid after the fight".
 - The **Test mode** switch shows your frames with sample content. See [Test mode](Test-mode).
 - **Search** finds any setting. See below.
+- The arrow left of **Search** goes back through the pages and searches you came from, as a web browser's back button does. After **Go to** it brings your search back with its words, the result you picked and the same scroll, without the cursor in the box. It is dimmed while there is nothing to go back to, and pointing at it says where it goes, as "Back to Nameplates > Health bar. Backspace does the same.". Backspace does the same out of a fight while no box has the cursor and no list, question or colour picker is open, outside setup and the movers. Leaving a search for a page, from the sidebar or a page chip, takes the cursor out of the box, so Backspace and Ctrl+Z work at once.
 
 ### The bottom of the window
 
@@ -129,7 +130,11 @@ Type in **Search** to find settings across every page.
 - A row is found by the names of its choices too, below the rows whose name or tip match: "icon rail" finds **Sidebar**, and "hairline" finds **Borders**.
 - Each group of results, and each page chip, names its place, as "Nameplates > Colours" or "Unit frames > Per frame > Player".
 - A module's name counts as a word of each of its tabs, so "nameplate cast colour" finds the colour rows of **Nameplates > Cast bar**.
-- A click on a result opens its tab, scrolls to its row and flashes it.
+- Each setting found works where it is, as on its page: a switch, slider, dropdown or colour changes there, and the change shows on its page.
+- **Go to** at the right of each setting found opens its tab, scrolls to its row and flashes it, also when the setting is dimmed or sits behind **More choices** on a folded card, which it unfolds. While the cursor is in **Search**, Up and Down pick a result and Enter opens the picked one, out of a fight only; while results are listed the strip at the foot says how to open them. After the arrow brings a search back, Ctrl+F puts the cursor in the box again.
+- Each group heading has **Open page** at its right, and a click anywhere on the heading opens that tab at its top. **Profiles** has it too; the setup, **Actions** and **Updated settings** headings do not.
+- A dimmed result waits for another setting, and its tip ends "Click to show it here.". A click on it keeps you in Search: the settings it waits for appear right under it as live rows, each with a bar in the accent at its left and its own **Go to**, the module's switch first when there are more. The first is picked and flashed, and the strip names it, as "Turn on Low health border first.". The result you clicked stays where it was, or moves up just enough to show the first added row when that would fall below the list. When the setting it waits for is already among the results, that row is picked and flashed instead. A click on another dimmed result puts what that one waits for in place of the rows added before, and a click on a dimmed added row picks the added row it waits for. Typing, clearing the search or leaving it takes the added rows away, and the count of results stays the same.
+- Going to a module's own switch flashes the switch at the top of its page, and a switch shown as a chip flashes its chip. The same goes for **Recent changes** on **Home**, a line of **What's new** and a page's drawing.
 - Search also finds the window's own actions, under **Actions**: **Test mode**, **Move frames**, **Welcome screen** and **Ready-made looks**.
 - Rows of the **Profiles** page, such as **Import profile** or **In a raid**, open that page at the row. They are found by their part of the page too: "switch automatically" lists **In a dungeon**, **In a raid**, **In a battleground or arena** and **Everywhere else**, and "share" lists the export and import rows.
 - The small cross at the right of the box clears it and shows the page you were on.
@@ -147,7 +152,7 @@ After an update, each setting that came since the version you last played shows 
 - Type `#new` in **Search** to list those settings, grouped by page, each working as on its page. The list holds still while you work through it: a row you change stays listed. After them comes a group **Updated settings**: older settings that the notes of those versions name. The head counts them, as "16 new and 7 updated settings since 0.5.51".
 - `#new 0.5.52` lists the settings of one version, and those its notes name. With no update to show, `#new` lists the settings of every version **What's new** holds. More words narrow the list, as `#new nameplate`, and `#new #changed` keeps those you changed.
 - A picture above the list shows the setting you rest the pointer on for a moment, or the one Up and Down pick, as setup draws it. A switch or a choice shows **Off** and **On** side by side, with the part it changes outlined and "(now)" on the one in use. A number or a colour shows the drawing as it is now beside the setting's words, and a setting no drawing shows gets its words only. Changing the row above repaints the picture; nothing is written by pointing. The picture follows **Previews**: **Collapsed** leaves a bar, "Show pictures", and **Off** hides it.
-- **Show me** at the right of a row plays its sample on your screen for a few seconds: the pet warnings, charges, absorb shields, cooldown pulse, defensive icons, proc art and glow, and combat text. The options window fades while it plays; a click on the window brings it back early. For the announce rows it prints sample lines in your own chat window, shown only to you and never sent. The totem bar and XP bar art rows have **Test mode** instead, which turns test mode on. Samples show out of combat only: in a fight the button reads "After the fight". When a sample cannot show, as the proc art and glow while test mode is on, the window does not fade and the strip at the foot says why.
+- **Show me**, left of **Go to** at the right of a row, plays its sample on your screen for a few seconds: the pet warnings, charges, absorb shields, cooldown pulse, defensive icons, proc art and glow, and combat text. The options window fades while it plays; a click on the window brings it back early. For the announce rows it prints sample lines in your own chat window, shown only to you and never sent. The totem bar and XP bar art rows have **Test mode** instead, which turns test mode on. A sound choice keeps only its **Play** button, and a row that is not used now, such as the warlock rows for another class, has no **Show me**. Samples show out of combat only: in a fight the button reads "After the fight". When a sample cannot show, as the proc art and glow while test mode is on, the window does not fade and the strip at the foot says why.
 - **Clear marks (12)** at the foot takes the New marks off the settings listed, so after `#new nameplate` only those lose theirs. The list stays.
 - On a page with a drawing, pointing at a new switch or choice shows the drawing with it on, and the hint reads "Shown with Mark your focus too on. Nothing changes until you set it.". Once you set it, the drawing shows the setting as you set it and the usual hint comes back.
 - **Mark new settings**, on the **Options and setup** tab, set to **Off** shows no New, no link on **Home** and no peek; `#new` still lists the settings.
@@ -159,7 +164,7 @@ After an update, each setting that came since the version you last played shows 
 - A sound dropdown plays each sound once as you pick it. The **Play** button beside it plays the one chosen now.
 - Right-click a colour swatch for a short list: **Copy #D93A30** and, once a colour is copied, **Paste #D93A30**. Paste writes the colour at once, and Ctrl+Z puts the old one back.
 - A changed row has a small reset arrow. Point at it to see the default it puts back, and click it to reset that row.
-- A dimmed row waits for another setting, as its tip says ("Needs Fade the block. Click to go to it."). Click it to go to that setting: the window scrolls to it and flashes it, on another tab or page if it lives there, and the strip says "Turn on Fade the block first.". When the setting is a module's own switch, the strip says it is the switch at the top of its page. A row dimmed because another setting takes its place now, such as **Custom scale** while **Pixel-perfect scale** is on, says why in the strip.
+- A dimmed row waits for another setting, as its tip says ("Needs Fade the block. Click to go to it."). Click it to go to that setting: the window scrolls to it and flashes it, on another tab or page if it lives there, and the strip says "Turn on Fade the block first.". When the setting is a module's own switch, the strip says it is the switch at the top of its page. A row dimmed because another setting takes its place now, such as **Custom scale** while **Pixel-perfect scale** is on, says why in the strip. In **Search**, a click on a dimmed result lists what it needs under it instead; see [Search](#search).
 - A press on a button counts only when you let go over it, so sliding off before letting go changes your mind.
 
 ### Undo and redo
@@ -177,10 +182,11 @@ Out of a fight:
 | Ctrl+F | Puts the cursor in **Search** |
 | Ctrl+Z | Undoes the newest change |
 | Ctrl+Y or Ctrl+Shift+Z | Makes again what was undone |
+| Backspace | Goes back to the page or search you came from, while no box has the cursor and no list, question or colour picker is open |
 | Escape | Closes the colour picker (keeping the old colour), an open dropdown or a question, then the window on a second press |
 | Enter | Applies the colour picker's colour, or answers a question with its first button, the one in the accent |
 
-The Ctrl keys work out of a fight. Enter does not answer a question that takes a profile's settings away: **Delete**, **Reset**, **Copy** and **Replace** on the **Profiles** page, and setup's **Start over**. These are red, say "Enter does not answer this.", and wait for a click. In setup too, Escape closes a dropdown, question or colour picker before the window.
+The Ctrl keys and Backspace work out of a fight. Enter does not answer a question that takes a profile's settings away: **Delete**, **Reset**, **Copy** and **Replace** on the **Profiles** page, and setup's **Start over**. These are red, say "Enter does not answer this.", and wait for a click. In setup too, Escape closes a dropdown, question or colour picker before the window.
 
 ### Changes made in a fight
 
@@ -289,7 +295,7 @@ These rows change the options window itself, at once:
 | `/flatui welcome` | Opens the welcome screen |
 | `/flatui profiles` | Shows the ready-made looks |
 | `/flatui new` | Opens **What's new**; `/flatui new 0.5.45` opens that version |
-| `/flatui options` | Opens Flat UI's page in the game's own options |
+| `/flatui options` | Opens the options window and says where Flat UI's page in the game's own options is |
 | `/flatui border colour` | Opens the options window with those words in **Search** |
 | `/flatui #changed` | Lists every setting you changed |
 | `/flatui #new` | Lists the settings new since your last update; `/flatui #new 0.5.52` lists one version |

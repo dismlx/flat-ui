@@ -11,6 +11,7 @@ local LAYOUT_LABEL = "Lay out my bars like my old ones"
 local LAID = "Flat UI: laid out %d of your spells like your old bars; %d of your buttons went to another bar."
 local STUCK = "Flat UI: %d of your buttons could not be moved, as no other bar shown has an empty button; they stay where they were."
 local DONE = "Flat UI: your bars already have the order of your old ones."
+local REFUSED = "Flat UI: the game placed none of your spells on your bars."
 local CARD_TEXT, CARD_LATER = "Your own look is ready.", "Flat UI: your own look stays in /flatui profiles."
 local SECOND, SECOND_FIRST, WIDTH, SCAN = "MultiBarBottomLeftButton", 61, 12, 180
 local SPARE = { { key = "bar4", frame = "MultiBarRight", button = "MultiBarRightButton", first = 25 },
@@ -156,6 +157,7 @@ local function BookSlot(id)
 end
 
 local function Put(slot, id)
+	B.touched = true
 	if not E.PickupSpell({ new = id, base = id, bookSlot = BookSlot(id) }) then
 		E.Call(ClearCursor)
 		return false
@@ -257,6 +259,7 @@ local function Move(from, to)
 	if from == to or E.CursorBusy() or type(PickupAction) ~= "function" then
 		return false
 	end
+	B.touched = true
 	E.Call(PickupAction, from)
 	if not E.CursorBusy() then
 		return false
@@ -384,6 +387,7 @@ local function Layout()
 		end
 	end
 	if E.CursorBusy() then
+		B.touched = true
 		E.Call(ClearCursor)
 	end
 end
@@ -400,6 +404,7 @@ local function Fill()
 		end
 	end
 	if E.CursorBusy() then
+		B.touched = true
 		E.Call(ClearCursor)
 	end
 end
@@ -461,6 +466,8 @@ local function Why(layout)
 		return "Flat UI: put down what the cursor holds first."
 	elseif layout and B.stuck > 0 then
 		return STUCK:format(B.stuck)
+	elseif B.touched then
+		return REFUSED
 	elseif layout then
 		return DONE
 	end
@@ -476,7 +483,7 @@ end
 
 local function PreClick(self)
 	B.keep = E.CursorBusy()
-	B.placed, B.aside, B.stuck = 0, 0, 0
+	B.placed, B.aside, B.stuck, B.touched = 0, 0, 0, false
 	local layout = B.layout == true
 	local ok, err = pcall(layout and Layout or Fill)
 	if not ok then
@@ -491,6 +498,13 @@ local function PreClick(self)
 		local fine, why = pcall(Settle)
 		if not fine then
 			geterrorhandler()(why)
+		end
+		return
+	end
+	if B.touched then
+		local char = ns.Character()
+		if type(char) == "table" then
+			char.readyBarsWhy = Why(layout)
 		end
 		return
 	end
@@ -870,6 +884,13 @@ function S.Touched()
 			if Whole(laid.stuck) then
 				print(STUCK:format(laid.stuck))
 			end
+		end
+	end
+	if type(char) == "table" and char.readyBarsWhy ~= nil then
+		local why = char.readyBarsWhy
+		char.readyBarsWhy = nil
+		if type(why) == "string" and not ns.IsSecret(why) then
+			print(why)
 		end
 	end
 	if B.touch then

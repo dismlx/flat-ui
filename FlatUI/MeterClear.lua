@@ -2,12 +2,12 @@ local _, ns = ...
 
 local KEY, PART = "hud", "damage meter clear"
 local ROW, BOSS_ROW = "hud.meterClear", "hud.meterClearBoss"
-local POPUP = "FLATUI_METER_CLEAR"
+local ASK_KEY = "damage meter"
 local DELAY, AWAY = 2, 3600
 local ASKS = { party = "Clear the damage meter for this dungeon?", raid = "Clear the damage meter for this raid?" }
 local PLACES = { party = "a dungeon", raid = "a raid" }
 
-local M = { token = 0, pending = nil, on = false, asked = false, refused = false }
+local M = { token = 0, pending = nil, on = false, refused = false }
 
 local function Choice()
 	local choice = ns.Get(ROW)
@@ -117,7 +117,6 @@ local function Word(name, fallback)
 end
 
 local function Accepted(_, data)
-	M.asked = false
 	if not Wanted() then
 		print("Flat UI: Clear the damage meter is off, so the damage meter keeps its numbers.")
 		return
@@ -133,50 +132,21 @@ local function Accepted(_, data)
 	Clear(data.where)
 end
 
-local function Register()
-	local list = StaticPopupDialogs
-	if type(list) ~= "table" or ns.IsSecret(list) then
-		return false
-	end
-	if list[POPUP] == nil then
-		list[POPUP] = {
-			text = "%s",
-			button1 = Word("YES", "Yes"),
-			button2 = Word("NO", "No"),
-			timeout = 0,
-			whileDead = true,
-			hideOnEscape = true,
-			OnAccept = function(_, data)
-				ns.EachPart(KEY, PART, Accepted, {}, data)
-			end,
-		}
-	end
-	return true
-end
-
 local function Unask()
-	if not M.asked then
-		return
+	if type(ns.ConfirmHide) == "function" then
+		ns.ConfirmHide(ASK_KEY)
 	end
-	local errands = ns.Errands
-	if type(errands) ~= "table" or type(errands.Popups) ~= "function" or type(errands.HideAlone) ~= "function" then
-		M.asked = false
-		return
-	end
-	local up = false
-	for _, popup in ipairs(errands.Popups()) do
-		up = up or popup.which == POPUP
-	end
-	M.asked = up and not errands.HideAlone(POPUP)
 end
 
 local function Ask(kind, id, where)
 	Unask()
-	if type(StaticPopup_Show) ~= "function" or not Register() then
+	if type(ns.Confirm) ~= "function" then
 		return
 	end
-	local ok, popup = pcall(StaticPopup_Show, POPUP, ASKS[kind], nil, { id = id, where = where })
-	M.asked = M.asked or (ok and popup ~= nil and popup ~= false)
+	ns.Confirm({ key = ASK_KEY, text = ASKS[kind], yes = Word("YES", "Yes"), no = Word("NO", "No"), whileDead = true, data = { id = id, where = where },
+		accept = function(data)
+			ns.EachPart(KEY, PART, Accepted, {}, data)
+		end })
 end
 
 local function Due(_, token, kind, id, where)

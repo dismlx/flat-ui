@@ -23,8 +23,11 @@ The boxes do not open in a fight. Typed in a fight, `/flatui move` says "Flat UI
 | Mouse wheel | Nudges it up or down by a pixel. |
 | Shift and mouse wheel | Nudges it left or right by a pixel. |
 | Ctrl and mouse wheel | Changes its size in 5% steps, from 50% to 200%. Windows go from 60% to 150%. |
+| Drag the grip at the bottom right of a game window's box | Sizes the window in 5% steps, from 60% to 150%, with its top left corner where it is. The box, its label and the inspector's **Scale** follow as you drag, and letting go saves the size as **Scale** does; with **Positions and sizes** at **Back to default when the window closes**, as Flat UI comes, that size lasts until the window closes, and **Kept** keeps it. Double-click the grip for 100%. It sizes only its own window, also with several boxes selected, and a right-click there does what a right-click on the box does. With **Every window together** it sets **Size of every window**, as Ctrl and scroll does, saves no spot, and the size stays when the window closes. |
 | Right-click | Puts it back where the game has it. |
 | Shift and right-click | Hides a HUD frame of the game, as a tick on the **Hidden frames** page does. |
+
+One **Undo** takes back a size from the grip together with the spot it saved. With **Every window together** the grip saves no spot, and **Undo** and **Discard** do not take back **Size of every window**.
 
 A moved frame keeps its place from the nearest corner, edge or the middle of the screen, so a new UI scale or screen size moves it with that part of the screen, at once and with no reload. A window dropped where Flat UI cannot save a spot does the same until you log out.
 
@@ -61,6 +64,8 @@ A frame that is hidden, not on screen now or placed by the game stays put in the
 ### The inspector
 
 With one box selected, the inspector at the right shows its **X** and **Y**, a **Scale** slider with its own box, and buttons for **Centre** and **Reset**. A HUD frame of the game also gets **Hide frame**, which reads **Show frame** once it is hidden. Type a number in **X**, **Y** or the scale box to place the frame exactly. A frame the game places, or one not on screen now, reads **Not available** for its position.
+
+For a window, **Scale** and its track go from 60% to 150%. While **Size applies to** is **Every window together**, a window's **Scale** reads and sets **Size of every window**, as Ctrl and scroll and the grip on its box do, and the box's label shows that size. None of them saves a spot then, and **Undo** and **Discard** do not take that size back.
 
 ### The toolbar
 
@@ -108,7 +113,7 @@ The **Movers** page holds the switches and rules behind `/flatui move`. Its firs
 ### Frames of the game
 
 - **Move the game's own frames** lets the boxes move the player frame, the minimap and the game's other frames. Edit Mode still works, and a frame moved here stays where you put it. While **Leave the game's action bars alone** is on (on the **Flat UI** page), the game's action bars stay where the game puts them, except the bars of a block of the **Bar block** page.
-- **Moved bars in Edit Mode**: Flat UI never writes into a preset or into an Edit Mode layout of yours. With **Copy into a Flat UI layout**, the Reload button copies the layout in use into a character layout named Flat UI, keeps the moved bars there and makes it active, so your own layout stays as it was. **Leave the layout as it is** writes nothing, and moved bars go back to the game's spot in a fight. **Give back the game's setup** on the **Flat UI** page makes your own layout active again (see [Look](Look)).
+- **Moved bars in Edit Mode**: Flat UI never writes into a preset or into an Edit Mode layout of yours. With **Copy into a Flat UI layout**, the Reload button copies the layout in use into a character layout named Flat UI, keeps the moved bars there and switches to it in the click that reloads the game, so your own layout stays as it was. Flat UI never switches the layout in use while you play on: if the game still has your old layout in use after the reload, `/flatui status` says so, and you choose Flat UI in Edit Mode. Every Reload of Flat UI saves these changes first: the welcome card, the options window, Home and the reload notice as well as the line's own. Only the line's own Reload takes you back to the layout named Flat UI after you chose another one in Edit Mode, or away from a layout of your own. **Leave the layout as it is** writes nothing, and moved bars go back to the game's spot in a fight. **Give back the game's setup** on the **Flat UI** page names your own layout, to choose in Edit Mode (see [Look](Look)).
 - **Edit Mode layout as text**: pick **Show as import text** to open a box with your layout as text. Copy it, open Edit Mode, choose Import in the layout list, paste it and name it Flat UI. Close Edit Mode first, and do it out of a fight.
 - **Show handles in Edit Mode** shows Flat UI's boxes while Edit Mode is open. It is off as Flat UI comes.
 - **Keep moved frames in place** puts a frame back when the game moves it.
@@ -121,13 +126,17 @@ With the frame mover that **Leave frames MoveAnything moves** names loaded, Flat
 Next to that mover:
 
 - Flat UI does not move, size, hide, fade or hold such a frame in place, and gives it no box in `/flatui move`. A frame that addon lets go of is placed by Flat UI again within a few seconds.
+- A window you size or move with that addon is left to it from the first time, as soon as that addon saves it, and after a reload: Flat UI puts back neither its own size and spot nor the size the window had when it opened, its title bar and corner grip go from that window, and **Open windows under the unit frames** leaves it where it is. `/flatui status` names it at once.
+- With **Every window together**, a window that addon sizes keeps that size when the game opens or fits it again, and the other windows still get **Size of every window**: one the game sizes again gets it back within half a second.
+- While that addon keeps anything for one of its movers for the game's windows, Flat UI leaves to it every game window that can open at the left of the screen, whether that mover holds the window or not: those windows get no title bar, corner grip, size or place from Flat UI, and are listed as "Game windows".
+- Flat UI's own windows, such as its bag window, keep a size that addon gives them. The game's bag and bank windows stay hidden while Flat UI's bags show in their place, so the place and size that addon gives them do not show; `/flatui status` says so and does not list them as left to it.
 - The bar block lays out its other bars without a bar that addon holds, and turns no such bar on in the game's options. A button of a bar held there counts for its whole bar.
 - A ready-made look, **Starcaller** too, leaves out the spots of those frames, and turns on no action bar that addon places.
 - The other frames are placed by Flat UI as before.
 
 At login one chat line says how many frames are left to it and names them, and `/flatui status` has the same line, for example "Left to another addon: 2 frames: Buffs, Error text." An entry Flat UI cannot read is skipped, and the status line says how many were. Nothing that addon saved is ever changed by Flat UI, so turning Flat UI off leaves your setup there as it was.
 
-Turn **Leave frames MoveAnything moves** off to have Flat UI place those frames too; the two addons may then move a frame back and forth.
+Turn **Leave frames MoveAnything moves** off to have Flat UI place those frames too; the two addons may then move a frame back and forth. If you turn it on after **Every window together** sized windows while it was off, chat says once to type /reload, so that a window the game fits to the screen keeps the size that addon gives it.
 
 ### Centre
 
@@ -137,7 +146,7 @@ The **Centre** section holds **Snap while dragging**, **Centre a handle with**, 
 
 The **Windows** section is about the game's windows: Character, Spellbook, Quest, the merchant, the bank, Professions and the rest.
 
-- **Open windows under the unit frames** is on as Flat UI comes. Where the game would put a window's title over the player or target frame at the top of the screen, the window opens just under them, with any window beside it at the same height. A window you moved stays where you put it, and a unit frame you moved lower down leaves the windows where the game puts them. In a fight, a window the game protects stays where the game opens it.
+- **Open windows under the unit frames** is on as Flat UI comes. Where the game would put a window's title over the player or target frame at the top of the screen, the window opens just under them, with any window beside it at the same height. A window you moved, or one another frame mover places, stays where it is, and a unit frame you moved lower down leaves the windows where the game puts them. In a fight, a window the game protects stays where the game opens it.
 - **Window dragging** lets you drag a window to move it. Right-click its title bar to put it back.
 - **Drag from**: **Anywhere on the window** (the default) or **Title bar**. Buttons, slots, lists and models keep their clicks.
 - **Key held while dragging**: with a key held, a drag also starts on models. The choices are **None**, **Shift**, **Alt** and **Ctrl**.

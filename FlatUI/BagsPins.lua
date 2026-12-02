@@ -125,9 +125,7 @@ local function CursorHeld()
 end
 
 local function Clear()
-	if type(ClearCursor) == "function" then
-		pcall(ClearCursor)
-	end
+	ns.CursorCall("ClearCursor")
 end
 
 local function Held()
@@ -708,19 +706,15 @@ local function Fail(r, key)
 	end
 end
 
-local function Move(r, move)
-	local pick = Container("PickupContainerItem")
-	if type(pick) ~= "function" then
-		return false
-	end
-	pcall(pick, move.from.bag, move.from.slot)
+local function MoveNow(r, move)
+	ns.CursorCall("PickupContainerItem", move.from.bag, move.from.slot)
 	local kind, id = Cursor()
 	if kind ~= "item" or id ~= move.id then
 		Clear()
 		Fail(r, move.key)
 		return false
 	end
-	pcall(pick, move.to.bag, move.to.slot)
+	ns.CursorCall("PickupContainerItem", move.to.bag, move.to.slot)
 	if CursorHeld() then
 		Clear()
 		Fail(r, move.key)
@@ -731,6 +725,14 @@ local function Move(r, move)
 	r.pending[move.from.key] = { at = at }
 	r.pending[move.to.key] = { at = at, id = move.id }
 	return true
+end
+
+local function Move(r, move)
+	local ok, moved = ns.Unheard("grid", MoveNow, r, move)
+	if not ok and moved ~= nil then
+		error(moved, 0)
+	end
+	return ok and moved == true
 end
 
 local function Shown(name)

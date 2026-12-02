@@ -14,7 +14,7 @@ The **General** tab holds the merchant, loot and trainer errands.
 - **Sell at most 12 at a time**: grey items go in one go, then the items of your sell list that are not grey, at most 12 at a time, so the merchant's buyback still holds them. A **Sell next 12** button sells the next ones. The **Sell junk** button of the **Bags** page follows this row too.
 - **Items always sold** and **Items never sold** list the items you added with `/flatui sell` and `/flatui keep`. Pick one there to take it off. **Make room** never deletes an item you keep.
 - **Repair**: **Off**, **With your gold** (the default) or **Guild gold first**. With **Guild gold first**, **Guild gold where** chooses where the guild pays: **Everywhere**, **In a group or an instance**, **In dungeons, raids and battlegrounds** or **In raids**. Elsewhere your own gold pays. With items sold too, one chat line says both.
-- **Buy in bulk** (off): Shift-click an item at a merchant, and beside the game's box **Stack** buys a full stack while **Most** buys as many as your gold, the merchant's stock and your bags allow, a stack at a time. Both ask first. Not for items bought with tokens.
+- **Buy in bulk** (off): Shift-click an item at a merchant, and beside the game's box **Stack** buys a full stack while **Most** buys as many as your gold, the merchant's stock and your bags allow, a stack at a time. Both ask first, in a small window of Flat UI's own with **Yes** and **No**; out of a fight, Escape answers no. Not for items bought with tokens.
 - **Buy with tokens without asking** (off) answers Yes when the game asks before it takes items or currency for a purchase. One that also costs 150 gold or more is left to you.
 - **Sell loot still tradeable without asking** (off) answers Okay when the game asks before you sell an item you could still trade to your group.
 
@@ -59,8 +59,8 @@ The **General** tab holds the merchant, loot and trainer errands.
 
 **Spell ranks**:
 
-- **Put new ranks on your bars** (on): after training, a line at the top of the screen offers the new ranks for your action bars. Its **Uprank and reload** button puts them on and reloads the interface in the same click; **Later** puts the line away. Macros, items, the ranks you keep and a lower rank beside a higher one of the same spell stay as they are. The **New spell ranks line** box of `/flatui move` places the line.
-- **Keep a rank on your bars** keeps the rank you pick where it is, as `/flatui rank` does. **Stop keeping a rank** takes it off that list.
+- **Put new ranks on your bars** (on): after training, a line at the top of the screen offers the new ranks for your action bars. Its **Uprank and reload** button puts them on and reloads the interface in the same click; **Later** puts the line away until you learn a higher rank of a spell on your bars, or put a lower rank on a button it did not name. For a rank you keep low on purpose, such as Earth Shock Rank 1 as a cheap interrupt, **Keep Rank 1** keeps it where it is from now on; when the line names more than one rank, **Keep a rank** opens a menu of them and **All of these**, which Escape or a click elsewhere closes. Chat then names what is kept and how to have a new rank offered for it again. Macros, items, the ranks you keep and a lower rank beside a higher one of the same spell stay as they are. The **New spell ranks line** box of `/flatui move`, as wide as the line, places it.
+- **Keep a rank on your bars** keeps the rank you pick where it is, as `/flatui rank` and the line's Keep button do, for every character on your account. **Stop keeping a rank** takes it off that list, and the line offers its new rank again at once.
 - **Uprank your bars now** shows the line at once, as `/flatui uprank` does.
 - **Lines about learned spells** handles the game's lines that start with "You have learned" or "You have unlearned": **As the game has it**, **Hidden**, or **One line in their place** (the default), which names what was learned a moment after the last.
 
@@ -73,7 +73,7 @@ The **General** tab holds the merchant, loot and trainer errands.
 
 - **Add the /way command** (on): `/way 45 61` puts a pin on your map there and the game points you to it. `/way Elwynn Forest 45 61` and `/way #1429 45 61` (a map ID) work for another zone, and `/way clear` takes the pin off. Typed while the world map is open, the pin goes on as you close the map. When another addon already has `/way`, it keeps it, and `/flatui way` does the same.
 - **Clear a waypoint as you reach it** (on): a pin `/way` set comes off as you arrive, with a soft chime and a line in chat. It needs **In-game navigation**. A pin you put on the map yourself stays.
-- **In-game navigation** (on) turns on the game's marker over the quest or map pin you track, with its distance, and an arrow at the edge of the screen while it is out of view. The game has this setting but does not show it in its options. Turned off here, the game's own value comes back.
+- **In-game navigation** (on) turns on the game's marker over the quest or map pin you track, with its distance, and an arrow at the edge of the screen while it is out of view. The game has this setting but does not show it in its options. Flat UI turns it on at the next reload, never while you play on, and the reload notice names the row until then. Turned off here, the game's own value comes back at the next reload.
 
 ### Errands commands
 
@@ -152,6 +152,8 @@ Not confirmed yet, and shown as such: on Forever, Three Kings of Flame may ask f
 ## Drink and health macros
 
 The **Drink and health macros** page keeps two macros up to date with your bags and your level. **Keep drink and health macros** is on as Flat UI comes. The macros, **Flat UI Drink** and **Flat UI Health**, sit in your account's macro list and are written again out of combat when your bags or your level change. Turned off, they are deleted, but one still on an action bar stays until you drag it off.
+
+Writing them runs none of the game's action button code, nor that of its zone ability button, so a button of the game's that holds one keeps taking keys and clicks. With the game's action buttons in use, that button may keep the macro's old icon until the game next updates it. Only if the game will not let Flat UI keep its buttons from hearing a write does Flat UI stop writing the macros on this version of the game, and `/flatui status` says so; a stop saved by Flat UI 0.5.58 is not kept.
 
 To put one on a bar, pick it under **Put a macro on your cursor**, out of a fight, then click an action button. Chat says "Flat UI: Flat UI Drink is on your cursor: click an action button to put it there." The game's macro window (`/macro`) has them too.
 
@@ -238,12 +240,12 @@ The **World and cursor** page holds aids for the world around you: a glow on her
 
 ### World
 
-- **Quest item sparkle** (on) makes quest items in the world sparkle. It sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start.
-- **Sparkle strength** thickens the sparkle by raising the game's particle settings: **As the game has it**, **Strong** or **Strongest** (the default). A higher value of yours stays. More particles can cost frame rate in busy fights.
+- **Quest item sparkle** (on) makes quest items in the world sparkle, from the next reload; the reload notice names the row until then. It sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start.
+- **Sparkle strength** thickens the sparkle by raising the game's particle settings: **As the game has it**, **Strong** or **Strongest** (the default). A higher value of yours stays. Flat UI changes these settings at the next reload, never while you play on, and the reload notice names the row until then. More particles can cost frame rate in busy fights.
 - **Glow on the nearest object** (on) puts a pulsing glow with twinkling stars on the herb, vein or quest object your Interact Key would use. **Glow colour** is **Gold** (the default) or **By what it is**: herbs green, ore copper, quest objects gold, and loot and chests white. **Glow size** sizes the glow, its ring and its stars together, from 50% to 200%. **Glow sound** plays once as the glow lands on an object, out of a fight; picking one plays it.
 - With nothing glowing near you, ticking **Glow on the nearest object** or changing **Glow colour** or **Glow size** out of a fight shows the glow for 3 seconds a little above the middle of the screen, at its new size, so you can judge it in a city. With **By what it is** it steps through green, copper, gold and white, so the four colours can be compared.
-- The glow shows only while the game gives that object a nameplate. That needs Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in its Accessibility options. **Turn on what the glow needs** sets both for you, out of a fight, and chat says what changed. Show All also shows the key's icons over enemies.
-- **Maximum camera distance** (off) lets the camera zoom out past the farthest the game's own Max Camera Distance allows, and glides it out as you tick it. It is a game setting, the same in every profile. Turned off, the distance you had comes back. Ticked in a fight, chat says "Flat UI: Maximum camera distance changes when the fight ends.", and the camera glides out as the fight ends.
+- The glow shows only while the game gives that object a nameplate. That needs Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in its Accessibility options. **Turn on what the glow needs** sets both for you at the next reload, and chat says what turns on; the reload notice names it until then. Show All also shows the key's icons over enemies.
+- **Maximum camera distance** (off) lets the camera zoom out past the farthest the game's own Max Camera Distance allows. It is a game setting, the same in every profile, and it changes at the next reload, never while you play on; the reload notice names the row until then. Turned off, the distance you had comes back at the next reload.
 
 ### Cursor
 

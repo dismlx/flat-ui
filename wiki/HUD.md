@@ -180,7 +180,7 @@ Move the bars with the **Timer bars** box in `/flatui move`. In test mode, while
 ### Damage meter
 
 - **Damage meter header** (on) puts a flat band with a thin border in place of the game's header.
-- **Clear the damage meter** is **Off** by default. **When you enter a dungeon or raid** clears it as you go in, and **Ask when you enter one** asks first. It does not clear again for the same instance within an hour, so a reload or a run back after a wipe keeps the numbers.
+- **Clear the damage meter** is **Off** by default. **When you enter a dungeon or raid** clears it as you go in, and **Ask when you enter one** asks first, in a small window of Flat UI's own with **Yes** and **No**; out of a fight, Escape answers no. In a fight the window leaves your keys to the game, so click an answer. It does not clear again for the same instance within an hour, so a reload or a run back after a wipe keeps the numbers.
 - **At each raid boss** (off) also clears it as a raid boss fight starts, without asking.
 
 ### Queue and zone bars

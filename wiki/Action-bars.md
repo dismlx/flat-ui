@@ -117,7 +117,7 @@ Colours apply at once, in a fight too. A new position made in a fight waits for 
 
 #### Cooldown numbers
 
-**Cooldown numbers** is the game's own **Show numbers on cooldowns**. It is a game setting, the same in every profile. Ticked, it puts the seconds left on every action button: Flat UI's, the game's, and the pet and stance bars. Ticked in a fight, it is written when the fight ends, and with the options window open chat says so: "Flat UI: cooldown numbers show when the fight ends."
+**Cooldown numbers** is the game's own **Show numbers on cooldowns**. It is a game setting, the same in every profile. Ticked, it puts the seconds left on every action button: Flat UI's, the game's, and the pet and stance bars. The game's setting changes right before the next reload, never while you play on, and the reload notice names the row until then.
 
 While the numbers show, three rows style them on every bar:
 
@@ -160,9 +160,9 @@ The **Bar block** page lines several action bars up into one block, with one box
 Block 1 holds, from the top: action bar 3, action bar 4, action bar 2 and the main bar. It has one box in `/flatui move`, **Action bar block**, that moves all its bars together. See [Layout](Layout).
 
 - The page works even while **Leave the game's action bars alone** is on (on the **Flat UI** page). That row then leaves only the bars in no block to the game.
-- If a bar of a block is off in the game's options, Flat UI turns it on, at login and when you add it, and says so in chat.
+- If a bar of a block is off in the game's options, Flat UI turns it on right before the next reload and says so in chat, at login and when you add it. The block keeps its place from the start, so the first reload keeps the whole block in the Edit Mode layout.
 - Flat UI's experience bar sits right under block 1, exactly as wide as the block, and follows it. This is **Experience bar under the bar block**, on by default on the **Experience and menu bars** page. With that row off, or with this page off, the experience bar has its own box in `/flatui move` and its own **Width**. See [HUD](HUD).
-- **Stance, pet and experience bars** (under **Other bars**): **Above the block** (the default) puts the experience bars on top of block 1, and the stance bar left and the pet bar right above them. Flat UI's experience bar goes under the block instead while **Experience bar under the bar block** is on. **Left to the game** leaves them where the game puts them. This row is not applied while **Leave the game's action bars alone** is on.
+- **Stance, pet and experience bars** (under **Other bars**): **Above the block** (the default) puts the experience bars on top of block 1, and the stance bar left and the pet bar right above them. Flat UI's experience bar goes under the block instead while **Experience bar under the bar block** is on. **Left to the game** leaves them where the game puts them. This row is not applied while **Leave the game's action bars alone** is on. A stance, pet or possess bar not seen yet in the session, such as the pet bar before your pet is out, still has its place, but Flat UI keeps it out of the Edit Mode layout until it has seen the bar, as its size is not known before.
 
 The block changes its layout only out of combat. A change of a block's bars, **Stack direction**, **Line up bars** or gap made in a fight waits for its end, and the first one says: "Flat UI: the bar block lays out again when the fight ends."
 

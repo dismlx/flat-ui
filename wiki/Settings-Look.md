@@ -2,7 +2,7 @@ Every setting of the **Look** group of the options window, 71 in all, with its d
 
 Pages: [Flat UI](#flat-ui) · [Fonts](#fonts)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.58.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.59.
 
 ## Flat UI
 
@@ -28,7 +28,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.58.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Leave the game's action bars alone** | On | Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). The game's Options page has one button that opens Flat UI. Applies after a reload. A change takes full effect after a reload. |
+| **Leave the game's action bars alone** | On | Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload. A change takes full effect after a reload. |
 
 **Scale**
 
@@ -45,7 +45,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.58.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Give back the game's setup** |  | Puts back each game setting Flat UI changed, the action bars it turned on and the Edit Mode layout you had, out of combat. Then Flat UI can be turned off. /flatui giveback does the same. |
+| **Give back the game's setup** |  | Puts back each game setting Flat UI changed, out of combat; the party and raid options and the action bars it turned on come back at the next reload. It names the Edit Mode layout you had, to choose in Edit Mode. Then Flat UI can be turned off. /flatui giveback does the same. |
 
 ### Colours
 

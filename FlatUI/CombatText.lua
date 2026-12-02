@@ -126,7 +126,6 @@ end
 local proven = false
 local friendProven = false
 local atLogin
-local retry = false
 local Sync
 
 local function GroupHand()
@@ -223,30 +222,6 @@ local VARS = {
 }
 local SELF_VAR = VARS[#VARS]
 
-local function GameTextLoaded()
-	if type(C_AddOns) == "table" and type(C_AddOns.IsAddOnLoaded) == "function" then
-		local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, "Blizzard_CombatText")
-		if ok and Plain(loaded, "boolean") then
-			return loaded
-		end
-	end
-	return type(CombatText_UpdateDisplayedMessages) == "function"
-end
-
-local function TellSetting(var, text)
-	if not var.setting or (text ~= "0" and text ~= "1") or not GameTextLoaded() then
-		return false
-	end
-	if not (type(Settings) == "table" and type(Settings.GetSetting) == "function" and type(Settings.SetValue) == "function") then
-		return false
-	end
-	local ok, setting = pcall(Settings.GetSetting, var.name)
-	if not ok or setting == nil then
-		return false
-	end
-	return pcall(Settings.SetValue, var.name, text == "1", true) and Same(Read(var.name), text)
-end
-
 local function Wanted(var)
 	if not ns.Enabled(KEY) or (ns.GivenBack ~= nil and ns.GivenBack()) then
 		return nil
@@ -259,33 +234,28 @@ local function Wanted(var)
 end
 
 local function Write(var, text)
-	local before = Read(var.name)
-	if not TellSetting(var, text) then
-		pcall(C_CVar.SetCVar, var.name, text)
-	end
-	local kept = Read(var.name)
+	local current = Read(var.name)
 	if var.note then
 		ns.ClearNote(KEY, var.note)
 		var.note = nil
 	end
-	if kept == nil or (Same(kept, before) and not Same(before, text) and var.clamp ~= text) then
-		var.note = ("%s: the game refused %s."):format(var.name, text)
-		ns.Note(KEY, var.note)
-		if InCombatLockdown() and not retry then
-			retry = true
-			ns.OutOfCombat(function()
-				retry = false
-				Sync()
-			end)
-		end
-	elseif not Same(kept, text) then
-		var.clamp = text
-		var.note = ("%s: the game keeps %s for %s."):format(var.name, kept, text)
-		ns.Note(KEY, var.note)
-	else
-		var.clamp = nil
+	if Same(current, text) then
+		ns.CVarUnqueue(var.name)
+		return text
 	end
-	return kept
+	local asked = ns.CVarAsked(var.name)
+	if current ~= nil and asked ~= nil and Same(asked, text) then
+		ns.CVarUnqueue(var.name)
+		if var.clamp then
+			var.note = ("%s: the game keeps %s for %s."):format(var.name, current, text)
+		else
+			var.note = ("%s: the game refused %s."):format(var.name, text)
+		end
+		ns.Note(KEY, var.note)
+		return current
+	end
+	ns.CVarQueue(var.name, text)
+	return text
 end
 
 local function LoginState(store)
@@ -320,6 +290,16 @@ function Sync()
 	end
 	friendProven = friendProven or (store ~= nil and store[HEAL_VAR] ~= nil)
 	if atLogin == nil then
+		for _, var in ipairs(VARS) do
+			local rec = store and store[var.name]
+			local current = rec and Read(var.name)
+			if current ~= nil and rec.wrote ~= nil and not Same(current, rec.wrote) and not Same(current, rec.game) and Same(ns.CVarAsked(var.name), rec.wrote) then
+				rec.wrote, var.clamp = current, not Same(current, rec.held) or nil
+			end
+			if current ~= nil and Same(current, rec.wrote) then
+				rec.held = nil
+			end
+		end
 		atLogin = LoginState(store)
 	end
 	for _, var in ipairs(VARS) do
@@ -329,36 +309,38 @@ function Sync()
 			local rec = store and store[var.name]
 			local wrote = false
 			if wanted ~= nil and Same(current, wanted) then
+				ns.CVarUnqueue(var.name)
 				if rec and Same(rec.game, wanted) then
 					store[var.name] = nil
 				elseif rec then
-					rec.wrote = current
+					rec.wrote, rec.held = current, nil
 				end
 			elseif wanted ~= nil then
 				if not rec then
 					store = Records(true)
 					rec = { game = current }
 					store[var.name] = rec
-				elseif rec.wrote == nil or not Same(current, rec.wrote) then
-					rec.game = current
+				elseif rec.wrote == nil or not (Same(current, rec.wrote) or Same(current, rec.held)) then
+					rec.game, rec.held = current, nil
 				end
 				wrote = true
 				local kept = Write(var, wanted)
-				if kept ~= nil and Same(kept, rec.game) then
-					store[var.name] = nil
-				elseif kept ~= nil and not Same(kept, current) then
-					rec.wrote = kept
-				elseif rec.wrote == nil then
-					store[var.name] = nil
-				end
-			elseif rec then
-				if rec.wrote ~= nil and Same(current, rec.wrote) and not Same(current, rec.game) then
-					wrote = true
-					local kept = Write(var, rec.game)
-					if kept ~= nil and Same(kept, rec.game) then
+				if Same(kept, current) then
+					if rec.wrote == nil then
 						store[var.name] = nil
 					end
+				elseif not Same(kept, rec.game) then
+					if Same(current, rec.wrote) then
+						rec.held = current
+					end
+					rec.wrote = kept
+				end
+			elseif rec then
+				if rec.wrote ~= nil and (Same(current, rec.wrote) or Same(current, rec.held)) and not Same(current, rec.game) then
+					wrote = true
+					Write(var, rec.game)
 				else
+					ns.CVarUnqueue(var.name)
 					store[var.name] = nil
 				end
 			end
@@ -377,33 +359,47 @@ do
 	local function Held()
 		for name, rec in pairs(Records(false) or {}) do
 			local current = Read(name)
-			if type(rec) == "table" and current ~= nil and rec.wrote ~= nil and Same(current, rec.wrote) and not Same(current, rec.game) then
+			if type(rec) == "table" and current ~= nil and rec.wrote ~= nil and (Same(current, rec.wrote) or Same(current, rec.held)) and not Same(current, rec.game)
+				and not Same(ns.CVarQueued(name), rec.game) then
 				return true
 			end
 		end
 		return false
 	end
 
+	local function Waits()
+		for _, var in ipairs(VARS) do
+			if ns.CVarQueued(var.name) ~= nil then
+				return true
+			end
+		end
+		return false
+	end
+	ns.CombatTextWaits = Waits
+
 	if ns.GiveBackPart then
 		ns.GiveBackPart(70, "combat text settings", Held, function()
-			if not Calls() or not Held() then
+			if not Calls() then
 				return nil
 			end
+			local had = Held()
 			Sync()
-			return Held() and "kept" or "back"
+			for _, var in ipairs(VARS) do
+				ns.CVarWhenWritten(var.name, function()
+					local store = Records(false)
+					if store then
+						store[var.name] = nil
+						if next(store) == nil then
+							ns.Account().cvars = nil
+						end
+					end
+				end)
+			end
+			if not had then
+				return nil
+			end
+			return Waits() and "later" or "back"
 		end)
-	end
-end
-
-local function Leave()
-	if not Calls() then
-		return
-	end
-	for name, rec in pairs(Records(false) or {}) do
-		local current = Read(name)
-		if current ~= nil and rec.wrote ~= nil and Same(current, rec.wrote) and not Same(current, rec.game) then
-			pcall(C_CVar.SetCVar, name, rec.game)
-		end
 	end
 end
 
@@ -2603,7 +2599,10 @@ local function Counts(plate, unit, school, flag, event, amount, at)
 				Sync()
 			end
 		end
-		if not (mine.off or (Opt("units") == "target" and plate ~= Plate("target"))) then
+		if mine.off and Read(VARS[1].name) == "0" then
+			keep = not (Opt("units") == "target" and plate ~= Plate("target"))
+			decision = keep and "shown (everyone's, the game's numbers still off)" or "left out (not the target)"
+		elseif not (mine.off or (Opt("units") == "target" and plate ~= Plate("target"))) then
 			local now = at or GetTime()
 			local own = event ~= "HEAL" and MINE.Engaged(unit, plate or unit, now)
 			keep, why, icon, spell, pair, damage = MineOne(plate, unit, school, flag, own, now, event)
@@ -3015,10 +3014,6 @@ end
 
 local function OnVariables()
 	pcall(Sync)
-	local wanted = Wanted(SELF_VAR)
-	if wanted ~= nil and Same(Read(SELF_VAR.name), wanted) then
-		pcall(TellSetting, SELF_VAR, wanted)
-	end
 end
 
 local resync = false
@@ -3068,6 +3063,9 @@ end
 
 local function Status()
 	local lines = {}
+	if ns.CombatTextWaits() then
+		lines[1] = "Combat text: the game's own number settings change at the next reload."
+	end
 	if not ns.Enabled(KEY) then
 		return lines
 	end
@@ -3075,10 +3073,12 @@ local function Status()
 		if proven then
 			lines[#lines + 1] = ("Numbers in front of nameplates: %d shown."):format(stats.shown)
 		else
-			lines[#lines + 1] = "Numbers in front of nameplates: waiting for the first hit. The game's numbers show until then."
+			lines[#lines + 1] = "Numbers in front of nameplates: waiting for the first hit. The game's numbers show until the reload after it."
 		end
 		if Opt("whose") ~= "all" then
-			if mine.off then
+			if mine.off and Read(VARS[1].name) == "0" then
+				lines[#lines + 1] = "Whose hits: none of your casts or swings reached Flat UI here, so Flat UI shows everyone's hits until the next reload, then the game's own numbers."
+			elseif mine.off then
 				lines[#lines + 1] = "Whose hits: none of your casts or swings reached Flat UI here, so the game's own numbers show."
 			else
 				lines[#lines + 1] = ("Whose hits: yours. Every hit on an enemy only you and your pet fight; elsewhere one for each of your casts, swings, shots, auras and pet swings. Left out as not yours: %d."):format(mine.left)
@@ -3099,7 +3099,7 @@ local function Status()
 		if friendProven then
 			lines[#lines + 1] = ("Numbers over friendly units: %d shown."):format(friend.shown)
 		elseif Opt("friendHeal") == "taken" then
-			lines[#lines + 1] = "Numbers over friendly units: waiting for the first hit. The game's healing numbers show until then."
+			lines[#lines + 1] = "Numbers over friendly units: waiting for the first hit. The game's healing numbers show until the reload after it."
 		else
 			lines[#lines + 1] = "Numbers over friendly units: waiting for the first hit."
 		end
@@ -3126,7 +3126,7 @@ local function Status()
 			lines[#lines + 1] = ("Hit reports for you that raised an error: %d. The first: %s"):format(own.failed, own.first)
 		end
 		if Read("enableFloatingCombatText") == "1" then
-			lines[#lines + 1] = "Scrolling Combat Text for Self is ticked in the game's options and the game kept it on, so your numbers may show twice. /reload unticks it."
+			lines[#lines + 1] = "Scrolling Combat Text for Self is ticked in the game's options, so your numbers may show twice until the next reload, which unticks it."
 		end
 	end
 	if stats.kind > 0 then
@@ -3147,7 +3147,9 @@ local function Report()
 		if current == nil then
 			print(("%s: not in this client"):format(var.name))
 		else
-			print(("%s: now %s, default %s, wanted %s"):format(var.name, current, GameDefault(var), Wanted(var) or "no change"))
+			local queued = ns.CVarQueued(var.name)
+			print(("%s: now %s, default %s, wanted %s%s"):format(var.name, current, GameDefault(var), Wanted(var) or "no change",
+				queued and (", at the next reload " .. queued) or ""))
 			if var.name == "WorldTextScale_v2" then
 				print(("Size of experience and other gains: %s%s."):format(GAIN_WORDS[Opt("gainSize")] or tostring(Opt("gainSize")), (Switch() == "0" or GroupHand()) and "" or ", not in use"))
 			end
@@ -3166,7 +3168,7 @@ local function Report()
 	print(("Friendly nameplate variables: players %s, pets %s, minions %s, NPCs %s."):format(Read("nameplateShowFriendlyPlayers") or "not known",
 		Read("nameplateShowFriendlyPlayerPets") or "not known", Read("nameplateShowFriendlyPlayerMinions") or "not known", Read("nameplateShowFriendlyNpcs") or "not known"))
 	if FriendMode() ~= "off" and Opt("friendHeal") == "taken" then
-		print(("The game's setting %s goes to 0 with the first friendly number. Changing Where friendly numbers show or Healing over friendly units, turning the page off, logging out and /flatui combat reset put it back."):format(HEAL_VAR))
+		print(("The game's setting %s goes to 0 at the reload after the first friendly number. Changing Where friendly numbers show or Healing over friendly units, turning the page off and /flatui combat reset put it back at the next reload."):format(HEAL_VAR))
 	end
 	print(("Nameplate layer: %s. Numbers layer: %s."):format(plateStrata or "none", hostStrata or "none"))
 	if Classic() then
@@ -3369,50 +3371,49 @@ end
 
 local function Reset()
 	ns.Set(KEY .. ".enabled", false)
-	if ns.NotifyOption then
-		ns.NotifyOption(KEY .. ".enabled")
-	end
 	if type(ns.RefreshPanel) == "function" then
 		pcall(ns.RefreshPanel)
 	end
-	local refused = 0
 	if Calls() then
 		for _, var in ipairs(VARS) do
-			local current, default = not var.keep and Read(var.name) or nil, GameDefault(var)
-			if current ~= nil and not Same(current, default) then
-				local held = Write(var, default)
-				if held ~= nil and Same(held, default) then
-					print(("%s: %s"):format(var.name, default))
+			local current, default = Read(var.name), GameDefault(var)
+			local store = Records(false)
+			local rec = store and store[var.name]
+			if current ~= nil and var.keep then
+				if rec and Same(current, rec.game) then
+					ns.CVarUnqueue(var.name)
+					store[var.name] = nil
+				end
+			elseif current ~= nil and Same(current, default) then
+				ns.CVarUnqueue(var.name)
+				if store then
+					store[var.name] = nil
+				end
+			elseif current ~= nil then
+				store = Records(true)
+				if store then
+					store[var.name] = { game = default, wrote = current }
+				end
+				if Same(Write(var, default), default) then
+					print(("%s: %s at the next reload."):format(var.name, default))
 				else
-					refused = refused + 1
-					if held ~= nil and not Same(held, current) then
-						print(("%s: the game keeps %s for %s."):format(var.name, held, default))
-					else
-						print(("%s: the game refused %s."):format(var.name, default))
+					if store then
+						store[var.name] = nil
 					end
+					print(("%s: the game refused %s."):format(var.name, default))
 				end
 			end
 		end
-	end
-	local db = ns.Account()
-	if db then
-		local kept
-		for _, var in ipairs(VARS) do
-			local rec = var.keep and db.cvars and db.cvars[var.name]
-			if rec and not Same(Read(var.name), rec.game) then
-				kept = kept or {}
-				kept[var.name] = rec
-			end
+		local store = Records(false)
+		if store and next(store) == nil then
+			ns.Account().cvars = nil
 		end
-		db.cvars = kept
 	end
 	local owned = VARS[#VARS]
-	if refused > 0 then
-		print(("Place combat numbers: off. The game did not take %d of the defaults."):format(refused))
-	elseif owned.keep and Calls() and Read(owned.name) ~= nil and not Same(Read(owned.name), GameDefault(owned)) then
-		print("Place combat numbers: off. The game's defaults are back, except Scrolling Combat Text for Self, which stays as you have it.")
+	if owned.keep and Calls() and Read(owned.name) ~= nil and not Same(ns.CVarQueued(owned.name) or Read(owned.name), GameDefault(owned)) then
+		print("Place combat numbers: off. The game's defaults come back at the next reload out of a fight, except Scrolling Combat Text for Self, which stays as you have it.")
 	else
-		print("Place combat numbers: off. The game's defaults are back.")
+		print("Place combat numbers: off. The game's defaults come back at the next reload out of a fight.")
 	end
 end
 
@@ -3456,7 +3457,6 @@ ns.Register(KEY, {
 		FORBIDDEN_NAME_PLATE_UNIT_REMOVED = OnForbiddenGone,
 		VARIABLES_LOADED = OnVariables,
 		CVAR_UPDATE = OnCVar,
-		PLAYER_LOGOUT = Leave,
 	},
 	slash = { combat = Command },
 	help = HELP,

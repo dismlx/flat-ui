@@ -19,13 +19,26 @@ local CHAT_NAMES, NOTICE_NAMES, TIP_SPELLS, NOTE_NAMES, LEFT_NAMES = 4, 2, 8, 3,
 local NOTICE_WIDTH, NOTICE_HEIGHT, NOTICE_Y = 360, 30, -186
 local MOVER = "FlatUIUprankNotice"
 local SAMPLE_TEXT = "New ranks for 3 buttons: Frostbolt, Fireball and 1 more."
-local UPRANK_WIDTH, LATER_WIDTH, GAP = 124, 60, 4
+local UPRANK_WIDTH, LATER_WIDTH, KEEP_WIDTH, GAP, MENU_LINE = 124, 60, 88, 4, 22
+local MENU_WIDTH = KEEP_WIDTH + LATER_WIDTH + UPRANK_WIDTH + 2 * GAP
 local MAX_RANK = 1000
 local LINES = { "ERR_LEARN_SPELL_S", "ERR_LEARN_ABILITY_S", "ERR_LEARN_PASSIVE_S", "ERR_SPELL_UNLEARNED_S" }
 local FAILED = "Flat UI: Spell ranks failed. /flatui status shows why."
 local MACRO = "/stopmacro [combat]\n/reload"
+local KEEP = {
+	one = "Keep %s",
+	some = "Keep a rank",
+	all = "All of these",
+	keptOne = "Flat UI: %s stays on your bars from now on, for every character on your account. ",
+	keptSome = "Flat UI: %s stay on your bars from now on, for every character on your account. ",
+	tipOne = "Keeps %s on your bars from now on, for every character on your account, so this line no longer offers a new rank for it.",
+	tipSome = "Pick a rank, or All of these, to keep on your bars from now on, for every character on your account. This line no longer offers a new rank for what you keep.",
+	backOne = "To have its new rank offered again, pick it in Stop keeping a rank on the Quests and levelling tab of the Errands page, or type /flatui rank %d.",
+	backSome = "To have a new rank offered again for one of them, pick it in Stop keeping a rank on the Quests and levelling tab of the Errands page, or type /flatui rank and its spell link.",
+	sample = "A sample of test mode. After training, this button keeps a rank the line names where it is on your bars, and the line no longer offers a new rank for it.",
+}
 
-local notice
+local notice, menu
 local broken = false
 local sample = false
 local hideQueued = false
@@ -42,6 +55,7 @@ local patterns
 local heard = { learned = {}, unlearned = {}, seen = {}, token = 0 }
 
 local HideNotice, ShowNotice, ScheduleRefresh, Explain, Usable, Offer, Filter, PreClick, PostClick
+local KeepClick, KeepTip, CloseMenu
 
 local function Whole(v)
 	return ns.Finite(v) and v > 0 and v % 1 == 0
@@ -287,6 +301,23 @@ local function SetLater(sig)
 	end
 end
 
+local function Held(plan)
+	local sig = Later()
+	if not sig then
+		return false
+	end
+	local said = {}
+	for piece in sig:gmatch("[^,]+") do
+		said[piece] = true
+	end
+	for _, item in ipairs(plan) do
+		if not said[item.slot .. ":" .. item.new] then
+			return false
+		end
+	end
+	return true
+end
+
 local function Wanted()
 	return ns.Enabled("errands") and E.Opt("uprank") == true and not ns.PartStopped("errands", part.label)
 end
@@ -435,6 +466,12 @@ local function Build()
 			end)
 		end)
 		later:SetPoint("RIGHT", uprank, "LEFT", -GAP, 0)
+		local keep = E.Button(frame, KEEP.some, KEEP_WIDTH, function(owner)
+			E.Run(part, KeepClick, owner)
+		end, function(owner)
+			E.Run(part, KeepTip, owner)
+		end)
+		keep:SetPoint("RIGHT", later, "LEFT", -GAP, 0)
 		local overlay = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
 		ns.Own[overlay] = true
 		overlay:Hide()
@@ -458,13 +495,13 @@ local function Build()
 			end
 		end)
 		frame:SetScript("OnUpdate", function()
-			local fine, keep = pcall(Keep)
-			if not fine or not keep then
+			local fine, wanted = pcall(Keep)
+			if not fine or not wanted then
 				pcall(HideNotice)
 			end
 		end)
 		frame:Hide()
-		return { frame = frame, text = text, uprank = uprank, later = later, overlay = overlay }
+		return { frame = frame, text = text, uprank = uprank, later = later, keep = keep, overlay = overlay, rows = {} }
 	end)
 	if not ok or type(made) ~= "table" then
 		broken = true
@@ -481,14 +518,39 @@ end
 Usable = function()
 	if notice and not swapping then
 		notice.uprank.SetUsable(not sample and Refusal() == nil)
+		notice.keep.SetUsable(not sample)
 	end
 end
 
 local function Fit()
 	local okWidth, width = pcall(notice.text.GetStringWidth, notice.text)
 	if okWidth and ns.Finite(width) then
-		notice.frame:SetWidth(math.max(NOTICE_WIDTH, math.ceil(width) + UPRANK_WIDTH + LATER_WIDTH + 30))
+		notice.frame:SetWidth(math.max(NOTICE_WIDTH, math.ceil(width) + UPRANK_WIDTH + LATER_WIDTH + KEEP_WIDTH + GAP + 30))
 	end
+end
+
+local function Listed(plan)
+	local rows, seen = {}, {}
+	for _, item in ipairs(plan) do
+		if not seen[item.old] then
+			seen[item.old] = true
+			local rank = type(item.fromText) == "string" and item.fromText ~= "" and item.fromText or ("Rank " .. item.from)
+			rows[#rows + 1] = { id = item.old, rank = rank, label = item.name .. " (" .. rank .. ")" }
+		end
+	end
+	return rows
+end
+
+local function Same(a, b)
+	if #a ~= #b then
+		return false
+	end
+	for index = 1, #a do
+		if a[index].id ~= b[index].id then
+			return false
+		end
+	end
+	return true
 end
 
 ShowNotice = function(plan)
@@ -496,6 +558,12 @@ ShowNotice = function(plan)
 		return false
 	end
 	sample = false
+	local rows = Listed(plan)
+	if not Same(rows, notice.rows) then
+		CloseMenu()
+	end
+	notice.rows = rows
+	notice.keep.SetLabel(#rows == 1 and KEEP.one:format(rows[1].rank) or KEEP.some)
 	local n = #plan
 	notice.text:SetText(("New ranks for %d %s: %s."):format(n, Buttons(n), Join(UniqueNames(plan), NOTICE_NAMES)))
 	Fit()
@@ -507,6 +575,9 @@ ShowNotice = function(plan)
 	if E.TipOwned(notice.uprank) then
 		Explain(notice.uprank)
 	end
+	if E.TipOwned(notice.keep) then
+		KeepTip(notice.keep)
+	end
 	return true
 end
 
@@ -514,6 +585,7 @@ HideNotice = function()
 	if not notice then
 		return
 	end
+	CloseMenu()
 	if sample then
 		sample = false
 		notice.frame:Hide()
@@ -540,16 +612,20 @@ local function SampleOn()
 		return
 	end
 	sample = true
+	CloseMenu()
 	notice.text:SetText(SAMPLE_TEXT)
+	notice.keep.SetLabel(KEEP.some)
 	Fit()
 	Place(notice.frame)
 	notice.uprank.SetUsable(false)
+	notice.keep.SetUsable(false)
 	notice.frame:Show()
 end
 
 local function SampleOff()
 	if sample and notice then
 		sample = false
+		CloseMenu()
 		notice.frame:Hide()
 	end
 end
@@ -564,6 +640,17 @@ end
 
 function ns.ErrandsUprankShown()
 	return E.On("uprank")
+end
+
+function ns.ErrandsUprankWidth()
+	if not notice then
+		return nil
+	end
+	local ok, width = pcall(notice.frame.GetWidth, notice.frame)
+	if ok and ns.Finite(width) and width > 0 then
+		return width
+	end
+	return nil
 end
 
 function ns.ErrandsUprankMoved()
@@ -750,6 +837,20 @@ PostClick = function(self)
 	end
 end
 
+local function Reshow()
+	refreshToken = refreshToken + 1
+	if not Keep() then
+		HideNotice()
+		return
+	end
+	local plan = Plan()
+	if #plan == 0 then
+		HideNotice()
+	else
+		ShowNotice(plan)
+	end
+end
+
 ScheduleRefresh = function()
 	refreshToken = refreshToken + 1
 	local token = refreshToken
@@ -758,18 +859,224 @@ ScheduleRefresh = function()
 			if token ~= refreshToken or not Showing() then
 				return
 			end
-			if not Keep() then
-				HideNotice()
-				return
-			end
-			local plan = Plan()
-			if #plan == 0 then
-				HideNotice()
-			else
-				ShowNotice(plan)
+			Reshow()
+		end)
+	end)
+end
+
+local function KeepRows(rows)
+	local ranks = Ranks()
+	if not ranks then
+		print(FAILED)
+		return
+	end
+	local kept = {}
+	for _, row in ipairs(rows) do
+		if ranks[row.id] ~= true then
+			ranks[row.id] = true
+			kept[#kept + 1] = row
+		end
+	end
+	Reshow()
+	if #kept == 1 then
+		print(KEEP.keptOne:format(kept[1].label) .. KEEP.backOne:format(kept[1].id))
+	elseif #kept > 1 then
+		local labels = {}
+		for _, row in ipairs(kept) do
+			labels[#labels + 1] = row.label
+		end
+		print(KEEP.keptSome:format(Join(labels, CHAT_NAMES)) .. KEEP.backSome)
+	end
+end
+
+local function Fresh()
+	if sample then
+		return nil
+	end
+	if E.Fighting() then
+		print(Answer("fight"))
+		return nil
+	end
+	if not Keep() then
+		HideNotice()
+		return nil
+	end
+	local rows = Listed(Plan())
+	if #rows == 0 or not Same(rows, notice.rows) then
+		Reshow()
+		return nil
+	end
+	return rows
+end
+
+local function Over(frame)
+	local ok, over = pcall(frame.IsMouseOver, frame)
+	return ok and not ns.IsSecret(over) and over == true
+end
+
+local function MenuOpen()
+	return menu ~= nil and E.Shown(menu.frame)
+end
+
+CloseMenu = function()
+	if menu then
+		menu.frame:Hide()
+		pcall(menu.listener.UnregisterEvent, menu.listener, "GLOBAL_MOUSE_DOWN")
+		if not E.InCombat() then
+			pcall(menu.frame.EnableKeyboard, menu.frame, false)
+		end
+	end
+end
+
+local function Pick(index)
+	local value = menu.values[index]
+	CloseMenu()
+	local rows = Fresh()
+	if not rows then
+		return
+	end
+	local chosen = {}
+	for _, row in ipairs(rows) do
+		if value == 0 or row.id == value then
+			chosen[#chosen + 1] = row
+		end
+	end
+	KeepRows(chosen)
+end
+
+local function Menu()
+	if menu then
+		return menu
+	end
+	local frame = CreateFrame("Frame", nil, notice.frame)
+	ns.Own[frame] = true
+	frame:SetFrameStrata("FULLSCREEN_DIALOG")
+	frame:SetSize(MENU_WIDTH, MENU_LINE)
+	frame:EnableMouse(true)
+	pcall(frame.SetClampedToScreen, frame, true)
+	pcall(frame.EnableKeyboard, frame, false)
+	frame:SetScript("OnKeyDown", function(self, key)
+		local escape = not ns.IsSecret(key) and key == "ESCAPE" and MenuOpen()
+		if not E.InCombat() then
+			pcall(self.SetPropagateKeyboardInput, self, not escape)
+		end
+		if escape then
+			E.Run(part, CloseMenu)
+		end
+	end)
+	local outline = ns.Outline(frame, frame, true)
+	if outline then
+		ns.SetOutlineFill(outline, 0.09, 0.09, 0.09, 0.95)
+	end
+	local listener = CreateFrame("Frame")
+	ns.Own[listener] = true
+	listener:SetScript("OnEvent", function()
+		E.Run(part, function()
+			if not Over(frame) and not Over(notice.keep) then
+				CloseMenu()
 			end
 		end)
 	end)
+	frame:Hide()
+	menu = { frame = frame, listener = listener, lines = {}, values = {} }
+	notice.menu = menu
+	return menu
+end
+
+local function Room()
+	local okRect, _, bottom, _, tall = pcall(notice.keep.GetRect, notice.keep)
+	if not okRect or not ns.Finite(bottom) or not ns.Finite(tall) then
+		return nil, nil
+	end
+	local okScreen, screen = pcall(UIParent.GetHeight, UIParent)
+	if not okScreen or not ns.Finite(screen) then
+		return bottom - GAP, nil
+	end
+	return bottom - GAP, screen - bottom - tall - GAP
+end
+
+local function OpenMenu(rows)
+	local m = Menu()
+	local count = #rows + 1
+	local below, above = Room()
+	local room = below and math.max(below, above or below)
+	local per = room and math.max(1, math.min(count, math.floor((room - GAP) / (MENU_LINE + GAP)))) or count
+	local columns = math.ceil(count / per)
+	per = math.ceil(count / columns)
+	for index = 1, count do
+		local line = m.lines[index]
+		if not line then
+			line = E.Button(m.frame, "", MENU_WIDTH - 2 * GAP, function()
+				E.Run(part, Pick, index)
+			end)
+			m.lines[index] = line
+		end
+		local row = rows[index]
+		line.SetLabel(row and row.label or KEEP.all)
+		m.values[index] = row and row.id or 0
+		line:ClearAllPoints()
+		line:SetPoint("TOPLEFT", m.frame, "TOPLEFT", GAP + math.floor((index - 1) / per) * (MENU_WIDTH - GAP),
+			-GAP - (index - 1) % per * (MENU_LINE + GAP))
+		line:Show()
+	end
+	for index = count + 1, #m.lines do
+		m.lines[index]:Hide()
+		m.values[index] = nil
+	end
+	local height = GAP + per * (MENU_LINE + GAP)
+	m.frame:SetSize(GAP + columns * (MENU_WIDTH - GAP), height)
+	m.frame:ClearAllPoints()
+	if below and above and below < height and above > below then
+		m.frame:SetPoint("BOTTOMRIGHT", notice.keep, "TOPLEFT", MENU_WIDTH, GAP)
+	else
+		m.frame:SetPoint("TOPRIGHT", notice.keep, "BOTTOMLEFT", MENU_WIDTH, -GAP)
+	end
+	m.frame:Show()
+	if not E.InCombat() then
+		pcall(m.frame.EnableKeyboard, m.frame, true)
+		pcall(m.frame.SetPropagateKeyboardInput, m.frame, true)
+	end
+	pcall(m.listener.RegisterEvent, m.listener, "GLOBAL_MOUSE_DOWN")
+	local tip = GameTooltip
+	if E.TipOwned(notice.keep) then
+		pcall(tip.Hide, tip)
+	end
+end
+
+KeepClick = function()
+	local rows = Fresh()
+	if not rows then
+		return
+	end
+	if #rows == 1 then
+		KeepRows(rows)
+	elseif MenuOpen() then
+		CloseMenu()
+	else
+		OpenMenu(rows)
+	end
+end
+
+KeepTip = function(owner)
+	local tip = GameTooltip
+	if type(tip) ~= "table" or ns.Forbidden(tip) or MenuOpen() then
+		return
+	end
+	local rows = notice.rows
+	tip:SetOwner(owner, "ANCHOR_BOTTOM", 0, -4)
+	if sample then
+		tip:SetText(KEEP.some)
+		tip:AddLine(KEEP.sample, 1, 1, 1, true)
+	elseif #rows == 1 then
+		tip:SetText(KEEP.one:format(rows[1].rank))
+		tip:AddLine(KEEP.tipOne:format(rows[1].label), 1, 1, 1, true)
+		tip:AddLine(KEEP.backOne:format(rows[1].id), 1, 1, 1, true)
+	else
+		tip:SetText(KEEP.some)
+		tip:AddLine(KEEP.tipSome, 1, 1, 1, true)
+		tip:AddLine(KEEP.backSome, 1, 1, 1, true)
+	end
+	tip:Show()
 end
 
 Offer = function(kind)
@@ -798,7 +1105,7 @@ Offer = function(kind)
 		HideNotice()
 		return "nothing"
 	end
-	if (kind == "training" or kind == "login") and Later() == Signature(plan) then
+	if (kind == "training" or kind == "login") and Held(plan) then
 		return "later"
 	end
 	if not ShowNotice(plan) then

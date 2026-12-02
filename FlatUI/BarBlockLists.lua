@@ -7,7 +7,7 @@ local OLD = { "main", "bar2", "bar3", "none", "none", "none" }
 local SHOW = "PROXY_SHOW_ACTIONBAR_%d"
 
 local cache = { texts = {} }
-local turn = { queued = false, waiting = false, loaded = false, done = {}, extra = {} }
+local turn = { queued = false, waiting = false, loaded = false, done = {}, extra = {}, on = {}, off = {} }
 
 local function Bars()
 	return type(ns.BarFrames) == "table" and ns.BarFrames or {}
@@ -271,7 +271,7 @@ local function Forced()
 end
 
 local function Registered(variable)
-	if not (type(Settings) == "table" and type(Settings.GetSetting) == "function" and type(Settings.SetValue) == "function") then
+	if not (type(Settings) == "table" and type(Settings.GetSetting) == "function") then
 		return false
 	end
 	local ok, setting = pcall(Settings.GetSetting, variable)
@@ -304,8 +304,42 @@ local function Switched(make)
 	return char.gameBars
 end
 
+local function Restore()
+	if turn.restored then
+		return
+	end
+	local char = ns.Character()
+	if type(char) ~= "table" then
+		return
+	end
+	turn.restored = true
+	for toggle, on in pairs(type(char.barsOn) == "table" and char.barsOn or {}) do
+		if on == true and type(toggle) == "number" and toggle >= 1 and toggle <= 7 and not turn.off[toggle] then
+			turn.on[toggle] = true
+		end
+	end
+end
+
+local function Keep()
+	local char = ns.Character()
+	if type(char) ~= "table" then
+		return
+	end
+	local saved = {}
+	for toggle in pairs(turn.on) do
+		saved[toggle] = true
+	end
+	char.barsOn = next(saved) ~= nil and saved or nil
+end
+
+function ns.BarSwitchQueued(toggle)
+	Restore()
+	return turn.on[toggle] == true
+end
+
 local function TurnOn()
 	turn.queued = false
+	Restore()
 	local enabled = ns.Enabled(KEY)
 	if (not enabled and #turn.extra == 0) or Forced() or (ns.GivenBack ~= nil and ns.GivenBack()) then
 		return
@@ -321,45 +355,72 @@ local function TurnOn()
 		Collect(bars, list, off, from, false)
 	end
 	Collect(bars, extra, off, from, true)
-	if #off == 0 then
+	if #off == 0 or type(SetActionBarToggles) ~= "function" then
 		return
 	end
 	local names = { block = {}, look = {} }
-	local switched = Switched(true)
-	if Registered(SHOW:format(off[1].toggle + 1)) then
-		for _, bar in ipairs(off) do
-			if pcall(Settings.SetValue, SHOW:format(bar.toggle + 1), true) then
-				names[from[bar]][#names[from[bar]] + 1] = bar.label
-				if switched then
-					switched[bar.toggle] = true
-				end
-			end
-		end
-	elseif type(SetActionBarToggles) == "function" then
-		local values = {}
-		for toggle = 1, 7 do
-			values[toggle] = Shown(toggle) == true
-		end
-		for _, bar in ipairs(off) do
-			values[bar.toggle] = true
-		end
-		if pcall(SetActionBarToggles, unpack(values, 1, 7)) then
-			for _, bar in ipairs(off) do
-				names[from[bar]][#names[from[bar]] + 1] = bar.label
-				if switched then
-					switched[bar.toggle] = true
-				end
-			end
+	for _, bar in ipairs(off) do
+		if not turn.on[bar.toggle] then
+			turn.on[bar.toggle], turn.off[bar.toggle] = true, nil
+			names[from[bar]][#names[from[bar]] + 1] = bar.label
 		end
 	end
+	Keep()
 	for _, side in ipairs({ { "block", "the bar blocks" }, { "look", "the look you picked" } }) do
 		local list = names[side[1]]
 		if #list > 0 then
 			for _, name in ipairs(list) do
 				turn.done[#turn.done + 1] = name
 			end
-			print(("Flat UI: turned on %s in the game's options for %s."):format(table.concat(list, ", "), side[2]))
+			print(("Flat UI: turns on %s in the game's options at the next reload, for %s."):format(table.concat(list, ", "), side[2]))
 		end
+	end
+end
+
+function ns.BarSwitchesNow()
+	Restore()
+	if (next(turn.on) == nil and next(turn.off) == nil) or InCombatLockdown() or type(SetActionBarToggles) ~= "function" then
+		return
+	end
+	local values, was = {}, {}
+	for toggle = 1, 7 do
+		values[toggle] = Shown(toggle)
+		if values[toggle] == nil then
+			return
+		end
+		was[toggle] = values[toggle]
+	end
+	for toggle in pairs(turn.on) do
+		values[toggle] = true
+	end
+	for toggle in pairs(turn.off) do
+		values[toggle] = false
+	end
+	local on, off = turn.on, turn.off
+	turn.on, turn.off = {}, {}
+	Keep()
+	if not pcall(SetActionBarToggles, unpack(values, 1, 7)) then
+		return
+	end
+	local fresh = {}
+	for toggle in pairs(on) do
+		if was[toggle] == false then
+			fresh[toggle] = true
+		end
+	end
+	local switched = Switched(next(fresh) ~= nil)
+	if not switched then
+		return
+	end
+	for toggle in pairs(fresh) do
+		switched[toggle] = true
+	end
+	for toggle in pairs(off) do
+		switched[toggle] = nil
+	end
+	local char = ns.Character()
+	if next(switched) == nil and type(char) == "table" then
+		char.gameBars = nil
 	end
 end
 
@@ -373,39 +434,26 @@ local function Held()
 end
 
 local function TurnOff()
-	local list, char = {}, ns.Character()
+	Restore()
+	turn.on = {}
+	Keep()
+	local any, char = false, ns.Character()
 	for toggle in pairs(Switched(false) or {}) do
 		if type(toggle) == "number" and toggle >= 1 and toggle <= 7 and Shown(toggle) == true then
-			list[#list + 1] = toggle
+			turn.off[toggle], any = true, true
 		end
 	end
-	if type(char) == "table" then
-		char.gameBars = nil
-	end
-	if #list == 0 then
+	if not any then
+		if type(char) == "table" then
+			char.gameBars = nil
+		end
 		return nil
 	end
-	table.sort(list)
-	if Registered(SHOW:format(list[1] + 1)) then
-		for _, toggle in ipairs(list) do
-			pcall(Settings.SetValue, SHOW:format(toggle + 1), false)
-		end
-	elseif type(SetActionBarToggles) == "function" then
-		local values = {}
-		for toggle = 1, 7 do
-			values[toggle] = Shown(toggle) == true
-		end
-		for _, toggle in ipairs(list) do
-			values[toggle] = false
-		end
-		pcall(SetActionBarToggles, unpack(values, 1, 7))
+	if type(SetActionBarToggles) ~= "function" then
+		turn.off = {}
+		return "kept"
 	end
-	for _, toggle in ipairs(list) do
-		if Shown(toggle) == true then
-			return "kept"
-		end
-	end
-	return "back"
+	return "later"
 end
 
 if ns.GiveBackPart then
@@ -465,7 +513,7 @@ end)
 
 ns.ClickPathReporter(function()
 	if #turn.done > 0 then
-		return "Click path: Flat UI turned on " .. table.concat(turn.done, ", ") .. " in the game's options."
+		return "Click path: Flat UI turns on " .. table.concat(turn.done, ", ") .. " in the game's options at the next reload."
 	end
 	return nil
 end)

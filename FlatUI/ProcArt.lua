@@ -26,7 +26,7 @@ local K = {
 	FONT = "NumberFontNormal", FULL_LOW = 0.35,
 	BURST_FROM = 1.35, BURST_TIME = 0.25, BURST_FADE = 0.1, BURST_BRIGHT = 2,
 	POP_FROM = 1.06, POP_TIME = 0.15, POP_BRIGHT = 1.5,
-	BREATHE_UP = 1.03, BREATHE_LOW = 0.6, BREATHE_TIME = 1, FLICKER_LOW = 0.35, FLICKER_TIME = 0.12, FLICKER_AT = 2,
+	BREATHE_UP = 1.03, BREATHE_LOW = 0.6, BREATHE_TIME = 1, FLICKER_LOW = 0.35, FLICKER_TIME = 0.12, FLICKER_AT = 2, FLICKER_PAST = 1,
 	MIST_DEEP = 180, MIST_ALPHA = 0.5, MIST_IN = 0.4, MIST_OUT = 0.25, MIST_BLEND = "BLEND",
 }
 
@@ -926,10 +926,17 @@ local function Flickers(rec)
 	if type(ns.ProcEnds) == "function" then
 		local ok, ends = pcall(ns.ProcEnds, rec.entry)
 		if ok and Plain(ends, "number") then
-			left = ends - Now()
+			left, rec.ends = ends - Now(), ends
 		end
 	end
 	if not (left ~= nil and left > 0) then
+		if not rec.flicker then
+			return false
+		elseif Plain(rec.ends, "number") and Now() < rec.ends + K.FLICKER_PAST then
+			return true
+		end
+		rec.flicker, rec.ends = false, nil
+		Layout(rec)
 		return false
 	end
 	local want = left <= K.FLICKER_AT
@@ -1401,6 +1408,130 @@ function GAME.Init(rec, index, kind, button)
 	made.ok = pcall(button.SetApplicationBar, button, bar, { minApplications = low, maxApplications = most })
 end
 
+function GAME.Seconds()
+	local call = type(C_StringUtil) == "table" and C_StringUtil.CreateNumericRuleFormatter or nil
+	local ok, formatter = pcall(call)
+	if not ok or formatter == nil or IsSecret(formatter) then
+		return nil
+	end
+	local rounding = type(Enum) == "table" and type(Enum.NumericRuleFormatRounding) == "table" and Enum.NumericRuleFormatRounding.Up or nil
+	ok = pcall(formatter.AddBreakpoint, formatter, { threshold = 0, step = 1, rounding = rounding, format = "%d" })
+	return ok and formatter or nil
+end
+
+function GAME.Curve(r, g, b)
+	local ok, options = pcall(function()
+		local curve = C_CurveUtil.CreateColorCurve()
+		curve:SetType(Enum.LuaCurveType.Step)
+		curve:AddPoint(0, CreateColor(1, 1, 1, 1))
+		curve:AddPoint(K.TIME_LAST, CreateColor(r, g, b, 1))
+		return { textColor = { curve = curve, property = Enum.DurationTextBindingProperty.RemainingDuration } }
+	end)
+	if not ok then
+		return nil
+	end
+	options.textFormatter = GAME.Seconds()
+	return options
+end
+
+function GAME.Swell(button, tex, from, to, time, loop)
+	local group = tex:CreateAnimationGroup()
+	local swell = group:CreateAnimation("Scale")
+	swell:SetScaleFrom(from, from)
+	swell:SetScaleTo(to, to)
+	swell:SetDuration(time)
+	swell:SetSmoothing(loop and "IN_OUT" or "OUT")
+	if loop then
+		group:SetLooping("BOUNCE")
+	end
+	return pcall(button.AddAuraShownAnimation, button, group) and group or nil
+end
+
+function GAME.Art(rec, index, _, button)
+	local own = rec.art.look or {}
+	pcall(button.SetAllPoints, button)
+	pcall(button.EnableMouse, button, false)
+	pcall(button.SetHideTooltipInCombat, button, true)
+	local part = rec.parts[index] or {}
+	rec.parts[index] = part
+	local tex = button:CreateTexture(nil, "ARTWORK", nil, 0)
+	ns.Own[tex] = true
+	local made = { button = button, tex = tex }
+	part.art = made
+	if own.burst then
+		made.burst = GAME.Swell(button, tex, K.BURST_FROM, 1, K.BURST_TIME)
+	end
+	if own.breathe then
+		made.breathe = GAME.Swell(button, tex, 1, K.BREATHE_UP, K.BREATHE_TIME, true)
+	end
+	if index == 1 then
+		local text = ns.OwnText(button, "OVERLAY", K.FONT)
+		if text then
+			text:SetWordWrap(false)
+			text:SetJustifyH("CENTER")
+			text:Hide()
+			made.text = text
+		end
+	end
+	made.ok = true
+end
+
+function GAME.Time(rec, made)
+	local text, button = made.text, made.button
+	Big(text, K.TIME * Scale())
+	text:ClearAllPoints()
+	text:SetPoint("CENTER", made.tex, "CENTER", 0, 0)
+	text:SetAlpha(TextAlpha())
+	local r, g, b = TextColour(rec.entry, rec.art)
+	local time = rec.entry.time
+	local key = TimeOn() and Plain(time, "number") and time > 0 and table.concat({ r, g, b }, "|") or "off"
+	if made.timeKey == key then
+		return
+	end
+	if key == "off" then
+		pcall(button.ClearDurationText, button)
+		made.timed = false
+	else
+		local options = GAME.Curve(r, g, b)
+		made.timed = pcall(button.SetDurationText, button, text, options)
+		if not made.timed and options ~= nil then
+			made.timed = pcall(button.SetDurationText, button, text)
+		end
+	end
+	made.timeKey = key
+	if made.timed then
+		text:Show()
+	else
+		text:Hide()
+	end
+end
+
+function GAME.PaintArt(rec, slot)
+	local entry, art = rec.entry, rec.art
+	local base = art.alpha * Opacity()
+	local r, g, b = ColourOf(entry, art)
+	local blend = art.look and art.look.add and "ADD" or "BLEND"
+	for index, name in ipairs(Locations(art.location)) do
+		local made = rec.parts[index] and rec.parts[index].art
+		if made then
+			local geometry, w, h, x, y = Spot(name, art, slot)
+			local tex = made.tex
+			tex:ClearAllPoints()
+			tex:SetPoint(geometry.point, holder, geometry.rel, x, y)
+			tex:SetSize(w, h)
+			Draw(tex, art.file, art.spare)
+			Corners(tex, geometry, art.turn)
+			tex:SetVertexColor(r, g, b)
+			pcall(tex.SetBlendMode, tex, blend)
+			tex:SetAlpha(base)
+			if made.text then
+				GAME.Time(rec, made)
+			end
+		end
+	end
+	rec.key = GAME.Key(rec)
+end
+
 function GAME.Enable(rec, on)
 	if rec.on == on or InCombatLockdown() then
 		return
@@ -1416,13 +1547,10 @@ end
 
 function GAME.Build(entry)
 	local data = type(ns.ProcArtData) == "function" and ns.ProcArtData(entry)
-	if type(data) ~= "table" or type(entry.spells) ~= "table" or #entry.spells == 0 then
+	if data == false or type(entry.spells) ~= "table" or #entry.spells == 0 then
 		return nil
 	end
 	local art = Normalise(data)
-	if not art.most then
-		return nil
-	end
 	local ok, container = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
 	if not ok or type(container) ~= "table" then
 		return nil
@@ -1439,11 +1567,11 @@ function GAME.Build(entry)
 		container:SetAllPoints(holder)
 		container:SetAlpha(0)
 		for index in ipairs(Locations(art.location)) do
-			for _, kind in ipairs({ "fill", "full" }) do
+			for _, kind in ipairs(art.most and { "fill", "full" } or { "art" }) do
 				local key = kind .. index
 				rec.slots[#rec.slots + 1] = key
 				container:AddAuraSlot(key, "HELPFUL", { candidateFilters = { includeSpellIDs = set }, initializeFrame = function(button)
-					local fine, err = pcall(GAME.Init, rec, index, kind, button)
+					local fine, err = pcall(kind == "art" and GAME.Art or GAME.Init, rec, index, kind, button)
 					if not fine then
 						rec.err = rec.err or err
 					end
@@ -1451,7 +1579,7 @@ function GAME.Build(entry)
 			end
 		end
 	end)
-	local first = rec.parts[1] and rec.parts[1].fill
+	local first = rec.parts[1] and (rec.parts[1].fill or rec.parts[1].art)
 	if not (made and rec.err == nil and first and first.ok) then
 		rec.on = nil
 		GAME.Enable(rec, false)
@@ -1474,17 +1602,29 @@ function GAME.Key(rec)
 	local r, g, b = TextColour(rec.entry, rec.art)
 	local tr, tg, tb = ColourOf(rec.entry, rec.art)
 	return table.concat({ Setting("artSize", K.SIZE), Setting("artAlpha", K.ALPHA), Setting("artY", 0), r, g, b, tr, tg, tb,
-		FixedSlot(rec.entry, rec.art), GAME.Stepped(rec.art) and "steps" or "crop" }, "|")
+		FixedSlot(rec.entry, rec.art), GAME.Stepped(rec.art) and "steps" or "crop", TimeOn() and "time" or "none" }, "|")
+end
+
+function GAME.Open()
+	local call = type(C_Secrets) == "table" and C_Secrets.ShouldAurasBeSecret
+	if type(call) == "function" then
+		local ok, answer = pcall(call)
+		return ok and not IsSecret(answer) and answer == false
+	end
+	return not InCombatLockdown()
 end
 
 function GAME.Paint(rec)
-	if InCombatLockdown() then
+	if InCombatLockdown() or not GAME.Open() then
 		rec.dirty = true
 		return
 	end
 	rec.dirty = nil
 	local entry, art = rec.entry, rec.art
 	local slot = FixedSlot(entry, art)
+	if not art.most then
+		return GAME.PaintArt(rec, slot)
+	end
 	local base = art.alpha * Opacity()
 	local r, g, b = ColourOf(entry, art)
 	local probe = rec.parts[1] and rec.parts[1].fill and rec.parts[1].fill.ghost
@@ -1558,16 +1698,20 @@ function GAME.Paint(rec)
 	rec.key = GAME.Key(rec)
 end
 
-function GAME.Ready(entry)
-	local rec = type(entry) == "table" and GAME.recs[entry.id]
-	return type(rec) == "table" and rec.on == true and On() and StacksOn() and ns.Enabled(KEY)
+function GAME.Wanted(single)
+	return On() and (single == true or StacksOn()) and ns.Enabled(KEY)
 end
 
-function GAME.Show(entry, hidden)
+function GAME.Ready(entry)
+	local rec = type(entry) == "table" and GAME.recs[entry.id]
+	return type(rec) == "table" and rec.on == true and GAME.Wanted(not rec.art.most)
+end
+
+function GAME.Show(entry, hidden, single)
 	local id = entry.id
 	local rec = GAME.recs[id]
-	local wanted = On() and StacksOn() and ns.Enabled(KEY)
-	if rec == nil and wanted and holder and not InCombatLockdown() then
+	local wanted = GAME.Wanted(single)
+	if rec == nil and wanted and holder and not InCombatLockdown() and GAME.Open() then
 		GAME.recs[id] = GAME.Build(entry) or false
 		rec = GAME.recs[id]
 		local slots = ns.TrackerSlots
@@ -1591,7 +1735,7 @@ function GAME.PaintAll()
 	for _, rec in pairs(GAME.recs) do
 		if rec then
 			if not InCombatLockdown() then
-				GAME.Enable(rec, On() and StacksOn() and ns.Enabled(KEY))
+				GAME.Enable(rec, GAME.Wanted(not rec.art.most))
 			end
 			if rec.on then
 				GAME.Paint(rec)
@@ -1654,6 +1798,33 @@ function ns.ProcArtStacks(entry, count, most, hidden)
 	else
 		ns.OutOfCombat(Flush)
 	end
+end
+
+function GAME.Live(entry)
+	local slots = ns.TrackerSlots
+	return type(slots) == "table" and type(slots.Live) == "function" and slots.Live(entry) == true
+end
+
+function ns.ProcArtHidden(entry, hidden)
+	if type(entry) ~= "table" or entry.id == nil or type(ns.ProcArtData) ~= "function" or ns.ProcArtData(entry) == false then
+		return
+	end
+	local live = GAME.Live(entry)
+	if live and GAME.recs[entry.id] == nil then
+		return
+	end
+	GAME.Show(entry, hidden == true and not live, true)
+end
+
+function ns.ProcArtGame(entry)
+	if type(entry) ~= "table" then
+		return false
+	end
+	if GameIcon(entry) then
+		return true
+	end
+	local rec = GAME.recs[entry.id]
+	return GAME.Ready(entry) == true and (rec.art.most ~= nil or not GAME.Live(entry))
 end
 
 function ns.ProcArtDrop(id)
@@ -1805,6 +1976,16 @@ function ns.ProcArtLine(entry)
 			end
 		end
 		stacks = (" Stacks: builds to %d %s; in fights the game draws them: %s."):format(most, how, drawn)
+	elseif not most and type(entry) == "table" and type(entry.spells) == "table" and #entry.spells > 0 and (entry.trigger == nil or entry.trigger == "aura")
+		and not GAME.Live(entry) then
+		local rec = GAME.recs[entry.id]
+		local drawn = "not made yet"
+		if rec == false then
+			drawn = "refused"
+		elseif rec then
+			drawn = rec.on and "ready" or "off"
+		end
+		stacks = (" In fights the game draws it: %s."):format(drawn)
 	end
 	local seen = type(entry) == "table" and (last[entry.id or entry] or last[entry])
 	if not seen then

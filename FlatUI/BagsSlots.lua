@@ -314,6 +314,18 @@ local function SpareFor(bag, fresh)
 	return general
 end
 
+local function FillNow(spare, inventory)
+	if not ns.CursorCall("PickupContainerItem", spare.bag, spare.slot) or E.Ask(CursorHasItem) ~= true then
+		return
+	end
+	local api = C_PaperDollInfo
+	if E.Ask(Usable(api) and api.CursorCanGoInSlot or nil, inventory) == true then
+		ns.CursorCall("PutItemInBag", inventory)
+	else
+		ns.CursorCall("ClearCursor")
+	end
+end
+
 local function Fill(bag)
 	local spare = SpareFor(bag, true)
 	local inventory = InventorySlot(bag)
@@ -324,21 +336,16 @@ local function Fill(bag)
 		print(FIGHT_LINE)
 		return
 	end
-	if not E.Call(Container("PickupContainerItem"), spare.bag, spare.slot) or E.Ask(CursorHasItem) ~= true then
-		return
-	end
-	local api = C_PaperDollInfo
-	if E.Ask(Usable(api) and api.CursorCanGoInSlot or nil, inventory) == true then
-		E.Call(PutItemInBag, inventory)
-	else
-		E.Call(ClearCursor)
+	local ok, err = ns.Unheard("grid", FillNow, spare, inventory)
+	if not ok and err ~= nil then
+		error(err, 0)
 	end
 end
 
 local function PutKey()
 	local _, _, empty = Keys()
 	if empty then
-		E.Call(Container("PickupContainerItem"), KEYRING, empty)
+		ns.CursorCall("PickupContainerItem", KEYRING, empty)
 	else
 		print(NO_ROOM_LINE)
 	end
@@ -418,7 +425,7 @@ local function Use(bag, how)
 	end
 	if bag == 0 then
 		if holding and how ~= "drag" then
-			E.Call(PutItemInBackpack)
+			ns.CursorCall("PutItemInBackpack")
 		end
 		return
 	end
@@ -431,12 +438,12 @@ local function Use(bag, how)
 		if kind == "item" and Instant(id) == BAG_EQUIP and Stuck() == bag then
 			Stick(bag)
 		end
-		E.Call(PutItemInBag, slot)
+		ns.CursorCall("PutItemInBag", slot)
 	elseif not holding and how == "drag" then
 		if Stuck() == bag then
 			Stick(bag)
 		end
-		E.Call(PickupBagFromSlot, slot)
+		ns.CursorCall("PickupBagFromSlot", slot)
 	end
 end
 

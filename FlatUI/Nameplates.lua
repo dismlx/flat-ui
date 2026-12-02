@@ -44,7 +44,7 @@ local classQueue, classAll, classQueued = {}, false, false
 local layoutQueued, sizesQueued = false, false
 local TELL = { rows = { "enabled", "friendly", "healthHeight", "castHeight", "barWidth", "level", "levelShape", "levelGap", "levelSize", "raidMarker", "raidMarkerSize",
 	"raidMarkerX", "raidMarkerY", "classEnemy", "classFriendly", "classPosition", "classFit", "classSize", "classGap" }, last = nil, refreshing = false,
-	told = false, gameTold = false }
+	told = false }
 local layoutFresh, optionsPending = true, false
 local QueueAuras
 local EASE = { want = setmetatable({}, { __mode = "k" }), plates = {}, regions = {}, driver = nil, SECONDS = 0.15 }
@@ -1734,10 +1734,14 @@ function ns.PlateStackGet(def)
 		return nil
 	end
 	local ok, on = pcall(api.GetCVarBitfield, STACK.cvar, index)
-	if ok and Plain(on, "boolean") then
-		return on
+	if not (ok and Plain(on, "boolean")) then
+		return nil
 	end
-	return nil
+	local queued = ns.CVarQueuedBit(STACK.cvar, index)
+	if queued ~= nil then
+		return queued
+	end
+	return on
 end
 
 function ns.PlateStackSet(def, value)
@@ -1745,29 +1749,7 @@ function ns.PlateStackSet(def, value)
 	if not index or type(api) ~= "table" or type(api.SetCVarBitfield) ~= "function" then
 		return
 	end
-	local want = value == true
-	ns.OutOfCombat(function()
-		if ns.GameWrite then
-			ns.GameWrite(STACK.cvar, api.SetCVarBitfield, STACK.cvar, index, want)
-		else
-			pcall(api.SetCVarBitfield, STACK.cvar, index, want)
-		end
-		local now = ns.PlateStackGet(def)
-		if now ~= nil and now ~= want then
-			print(("Flat UI: the game kept %s %s."):format(def.label or def.key, ns.CVarShown(def, now)))
-		end
-	end)
-end
-
-function ns.PlateGameChanged()
-	if TELL.gameTold or not InCombatLockdown() or type(ns.PanelShown) ~= "function" or ns.PanelShown() ~= true then
-		return
-	end
-	TELL.gameTold = true
-	print("Flat UI: nameplate game settings change when the fight ends.")
-	ns.OutOfCombat(function()
-		TELL.gameTold = false
-	end)
+	ns.CVarQueueBit(STACK.cvar, index, value == true, def.path)
 end
 
 do

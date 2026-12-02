@@ -433,6 +433,7 @@ function Nav.Header(right, host)
 	sub:SetPoint("TOPLEFT", right, "TOPLEFT", PAD, -42)
 	head.sub = sub
 	local box = kit.Frame(right)
+	head.box = box
 	box:SetSize(360, 24)
 	box:SetPoint("TOPRIGHT", right, "TOPRIGHT", -PAD, -18)
 	local label = kit.Label(box, "GameFontHighlight", "RIGHT", 310)
