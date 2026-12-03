@@ -24,6 +24,7 @@ ns.WhatsNewData = {
 			"Cooldown pulse: the icon eases in and out, \001Grow as it fades\002 eases its growth, and the star burst of \001Burst as it shows\002 slows as it spreads.",
 			"Unit frames: \001Pulse the low health border\002 beats like a heart, a quick rise and a slower fall, once every 0.7 seconds in place of an even pulse every 0.9.",
 			"Charges: the count pops as it goes up, such as when you cast Lightning Shield again.",
+			"Movers: with \001Leave frames MoveAnything moves\002 on, the boxes in /flatui move for the parts that hang on a unit frame, such as \001Target cast bar\002 and \001Focus cast bar\002, now stay when that frame mover moves, sizes, hides or fades the target, focus, boss or party frames themselves. Flat UI places each part from its frame, wherever that addon puts the frame, and leaves a part to that addon only when it moves the part itself. Before, a target or focus frame moved with that addon took away the boxes of its cast bar, its buffs and debuffs and its target of target.",
 		},
 		rows = {
 			"general.motion",
