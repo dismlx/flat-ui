@@ -158,7 +158,7 @@ Under **Status colours** on the **Bars and pictures** tab:
 
 **Low health border** (off at first) turns the health bar border red, or the colour you pick in **Low health border colour**, while a unit is below **Low health below** (20% at first). It covers your own frame and your pet's, your party and their pets, and your raid, also in a fight, and never shows on a dead unit.
 
-- **Pulse the low health border** (off) makes the border beat softly until the member is healed. Every border on screen beats in step.
+- **Pulse the low health border** (off) makes the border beat like a heart until the member is healed: a quick rise and a slower fall, once every 0.7 seconds. Every border on screen beats in step.
 - **Also on target, focus, boss and target of target frames** (off) puts the same border on those frames and the focus target, for Execute, Hammer of Wrath, or the tank you watch on the target of target. A unit you can attack uses **Enemies below** (20% at first). A unit you can assist keeps **Low health below**.
 
 ### Player frame

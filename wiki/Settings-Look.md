@@ -28,7 +28,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.62.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Motion** | Full | How Flat UI's flashes, pops, glows and fades move. Full eases them in and out, with a small spring on pops. Calm moves half as far, a little slower, with no spring. Off shows each change at once, with no movement. Choices: Full, Calm, Off. |
+| **Motion** | Full | How Flat UI's flashes, pops and fades move. Full eases them in and out, with a small spring on pops. Calm has no spring, plays everything but the auto attack flash a quarter slower, and makes pops and that flash move half as far. Off shows each change at once, with no movement: the action bars' Flash when ready does not flash, and the auto attack flash blinks on and off. Choices: Full, Calm, Off. |
 
 **Game action bars**
 

@@ -30,6 +30,8 @@ python3 tools/dev/flatui_map.py --fetch
 
 `--fetch` clones the game's interface source and the client lists that name the game's functions into `tools/dev/sources`, or brings them up to date. The page is `tools/dev/out/flat-ui-map.html`, with its data beside it.
 
+The map sorts the files into areas, listed in `AREAS` in the script. Each file in `FlatUI.toc` must be in one of them, or match one of `AREA_PATTERNS`, such as `SetupDraw*`; a file in none stops the script, which names the file. Add a new file to its area with the change that adds it.
+
 ## Files made from data
 
 Each of these files is made by a script in `tools/dev`, and each script takes `--check`, which writes nothing and says whether the file is what its inputs make. They need Python 3.
@@ -73,18 +75,18 @@ The suite holds every palette to every role and tool role, to readable text and 
 
 ## Motion
 
-`Motion.lua` (`ns.Motion`) is the shared motion kit. `M.Ease` holds the easings (`outQuad`, `outCubic`, `inOutSine`, `inOutCubic`, `outBack`), `M.TIME` the standard times, and `M.To`, `M.Fade`, `M.Pop`, `M.Flash`, `M.Breathe` and `M.Glide` move a value from where it is now, so a fade turned back half way goes back from there. One frame drives them and only runs while something moves. `M.Smooth` and `M.Play` are for animation groups. **Motion** on the Flat UI page (`general.motion`) scales them: `M.Time` and `M.Amount` give the time and the movement for Full, Calm and Off, and `M.Curve` drops the spring for Calm. New animations go through the kit rather than their own timers and easings.
+`Motion.lua` (`ns.Motion`) is the shared motion kit. `M.Ease` holds the easings (`outQuad`, `outCubic`, `inOutSine`, `inOutCubic`, `outBack`), `M.TIME` the standard times, and `M.To`, `M.Fade`, `M.Pop`, `M.Flash`, `M.Breathe` and `M.Glide` move a value from where it is now, so a fade turned back half way goes back from there. One frame drives them and only runs while something moves. `M.Smooth` sets the smoothing of an animation, and `M.Play` plays an animation group, a quarter slower for Calm and not at all for Off. **Motion** on the Flat UI page (`general.motion`) scales them: `M.Time` and `M.Amount` give the time and the movement for Full, Calm and Off, and `M.Curve` drops the spring for Calm. `ns.MotionChanged`, run when the setting changes, ends every move under way for Off and fits the breaths under way to Full or Calm. New animations go through the kit rather than their own timers and easings.
 
 ## Class tools
 
 The warlock, shaman and warrior pages are built from one kit:
 
-- `ClassKit.lua`: `Kit.Core` gives a class its spell list, the order kept for each character, the picker's rows and the page's list rows; `Kit.Visuals` draws edges, dashed edges and bars; `Kit.Buttons` makes secure buttons, their looks and the fight queue; `Kit.Module` registers the module, its events, `/flatui <class>`, status and test mode; `Kit.Class` puts them together for a class.
-- `ClassPicker.lua`: the spell list window, where spells are ticked and dragged.
-- `ClassPanel.lua`: the priority panel. Each spell in the class's data has a kind: `debuff` (on the target, `any` for anyone's, `stacks` to build), `buff` (on you), `cooldown` (ready or cooling), `usable` (lit while the game lets you use it) or `proc` (a buff with `need` stacks). Out of a fight it reads auras; in a fight, where the game hides them, it counts from your casts with the spell's `du` and `cd`. A class can add `Blocked` (a spell that cannot be cast now, such as a warrior's stance) and `AfterLayout`.
-- `ClassButtons.lua`: a row of buttons that cast a chosen spell, where a right-click out of a fight picks the next one of the same kind, with an `info` callback for its time, charges and light.
+- `ClassKit.lua`: `Kit.Core` gives a class its spell list, the order kept for each character, the picker's rows and the page's list rows; `Kit.Visuals` draws edges, dashed edges and bars; `Kit.Buttons` makes secure buttons, their looks and the fight queue; `Kit.Module` registers the module, its events, `/flatui <class>`, status and test mode; `Kit.Texts` and `Kit.PickerK` hold its chat lines and the picker's words; `Kit.Class` puts them together for a class.
+- `ClassPicker.lua`: `Kit.Picker`, the spell list window, where spells are ticked, moved with the arrows and dragged.
+- `ClassPanel.lua`: `Kit.Panel`, the priority panel. Each spell in the class's data has a kind: `debuff` (on the target, `any` for anyone's, `stacks` to build), `buff` (on you), `cooldown` (ready or cooling), `usable` (lit while the game lets you use it) or `proc` (a buff with `need` stacks). Out of a fight it reads auras; in a fight, where the game hides them, it counts buffs and debuffs from your casts with the spell's `du`. A cooldown the game will not give is counted from your last cast with its `cd`. A `proc` has no cast to count, so it waits while auras are hidden. A class can add `Blocked` (a spell that cannot be cast now, such as a warrior's stance), `MarkOf` (the short word shown for it) and `AfterLayout` (drawing under the panel, such as the warrior's rage bar). The next spell's growth and the stack counts go through the motion kit.
+- `ClassButtons.lua`: `Kit.ButtonRow`, a row of buttons that cast a chosen spell, where a right-click out of a fight picks the next one of the same kind, with an `info` callback for its time, charges and light.
 
-A new class is a data file with its spell families, its default order and its button choices, and a file that calls `Kit.Class` and adds its buttons, with its page in `Config.lua`, its frames in `Movers.lua`, its key in `MODULE_ORDER` in `Core.lua`, its step in `SetupSteps.lua` and its place in `PanelNav.lua`. The warlock keeps its own DoT panel, which also counts DoT damage still to come; it takes its spell list, picker, button and drawing helpers from the kit.
+A new class is a data file with its spell families, its default order and its button choices, and a file that calls `Kit.Class` and adds its buttons. Both go in `FlatUI.toc` after the kit's files, the data file first, and in the code map's `AREAS`. The class also needs its page in `Config.lua`, its frames in `Movers.lua`, its key in `MODULE_ORDER` in `Core.lua`, its step in `SetupSteps.lua` and its place in `PanelNav.lua`. The warlock keeps its own DoT panel, which also counts DoT damage still to come; it takes its spell list, picker, button and drawing helpers from the kit.
 
 ## Releases
 
