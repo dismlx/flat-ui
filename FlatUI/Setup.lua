@@ -1940,10 +1940,10 @@ function S.UseReady(id)
 	end
 	if ok then
 		S.Flag()
+		if found and (profile.only ~= nil or profile.was ~= nil or profile.wasSpots ~= nil) then
+			S.Freshen(profile, found)
+		end
 		if profile.only ~= nil then
-			if found then
-				S.Freshen(profile, found)
-			end
 			S.Seen(profile)
 			S.ShowBars(profile)
 		end
@@ -2201,6 +2201,9 @@ function ns.SetupAuto()
 	end
 	if name and ns.AssignProfile(name, picks, spots) then
 		S.Flag()
+		if look and picks == nil and (look.was ~= nil or look.wasSpots ~= nil) then
+			S.Freshen(look, name)
+		end
 		S.ShowBars(look)
 		S.line = ("Flat UI: using %s."):format(name)
 	end

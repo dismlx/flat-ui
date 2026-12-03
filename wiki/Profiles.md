@@ -20,7 +20,7 @@ So "the default" of a row, and **Reset page** or **Reset profile**, always mean 
 - **Show the welcome screen** (the default): the character starts on Default and the welcome screen offers setup and the ready-made looks. See [Getting started](Getting-started).
 - **Default profile**: the character uses Default.
 - **Suggested profile**: Flat UI picks a ready-made look from the character's class, role and screen.
-- A ready-made look, or one of your own profiles, by name.
+- A ready-made look, or one of your own profiles, by name. A ready-made look a Flat UI update has changed, such as **Starcaller**, is updated first, as a pick does.
 
 ## Ready-made looks
 
@@ -40,7 +40,7 @@ The ready-made looks are finished profiles. Open them with `/flatui profiles`, w
 How picking works:
 
 - Each look is drawn as a small picture. A click puts it in use.
-- The first pick makes a profile under the look's name, such as Healer. A later pick puts that same profile back in use, with any changes you made to it since.
+- The first pick makes a profile under the look's name, such as Healer. A later pick puts that same profile back in use, with any changes you made to it since. When a Flat UI update has changed the look, as with **Starcaller**, that later pick also updates the profile's settings and frame positions on any character, keeping those you changed yourself.
 - The look in use is marked **In use**, and the one that fits your character is marked **Suggested**.
 - Tick **Same profile on new characters** before you pick, and new characters start with that look too.
 - **Same as** puts in use the profile most of your characters use, leaving out Default and the profile in use, as "Same as Raid". It shows only when there is one.
