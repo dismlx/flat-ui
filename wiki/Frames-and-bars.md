@@ -272,7 +272,7 @@ The **Party and raid frames** section of the **Icons and auras** tab holds the m
 
 - **Square corner** is **Top right** at first. On party frames a right-hand corner starts the squares just left of the debuff type icon.
 - **Square size** is 6 at first, from 4 to 14. On party frames a square is at most what fits inside the health bar.
-- **Fade as one runs out** (on) fades a square over the last 3 seconds of its heal, so you see which one to cast again.
+- **Fade as one runs out** (on) fades a square smoothly over the last 3 seconds of its heal, so you see which one to cast again.
 - A square that lights as your heal lands, or is refreshed, pops briefly, so you see which frame took the heal.
 
 In a fight the game hides which of your buffs is which. A square read before the pull stays until its time runs out, while the member keeps at least as many of your buffs as then. A heal over time first cast in the fight shows its square once the fight ends.

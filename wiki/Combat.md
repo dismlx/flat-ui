@@ -195,7 +195,7 @@ A warlock's **Armor** tracker counts Demon Skin, Demon Armor and **Fel Armor**, 
 
 ### When trackers show
 
-**Show**, under **When shown**, sets when a tracker shows: **Always**, **Only when low or missing** (the default) or **Only in combat**. A tracker set to show only when low or missing fades in and out.
+**Show**, under **When shown**, sets when a tracker shows: **Always**, **Only when low or missing** (the default) or **Only in combat**. A tracker set to show only when low or missing fades in and out, eased, as **Motion** sets, and one told to go the other way partway turns from where it is.
 
 These rows apply to the trackers set to **Only when low or missing**:
 

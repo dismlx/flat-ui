@@ -113,7 +113,7 @@ Colours apply at once, in a fight too. A new position made in a fight waits for 
 - **Own sweep opacity** (off) gives the sweep your own **Sweep colour** (black) and **Sweep opacity** (65%).
 - **Global cooldown sweep** (on). Turn it off and a button of Flat UI's that only waits for the global cooldown shows no sweep, so the bars stay calm between presses and only real cooldowns sweep. A spell whose own cooldown ends under the global cooldown keeps its sweep to the end, so it never looks ready before it is.
 - **Edge line** (off) draws a bright line in **Edge colour** along the edge of the sweep, on the main and extra bars.
-- **Grey out icon on cooldown** (off) greys the icon while its cooldown runs. The global cooldown does not count.
+- **Grey out icon on cooldown** (off) greys the icon while its cooldown runs. The global cooldown does not count. Where the game can grey an icon part way, the grey fades in and out over a fifth of a second, as **Motion** sets.
 
 #### Cooldown numbers
 

@@ -1,3 +1,11 @@
+## 0.5.63
+
+- For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Action bars: **Grey out icon on cooldown** fades the grey in as a cooldown starts and out as it ends, over a fifth of a second, where the game can grey an icon part way. It follows **Motion**: a quarter slower at **Calm**, and at once at **Off**.
+- Trackers: an icon fading in or out that is told to go the other way turns from where it is, eased, in place of jumping back to full or clear first. Tracker icons fade by **Motion** too: a quarter slower at **Calm**, and at once at **Off**.
+- Unit frames: **Fade as one runs out** on the heal over time squares fades smoothly, in place of in tenths of a second.
+- Options window: a setting that **Go to** brings you to holds its flash a moment and fades it out softly. The window and its questions fade in eased, and the switches slide eased.
+
 ## 0.5.62
 
 - Shaman: a **Shaman** page under Combat, with **Shaman tools** (on) for a shaman; a character of another class sees none of it. Its **Priority panel** is a row of large icons for the spells you choose, in your order: Lightning Shield and Water Shield lit while they are on you, your Flame Shock lit while it is on your target, Stormstrike, Lava Lash, Earth Shock, Frost Shock, Chain Lightning and Molten Blast lit while they are ready and dim with their seconds while they cool down, and Maelstrom Weapon lit at five stacks. A missing spell has a red dashed edge, and one with less time left than **Running out under** (3 s) an amber edge and bar. The next one to cast, the first in your order that is missing, ready or running out, is a quarter larger with a gold edge. **Icon size** (48 px) sets the icons. The panel shows while you have a target, and in a fight. In a fight, while the game hides your auras, it counts your shields and Flame Shock from your own casts, and Maelstrom Weapon stays dim.
