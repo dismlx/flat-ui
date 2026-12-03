@@ -832,6 +832,12 @@ general.scale	0.4.82
 general.scaleBelow	0.4.82
 general.scaleOn	0.4.82
 general.scaleSmall	0.4.82
+general.selfSparkle	0.5.64
+general.selfSparkleAmount	0.5.64
+general.selfSparkleColour	0.5.64
+general.selfSparkleFit	0.5.64
+general.selfSparklePlace	0.5.64
+general.selfSparkleSize	0.5.64
 general.sparkleGlow	0.5.14
 general.sparkleGlowColour	0.5.33
 general.sparkleGlowSize	0.5.44

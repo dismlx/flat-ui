@@ -2690,6 +2690,10 @@ function ns.StatusLines()
 	if ring then
 		lines[#lines + 1] = ring
 	end
+	local stars = ns.SelfSparkleStatus and ns.SelfSparkleStatus()
+	if stars then
+		lines[#lines + 1] = stars
+	end
 	local lava = ns.LavaStatus and ns.LavaStatus()
 	if lava then
 		lines[#lines + 1] = lava
@@ -3102,6 +3106,9 @@ local function Apply(wasSpots)
 	end
 	if loggedIn and ns.CursorRingChanged then
 		ns.CursorRingChanged("general.cursorRing")
+	end
+	if loggedIn and ns.SelfSparkleChanged then
+		ns.SelfSparkleChanged("general.selfSparkle")
 	end
 	if loggedIn and ns.ThemeTitlesRepaint then
 		pcall(ns.ThemeTitlesRepaint)
@@ -3919,6 +3926,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		end
 		if ns.CursorRingChanged then
 			local ok, err = pcall(ns.CursorRingChanged)
+			if not ok then
+				geterrorhandler()(err)
+			end
+		end
+		if ns.SelfSparkleChanged then
+			local ok, err = pcall(ns.SelfSparkleChanged)
 			if not ok then
 				geterrorhandler()(err)
 			end

@@ -1,3 +1,8 @@
+## 0.5.64
+
+- For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- World and cursor: **Sparkles on your character** (off) twinkles stars where your character stands, like the sparkle under a quest giver, **Always** or **Out of combat**. Flat UI draws them on the screen over your character, sized to the camera's distance, so they hide in first person, with the interface hidden and in cut scenes. **Where they gather** puts them **At your feet** or **All around you**, and **Sparkle colour** makes them **White**, **Gold** or your **Class colour**. **Sparkle amount** (12), **Sparkle size** (100%) and **Fit to your character** (100%) set how many there are, how large they are and how high and wide they reach. Flat UI reckons your height from your race, and a mount adds to it. They follow **Motion**: a quarter slower and with half the drift at **Calm**, and still at **Off**. **Show me** in the What's new window shows them for 4 seconds, out of a fight.
+
 ## 0.5.63
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.

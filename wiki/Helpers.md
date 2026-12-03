@@ -236,7 +236,7 @@ A press that has nothing to use, indoors, in a dungeon or on a character with no
 
 ## World and cursor
 
-The **World and cursor** page holds aids for the world around you: a glow on herbs, veins and quest objects, a farther camera, a ring round the mouse pointer and a timer for walking through lava.
+The **World and cursor** page holds aids for the world around you: a glow on herbs, veins and quest objects, a farther camera, sparkles on your character, a ring round the mouse pointer and a timer for walking through lava.
 
 ### World
 
@@ -246,6 +246,18 @@ The **World and cursor** page holds aids for the world around you: a glow on her
 - With nothing glowing near you, ticking **Glow on the nearest object** or changing **Glow colour** or **Glow size** out of a fight shows the glow for 3 seconds a little above the middle of the screen, at its new size, so you can judge it in a city. With **By what it is** it steps through green, copper, gold and white, so the four colours can be compared.
 - The glow shows only while the game gives that object a nameplate. That needs Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in its Accessibility options. **Turn on what the glow needs** sets both for you at the next reload, and chat says what turns on; the reload notice names it until then. Show All also shows the key's icons over enemies.
 - **Maximum camera distance** (off) lets the camera zoom out past the farthest the game's own Max Camera Distance allows. It is a game setting, the same in every profile, and it changes at the next reload, never while you play on; the reload notice names the row until then. Turned off, the distance you had comes back at the next reload.
+
+### Your character
+
+**Sparkles on your character** twinkles stars where your character stands, like the sparkle under a quest giver. It is **Off** as Flat UI comes. **Always** shows them all the time, and **Out of combat** hides them while you fight.
+
+- Flat UI draws the stars on the screen over your character, sized to the camera's distance, not in the world. They hide in first person, with the interface hidden and in cut scenes, and they show over walls and other players.
+- **Where they gather**: **At your feet** (the default) keeps most stars near the ground with a few up to your waist; **All around you** spreads them from your feet to over your head.
+- **Sparkle colour**: **White** (the default), **Gold** or your **Class colour**, lightened a little so it shines.
+- **Sparkle amount** (12, from 4 to 24) sets how many twinkle at once, and **Sparkle size** (100%, from 50% to 200%) how large they are.
+- **Fit to your character** (100%, from 50% to 150%): Flat UI reckons your height from your race, and a mount adds to it. Raise it if the stars sit too low or too close together, lower it if they float above you. A steep camera, a big mount or a shapeshift form can need it.
+- They follow **Motion** under **Look**: a quarter slower and with half the drift at **Calm**, and still at **Off**.
+- **Show me** beside these rows in the What's new window shows them for 4 seconds, out of a fight and with the camera out of first person, even with the sparkles off.
 
 ### Cursor
 
