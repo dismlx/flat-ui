@@ -87,6 +87,8 @@ Real nameplates are not forced on screen, so threat colours show on the sample p
 - **Group tools**, the **ping bar**, the **consumables bar**, the **cursor ring** and the **lava tick timer**.
 - The **Next step card** of **Quest lines**, with a sample Dungeon Set 2 step, whatever you follow.
 - **Warlock**: the DoT priority panel with Corruption on, Bane of Agony falling off and pulsing, Siphon Life next and Drain Life channelling, the Shadow Trance icon over it, the Soul Shard count at 2 and the stones, summons and demon buttons as look-alikes that cast nothing.
+- **Shaman**: the priority panel with the spells on it taking each look in turn, on, missing and next, ready, cooling down and building stacks, and the totem, imbue and shield buttons you know with sample times, the Water totem's button dim.
+- **Warrior**: the priority panel in the same way, the rage bar at 45, and the stance and shout buttons with Battle Stance lit, Defensive Stance dim and Battle Shout at 1m.
 - The new spell ranks line, with **Keep a rank** and **Uprank and reload** greyed, and the **reload notice** as a dimmed sample while nothing needs a reload.
 - **Charges**: a sample Lightning Shield with 3 charges that uses one every 2 seconds and is then cast again, or with **Orb style** at **Spell art** a sample Maelstrom Weapon gaining a stack each second up to 5 (Lightning Shield again while the **Proc alerts** art builds up Maelstrom Weapon's stacks), while no buff with charges is on you.
 - The minimap's text lines with sample values, as "45.2, 61.8" for the coordinates, "Durability 42%", the frame rate and the clock, while the real line has nothing to show, and the name of a sample ping, "Bex", every 5 seconds.

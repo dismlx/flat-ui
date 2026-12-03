@@ -10233,7 +10233,7 @@ local PAGES = {
 			{ choices = { { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
 				{ "fade", "Side fade" }, { "game", "Game status bar" }, { "skills", "Skills bar" }, { "targeting", "Targeting bar" } } }),
 		"Motion",
-		S("general.motion", "choice", "full", "Motion", "How Flat UI's flashes, pops, glows and fades move. Full eases them in and out, with a small spring on pops. Calm moves half as far, a little slower, with no spring. Off shows each change at once, with no movement.",
+		S("general.motion", "choice", "full", "Motion", "How Flat UI's flashes, pops and fades move. Full eases them in and out, with a small spring on pops. Calm has no spring, plays everything but the auto attack flash a quarter slower, and makes pops and that flash move half as far. Off shows each change at once, with no movement: the action bars' Flash when ready does not flash, and the auto attack flash blinks on and off.",
 			{ choices = { { "full", "Full" }, { "calm", "Calm" }, { "off", "Off" } } }),
 		"Game action bars",
 		S("general.handsOff", "bool", true, "Leave the game's action bars alone", "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload."),

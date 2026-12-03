@@ -176,6 +176,34 @@ Guide: [Combat](Combat)
 | `/flatui enemy clear` | Forgets the running timers of enemies |
 | `/flatui enemy reset` | Puts the abilities back as Flat UI ships them, undoing every add, hide and typed cooldown |
 
+### Warlock
+
+| Command | What it does |
+| --- | --- |
+| `/flatui warlock` | Opens the spell list of the **DoT priority panel**, out of a fight |
+| `/flatui warlock reset` | Puts back the Affliction order: Corruption, Bane of Agony, Siphon Life, Drain Life, Drain Soul and Wrack, those you know |
+| `/flatui warlock test` | Shows the panel, the Soul Shard count and the buttons as samples for 8 seconds |
+| `/flatui warlock summon test` | Writes the summon lines in your own chat window only, never sent |
+| `/flatui warlock check` | Says what the panel and the DoT damage band know now |
+
+### Shaman
+
+| Command | What it does |
+| --- | --- |
+| `/flatui shaman` | Opens the spell list of the **Priority panel**, out of a fight |
+| `/flatui shaman reset` | Puts back the first order: Lightning Shield, Flame Shock, Stormstrike, Earth Shock and Lava Lash, those you know |
+| `/flatui shaman test` | Shows the panel and the totem, imbue and shield buttons as samples for 8 seconds |
+| `/flatui shaman status` | Says what the panel and the buttons show now |
+
+### Warrior
+
+| Command | What it does |
+| --- | --- |
+| `/flatui warrior` | Opens the spell list of the **Priority panel**, out of a fight |
+| `/flatui warrior reset` | Puts back the first order: Battle Shout, Sunder Armor, Rend, Mortal Strike, Bloodthirst, Shield Slam, Overpower, Revenge and Execute, those you know |
+| `/flatui warrior test` | Shows the panel, the rage bar and the stance and shout buttons as samples for 8 seconds |
+| `/flatui warrior status` | Says what the panel, the rage marks and the buttons show now |
+
 ## Combat text
 
 Guide: [Combat text](Combat-text)
@@ -290,16 +318,6 @@ Guide: [Helpers](Helpers)
 | `/flatui way 45 61` | The same as `/way`, for when another add-on has taken `/way` |
 
 Typed while the world map is open, `/way` waits and goes on, or comes off, as you close the map.
-
-### Warlock
-
-| Command | What it does |
-| --- | --- |
-| `/flatui warlock` | Opens the spell list of the **DoT priority panel**, out of a fight |
-| `/flatui warlock reset` | Puts back the Affliction order: Corruption, Bane of Agony, Siphon Life, Drain Life, Drain Soul and Wrack, those you know |
-| `/flatui warlock test` | Shows the panel, the Soul Shard count and the buttons as samples for 8 seconds |
-| `/flatui warlock summon test` | Writes the summon lines in your own chat window only, never sent |
-| `/flatui warlock check` | Says what the panel and the DoT damage band know now |
 
 ### Quest lines
 
