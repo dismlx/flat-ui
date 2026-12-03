@@ -1,4 +1,4 @@
-The **Combat** group holds what you watch in a fight: your own cooldowns, the buffs and items you must keep up, your procs, the shields and defensives on you, and the cooldowns of enemy players. Its pages are **Cooldowns**, **Trackers**, **Defensives on you**, **Absorb shields**, **Charges**, **Enemy cooldowns** and **Combat text**.
+The **Combat** group holds what you watch in a fight: your own cooldowns, the buffs and items you must keep up, your procs, the shields and defensives on you, the tools of a warlock, shaman or warrior, and the cooldowns of enemy players. Its pages are **Cooldowns**, **Trackers**, **Defensives on you**, **Absorb shields**, **Charges**, **Warlock**, **Shaman**, **Warrior**, **Enemy cooldowns** and **Combat text**.
 
 Every page has a switch at the top. Out of combat, most changes to a look show samples on screen for a few seconds, so you see the result as you set it. Test mode shows samples of every frame on these pages at once; see [Test mode](Test-mode). To move any of these frames, type `/flatui move` and drag its box; see [Layout](Layout).
 
@@ -116,7 +116,7 @@ In test mode every row shows, with sweeps that loop. An empty row gets three sam
 
 ### Cooldown pulse tab
 
-**Cooldown pulse** (on) fades in the icon of a spell, trinket or item in the middle of the screen as its cooldown ends, so you see it is ready without watching the row. It works for any spell of your spell book, a trinket you wear or an item you use, whether or not it is on the cooldown row.
+**Cooldown pulse** (on) fades in the icon of a spell, trinket or item in the middle of the screen as its cooldown ends, so you see it is ready without watching the row. The icon eases in and fades out softly. It works for any spell of your spell book, a trinket you wear or an item you use, whether or not it is on the cooldown row.
 
 **What pulses**
 
@@ -131,8 +131,8 @@ In test mode every row shows, with sweeps that loop. An empty row gets three sam
 - **Opacity** (70%) sets how solid a pulse is at its brightest.
 - **Sound** (**None** by default) plays with each pulse. **Sound of one spell or item** gives one a sound of its own.
 - **Name under the icon** (on) shows the name as it fades. An item's name is in its quality's colour.
-- **Grow as it fades** (off) swells the icon by a quarter as it fades out.
-- **Burst as it shows** (on) bursts the game's star flash, the one its own cooldowns show as they end, once over the icon as it comes in: white for a spell, in the item's quality colour for an item.
+- **Grow as it fades** (off) swells the icon by a quarter as it fades out, quickly at first and then slower.
+- **Burst as it shows** (on) bursts the game's star flash, the one its own cooldowns show as they end, once over the icon as it comes in, slowing as it spreads: white for a spell, in the item's quality colour for an item.
 
 **Spots**
 
@@ -195,7 +195,7 @@ A warlock's **Armor** tracker counts Demon Skin, Demon Armor and **Fel Armor**, 
 
 ### When trackers show
 
-**Show**, under **When shown**, sets when a tracker shows: **Always**, **Only when low or missing** (the default) or **Only in combat**. A tracker set to show only when low or missing fades in and out.
+**Show**, under **When shown**, sets when a tracker shows: **Always**, **Only when low or missing** (the default) or **Only in combat**. A tracker set to show only when low or missing fades in and out, eased, as **Motion** sets, and one told to go the other way partway turns from where it is.
 
 These rows apply to the trackers set to **Only when low or missing**:
 
@@ -304,7 +304,7 @@ Proc alerts show the moment a proc of yours is up, such as Overpower after a dod
 
 **Which procs**
 
-- **Procs of your class** (on) shows every proc of your class whose spell you know, without adding it. Clearcasting, of a shaman, a mage or a druid, follows the buff itself: its art and seconds count down the buff's own time, a new one while it is up starts the count again, and the art leaves as the buff is spent or runs out.
+- **Procs of your class** (on) shows every proc of your class whose spell you know, without adding it. Clearcasting, of a shaman, a mage or a druid, follows the buff itself: its art and seconds count down the buff's own time, the art pulses gently for the last 2 seconds, a new one while it is up starts the count again, and the art leaves as the buff is spent or runs out.
 - **Add a proc** adds another one. For a spell that is not listed, type `/flatui tracker add proc`, the buff, `for` and the spell it is for, as `/flatui tracker add proc Shadow Trance for Shadow Bolt`. A proc you add keeps its own colour, time and sound.
 - **Remove a proc** also lists the procs of your class. One you remove stays off for this character. **Bring back a proc** shows it again.
 - **Colour** (gold) is the border of a proc alert, and the plain arc of a proc with no art of its own. `/flatui tracker proc colour 1 ffd100` gives a proc you added, here number 1 in `/flatui tracker list`, its own colour, which also tints its art. It works on the procs of your class too, by name or by the number **Remove a proc** shows, as `/flatui tracker proc colour Execute ff3030`, and a name may hold spaces, as Mongoose Bite. `proc sound Overpower bell` gives a proc its own sound (`none` silences it, as `proc sound Clearcasting none`), `proc time Revenge 5` its own time, and `proc reset Execute` puts all three back. The art, the border and the button glow take a new colour at once.
@@ -318,14 +318,14 @@ Proc alerts show the moment a proc of yours is up, such as Overpower after a dod
 - **Art height** (0) raises or lowers it.
 - **Stacks build the art** (on) is for Maelstrom Weapon, which is one of the procs of a shaman's class. Its art over your character starts as a faint outline and fills a fifth with each stack, with a large outlined count on it in the proc's colour. At 5 stacks the art is full and pulses, the count turns white, the proc sound plays and, with **Glow on the action button**, Lightning Bolt, Chain Lightning and the heals glow. In a fight, while the game hides your buffs, the game itself fills the art and writes the number. Off, the art shows at 5 stacks alone and the stacks show on **Charges**, and in a fight, unless **Game's own icon in fights** draws it, the art and glow stay as they were when the fight began.
 - **Seconds left on the art** (on) writes the seconds a proc with a time has left, such as Overpower, Revenge, Riposte or Nature's Grace, as a large, thin, outlined number on its art in its colour. For its last 2 seconds it turns white and grows a little, and it fades out with the art. Execute and other procs with no time show none.
-- In a fight the game hides your buffs, so the game itself draws the art of a proc that comes from a buff, such as Clearcasting or Missile Barrage, in the same place. It swells in as the proc comes, breathes while it is up and leaves the moment the buff is spent or runs out, with the buff's own seconds as a plain number, white for the last 2 seconds, while **Seconds left on the art** is on. It does not flicker, and it stays for the buff's whole time, also for a proc given a shorter time with `proc time`. Nightfall and Decimation, which Flat UI follows in a fight by the cast time of the spell they are for, still show Flat UI's own art. A proc that comes in a fight plays no sound and lights no glow. One that was up as the fight began keeps its glow and **Seconds left on the button** until the spell that spends it, such as a shaman's Lightning Bolt, Lava Burst, Chain Lightning or a shock, or until the end the buff had when last seen. As the fight ends, the art is Flat UI's own again, with no sound and with the buff's own seconds. While **Stacks build the art** is on, Maelstrom Weapon is drawn by the game alone and its glow stops as a fight begins, since a cast there does not show whether it spent the stacks; with it off, or when the game will not draw the stacks, its art and glow stay through the fight as before. With **Game's own icon in fights** on, the icon draws the art instead, as before; when the game refuses art on its icon, Flat UI's own art stays until the glow stops. `/flatui tracker check` says "In fights the game draws it: ready." for a proc whose art the game draws.
-- A warlock's Nightfall (Shadow Trance) has a look of its own: its art swells in larger and brighter as it procs, glows a deep void violet, breathes slowly while it is up and flickers for its last 2 seconds, with a faint violet mist at the left and right edges of the screen, and a colour you give it with `/flatui tracker proc colour`, or a **Colour** of your own, takes the place of the violet.
+- In a fight the game hides your buffs, so the game itself draws the art of a proc that comes from a buff, such as Clearcasting or Missile Barrage, in the same place. It swells in as the proc comes, breathes while it is up and leaves the moment the buff is spent or runs out, with the buff's own seconds as a plain number, white for the last 2 seconds, while **Seconds left on the art** is on. It does not pulse for its last 2 seconds, and it stays for the buff's whole time, also for a proc given a shorter time with `proc time`. Nightfall and Decimation, which Flat UI follows in a fight by the cast time of the spell they are for, still show Flat UI's own art. A proc that comes in a fight plays no sound and lights no glow. One that was up as the fight began keeps its glow and **Seconds left on the button** until the spell that spends it, such as a shaman's Lightning Bolt, Lava Burst, Chain Lightning or a shock, or until the end the buff had when last seen. As the fight ends, the art is Flat UI's own again, with no sound and with the buff's own seconds. While **Stacks build the art** is on, Maelstrom Weapon is drawn by the game alone and its glow stops as a fight begins, since a cast there does not show whether it spent the stacks; with it off, or when the game will not draw the stacks, its art and glow stay through the fight as before. With **Game's own icon in fights** on, the icon draws the art instead, as before; when the game refuses art on its icon, Flat UI's own art stays until the glow stops. `/flatui tracker check` says "In fights the game draws it: ready." for a proc whose art the game draws.
+- A warlock's Nightfall (Shadow Trance) has a look of its own: its art swells in larger and brighter as it procs, glows a deep void violet, breathes slowly while it is up and pulses gently for its last 2 seconds, with a faint violet mist at the left and right edges of the screen, and a colour you give it with `/flatui tracker proc colour`, or a **Colour** of your own, takes the place of the violet.
 - The **Proc art** box in `/flatui move` puts the art anywhere. It sits in the middle of the screen until you move it.
 
 **Glow**
 
 - **Glow on the action button** (off) puts a glow on the button that casts the spell the proc is for, and a border in the proc's colour, which needs **Restyle action bars**. The glow eases out over about 0.2 seconds as the proc is used or runs out.
-- **Glow style**: **Soft** (the default) is a soft glow that spreads a little past the button's edge, with a thin, faint line on the edge, and breathes slowly, with a slow, gentle pulse of the art. **As the game has it** is the game's burst and loop, which lie over the buttons beside it, and the game's own pulse and fade-in of the art. With **Art size** at 100% and **Art opacity** at 65%, it is the game's whole look. The art and **Glow on procs** of the cooldown icons follow this row, with or without **Glow on the action button**.
+- **Glow style**: **Soft** (the default) is a soft glow that spreads a little past the button's edge, with a thin, faint line on the edge, and breathes slowly, with a slow, gentle pulse of the art. In **Soft** the art's fade-in is eased, and it fades out, eased, over a quarter of a second, as **Motion** on the **Flat UI** page sets; see [Look](Look). **As the game has it** is the game's burst and loop, which lie over the buttons beside it, and the game's own pulse and fade-in of the art. With **Art size** at 100% and **Art opacity** at 65%, it is the game's whole look. The art and **Glow on procs** of the cooldown icons follow this row, with or without **Glow on the action button**.
 - **Seconds left on the button** (on) counts down the seconds left of a proc with a time, such as Overpower, Revenge, Riposte or Mongoose Bite, in a small number on its button in the proc's colour. With **Glow on the action button** off, the number shows alone, with no glow and no border, and fades as the proc is used or ends. It takes the **Hotkey size** and **Button text outline** of the **Button text** page, and sits in a corner the hotkey, macro name and count leave free. For its last 2 seconds the number turns white and grows a little. Execute and other procs with no time show none.
 
 With the options window open, out of a fight and test mode off, a change of **Art beside the character**, **Art size**, **Art opacity**, **Art height**, **Stacks build the art**, **Seconds left on the art**, **Glow on the action button**, **Glow style**, **Seconds left on the button** or **Colour** shows your class's first proc for 4 seconds in the new look, with no sound. A proc that stacks, such as Maelstrom Weapon, steps from 1 to 5 stacks in it and in test mode.
@@ -523,6 +523,7 @@ Where the game lacks a piece of that art, the next set fills in for it, and then
 
 - As a charge goes, its gem plays the game's fade of a spent resource with a quick white flash, and a Lightning Shield orb breaks in a small burst of sparks, with **Burst as a charge goes** (on).
 - As you cast the buff again, or it gains charges or stacks, the gems light in turn, each with a short glow.
+- As the count goes up, the large number pops: it jumps a little larger and settles back, as **Motion** on the **Flat UI** page sets.
 - On the last charge, the last gem pulses.
 - There are as many gems as the most charges the buff has had since you cast it, at most 10. Maelstrom Weapon has at least 5 gems, or as many as the game says it can stack, and more once it has had more stacks, at most 10; it lights one more with each stack, and its first stack does not pulse. In a fight it shows its stacks even when it was not on you as the fight began.
 - While the **Proc alerts** art builds up Maelstrom Weapon's stacks over your character (**Art beside the character** and **Stacks build the art** on, as they are at first), its stacks show there and not here. Turn either off and they show here, as gems, or as its art with **Spell art**.
@@ -614,43 +615,82 @@ As your Ritual of Summoning starts, **Say who you summon** writes in your party 
 
 ## Shaman
 
-The **Shaman** page is for shamans only: a character of another class sees none of it, and its rows are greyed. It is on by default.
+The **Shaman** page is for shamans only: a character of another class sees none of it, and its rows are greyed. **Shaman tools** at the top is on by default.
 
 ### Priority panel
 
-A row of large icons, one for each spell you choose, in your order. Each reads:
+**Priority panel** (on) is a row of large icons, one for each spell you choose, in your order. Each reads:
 
-- **On**: Lightning Shield and Water Shield while they are on you, Flame Shock while it is on your target: full colour, with a bar under it and the seconds left.
-- **Ready**: Stormstrike, Earth Shock, Frost Shock, Chain Lightning, Lava Lash and Molten Blast while they are ready: full colour. While they cool down they are dimmed and grey, with their seconds.
-- **Maelstrom Weapon**: dimmed with its stacks until it reaches five, then lit.
-- **Next to cast**: a quarter larger, with a bright gold edge: the first spell in your order that is missing, ready, or about to run out under **Running out under** (3 s).
+- **On**: Lightning Shield and Water Shield while they are on you, and your Flame Shock while it is on your target: full colour, with a bar under it and the seconds left.
+- **Ready**: Stormstrike, Lava Lash, Earth Shock, Frost Shock, Chain Lightning and Molten Blast while they are ready: full colour. While they cool down they are dimmed and grey, with their seconds.
+- **Maelstrom Weapon**: dimmed and grey, with its stacks, until it reaches five, then lit.
 - **Missing**: dimmed, with a red dashed edge.
+- **Running out**: with less time left than **Running out under** (3 s), its edge and bar turn amber.
+- **Next to cast**: a quarter larger, with a bright gold edge: the first spell in your order that is missing, ready or running out. It grows to its larger size with a small spring, as **Motion** on the **Flat UI** page sets; see [Look](Look).
 
-It shows while you have an enemy targeted and in a fight. In a fight the game keeps auras to itself, so the panel counts from your own casts. Click the panel out of a fight, or type `/flatui shaman`, for its spell list; tick, untick and drag as on the warlock's. **Spells on the panel**, **Move a spell earlier** and **Move a spell later** on the page do the same.
+**Icon size** (48 px) sets the icons. The panel shows while you have a target, and all through a fight, once a spell is on it. It fades in and out over a fifth of a second, and the bars under the icons run down smoothly. A stack count pops as it changes, as **Motion** sets. Out of a fight, point at an icon for its name and state.
+
+In a fight, while the game hides your auras, the panel counts your shields and Flame Shock from your own casts. Maelstrom Weapon has no cast to count, so it stays dim then.
+
+In **Modern** the icons sit on a faint light fill with edges in the palette's colours, and the bars under them are green, as on the warlock's panel. The gold of the next spell, the dashes of a missing one and the amber of one running out keep their colours.
+
+### The spell list
+
+Click the panel out of a fight, or type `/flatui shaman`, for its list: every spell for the panel that you know. Tick a spell to put it on the panel and untick it to take it off. The arrows move a spell one place, Shift-click to the top or bottom, or drag a row by its grip. **Put back the first order** gives Lightning Shield, Flame Shock, Stormstrike, Earth Shock and Lava Lash, the ones you know. A spell of that order you learn later joins the panel once, in its place. **Spells on the panel**, **Move a spell earlier** and **Move a spell later** on the page do the same as the list. The order is kept for each character.
 
 ### Totem, imbue and shield buttons
 
-A row of buttons, one for each element, one for your weapon imbue and one for your shield: Searing, Strength of Earth, Mana Spring and Windfury Totem, Windfury Weapon and Lightning Shield at first. A click casts it. A right-click out of a fight puts the next one of that kind you know on the button, and the choice is kept for the character. Each shows the time left of the totem of its element you have down, of the imbue on your main hand (amber under a minute), or the charges of your shield, and is dim while it is not up. **A button for each element**, **Weapon imbue** and **Shield** turn the parts off, and **Button size** sets their size.
+**Totem, imbue and shield buttons** (on) is a row of buttons: one for each element, one for your weapon imbue and one for your shield. They start as Searing, Strength of Earth, Mana Spring and Windfury Totem, Windfury Weapon and Lightning Shield, or the first of each kind you know. A click casts it. A right-click out of a fight puts the next one of that kind you know on the button, and the choice is kept for the character.
+
+- A totem's button shows the time left of the totem of its element you have down, with a sweep over the icon.
+- The imbue's button shows the time left of the imbue on your main hand.
+- The shield's button shows its charges, with a gold dot in its corner while it is on you. In a fight, while the game hides your auras, it shows no charges.
+- A time turns amber under a minute. A button is dim and grey while its totem, imbue or shield is not up.
+
+**A button for each element**, **Weapon imbue** and **Shield** turn the parts off, and **Button size** (32 px) sets their size. In **Modern** the buttons sit on a faint light fill with edges in the palette's colours. Buttons come, go and change spell out of a fight only.
+
+`/flatui move` places the panel and the buttons with the **Shaman: priority panel** and **Shaman: totems, imbue and shield** boxes. Until you move them, they sit in the middle of the lower half of the screen, the buttons under the panel.
+
+| Command | What it does |
+| --- | --- |
+| `/flatui shaman` | Opens the spell list, out of a fight |
+| `/flatui shaman reset` | Puts back the first order |
+| `/flatui shaman test` | Shows the panel and buttons as samples for 8 seconds |
+| `/flatui shaman status` | Says what the panel and buttons show now |
 
 ## Warrior
 
-The **Warrior** page is for warriors only: a character of another class sees none of it, and its rows are greyed. It is on by default.
+The **Warrior** page is for warriors only: a character of another class sees none of it, and its rows are greyed. **Warrior tools** at the top is on by default.
 
 ### Priority panel
 
-A row of large icons, one for each spell you choose, in your order:
+**Priority panel** (on) works as the shaman's, with **Running out under** (3 s) and **Icon size** (48 px), for the warrior's spells:
 
-- **On**: Battle Shout while it is on you; Sunder Armor, Rend, Demoralizing Shout, Thunder Clap and Hamstring while they are on your target. Anyone's Sunder Armor, Demoralizing Shout and Thunder Clap count, so you do not cast them again in a group. Sunder Armor shows its stacks and stays the next to cast until it has five.
-- **Ready**: Mortal Strike, Bloodthirst, Shield Slam and Whirlwind while they are ready; dimmed with their seconds while they cool down.
-- **Usable**: Overpower, Revenge, Execute and Victory Rush light the moment the game lets you use them, and stay dim otherwise.
+- **On**: Battle Shout while it is on you; Sunder Armor, Rend, Demoralizing Shout, Thunder Clap and Hamstring while they are on your target. Anyone's Sunder Armor, Demoralizing Shout and Thunder Clap count, so you do not cast them again in a group.
+- **Building stacks**: Sunder Armor shows its stacks, with a red dashed edge, until it has five, and until then it can be the next to cast.
+- **Ready**: Mortal Strike, Bloodthirst, Shield Slam and Whirlwind while they are ready; dimmed and grey with their seconds while they cool down.
+- **Usable**: Overpower, Revenge, Execute and Victory Rush light the moment the game lets you use them, and are dimmed and grey otherwise, with their seconds while they cool down.
 - **Next to cast**: a quarter larger, with a bright gold edge.
-- **Stance each spell needs** (on): a spell that needs another stance shows its short name in red in its corner, **Bat**, **Def** or **Ber**, and is never the next to cast.
+- **Stance each spell needs** (on): a spell that needs another stance shows that stance's short name in red in its corner, **Bat**, **Def** or **Ber**, and is never the next to cast. Point at it out of a fight to see the stance it needs.
 
-**Rage bar with cost marks** (on) puts a thin rage bar under the panel with a white mark at the rage each spell on the panel costs and at Heroic Strike's, so you see what you can afford. It keeps working in a fight. Click the panel out of a fight, or type `/flatui warrior`, for its spell list.
+In a fight, while the game hides your auras, the panel counts from your own casts alone, so another warrior's Sunder Armor, Demoralizing Shout or Thunder Clap does not count then.
+
+**Rage bar with cost marks** (on) puts a thin rage bar under the panel, red, or the palette's highlight colour in **Modern**, with a white mark at the rage each spell on the panel costs and at Heroic Strike's, so you see what you can afford. It keeps working in a fight.
+
+Click the panel out of a fight, or type `/flatui warrior`, for its spell list, which works as the shaman's. **Put back the first order** gives Battle Shout, Sunder Armor, Rend, Mortal Strike, Bloodthirst, Shield Slam, Overpower, Revenge and Execute, the ones you know.
 
 ### Stance and shout buttons
 
-A row of buttons for the stances you know and Battle Shout. A click casts it. The stance you are in is lit with a gold dot and the others dim; Battle Shout shows its time left, amber under 15 seconds.
+**Stance and shout buttons** (on) is a row of buttons for the stances you know and Battle Shout. A click casts it. The stance you are in is lit with a gold dot and the others are dim. Battle Shout shows its time left, amber under 15 seconds, and is dim while it is not on you; in a fight, while the game hides your auras, it shows no time. **Stances**, **Battle Shout** and **Button size** (32 px) set the parts and their size.
+
+`/flatui move` places the panel and the buttons with the **Warrior: priority panel** and **Warrior: stances and shout** boxes.
+
+| Command | What it does |
+| --- | --- |
+| `/flatui warrior` | Opens the spell list, out of a fight |
+| `/flatui warrior reset` | Puts back the first order |
+| `/flatui warrior test` | Shows the panel, rage bar and buttons as samples for 8 seconds |
+| `/flatui warrior status` | Says what the panel, rage marks and buttons show now |
 
 ## Enemy cooldowns
 

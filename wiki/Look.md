@@ -1,4 +1,4 @@
-The **Look** group sets how Flat UI draws the whole interface: borders, backgrounds, bar fills, colours, the UI scale and the fonts. It holds two pages, **Flat UI** and **Fonts**, and what you choose here shows on every frame, bar and window that Flat UI styles.
+The **Look** group sets how Flat UI draws the whole interface: borders, backgrounds, bar fills, colours, the UI scale, how its flashes, pops and fades move, and the fonts. It holds two pages, **Flat UI** and **Fonts**, and what you choose here shows on every frame, bar and window that Flat UI styles.
 
 ![Flat UI in play](https://raw.githubusercontent.com/dismlx/flat-ui/main/media/flatui-in-play.jpg)
 
@@ -20,13 +20,23 @@ These rows are on the **General** tab.
 
 ### Motion
 
-**Motion**, under **Motion**, sets how Flat UI's flashes, pops, glows and fades move:
+**Motion**, under **Motion**, sets how Flat UI's flashes, pops and fades move:
 
 - **Full** (the default) eases them in and out, with a small spring on pops, such as a stack count going up.
-- **Calm** moves half as far and a quarter slower, with no spring.
-- **Off** shows each change at once. Flashes that only decorate, such as a button's ready flash, do not play, and the auto attack flash blinks as the game's does.
+- **Calm** has no spring. Everything but the auto attack flash and the killing blow flourish plays a quarter slower, and pops, the auto attack flash and the flourish move half as far.
+- **Off** shows each change at once. Nothing pops or springs, and proc art in the **Soft** look goes at once. **Flash when ready** on the action bars does not flash, though **Sound when ready** still plays, and the auto attack flash blinks on and off as the game's does.
 
-Proc art in the **Soft** look, the ready flash, the grey of icons on cooldown, the cooldown pulse, tracker icons fading in and out, the low health border, the auto attack flash, charge counts and the class panels follow it.
+It sets:
+
+- the fade-out of proc art while **Glow style**, on the **Proc alerts** tab of **Trackers**, is **Soft**;
+- on Flat UI's action buttons, **Flash when ready** and the flash of a button while you auto attack or shoot with Auto Shot or a wand;
+- the grey of **Grey out icon on cooldown**, under **Cooldown sweep** on the action bars, as it fades in and out;
+- tracker icons fading in and out;
+- the pop of the count on **Charges** as it goes up;
+- on the shaman's and warrior's priority panels, the next spell growing to its larger size and the pop of a stack count;
+- the killing blow flourish: with **Calm** it keeps its timing and moves half as far, and with **Off** it shows a still picture of its strike for a moment.
+
+The cooldown pulse, **Pulse the low health border** and the proc glow keep their own easing at every setting.
 
 ### Leave the game's action bars alone
 

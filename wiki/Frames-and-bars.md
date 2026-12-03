@@ -158,7 +158,7 @@ Under **Status colours** on the **Bars and pictures** tab:
 
 **Low health border** (off at first) turns the health bar border red, or the colour you pick in **Low health border colour**, while a unit is below **Low health below** (20% at first). It covers your own frame and your pet's, your party and their pets, and your raid, also in a fight, and never shows on a dead unit.
 
-- **Pulse the low health border** (off) makes the border beat softly until the member is healed. Every border on screen beats in step.
+- **Pulse the low health border** (off) makes the border beat like a heart until the member is healed: a quick rise and a slower fall, once every 0.7 seconds. Every border on screen beats in step.
 - **Also on target, focus, boss and target of target frames** (off) puts the same border on those frames and the focus target, for Execute, Hammer of Wrath, or the tank you watch on the target of target. A unit you can attack uses **Enemies below** (20% at first). A unit you can assist keeps **Low health below**.
 
 ### Player frame
@@ -272,7 +272,7 @@ The **Party and raid frames** section of the **Icons and auras** tab holds the m
 
 - **Square corner** is **Top right** at first. On party frames a right-hand corner starts the squares just left of the debuff type icon.
 - **Square size** is 6 at first, from 4 to 14. On party frames a square is at most what fits inside the health bar.
-- **Fade as one runs out** (on) fades a square over the last 3 seconds of its heal, so you see which one to cast again.
+- **Fade as one runs out** (on) fades a square smoothly over the last 3 seconds of its heal, so you see which one to cast again.
 - A square that lights as your heal lands, or is refreshed, pops briefly, so you see which frame took the heal.
 
 In a fight the game hides which of your buffs is which. A square read before the pull stays until its time runs out, while the member keeps at least as many of your buffs as then. A heal over time first cast in the fight shows its square once the fight ends.

@@ -1285,7 +1285,7 @@ def loop_over_list(f, k):
 
 
 AREAS = [
-    ("core", "Core and settings", """Config Core GiveBack Confirm TaintScan Scale Fonts Fade LayoutSpots EditModeFit LayoutText ConfigGame Options Reload
+    ("core", "Core and settings", """Config Core GiveBack Confirm TaintScan Scale Fonts Fade Motion LayoutSpots EditModeFit LayoutText ConfigGame Options Reload
         Panel ProfileSwitch ProfileShare PanelLook PanelCards PanelSamples PanelColour PanelTrust PanelSearch PanelNav
         PanelTabs PanelHome PanelPreview PanelNew WhatsNewData WhatsNew TestMode TestUnits TestHud"""),
     ("setup", "Setup", "SetupSteps SetupProfiles SetupStops Setup SetupWalk SetupWelcome SetupBars"),
@@ -1293,16 +1293,17 @@ AREAS = [
         UnitFrameHead UnitText UnitParts UnitPartyBars UnitFrameSizes UnitExtras UnitFrameSpots UnitTrail UnitBand UnitGroupMarks UnitDruidMana UnitManaRule UnitPetTarget UnitTotems UnitHots HealthColour
         PetFrameSize UnitGroupGame"""),
     ("nameplates", "Nameplates, combat text and cast bars", """Nameplates PlateThreat PlateColours PlateThreatLook PlateText
-        PlateClick PlateThreatText PlateSlip PlateOverpower PlateQuest PlateCombo PlateTarget PlateMark PlatePaint PlateSpread CombatBurst CombatTextSpells CombatText ScrollText CombatCues PetCues AvoidAnnounce KillFlourishArt KillFlourish Bars CastTime CastTicks CastRank CastDark
+        PlateClick PlateThreatText PlateSlip PlateOverpower PlateQuest PlateCombo PlateTarget PlateMark PlatePaint PlateSpread CombatBurst CombatTextSpells CombatText ScrollText CombatCues PetCues AvoidAnnounce KillFlourishArt KillFlourishClasses KillFlourish Bars CastTime CastTicks CastRank CastDark
         Interrupt CastBarSize"""),
     ("actionbars", "Action bars", """ActionBars OwnBars OwnPaint ButtonText Cooldowns CooldownLooks ButtonStates CooldownData
         ProcData Procs ProcArt ProcGlow ButtonEffects ProcTriggers BarBlock BarBlockButtons BarBlockLists Blocks"""),
     ("trackers", "Trackers and cooldowns", """Trackers TrackerSound TrackerSlots IconRow Tracking Defensives PartyCooldowns
         PartySync EnemyCooldowns Threat ThreatLook ThreatMobs HealerMana GroupTools OwnBuffs TrackerShapes TrackerKinds TrackerMarks
         TrackerShare TrackerGroup TrackerClicks Pulse Items Absorbs ResourceBarrier ChargesLook ChargesBar ChargesGame Charges PingBar
-        WarlockData WarlockDotParse WarlockDotTrack WarlockDotLearn WarlockDotMarker WarlockPanel WarlockPicker WarlockShards WarlockSummon Warlock"""),
+        WarlockData WarlockDotParse WarlockDotTrack WarlockDotLearn WarlockDotMarker WarlockPanel WarlockPicker WarlockShards WarlockSummon Warlock
+        ClassKit ClassPanel ClassButtons ClassPicker ShamanData Shaman WarriorData Warrior"""),
     ("hud", "HUD, windows, movers, chat and tooltips", """BagSort BagKey Bags BagsData BagsCategories BagsSearch BagsItems
-        BagsLayout BagsWindow BagsBank BagsSlots BagsCurrency BagsTooltip BagsOrder BagsPins BagsCustom Windows WindowTheme ThemeBand SocialTint WindowArt ItemMarks CharacterDurability CharacterThorns CharacterLook StatTips StatTipsMore HudTheme Hud MapButtons
+        BagsLayout BagsWindow BagsBank BagsSlots BagsCurrency BagsTooltip BagsOrder BagsPins BagsCustom Windows ThemePalette WindowTheme ThemeBand SocialTint WindowArt ItemMarks CharacterDurability CharacterThorns CharacterLook StatTips StatTipsMore HudTheme Hud MapButtons
         AuraTime XpStats XpBar QuestCount QuestieSkin GuideSkin GuideSkinPolestar MapText ErrorFilter ScreenText MeterClear HitTableCalc HitTable HitTableTip Chat
         ChatText ChatTips ChatLinks ChatNames ItemCompare ChatHistory SpellData SpellModel GearModel GearAvoid SpellLines GearLines GearWindow
         ItemIndex RotationData GearSearch GearButton TrinketQueue TrinketQueueWindow TrinketQueueButtons MoverOthers Movers MoversMode MoversSnap MoversParts Hide Tooltip"""),

@@ -10233,7 +10233,7 @@ local PAGES = {
 			{ choices = { { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
 				{ "fade", "Side fade" }, { "game", "Game status bar" }, { "skills", "Skills bar" }, { "targeting", "Targeting bar" } } }),
 		"Motion",
-		S("general.motion", "choice", "full", "Motion", "How Flat UI's flashes, pops, glows and fades move. Full eases them in and out, with a small spring on pops. Calm moves half as far, a little slower, with no spring. Off shows each change at once, with no movement.",
+		S("general.motion", "choice", "full", "Motion", "How Flat UI's flashes, pops and fades move. Full eases them in and out, with a small spring on pops. Calm has no spring, plays everything but the auto attack flash a quarter slower, and makes pops and that flash move half as far. Off shows each change at once, with no movement: the action bars' Flash when ready does not flash, and the auto attack flash blinks on and off.",
 			{ choices = { { "full", "Full" }, { "calm", "Calm" }, { "off", "Off" } } }),
 		"Game action bars",
 		S("general.handsOff", "bool", true, "Leave the game's action bars alone", "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload."),
@@ -12087,7 +12087,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.62" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.63" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -23473,7 +23473,7 @@ for _, P in ipairs(PROBES) do
 	check(label .. ": no violations, errors or messages", #W.violations == 0 and #W.errors == 0 and #W.out == 0, table.concat(W.violations, "|") .. table.concat(W.out, "|"))
 	end)
 end
-for _, path in ipairs({ "combattext.style", "combattext.classicColour", "combattext.classicSigns", "combattext.where", "combattext.outStyle", "combattext.speed", "combattext.classicRise", "combattext.classicTime", "combattext.classicStack", "combattext.classicCrit", "actionbars.hotkeyShow", "actionbars.hotkeyText", "actionbars.hotkeySize", "actionbars.hotkeyOwn", "actionbars.hotkeyColour", "actionbars.hotkeyPoint", "actionbars.hotkeyX", "actionbars.hotkeyY", "actionbars.nameShow", "actionbars.nameSize", "actionbars.countSize", "actionbars.textOutline", "actionbars.usableOwn", "actionbars.manaColour", "actionbars.unusableColour", "actionbars.rangeTint", "actionbars.rangeColour", "actionbars.sweep", "actionbars.sweepOwn", "actionbars.sweepAlpha", "actionbars.cdFont", "actionbars.cdGrey", "actionbars.proc", "actionbars.procColour", "actionbars.assist", "actionbars.castAnim", "actionbars.interruptAnim", "actionbars.abilityArt", "movers.presetLayout", "movers.layoutText" }) do
+for _, path in ipairs({ "combattext.style", "combattext.classicColour", "combattext.classicSigns", "combattext.where", "combattext.outStyle", "combattext.speed", "combattext.classicRise", "combattext.classicTime", "combattext.classicStack", "combattext.classicCrit", "killflourish.style", "actionbars.hotkeyShow", "actionbars.hotkeyText", "actionbars.hotkeySize", "actionbars.hotkeyOwn", "actionbars.hotkeyColour", "actionbars.hotkeyPoint", "actionbars.hotkeyX", "actionbars.hotkeyY", "actionbars.nameShow", "actionbars.nameSize", "actionbars.countSize", "actionbars.textOutline", "actionbars.usableOwn", "actionbars.manaColour", "actionbars.unusableColour", "actionbars.rangeTint", "actionbars.rangeColour", "actionbars.sweep", "actionbars.sweepOwn", "actionbars.sweepAlpha", "actionbars.cdFont", "actionbars.cdGrey", "actionbars.proc", "actionbars.procColour", "actionbars.assist", "actionbars.castAnim", "actionbars.interruptAnim", "actionbars.abilityArt", "movers.presetLayout", "movers.layoutText" }) do
 	covered[path] = true
 end
 for _, path in ipairs({
@@ -69144,7 +69144,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1941 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1942 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69607,9 +69607,27 @@ function PT.runSearchProfiles()
 		PT.ns = nil
 	end)
 
+	PT.NEW_057 = { "general.giveBack", "killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size",
+		"killflourish.sound", "trackers.classBuffs", "warlock.enabled", "warlock.dots", "warlock.spells", "warlock.earlier", "warlock.later", "warlock.lowTime", "warlock.size", "warlock.nightfall",
+		"warlock.debuffs", "warlock.marker", "warlock.plates", "warlock.skull", "warlock.shards", "warlock.shardsLow", "warlock.lifeTap", "warlock.lifeTapKeep", "warlock.lifeTapButtons",
+		"warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper", "windows.polestarSkin", "unitframes.groupGame",
+		"unitframes.raidLayout", "chat.who", "chat.whoShows", "chat.whoBnet", "chat.whoBnetColour", "chat.whoFriend", "chat.whoFriendColour", "chat.whoGuild", "chat.whoGuildColour",
+		"chat.whoGroup", "chat.whoGroupColour", "movers.leaveOthers" }
+	function PT.keepNew(W, rows)
+		local data = W.ns.WhatsNewData
+		local oldest = data[#data]
+		oldest.rows = oldest.rows or {}
+		for _, path in ipairs(rows) do
+			oldest.rows[#oldest.rows + 1] = path
+		end
+		W.ns.PanelNew.index = nil
+		W.ns.PanelNew.batch = nil
+	end
+
 	TOC.guard(function()
 		local V = PT.world({ saved = { seenVersion = "0.5.56", options = { ["general.whatsNew"] = "off" } } })
 		local ns = V.ns
+		PT.keepNew(V, PT.NEW_057)
 		ns.OpenPanel()
 		PT.ns = ns
 		local K = PT.goKit(V)
@@ -69644,8 +69662,8 @@ function PT.runSearchProfiles()
 				covered = covered or show ~= nil
 			end
 		end
-		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 15 and beside and overs == 5 and not covered
-			and #PT.byText(V, "Show me") == 15, shows .. " " .. overs)
+		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 17 and beside and overs == 5 and not covered
+			and #PT.byText(V, "Show me") == 17, shows .. " " .. overs)
 		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 1, tostring(clear) .. " " .. plays)
 		local ground = K.row("Ground markers  New", true)
 		PT.press(V, PT.control(ground))
@@ -69725,7 +69743,7 @@ function PT.runSearchProfiles()
 		local same0 = PT.world()
 		local first = PT.world({ firstStart = true })
 		check("new: a login at the same version and a new install save no newFrom", same0.env.FlatUIDB.newFrom == nil and (first.env.FlatUIDB == nil or first.env.FlatUIDB.newFrom == nil))
-		local again = PT.world(from("0.5.57", { saved = { newFrom = "0.5.55" } }))
+		local again = PT.world(from("0.5.58", { saved = { newFrom = "0.5.55" } }))
 		check("new: a second update while marks remain keeps the older from", again.env.FlatUIDB.newFrom == "0.5.55" and again.env.FlatUIDB.seenVersion == TOC.Version,
 			tostring(again.env.FlatUIDB.newFrom))
 
@@ -69747,8 +69765,9 @@ function PT.runSearchProfiles()
 			end
 			if data[index + 1] and not ns.WhatsNew.Newer(section.version, data[index + 1].version) then ordered = false end
 		end
-		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, windows.palette is in 0.5.60 and killflourish.enabled in 0.5.57",
-			allSettings and ordered and #data == 6 and has("0.5.60", "windows.palette") and has("0.5.57", "killflourish.enabled") and not has("0.5.57", "panel.newMarks"), joined(versions))
+		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, windows.palette is in 0.5.60 and grouptools.ground in 0.5.58",
+			allSettings and ordered and #data == 6 and has("0.5.60", "windows.palette") and has("0.5.58", "grouptools.ground") and not has("0.5.58", "windows.palette"), joined(versions))
+		PT.keepNew(W, PT.NEW_057)
 
 		ns.OpenPanel()
 		PT.goPage(W, "chatText")
@@ -69783,7 +69802,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -69801,7 +69820,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -69818,7 +69837,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 124 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 125 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -70011,9 +70030,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "124 new settings")[1]
+		local link = PT.byText(H, "79 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 124 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 79 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -72711,7 +72730,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1938 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1939 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -72880,7 +72899,7 @@ function PT.runSetup()
 			end
 			return frame
 		end
-		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.57" } }) do
+		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.58" } }) do
 			pcall(W.ns[pair[1]], pair[2])
 		end
 		W.flush()
@@ -72910,7 +72929,7 @@ function PT.runSetup()
 		for _, fs in ipairs(titles) do
 			words[#words + 1] = tostring(fs.text) .. (TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" and " grey" or "")
 		end
-		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.57",
+		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.58",
 			table.concat(words, "|"))
 		check("own titles: no error or violation in those windows through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	end)

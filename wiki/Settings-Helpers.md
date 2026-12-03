@@ -2,7 +2,7 @@ Every setting of the **Helpers** group of the options window, 106 in all, with i
 
 Pages: [Errands](#errands) · [Quest lines](#quest-lines) · [Drink and health macros](#drink-and-health-macros) · [Consumables bar](#consumables-bar) · [Mount key](#mount-key) · [World and cursor](#world-and-cursor)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.62.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
 
 ## Errands
 

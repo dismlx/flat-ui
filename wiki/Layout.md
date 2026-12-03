@@ -154,7 +154,7 @@ Next to that mover:
 - While that addon keeps anything for one of its movers for the game's windows, Flat UI leaves to it every game window that can open at the left of the screen, whether that mover holds the window or not: those windows get no title bar, corner grip, size or place from Flat UI, and are listed as "Game windows".
 - Flat UI's own windows, such as its bag window, keep a size that addon gives them. The game's bag and bank windows stay hidden while Flat UI's bags show in their place, so the place and size that addon gives them do not show; `/flatui status` says so and does not list them as left to it.
 - The bar block lays out its other bars without a bar that addon holds, and turns no such bar on in the game's options. A button of a bar held there counts for its whole bar.
-- A part of a unit frame, such as the target's cast bar, is left to it when that addon moves the part or the unit frame it hangs on: Flat UI does not place the part and gives it no box.
+- A part of a unit frame, such as the target's cast bar, is left to it only when that addon moves the part itself: Flat UI then does not place the part and gives it no box. When that addon moves, sizes, hides or fades the unit frame the part hangs on, the part keeps its box, and Flat UI places it from that frame wherever that addon puts it.
 - A ready-made look, **Starcaller** too, leaves out the spots of those frames, and turns on no action bar that addon places.
 - The other frames are placed by Flat UI as before.
 

@@ -297,13 +297,19 @@ Type `/flatui announce` to see where the lines go now, or why nothing is sent, w
 
 ### Killing blow flourish tab
 
-**Killing blow flourish** (off) plays a short soul harvest when you, your pet or your damage over time kill an enemy you were fighting:
+**Killing blow flourish** (off) plays a short flourish in your class's style over the enemy's portrait when you, your pet or your damage over time kill an enemy you were fighting. **Class flourish** picks another class's.
 
-- the enemy's portrait darkens under a faint skull, and a crimson line on its health bar is pulled into it;
-- a violet bloom swells, a crimson ring spreads and a crackle flickers once, at a different angle each time;
-- the enemy's soul gathers, writhes and drifts along your frames to your portrait, where it fades with a soft glow and two sparks.
+- **Warrior**: a heavy blade arc chops down through the portrait, a shock rolls out wide and low along the ground, and grit flies off.
+- **Paladin**: a pillar of light falls onto the portrait, a cross of light flares where it lands, and a ring settles round the portrait and lingers.
+- **Hunter**: a mark closes in on the portrait, an arrow flies in from your side and thuds home, and the mark snaps tight.
+- **Rogue**: two blades cross in an X over the portrait, a glint flashes where they meet, and the mark goes in a puff of smoke.
+- **Priest**: a halo lights above the portrait, a soft light washes over it, and motes of light rise and fade.
+- **Shaman**: a forked bolt strikes the portrait, the hit crackles, and a shock ring rolls out along the ground.
+- **Mage**: ice shards snap into a frost crystal over the portrait, hold for a moment, then shatter outward in a ring of frost and a cold mist.
+- **Warlock**: the soul harvest. The enemy's portrait darkens under a faint skull, and a crimson line on its health bar is pulled into it; a violet bloom swells, a crimson ring spreads and a crackle flickers once, at a different angle each time; then the enemy's soul gathers, writhes and drifts along your frames to your portrait, where it fades with a soft glow and two sparks.
+- **Druid**: three claws rake down across the portrait, then leaves whirl out from the wound and drift down.
 
-It lasts under a second and a half. By the target frame it stays under your cast bar and in the lowest quarter of the screen, so the middle of the screen, where your character stands, stays clear. Where there is not room for it at full size by the target frame, it plays smaller at its own spot, which `/flatui move` places, and its soul flies to your portrait wherever that is. It keeps clear of the chat window.
+Each lasts under a second and a half and plays at the same place and size, with the same sound. By the target frame it stays under your cast bar and in the lowest quarter of the screen, so the middle of the screen, where your character stands, stays clear. Where there is not room for it at full size by the target frame, it plays smaller at its own spot, which `/flatui move` places, and the warlock's soul still flies to your portrait wherever that is. It keeps clear of the chat window.
 
 **When it plays**
 
@@ -315,14 +321,17 @@ It lasts under a second and a half. By the target frame it stays under your cast
 
 **Rows**
 
-- **Shard trail on Drain Soul kills** (on, warlocks only): when a kill during Drain Soul, within half a second after it, or within 5 seconds of your Shadowburn gives you a Soul Shard, the soul turns crimson as it flies and lands on your shard count, which glows with a small +1. The flourish never waits for your bags: a shard counted a little late shows as a short brand on the count, and one counted too late, or none at all (a grey mob or full bags), shows nothing extra. It needs a Flat UI shard count on screen, such as the **Soul Shard** tracker.
+- **Shard trail on Drain Soul kills** (on, warlocks only, with the warlock's flourish): when a kill during Drain Soul, within half a second after it, or within 5 seconds of your Shadowburn gives you a Soul Shard, the soul turns crimson as it flies and lands on your shard count, which glows with a small +1. The flourish never waits for your bags: a shard counted a little late shows as a short brand on the count, and one counted too late, or none at all (a grey mob or full bags), shows nothing extra. It needs a Flat UI shard count on screen, such as the **Soul Shard** tracker.
 - **Enemy players** (off): also plays it for enemy players you kill.
-- **Small flourish for kills off your target** (on): a smaller harvest at its own spot, between your player and target frames at first, when something you are not targeting dies to you, such as a mob carrying your damage over time. Move it with the **Killing blow flourish** box in `/flatui move`. Only enemies Flat UI saw as your target or with a nameplate count.
+- **Small flourish for kills off your target** (on): a smaller flourish at its own spot, between your player and target frames at first, when something you are not targeting dies to you, such as a mob carrying your damage over time. Move it with the **Killing blow flourish** box in `/flatui move`. Only enemies Flat UI saw as your target or with a nameplate count.
 - **Skip grey mobs** (off): no flourish for enemies too low to give experience. Grey mobs never get the shard trail, as they give no shard.
-- **Size** (100%, from 60% to 140%): scales the harvest. By the target frame it still never climbs above your cast bar.
-- **Sound** (**None**): plays as the ring spreads, at most once every 2 seconds, and once as you pick it.
+- **Class flourish** (**Your class**): whose flourish plays. **Your class** plays your own class's; a class from the list plays that class's in its place, such as **Warlock** for the soul harvest. It plays once as you pick it, out of combat, while the options window fades for 2 seconds so you can see it; a click on the window brings it back. With test mode on, the window stays and test mode plays the new one at once.
+- **Size** (100%, from 60% to 140%): scales the flourish. By the target frame it still never climbs above your cast bar.
+- **Sound** (**None**): plays as the flourish strikes, at most once every 2 seconds, and once as you pick it.
 
-With **Theme** at **Flat** it plays plainer, with no darkening, skull or crackle, in your class colour. In **Modern** a warlock gets violet and crimson, and other classes their class colour in place of violet. An elite, rare or boss gets a second crimson ring.
+Each plays in its own class's colours: in **Modern** that class's palette, whatever **Palette** is picked, and in **Flat** the game's class colour, plainer, with no darkening behind the portrait. The priest's class colour is white, so in **Flat** the priest's takes the ivory of the **Priest** palette. The warlock's keeps its violet and crimson in **Modern**, from the palette in use, and plays with no skull or crackle in **Flat**. Each class has its own extra piece for an elite, rare or boss, such as a second shock ring for the warrior's or a second crimson ring for the warlock's.
+
+It follows **Motion** on the **Flat UI** page: **Calm** moves each part half as far in the same time, with no flicker, and the soul's arc is half as high; **Off** shows a still picture of the strike for a moment, with nothing moving or flying.
 
 ## Moving and trying the numbers
 
@@ -336,8 +345,8 @@ With **Theme** at **Flat** it plays plainer, with no darkening, skull or crackle
 To see your settings without a fight:
 
 - `/flatui combat test` shows sample numbers for you, over your target and over friendly units, then plays one quiet round of the alerts. Target an enemy with a nameplate to see the numbers over it. With **Your interrupts** on, it also shows "Interrupted" once.
-- [Test mode](Test-mode) sends sample numbers and alerts while it runs, and plays the killing blow flourish every 3 seconds while it is on.
-- `/flatui flourish`, or **Show me** beside its rows in **#new**, plays the killing blow flourish once, on your target frame while it shows, and with the shard trail every other time for a warlock.
+- [Test mode](Test-mode) sends sample numbers and alerts while it runs, and plays the killing blow flourish of your class, or the one picked, every 3 seconds while it is on. A change of **Class flourish** while it runs plays the new one at once.
+- `/flatui flourish`, or **Show me** beside its rows in **#new**, plays the killing blow flourish once, on your target frame while it shows, and with the shard trail every other time for a warlock with the warlock's flourish. `/flatui flourish mage`, or any other class, plays that class's once and leaves **Class flourish** as it is.
 - The picture above the rows of each tab follows every change.
 
 ## When something looks wrong
@@ -364,8 +373,8 @@ To see your settings without a fight:
 | `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
 | `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with a defensive, an interrupt, a lockout and a grounding line while those rows are on |
 | `/flatui announce trace` | Writes a short line in your own chat window for each step of a Grounding Totem announce, its effect on you and your party too, and why a line was or was not sent, until you type it again |
-| `/flatui flourish` | Plays the killing blow flourish once as a sample, out of combat |
-| `/flatui status` | Counts the numbers shown, your interrupts, the lines announced and the killing blow flourishes played, and says what stops a part |
+| `/flatui flourish [class]` | Plays the killing blow flourish once as a sample, out of combat; name a class, such as `mage`, to see its flourish |
+| `/flatui status` | Counts the numbers shown, your interrupts, the lines announced and the killing blow flourishes played, names the flourish that plays, and says what stops a part |
 
 See [Commands](Commands) for every command, and [Combat](Combat) for the rest of the **Combat** group.
 
