@@ -1,21 +1,22 @@
 local ADDON_NAME, ns = ...
 
-local A = { pieces = {}, list = {}, angle = 0, token = 0, restUntil = 0 }
+local A = { pieces = {}, list = {}, sets = {}, CHOREO = {}, angle = 0, token = 0, restUntil = 0 }
 ns.KillFlourishArt = A
 
 local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 local K = {
 	GLOW = MEDIA .. "Glow.tga", STAR = MEDIA .. "Star.tga", RING = MEDIA .. "Ring.tga", SHADOW = MEDIA .. "Shadow.tga", SOFT = MEDIA .. "Soft.tga",
 	BURST = MEDIA .. "LightningBurst.tga", SPENT = MEDIA .. "LightningSpent.tga", WISP = MEDIA .. "SoulWisp.tga",
+	SLASH = MEDIA .. "Slash.tga", SHARD = MEDIA .. "Shard.tga", BOLT = MEDIA .. "Bolt.tga", ARROW = MEDIA .. "Arrow.tga",
+	RINGFINE = MEDIA .. "RingFine.tga", ARCS = MEDIA .. "LightningArcs.tga", WHITE = "Interface\\Buttons\\WHITE8X8",
 	SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", FONT = "NumberFontNormalLarge",
 	LAUNCH = 0.42, LAND = 1.12, END = 1.40, BIND_END = 1.55, LATE = 1.20, REST = 0.25, MIN = 0.01, SPARE = 0.05,
 	SMALL_SHIFT = 0.06, SMALL_PACE = 0.75, CRACKLE_SMALL = 0.7, FLAT_GLOW = 0.8, FLAT_PLAIN = 0.6,
-	ANGLES = { -24, 9, -8, 22 }, STRATA = "MEDIUM", LEVEL = 40, PLUS = "+1", PLUS_SIZE = 15, PLUS_GAP = 2, PLUS_RISE = 6,
-	TIP_WHITE = 0.45, DEEP = 0.75, LEG = 0.3 / 0.7,
+	ANGLES = { -24, 9, -8, 22 }, TILTS = { -10, 6, -4, 10 }, STRATA = "MEDIUM", LEVEL = 40, PLUS = "+1", PLUS_SIZE = 15, PLUS_GAP = 2, PLUS_RISE = 6,
+	TIP_WHITE = 0.45, GLOW_WHITE = 0.30, SPARK_WHITE = 0.85, BASE = 0.70, EDGE_KEEP = 0.4, EDGE_GREY = 0.372, DEEP = 0.75, LEG = 0.3 / 0.7,
+	STILL = 0.6, CALM = 0.5, SHADE = "07060A",
 }
 A.K = K
-
-local VIOLET = { main = true, tip = true, deep = true }
 
 local function Step(kind, from, to, t0, t1, phase, smooth, extra)
 	local step = { kind = kind, from = from, to = to, t0 = t0, t1 = t1, phase = phase, smooth = smooth }
@@ -23,6 +24,13 @@ local function Step(kind, from, to, t0, t1, phase, smooth, extra)
 		step[key] = value
 	end
 	return step
+end
+A.Step = Step
+
+function A.Hush(fadeFrom, fadeTo)
+	return { id = "hush", file = K.SHADOW, layer = "BACKGROUND", sub = 0, blend = "BLEND", role = "shadow", width = 2.4, height = 1.6, unit = "p", at = "face",
+		only = "target", dark = true, still = { 0.55 }, groups = { { set = "start", steps = {
+			Step("alpha", 0, 0.55, 0, 0.12, 1, "OUT"), Step("alpha", 0.55, 0, fadeFrom, fadeTo, 2, "IN") } } } }
 end
 
 local function Echo(id, size, alpha, delay, only)
@@ -44,13 +52,11 @@ local function Spark(id, side)
 end
 
 local PIECES = {
-	{ id = "hush", file = K.SHADOW, layer = "BACKGROUND", sub = 0, blend = "BLEND", role = "shadow", width = 2.4, height = 1.6, unit = "p", at = "face",
-		only = "target", dark = true, groups = { { set = "start", steps = {
-			Step("alpha", 0, 0.55, 0, 0.12, 1, "OUT"), Step("alpha", 0.55, 0, 0.70, 1.00, 2, "IN") } } } },
+	A.Hush(0.70, 1.00),
 	{ id = "sever", file = K.SOFT, layer = "BORDER", sub = 0, blend = "ADD", role = "sever", height = 0.12, unit = "bar", at = "bar", only = "target",
 		plain = true, groups = { { set = "start", steps = {
-			Step("alpha", 0, 0.9, 0, 0.04, 1), Step("scalex", 1, 0.05, 0.04, 0.30, 1, "IN"), Step("alpha", 0.9, 0, 0.30, 0.36, 2) } } } },
-	{ id = "bloom", file = K.GLOW, layer = "ARTWORK", sub = 0, blend = "ADD", role = "main", size = 1.6, unit = "p", at = "face", glow = true,
+			Step("alpha", 0, 0.9, 0, 0.04, 1), Step("scalex", 1, 0.05, 0.04, 0.30, 1, "IN", { origin = "SIDE" }), Step("alpha", 0.9, 0, 0.30, 0.36, 2) } } } },
+	{ id = "bloom", file = K.GLOW, layer = "ARTWORK", sub = 0, blend = "ADD", role = "main", size = 1.6, unit = "p", at = "face", glow = true, still = { 0.6 },
 		groups = { { set = "start", steps = {
 			Step("alpha", 0, 0.85, 0.08, 0.18, 1, "OUT"), Step("scale", 0.6, 1.15, 0.08, 0.38, 1, "OUT"), Step("alpha", 0.85, 0, 0.40, 0.75, 2) } } } },
 	{ id = "rend", file = K.RING, layer = "ARTWORK", sub = 1, blend = "ADD", role = "rend", size = 1.0, unit = "p", at = "face", glow = true, plain = true,
@@ -58,10 +64,10 @@ local PIECES = {
 	{ id = "rend2", file = K.RING, layer = "ARTWORK", sub = 1, blend = "ADD", role = "crimson", size = 1.0, unit = "p", at = "face", glow = true, plain = true,
 		only = "target", elite = true, groups = { { set = "start", steps = {
 			Step("scale", 0.5, 2.0, 0.22, 0.72, 1, "OUT"), Step("alpha", 0.9, 0, 0.22, 0.72, 1, "IN") } } } },
-	{ id = "crackle", file = K.BURST, layer = "ARTWORK", sub = 2, blend = "ADD", role = "tip", size = 1.3, unit = "p", at = "face", dark = true, crackle = true,
+	{ id = "crackle", file = K.BURST, layer = "ARTWORK", sub = 2, blend = "ADD", role = "tip", size = 1.3, unit = "p", at = "face", dark = true, crackle = true, spin = true,
 		groups = { { set = "start", steps = {
-			Step("alpha", 0, 1, 0.14, 0.18, 1), Step("scale", 0.9, 1.1, 0.14, 0.18, 1), Step("alpha", 1, 0.2, 0.18, 0.23, 2),
-			Step("alpha", 0.2, 0.8, 0.23, 0.27, 3), Step("alpha", 0.8, 0, 0.27, 0.37, 4) } } } },
+			Step("alpha", 0, 1, 0.14, 0.18, 1), Step("scale", 0.9, 1.1, 0.14, 0.18, 1), Step("alpha", 1, 0.2, 0.18, 0.23, 2, nil, { calm = { 1, 0.9 } }),
+			Step("alpha", 0.2, 0.8, 0.23, 0.27, 3, nil, { calm = { 0.9, 0.8 } }), Step("alpha", 0.8, 0, 0.27, 0.37, 4, nil, { calm = { 0.8, 0 } }) } } } },
 	Echo("echo3", 0.30, 0.18, 0.15, "target"),
 	Echo("echo2", 0.42, 0.35, 0.10, "target"),
 	Echo("echo1", 0.55, 0.55, 0.05),
@@ -78,7 +84,7 @@ local PIECES = {
 			Step("alpha", 0, 1, K.LAUNCH, 0.80, 1),
 			Step("fly", 0, 0, K.LAUNCH, K.LAND, 1, "IN_OUT"),
 			Step("alpha", 1, 0, K.LAND, K.LAND + 0.06, 2) } } } },
-	{ id = "wisp", file = K.WISP, layer = "OVERLAY", sub = 1, blend = "ADD", role = "spark", size = 0.7, unit = "p", at = "face",
+	{ id = "wisp", file = K.WISP, layer = "OVERLAY", sub = 1, blend = "ADD", role = "spark", size = 0.7, unit = "p", at = "face", still = { 1 },
 		groups = {
 			{ set = "start", steps = { Step("alpha", 0, 1, 0.30, K.LAUNCH, 1), Step("scale", 0.4, 1, 0.30, K.LAUNCH, 1, "OUT") } },
 			{ set = "start", steps = { Step("turn", -200, -200, 0.30, K.LAND, 1, "NONE") } },
@@ -88,7 +94,7 @@ local PIECES = {
 				Step("alpha", 1, 0, K.LAND, K.LAND + 0.06, 2) } },
 		} },
 	{ id = "mark", file = K.SKULL, layer = "OVERLAY", sub = 3, blend = "BLEND", role = "skull", size = 0.55, unit = "p", at = "face", only = "target", dark = true,
-		groups = { { set = "start", steps = {
+		still = { 0.6 }, groups = { { set = "start", steps = {
 			Step("scale", 1.35, 1, 0.10, 0.28, 1, "OUT"), Step("alpha", 0, 0.6, 0.10, 0.22, 1), Step("alpha", 0.6, 0, 0.70, 1.00, 2) } } } },
 	{ id = "feedGlow", file = K.GLOW, layer = "ARTWORK", sub = 0, blend = "ADD", role = "main", size = 1.4, unit = "p", at = "feed", glow = true,
 		groups = {
@@ -99,18 +105,20 @@ local PIECES = {
 		groups = { { set = "feed", steps = { Step("alpha", 0.7, 0, K.LAND, K.END, 1), Step("scale", 1, 1.3, K.LAND, K.END, 1) } } } },
 	Spark("spark1", -1),
 	Spark("spark2", 1),
-	{ id = "bindRing", file = K.RING, layer = "ARTWORK", sub = 1, blend = "ADD", role = "bind", size = 1.0, unit = "p2", at = "bind", glow = true,
+	{ id = "bindRing", file = K.RING, layer = "ARTWORK", sub = 1, blend = "ADD", role = "bind", size = 1.0, unit = "p2", at = "bind", glow = true, still = { 0.6 },
 		groups = { { set = "bind", steps = { Step("scale", 0.5, 1.4, K.LAND, 1.42, 1, "OUT"), Step("alpha", 0.9, 0, K.LAND, 1.42, 1) } } } },
-	{ id = "bindGlow", file = K.GLOW, layer = "ARTWORK", sub = 0, blend = "ADD", role = "tip", size = 1.2, unit = "p2", at = "bind", glow = true,
+	{ id = "bindGlow", file = K.GLOW, layer = "ARTWORK", sub = 0, blend = "ADD", role = "tip", size = 1.2, unit = "p2", at = "bind", glow = true, still = { 0.8 },
 		groups = { { set = "bind", steps = { Step("alpha", 0, 0.8, K.LAND, 1.20, 1), Step("alpha", 0.8, 0, 1.20, 1.52, 2) } } } },
-	{ id = "bindStar", file = K.STAR, layer = "OVERLAY", sub = 2, blend = "ADD", role = "spark", size = 0.6, unit = "p2", at = "bind",
+	{ id = "bindStar", file = K.STAR, layer = "OVERLAY", sub = 2, blend = "ADD", role = "spark", size = 0.6, unit = "p2", at = "bind", still = { 0.8 },
 		groups = { { set = "bind", steps = { Step("turn", 45, 45, K.LAND, 1.48, 1), Step("alpha", 1, 0, K.LAND, 1.48, 1) } } } },
-	{ id = "plus", text = true, role = "spark", at = "plus",
+	{ id = "plus", text = true, role = "spark", at = "plus", still = { 1 },
 		groups = {
 			{ set = "bind", steps = { Step("alpha", 0, 1, K.LAND, 1.20, 1), Step("alpha", 1, 0, 1.35, K.BIND_END, 2) } },
 			{ set = "bind", steps = { Step("move", 0, K.PLUS_RISE, K.LAND, K.BIND_END, 1, "OUT") } },
 		} },
 }
+
+A.CHOREO.WARLOCK = { name = "soul harvest", hit = 0.12, ends = K.END, pieces = PIECES }
 
 local function Now()
 	local ok, now = pcall(GetTime)
@@ -119,6 +127,12 @@ end
 
 local function Rgb(hex)
 	return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+end
+
+local function Amount()
+	local motion = ns.Motion
+	local calm = type(motion) == "table" and type(motion.CALM) == "table" and motion.CALM.amount or nil
+	return ns.Finite(calm) and calm or K.CALM
 end
 
 local function Fly(group, step)
@@ -138,6 +152,21 @@ local function Fly(group, step)
 	return { { anim = first, step = Step("leg1", 0, 0, step.t0, mid, step.phase, "IN") }, { anim = second, step = Step("leg2", 0, 0, mid, step.t1, step.phase, "OUT") } }
 end
 
+local function Curve(group, step)
+	if A.path then
+		local path = group:CreateAnimation("Path")
+		pcall(path.SetCurveType, path, "SMOOTH")
+		local points = {}
+		for index = 1, #step.points do
+			local point = path:CreateControlPoint()
+			pcall(point.SetOrder, point, index)
+			points[index] = point
+		end
+		return { { anim = path, step = step, points = points } }
+	end
+	return { { anim = group:CreateAnimation("Translation"), step = step } }
+end
+
 local function PathWorks(frame)
 	local ok, works = pcall(function()
 		local probe = frame:CreateAnimationGroup()
@@ -149,24 +178,19 @@ local function PathWorks(frame)
 end
 
 local function Animation(group, step)
-	if step.kind == "fly" then
+	local kind = step.kind
+	if kind == "fly" then
 		return Fly(group, step)
+	elseif kind == "curve" then
+		return Curve(group, step)
 	end
 	local anim
-	if step.kind == "alpha" then
+	if kind == "alpha" then
 		anim = group:CreateAnimation("Alpha")
-	elseif step.kind == "scale" or step.kind == "scalex" then
+	elseif kind == "scale" or kind == "scalex" or kind == "scaley" then
 		anim = group:CreateAnimation("Scale")
-		if step.kind == "scale" then
-			anim:SetScaleFrom(step.from, step.from)
-			anim:SetScaleTo(step.to, step.to)
-		else
-			anim:SetScaleFrom(step.from, 1)
-			anim:SetScaleTo(step.to, 1)
-		end
-	elseif step.kind == "turn" then
+	elseif kind == "turn" then
 		anim = group:CreateAnimation("Rotation")
-		anim:SetDegrees(step.from)
 	else
 		anim = group:CreateAnimation("Translation")
 	end
@@ -200,6 +224,18 @@ local function Group(region, def)
 	return { group = group, set = def.set, launch = def.launch, entries = entries, orders = #phases }
 end
 
+local function Arrive(def)
+	local x, y = 0, 0
+	for _, groupDef in ipairs(def.groups) do
+		for _, step in ipairs(groupDef.steps) do
+			if step.kind == "move" and step.arrive then
+				x, y = x + step.from, y + step.to
+			end
+		end
+	end
+	return { x, y }
+end
+
 local function Piece(frame, def)
 	local region
 	if def.text then
@@ -218,7 +254,7 @@ local function Piece(frame, def)
 		region:SetBlendMode(def.blend)
 	end
 	region:SetAlpha(0)
-	local piece = { def = def, region = region, groups = {} }
+	local piece = { def = def, region = region, groups = {}, arrive = Arrive(def) }
 	for _, groupDef in ipairs(def.groups) do
 		local made = Group(region, groupDef)
 		if made.launch then
@@ -234,16 +270,9 @@ local function Piece(frame, def)
 	return piece
 end
 
-function A.Built()
-	return A.F ~= nil
-end
-
-function A.Build()
+local function Frame()
 	if A.F then
-		return true
-	end
-	if InCombatLockdown() then
-		return false
+		return A.F
 	end
 	local frame = CreateFrame("Frame", nil, UIParent)
 	ns.Own[frame] = true
@@ -253,15 +282,60 @@ function A.Build()
 	frame:EnableMouse(false)
 	frame:Hide()
 	A.path = PathWorks(frame)
-	for _, def in ipairs(PIECES) do
+	A.F = frame
+	return frame
+end
+
+function A.Has(token)
+	return type(token) == "string" and A.CHOREO[token] ~= nil
+end
+
+function A.Name(token)
+	local choreo = A.Has(token) and A.CHOREO[token] or nil
+	return choreo and choreo.name or nil
+end
+
+function A.Hit(ctx)
+	if type(ctx) ~= "table" or ctx.still then
+		return 0
+	end
+	local choreo = A.Has(ctx.token) and A.CHOREO[ctx.token] or nil
+	return choreo and choreo.hit or 0
+end
+
+function A.Built(token)
+	return A.F ~= nil and type(token) == "string" and A.sets[token] ~= nil
+end
+
+function A.Build(token)
+	if not A.Has(token) then
+		return false
+	end
+	if A.Built(token) then
+		return true
+	end
+	if InCombatLockdown() then
+		return false
+	end
+	local frame = Frame()
+	local set = { list = {}, pieces = {} }
+	for _, def in ipairs(A.CHOREO[token].pieces) do
 		local piece = Piece(frame, def)
 		if piece then
-			A.pieces[def.id] = piece
-			A.list[#A.list + 1] = piece
+			set.pieces[def.id] = piece
+			set.list[#set.list + 1] = piece
 		end
 	end
-	A.F = frame
+	A.sets[token] = set
 	return true
+end
+
+local function Use(token)
+	local set = A.sets[token]
+	if set then
+		A.list, A.pieces, A.style = set.list, set.pieces, token
+	end
+	return set
 end
 
 function A.Map(small)
@@ -275,22 +349,67 @@ function A.Map(small)
 	end
 end
 
-function A.Palette(dark, warlock)
+local function Whiter(colour, by)
+	return { colour[1] + (1 - colour[1]) * by, colour[2] + (1 - colour[2]) * by, colour[3] + (1 - colour[3]) * by }
+end
+
+local function Times(colour, by)
+	return { colour[1] * by, colour[2] * by, colour[3] * by }
+end
+
+local function Copy(colour)
+	return { colour[1], colour[2], colour[3] }
+end
+
+local function Fine(colour)
+	return type(colour) == "table" and ns.Finite(colour[1]) and ns.Finite(colour[2]) and ns.Finite(colour[3])
+end
+
+local function GameColour(token)
+	if type(ns.GameClassRGB) ~= "function" then
+		return nil
+	end
+	local colour = { ns.GameClassRGB(token) }
+	return Fine(colour) and colour or nil
+end
+
+local function WarlockPalette(dark)
 	local colours = {}
 	for role, hex in pairs(ns.ThemeFlourish(dark == true)) do
 		colours[role] = { Rgb(hex) }
 	end
-	if dark and warlock then
+	if dark then
 		return colours
 	end
-	local r, g, b = ns.ClassColour()
-	if not (ns.Finite(r) and ns.Finite(g) and ns.Finite(b)) then
+	local colour = GameColour("WARLOCK") or { ns.ClassColour() }
+	if not Fine(colour) then
 		return colours
 	end
-	colours.main = { r, g, b }
-	colours.tip = { r + (1 - r) * K.TIP_WHITE, g + (1 - g) * K.TIP_WHITE, b + (1 - b) * K.TIP_WHITE }
-	colours.deep = { r * K.DEEP, g * K.DEEP, b * K.DEEP }
+	colours.main = colour
+	colours.tip = Whiter(colour, K.TIP_WHITE)
+	colours.deep = Times(colour, K.DEEP)
 	return colours
+end
+
+local function ClassPalette(dark, token)
+	local p = type(ns.ThemeClassPalette) == "function" and ns.ThemeClassPalette(token) or nil
+	local tool = p and type(p.tool) == "table" and p.tool or nil
+	if dark and tool and Fine(p.accent) and Fine(p.rim) and Fine(tool.glow) and Fine(tool.ringBase) and Fine(tool.edge) then
+		local shadow = type(p.flourish) == "table" and type(p.flourish.shadow) == "string" and p.flourish.shadow or K.SHADE
+		return { main = Copy(p.accent), tip = Whiter(p.accent, K.TIP_WHITE), glow = Copy(tool.glow), spark = Copy(p.rim), deep = Copy(tool.ringBase),
+			smoke = Copy(tool.edge), shadow = { Rgb(shadow) } }
+	end
+	local colour = GameColour(token) or (p and Fine(p.accent) and Copy(p.accent)) or { 1, 1, 1 }
+	local keep, grey = K.EDGE_KEEP, K.EDGE_GREY
+	return { main = colour, tip = Whiter(colour, K.TIP_WHITE), glow = Whiter(colour, K.GLOW_WHITE), spark = Whiter(colour, K.SPARK_WHITE), deep = Times(colour, K.BASE),
+		smoke = { colour[1] * keep + grey, colour[2] * keep + grey, colour[3] * keep + grey }, shadow = { Rgb(K.SHADE) } }
+end
+
+function A.Palette(dark, token)
+	if token ~= "WARLOCK" and A.Has(token) then
+		return ClassPalette(dark, token)
+	end
+	return WarlockPalette(dark)
 end
 
 local function Wanted(piece, ctx)
@@ -352,6 +471,41 @@ local function Unit(ctx, unit)
 	return ctx.P
 end
 
+local function Pose(def, ctx)
+	local flip = def.lean == true and ctx.lean == -1
+	local even = A.angle % 2 == 0
+	if (def.mirror == "even" and even) or (def.mirror == "odd" and not even) then
+		flip = not flip
+	end
+	return { tilt = def.tilt and K.TILTS[A.angle] or 0, flip = flip, calm = ctx.calm and Amount() or nil }
+end
+
+local function Turned(x, y, pose)
+	if pose.tilt ~= 0 then
+		local r = math.rad(pose.tilt)
+		local c, s = math.cos(r), math.sin(r)
+		x, y = x * c - y * s, x * s + y * c
+	end
+	if pose.flip then
+		x = -x
+	end
+	return x, y
+end
+
+local function Angle(def, pose, still)
+	local angle
+	if still and ns.Finite(still[3]) then
+		angle = still[3]
+	else
+		angle = (def.angle or 0) + (def.spin and K.ANGLES[A.angle] or 0)
+	end
+	angle = angle + pose.tilt
+	if pose.flip then
+		angle = -angle
+	end
+	return angle
+end
+
 local function Place(piece, ctx, spot)
 	local def, region = piece.def, piece.region
 	region:ClearAllPoints()
@@ -359,42 +513,107 @@ local function Place(piece, ctx, spot)
 		region:SetPoint("BOTTOM", A.F, "BOTTOMLEFT", spot.x, spot.top + K.PLUS_GAP)
 		return
 	end
-	region:SetPoint("CENTER", A.F, "BOTTOMLEFT", spot.x, spot.y)
 	if def.unit == "bar" then
+		region:SetPoint("CENTER", A.F, "BOTTOMLEFT", spot.x, spot.y)
 		region:SetSize(spot.w, ctx.P * def.height)
 		return
 	end
+	local pose = Pose(def, ctx)
+	local still = ctx.still and def.still or nil
 	local unit = Unit(ctx, def.unit)
-	region:SetSize(unit * (def.width or def.size), unit * (def.height or def.size))
+	local grow = still and ns.Finite(still[2]) and still[2] or 1
+	local share = ctx.still and 1 or pose.calm and (1 - pose.calm) or 0
+	local off = def.off
+	local x, y = (off and off[1] or 0) + piece.arrive[1] * share, (off and off[2] or 0) + piece.arrive[2] * share
+	x, y = Turned(x, y, pose)
+	region:SetPoint("CENTER", A.F, "BOTTOMLEFT", spot.x + x * unit, spot.y + y * unit)
+	region:SetSize(unit * (def.width or def.size) * grow, unit * (def.height or def.size) * grow)
+	if def.angle or def.spin then
+		pcall(region.SetRotation, region, math.rad(Angle(def, pose, still)))
+	elseif pose.flip then
+		region:SetTexCoord(1, 0, 0, 1)
+	else
+		region:SetTexCoord(0, 1, 0, 1)
+	end
 end
 
-local function Values(entry, ctx, mul)
+local function Origin(name, ctx, pose)
+	if name == "SIDE" then
+		return ctx.bar and ctx.bar.side or "CENTER"
+	elseif pose.flip and name == "LEFT" then
+		return "RIGHT"
+	elseif pose.flip and name == "RIGHT" then
+		return "LEFT"
+	end
+	return name
+end
+
+local function Offset(x, y, pose, unit)
+	x, y = Turned(x, y, pose)
+	if pose.calm then
+		x, y = x * pose.calm, y * pose.calm
+	end
+	return x * unit, y * unit
+end
+
+local function Values(entry, ctx, mul, pose)
 	local step, anim = entry.step, entry.anim
-	if step.kind == "alpha" then
+	local kind = step.kind
+	if kind == "alpha" then
 		local from, to = step.from, step.to
 		if ctx.shard and step.shardFrom then
 			from, to = step.shardFrom, step.shardTo
 		end
+		if pose.calm and step.calm then
+			from, to = step.calm[1], step.calm[2]
+		end
 		anim:SetFromAlpha(from * mul)
 		anim:SetToAlpha(to * mul)
-	elseif step.kind == "scalex" then
-		pcall(anim.SetOrigin, anim, ctx.bar and ctx.bar.side or "CENTER", 0, 0)
-	elseif step.kind == "move" then
-		local unit = step.unit == "p" and ctx.P or 1
-		anim:SetOffset(step.from * unit, step.to * unit)
-	elseif step.kind == "fly" and entry.points then
+	elseif kind == "scale" or kind == "scalex" or kind == "scaley" then
+		local from, to = step.from, step.to
+		if pose.calm then
+			from, to = 1 + (from - 1) * pose.calm, 1 + (to - 1) * pose.calm
+		end
+		if kind == "scale" then
+			anim:SetScaleFrom(from, from)
+			anim:SetScaleTo(to, to)
+		elseif kind == "scalex" then
+			anim:SetScaleFrom(from, 1)
+			anim:SetScaleTo(to, 1)
+		else
+			anim:SetScaleFrom(1, from)
+			anim:SetScaleTo(1, to)
+		end
+		if step.origin then
+			pcall(anim.SetOrigin, anim, Origin(step.origin, ctx, pose), 0, 0)
+		end
+	elseif kind == "turn" then
+		local degrees = pose.flip and -step.from or step.from
+		anim:SetDegrees(pose.calm and degrees * pose.calm or degrees)
+	elseif kind == "move" then
+		anim:SetOffset(Offset(step.from, step.to, pose, step.unit == "p" and ctx.P or 1))
+	elseif kind == "curve" then
+		local points = step.points
+		if entry.points then
+			for index, point in ipairs(entry.points) do
+				point:SetOffset(Offset(points[index][1], points[index][2], pose, ctx.P))
+			end
+		else
+			anim:SetOffset(Offset(points[#points][1], points[#points][2], pose, ctx.P))
+		end
+	elseif kind == "fly" and entry.points then
 		local route = ctx.route
 		for index, point in ipairs(entry.points) do
 			point:SetOffset(route.points[index][1], route.points[index][2])
 		end
-	elseif step.kind == "leg1" then
+	elseif kind == "leg1" then
 		anim:SetOffset(ctx.route.leg1[1], ctx.route.leg1[2])
-	elseif step.kind == "leg2" then
+	elseif kind == "leg2" then
 		anim:SetOffset(ctx.route.leg2[1], ctx.route.leg2[2])
 	end
 end
 
-local function Arm(made, ctx, origin, mul)
+local function Arm(made, ctx, origin, mul, pose)
 	local map = ctx.map
 	local start = map(origin)
 	local byOrder = {}
@@ -411,7 +630,7 @@ local function Arm(made, ctx, origin, mul)
 			end
 			entry.anim:SetStartDelay(math.max(0, t0 - start))
 			entry.anim:SetDuration(t1 - t0)
-			Values(entry, ctx, mul)
+			Values(entry, ctx, mul, pose)
 			finish = math.max(finish, math.max(t0, start) + (t1 - t0))
 		end
 		start = finish
@@ -429,11 +648,13 @@ local function Each(set, fn)
 end
 
 local function StopAll()
-	for _, piece in ipairs(A.list) do
-		for _, made in ipairs(piece.groups) do
-			made.group:Stop()
+	for _, built in pairs(A.sets) do
+		for _, piece in ipairs(built.list) do
+			for _, made in ipairs(piece.groups) do
+				made.group:Stop()
+			end
+			piece.region:SetAlpha(0)
 		end
-		piece.region:SetAlpha(0)
 	end
 end
 
@@ -502,20 +723,48 @@ local function PlaySet(set, ctx, origin, at)
 				Place(piece, ctx, at)
 			end
 			Paint(piece, ctx)
-			Arm(made, ctx, origin, Alpha(piece, ctx))
+			Arm(made, ctx, origin, Alpha(piece, ctx), Pose(piece.def, ctx))
 			made.group:Play()
 		end
 	end)
 end
 
+local function Show(piece, ctx)
+	Paint(piece, ctx)
+	piece.region:SetAlpha(piece.def.still[1] * Alpha(piece, ctx))
+end
+
+function A.Still(ctx)
+	local shown = {}
+	for _, piece in ipairs(A.list) do
+		local def = piece.def
+		if def.still and (def.at == "face" or def.at == "bar") and Wanted(piece, ctx) then
+			Show(piece, ctx)
+			shown[#shown + 1] = piece
+		end
+	end
+	local token = A.token
+	Later(K.STILL, function()
+		if token == A.token then
+			for _, piece in ipairs(shown) do
+				piece.region:SetAlpha(0)
+			end
+		end
+	end)
+	return #shown
+end
+
 function A.Play(ctx)
-	if not A.F then
+	local choreo = type(ctx) == "table" and A.Has(ctx.token) and A.CHOREO[ctx.token] or nil
+	if not (A.F and choreo and A.sets[ctx.token]) then
 		return false
 	end
 	A.Stop()
+	Use(ctx.token)
 	A.angle = A.angle % #K.ANGLES + 1
 	ctx.map = A.Map(ctx.small)
 	ctx.started = Now()
+	ctx.lean = (ctx.feed and ctx.face and ctx.feed.x > ctx.face.x) and -1 or 1
 	A.ctx = ctx
 	for _, piece in ipairs(A.list) do
 		local at = piece.def.at
@@ -525,13 +774,14 @@ function A.Play(ctx)
 			Place(piece, ctx, ctx.bar)
 		end
 	end
-	local crackle = A.pieces.crackle
-	if crackle then
-		pcall(crackle.region.SetRotation, crackle.region, math.rad(K.ANGLES[A.angle]))
-	end
 	A.F:Show()
-	PlaySet("start", ctx, 0)
-	Ending(ctx, ctx.started + ctx.map(K.END))
+	if ctx.still then
+		A.Still(ctx)
+		Ending(ctx, ctx.started + (ctx.counter and ctx.map(K.LATE) or K.STILL))
+	else
+		PlaySet("start", ctx, 0)
+		Ending(ctx, ctx.started + ctx.map(choreo.ends))
+	end
 	return true
 end
 
@@ -556,6 +806,10 @@ function A.Launch()
 		ctx.shard, dest = true, ctx.counter
 	end
 	ctx.crest = ctx.crestFor and ctx.crestFor(dest) or nil
+	if ctx.crest and ctx.calm then
+		local high = math.max(ctx.face.y, dest.y)
+		ctx.crest = high + (ctx.crest - high) * Amount()
+	end
 	ctx.route = Route(ctx, ctx.face, dest)
 	PlaySet("launch", ctx, K.LAUNCH)
 	if ctx.shard then
@@ -566,20 +820,43 @@ function A.Launch()
 	end
 end
 
+local function Brand(ctx)
+	return { map = ctx.map, P = ctx.P, P2 = ctx.P2, flat = ctx.flat, palette = ctx.palette, font = ctx.font, small = ctx.small, calm = ctx.calm, still = ctx.still }
+end
+
+local function StillBrand(ctx)
+	local brand = Brand(ctx)
+	for _, piece in ipairs(A.list) do
+		local def = piece.def
+		if def.still and (def.at == "bind" or def.at == "plus") and Wanted(piece, brand) then
+			Place(piece, brand, ctx.counter)
+			Show(piece, brand)
+		end
+	end
+	ctx.endAt = nil
+	Ending(ctx, Now() + K.STILL)
+end
+
 function A.Confirm()
 	local ctx = A.ctx
 	if not ctx or ctx.confirmed or not ctx.counter then
 		return false
 	end
 	ctx.confirmed = true
+	if ctx.still then
+		if Now() - ctx.started > ctx.map(K.LATE) then
+			return false
+		end
+		StillBrand(ctx)
+		return true
+	end
 	if not ctx.launched then
 		return true
 	end
 	if Now() - ctx.started > ctx.map(K.LATE) then
 		return false
 	end
-	local brand = { map = ctx.map, P = ctx.P, P2 = ctx.P2, flat = ctx.flat, palette = ctx.palette, font = ctx.font, small = ctx.small }
-	PlaySet("bind", brand, K.LAND, ctx.counter)
+	PlaySet("bind", Brand(ctx), K.LAND, ctx.counter)
 	Ending(ctx, Now() + ctx.map(K.BIND_END) - ctx.map(K.LAND))
 	return true
 end

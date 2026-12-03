@@ -54,6 +54,7 @@ CombatCues.lua
 PetCues.lua
 AvoidAnnounce.lua
 KillFlourishArt.lua
+KillFlourishClasses.lua
 KillFlourish.lua
 Bars.lua
 ActionBars.lua

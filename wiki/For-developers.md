@@ -75,6 +75,15 @@ The suite holds every palette to every role and tool role, to readable text and 
 
 `Motion.lua` (`ns.Motion`) is the shared motion kit. `M.Ease` holds the easings (`outQuad`, `outCubic`, `inOutSine`, `inOutCubic`, `outBack`), `M.TIME` the standard times, and `M.To`, `M.Fade`, `M.Pop`, `M.Flash`, `M.Breathe` and `M.Glide` move a value from where it is now, so a fade turned back half way goes back from there. One frame drives them and only runs while something moves. `M.Smooth` and `M.Play` are for animation groups. **Motion** on the Flat UI page (`general.motion`) scales them: `M.Time` and `M.Amount` give the time and the movement for Full, Calm and Off, and `M.Curve` drops the spring for Calm. New animations go through the kit rather than their own timers and easings.
 
+## Killing blow flourish
+
+`KillFlourishArt.lua` is the engine, `KillFlourishClasses.lua` holds eight of the nine flourishes and `KillFlourish.lua` decides when one plays. `A.CHOREO[token]` is a class's flourish: its `name`, `hit` (when it strikes, and its sound plays), `ends` (no later than `K.END`, 1.4 seconds) and its `pieces`. The warlock's soul harvest stays in the engine file. **Class flourish** (`killflourish.style`) picks one, and a class's textures are made the first time it is wanted, out of combat.
+
+- A piece is one texture or text: `file`, `layer` and `sub`, `blend`, a colour `role` that `A.Palette` gives, `size` or `width` and `height` in P (the target portrait's height times **Size**), `at = "face"`, and as needed `off` (an offset in P), `angle` (square pieces only), `spin` (turned to another angle each time), `tilt` (the whole pose turned a little each time), `lean` (mirrored when your frame is right of the target's), `mirror` (also mirrored on `"even"` or `"odd"` plays), `only = "target"` (left out of the small flourish), `elite`, `glow` and `plain` (how it looks in **Flat**), `dark` (left out in **Flat**) and `still` (its picture with **Motion** at **Off**: alpha, size and angle).
+- Its `groups` are animation groups of `A.Step(kind, from, to, t0, t1, phase, smooth, extra)`: `alpha`, `scale`, `scalex` and `scaley` (with an `origin`), `turn`, `move` (`unit = "p"`, and `arrive` for a move that ends where the piece rests), `curve` (four `points` in P) and the warlock's `fly`. The phases of a group play one after another, and different kinds of change go in separate groups.
+- **Calm** keeps every time, halves each scale change, move, turn and curve, uses an alpha step's `calm` values where it has them, and makes the soul's arc half as high. **Off** plays no group: each piece with a `still` shows at once at its end place for `K.STILL` seconds.
+- `tools/dev/media_flourish.py` draws `Slash.tga`, `Shard.tga`, `Bolt.tga` and `Arrow.tga` into `FlatUI/Media`, and `--check` says whether the files are what it draws. It needs Python 3 only.
+
 ## Class tools
 
 The warlock, shaman and warrior pages are built from one kit:

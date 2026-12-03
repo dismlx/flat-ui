@@ -7,16 +7,19 @@ local K = {
 	SHARD = 6265, DRAIN = { [1120] = true, [8288] = true, [8289] = true, [11675] = true },
 	BURN = { [17877] = true, [18867] = true, [18868] = true, [18869] = true, [18870] = true, [18871] = true },
 	DRAIN_AFTER = 0.5, BURN_FOR = 5, WATCH = 2, OFF_WAIT = 0.10, FALLBACK_WAIT = 0.3, SAME_KILL = 1.0, RECENT = 8, RECENT_FOR = 10,
-	KNOWN = 64, SKIP_TYPES = { [8] = true, [11] = true, [12] = true }, SOUND_AT = 0.12, SOUND_EVERY = 2,
+	KNOWN = 64, SKIP_TYPES = { [8] = true, [11] = true, [12] = true }, SOUND_EVERY = 2, PEEK = 2,
 	P_MIN = 32, P_MAX = 96, P_FALLBACK = 56, P2_MIN = 16, P2_MAX = 48, P2_FALLBACK = 24, REACH = 1.0, SHRINK = 0.5, SMALL = 0.7,
 	CAP_SHARE = 0.25, CAP_GAP = 4, GLOW_ROOM = 0.45, RISE = 0.9, RISE_MIN = 24, RISE_MAX = 60, CHAT_GAP = 4, BLOOM = 0.8,
 	SAMPLE_CONFIRM = 0.2, SAMPLE_FOR = 2, BOX = 64, SPOT_Y = 200,
 	TARGET_FACE = { "TargetFrameContainer", "Portrait" }, TARGET_BAR = { "TargetFrameContent", "TargetFrameContentMain", "HealthBarsContainer", "HealthBar" },
 	PLAYER_FACE = { "PlayerFrameContainer", "PlayerPortrait" }, PLAYER_BAR = { "PlayerFrameContent", "PlayerFrameContentMain", "HealthBarsContainer", "HealthBar" },
 	KITS = { spell = 1, chimes = 2, bell = 3, warhorn = 4, raid = 5, alarm = 6, whisper = 7 },
+	CLASSES = { warrior = "WARRIOR", paladin = "PALADIN", hunter = "HUNTER", rogue = "ROGUE", priest = "PRIEST", shaman = "SHAMAN", mage = "MAGE", warlock = "WARLOCK",
+		druid = "DRUID" },
 }
 local S = { target = {}, known = {}, order = {}, recent = {}, played = 0, lastSound = -math.huge, lastSecret = -math.huge, test = 0 }
-local HELP = { "/flatui flourish - plays the killing blow flourish once as a sample, out of combat" }
+local HELP = { "/flatui flourish [class] - plays the killing blow flourish once as a sample, out of combat; name a class to see its flourish" }
+local USAGE = "Flat UI: /flatui flourish plays your flourish; add a class, such as mage, to see that one: warrior, paladin, hunter, rogue, priest, shaman, mage, warlock or druid."
 
 local function Opt(name)
 	return ns.Get(KEY .. "." .. name)
@@ -60,14 +63,34 @@ local function Warlock()
 	return ok and not IsSecret(class) and class == "WARLOCK"
 end
 
+local function Own()
+	local ok, _, class = pcall(UnitClass, "player")
+	if ok and not IsSecret(class) and A.Has(class) then
+		return class
+	end
+	return "WARLOCK"
+end
+
+local function Style()
+	local token = K.CLASSES[Opt("style")]
+	if A.Has(token) then
+		return token
+	end
+	return Own()
+end
+
 local function InGroup()
 	local grouped = Ask(IsInGroup)
 	return grouped ~= false
 end
 
-local function Muted()
+local function Testing()
 	local test = ns.TestMode
-	return S.sampled == true or (type(test) == "table" and type(test.IsOn) == "function" and test.IsOn() == true)
+	return type(test) == "table" and type(test.IsOn) == "function" and test.IsOn() == true
+end
+
+local function Muted()
+	return S.sampled == true or Testing()
 end
 
 local function Shards()
@@ -276,11 +299,15 @@ local function FontFile()
 	return object and not IsSecret(object) and Text(Ask(object.GetFont, object)) or nil
 end
 
-local function Theme(ctx)
+local function Theme(ctx, token)
 	local dark = type(ns.ThemeDark) == "function" and ns.ThemeDark() == true
+	local motion = ns.Motion
+	local level = type(motion) == "table" and type(motion.Level) == "function" and motion.Level() or "full"
 	ctx.flat = not dark
-	ctx.palette = A.Palette(dark, Warlock())
+	ctx.token = A.Has(token) and token or Style()
+	ctx.palette = A.Palette(dark, ctx.token)
 	ctx.font = FontFile()
+	ctx.calm, ctx.still = level == "calm", level == "off"
 	return ctx
 end
 
@@ -292,11 +319,11 @@ local function Small(ctx, base, chat)
 	return ctx
 end
 
-local function Geometry(variant)
+local function Geometry(variant, token)
 	local chat = Chat()
 	local face, bar, portrait = Face("TargetFrame", K.TARGET_FACE, K.TARGET_BAR)
 	local base = (ns.Finite(portrait) and Clamp(portrait, K.P_MIN, K.P_MAX) or K.P_FALLBACK) * Size()
-	local ctx = Theme({})
+	local ctx = Theme({}, token)
 	local feed = Face("PlayerFrame", K.PLAYER_FACE, K.PLAYER_BAR)
 	ctx.counter = Counter()
 	local counterSize = ctx.counter and ctx.counter.h
@@ -343,9 +370,9 @@ local function Sound()
 	end
 end
 
-local function Watch(guid, info)
+local function Watch(guid, info, token)
 	local armed = S.armed
-	if not (armed and Warlock() and Opt("shard") == true) or Now() > armed.untilAt or (info and info.grey) then
+	if not (armed and token == "WARLOCK" and Warlock() and Opt("shard") == true) or Now() > armed.untilAt or (info and info.grey) then
 		return false
 	end
 	if armed.guid and guid and armed.guid ~= guid then
@@ -356,12 +383,13 @@ local function Watch(guid, info)
 end
 
 local function Start(variant, info, guid)
-	if not A.Built() then
+	local token = Style()
+	if not A.Built(token) then
 		return false
 	end
-	local ctx = Geometry(variant)
+	local ctx = Geometry(variant, token)
 	ctx.elite = info and info.kind ~= nil
-	if not Watch(guid, info) then
+	if not Watch(guid, info, ctx.token) then
 		ctx.counter = nil
 	end
 	if not A.Play(ctx) then
@@ -370,7 +398,7 @@ local function Start(variant, info, guid)
 	S.played = S.played + 1
 	S.last = ctx.small and "a small flourish" or "a flourish on your target"
 	if K.KITS[Opt("sound")] then
-		Later(ctx.map(K.SOUND_AT), Sound)
+		Later(ctx.map(A.Hit(ctx)), Sound)
 	end
 	return true
 end
@@ -583,13 +611,13 @@ local function OnBags()
 	end
 end
 
-local function Build()
-	if A.Built() or not ns.Enabled(KEY) then
+local function Build(token)
+	if not ns.Enabled(KEY) or A.Built(A.Has(token) and token or Style()) then
 		return
 	end
 	ns.OutOfCombat(function()
 		if ns.Enabled(KEY) then
-			A.Build()
+			A.Build(A.Has(token) and token or Style())
 		end
 	end)
 end
@@ -608,15 +636,20 @@ local function Refresh()
 	Target()
 end
 
-local function Sample()
-	if not ns.Enabled(KEY) or not A.Built() then
+local function Sample(token)
+	if not ns.Enabled(KEY) then
+		return false
+	end
+	token = A.Has(token) and token or Style()
+	Build(token)
+	if not A.Built(token) then
 		return false
 	end
 	A.Reset()
 	local face = Face("TargetFrame", K.TARGET_FACE, K.TARGET_BAR)
-	local ctx = Geometry(face and "target" or "small")
+	local ctx = Geometry(face and "target" or "small", token)
 	ctx.elite = S.test % 2 == 0
-	local shard = Warlock() and Opt("shard") == true and ctx.counter ~= nil and S.test % 2 == 1
+	local shard = ctx.token == "WARLOCK" and Warlock() and Opt("shard") == true and ctx.counter ~= nil and S.test % 2 == 1
 	if not shard then
 		ctx.counter = nil
 	end
@@ -639,11 +672,11 @@ local function Sample()
 	return true
 end
 
-function ns.KillFlourishSample()
+function ns.KillFlourishSample(token)
 	if InCombatLockdown() then
 		return false
 	end
-	local ok, shown = pcall(Sample)
+	local ok, shown = pcall(Sample, token)
 	if not ok then
 		geterrorhandler()(shown)
 		return false
@@ -652,7 +685,7 @@ function ns.KillFlourishSample()
 end
 
 function ns.KillFlourishNotWarlock()
-	return not Warlock()
+	return not (Warlock() and Style() == "WARLOCK")
 end
 
 function ns.KillFlourishShown()
@@ -679,24 +712,49 @@ function ns.KillFlourishSoundPicked(path)
 	end
 end
 
-local function Slash()
-	if not ns.Enabled(KEY) then
+function ns.KillFlourishStylePicked()
+	if InCombatLockdown() or not ns.Enabled(KEY) then
+		return
+	end
+	Build()
+	if not (type(ns.PanelShown) == "function" and ns.PanelShown() == true) or Testing() then
+		return
+	end
+	local new = ns.PanelNew
+	if ns.KillFlourishSample() and type(new) == "table" and type(new.Peek) == "function" then
+		new.Peek(K.PEEK)
+	end
+end
+
+local function Slash(rest)
+	local word = type(rest) == "string" and rest:match("^%s*(%S*)"):lower() or ""
+	local token = K.CLASSES[word]
+	if word ~= "" and not A.Has(token) then
+		print(USAGE)
+	elseif not ns.Enabled(KEY) then
 		print("Flat UI: Killing blow flourish is off. Turn it on under Combat text, on its Killing blow flourish tab.")
 	elseif InCombatLockdown() then
 		print("Flat UI: the sample of the killing blow flourish plays out of combat.")
-	elseif not ns.KillFlourishSample() then
+	elseif not ns.KillFlourishSample(token) then
 		print("Flat UI: the killing blow flourish is not ready yet. Try again in a moment.")
 	end
+end
+
+local function Named(token)
+	local name = A.Name(token)
+	return name and ("the %s's %s"):format(token:lower(), name) or nil
 end
 
 local function Status()
 	if not ns.Enabled(KEY) then
 		return {}
 	end
+	local named = Named(Style())
+	local head = "Killing blow flourish: on" .. (named and (", " .. named) or "")
 	if S.played == 0 then
-		return { "Killing blow flourish: on, none played since you logged in." }
+		return { head .. ", none played since you logged in." }
 	end
-	return { ("Killing blow flourish: played %d %s since you logged in, the last %s."):format(S.played, S.played == 1 and "time" or "times", S.last or "") }
+	return { ("%s, played %d %s since you logged in, the last %s."):format(head, S.played, S.played == 1 and "time" or "times", S.last or "") }
 end
 
 local function Plates(unit)
@@ -725,7 +783,9 @@ ns.Register(KEY, {
 		end,
 		NAME_PLATE_UNIT_ADDED = Plates,
 		BAG_UPDATE_DELAYED = OnBags,
-		PLAYER_REGEN_ENABLED = Build,
+		PLAYER_REGEN_ENABLED = function()
+			Build()
+		end,
 	},
 	filters = {
 		UNIT_HEALTH = function(unit)
@@ -747,5 +807,11 @@ ns.Register(KEY, {
 })
 
 if ns.TestMode then
-	ns.TestMode.Register(KEY, { module = KEY, label = LABEL, every = 3, Start = Sample, Tick = Sample, Stop = Reset })
+	ns.TestMode.Register(KEY, { module = KEY, label = LABEL, every = 3, Start = Sample, Tick = Sample, Stop = Reset,
+		Changed = function(path)
+			if path == KEY .. ".style" then
+				Build()
+				Sample()
+			end
+		end })
 end

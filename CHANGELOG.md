@@ -13,6 +13,9 @@
 - Cooldown pulse: the icon fades in and out eased, and its star burst slows as it spreads.
 - Unit frames: the **Low health** border pulses like a heartbeat: a quick beat up and a slow fall.
 - Charges: the count pops as it goes up. Class panels: the next spell to cast grows into its size with a small spring, the time bars move smoothly, and a stack count pops as it changes.
+- Killing blow flourish: each class has its own. A warrior's heavy blade arc chops down and a shock rolls out along the ground; a paladin's pillar of light falls, a cross of light flares and a ring settles round the portrait; a hunter's mark closes in, an arrow flies in from your side and the mark snaps tight; a rogue's two blades cross in an X and the mark goes in a puff of smoke; a priest's halo lights above the portrait as motes of light rise; a shaman's forked bolt strikes, crackles and rolls out a shock ring; a mage's ice shards snap into a frost crystal that shatters outward; a druid's three claws rake down and leaves whirl out; a warlock keeps the soul harvest and its shard trail. Each plays in its class's colours, its palette in **Modern** and its class colour in **Flat**, at the same place and size, as short, with the same sound and the same small flourish for kills off your target.
+- Killing blow flourish: new row **Class flourish** (**Your class**), under **Look**, plays another class's flourish in its place, such as **Warlock** for the soul harvest, and plays it once as you pick it. `/flatui flourish mage` plays the mage's once. Test mode plays the one picked.
+- Killing blow flourish: it follows **Motion**: **Calm** moves each part half as far in the same time, with no flicker; **Off** shows a still picture of the strike for a moment, with nothing moving.
 
 ## 0.5.61
 

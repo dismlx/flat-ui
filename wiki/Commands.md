@@ -189,7 +189,7 @@ Guide: [Combat text](Combat-text)
 | `/flatui announce` | Says where the announce lines of **Combat text** go now, or why they send nothing |
 | `/flatui announce test` | Writes sample lines in your own chat window only, never sent to the group, with the school of a spell, a defensive, and the interrupt, lockout and grounding lines while those rows are on |
 | `/flatui announce trace` | Writes a short line in your own chat window for each step of a Grounding Totem announce, its effect on you and your party too, how long each heard cast took and how long after it the effect went, and why a line was or was not sent, until you type it again |
-| `/flatui flourish` | Plays the killing blow flourish once as a sample, out of combat |
+| `/flatui flourish [class]` | Plays the killing blow flourish once as a sample, out of combat; name a class, such as `mage`, to see its flourish |
 
 ## Group
 
