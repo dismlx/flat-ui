@@ -86,6 +86,7 @@ local function Read()
 	if place ~= look.place then
 		look.place = place
 		still = nil
+		drawnAt = nil
 	end
 	local pick = ns.Get(PATH .. "Colour")
 	local r, g, b
@@ -269,6 +270,7 @@ local function Draw(now)
 	local fy = cy - height * math.cos(TILT) * per
 	local rise = motion and motion.Amount(1) or 1
 	local calm = motion and motion.Time(1) or 1
+	local stretch = ns.Finite(calm) and calm > 0 and calm or 1
 	if level == "off" then
 		if not still then
 			for _, star in ipairs(stars) do
@@ -288,12 +290,15 @@ local function Draw(now)
 				if fresh then
 					Seed(star, now, true)
 				end
-				local life = star.life * (ns.Finite(calm) and calm > 0 and calm or 1)
-				t = (now - star.born) / life
-				if not ns.Finite(t) or t >= 1 or t < 0 then
+				t = (now - star.born) / (star.life * stretch)
+				if not ns.Finite(t) or t < 0 then
+					Seed(star, now, true)
+				elseif t >= 1 then
+					local left = t - math.floor(t)
 					Seed(star, now, false)
-					t = 0
+					star.born = now - left * star.life * stretch
 				end
+				t = math.max(0, math.min(0.999, (now - star.born) / (star.life * stretch)))
 				shine = Shine(t)
 				if level == "full" then
 					shine = shine * (0.8 + 0.2 * math.sin(t * 14 + star.phase))
