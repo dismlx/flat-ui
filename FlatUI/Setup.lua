@@ -1854,18 +1854,17 @@ end
 
 S.TANKS = { WARRIOR = true, PALADIN = true, DRUID = true }
 S.HEALERS = { PRIEST = true, PALADIN = true, SHAMAN = true, DRUID = true }
-S.DAMAGERS = { MAGE = true, WARLOCK = true, ROGUE = true, HUNTER = true }
 
 function S.Recommend()
 	local class = S.Ask(UnitClassBase, "player")
 	class = type(class) == "string" and class or nil
 	local role = S.Ask(UnitGroupRolesAssigned, "player")
 	if (role == "TANK" or S.Ask(UnitHasEffectivelyTankAura, "player") == true) and class and S.TANKS[class] then
-		return "tank"
+		return "moderntank"
 	elseif role == "HEALER" and class and S.HEALERS[class] then
-		return "healer"
+		return "modernhealer"
 	elseif role == "DAMAGER" then
-		return "damage"
+		return "modern"
 	end
 	local cvar = type(C_CVar) == "table" and C_CVar.GetCVar or nil
 	local fontScale, useScale, uiScale = tonumber(S.Ask(cvar, "userFontScale")), S.Ask(cvar, "useUiScale"),
@@ -1886,10 +1885,19 @@ function S.Recommend()
 	if seen and Number(height) and height > 0 and height < 900 then
 		return "minimal"
 	end
-	if class and S.DAMAGERS[class] then
-		return "damage"
+	if not class then
+		return "standard"
 	end
-	return "standard"
+	local ok, talent = false, nil
+	if type(ns.PlayerRole) == "function" then
+		ok, talent = pcall(ns.PlayerRole)
+	end
+	if ok and talent == "tank" and S.TANKS[class] then
+		return "moderntank"
+	elseif ok and talent == "healer" and S.HEALERS[class] then
+		return "modernhealer"
+	end
+	return "modern"
 end
 
 function S.FindProfile(name)
