@@ -23,7 +23,7 @@ These rows are on the **General** tab.
 **Motion**, under **Motion**, sets how Flat UI's flashes, pops and fades move:
 
 - **Full** (the default) eases them in and out, with a small spring on pops, such as a stack count going up.
-- **Calm** has no spring. Everything but the auto attack flash plays a quarter slower, and pops and the auto attack flash move half as far.
+- **Calm** has no spring. Everything but the auto attack flash and the killing blow flourish plays a quarter slower, and pops, the auto attack flash and the flourish move half as far.
 - **Off** shows each change at once. Nothing pops or springs, and proc art in the **Soft** look goes at once. **Flash when ready** on the action bars does not flash, though **Sound when ready** still plays, and the auto attack flash blinks on and off as the game's does.
 
 It sets:
@@ -31,7 +31,8 @@ It sets:
 - the fade-out of proc art while **Glow style**, on the **Proc alerts** tab of **Trackers**, is **Soft**;
 - on Flat UI's action buttons, **Flash when ready** and the flash of a button while you auto attack or shoot with Auto Shot or a wand;
 - the pop of the count on **Charges** as it goes up;
-- on the shaman's and warrior's priority panels, the next spell growing to its larger size and the pop of a stack count.
+- on the shaman's and warrior's priority panels, the next spell growing to its larger size and the pop of a stack count;
+- the killing blow flourish: with **Calm** it keeps its timing and moves half as far, and with **Off** it shows a still picture of its strike for a moment.
 
 The cooldown pulse, **Pulse the low health border** and the proc glow keep their own easing at every setting.
 

@@ -213,6 +213,11 @@ function ns.ThemePaletteOfClass(token)
 	return type(token) == "string" and OWN[token] or PLAIN
 end
 
+function ns.ThemeClassPalette(token)
+	local id = type(token) == "string" and OWN[token] or nil
+	return id and PALETTES[id] or nil
+end
+
 function ns.ThemeRole(name)
 	local colour = Active()[name]
 	if type(colour) ~= "table" then

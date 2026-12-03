@@ -25,9 +25,13 @@ ns.WhatsNewData = {
 			"Unit frames: \001Pulse the low health border\002 beats like a heart, a quick rise and a slower fall, once every 0.7 seconds in place of an even pulse every 0.9.",
 			"Charges: the count pops as it goes up, such as when you cast Lightning Shield again.",
 			"Movers: with \001Leave frames MoveAnything moves\002 on, the boxes in /flatui move for the parts that hang on a unit frame, such as \001Target cast bar\002 and \001Focus cast bar\002, now stay when that frame mover moves, sizes, hides or fades the target, focus, boss or party frames themselves. Flat UI places each part from its frame, wherever that addon puts the frame, and leaves a part to that addon only when it moves the part itself. Before, a target or focus frame moved with that addon took away the boxes of its cast bar, its buffs and debuffs and its target of target.",
+			"Killing blow flourish: each class has its own. A warrior's heavy blade arc chops down and a shock rolls out along the ground; a paladin's pillar of light falls, a cross of light flares and a ring settles round the portrait; a hunter's mark closes in, an arrow flies in from your side and the mark snaps tight; a rogue's two blades cross in an X and the mark goes in a puff of smoke; a priest's halo lights above the portrait as motes of light rise; a shaman's forked bolt strikes, crackles and rolls out a shock ring; a mage's ice shards snap into a frost crystal that shatters outward; a druid's three claws rake down and leaves whirl out; a warlock keeps the soul harvest and its shard trail. Each plays in its class's colours, its palette in \001Modern\002 and its class colour in \001Flat\002, at the same place and size, as short, with the same sound and the same small flourish for kills off your target. The priest's class colour is white, so in \001Flat\002 the priest's takes the ivory of its palette.",
+			"Killing blow flourish: new row \001Class flourish\002 (\001Your class\002), under \001Look\002, plays another class's flourish in its place, such as \001Warlock\002 for the soul harvest, and plays it once as you pick it. /flatui flourish mage plays the mage's once. Test mode plays the one picked.",
+			"Killing blow flourish: it follows \001Motion\002: \001Calm\002 moves each part half as far in the same time, with no flicker; \001Off\002 shows a still picture of the strike for a moment, with nothing moving.",
 		},
 		rows = {
 			"general.motion",
+			"killflourish.style",
 			"shaman.enabled",
 			"shaman.panel",
 			"shaman.spells",

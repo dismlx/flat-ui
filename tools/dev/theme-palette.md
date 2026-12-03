@@ -20,6 +20,7 @@ Starcaller and Neutral are written out by hand. The class palettes are made from
 | `ns.ThemePalette()`, `ns.ThemePaletteId()` | the palette in use, and its id |
 | `ns.ThemePaletteIds()`, `ns.ThemePaletteName(id)` | every palette's id, in order, and a palette's name |
 | `ns.ThemePaletteOfClass(token)` | the palette `class` gives a class |
+| `ns.ThemeClassPalette(token)` | a class's own palette table, whatever palette is picked, read only: Starcaller for a warlock, nil for a class with none |
 
 A new palette needs every role and tool role Starcaller has; a check in the suite holds each palette to that, and to text and labels at 7:1 or more on its backdrop, quiet text and titles at 4.5:1 and the highlight at 3:1.
 
@@ -91,6 +92,6 @@ These keep a colour once painted, so each now notes the palette it painted with 
 - `Aura` in UnitBand sets the edge while `outline.r` is nil or still the highlight it set.
 - `P.AuraPaint` in WarlockPanel paints again when the palette changes, not only the theme.
 - `Suffix` in SocialTint keeps the `|cff` code it wrote, to find it again.
-- `A.Palette` in KillFlourishArt starts from Starcaller's flourish in Flat, and from the active palette's in Modern.
+- `A.Palette` in KillFlourishArt: the warlock's flourish starts from Starcaller's in Flat and from the active palette's in Modern; every other class reads its own class palette (accent, rim, tool glow, ringBase and edge) in Modern, whatever palette is picked, and the game's class colour in Flat, or the palette's accent where that colour is near white (every channel over `K.PALE`, 0.9), as the priest's is.
 
 ThemeBand keys its cache by palette id, and PanelLook's `Look.Key` holds it, so both follow a change. CastTicks and CastTime key on `"dark"` but paint fixed colours, not palette ones, so they need nothing.

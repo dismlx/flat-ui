@@ -1,4 +1,4 @@
-Every setting of the **Combat** group of the options window, 424 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 425 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
 Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Shaman](#shaman) · [Warrior](#warrior) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
@@ -853,20 +853,21 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.62.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Killing blow flourish** | Off | A short soul harvest plays when you, your pet or your damage over time kill an enemy you were fighting: the enemy's portrait darkens, a crimson line is pulled into it, and its soul flies to your portrait. By your target frame it stays low, under your cast bar, so the middle of the screen stays clear; where there is no room there, it plays smaller at its own spot. One plays at a time; a pack that dies together shows one. /flatui flourish plays a sample. |
+| **Killing blow flourish** | Off | A short flourish in your class's style plays over the enemy's portrait when you, your pet or your damage over time kill an enemy you were fighting, such as a warlock's soul harvest or a mage's shatter; Class flourish picks another. By your target frame it stays low, under your cast bar, so the middle of the screen stays clear; where there is no room there, it plays smaller at its own spot. One plays at a time; a pack that dies together shows one. /flatui flourish plays a sample. |
 
 **When it plays**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Shard trail on Drain Soul kills** | On | When a kill during Drain Soul, or soon after Shadowburn, gives you a Soul Shard, the soul turns crimson and flies to your shard count, such as the Soul Shard tracker. Warlocks only. |
+| **Shard trail on Drain Soul kills** | On | When a kill during Drain Soul, or soon after Shadowburn, gives you a Soul Shard, the soul turns crimson and flies to your shard count, such as the Soul Shard tracker. Warlocks only, with the warlock's flourish. |
 | **Enemy players** | Off | Also play it for enemy players you kill. |
-| **Small flourish for kills off your target** | On | A smaller harvest between your frames when your damage over time, or a spell that hits many, kills something you are not targeting. /flatui move places it. |
+| **Small flourish for kills off your target** | On | A smaller flourish between your frames when your damage over time, or a spell that hits many, kills something you are not targeting. /flatui move places it. |
 | **Skip grey mobs** | Off | No flourish for enemies too low to give experience. |
 
 **Look**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Size** | 100% | Scales the harvest. By your target frame it still never climbs above your cast bar or a quarter of the screen's height. |
-| **Sound** | None | Plays as the ring spreads, at most once every 2 seconds, and once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |
+| **Class flourish** | Your class | Whose flourish plays. Your class plays your own class's: a warrior's blade chops down and a shock rolls along the ground, a paladin's pillar of light falls with a cross of light, a hunter's mark closes as an arrow flies in, a rogue's blades cross and vanish in smoke, a priest's halo lights as motes of light rise, a shaman's bolt strikes and crackles, a mage's frost crystal forms and shatters, a warlock's soul flies to your portrait, and a druid's claws rake as leaves whirl out. Each plays in its own class's colours. It plays once as you pick it, out of combat. Choices: Your class, Warrior, Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock, Druid. |
+| **Size** | 100% | Scales the flourish. By your target frame it still never climbs above your cast bar or a quarter of the screen's height. |
+| **Sound** | None | Plays as the flourish strikes, at most once every 2 seconds, and once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |
