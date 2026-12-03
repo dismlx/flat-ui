@@ -255,7 +255,7 @@ The **World and cursor** page holds aids for the world around you: a glow on her
 - **Where they gather**: **At your feet** (the default) keeps most stars near the ground with a few up to your waist; **All around you** spreads them from your feet to over your head.
 - **Sparkle colour**: **White** (the default), **Gold** or your **Class colour**, lightened a little so it shines.
 - **Sparkle amount** (12, from 4 to 24) sets how many twinkle at once, and **Sparkle size** (100%, from 50% to 200%) how large they are.
-- **Fit to your character** (100%, from 50% to 150%): Flat UI reckons your height from your race, and a mount adds to it. Raise it if the stars sit too low or too close together, lower it if they float above you. A steep camera, a big mount or a shapeshift form can need it.
+- **Fit to your character** (100%, from 50% to 150%): Flat UI reckons your height from your race, and a mount adds to it. Raise it if the stars float above your feet or sit too close together, lower it if they sit below your feet or spread too wide. A big mount can need it higher, a steep camera or a smaller shapeshift form lower.
 - They follow **Motion** under **Look**: a quarter slower and with half the drift at **Calm**, and still at **Off**.
 - **Show me** beside these rows in the What's new window shows them for 4 seconds, out of a fight and with the camera out of first person, even with the sparkles off.
 

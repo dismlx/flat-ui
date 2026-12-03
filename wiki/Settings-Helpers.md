@@ -220,7 +220,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.64.
 | **Sparkle colour** | White | Choices: White, Gold, Class colour. Needs **Sparkles on your character** at Always or Out of combat. |
 | **Sparkle amount** | 12 | How many stars twinkle at once. Needs **Sparkles on your character** at Always or Out of combat. |
 | **Sparkle size** | 100% | Needs **Sparkles on your character** at Always or Out of combat. |
-| **Fit to your character** | 100% | Flat UI reckons your height from your race, and a mount adds to it. Raise this if the stars sit too low or too close together, lower it if they float above you: a steep camera, a big mount or a shapeshift form can need it. Needs **Sparkles on your character** at Always or Out of combat. |
+| **Fit to your character** | 100% | Flat UI reckons your height from your race, and a mount adds to it. Raise this if the stars float above your feet or sit too close together, lower it if they sit below your feet or spread too wide: a big mount can need it higher, a steep camera or a smaller shapeshift form lower. Needs **Sparkles on your character** at Always or Out of combat. |
 
 **Cursor**
 

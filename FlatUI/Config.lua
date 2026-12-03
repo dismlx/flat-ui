@@ -234,7 +234,7 @@ ns.PAGES = {
 			needsIn = { "always", "rest" }, changed = "SelfSparkleChanged" },
 		{ key = "selfSparkleFit", kind = "number", default = 100, min = 50, max = 150, step = 5, unit = "%", label = "Fit to your character", needs = "selfSparkle",
 			needsIn = { "always", "rest" }, changed = "SelfSparkleChanged",
-			tip = "Flat UI reckons your height from your race, and a mount adds to it. Raise this if the stars sit too low or too close together, lower it if they float above you: a steep camera, a big mount or a shapeshift form can need it." },
+			tip = "Flat UI reckons your height from your race, and a mount adds to it. Raise this if the stars float above your feet or sit too close together, lower it if they sit below your feet or spread too wide: a big mount can need it higher, a steep camera or a smaller shapeshift form lower." },
 		{ section = "Cursor" },
 		{ key = "cursorRing", kind = "choice", default = "off", label = "Cursor ring", changed = "CursorRingChanged",
 			choices = { { "always", "Always" }, { "combat", "In combat only" }, { "shake", "When you shake the mouse" }, { "off", "Off" } }, tip = "A ring around the mouse pointer, so you find it at a glance. It takes no clicks, hides while you turn the camera with the mouse, and in combat only fades in and out with the fight. When you shake the mouse shows no ring until you shake the pointer from side to side: then it fades in swollen, eases back to its size and fades out about a second later. Changing the ring here out of a fight shows it for a moment." },

@@ -21,6 +21,7 @@ local GLOW_SIZE, GLOW_ALPHA = 2.2, 0.35
 local STILL_ALPHA = 0.75
 local SAMPLE = 4
 local SHOULDER_EVERY = 1
+local GAP = 0.5
 local EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }
 
 local frame, listener
@@ -29,6 +30,7 @@ local broken
 local sampleUntil
 local fighting = false
 local still
+local drawnAt
 local shoulder, shoulderAt = 0, -math.huge
 local look = { place = PLACES.feet, r = 1, g = 1, b = 1, amount = 12, size = 1, fit = 1, height = HEIGHT }
 local Stop
@@ -80,7 +82,11 @@ local function Paint(star)
 end
 
 local function Read()
-	look.place = PLACES[ns.Get(PATH .. "Place")] or PLACES.feet
+	local place = PLACES[ns.Get(PATH .. "Place")] or PLACES.feet
+	if place ~= look.place then
+		look.place = place
+		still = nil
+	end
 	local pick = ns.Get(PATH .. "Colour")
 	local r, g, b
 	if pick == "class" then
@@ -180,10 +186,16 @@ local function Shoulder(now)
 		return shoulder
 	end
 	shoulderAt = now
+	shoulder = 0
 	local cvar = _G.C_CVar
-	local text = type(cvar) == "table" and not ns.IsSecret(cvar) and Ask(cvar.GetCVar, "test_cameraOverShoulder") or nil
+	if type(cvar) ~= "table" or ns.IsSecret(cvar) or Ask(cvar.GetCVar, "CameraKeepCharacterCentered") == "1" then
+		return shoulder
+	end
+	local text = Ask(cvar.GetCVar, "test_cameraOverShoulder")
 	local value = type(text) == "string" and tonumber(text) or nil
-	shoulder = ns.Finite(value) and value or 0
+	if ns.Finite(value) then
+		shoulder = value
+	end
 	return shoulder
 end
 
@@ -249,6 +261,8 @@ local function Draw(now)
 	end
 	local motion = ns.Motion
 	local level = motion and motion.Level() or "full"
+	local fresh = not drawnAt or now - drawnAt > GAP
+	drawnAt = now
 	local height = Height()
 	local per = LENS * high / (zoom + height * math.sin(TILT))
 	local fx = cx - Shoulder(now) * per
@@ -263,6 +277,7 @@ local function Draw(now)
 			still = true
 		end
 	else
+		fresh = fresh or still == true
 		still = nil
 	end
 	for index = 1, look.amount do
@@ -270,6 +285,9 @@ local function Draw(now)
 		if star then
 			local t, shine, grow, turn = 0, STILL_ALPHA, 0.85, 0
 			if level ~= "off" then
+				if fresh then
+					Seed(star, now, true)
+				end
 				local life = star.life * (ns.Finite(calm) and calm > 0 and calm or 1)
 				t = (now - star.born) / life
 				if not ns.Finite(t) or t >= 1 or t < 0 then
@@ -316,6 +334,7 @@ end
 
 Stop = function()
 	still = nil
+	drawnAt = nil
 	if frame then
 		frame:SetScript("OnUpdate", nil)
 		frame:Hide()
@@ -332,7 +351,6 @@ local function Start()
 	Make()
 	Read()
 	Count(now)
-	still = nil
 	frame:Show()
 	frame:SetScript("OnUpdate", Step)
 end
