@@ -14,7 +14,7 @@ local K = {
 	SMALL_SHIFT = 0.06, SMALL_PACE = 0.75, CRACKLE_SMALL = 0.7, FLAT_GLOW = 0.8, FLAT_PLAIN = 0.6,
 	ANGLES = { -24, 9, -8, 22 }, TILTS = { -10, 6, -4, 10 }, STRATA = "MEDIUM", LEVEL = 40, PLUS = "+1", PLUS_SIZE = 15, PLUS_GAP = 2, PLUS_RISE = 6,
 	TIP_WHITE = 0.45, GLOW_WHITE = 0.30, SPARK_WHITE = 0.85, BASE = 0.70, EDGE_KEEP = 0.4, EDGE_GREY = 0.372, DEEP = 0.75, LEG = 0.3 / 0.7,
-	STILL = 0.6, CALM = 0.5, SHADE = "07060A",
+	STILL = 0.6, CALM = 0.5, SHADE = "07060A", PALE = 0.9,
 }
 A.K = K
 
@@ -333,7 +333,7 @@ end
 local function Use(token)
 	local set = A.sets[token]
 	if set then
-		A.list, A.pieces, A.style = set.list, set.pieces, token
+		A.list, A.pieces = set.list, set.pieces
 	end
 	return set
 end
@@ -399,7 +399,11 @@ local function ClassPalette(dark, token)
 		return { main = Copy(p.accent), tip = Whiter(p.accent, K.TIP_WHITE), glow = Copy(tool.glow), spark = Copy(p.rim), deep = Copy(tool.ringBase),
 			smoke = Copy(tool.edge), shadow = { Rgb(shadow) } }
 	end
-	local colour = GameColour(token) or (p and Fine(p.accent) and Copy(p.accent)) or { 1, 1, 1 }
+	local colour = GameColour(token)
+	if (not colour or math.min(colour[1], colour[2], colour[3]) > K.PALE) and p and Fine(p.accent) then
+		colour = Copy(p.accent)
+	end
+	colour = colour or { 1, 1, 1 }
 	local keep, grey = K.EDGE_KEEP, K.EDGE_GREY
 	return { main = colour, tip = Whiter(colour, K.TIP_WHITE), glow = Whiter(colour, K.GLOW_WHITE), spark = Whiter(colour, K.SPARK_WHITE), deep = Times(colour, K.BASE),
 		smoke = { colour[1] * keep + grey, colour[2] * keep + grey, colour[3] * keep + grey }, shadow = { Rgb(K.SHADE) } }

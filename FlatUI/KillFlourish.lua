@@ -398,7 +398,11 @@ local function Start(variant, info, guid)
 	S.played = S.played + 1
 	S.last = ctx.small and "a small flourish" or "a flourish on your target"
 	if K.KITS[Opt("sound")] then
-		Later(ctx.map(A.Hit(ctx)), Sound)
+		Later(ctx.map(A.Hit(ctx)), function()
+			if A.Playing() == ctx then
+				Sound()
+			end
+		end)
 	end
 	return true
 end
@@ -655,8 +659,8 @@ local function Sample(token)
 	end
 	S.test = S.test + 1
 	S.sampled = true
-	local token = (S.sampleToken or 0) + 1
-	S.sampleToken = token
+	local mine = (S.sampleToken or 0) + 1
+	S.sampleToken = mine
 	if not A.Play(ctx) then
 		S.sampled = false
 		return false
@@ -665,7 +669,7 @@ local function Sample(token)
 		Later(K.SAMPLE_CONFIRM, A.Confirm)
 	end
 	Later(K.SAMPLE_FOR, function()
-		if S.sampleToken == token then
+		if S.sampleToken == mine then
 			S.sampled = false
 		end
 	end)
