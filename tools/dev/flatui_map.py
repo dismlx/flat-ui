@@ -1293,7 +1293,7 @@ AREAS = [
         UnitFrameHead UnitText UnitParts UnitPartyBars UnitFrameSizes UnitExtras UnitFrameSpots UnitTrail UnitBand UnitGroupMarks UnitDruidMana UnitManaRule UnitPetTarget UnitTotems UnitHots HealthColour
         PetFrameSize UnitGroupGame"""),
     ("nameplates", "Nameplates, combat text and cast bars", """Nameplates PlateThreat PlateColours PlateThreatLook PlateText
-        PlateClick PlateThreatText PlateSlip PlateOverpower PlateQuest PlateCombo PlateTarget PlateMark PlatePaint PlateSpread CombatBurst CombatTextSpells CombatText ScrollText CombatCues PetCues AvoidAnnounce KillFlourishArt KillFlourish Bars CastTime CastTicks CastRank CastDark
+        PlateClick PlateThreatText PlateSlip PlateOverpower PlateQuest PlateCombo PlateTarget PlateMark PlatePaint PlateSpread CombatBurst CombatTextSpells CombatText ScrollText CombatCues PetCues AvoidAnnounce KillFlourishArt KillFlourishClasses KillFlourish Bars CastTime CastTicks CastRank CastDark
         Interrupt CastBarSize"""),
     ("actionbars", "Action bars", """ActionBars OwnBars OwnPaint ButtonText Cooldowns CooldownLooks ButtonStates CooldownData
         ProcData Procs ProcArt ProcGlow ButtonEffects ProcTriggers BarBlock BarBlockButtons BarBlockLists Blocks"""),

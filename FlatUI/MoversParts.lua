@@ -26,12 +26,11 @@ local SPECS = {
 	{ name = "FocusFrameSpellBar", kind = "cast", owner = "FocusFrame", global = "FocusFrameSpellBar", avoid = "FocusFrameAuras", focus = true, size = { 150, 10 } },
 	{ name = "FocusFrameAuras", kind = "auras", owner = "FocusFrame", cast = "FocusFrameSpellBar", focus = true, grows = true, size = { 122, 45 } },
 	{ name = "FocusFrameToT", kind = "tot", owner = "FocusFrame", global = "FocusFrameToT", focus = true, size = { 120, 49 } },
-	{ name = "BossTargetFrameSpellBar", kind = "boss", hold = "BossTargetFrameContainer", count = 5, size = { 120, 10 } },
-	{ name = "PartyFrameAuras", kind = "party", hold = "PartyFrame", count = 4, grows = true, size = { 66, 15 } },
+	{ name = "BossTargetFrameSpellBar", kind = "boss", count = 5, size = { 120, 10 } },
+	{ name = "PartyFrameAuras", kind = "party", count = 4, grows = true, size = { 66, 15 } },
 }
 local BY = {}
 for _, spec in ipairs(SPECS) do
-	spec.hold = spec.hold or spec.owner
 	BY[spec.name] = spec
 end
 
@@ -277,7 +276,7 @@ local function Off(spec)
 	if type(off) ~= "function" then
 		return false
 	end
-	if off(spec.hold) == true or off(spec.global or spec.name) == true then
+	if off(spec.global or spec.name) == true then
 		return true
 	end
 	for index = 1, spec.kind == "boss" and spec.count or 0 do

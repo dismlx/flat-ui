@@ -10233,7 +10233,7 @@ local PAGES = {
 			{ choices = { { "flat", "Flat" }, { "soft", "Soft shade" }, { "shaded", "Shaded" }, { "gloss", "Gloss" }, { "stripes", "Stripes" }, { "edge", "Bottom edge" },
 				{ "fade", "Side fade" }, { "game", "Game status bar" }, { "skills", "Skills bar" }, { "targeting", "Targeting bar" } } }),
 		"Motion",
-		S("general.motion", "choice", "full", "Motion", "How Flat UI's flashes, pops, glows and fades move. Full eases them in and out, with a small spring on pops. Calm moves half as far, a little slower, with no spring. Off shows each change at once, with no movement.",
+		S("general.motion", "choice", "full", "Motion", "How Flat UI's flashes, pops and fades move. Full eases them in and out, with a small spring on pops. Calm has no spring, plays everything but the auto attack flash a quarter slower, and makes pops and that flash move half as far. Off shows each change at once, with no movement: the action bars' Flash when ready does not flash, and the auto attack flash blinks on and off.",
 			{ choices = { { "full", "Full" }, { "calm", "Calm" }, { "off", "Off" } } }),
 		"Game action bars",
 		S("general.handsOff", "bool", true, "Leave the game's action bars alone", "Flat UI does not move, group or fade the game's action bars that no block of the Bar block page holds, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar (Fading's Micro menu and Bag bar rows still fade them, and Hidden frames' Micro menu and Bag bar rows still hide them). Applies after a reload."),
@@ -23473,7 +23473,7 @@ for _, P in ipairs(PROBES) do
 	check(label .. ": no violations, errors or messages", #W.violations == 0 and #W.errors == 0 and #W.out == 0, table.concat(W.violations, "|") .. table.concat(W.out, "|"))
 	end)
 end
-for _, path in ipairs({ "combattext.style", "combattext.classicColour", "combattext.classicSigns", "combattext.where", "combattext.outStyle", "combattext.speed", "combattext.classicRise", "combattext.classicTime", "combattext.classicStack", "combattext.classicCrit", "actionbars.hotkeyShow", "actionbars.hotkeyText", "actionbars.hotkeySize", "actionbars.hotkeyOwn", "actionbars.hotkeyColour", "actionbars.hotkeyPoint", "actionbars.hotkeyX", "actionbars.hotkeyY", "actionbars.nameShow", "actionbars.nameSize", "actionbars.countSize", "actionbars.textOutline", "actionbars.usableOwn", "actionbars.manaColour", "actionbars.unusableColour", "actionbars.rangeTint", "actionbars.rangeColour", "actionbars.sweep", "actionbars.sweepOwn", "actionbars.sweepAlpha", "actionbars.cdFont", "actionbars.cdGrey", "actionbars.proc", "actionbars.procColour", "actionbars.assist", "actionbars.castAnim", "actionbars.interruptAnim", "actionbars.abilityArt", "movers.presetLayout", "movers.layoutText" }) do
+for _, path in ipairs({ "combattext.style", "combattext.classicColour", "combattext.classicSigns", "combattext.where", "combattext.outStyle", "combattext.speed", "combattext.classicRise", "combattext.classicTime", "combattext.classicStack", "combattext.classicCrit", "killflourish.style", "actionbars.hotkeyShow", "actionbars.hotkeyText", "actionbars.hotkeySize", "actionbars.hotkeyOwn", "actionbars.hotkeyColour", "actionbars.hotkeyPoint", "actionbars.hotkeyX", "actionbars.hotkeyY", "actionbars.nameShow", "actionbars.nameSize", "actionbars.countSize", "actionbars.textOutline", "actionbars.usableOwn", "actionbars.manaColour", "actionbars.unusableColour", "actionbars.rangeTint", "actionbars.rangeColour", "actionbars.sweep", "actionbars.sweepOwn", "actionbars.sweepAlpha", "actionbars.cdFont", "actionbars.cdGrey", "actionbars.proc", "actionbars.procColour", "actionbars.assist", "actionbars.castAnim", "actionbars.interruptAnim", "actionbars.abilityArt", "movers.presetLayout", "movers.layoutText" }) do
 	covered[path] = true
 end
 for _, path in ipairs({
@@ -69144,7 +69144,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1941 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1942 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69644,8 +69644,8 @@ function PT.runSearchProfiles()
 				covered = covered or show ~= nil
 			end
 		end
-		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 15 and beside and overs == 5 and not covered
-			and #PT.byText(V, "Show me") == 15, shows .. " " .. overs)
+		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 17 and beside and overs == 5 and not covered
+			and #PT.byText(V, "Show me") == 17, shows .. " " .. overs)
 		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 1, tostring(clear) .. " " .. plays)
 		local ground = K.row("Ground markers  New", true)
 		PT.press(V, PT.control(ground))
@@ -69818,7 +69818,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 124 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 125 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -70011,9 +70011,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "124 new settings")[1]
+		local link = PT.byText(H, "125 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 124 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 125 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -72711,7 +72711,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1938 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1939 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)

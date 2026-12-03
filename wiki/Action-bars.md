@@ -129,7 +129,7 @@ Each change applies at once, with no reload.
 
 #### Flash when ready
 
-**Flash when ready** (off) flashes the icon in **Flash colour** (white) as a cooldown ends. It works on Flat UI's buttons, only on a button that shows, and not for the global cooldown.
+**Flash when ready** (off) flashes the icon in **Flash colour** (white) as a cooldown ends. It works on Flat UI's buttons, only on a button that shows, and not for the global cooldown. The flash rises in under a tenth of a second and fades out softly over about 0.4 seconds. With **Motion** on the **Flat UI** page at **Calm** it plays a quarter slower, and at **Off** there is no flash, though **Sound when ready** still plays; see [Look](Look).
 
 - **Shortest cooldown that flashes** (0 s) lets shorter cooldowns end quietly. At 0 every cooldown longer than the global cooldown flashes. Set it to 30 s and a 6 second Mortal Strike stops flashing all fight, while a long cooldown still stands out. A cooldown that was already running when a button first shows it, after a stance, form, Stealth or page change or a reload, is measured from when you used it, so a warrior can stance-dance and still see only the long ones flash.
 - **Sound when ready** (**None** by default) plays as a cooldown that flashes ends, at most once a second. The choices are **Spell alert**, **Chimes**, **Bell**, **Warhorn**, **Raid warning**, **Alarm** and **Whisper warning**. Picking one plays it.
@@ -146,6 +146,8 @@ With the options window open and test mode off, a change of the sweep rows, the 
 - **Interrupt flash** (on): the button of a cast that is interrupted flashes in the cast bar's **Interrupted colour**, from the **Colours** tab of the **Flat UI** page. The button and the cast bar say "interrupted" in one colour.
 - **Aim highlight** (on): while a spell you place on the ground, such as Blizzard, Rain of Fire, Flamestrike, Hurricane or Volley, waits for its spot, its button on Flat UI's bars pulses softly in the cast bar's **Cast colour**. It also pulses while a spell waits for a click on its target. It keeps pulsing through an Auto Shot or a wand shot, until you place, cast or cancel the spell. While **Class colour on the player bar** paints your cast bar, the pulse takes your class colour.
 - **Extra button artwork** (on), under **Extra action button**, keeps the game's art round the extra action button. Turn it off to hide that art.
+
+While you auto attack, or shoot with Auto Shot or a wand, the flash on its button on Flat UI's bars breathes in and out rather than blinking. With **Motion** on the **Flat UI** page at **Calm** it dims half as far, and at **Off** it blinks on and off as the game's buttons do.
 
 These effects light only buttons you can see. With the options window open and test mode off, turning **Cast fill animation**, **Interrupt flash** or **Aim highlight** on plays it once on the first sample button. A change of **Proc glow** (other than to **None**) or **Proc border colour** lights that button's proc glow for 3 seconds.
 

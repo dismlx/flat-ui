@@ -1,4 +1,4 @@
-Every setting of the **Combat** group of the options window, 424 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 425 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
 Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Shaman](#shaman) · [Warrior](#warrior) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
@@ -352,7 +352,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.62.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Procs of your class** | On | Shows every proc of your class whose spell you know, such as Overpower after a dodge, Revenge and Execute, without adding it: the art beside your character and the glow on the button, as the game shows them in later expansions. Remove a proc turns one off. Clearcasting shows its class's own art at full size: a shaman's arc of fire, lightning, water and stone right beside the character, a mage's runed arc in arcane violet and a druid's green vines. It swells in as it procs, breathes while it is up and flickers for the last 2 seconds of the buff, and a new one while it is up starts its count again; with Glow on the action button, a shaman's Chain Lightning and shocks glow while it is up. In a fight, where the game hides your buffs, the game draws the art and its seconds, so it leaves the moment the buff is spent or runs out; it does not flicker, and it keeps the buff's whole time even for a proc given a shorter time. |
+| **Procs of your class** | On | Shows every proc of your class whose spell you know, such as Overpower after a dodge, Revenge and Execute, without adding it: the art beside your character and the glow on the button, as the game shows them in later expansions. Remove a proc turns one off. Clearcasting shows its class's own art at full size: a shaman's arc of fire, lightning, water and stone right beside the character, a mage's runed arc in arcane violet and a druid's green vines. It swells in as it procs, breathes while it is up and pulses gently for the last 2 seconds of the buff, and a new one while it is up starts its count again; with Glow on the action button, a shaman's Chain Lightning and shocks glow while it is up. In a fight, where the game hides your buffs, the game draws the art and its seconds, so it leaves the moment the buff is spent or runs out; it does not pulse for the last 2 seconds, and it keeps the buff's whole time even for a proc given a shorter time. |
 | **Add a proc** |  | For another spell, type /flatui tracker add proc and its name. A proc you add keeps its own colour, time and sound. |
 | **Remove a proc** |  | Also lists the procs of your class. One you remove stays off for this character. |
 | **Bring back a proc** |  | A proc of your class you removed shows again without being added. Needs **Procs of your class** on. |
@@ -586,24 +586,24 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.62.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Shaman tools** | On | For a shaman: a priority panel for your shields, shocks and strikes, and buttons for your four totems, your weapon imbue and your shield. A character of another class sees none of it. /flatui shaman lists its commands. |
+| **Shaman tools** | On | For a shaman: a priority panel for your shields, shocks and strikes, and buttons for your four totems, your weapon imbue and your shield. A character of another class sees none of it. /flatui shaman opens the spell list. |
 
 **Priority panel**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Priority panel** | On | A row of large icons, one for each spell you choose, in your order: Lightning Shield and Water Shield lit while they are on you, Flame Shock lit while it is on your target, Stormstrike, the shocks and Lava Lash lit while they are ready and dim with their seconds while they cool down, and Maelstrom Weapon lit at five stacks. The next one to cast is larger with a gold edge. In a fight the game hides your auras, so the panel counts from your own casts. /flatui move places it. |
-| **Spells on the panel** |  | Every spell for the panel that you know, each with On and its place, or Off. Picking one puts it on the panel or takes it off. A click on the panel opens the same list, where you can drag the order. |
+| **Priority panel** | On | A row of large icons, one for each spell you choose, in your order: Lightning Shield and Water Shield lit while they are on you, your Flame Shock lit while it is on your target, Stormstrike, Lava Lash, Earth Shock, Frost Shock, Chain Lightning and Molten Blast lit while they are ready and dim with their seconds while they cool down, and Maelstrom Weapon lit at five stacks. The next one to cast is a quarter larger with a gold edge. It shows while you have a target, and in a fight. In a fight, while the game hides your auras, the panel counts your shields and Flame Shock from your own casts, and Maelstrom Weapon stays dim. /flatui move places it. |
+| **Spells on the panel** |  | Every spell for the panel that you know, each with On and its place, or Off. Picking one puts it on the panel or takes it off. A click on the panel out of a fight opens the same list in a window, where you can also drag the order. |
 | **Move a spell earlier** |  | One place earlier on the panel, so it comes up sooner as the next to cast. |
 | **Move a spell later** |  | One place later on the panel. |
-| **Running out under** | 3 s | A spell on the panel with less time left than this gets an amber edge and bar, and counts as the next to cast again. |
+| **Running out under** | 3 s | A spell on the panel with less time left than this gets an amber edge and bar, and can be the next to cast again. |
 | **Icon size** | 48 px | The next one to cast is a quarter larger. |
 
 **Buttons**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Totem, imbue and shield buttons** | On | A row of buttons: a click casts the totem, imbue or shield on it, and a right-click out of a fight puts the next one you know of the same kind on it. Each shows the time left of the totem you have down, of the imbue on your main hand, or the charges of your shield, and is dim while it is not up. /flatui move places it. |
+| **Totem, imbue and shield buttons** | On | A row of buttons: a click casts the totem, imbue or shield on it, and a right-click out of a fight puts the next one you know of the same kind on it. Each shows the time left of the totem of its element you have down or of the imbue on your main hand, amber under a minute, or the charges of your shield, and is dim while it is not up. In a fight, while the game hides your auras, the shield shows no charges. /flatui move places it. |
 | **A button for each element** | On | Fire, Earth, Water and Air: Searing, Strength of Earth, Mana Spring and Windfury Totem at first. Needs **Totem, imbue and shield buttons** on. |
 | **Weapon imbue** | On | Windfury Weapon at first, with the time left on your main hand, amber under a minute. Needs **Totem, imbue and shield buttons** on. |
 | **Shield** | On | Lightning Shield, or Water Shield, with its charges. Needs **Totem, imbue and shield buttons** on. |
@@ -613,26 +613,26 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.62.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Warrior tools** | On | For a warrior: a priority panel for your shouts, debuffs and strikes, with the stance each one needs, a rage bar marked at their costs, and buttons for your stances and Battle Shout. A character of another class sees none of it. /flatui warrior lists its commands. |
+| **Warrior tools** | On | For a warrior: a priority panel for your shouts, debuffs and strikes, with the stance each one needs, a rage bar marked at their costs, and buttons for your stances and Battle Shout. A character of another class sees none of it. /flatui warrior opens the spell list. |
 
 **Priority panel**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Priority panel** | On | A row of large icons, one for each spell you choose, in your order: Battle Shout lit while it is on you, Sunder Armor, Rend, Demoralizing Shout, Thunder Clap and Hamstring lit while they are on your target (Sunder Armor with its stacks, and anyone's Sunder, Demoralizing Shout and Thunder Clap count), Mortal Strike, Bloodthirst, Shield Slam and Whirlwind lit while they are ready, and Overpower, Revenge, Execute and Victory Rush lit the moment you can use them. The next one to cast is larger with a gold edge. In a fight the game hides your auras, so the panel counts from your own casts. /flatui move places it. |
-| **Spells on the panel** |  | Every spell for the panel that you know, each with On and its place, or Off. Picking one puts it on the panel or takes it off. A click on the panel opens the same list, where you can drag the order. |
+| **Priority panel** | On | A row of large icons, one for each spell you choose, in your order: Battle Shout lit while it is on you, Sunder Armor, Rend, Demoralizing Shout, Thunder Clap and Hamstring lit while they are on your target (Sunder Armor with its stacks, and anyone's Sunder Armor, Demoralizing Shout and Thunder Clap count), Mortal Strike, Bloodthirst, Shield Slam and Whirlwind lit while they are ready, and Overpower, Revenge, Execute and Victory Rush lit the moment you can use them. The next one to cast is a quarter larger with a gold edge. It shows while you have a target, and in a fight. In a fight, while the game hides your auras, the panel counts from your own casts alone. /flatui move places it. |
+| **Spells on the panel** |  | Every spell for the panel that you know, each with On and its place, or Off. Picking one puts it on the panel or takes it off. A click on the panel out of a fight opens the same list in a window, where you can also drag the order. |
 | **Move a spell earlier** |  | One place earlier on the panel, so it comes up sooner as the next to cast. |
 | **Move a spell later** |  | One place later on the panel. |
-| **Running out under** | 3 s | A spell on the panel with less time left than this gets an amber edge and bar, and counts as the next to cast again. |
+| **Running out under** | 3 s | A spell on the panel with less time left than this gets an amber edge and bar, and can be the next to cast again. |
 | **Icon size** | 48 px | The next one to cast is a quarter larger. |
-| **Stance each spell needs** | On | A spell that needs another stance shows its short name in red in the corner, Bat, Def or Ber, and is never the next to cast. Needs **Priority panel** on. |
+| **Stance each spell needs** | On | A spell that needs another stance shows that stance's short name, Bat, Def or Ber, in red in its corner, and is never the next to cast. Needs **Priority panel** on. |
 | **Rage bar with cost marks** | On | A thin rage bar under the panel, with a mark at the rage each spell on the panel costs and at Heroic Strike's, so you see what you can afford. It keeps working in a fight. Needs **Priority panel** on. |
 
 **Buttons**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Stance and shout buttons** | On | A row of buttons: a click casts the stance or shout on it. The stance you are in is lit and the others dim, and Battle Shout shows its time left, amber under 15 seconds. /flatui move places it. |
+| **Stance and shout buttons** | On | A row of buttons: a click casts the stance or shout on it. The stance you are in is lit and the others dim, and Battle Shout shows its time left, amber under 15 seconds, and is dim while it is not on you. In a fight, while the game hides your auras, Battle Shout shows no time. /flatui move places it. |
 | **Stances** | On | Battle, Defensive and Berserker Stance, those you know. Needs **Stance and shout buttons** on. |
 | **Battle Shout** | On | Needs **Stance and shout buttons** on. |
 | **Button size** | 32 px | Needs **Stance and shout buttons** on. |
@@ -853,20 +853,21 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.62.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Killing blow flourish** | Off | A short soul harvest plays when you, your pet or your damage over time kill an enemy you were fighting: the enemy's portrait darkens, a crimson line is pulled into it, and its soul flies to your portrait. By your target frame it stays low, under your cast bar, so the middle of the screen stays clear; where there is no room there, it plays smaller at its own spot. One plays at a time; a pack that dies together shows one. /flatui flourish plays a sample. |
+| **Killing blow flourish** | Off | A short flourish in your class's style plays over the enemy's portrait when you, your pet or your damage over time kill an enemy you were fighting, such as a warlock's soul harvest or a mage's shatter; Class flourish picks another. By your target frame it stays low, under your cast bar, so the middle of the screen stays clear; where there is no room there, it plays smaller at its own spot. One plays at a time; a pack that dies together shows one. /flatui flourish plays a sample. |
 
 **When it plays**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Shard trail on Drain Soul kills** | On | When a kill during Drain Soul, or soon after Shadowburn, gives you a Soul Shard, the soul turns crimson and flies to your shard count, such as the Soul Shard tracker. Warlocks only. |
+| **Shard trail on Drain Soul kills** | On | When a kill during Drain Soul, or soon after Shadowburn, gives you a Soul Shard, the soul turns crimson and flies to your shard count, such as the Soul Shard tracker. Warlocks only, with the warlock's flourish. |
 | **Enemy players** | Off | Also play it for enemy players you kill. |
-| **Small flourish for kills off your target** | On | A smaller harvest between your frames when your damage over time, or a spell that hits many, kills something you are not targeting. /flatui move places it. |
+| **Small flourish for kills off your target** | On | A smaller flourish between your frames when your damage over time, or a spell that hits many, kills something you are not targeting. /flatui move places it. |
 | **Skip grey mobs** | Off | No flourish for enemies too low to give experience. |
 
 **Look**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Size** | 100% | Scales the harvest. By your target frame it still never climbs above your cast bar or a quarter of the screen's height. |
-| **Sound** | None | Plays as the ring spreads, at most once every 2 seconds, and once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |
+| **Class flourish** | Your class | Whose flourish plays. Your class plays your own class's: a warrior's blade chops down and a shock rolls along the ground, a paladin's pillar of light falls with a cross of light, a hunter's mark closes as an arrow flies in, a rogue's blades cross and vanish in smoke, a priest's halo lights as motes of light rise, a shaman's bolt strikes and crackles, a mage's frost crystal forms and shatters, a warlock's soul flies to your portrait, and a druid's claws rake as leaves whirl out. Each plays in its own class's colours. It plays once as you pick it, out of combat. Choices: Your class, Warrior, Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock, Druid. |
+| **Size** | 100% | Scales the flourish. By your target frame it still never climbs above your cast bar or a quarter of the screen's height. |
+| **Sound** | None | Plays as the flourish strikes, at most once every 2 seconds, and once as you pick it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |
