@@ -174,6 +174,25 @@ local function PaintIcon(button)
 	painted[button] = Opt("usableOwn") == true or Opt("rangeTint") == true or nil
 end
 
+local greyAmount = setmetatable({}, { __mode = "k" })
+
+local function Desaturate(icon, want)
+	local amount, motion = icon.SetDesaturation, ns.Motion
+	if type(amount) ~= "function" or not motion or motion.Off() then
+		greyAmount[icon] = want and 1 or 0
+		pcall(icon.SetDesaturated, icon, want)
+		return
+	end
+	local start = greyAmount[icon]
+	if start == nil then
+		start = want and 0 or 1
+	end
+	motion.To(icon, "grey", want and 1 or 0, motion.TIME.normal, "inOutSine", function(value)
+		greyAmount[icon] = value
+		pcall(amount, icon, value)
+	end, nil, start)
+end
+
 local function Grey(button, cooldown)
 	local icon = button.icon
 	if icon == nil or ns.IsSecret(icon) then
@@ -182,6 +201,10 @@ local function Grey(button, cooldown)
 	if Opt("cdGrey") ~= true then
 		if greyed[button] then
 			greyed[button] = nil
+			if ns.Motion then
+				ns.Motion.Stop(icon, "grey")
+			end
+			greyAmount[icon] = 0
 			pcall(icon.SetDesaturated, icon, false)
 		end
 		return
@@ -195,6 +218,10 @@ local function Grey(button, cooldown)
 	if not plainInfo or not Plain(active, "boolean") or not (gcd == nil or Plain(gcd, "boolean")) then
 		if greyed[button] then
 			greyed[button] = nil
+			if ns.Motion then
+				ns.Motion.Stop(icon, "grey")
+			end
+			greyAmount[icon] = 0
 			pcall(icon.SetDesaturated, icon, false)
 		end
 		if info ~= nil then
@@ -204,7 +231,11 @@ local function Grey(button, cooldown)
 	end
 	local want = active and not gcd
 	if want or greyed[button] then
-		pcall(icon.SetDesaturated, icon, want)
+		if (want and true or false) ~= (greyed[button] and true or false) then
+			Desaturate(icon, want)
+		else
+			pcall(icon.SetDesaturated, icon, want)
+		end
 	end
 	greyed[button] = want or nil
 	if want then

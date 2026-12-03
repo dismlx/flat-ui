@@ -12087,7 +12087,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.62" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.63" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -69607,9 +69607,27 @@ function PT.runSearchProfiles()
 		PT.ns = nil
 	end)
 
+	PT.NEW_057 = { "general.giveBack", "killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size",
+		"killflourish.sound", "trackers.classBuffs", "warlock.enabled", "warlock.dots", "warlock.spells", "warlock.earlier", "warlock.later", "warlock.lowTime", "warlock.size", "warlock.nightfall",
+		"warlock.debuffs", "warlock.marker", "warlock.plates", "warlock.skull", "warlock.shards", "warlock.shardsLow", "warlock.lifeTap", "warlock.lifeTapKeep", "warlock.lifeTapButtons",
+		"warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper", "windows.polestarSkin", "unitframes.groupGame",
+		"unitframes.raidLayout", "chat.who", "chat.whoShows", "chat.whoBnet", "chat.whoBnetColour", "chat.whoFriend", "chat.whoFriendColour", "chat.whoGuild", "chat.whoGuildColour",
+		"chat.whoGroup", "chat.whoGroupColour", "movers.leaveOthers" }
+	function PT.keepNew(W, rows)
+		local data = W.ns.WhatsNewData
+		local oldest = data[#data]
+		oldest.rows = oldest.rows or {}
+		for _, path in ipairs(rows) do
+			oldest.rows[#oldest.rows + 1] = path
+		end
+		W.ns.PanelNew.index = nil
+		W.ns.PanelNew.batch = nil
+	end
+
 	TOC.guard(function()
 		local V = PT.world({ saved = { seenVersion = "0.5.56", options = { ["general.whatsNew"] = "off" } } })
 		local ns = V.ns
+		PT.keepNew(V, PT.NEW_057)
 		ns.OpenPanel()
 		PT.ns = ns
 		local K = PT.goKit(V)
@@ -69725,7 +69743,7 @@ function PT.runSearchProfiles()
 		local same0 = PT.world()
 		local first = PT.world({ firstStart = true })
 		check("new: a login at the same version and a new install save no newFrom", same0.env.FlatUIDB.newFrom == nil and (first.env.FlatUIDB == nil or first.env.FlatUIDB.newFrom == nil))
-		local again = PT.world(from("0.5.57", { saved = { newFrom = "0.5.55" } }))
+		local again = PT.world(from("0.5.58", { saved = { newFrom = "0.5.55" } }))
 		check("new: a second update while marks remain keeps the older from", again.env.FlatUIDB.newFrom == "0.5.55" and again.env.FlatUIDB.seenVersion == TOC.Version,
 			tostring(again.env.FlatUIDB.newFrom))
 
@@ -69747,8 +69765,9 @@ function PT.runSearchProfiles()
 			end
 			if data[index + 1] and not ns.WhatsNew.Newer(section.version, data[index + 1].version) then ordered = false end
 		end
-		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, windows.palette is in 0.5.60 and killflourish.enabled in 0.5.57",
-			allSettings and ordered and #data == 6 and has("0.5.60", "windows.palette") and has("0.5.57", "killflourish.enabled") and not has("0.5.57", "panel.newMarks"), joined(versions))
+		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, windows.palette is in 0.5.60 and grouptools.ground in 0.5.58",
+			allSettings and ordered and #data == 6 and has("0.5.60", "windows.palette") and has("0.5.58", "grouptools.ground") and not has("0.5.58", "windows.palette"), joined(versions))
+		PT.keepNew(W, PT.NEW_057)
 
 		ns.OpenPanel()
 		PT.goPage(W, "chatText")
@@ -69783,7 +69802,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -69801,7 +69820,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -70011,9 +70030,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "125 new settings")[1]
+		local link = PT.byText(H, "79 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 125 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 79 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -72880,7 +72899,7 @@ function PT.runSetup()
 			end
 			return frame
 		end
-		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.57" } }) do
+		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.58" } }) do
 			pcall(W.ns[pair[1]], pair[2])
 		end
 		W.flush()
@@ -72910,7 +72929,7 @@ function PT.runSetup()
 		for _, fs in ipairs(titles) do
 			words[#words + 1] = tostring(fs.text) .. (TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" and " grey" or "")
 		end
-		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.57",
+		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.58",
 			table.concat(words, "|"))
 		check("own titles: no error or violation in those windows through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	end)
@@ -113994,6 +114013,22 @@ TOC.guard(function()
 		K.cool(W, "ActionButton1", { isActive = false, isOnGCD = false })
 		K.step(W)
 		check("abstate: the colour comes back when the cooldown ends", K.icon(W, "ActionButton1").desaturated == false)
+		local fadeIcon, amounts = K.icon(W, "ActionButton6"), {}
+		fadeIcon.SetDesaturation = function(_, value) amounts[#amounts + 1] = value end
+		K.cool(W, "ActionButton6", { isActive = true, isOnGCD = false })
+		K.step(W)
+		W.frame(20)
+		local rose, middle = #amounts, false
+		for _, value in ipairs(amounts) do
+			if value > 0.05 and value < 0.95 then middle = true end
+		end
+		local grey = amounts[#amounts]
+		K.cool(W, "ActionButton6", { isActive = false, isOnGCD = false })
+		K.step(W)
+		W.frame(20)
+		check("abstate: where the game can grey an icon part way, the grey fades in over a fifth of a second as the cooldown starts and out as it ends",
+			rose > 3 and middle and grey == 1 and amounts[#amounts] == 0 and fadeIcon.desaturatedArg == nil, rose .. " " .. tostring(grey) .. " " .. tostring(amounts[#amounts]))
+		fadeIcon.SetDesaturation = nil
 		K.cool(W, "ActionButton1", { isActive = true, isOnGCD = false })
 		K.step(W)
 		K.cool(W, "ActionButton4", { isActive = SECRET, isOnGCD = SECRET })

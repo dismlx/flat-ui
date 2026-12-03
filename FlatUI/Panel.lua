@@ -232,7 +232,7 @@ local function Slider(knob, track, frame)
 	local function Step(_, seconds)
 		spent = spent + (Number(seconds) and seconds or SLIDE)
 		local done = math.min(1, spent / SLIDE)
-		x = from + (to - from) * done
+		x = from + (to - from) * (1 - (1 - done) * (1 - done) * (1 - done))
 		Put(x)
 		if done >= 1 then
 			frame:SetScript("OnUpdate", nil)
@@ -1774,7 +1774,8 @@ function Ask(question, onYes, onNo, yesText, noText, careful)
 			self:SetAlpha(1)
 			self:SetScript("OnUpdate", nil)
 		else
-			self:SetAlpha(waited / CONFIRM_FADE)
+			local t = waited / CONFIRM_FADE
+			self:SetAlpha(1 - (1 - t) * (1 - t))
 		end
 	end)
 	ui.confirm:Show()
@@ -2567,7 +2568,8 @@ local function Fade(seconds)
 		flash.row.flash:Hide()
 		ui.flash = nil
 	else
-		Solid(flash.row.flash, "accent", FLASH_ALPHA * flash.left / FLASH)
+		local t = flash.left / FLASH
+		Solid(flash.row.flash, "accent", FLASH_ALPHA * t * t * (3 - 2 * t))
 	end
 end
 
@@ -4501,7 +4503,7 @@ local function Build()
 	window:SetScript("OnUpdate", function(_, seconds)
 		if ui.fade then
 			ui.fade = math.min(1, ui.fade + (Number(seconds) and seconds or 0) / FADE_IN)
-			window:SetAlpha(ui.fade)
+			window:SetAlpha(1 - (1 - ui.fade) * (1 - ui.fade))
 			if ui.fade >= 1 then
 				ui.fade = nil
 			end

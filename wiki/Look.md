@@ -30,6 +30,8 @@ It sets:
 
 - the fade-out of proc art while **Glow style**, on the **Proc alerts** tab of **Trackers**, is **Soft**;
 - on Flat UI's action buttons, **Flash when ready** and the flash of a button while you auto attack or shoot with Auto Shot or a wand;
+- the grey of **Grey out icon on cooldown**, under **Cooldown sweep** on the action bars, as it fades in and out;
+- tracker icons fading in and out;
 - the pop of the count on **Charges** as it goes up;
 - on the shaman's and warrior's priority panels, the next spell growing to its larger size and the pop of a stack count;
 - the killing blow flourish: with **Calm** it keeps its timing and moves half as far, and with **Off** it shows a still picture of its strike for a moment.
