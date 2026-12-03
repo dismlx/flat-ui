@@ -61,7 +61,7 @@ The main bar always shows. A bar hides or shows out of combat only: a bar that e
 
 The first time bars hide for being empty, chat says so once for the character, as "Flat UI: action bar 3 holds nothing, so it hides until a spell or item is on the cursor. Turn off Hide empty bars on the Action bars page to keep empty bars." Bars that hide together are named in one line. `/flatui status` lists them while they hide, as "Hidden for being empty: action bars 3 and 4."
 
-With the **Bar block** page on, a block closes up round a bar hidden for being empty. It stacks only the bars that show, and its background panel, Flat UI's experience bar and the stance and pet bars sit tight round them, so a half-filled character sees no blank rows. The empty space no longer brings a faded block back under the mouse. As a spell or item is picked up, the empty bars come back in their places.
+With the **Bar block** page on, a block closes up round a bar hidden for being empty. It stacks only the bars that show, and its background panel, Flat UI's experience bar and the stance and pet bars sit tight round them, so a half-filled character sees no blank rows. The empty space no longer brings a faded block back under the mouse. As a spell or item is picked up, the empty bars come back in their places. Bars that show only for the cursor, or only in `/flatui move`, and the bars they push up, are not offered for the Edit Mode layout, so picking something up never asks for a Reload. A bar you put something on joins the block for good, and its new spot is offered once.
 
 ### Page arrows on the main bar
 

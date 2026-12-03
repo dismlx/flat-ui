@@ -1076,7 +1076,7 @@ function ApplyEntry(name)
 	end
 	local placed = win.Entry(name, entry)
 	Move(name, frame, placed)
-	if layout and not (held and held.unseen) then
+	if layout and not (held and held.unseen) and (held or not (type(ns.BarBlockClaims) == "function" and ns.BarBlockClaims(name))) then
 		LayoutSpot(name, frame, placed)
 	end
 	if held then
@@ -1558,7 +1558,7 @@ function ns.MoverHold(owner, spots)
 				ns.Each(KEY, ApplyEntry, name)
 			else
 				local restored, released = RestoreFrame(name, true)
-				if restored ~= nil and not released and BY_NAME[name].stack then
+				if restored ~= nil and not released and BY_NAME[name].stack and not before[name].unseen then
 					left = true
 				end
 				Uncount(name)

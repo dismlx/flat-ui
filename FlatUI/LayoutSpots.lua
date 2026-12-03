@@ -804,13 +804,17 @@ local function Flush()
 					tried[id] = nil
 					Unmark(tried, key, target)
 				end
-				if pending[name] and not pending[name].release then
+				if pending[name] then
 					pending[name] = nil
 					changed = true
 				end
 			elseif tried and (tried[id] or NearMark(tried[key], target)) then
 				refused[name] = true
 				kept[name] = nil
+				if pending[name] and not pending[name].release then
+					pending[name] = nil
+					changed = true
+				end
 			else
 				pending[name] = { frame = frame, spot = item.spot }
 				changed = true
