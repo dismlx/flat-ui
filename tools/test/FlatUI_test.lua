@@ -75208,14 +75208,14 @@ function PT.runSetup()
 			end
 			check("hidden look, first login of Xx Nikkibreanne with no settings: the welcome screen is not shown", not OWN.welcomeShown(W))
 			check("hidden look, first login: the profile Starcaller is in use with the look's values", W.ns.Profile() == "Starcaller" and db.profileOf["Xx Nikkibreanne - Realm"] == "Starcaller" and same)
-			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 43, tostring(count))
+			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 44, tostring(count))
 			local warlockSpots = saved ~= nil
 			for _, frame in ipairs({ "FlatUIWarlockDots", "FlatUIWarlockShards", "FlatUIWarlockLifeTap", "FlatUIWarlockStones", "FlatUIWarlockSummons", "FlatUIWarlockPet", "FlatUIWarlockDebuffs" }) do
 				local got, want = saved and saved.movers[frame], fitted[frame]
 				warlockSpots = warlockSpots and got ~= nil and want ~= nil and got.point == "BOTTOM" and near(got.x, want.x, 1e-6) and near(got.y, want.y, 1e-6)
 			end
 			check("hidden look, first login: the DoT priority, shard count, Life Tap, stones, summons, demon abilities and debuffs spots are the look's",
-				warlockSpots and near(fitted.FlatUIWarlockDots.y, 321, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
+				warlockSpots and near(fitted.FlatUIWarlockDots.y, 343, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
 			check("hidden look, first login: chat has exactly the welcome back line, once", OWN.told(W, OWN.LINE) == 1 and #W.out == 1, table.concat(W.out, " | "))
 			check("hidden look, first login: /flatui status says it is in use", OWN.statusLine(W) == "Starcaller: in use.", OWN.statusLine(W))
 			local again = OWN.world("Xx Nikkibreanne - Realm", { saved = SU.deep(db), char = SU.deep(W.env.FlatUICharDB) })
@@ -75262,7 +75262,7 @@ function PT.runSetup()
 				OWN.has(W, CARD) and tap(W, "Use it", true) ~= nil and tap(W, "Not now", true) ~= nil and #W.out == 0 and W.ns.Profile() == "Default", table.concat(W.out, " | "))
 			tap(W, "Not now")
 			check("hidden look, Not now: the card goes, the character is marked, chat points at /flatui profiles and the tile stays there",
-				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 7 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
+				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 8 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
 				and W.ns.Profile() == "Default" and OWN.lists(W):find("profiles", 1, true) ~= nil, tostring(W.env.FlatUICharDB.ownLookSeen))
 			local again = OWN.world(key, { saved = SU.deep(W.env.FlatUIDB), char = SU.deep(W.env.FlatUICharDB) })
 			again.advance(3)
@@ -75280,9 +75280,9 @@ function PT.runSetup()
 				same = same and U.ns.Get(path) == value
 			end
 			check("hidden look, Use it: the card goes and Starcaller is made and in use with the look's values, as from its tile",
-				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 7 and OWN.told(U, "Flat UI: using Starcaller.") == 1
+				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 8 and OWN.told(U, "Flat UI: using Starcaller.") == 1
 				and U.env.FlatUICharDB.setupOffered == true, table.concat(U.out, " | "))
-			check("hidden look: the theme, fonts, faded experience bar, no clock, the target of target shown, half pet, a name row kept for the target, the fine calm cursor ring and the tracker background",
+			check("hidden look: the theme, fonts, faded experience bar, no clock, the target of target shown, half pet, the name row on but no name on the player or, through Mirror, the target, the fine calm cursor ring and the tracker background",
 				U.ns.Get("windows.theme") == "dark" and U.ns.Get("unitframes.nameFace") == "arial" and U.ns.Get("unitframes.barTextFace") == "arial"
 				and U.ns.Get("general.cursorRing") == "always" and U.ns.Get("general.cursorRingShake") == false and U.ns.Get("general.cursorRingCast") == false
 				and U.ns.Get("general.cursorRingGcd") == false and U.ns.Get("hud.trackerPanel") == true
@@ -75299,7 +75299,7 @@ function PT.runSetup()
 			local stored = O.env.FlatUIDB.profiles.Starcaller
 			check("hidden look, a Starcaller profile from an older version: the card shows and Use it brings the look's new values and positions, keeping a value of its own",
 				shown and not OWN.has(O, CARD) and O.ns.Profile() == "Starcaller" and #O.ns.Profiles() == 2 and O.ns.Get("unitframes.strip") == true and O.ns.Get("unitframes.petSizePct") == 50
-				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 7,
+				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(shown) .. " " .. tostring(O.ns.Get("unitframes.strip")) .. " " .. tostring(O.ns.Get("chat.opacity")))
 			local flat = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "flat", ["chat.opacity"] = 40 }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
 			local T = OWN.world(key, { saved = flat, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 3 } })
@@ -75308,7 +75308,7 @@ function PT.runSetup()
 			tap(T, "Use it")
 			T.advance(1)
 			check("hidden look, a Starcaller profile seen at version 3 with the Flat theme: the card shows and Use it gives it the dark theme",
-				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 7,
+				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(offered) .. " " .. tostring(T.ns.Get("windows.theme")))
 			local four = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["barblock.bars1"] = "main,bar2", ["barblock.perRow"] = "4",
 				["barblock.size"] = 70, ["hide.bar3"] = true }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
@@ -75319,7 +75319,7 @@ function PT.runSetup()
 			B4.advance(1)
 			check("hidden look, a Starcaller profile seen at version 4 with the small four-a-row bars: the card shows and Use it gives one row of twelve at size 70, with bar 3 in the block and shown",
 				asked and B4.ns.Get("barblock.bars1") == "main,bar2,bar3" and B4.ns.Get("barblock.perRow") == "12" and B4.ns.Get("barblock.size") == 70 and B4.ns.Get("hide.bar3") == false
-				and B4.env.FlatUICharDB.ownLookSeen == 7,
+				and B4.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(asked) .. " " .. tostring(B4.ns.Get("barblock.bars1")) .. " " .. tostring(B4.ns.Get("barblock.perRow")) .. " " .. tostring(B4.ns.Get("barblock.size")))
 			local fiveSpots = { PlayerFrame = { point = "BOTTOM", x = -312, y = 208, scale = 1.8 }, TargetFrame = { point = "BOTTOM", x = 312, y = 208, scale = 1.8 },
 				FlatUIBarBlock = { point = "BOTTOM", x = 0, y = 60 }, MultiBarLeft = { point = "RIGHT", x = -42, y = 0, scale = 0.7 } }
@@ -75331,9 +75331,9 @@ function PT.runSetup()
 			tap(V5, "Use it")
 			V5.advance(1)
 			local moved = V5.env.FlatUIDB.profiles.Starcaller.movers
-			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -323, 93 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 7",
-				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -323, 1e-6) and near(moved.PlayerFrame.y, 93, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
-				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 7,
+			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -394, 111 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 8",
+				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -394, 1e-6) and near(moved.PlayerFrame.y, 111, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
+				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(card5) .. " " .. tostring(moved.PlayerFrame.x) .. " " .. tostring(moved.PlayerFrame.y))
 			local mine = SU.deep(fiveSpots)
 			mine.PlayerFrame = { point = "BOTTOM", x = -400, y = 150, scale = 1.5 }
@@ -75344,7 +75344,7 @@ function PT.runSetup()
 			V6.advance(1)
 			local kept = V6.env.FlatUIDB.profiles.Starcaller.movers
 			check("hidden look, a Starcaller profile whose player frame they moved themselves: Use it keeps their spot and still moves the bar block",
-				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 59, 1e-6),
+				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 45.6, 1e-6),
 				tostring(kept.PlayerFrame.x) .. " " .. tostring(kept.FlatUIBarBlock.y))
 			local fiveLook = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["unitframes.portraitStyle"] = "none" },
 				movers = { PlayerCastingBarFrame = { point = "BOTTOM", x = 0, y = 336 } } } }, profileOf = { [key] = "Starcaller" } }
@@ -75355,7 +75355,7 @@ function PT.runSetup()
 			local bar5 = V55.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
 			check("hidden look, a Starcaller profile seen at version 5 with that version's portrait style and cast bar spot: Use it gives the face portrait and the cast bar at BOTTOM 30, 265 at 2.0",
 				V55.ns.Get("unitframes.portraitStyle") == "picture" and bar5 ~= nil and bar5.point == "BOTTOM" and near(bar5.x, 30, 1e-6) and near(bar5.y, 265, 1e-6) and near(bar5.scale, 2.0, 1e-6)
-				and V55.env.FlatUICharDB.ownLookSeen == 7,
+				and V55.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(V55.ns.Get("unitframes.portraitStyle")) .. " " .. tostring(bar5 and bar5.x) .. " " .. tostring(bar5 and bar5.y) .. " " .. tostring(bar5 and bar5.scale))
 			local sixOptions = { ["windows.theme"] = "dark", ["unitframes.barTextOutline"] = "thin", ["unitframes.playerHealthText"] = "cur", ["unitframes.targetHealthText"] = "pct",
 				["unitframes.targetHealthBy"] = "reaction", ["unitframes.portraitStyle"] = "icon", ["castbars.playerWidth"] = 266, ["combattext.petLowColour"] = "ffff3333",
@@ -75369,12 +75369,12 @@ function PT.runSetup()
 			V7.advance(1)
 			local cast = V7.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
 			local G7 = V7.ns.Get
-			check("hidden look, a Starcaller profile seen at version 6: the card shows and Use it brings the thick bar text, value and percent, the class band, the face portrait, the full numbers, the hero cast bar at BOTTOM 30, 265 at 2.0 with the target bar size, the pet alert colour and the calm ring, and marks version 7",
+			check("hidden look, a Starcaller profile seen at version 6: the card shows and Use it brings the thick bar text, value and percent, the class band, the face portrait, the full numbers, the hero cast bar at BOTTOM 30, 265 at 2.0 with the target bar size, the pet alert colour and the calm ring, and marks version 8",
 				card7 and G7("unitframes.barTextOutline") == "thick" and G7("unitframes.playerHealthText") == "curpct" and G7("unitframes.targetHealthBy") == "class"
 				and G7("unitframes.portraitStyle") == "picture" and G7("unitframes.numberStyle") == "full" and G7("castbars.playerMatch") == "own" and G7("castbars.playerWidth") == 400
 				and G7("castbars.playerHeight") == 26 and G7("castbars.targetSize") == true and G7("castbars.targetWidth") == 87 and G7("castbars.targetHeight") == 18
 				and G7("combattext.petLowColour") == "ffff6b6b" and G7("general.cursorRing") == "always" and G7("hud.trackerPanel") == true
-				and cast ~= nil and cast.point == "BOTTOM" and near(cast.x, 30, 1e-6) and near(cast.y, 265, 1e-6) and near(cast.scale, 2.0, 1e-6) and V7.env.FlatUICharDB.ownLookSeen == 7,
+				and cast ~= nil and cast.point == "BOTTOM" and near(cast.x, 30, 1e-6) and near(cast.y, 265, 1e-6) and near(cast.scale, 2.0, 1e-6) and V7.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(card7) .. " " .. tostring(G7("unitframes.barTextOutline")) .. " " .. tostring(cast and cast.x) .. " " .. tostring(cast and cast.scale))
 			check("hidden look, a Starcaller profile seen at version 6: Use it keeps the target health text and pet missing colour they chose themselves",
 				G7("unitframes.targetHealthText") == "pct" and G7("combattext.petMissingColour") == "ff33ccff", tostring(G7("unitframes.targetHealthText")) .. " " .. tostring(G7("combattext.petMissingColour")))
@@ -75541,14 +75541,14 @@ function PT.runSetup()
 			local spots = B.env.FlatUIDB.profiles.Starcaller.movers
 			local block, player, right = spots.FlatUIBarBlock, spots.PlayerFrame, spots.MultiBarRight
 			check("hidden look, Use it on a Starcaller profile at Custom scale 100: the scale is kept, and the positions it adds are fitted to it with the frame sizes, so each keeps its share of the screen",
-				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 35.4, 1e-6)
-				and player ~= nil and near(player.y, 55.8, 1e-6) and near(player.scale, 1.2, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
+				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 27.36, 1e-6)
+				and player ~= nil and near(player.y, 66.6, 1e-6) and near(player.scale, 1.2, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
 				tostring(block and block.y) .. " " .. tostring(player and player.y) .. " " .. tostring(player and player.scale) .. " " .. tostring(right and right.scale))
 			local D = OWN.world(key, older({ ["chat.opacity"] = 40 }))
 			local again = use(D)
 			local same = D.env.FlatUIDB.profiles.Starcaller.movers
 			check("hidden look, Use it on a Starcaller profile at the default scale: the positions and sizes it adds are the look's own",
-				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 59, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 93, 1e-6)
+				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 45.6, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 111, 1e-6)
 				and near(same.PlayerFrame.scale, 2.0, 1e-6) and same.PetActionBar ~= nil and near(same.PetActionBar.scale, 0.7, 1e-6) and same.MultiBarLeft == nil,
 				tostring(same.FlatUIBarBlock and same.FlatUIBarBlock.y) .. " " .. tostring(same.PlayerFrame and same.PlayerFrame.scale))
 		end
@@ -75645,8 +75645,8 @@ function PT.runSetup()
 			L.fire("PLAYER_LOGOUT")
 			local first = L.sets[1]
 			check("hidden look, a later login already using Starcaller with action bars 4 and 5 off: bar 4 is turned on once, at the next reload, with no card, and the character is marked",
-				use ~= nil and marked == 7 and L.ns.Profile() == "Starcaller" and queuedL == 0 and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
-				and L.env.FlatUICharDB.ownLookBars == 7 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
+				use ~= nil and marked == 8 and L.ns.Profile() == "Starcaller" and queuedL == 0 and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
+				and L.env.FlatUICharDB.ownLookBars == 8 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
 			local R = world(key, { saved = SU.deep(L.env.FlatUIDB), char = SU.deep(L.env.FlatUICharDB) })
 			R.advance(3)
 			R.fire("SETTINGS_LOADED")
@@ -75684,7 +75684,7 @@ function PT.runSetup()
 			end
 			check("hidden look with MoveAnything: Starcaller is made without the spots of the frames that addon places for them, and keeps the rest",
 				W.ns.Profile() == "Starcaller" and movers.PlayerFrame == nil and movers.MultiBarLeft == nil and movers.BuffFrame == nil and movers.TargetFrame ~= nil
-				and movers.MultiBarRight ~= nil and count == 41 and #W.errors == 0, tostring(count) .. " " .. table.concat(W.errors, " | "))
+				and movers.MultiBarRight ~= nil and count == 42 and #W.errors == 0, tostring(count) .. " " .. table.concat(W.errors, " | "))
 			local own = W.ns.Setup.OwnPreset()
 			check("hidden look with MoveAnything: the look just made is not counted as behind for the spots that addon places, so no card offers it again",
 				own ~= nil and W.ns.Setup.Stale(own, "Starcaller") == false, tostring(own and W.ns.Setup.Stale(own, "Starcaller")))
@@ -101716,7 +101716,7 @@ TOC.guard(function()
 		U.flush()
 		local p = raw.points[1]
 		check("castdark: in Modern, Starcaller the target cast bar sits right under the target frame, its right end at the portrait", #raw.points == 1 and p[1] == "TOPRIGHT"
-			and p[2] == frame and p[3] == "BOTTOMRIGHT" and p[4] < 0 and p[5] == 5, p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
+			and p[2] == frame and p[3] == "BOTTOMRIGHT" and p[4] < 0 and near(p[5], 26, 1e-6), p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
 		U.change("windows.theme", "Flat")
 		U.flush()
 		p = raw.points[1]
@@ -102449,17 +102449,15 @@ TOC.guard(function()
 	function Z.world(o)
 		o = o or {}
 		local opts = { trackers = true, char = { trackers = o.list or {} } }
-		if o.options or o.noAuto then
-			local options = {}
-			for key, value in pairs(o.options or {}) do
-				options[key] = value
-			end
-			if o.noAuto then
-				options["trackers.procAuto"] = false
-				options["trackers.classBuffs"] = false
-			end
-			opts.saved = { options = options }
+		local options = { ["warlock.nightfall"] = false }
+		for key, value in pairs(o.options or {}) do
+			options[key] = value
 		end
+		if o.noAuto then
+			options["trackers.procAuto"] = false
+			options["trackers.classBuffs"] = false
+		end
+		opts.saved = { options = options }
 		local W = newWorld(opts)
 		if not o.real then
 			W.ns.TrackerSlots = nil
@@ -111868,9 +111866,11 @@ TOC.guard(function()
 	function F.world(o)
 		o = o or {}
 		local opts = { trackers = true, char = { trackers = o.list or { F.entry() } } }
-		if o.options then
-			opts.saved = { options = o.options }
+		local options = { ["warlock.nightfall"] = false }
+		for key, value in pairs(o.options or {}) do
+			options[key] = value
 		end
+		opts.saved = { options = options }
 		local W = newWorld(opts)
 		W.addLine({ name = "General" })
 		W.addSpell(686, { name = "Shadow Bolt", icon = 135808, base = 0, lowRank = true })

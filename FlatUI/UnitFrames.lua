@@ -1008,8 +1008,13 @@ function ROW.named(rec, rowOn)
 	return not rowOn and rec.parts.nameText ~= nil and not LARGE[rec.kind] and not ROW.none(rec) and rec.nameInBar ~= true
 end
 
+function ROW.empty(rec)
+	local extra = ns.UnitFrameExtra
+	return extra.per.level[rec.kind] == true and extra.pick(rec.kind .. "Name") == false and not extra.levelWanted(rec)
+end
+
 local function RowOn(rec)
-	if rec.row == nil or not Active(rec) or Opt("strip") ~= true or Opt("squarePortrait") ~= true or ROW.none(rec) then
+	if rec.row == nil or not Active(rec) or Opt("strip") ~= true or Opt("squarePortrait") ~= true or ROW.none(rec) or ROW.empty(rec) then
 		return false
 	end
 	return LARGE[rec.kind] or rec.kind == "boss" or Opt("smallRow") == true
@@ -2082,7 +2087,8 @@ local function ApplyRow(rec)
 	end
 	rec.opaque = rec.kind == "player" and shown and not rec.joined and (not rec.swept or next(rec.bands) == nil)
 	ns.SetFaded(parts.nameText, shown)
-	ns.SetFaded(parts.strip, shown)
+	local nameless = rec.made and Active(rec) and ns.UnitFrameExtra.pick(rec.kind .. "Name") == false
+	ns.SetFaded(parts.strip, shown or nameless == true)
 	local noLevel = rec.made and Active(rec) and not ns.UnitFrameExtra.levelWanted(rec)
 	ns.SetFaded(parts.levelText, shown or noLevel)
 	ns.SetFaded(parts.level, shown or noLevel)

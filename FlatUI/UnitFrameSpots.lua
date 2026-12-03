@@ -139,7 +139,7 @@ local function Rect(region)
 	if not (X.number(left) and X.number(bottom) and X.number(width) and X.number(height) and X.number(scale) and scale > 0) then
 		return nil
 	end
-	return left * scale, (bottom + height) * scale, (left + width) * scale
+	return left * scale, (bottom + height) * scale, (left + width) * scale, bottom * scale
 end
 
 local function Lit(region)
@@ -293,10 +293,19 @@ local function Cast(bar, game)
 	if below ~= nil and below[1][1] == "TOPLEFT" and X.ask(auras, "IsShown") == true and X.number(tall) and tall > 1 then
 		spot = { { "TOPLEFT", auras, "BOTTOMLEFT", CAST.auraX, CAST.auraY } }
 	elseif dark then
-		local pic = X.path(parent, "TargetFrameContainer", "Portrait")
-		local wide = pic ~= nil and X.ask(pic, "GetWidth") or nil
-		wide = X.number(wide) and wide > 0 and wide or 58
-		spot = { { "TOPRIGHT", parent, "BOTTOMRIGHT", -(wide + GAP.tot), small and CAST.smallY or CAST.y } }
+		local owner = X.known(parent)
+		local pic = owner ~= nil and owner.pic or nil
+		local picLeft, _, _, picLow = Rect(pic ~= nil and pic.drawn == true and pic.frame or nil)
+		local _, _, right, low = Rect(parent)
+		local scale = X.ask(bar, "GetEffectiveScale")
+		if picLeft ~= nil and right ~= nil and X.number(scale) and scale > 0 then
+			spot = { { "TOPRIGHT", parent, "BOTTOMRIGHT", (picLeft - right) / scale - GAP.tot, (picLow - low) / scale - GAP.tot } }
+		else
+			local face = X.path(parent, "TargetFrameContainer", "Portrait")
+			local wide = face ~= nil and X.ask(face, "GetWidth") or nil
+			wide = X.number(wide) and wide > 0 and wide or 58
+			spot = { { "TOPRIGHT", parent, "BOTTOMRIGHT", -(wide + GAP.tot), small and CAST.smallY or CAST.y } }
+		end
 	else
 		spot = { { "TOPLEFT", parent, "BOTTOMLEFT", small and CAST.small or CAST.x, small and CAST.smallY or CAST.y } }
 	end

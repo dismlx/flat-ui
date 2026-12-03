@@ -203,9 +203,16 @@ local function Most(row)
 	return Whole(most) and most > 1 and most or nil
 end
 
+local function PopTakes(row)
+	return row ~= nil and type(ns.WarlockPopTakes) == "function" and ns.WarlockPopTakes(row) == true
+end
+
 local function ArtData(entry)
 	local signal = P.signalled[entry.id]
 	local row = RowOf(entry)
+	if P.making ~= entry and PopTakes(row) then
+		return false
+	end
 	local rowArt = row and type(row.art) == "table" and row.art or nil
 	local own = rowArt and rowArt.look or nil
 	if signal and not (rowArt and (rowArt.steps ~= nil or rowArt.spare ~= nil)) then
@@ -234,12 +241,45 @@ end
 ns.ProcArtData = ArtData
 
 if type(ns.TrackerSlotParts) == "table" then
-	ns.TrackerSlotParts.proc = function(...)
+	ns.TrackerSlotParts.proc = function(rec, button, entry)
 		local make = ns.ProcArtParts
 		if type(make) ~= "function" then
 			error("no art to draw", 0)
 		end
-		return make(...)
+		P.making = entry
+		local ok, made = pcall(make, rec, button, entry)
+		P.making = nil
+		if not ok then
+			error(made, 0)
+		end
+		if type(made) ~= "table" then
+			return made
+		end
+		local taken
+		local function Hold()
+			taken = PopTakes(RowOf(entry))
+			if taken then
+				for _, piece in pairs(type(made.pieces) == "table" and made.pieces or {}) do
+					pcall(piece.SetAlpha, piece, 0)
+				end
+			end
+		end
+		Hold()
+		local handle = { pieces = made.pieces }
+		function handle.Pending()
+			return PopTakes(RowOf(entry)) ~= taken or made.Pending()
+		end
+		function handle.Apply()
+			local fine, err = pcall(made.Apply)
+			Hold()
+			if not fine then
+				error(err, 0)
+			end
+		end
+		function handle.Shown(...)
+			return made.Shown(...)
+		end
+		return handle
 	end
 end
 

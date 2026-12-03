@@ -85,7 +85,7 @@ Each frame's own tab has a **Picture** row. At **As Portrait style** it follows 
 
 ### Name row and level
 
-The name row is a strip with the name above the health bar of the player, target, focus and boss frames. **Name row**, on the **Bars and pictures** tab, turns it on or off.
+The name row is a strip with the name above the health bar of the player, target, focus and boss frames. **Name row**, on the **Bars and pictures** tab, turns it on or off. A frame with both **Name** and **Level** off, on its own tab or through **Mirror**, has no name row, so its portrait is as tall as the bars. The **Elite or Rare word** and **Line under the name row** go with the row, and **PvP flag** shows its icon on the portrait in place of the word. A target, focus or boss frame with **Name** off also hides the game's coloured strip behind the name.
 
 - **Name row colour**: players take their class colour, other units their reaction colour. Pick **Class or reaction colour, fading upward** (the default), **Class or reaction colour**, or **Dark with a colour mark**.
 - **Name row fade** (95%) sets how far the colour fades toward the top. 0 is one flat colour.
@@ -99,7 +99,7 @@ An Elite, Rare or Boss shows in several ways, each with its own row:
 
 - **Portrait border colour**, under **Elite and Rare** on the **Bars and pictures** tab: gold for an Elite, silver for a Rare, silver with a gold inner line for a Rare Elite, red for a Boss.
 - **Mark after the level**, on the **Icons and auras** tab: + for an Elite, R for a Rare, R+ for a Rare Elite.
-- **Elite or Rare word**: Elite, Rare, Rare Elite or Boss in the name row.
+- **Elite or Rare word**: Elite, Rare, Rare Elite or Boss in the name row. A frame without a name row, such as one with **Name** and **Level** both off, shows none.
 - **Line under the name row** (off at first): a thin coloured line between the name row and the health bar.
 
 An enemy that another player has tapped, which gives you no experience or loot, turns grey, as the game's own frames grey it. This shows in the name row, in a **Health bar colour** or **Name colour** of Class or Reaction, in a **Portrait border** of **Class or reaction colour** (the whole frame's border in **One frame**) and on the pet target frame.
@@ -205,7 +205,7 @@ The **Target of target frame** tab covers the target's target and the focus's ta
 
 **Position** at **Beside the target frame** (the default) puts the frame just right of the target frame with their tops in line, and the focus target beside the focus frame, in either **Frame style**. It goes with the target frame wherever `/flatui move` puts it. **Game's spot** leaves it below and to the right, where the game puts it. It changes out of combat.
 
-With the frame beside the target frame, the target's and the focus's cast bars keep the spot the game gives them when there is no target of target: just under the frame, or under the aura rows while the unit has auras, unless you moved its buffs and debuffs in `/flatui move`. They no longer drop as the enemy's target comes and goes, also in a fight.
+With the frame beside the target frame, the target's and the focus's cast bars keep the spot the game gives them when there is no target of target: just under the frame, or under the aura rows while the unit has auras, unless you moved its buffs and debuffs in `/flatui move`. They no longer drop as the enemy's target comes and goes, also in a fight. In the **Modern** theme the target's cast bar sits just under the target frame and ends just before the portrait Flat UI draws, also with no target of target beside it, or under the aura rows while the target has auras there.
 
 A target of target or focus target you drag in `/flatui move` stays where you put it, and **Position** no longer places it; the cast bar of its frame then keeps the spot it has with no target of target, as with the frame beside the target frame. A cast bar you drag there is left alone by these spots. A right-click on the box gives **Position** and those spots back.
 

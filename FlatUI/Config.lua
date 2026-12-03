@@ -1920,7 +1920,7 @@ ns.PAGES = {
 		{ key = "size", kind = "number", default = 64, min = 32, max = 96, step = 4, unit = " px", label = "Icon size", overIf = "WarlockUnused", overText = "not a warlock", changed = "WarlockLookChanged",
 			tip = "The next one to cast is a quarter larger." },
 		{ key = "nightfall", kind = "bool", default = true, label = "Shadow Trance over the panel", overIf = "WarlockUnused", overText = "not a warlock", changed = "WarlockLookChanged",
-			tip = "A large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds left inside it. The game draws it, so it also shows in a fight." },
+			tip = "A large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds left inside it. The game draws it, so it also shows in a fight. While it shows, Shadow Trance plays no proc art beside your character; the glow on Shadow Bolt stays." },
 		{ key = "debuffs", kind = "bool", default = true, label = "Your debuffs over the target frame", overIf = "WarlockUnused", overText = "not a warlock", changed = "WarlockLookChanged",
 			tip = "A row of your other debuffs on your target, such as a curse, Fear or Banish, with their time left. Spells on the panel are left out. The game draws it, so it also shows in a fight. /flatui move places it." },
 		{ section = "Damage still to come" },
