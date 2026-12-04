@@ -2,7 +2,7 @@ Every setting of the **Combat** group of the options window, 425 in all, with it
 
 Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Shaman](#shaman) · [Warrior](#warrior) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.64.
 
 ## Cooldowns
 
@@ -538,7 +538,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
 | **Move a spell later** |  | One place later on the panel. |
 | **Falling off under** | 3 s | A DoT with less time left than this pulses, and its edge, bar and seconds turn amber. In a fight the game keeps the time to itself: the bar and seconds are the game's own, and the pulse follows Flat UI's count from your cast. |
 | **Icon size** | 64 px | The next one to cast is a quarter larger. |
-| **Shadow Trance over the panel** | On | A large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds left inside it. The game draws it, so it also shows in a fight. |
+| **Shadow Trance over the panel** | On | A large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds left inside it. The game draws it, so it also shows in a fight. While it shows, Shadow Trance plays no proc art beside your character; the glow on Shadow Bolt stays. |
 | **Your debuffs over the target frame** | On | A row of your other debuffs on your target, such as a curse, Fear or Banish, with their time left. Spells on the panel are left out. The game draws it, so it also shows in a fight. /flatui move places it. |
 
 **Damage still to come**

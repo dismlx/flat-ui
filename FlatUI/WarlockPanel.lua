@@ -1179,6 +1179,7 @@ function P.SyncPop()
 		if P.popSample then
 			P.popSample:Hide()
 		end
+		P.PopTold()
 		return
 	end
 	if not P.popHolder then
@@ -1217,6 +1218,39 @@ function P.SyncPop()
 	end
 	P.PopPaint(P.popLook)
 	P.PopSample()
+	P.PopTold()
+end
+
+function P.PopShown()
+	if P.pop == nil or P.popRefused or not WL.On() then
+		return false
+	end
+	local ok, shown = pcall(P.pop.IsShown, P.pop)
+	return ok and not ns.IsSecret(shown) and shown == true
+end
+
+function P.PopTold()
+	local shown = P.PopShown()
+	if shown == (P.popTold == true) then
+		return
+	end
+	P.popTold = shown
+	local slots = ns.TrackerSlots
+	if type(slots) == "table" and type(slots.Flush) == "function" then
+		slots.Flush()
+	end
+end
+
+function ns.WarlockPopTakes(row)
+	if type(row) ~= "table" or type(row.buffs) ~= "table" or not P.PopShown() then
+		return false
+	end
+	for _, id in ipairs(row.buffs) do
+		if id == WL.D.TRANCE then
+			return true
+		end
+	end
+	return false
 end
 
 function P.PopSample()

@@ -2372,7 +2372,10 @@ function X.FitSize(frame)
 	if Opt("inputPlace") == "above" then
 		top = math.max(top, F.BOX_GAP + X.Height(frame.editBox, F.BOX))
 	end
-	local height = math.floor(tall * F.TALL + 0.5) - top
+	local okK, clamped = pcall(frame.IsClampedToScreen, frame)
+	local okC, _, _, _, low = pcall(frame.GetClampRectInsets, frame)
+	local room = okK and not ns.IsSecret(clamped) and clamped == true and okC and ns.Finite(low) and low < 0 and -low or 0
+	local height = math.floor(tall * F.TALL + 0.5) - top - room
 	return math.max(F.MIN_W, math.min(F.MOST, width)), math.max(F.MIN_H, math.min(F.MOST, height))
 end
 

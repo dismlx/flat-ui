@@ -126,7 +126,9 @@ local function Requests(lines)
 	local pet = Opt("petPlace")
 	if ns.Enabled(KEY) and pet ~= "game" then
 		if MainOwnsPet() then
-			lines[#lines + 1] = "Pet bar: placed by the Bar block page."
+			local shape = ns.Get("barblock.petBar")
+			lines[#lines + 1] = (shape == "row" or shape == "column") and "Pet bar: the Bar block page leaves it on its own, where its handle in /flatui move puts it."
+				or "Pet bar: placed by the Bar block page."
 		else
 			list[#list + 1] = { frame = PET, label = PET_LABEL, place = pet, name = PET_LABEL }
 		end
@@ -135,9 +137,9 @@ local function Requests(lines)
 end
 
 local function Reference()
-	local left, bottom, width, height, over = ns.MainBlock()
+	local left, bottom, width, height, over, brief = ns.MainBlock()
 	if left then
-		return { left = left, bottom = bottom, right = left + width, top = bottom + height, above = ns.Get("barblock.others") == "above" and over or nil }
+		return { left = left, bottom = bottom, right = left + width, top = bottom + height, above = ns.Get("barblock.others") == "above" and over or nil, brief = brief or nil }
 	end
 	local bar = BARS[Opt("from")] or BARS.main
 	local frame = GameFrame(bar.frame)
@@ -189,7 +191,7 @@ local function Plan()
 		plan.sig = table.concat(parts, ";")
 		return plan
 	end
-	parts[#parts + 1] = ("ref:%.1f,%.1f,%.1f,%.1f,%.1f"):format(ref.left, ref.bottom, ref.right, ref.top, ref.above or ref.top)
+	parts[#parts + 1] = ("ref:%.1f,%.1f,%.1f,%.1f,%.1f%s"):format(ref.left, ref.bottom, ref.right, ref.top, ref.above or ref.top, ref.brief and ",brief" or "")
 	local gap, used = Opt("gap"), {}
 	for _, item in ipairs(list) do
 		local frame = GameFrame(item.frame)
@@ -202,7 +204,7 @@ local function Plan()
 			local x, y = Where(ref, item.place, width, height, gap, taken)
 			local vertical = item.place:find("above", 1, true) or item.place:find("below", 1, true)
 			used[item.place] = taken + (vertical and height or width) + gap
-			plan.spots[item.frame] = { point = "BOTTOMLEFT", x = x, y = y }
+			plan.spots[item.frame] = { point = "BOTTOMLEFT", x = x, y = y, unseen = ref.brief }
 			parts[#parts + 1] = ("%s:%s:%.1f:%.1f:%.1f:%.1f"):format(item.frame, item.place, width, height, x, y)
 		else
 			lines[#lines + 1] = ("%s has no size yet."):format(item.label)

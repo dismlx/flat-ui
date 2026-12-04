@@ -1863,6 +1863,22 @@ function Layout.Builds(which)
 	return st and st.builds or 0
 end
 
+function Layout.FoldCount(which)
+	local st = state[which]
+	if not (st and st.built) then
+		return 0
+	end
+	local ok, count = pcall(Call, B.Order, "FoldCount", st)
+	return ok and Finite(count) and count or 0
+end
+
+function Layout.UnfoldAll(which)
+	local st = state[which]
+	if st and st.built then
+		Run("order", Call, B.Order, "UnfoldAll", st)
+	end
+end
+
 function Layout.Placed(which, button)
 	local st = state[which]
 	return st ~= nil and st.built == true and st.placed[button] ~= nil

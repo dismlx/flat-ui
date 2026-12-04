@@ -72,7 +72,8 @@ local LIST = {
 		changed = "BarBlockMoved3" },
 	{ name = "FlatUIXpBar", label = "Experience bar", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "XpBarRow", changed = "XpBarMoved",
 		follows = "XpBarFollows" },
-	{ name = "FlatUITrackers", label = "Trackers", point = "CENTER", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "TrackerRow", changed = "TrackersMoved" },
+	{ name = "FlatUITrackers", label = "Trackers", point = "CENTER", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "TrackerRow", changed = "TrackersMoved",
+		gate = "TrackersOwnShown" },
 	{ name = "FlatUIOwnBuffs", label = "Your buffs", point = "CENTER", kind = "hud", own = true, noScale = true, width = 120, height = 42, x = 0, y = -150,
 		gate = "OwnBuffsOwnShown", changed = "OwnBuffsMoved" },
 	{ name = "FlatUIDefensives", label = "Defensives on you", point = "CENTER", kind = "hud", own = true, noScale = true, width = 137, height = 48, x = 0, y = 180,
@@ -335,6 +336,39 @@ end
 
 function ns.MoverHandsOff(name)
 	return hold.Off(name)
+end
+
+function hold.Hangs(method, ...)
+	local H = ns.MoverHangs
+	local call = type(H) == "table" and H[method] or nil
+	if type(call) ~= "function" then
+		return nil
+	end
+	local ok, first, second = pcall(call, ...)
+	if ok then
+		return first, second
+	end
+	if not hold.hangsTold then
+		hold.hangsTold = true
+		geterrorhandler()(first)
+	end
+	return nil
+end
+
+function hold.Kept(hang)
+	local H = ns.MoverHangs
+	if type(H) ~= "table" or type(H.Valid) ~= "function" then
+		return true
+	end
+	local ok, valid = pcall(H.Valid, hang)
+	if not ok then
+		if not hold.hangsTold then
+			hold.hangsTold = true
+			geterrorhandler()(valid)
+		end
+		return true
+	end
+	return valid == true
 end
 
 local function Number(value)
@@ -738,6 +772,9 @@ local function Clean(entry)
 	if entry.rel ~= nil and FRACTION[entry.rel] == nil then
 		entry.rel = nil
 	end
+	if entry.hang ~= nil and not hold.Kept(entry.hang) then
+		entry.hang = nil
+	end
 	return entry
 end
 ns.CleanSpot = Clean
@@ -802,7 +839,7 @@ function ns.MoverSpot(name, point)
 		return nil
 	end
 	local saved = Saved()
-	local entry = saved and Clean(saved[name])
+	local entry = saved and hold.Live(name, Clean(saved[name]))
 	local left, bottom, width, height
 	local boxWidth, boxHeight = BoxSize(info)
 	local ox, oy = Origin(info)
@@ -1036,10 +1073,41 @@ local function LayoutSpot(name, frame, entry)
 	end
 end
 
+function hold.Live(name, entry)
+	if type(entry) ~= "table" or entry.hang == nil or not ns.MoverHangs then
+		return entry
+	end
+	local live = hold.Hangs("Derived", name, entry)
+	if type(live) ~= "table" or live == entry or FRACTION[live.point] == nil or not Number(live.x) or not Number(live.y)
+		or (live.scale ~= nil and not Number(live.scale)) then
+		return entry
+	end
+	local info = BY_NAME[name]
+	if info and info.own then
+		if name:find("^FlatUIBarBlock") then
+			return entry
+		end
+	else
+		local frame = GameFrame(name)
+		if not frame or ns.Forbidden(frame) or KindOf(name, frame) == "layout" then
+			return entry
+		end
+	end
+	return live
+end
+
+function hold.Settle(name, entry)
+	local live = hold.Live(name, entry)
+	if live ~= entry then
+		entry.point, entry.x, entry.y = live.point, live.x, live.y
+	end
+	hold.Hangs("Forget", name)
+end
+
 function ApplyEntry(name)
 	local saved = Saved()
 	local held = hold.by[name]
-	local entry = held or (saved and saved[name])
+	local entry = held or hold.Live(name, saved and saved[name])
 	local info = BY_NAME[name]
 	if type(entry) ~= "table" or (info and info.own) or hold.Off(name) then
 		return
@@ -1076,7 +1144,7 @@ function ApplyEntry(name)
 	end
 	local placed = win.Entry(name, entry)
 	Move(name, frame, placed)
-	if layout and not (held and held.unseen) then
+	if layout and not (held and held.unseen) and (held or not (type(ns.BarBlockClaims) == "function" and ns.BarBlockClaims(name))) then
 		LayoutSpot(name, frame, placed)
 	end
 	if held then
@@ -1248,7 +1316,7 @@ end
 local function EyeStep(driver)
 	driver:Hide()
 	local saved = Saved()
-	local entry = hold.by[hold.eye.name] or (saved and saved[hold.eye.name])
+	local entry = hold.by[hold.eye.name] or hold.Live(hold.eye.name, saved and saved[hold.eye.name])
 	if running and ns.Enabled(KEY) and ns.Get("movers.keep") and type(entry) == "table" then
 		ns.Try(KEY, hold.Check, hold.eye.name, entry, true)
 	end
@@ -1278,7 +1346,7 @@ local function Check()
 	end
 	for name, entry in pairs(saved) do
 		if not hold.by[name] and not hold.Hooked(name) then
-			hold.Check(name, entry)
+			hold.Check(name, hold.Live(name, entry))
 		end
 	end
 	for name, entry in pairs(hold.by) do
@@ -1296,7 +1364,7 @@ function hold.PutBack()
 	end
 	local saved = Saved() or {}
 	for name, info in pairs(BY_NAME) do
-		local entry = hold.by[name] or saved[name]
+		local entry = hold.by[name] or hold.Live(name, saved[name])
 		if info.stack and type(entry) == "table" and not stopped[name] and not info.own and not hold.Off(name) then
 			local frame = GameFrame(name)
 			if frame and not ns.Forbidden(frame) and not LeftToEditMode(frame) and IsShown(frame) ~= false and not win.Fills(frame)
@@ -1407,7 +1475,7 @@ local function HandleRect(name, info)
 		return nil
 	end
 	local saved = Saved()
-	local entry = saved and Clean(saved[name])
+	local entry = saved and hold.Live(name, Clean(saved[name]))
 	if info.noBox then
 		return nil
 	elseif info.row then
@@ -1558,7 +1626,7 @@ function ns.MoverHold(owner, spots)
 				ns.Each(KEY, ApplyEntry, name)
 			else
 				local restored, released = RestoreFrame(name, true)
-				if restored ~= nil and not released and BY_NAME[name].stack then
+				if restored ~= nil and not released and BY_NAME[name].stack and not before[name].unseen then
 					left = true
 				end
 				Uncount(name)
@@ -1653,10 +1721,15 @@ local function Commit(name, info, left, bottom, width, height, centred)
 		x, y = OnScreen(point, x, y, frameWidth or width, frameHeight or height, frame)
 	end
 	x, y = x - ox, y - oy
+	local hang = previous and previous.hang or nil
+	if hang ~= nil and ns.MoverHangs then
+		hang = hold.Hangs("Fit", name, { point = point, x = x, y = y, scale = previous and previous.scale, kind = info.kind or "hud", hang = hang })
+	end
 	saved[name] = Clean({ point = point, x = x, y = y, scale = previous and previous.scale, kind = info.kind or "hud",
-		label = not BY_NAME[name] and info.label or nil })
+		label = not BY_NAME[name] and info.label or nil, hang = hang })
 	ns.Each(KEY, ApplyEntry, name)
 	Changed(info)
+	hold.Hangs("Again")
 	return true
 end
 
@@ -1709,7 +1782,9 @@ local function Wheel(name, delta)
 		ShowHandle(name)
 		return
 	end
-	if info.part then
+	local saved = Saved()
+	local hung = ns.MoverHangs ~= nil and saved ~= nil and type(saved[name]) == "table" and saved[name].hang ~= nil
+	if info.part or (hung and not scaling) then
 		local left, bottom, width, height = Rect(handles[name])
 		if left then
 			local step = ns.Pixels(UIParent, delta > 0 and 1 or -1)
@@ -1729,6 +1804,9 @@ local function Wheel(name, delta)
 	end
 	local was = entry.scale
 	if scaling then
+		if hung then
+			hold.Settle(name, entry)
+		end
 		entry.scale = Snap((entry.scale or 1) + (delta > 0 and SCALE_STEP or -SCALE_STEP))
 		if info.kind == "window" then
 			entry.scale = math.max(WIN.min / 100, math.min(WIN.max / 100, entry.scale))
@@ -1753,6 +1831,9 @@ local function Wheel(name, delta)
 	Changed(info)
 	if entry.scale ~= was then
 		ns.ResizeAll()
+	end
+	if hung then
+		hold.Hangs("Again")
 	end
 	ShowHandle(name)
 end
@@ -1808,6 +1889,10 @@ function ns.SetMoverScale(def, percent)
 	end
 	local wanted = percentNow ~= 100 and Snap(percentNow / 100) or nil
 	local resized = entry.scale ~= wanted
+	local hung = resized and entry.hang ~= nil
+	if hung then
+		hold.Settle(name, entry)
+	end
 	entry.scale = wanted
 	Clean(entry)
 	ns.Each(KEY, ApplyEntry, name)
@@ -1815,6 +1900,9 @@ function ns.SetMoverScale(def, percent)
 		ns.ResizeAll()
 	end
 	Changed(info)
+	if hung then
+		hold.Hangs("Again")
+	end
 	ShowHandle(name)
 end
 
@@ -1824,9 +1912,10 @@ local function SetMouse(name)
 		return
 	end
 	local wanted = not look.placedByGame and not pick.on
-	if look.mouse ~= wanted then
-		look.mouse = wanted
-		handle:EnableMouse(wanted)
+	local clicks = wanted or (not pick.on and ns.MoversMode.Picking() == true)
+	if look.mouse ~= wanted or look.clicks ~= clicks then
+		look.mouse, look.clicks = wanted, clicks
+		handle:EnableMouse(clicks)
 		handle:EnableMouseWheel(wanted)
 		centre.Mouse(look, wanted)
 	end
@@ -1855,13 +1944,13 @@ local function MakeHandle(name)
 	handle:EnableMouseWheel(true)
 	handle:RegisterForDrag("LeftButton")
 	local outline = ns.Outline(handle, handle, true)
-	handleLooks[name] = { outline = outline, placedByGame = false, mouse = true }
+	handleLooks[name] = { outline = outline, placedByGame = false, mouse = true, clicks = true }
 	local text = handle:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	text:SetAllPoints(handle)
 	handleTexts[name] = text
 	ns.MoversMode.Style(name, handle, outline, text)
 	handle:SetScript("OnDragStart", function(self)
-		if not InCombatLockdown() then
+		if not InCombatLockdown() and not handleLooks[name].picked then
 			dragging = name
 			handleLooks[name].left = nil
 			handleLooks[name].dragged = true
@@ -1882,11 +1971,16 @@ local function MakeHandle(name)
 	handle:SetScript("OnMouseDown", function(_, button)
 		handleLooks[name].dragged = false
 		handleLooks[name].right = button == "RightButton"
+		handleLooks[name].picked = ns.MoversMode.Picking() == true
 		ns.Try(KEY, ns.MoversMode.Press, name, button)
 	end)
 	handle:SetScript("OnMouseUp", function(self, mouseButton)
 		local right = handleLooks[name].right
 		handleLooks[name].right = false
+		if handleLooks[name].picked then
+			handleLooks[name].picked = false
+			return
+		end
 		if mouseButton == "RightButton" and not (right and Released(self)) then
 			return
 		end
@@ -2008,12 +2102,14 @@ function ResetFrame(name, was)
 	if not (saved and info) or hold.by[name] then
 		return
 	end
+	hold.Hangs("Forget", name)
 	local moved = type(was or saved[name]) == "table" and not info.own
 	local frame = GameFrame(name)
 	local laidOut = frame ~= nil and not ns.Forbidden(frame) and KindOf(name, frame) == "layout"
 	local restored, released = RestoreFrame(name)
 	saved[name] = nil
 	Changed(info)
+	hold.Hangs("Again")
 	stopped[name], corrections[name], refused[name] = nil, nil, nil
 	Uncount(name)
 	if frame and win.IsWindow(name) then
@@ -4342,6 +4438,7 @@ local function KeepEditModeChanges()
 				saved[name] = nil
 				ns.MoversMode.Forget(name)
 				ns.LayoutSpots.Forget(name)
+				hold.Hangs("Forget", name)
 				refused[name], stopped[name], corrections[name] = nil, nil, nil
 				Uncount(name)
 			elseif settings ~= before.settings then
@@ -4381,6 +4478,7 @@ local function EditModeExited()
 	end
 	ns.Try(KEY, KeepEditModeChanges)
 	ApplyAllLater()
+	hold.Hangs("Again")
 end
 
 local function PanelChanged()
@@ -4455,6 +4553,7 @@ function ns.SpotsChanged(was)
 		DropCorners()
 		ns.Try(KEY, ResetAll, was)
 		ns.MoversMode.ProfileChanged()
+		hold.Hangs("Again")
 	end
 end
 
@@ -4502,6 +4601,7 @@ local function Refresh()
 		end
 		ApplyAll()
 		ns.LayoutSpots.Recheck()
+		hold.Hangs("Again")
 	else
 		ns.MoversMode.Abandon()
 		Close()
@@ -4636,8 +4736,30 @@ end
 
 ns.MoverKit = {
 	LIST = LIST, BY_NAME = BY_NAME, handles = handles, looks = handleLooks, Saved = Saved, Describe = Describe, Rect = Rect, ScreenSize = ScreenSize,
-	BoxSize = BoxSize,
+	BoxSize = BoxSize, Frame = GameFrame, Offsets = Offsets, RectAt = RectAt, Origin = Origin,
 	Commit = Commit, ShowHandle = function(name) ShowHandle(name) end, Cursor = function() return win.Cursor() end,
+	Apply = function(name)
+		if running and ns.Enabled(KEY) then
+			ns.Each(KEY, ApplyEntry, name)
+		end
+	end,
+	Kind = function(name, frame)
+		frame = frame or GameFrame(name)
+		if not frame or ns.Forbidden(frame) then
+			return nil
+		end
+		return KindOf(name, frame)
+	end,
+	Unmovable = function(name, frame)
+		frame = frame or GameFrame(name)
+		if not frame or ns.Forbidden(frame) then
+			return true
+		end
+		return Unmovable(name, frame) == true
+	end,
+	Held = function(name)
+		return hold.by[name] ~= nil or hold.Off(name) == true
+	end,
 	Percent = function(name) return win.Percent(name, Describe(name)) end,
 	IsOpen = function() return open == true end, Close = function() Close() end,
 	Centre = function(name) return centre.Do(name) end,
@@ -4671,6 +4793,7 @@ ns.MoverKit = {
 			ns.ResizeAll()
 		end
 		Changed(info)
+		hold.Hangs("Again")
 		ShowHandle(name)
 	end,
 }

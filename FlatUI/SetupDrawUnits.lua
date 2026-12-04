@@ -1018,6 +1018,7 @@ local function Layout(o, g)
 	L.round = L.drawn and L.style ~= "head" and g.classShape == "round" or false
 	L.nameless = L.joined and s.kind == "partypet"
 	L.rowOn = L.on and g.strip and g.square and ((not (k.group == "small" or k.group == "pet2")) or g.smallRow) and not L.nameless
+		and not (k.level ~= nil and Mine(k.name) == false and Mine(k.level) == false)
 	L.rowH = L.rowOn and ((own and own.row) or (L.large and ROW.height or ROW.small)) or 0
 	L.power = size.power > 0 and (not L.on or k.power == nil or Mine(k.power) ~= false)
 	L.powerFaded = L.on and s.kind == "party" and Get("partyPowerFor") == "healer" and (s.role == "tank" or s.role == "damage")

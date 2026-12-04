@@ -1,8 +1,8 @@
-Every setting of the **Layout** group of the options window, 123 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Layout](Layout).
+Every setting of the **Layout** group of the options window, 129 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Layout](Layout).
 
 Pages: [Movers](#movers) · [Fading](#fading) · [Hidden frames](#hidden-frames) · [Tooltip position](#tooltip-position)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.64.
 
 ## Movers
 
@@ -14,7 +14,18 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
 | **Edit Mode layout as text** |  |  |
 | **Show handles in Edit Mode** | Off |  |
 | **Keep moved frames in place** | On | Puts a frame back when the game moves it. |
+| **Frames follow what they hang on** | On | A frame that hangs on another keeps its side, edges and gap when that frame grows, moves, shows or hides. Off: every frame stays at its own spot. |
 | **Leave frames MoveAnything moves** | On | Frames that addon moves, sizes or hides for this character stay as it has them: Flat UI does not move, size, hide or fade them, and ready-made looks leave out their spots. Off, Flat UI places them too. |
+
+**Sizes in Edit Mode**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Own quest tracker height** | Off | Puts the height below into the Edit Mode layout and keeps it there. The game uses it only while the tracker is away from its own spot. Applies after a reload. A change takes full effect after a reload. |
+| **Quest tracker height** | 800 px | How tall the quest tracker is. Quests that do not fit are left out until there is room. Needs **Own quest tracker height** on. |
+| **Own damage meter size** | Off | Puts the width and height below into the Edit Mode layout and keeps them there. Applies after a reload. A change takes full effect after a reload. |
+| **Damage meter width** | 400 px | How wide the damage meter is. Needs **Own damage meter size** on. |
+| **Damage meter height** | 140 px | How tall the damage meter is. Needs **Own damage meter size** on. |
 
 **Centre**
 

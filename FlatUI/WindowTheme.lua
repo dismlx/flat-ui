@@ -518,6 +518,9 @@ function ns.ThemeChanged()
 	if ns.CursorRingChanged ~= nil then
 		pcall(ns.CursorRingChanged)
 	end
+	if ns.SelfSparkleChanged ~= nil then
+		pcall(ns.SelfSparkleChanged)
+	end
 	if ns.ThemeTitlesRepaint ~= nil then
 		ns.ThemeTitlesRepaint()
 	end

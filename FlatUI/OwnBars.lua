@@ -915,6 +915,18 @@ function ns.OwnBarEmpty(name)
 	return false
 end
 
+function ns.OwnBarBrief(name)
+	if not (F.Mode() and S.built) or ns.Get("actionbars.emptyBars") ~= true then
+		return false
+	end
+	for n = 2, #BAR do
+		if BAR[n].game == name then
+			return S.emptySet[n] ~= true and F.Bare(n)
+		end
+	end
+	return false
+end
+
 function F.Missing()
 	local last = S.grid[8] and S.grid[8][12]
 	if not last or last:GetAttribute("type") ~= "action" or last:GetAttribute("action") ~= BAR[8].base + 12 then

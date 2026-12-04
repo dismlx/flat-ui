@@ -632,6 +632,10 @@ function RUNS.flourish()
 	return ns.KillFlourishSample() == true
 end
 
+function RUNS.selfsparkle()
+	return ns.SelfSparkleSample() == true
+end
+
 function RUNS.icons()
 	Slash("defensives", "test")("icons")
 	return true
@@ -662,6 +666,9 @@ local MISSED = {
 	flourish = function()
 		return "No sample to show: the flourish is off."
 	end,
+	selfsparkle = function()
+		return "No sample to show in a fight or with the camera in first person."
+	end,
 }
 
 local READY = {
@@ -674,6 +681,7 @@ local READY = {
 	absorbs = function() return Slash("absorbs", "absorbs") ~= nil end,
 	pulse = function() return Slash("pulse", "pulse") ~= nil end,
 	flourish = function() return type(ns.KillFlourishSample) == "function" end,
+	selfsparkle = function() return type(ns.SelfSparkleSample) == "function" end,
 	icons = function() return Slash("defensives", "test") ~= nil end,
 	proc = function() return type(ns.ProcPreview) == "function" end,
 	test = function() return type(ns.TestMode) == "table" and type(ns.TestMode.On) == "function" end,
@@ -689,6 +697,7 @@ New.SHOW = {
 	{ prefix = "absorbs.", label = "Show me", run = "absorbs", seconds = 8 },
 	{ prefix = "pulse.", label = "Show me", run = "pulse", seconds = 4 },
 	{ prefix = "killflourish.", label = "Show me", run = "flourish", seconds = 4 },
+	{ prefix = "general.selfSparkle", label = "Show me", run = "selfsparkle", seconds = 4 },
 	{ prefix = "defensives.", label = "Show me", run = "icons", seconds = 8 },
 	{ prefix = "ownbuffs.", label = "Show me", run = "icons", seconds = 8 },
 	{ prefix = "partycd.", label = "Show me", run = "icons", seconds = 8 },

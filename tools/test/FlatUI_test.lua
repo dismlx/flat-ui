@@ -11812,6 +11812,13 @@ local PAGES = {
 		S("movers.systems", "bool", true, "Move the game's own frames", "Player frame, minimap and the rest. Edit Mode still works; a frame moved here stays where you put it. Action bars stay where the game puts them while Leave the game's action bars alone is on, but for the bars of a block of the Bar block page."),
 		S("movers.editMode", "bool", false, "Show handles in Edit Mode"),
 		S("movers.keep", "bool", true, "Keep moved frames in place", "Puts a frame back when the game moves it."),
+		S("movers.follow", "bool", true, "Frames follow what they hang on", "A frame that hangs on another keeps its side, edges and gap when that frame grows, moves, shows or hides. Off: every frame stays at its own spot."),
+		"Sizes in Edit Mode",
+		S("movers.trackerOwn", "bool", false, "Own quest tracker height", "Puts the height below into the Edit Mode layout and keeps it there. The game uses it only while the tracker is away from its own spot. Applies after a reload."),
+		S("movers.trackerHeight", "number", 800, "Quest tracker height", "How tall the quest tracker is. Quests that do not fit are left out until there is room.", { min = 400, max = 1000, step = 10, unit = " px", needs = "movers.trackerOwn" }),
+		S("movers.meterOwn", "bool", false, "Own damage meter size", "Puts the width and height below into the Edit Mode layout and keeps them there. Applies after a reload."),
+		S("movers.meterWidth", "number", 400, "Damage meter width", "How wide the damage meter is.", { min = 200, max = 600, step = 1, unit = " px", needs = "movers.meterOwn" }),
+		S("movers.meterHeight", "number", 140, "Damage meter height", "How tall the damage meter is.", { min = 120, max = 400, step = 1, unit = " px", needs = "movers.meterOwn" }),
 		"Centre",
 		S("movers.snap", "choice", "middle", "Snap while dragging", "A handle or a window snaps when its middle is within 8 units of the middle of the screen.",
 			{ choices = { { "middle", "To the middle of the screen" }, { "off", "Off" } } }),
@@ -11851,6 +11858,8 @@ local PAGES = {
 		"Other bars",
 		S("barblock.others", "choice", "above", "Stance, pet and experience bars", "Above the block: experience bars on top of block 1, stance bar left and pet bar right above them. Flat UI's experience bar goes under the block instead while Experience bar under the bar block is on. Not applied while Leave the game's action bars alone is on.",
 			{ choices = { { "above", "Above the block" }, { "game", "Left to the game" } } }),
+		S("barblock.petBar", "choice", "others", "Pet bar", "On its own: the pet bar stays where its handle in /flatui move puts it, in one row or one upright column, kept in the Edit Mode layout. Not applied while Leave the game's action bars alone is on.",
+			{ choices = { { "others", "With the stance and experience bars" }, { "row", "On its own, one row" }, { "column", "On its own, one column" } } }),
 		"Background",
 		S("barblock.background", "bool", false, "Background panel", "A flat panel behind the bars of the block."),
 		S("barblock.backgroundPad", "number", 4, "Background padding", "The room between the bars and the edge of the panel.", { min = 0, max = 24, step = 1, unit = " px", needs = "barblock.background" }),
@@ -12087,7 +12096,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.63" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.64" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -23320,7 +23329,8 @@ do local PROBES = {
 }
 	for _, list in ipairs({ { "nameplates.friendly", "general.healthFull", "general.healthHalf", "general.healthLow", "nameplates.healthByLeft", "nameplates.lowHealth", "nameplates.lowHealthAt", "nameplates.lowHealthColour", "nameplates.castTime", "resource.healthByLeft", "castbars.ownTime", "unitframes.combatIcon", "unitframes.playerPowerBar", "unitframes.targetPowerBar", "unitframes.focusPowerBar", "unitframes.petHappiness", "unitframes.petPowerBar", "unitframes.totPowerBar", "unitframes.partyPowerBar", "unitframes.partyRangeDim", "unitframes.partyRangeOpacity", "unitframes.bossPowerBar", "unitframes.raidRangeAlpha", "unitframes.raidRoleIcon", "unitframes.raidName", "unitframes.raidStatusText", "unitframes.healthByLeft", "unitframes.healPrediction", "unitframes.absorbShield", "unitframes.healAbsorb", "unitframes.leaderIcon", "unitframes.roleIcon", "unitframes.pvpIcon", "unitframes.raidMarker", "unitframes.deadText", "unitframes.totemTimer", "unitframes.totemSwipe", "chat.frameBorder", "chat.inputPlace", "chat.inputIdle", "chat.inputFocus", "chat.outline", "chat.shadow", "chat.history", "chat.fade", "chat.fadeAfter", "chat.tipOwn", "chat.tipBorder", "chat.unitBorder", "chat.nameClass", "chat.tipScale", "chat.tipTitleSize", "chat.tipTextSize", "chat.barHide", "chat.barHeight", "chat.combat", "chat.combatKey", "chat.ids", "chat.count", "fonts.enabled", "fonts.outline", "fonts.shadow", "fonts.size", "fonts.minimum", "nameplates.healthTexture", "nameplates.barWidth", "nameplates.dimAmount", "nameplates.healPrediction", "nameplates.absorbs", "nameplates.healAbsorbs", "nameplates.castTexture", "nameplates.raidMarker", "nameplates.raidMarkerSize", "nameplates.raidMarkerX", "nameplates.raidMarkerY", "nameplates.offscreenIcon", "nameplates.auraCrop", "nameplates.auraBorderOwn", "nameplates.auraBorderColour", "nameplates.auraTimers", "nameplates.auraStacks", "nameplates.auraOpacity", "nameplates.aurasWhen", "unitframes.playerPicture", "unitframes.playerLevel", "unitframes.restAnimation", "unitframes.playerHealthBy", "unitframes.targetPicture", "unitframes.targetLevel", "unitframes.targetHealthBy", "unitframes.focusPicture", "unitframes.focusLevel", "unitframes.focusHealthBy", "unitframes.petPicture", "unitframes.petHealthBy", "unitframes.totPicture", "unitframes.totHealthBy", "unitframes.partyPicture", "unitframes.partypetPicture", "unitframes.partyHealthBy", "unitframes.bossLevel", "unitframes.bossHealthBy", "unitframes.healthTexture", "unitframes.powerTexture", "unitframes.stripBrightness", "unitframes.auraCrop", "unitframes.auraTypeColours", "unitframes.auraCountSize", "unitframes.auraNumbers", "trackers.mark", "trackers.art", "trackers.artSize", "trackers.artAlpha", "trackers.artY", "trackers.glow", "enemycd.show", "enemycd.flash", "enemycd.sound", "enemycd.arenaBreak", "nameplates.colours", "nameplates.colourPlayers", "nameplates.targetBar", "nameplates.targetBarColour", "nameplates.threat", "nameplates.threatRole", "nameplates.threatGood", "nameplates.threatTransition", "nameplates.threatBad", "nameplates.hover", "nameplates.hoverColour", "nameplates.kindBorder", "nameplates.eliteColour", "nameplates.rareColour", "nameplates.bossColour", "nameplates.clickThroughFriendly", "nameplates.clickThroughEnemy", "nameplates.clickExtraX", "nameplates.clickExtraY", "nameplates.nameShow", "nameplates.nameColour", "nameplates.nameCustomColour", "nameplates.healthTextColour", "nameplates.healthTextWhen", "nameplates.healthFormat", "nameplates.castTextSize", "nameplates.castTextOutline", "nameplates.castTextColour", "nameplates.castIconSize", "nameplates.castSpark", "nameplates.castShield" }, {
 		"castbars.flash", "castbars.interruptFar", "castbars.interruptStrip", "general.whatsNew", "general.sparkleStrength", "general.sparkleGlow", "general.sparkleGlowColour", "general.sparkleGlowSize",
-		"general.sparkleGlowSound", "general.cursorRingClass", "general.cursorRingShake", "general.lavaTimer", "general.lavaWidth", "general.lavaHeight", "general.lavaLead", "general.lavaFlash",
+		"general.sparkleGlowSound", "general.selfSparkle", "general.selfSparklePlace", "general.selfSparkleColour", "general.selfSparkleAmount", "general.selfSparkleSize",
+		"general.selfSparkleFit", "general.cursorRingClass", "general.cursorRingShake", "general.lavaTimer", "general.lavaWidth", "general.lavaHeight", "general.lavaLead", "general.lavaFlash",
 		"general.lavaSound", "general.lavaColour", "general.lavaJumpColour", "nameplates.lowHealthLine", "nameplates.threatFlash", "nameplates.threatRingPx", "nameplates.threatSlipping", "nameplates.threatSlipGrow",
 		"nameplates.threatSlipScale", "nameplates.threatSlipBack", "nameplates.targetFlash", "nameplates.targetMark", "nameplates.targetMarkColour", "nameplates.targetMarkGlow", "nameplates.targetArrows", "nameplates.targetArrowSize",
 		"nameplates.targetArrowsLow", "nameplates.targetArrowsMove", "nameplates.focusMark", "nameplates.overpower", "nameplates.overpowerSize", "nameplates.overpowerX", "nameplates.overpowerY", "nameplates.overpowerSwipe",
@@ -23502,6 +23512,9 @@ covered["general.questSparkle"] = true
 covered["swing.autoShot"], covered["swing.autoShotColour"] = true, true
 covered["actionbars.own"] = true
 covered["unitframes.totNameFit"] = true
+for _, path in ipairs({ "movers.follow", "movers.trackerOwn", "movers.trackerHeight", "movers.meterOwn", "movers.meterWidth", "movers.meterHeight", "barblock.petBar" }) do
+	covered[path] = true
+end
 for _, path in ipairs({ "ownbuffs.enabled", "ownbuffs.which", "ownbuffs.limit", "ownbuffs.trackers", "ownbuffs.time", "ownbuffs.size", "ownbuffs.tooltips", "ownbuffs.place", "ownbuffs.x", "ownbuffs.y" }) do
 	covered[path] = true
 end
@@ -69144,7 +69157,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1942 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1955 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69607,12 +69620,12 @@ function PT.runSearchProfiles()
 		PT.ns = nil
 	end)
 
-	PT.NEW_057 = { "general.giveBack", "killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size",
+	PT.NEW_KEPT = { "general.giveBack", "killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size",
 		"killflourish.sound", "trackers.classBuffs", "warlock.enabled", "warlock.dots", "warlock.spells", "warlock.earlier", "warlock.later", "warlock.lowTime", "warlock.size", "warlock.nightfall",
 		"warlock.debuffs", "warlock.marker", "warlock.plates", "warlock.skull", "warlock.shards", "warlock.shardsLow", "warlock.lifeTap", "warlock.lifeTapKeep", "warlock.lifeTapButtons",
 		"warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper", "windows.polestarSkin", "unitframes.groupGame",
 		"unitframes.raidLayout", "chat.who", "chat.whoShows", "chat.whoBnet", "chat.whoBnetColour", "chat.whoFriend", "chat.whoFriendColour", "chat.whoGuild", "chat.whoGuildColour",
-		"chat.whoGroup", "chat.whoGroupColour", "movers.leaveOthers" }
+		"chat.whoGroup", "chat.whoGroupColour", "movers.leaveOthers", "grouptools.ground", "chat.tabByWindow" }
 	function PT.keepNew(W, rows)
 		local data = W.ns.WhatsNewData
 		local oldest = data[#data]
@@ -69627,7 +69640,7 @@ function PT.runSearchProfiles()
 	TOC.guard(function()
 		local V = PT.world({ saved = { seenVersion = "0.5.56", options = { ["general.whatsNew"] = "off" } } })
 		local ns = V.ns
-		PT.keepNew(V, PT.NEW_057)
+		PT.keepNew(V, PT.NEW_KEPT)
 		ns.OpenPanel()
 		PT.ns = ns
 		local K = PT.goKit(V)
@@ -69662,8 +69675,8 @@ function PT.runSearchProfiles()
 				covered = covered or show ~= nil
 			end
 		end
-		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 17 and beside and overs == 5 and not covered
-			and #PT.byText(V, "Show me") == 17, shows .. " " .. overs)
+		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 23 and beside and overs == 5 and not covered
+			and #PT.byText(V, "Show me") == 23, shows .. " " .. overs)
 		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 1, tostring(clear) .. " " .. plays)
 		local ground = K.row("Ground markers  New", true)
 		PT.press(V, PT.control(ground))
@@ -69743,7 +69756,7 @@ function PT.runSearchProfiles()
 		local same0 = PT.world()
 		local first = PT.world({ firstStart = true })
 		check("new: a login at the same version and a new install save no newFrom", same0.env.FlatUIDB.newFrom == nil and (first.env.FlatUIDB == nil or first.env.FlatUIDB.newFrom == nil))
-		local again = PT.world(from("0.5.58", { saved = { newFrom = "0.5.55" } }))
+		local again = PT.world(from("0.5.62", { saved = { newFrom = "0.5.55" } }))
 		check("new: a second update while marks remain keeps the older from", again.env.FlatUIDB.newFrom == "0.5.55" and again.env.FlatUIDB.seenVersion == TOC.Version,
 			tostring(again.env.FlatUIDB.newFrom))
 
@@ -69765,9 +69778,9 @@ function PT.runSearchProfiles()
 			end
 			if data[index + 1] and not ns.WhatsNew.Newer(section.version, data[index + 1].version) then ordered = false end
 		end
-		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, windows.palette is in 0.5.60 and grouptools.ground in 0.5.58",
-			allSettings and ordered and #data == 6 and has("0.5.60", "windows.palette") and has("0.5.58", "grouptools.ground") and not has("0.5.58", "windows.palette"), joined(versions))
-		PT.keepNew(W, PT.NEW_057)
+		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, windows.palette is in 0.5.60 and general.selfSparkle in 0.5.64",
+			allSettings and ordered and #data == 6 and has("0.5.60", "windows.palette") and has("0.5.64", "general.selfSparkle") and not has("0.5.64", "windows.palette"), joined(versions))
+		PT.keepNew(W, PT.NEW_KEPT)
 
 		ns.OpenPanel()
 		PT.goPage(W, "chatText")
@@ -69802,7 +69815,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" or section.version == "0.5.64" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -69820,7 +69833,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" or section.version == "0.5.64" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -69837,7 +69850,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 125 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 138 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -70030,9 +70043,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "79 new settings")[1]
+		local link = PT.byText(H, "90 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 79 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 90 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -70041,19 +70054,19 @@ function PT.runSearchProfiles()
 		nns.WhatsNewData[#nns.WhatsNewData + 1] = old55()
 		quiet(N)
 		local labels = {}
-		for _, version in ipairs({ "0.5.58", "0.5.55", "0.5.50" }) do
+		for _, version in ipairs({ "0.5.64", "0.5.55", "0.5.50" }) do
 			nns.OpenWhatsNew(version)
 			N.flush()
 			labels[#labels + 1] = PT.plain(nns.WhatsNew.optionsLabel:GetText())
 		end
-		nns.OpenWhatsNew("0.5.58")
+		nns.OpenWhatsNew("0.5.64")
 		N.flush()
 		local optionsRaw = N.rawOf[nns.WhatsNew.options]
 		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
 		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
 		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
-		check("new: What's new reads See the 2 new settings on 0.5.58, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.58",
-			joined(labels) == "See the 2 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.58",
+		check("new: What's new reads See the 13 new settings on 0.5.64, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.64",
+			joined(labels) == "See the 13 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.64",
 			joined(labels))
 		N.out = {}
 		clean(N, "new settings, what's new button")
@@ -72730,7 +72743,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1939 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1952 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -72899,7 +72912,7 @@ function PT.runSetup()
 			end
 			return frame
 		end
-		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.58" } }) do
+		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.60" } }) do
 			pcall(W.ns[pair[1]], pair[2])
 		end
 		W.flush()
@@ -72929,7 +72942,7 @@ function PT.runSetup()
 		for _, fs in ipairs(titles) do
 			words[#words + 1] = tostring(fs.text) .. (TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" and " grey" or "")
 		end
-		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.58",
+		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.60",
 			table.concat(words, "|"))
 		check("own titles: no error or violation in those windows through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	end)
@@ -73251,7 +73264,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1533 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1546 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -73552,7 +73565,7 @@ function PT.runSetup()
 			end
 		end
 		check("setup report: every tip that names a reload need has the field, past the four that say what lasts through a reload, and the field is on no other row", #R.bad == 0, table.concat(R.bad, " | "))
-		check("setup report: the rows with the field are the 31 switches that take full effect after /reload and the 4 rows that apply after it", R.named == 35 and R.off == 31 and R.change == 4,
+		check("setup report: the rows with the field are the 31 switches that take full effect after /reload and the 6 rows that apply after it", R.named == 37 and R.off == 31 and R.change == 6,
 			R.named .. " " .. R.off .. " " .. R.change)
 	end)
 
@@ -75207,14 +75220,14 @@ function PT.runSetup()
 			end
 			check("hidden look, first login of Xx Nikkibreanne with no settings: the welcome screen is not shown", not OWN.welcomeShown(W))
 			check("hidden look, first login: the profile Starcaller is in use with the look's values", W.ns.Profile() == "Starcaller" and db.profileOf["Xx Nikkibreanne - Realm"] == "Starcaller" and same)
-			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 43, tostring(count))
+			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 44, tostring(count))
 			local warlockSpots = saved ~= nil
 			for _, frame in ipairs({ "FlatUIWarlockDots", "FlatUIWarlockShards", "FlatUIWarlockLifeTap", "FlatUIWarlockStones", "FlatUIWarlockSummons", "FlatUIWarlockPet", "FlatUIWarlockDebuffs" }) do
 				local got, want = saved and saved.movers[frame], fitted[frame]
 				warlockSpots = warlockSpots and got ~= nil and want ~= nil and got.point == "BOTTOM" and near(got.x, want.x, 1e-6) and near(got.y, want.y, 1e-6)
 			end
 			check("hidden look, first login: the DoT priority, shard count, Life Tap, stones, summons, demon abilities and debuffs spots are the look's",
-				warlockSpots and near(fitted.FlatUIWarlockDots.y, 321, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
+				warlockSpots and near(fitted.FlatUIWarlockDots.y, 330.1, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
 			check("hidden look, first login: chat has exactly the welcome back line, once", OWN.told(W, OWN.LINE) == 1 and #W.out == 1, table.concat(W.out, " | "))
 			check("hidden look, first login: /flatui status says it is in use", OWN.statusLine(W) == "Starcaller: in use.", OWN.statusLine(W))
 			local again = OWN.world("Xx Nikkibreanne - Realm", { saved = SU.deep(db), char = SU.deep(W.env.FlatUICharDB) })
@@ -75261,7 +75274,7 @@ function PT.runSetup()
 				OWN.has(W, CARD) and tap(W, "Use it", true) ~= nil and tap(W, "Not now", true) ~= nil and #W.out == 0 and W.ns.Profile() == "Default", table.concat(W.out, " | "))
 			tap(W, "Not now")
 			check("hidden look, Not now: the card goes, the character is marked, chat points at /flatui profiles and the tile stays there",
-				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 7 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
+				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 8 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
 				and W.ns.Profile() == "Default" and OWN.lists(W):find("profiles", 1, true) ~= nil, tostring(W.env.FlatUICharDB.ownLookSeen))
 			local again = OWN.world(key, { saved = SU.deep(W.env.FlatUIDB), char = SU.deep(W.env.FlatUICharDB) })
 			again.advance(3)
@@ -75279,9 +75292,9 @@ function PT.runSetup()
 				same = same and U.ns.Get(path) == value
 			end
 			check("hidden look, Use it: the card goes and Starcaller is made and in use with the look's values, as from its tile",
-				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 7 and OWN.told(U, "Flat UI: using Starcaller.") == 1
+				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 8 and OWN.told(U, "Flat UI: using Starcaller.") == 1
 				and U.env.FlatUICharDB.setupOffered == true, table.concat(U.out, " | "))
-			check("hidden look: the theme, fonts, faded experience bar, no clock, the target of target shown, half pet, a name row kept for the target, the fine calm cursor ring and the tracker background",
+			check("hidden look: the theme, fonts, faded experience bar, no clock, the target of target shown, half pet, the name row on but no name on the player or, through Mirror, the target, the fine calm cursor ring and the tracker background",
 				U.ns.Get("windows.theme") == "dark" and U.ns.Get("unitframes.nameFace") == "arial" and U.ns.Get("unitframes.barTextFace") == "arial"
 				and U.ns.Get("general.cursorRing") == "always" and U.ns.Get("general.cursorRingShake") == false and U.ns.Get("general.cursorRingCast") == false
 				and U.ns.Get("general.cursorRingGcd") == false and U.ns.Get("hud.trackerPanel") == true
@@ -75298,7 +75311,7 @@ function PT.runSetup()
 			local stored = O.env.FlatUIDB.profiles.Starcaller
 			check("hidden look, a Starcaller profile from an older version: the card shows and Use it brings the look's new values and positions, keeping a value of its own",
 				shown and not OWN.has(O, CARD) and O.ns.Profile() == "Starcaller" and #O.ns.Profiles() == 2 and O.ns.Get("unitframes.strip") == true and O.ns.Get("unitframes.petSizePct") == 50
-				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 7,
+				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(shown) .. " " .. tostring(O.ns.Get("unitframes.strip")) .. " " .. tostring(O.ns.Get("chat.opacity")))
 			local flat = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "flat", ["chat.opacity"] = 40 }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
 			local T = OWN.world(key, { saved = flat, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 3 } })
@@ -75307,7 +75320,7 @@ function PT.runSetup()
 			tap(T, "Use it")
 			T.advance(1)
 			check("hidden look, a Starcaller profile seen at version 3 with the Flat theme: the card shows and Use it gives it the dark theme",
-				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 7,
+				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(offered) .. " " .. tostring(T.ns.Get("windows.theme")))
 			local four = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["barblock.bars1"] = "main,bar2", ["barblock.perRow"] = "4",
 				["barblock.size"] = 70, ["hide.bar3"] = true }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
@@ -75318,7 +75331,7 @@ function PT.runSetup()
 			B4.advance(1)
 			check("hidden look, a Starcaller profile seen at version 4 with the small four-a-row bars: the card shows and Use it gives one row of twelve at size 70, with bar 3 in the block and shown",
 				asked and B4.ns.Get("barblock.bars1") == "main,bar2,bar3" and B4.ns.Get("barblock.perRow") == "12" and B4.ns.Get("barblock.size") == 70 and B4.ns.Get("hide.bar3") == false
-				and B4.env.FlatUICharDB.ownLookSeen == 7,
+				and B4.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(asked) .. " " .. tostring(B4.ns.Get("barblock.bars1")) .. " " .. tostring(B4.ns.Get("barblock.perRow")) .. " " .. tostring(B4.ns.Get("barblock.size")))
 			local fiveSpots = { PlayerFrame = { point = "BOTTOM", x = -312, y = 208, scale = 1.8 }, TargetFrame = { point = "BOTTOM", x = 312, y = 208, scale = 1.8 },
 				FlatUIBarBlock = { point = "BOTTOM", x = 0, y = 60 }, MultiBarLeft = { point = "RIGHT", x = -42, y = 0, scale = 0.7 } }
@@ -75330,9 +75343,9 @@ function PT.runSetup()
 			tap(V5, "Use it")
 			V5.advance(1)
 			local moved = V5.env.FlatUIDB.profiles.Starcaller.movers
-			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -323, 93 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 7",
-				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -323, 1e-6) and near(moved.PlayerFrame.y, 93, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
-				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 7,
+			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -394, 98.1 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 8",
+				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -394, 1e-6) and near(moved.PlayerFrame.y, 98.1, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
+				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(card5) .. " " .. tostring(moved.PlayerFrame.x) .. " " .. tostring(moved.PlayerFrame.y))
 			local mine = SU.deep(fiveSpots)
 			mine.PlayerFrame = { point = "BOTTOM", x = -400, y = 150, scale = 1.5 }
@@ -75343,7 +75356,7 @@ function PT.runSetup()
 			V6.advance(1)
 			local kept = V6.env.FlatUIDB.profiles.Starcaller.movers
 			check("hidden look, a Starcaller profile whose player frame they moved themselves: Use it keeps their spot and still moves the bar block",
-				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 59, 1e-6),
+				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 45.6, 1e-6),
 				tostring(kept.PlayerFrame.x) .. " " .. tostring(kept.FlatUIBarBlock.y))
 			local fiveLook = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["unitframes.portraitStyle"] = "none" },
 				movers = { PlayerCastingBarFrame = { point = "BOTTOM", x = 0, y = 336 } } } }, profileOf = { [key] = "Starcaller" } }
@@ -75352,9 +75365,9 @@ function PT.runSetup()
 			tap(V55, "Use it")
 			V55.advance(1)
 			local bar5 = V55.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
-			check("hidden look, a Starcaller profile seen at version 5 with that version's portrait style and cast bar spot: Use it gives the face portrait and the cast bar at BOTTOM 30, 265 at 2.0",
-				V55.ns.Get("unitframes.portraitStyle") == "picture" and bar5 ~= nil and bar5.point == "BOTTOM" and near(bar5.x, 30, 1e-6) and near(bar5.y, 265, 1e-6) and near(bar5.scale, 2.0, 1e-6)
-				and V55.env.FlatUICharDB.ownLookSeen == 7,
+			check("hidden look, a Starcaller profile seen at version 5 with that version's portrait style and cast bar spot: Use it gives the face portrait and the cast bar at BOTTOM 30, 252.1 at 2.0",
+				V55.ns.Get("unitframes.portraitStyle") == "picture" and bar5 ~= nil and bar5.point == "BOTTOM" and near(bar5.x, 30, 1e-6) and near(bar5.y, 252.1, 1e-6) and near(bar5.scale, 2.0, 1e-6)
+				and V55.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(V55.ns.Get("unitframes.portraitStyle")) .. " " .. tostring(bar5 and bar5.x) .. " " .. tostring(bar5 and bar5.y) .. " " .. tostring(bar5 and bar5.scale))
 			local sixOptions = { ["windows.theme"] = "dark", ["unitframes.barTextOutline"] = "thin", ["unitframes.playerHealthText"] = "cur", ["unitframes.targetHealthText"] = "pct",
 				["unitframes.targetHealthBy"] = "reaction", ["unitframes.portraitStyle"] = "icon", ["castbars.playerWidth"] = 266, ["combattext.petLowColour"] = "ffff3333",
@@ -75368,12 +75381,12 @@ function PT.runSetup()
 			V7.advance(1)
 			local cast = V7.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
 			local G7 = V7.ns.Get
-			check("hidden look, a Starcaller profile seen at version 6: the card shows and Use it brings the thick bar text, value and percent, the class band, the face portrait, the full numbers, the hero cast bar at BOTTOM 30, 265 at 2.0 with the target bar size, the pet alert colour and the calm ring, and marks version 7",
+			check("hidden look, a Starcaller profile seen at version 6: the card shows and Use it brings the thick bar text, value and percent, the class band, the face portrait, the full numbers, the hero cast bar at BOTTOM 30, 252.1 at 2.0 with the target bar size, the pet alert colour and the calm ring, and marks version 8",
 				card7 and G7("unitframes.barTextOutline") == "thick" and G7("unitframes.playerHealthText") == "curpct" and G7("unitframes.targetHealthBy") == "class"
 				and G7("unitframes.portraitStyle") == "picture" and G7("unitframes.numberStyle") == "full" and G7("castbars.playerMatch") == "own" and G7("castbars.playerWidth") == 400
 				and G7("castbars.playerHeight") == 26 and G7("castbars.targetSize") == true and G7("castbars.targetWidth") == 87 and G7("castbars.targetHeight") == 18
 				and G7("combattext.petLowColour") == "ffff6b6b" and G7("general.cursorRing") == "always" and G7("hud.trackerPanel") == true
-				and cast ~= nil and cast.point == "BOTTOM" and near(cast.x, 30, 1e-6) and near(cast.y, 265, 1e-6) and near(cast.scale, 2.0, 1e-6) and V7.env.FlatUICharDB.ownLookSeen == 7,
+				and cast ~= nil and cast.point == "BOTTOM" and near(cast.x, 30, 1e-6) and near(cast.y, 252.1, 1e-6) and near(cast.scale, 2.0, 1e-6) and V7.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(card7) .. " " .. tostring(G7("unitframes.barTextOutline")) .. " " .. tostring(cast and cast.x) .. " " .. tostring(cast and cast.scale))
 			check("hidden look, a Starcaller profile seen at version 6: Use it keeps the target health text and pet missing colour they chose themselves",
 				G7("unitframes.targetHealthText") == "pct" and G7("combattext.petMissingColour") == "ff33ccff", tostring(G7("unitframes.targetHealthText")) .. " " .. tostring(G7("combattext.petMissingColour")))
@@ -75540,14 +75553,14 @@ function PT.runSetup()
 			local spots = B.env.FlatUIDB.profiles.Starcaller.movers
 			local block, player, right = spots.FlatUIBarBlock, spots.PlayerFrame, spots.MultiBarRight
 			check("hidden look, Use it on a Starcaller profile at Custom scale 100: the scale is kept, and the positions it adds are fitted to it with the frame sizes, so each keeps its share of the screen",
-				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 35.4, 1e-6)
-				and player ~= nil and near(player.y, 55.8, 1e-6) and near(player.scale, 1.2, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
+				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 27.36, 1e-6)
+				and player ~= nil and near(player.y, 58.86, 1e-6) and near(player.scale, 1.2, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
 				tostring(block and block.y) .. " " .. tostring(player and player.y) .. " " .. tostring(player and player.scale) .. " " .. tostring(right and right.scale))
 			local D = OWN.world(key, older({ ["chat.opacity"] = 40 }))
 			local again = use(D)
 			local same = D.env.FlatUIDB.profiles.Starcaller.movers
 			check("hidden look, Use it on a Starcaller profile at the default scale: the positions and sizes it adds are the look's own",
-				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 59, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 93, 1e-6)
+				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 45.6, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 98.1, 1e-6)
 				and near(same.PlayerFrame.scale, 2.0, 1e-6) and same.PetActionBar ~= nil and near(same.PetActionBar.scale, 0.7, 1e-6) and same.MultiBarLeft == nil,
 				tostring(same.FlatUIBarBlock and same.FlatUIBarBlock.y) .. " " .. tostring(same.PlayerFrame and same.PlayerFrame.scale))
 		end
@@ -75644,8 +75657,8 @@ function PT.runSetup()
 			L.fire("PLAYER_LOGOUT")
 			local first = L.sets[1]
 			check("hidden look, a later login already using Starcaller with action bars 4 and 5 off: bar 4 is turned on once, at the next reload, with no card, and the character is marked",
-				use ~= nil and marked == 7 and L.ns.Profile() == "Starcaller" and queuedL == 0 and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
-				and L.env.FlatUICharDB.ownLookBars == 7 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
+				use ~= nil and marked == 8 and L.ns.Profile() == "Starcaller" and queuedL == 0 and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
+				and L.env.FlatUICharDB.ownLookBars == 8 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
 			local R = world(key, { saved = SU.deep(L.env.FlatUIDB), char = SU.deep(L.env.FlatUICharDB) })
 			R.advance(3)
 			R.fire("SETTINGS_LOADED")
@@ -75683,7 +75696,7 @@ function PT.runSetup()
 			end
 			check("hidden look with MoveAnything: Starcaller is made without the spots of the frames that addon places for them, and keeps the rest",
 				W.ns.Profile() == "Starcaller" and movers.PlayerFrame == nil and movers.MultiBarLeft == nil and movers.BuffFrame == nil and movers.TargetFrame ~= nil
-				and movers.MultiBarRight ~= nil and count == 41 and #W.errors == 0, tostring(count) .. " " .. table.concat(W.errors, " | "))
+				and movers.MultiBarRight ~= nil and count == 42 and #W.errors == 0, tostring(count) .. " " .. table.concat(W.errors, " | "))
 			local own = W.ns.Setup.OwnPreset()
 			check("hidden look with MoveAnything: the look just made is not counted as behind for the spots that addon places, so no card offers it again",
 				own ~= nil and W.ns.Setup.Stale(own, "Starcaller") == false, tostring(own and W.ns.Setup.Stale(own, "Starcaller")))
@@ -101715,7 +101728,7 @@ TOC.guard(function()
 		U.flush()
 		local p = raw.points[1]
 		check("castdark: in Modern, Starcaller the target cast bar sits right under the target frame, its right end at the portrait", #raw.points == 1 and p[1] == "TOPRIGHT"
-			and p[2] == frame and p[3] == "BOTTOMRIGHT" and p[4] < 0 and p[5] == 5, p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
+			and p[2] == frame and p[3] == "BOTTOMRIGHT" and p[4] < 0 and near(p[5], 26, 1e-6), p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
 		U.change("windows.theme", "Flat")
 		U.flush()
 		p = raw.points[1]
@@ -102448,17 +102461,15 @@ TOC.guard(function()
 	function Z.world(o)
 		o = o or {}
 		local opts = { trackers = true, char = { trackers = o.list or {} } }
-		if o.options or o.noAuto then
-			local options = {}
-			for key, value in pairs(o.options or {}) do
-				options[key] = value
-			end
-			if o.noAuto then
-				options["trackers.procAuto"] = false
-				options["trackers.classBuffs"] = false
-			end
-			opts.saved = { options = options }
+		local options = { ["warlock.nightfall"] = false }
+		for key, value in pairs(o.options or {}) do
+			options[key] = value
 		end
+		if o.noAuto then
+			options["trackers.procAuto"] = false
+			options["trackers.classBuffs"] = false
+		end
+		opts.saved = { options = options }
 		local W = newWorld(opts)
 		if not o.real then
 			W.ns.TrackerSlots = nil
@@ -111867,9 +111878,11 @@ TOC.guard(function()
 	function F.world(o)
 		o = o or {}
 		local opts = { trackers = true, char = { trackers = o.list or { F.entry() } } }
-		if o.options then
-			opts.saved = { options = o.options }
+		local options = { ["warlock.nightfall"] = false }
+		for key, value in pairs(o.options or {}) do
+			options[key] = value
 		end
+		opts.saved = { options = options }
 		local W = newWorld(opts)
 		W.addLine({ name = "General" })
 		W.addSpell(686, { name = "Shadow Bolt", icon = 135808, base = 0, lowRank = true })

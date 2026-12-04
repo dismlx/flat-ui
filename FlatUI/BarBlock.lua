@@ -32,6 +32,7 @@ for _, name in ipairs(AROUND) do
 end
 AROUND_SET[XPOWN] = true
 local XP_SPACER = -1
+local STAYS = { XP2, XP1, XPOWN, STANCE }
 
 local LOOK = { every = 0.1, weak = { __mode = "k" } }
 local state = { queued = false, pending = false, seen = {}, fight = {}, orig = setmetatable({}, LOOK.weak), sent = setmetatable({}, LOOK.weak),
@@ -55,6 +56,19 @@ local function Number(value)
 	return not ns.IsSecret(value) and type(value) == "number" and value == value and value > -math.huge and value < math.huge
 end
 
+local function PetApart()
+	local shape = Opt("petBar")
+	return shape ~= nil and shape ~= "others"
+end
+
+local function Forms()
+	if type(GetNumShapeshiftForms) ~= "function" then
+		return false
+	end
+	local ok, count = pcall(GetNumShapeshiftForms)
+	return ok and Number(count) and count > 0
+end
+
 local function GameFrame(name)
 	local frame = _G[name]
 	if type(frame) == "table" and not ns.IsSecret(frame) and not ns.Forbidden(frame) then
@@ -71,7 +85,7 @@ local function ScreenWidth()
 	return nil
 end
 
-local function Slots(n)
+local function Slots(n, rest)
 	local rows = {}
 	local lists = ns.BarBlockLists and ns.BarBlockLists() or {}
 	for _, id in ipairs(lists[n] or {}) do
@@ -90,9 +104,10 @@ local function Slots(n)
 			end
 			local empty = type(ns.OwnBarEmpty) == "function" and ns.OwnBarEmpty(bar.frame) == true
 			local others = type(ns.OthersOwn) == "function" and ns.OthersOwn(bar.frame) == true
-			local frame = on and not empty and not others and GameFrame(bar.frame)
+			local brief = on and not empty and not others and type(ns.OwnBarBrief) == "function" and ns.OwnBarBrief(bar.frame) == true
+			local frame = on and not empty and not others and not (rest and brief) and GameFrame(bar.frame)
 			if frame then
-				rows[#rows + 1] = { id = id, bar = bar, frame = frame }
+				rows[#rows + 1] = { id = id, bar = bar, frame = frame, brief = brief or nil }
 			end
 		end
 	end
@@ -150,7 +165,7 @@ local function AroundSize(name)
 		return width, height, shown, frame
 	end
 	local frame = GameFrame(name)
-	if not frame or (name == TOTEM and not HasTotems(frame)) or (type(ns.OthersOwn) == "function" and ns.OthersOwn(name) == true) then
+	if not frame or (name == TOTEM and not HasTotems(frame)) or (name == PET and PetApart()) or (type(ns.OthersOwn) == "function" and ns.OthersOwn(name) == true) then
 		return nil
 	end
 	local shown = ns.MoverShown(frame)
@@ -218,7 +233,7 @@ local function AroundSpots(left, width, top, gap, under)
 			any = true
 		end
 	end
-	return spots, table.concat(parts, ","), overlap, cursor
+	return spots, table.concat(parts, ","), overlap, cursor, size
 end
 
 local function UnderRoom(n, gap)
@@ -230,19 +245,20 @@ local function UnderRoom(n, gap)
 	return room, ("%s:under:%.1f"):format(XPOWN, room)
 end
 
-local function Plan(n, spotX, spotY)
-	local rows = Slots(n)
+local function Plan(n, spotX, spotY, rest)
+	local rows = Slots(n, rest)
 	if #rows == 0 then
 		return nil
 	end
 	local gap = Gap(n, rows[1].bar)
-	local width, height = 0, 0
+	local width, height, brief = 0, 0, false
 	local parts = {}
 	for index, row in ipairs(rows) do
 		row.width, row.height = Measure(row.frame)
 		width = math.max(width, row.width)
 		height = height + row.height + (index > 1 and gap or 0)
-		parts[#parts + 1] = ("%s:%.1f:%.1f"):format(row.bar.frame, row.width, row.height)
+		parts[#parts + 1] = ("%s:%.1f:%.1f%s"):format(row.bar.frame, row.width, row.height, row.brief and ":brief" or "")
+		brief = brief or row.brief == true
 	end
 	local room, underSig = UnderRoom(n, gap)
 	local base = spotY + (room or 0)
@@ -270,18 +286,29 @@ local function Plan(n, spotX, spotY)
 		parts[#parts + 1] = underSig
 		height = height + room
 	end
-	local overlap, aboveTop = false, nil
+	local overlap, aboveTop, sizes = false, nil, nil
 	if n == 1 and Opt("others") == "above" and not ns.HandsOff() then
 		local around, sig, cursor
-		around, sig, overlap, cursor = AroundSpots(left, width, spotY + height, gap, room ~= nil)
+		around, sig, overlap, cursor, sizes = AroundSpots(left, width, spotY + height, gap, room ~= nil)
 		aboveTop = cursor
 		for name, spot in pairs(around) do
 			spots[name] = spot
 		end
 		parts[#parts + 1] = sig
 	end
-	return { rows = rows, spots = spots, spotX = spotX, spotY = spotY, width = width, height = height, gap = gap, overlap = overlap, aboveTop = aboveTop,
-		sig = table.concat(parts, ";") .. (";%.1f"):format(gap) }
+	local steady
+	if brief and not rest then
+		local still = Plan(n, spotX, spotY, true)
+		for name, spot in pairs(spots) do
+			local was = still and still.spots[name]
+			if name ~= XPOWN and (not was or math.abs(was.x - spot.x) > TOLERANCE or math.abs(was.y - spot.y) > TOLERANCE) then
+				spot.unseen = true
+			end
+		end
+		steady = still or false
+	end
+	return { rows = rows, spots = spots, spotX = spotX, spotY = spotY, width = width, height = height, gap = gap, overlap = overlap, aboveTop = aboveTop, sizes = sizes,
+		steady = steady, sig = table.concat(parts, ";") .. (";%.1f"):format(gap) }
 end
 
 local function AnchorRow(rows)
@@ -294,7 +321,7 @@ local function AnchorRow(rows)
 end
 
 local function SpotFor(n, left, bottom)
-	local plan = Plan(n, 0, 0)
+	local plan = Plan(n, 0, 0, true) or Plan(n, 0, 0)
 	local row = plan and AnchorRow(plan.rows)
 	local spot = row and plan.spots[row.bar.frame]
 	if not spot then
@@ -304,11 +331,14 @@ local function SpotFor(n, left, bottom)
 end
 
 local function DefaultSpot(n)
-	local plan = Plan(n, 0, 0)
+	local plan = Plan(n, 0, 0, true) or Plan(n, 0, 0)
 	if not plan then
 		return nil
 	end
 	local one = blocks[1].last
+	if one and one.steady ~= nil then
+		one = one.steady or nil
+	end
 	if n > 1 and one then
 		local left = one.spotX - one.width / 2
 		if n == 2 then
@@ -341,7 +371,7 @@ local function Spot(n)
 	if n > 1 or block.default then
 		return DefaultSpot(n)
 	end
-	local first = AnchorRow(Slots(n))
+	local first = AnchorRow(Slots(n, true)) or AnchorRow(Slots(n))
 	if not first then
 		return nil
 	end
@@ -817,9 +847,55 @@ end
 function ns.MainBlock()
 	local plan = blocks[1].last
 	if ns.Enabled(KEY) and plan and plan.width > 0 and plan.height > 0 then
-		return plan.spotX - plan.width / 2, plan.spotY, plan.width, plan.height, plan.aboveTop or plan.spotY + plan.height
+		return plan.spotX - plan.width / 2, plan.spotY, plan.width, plan.height, plan.aboveTop or plan.spotY + plan.height, plan.steady ~= nil
 	end
 	return nil
+end
+
+local function Stays(name, size)
+	if name ~= STANCE then
+		return size.shown == true
+	end
+	local hide = ns.HideFrames
+	return Forms() and not (type(hide) == "table" and type(hide.Hidden) == "function" and hide.Hidden("stance") == true)
+end
+
+function ns.MainBlockRows()
+	local plan = blocks[1].last
+	if plan and plan.steady ~= nil then
+		plan = plan.steady or nil
+	end
+	local movers, systems = ns.MoverHoldGates()
+	if not (ns.Enabled(KEY) and movers and systems and plan and plan.width > 0 and plan.height > 0) then
+		return nil
+	end
+	local top = plan.spotY + plan.height
+	for _, name in ipairs(STAYS) do
+		local spot, size = plan.spots[name], plan.sizes and plan.sizes[name]
+		if spot and size and not spot.under and Number(spot.y) and Number(size.h) and size.h > 0 and Stays(name, size) then
+			top = math.max(top, spot.y + size.h)
+		end
+	end
+	return plan.spotX - plan.width / 2, plan.spotY, plan.width, top - plan.spotY
+end
+
+function ns.BarBlockClaims(name)
+	if type(name) ~= "string" or not ns.Enabled(KEY) then
+		return false
+	end
+	if type(ns.BarBlockHolds) == "function" and ns.BarBlockHolds(name) ~= nil then
+		return true
+	end
+	local lists = type(ns.BarBlockLists) == "function" and ns.BarBlockLists() or {}
+	if #(lists[1] or {}) == 0 or Opt("others") ~= "above" or ns.HandsOff() or (name == PET and PetApart()) then
+		return false
+	end
+	for _, around in ipairs(ns.XpOwn ~= nil and ns.XpOwn() and AROUND_OWN or AROUND) do
+		if around == name and around ~= XPOWN then
+			return true
+		end
+	end
+	return false
 end
 
 function ns.BarBlockFades(name)
