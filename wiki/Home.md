@@ -1,4 +1,4 @@
-Flat UI restyles the default interface of WoW: Forever with flat backgrounds and softly shaded bar fills, borderless by default or with thin dark borders. It has its own options window and profiles, and handles to move and size frames and windows. It draws combat numbers in front of enemy nameplates and in scroll areas beside your character, and in your bags and bank it marks items that bind when equipped, tints items you cannot use red and marks the food a hunter's pet eats.
+Flat UI restyles the default interface of WoW: Forever with flat backgrounds and softly shaded bar fills, borderless by default or with thin dark borders, or in the near-black **Modern** theme in your class's colours. It has its own options window and profiles, and handles to move and size frames and windows. It draws combat numbers in front of enemy nameplates and in scroll areas beside your character, and in your bags and bank it marks items that bind when equipped, tints items you cannot use red and marks the food a hunter's pet eats.
 
 ![Flat UI in a fight: the player and target frames, the enemy's cast bar, combat numbers in front of the nameplate, proc art beside the character and the action bars](https://raw.githubusercontent.com/dismlx/flat-ui/main/media/flatui-in-play.jpg)
 
@@ -8,7 +8,7 @@ Every setting starts at the settings of **Jon Default**, the author's own profil
 
 - [Installing](Installing): download, install and update.
 - [Getting started](Getting-started): the welcome, Flat UI setup, the options window, search and undo, the reload notice, What's new and new settings.
-- [Profiles](Profiles): Jon Default, the ready-made looks, your own profiles and switching between them.
+- [Profiles](Profiles): Jon Default, the ready-made looks (among them **Modern**, **Modern Healer** and **Modern Tank**, which fit your role and talents), your own profiles and switching between them.
 - [Commands](Commands): every `/flatui` command.
 - [Test mode](Test-mode): sample frames on screen while you change options.
 - [Troubleshooting](Troubleshooting): what to try when something looks wrong.
