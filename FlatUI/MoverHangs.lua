@@ -1238,7 +1238,8 @@ end
 
 local function Slot(kit, saved, name, other, side, nl, nb, nw, nh)
 	local entry = saved[other]
-	if Reaches(saved, name, other) then
+	local why = Fixed(kit, other, entry)
+	if (why and why ~= "off") or Reaches(saved, name, other) then
 		return false
 	end
 	local info = kit.BY_NAME[other]

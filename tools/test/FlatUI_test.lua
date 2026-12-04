@@ -23512,6 +23512,9 @@ covered["general.questSparkle"] = true
 covered["swing.autoShot"], covered["swing.autoShotColour"] = true, true
 covered["actionbars.own"] = true
 covered["unitframes.totNameFit"] = true
+for _, path in ipairs({ "movers.follow", "movers.trackerOwn", "movers.trackerHeight", "movers.meterOwn", "movers.meterWidth", "movers.meterHeight", "barblock.petBar" }) do
+	covered[path] = true
+end
 for _, path in ipairs({ "ownbuffs.enabled", "ownbuffs.which", "ownbuffs.limit", "ownbuffs.trackers", "ownbuffs.time", "ownbuffs.size", "ownbuffs.tooltips", "ownbuffs.place", "ownbuffs.x", "ownbuffs.y" }) do
 	covered[path] = true
 end

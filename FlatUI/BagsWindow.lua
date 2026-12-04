@@ -43,6 +43,7 @@ local GLYPHS = {
 	sort = { rects = { { 4, 4, 10, 2 }, { 4, 8, 7, 2 }, { 4, 12, 4, 2 } } },
 	bank = { rects = { { 4, 8, 10, 1 }, { 5, 10, 1.5, 3.5 }, { 8.25, 10, 1.5, 3.5 }, { 11.5, 10, 1.5, 3.5 }, { 3.5, 14, 11, 1.5 } },
 		strokes = { { 3.5, 7.5, 9, 3.5 }, { 9, 3.5, 14.5, 7.5 } } },
+	expand = { rects = { { 4, 8.25, 10, 1.5 } }, strokes = { { 6, 6.5, 9, 3.5 }, { 9, 3.5, 12, 6.5 }, { 6, 11.5, 9, 14.5 }, { 9, 14.5, 12, 11.5 } } },
 }
 
 local function IsSecret(value)
@@ -389,12 +390,13 @@ end
 local function PaintIcon(icon, alpha)
 	local pr, pg, pb = LookRGB("panel", 0.12, 0.12, 0.12)
 	local ar, ag, ab = LookRGB("accent", 0.85, 0.85, 0.85)
+	local usable = icon.usable ~= false
 	ns.SetOutlineFill(icon.outline, pr, pg, pb, 1)
 	ns.SetOutline(icon.outline, true, true)
-	icon.hover:SetColorTexture(ar, ag, ab, 0.25)
+	icon.hover:SetColorTexture(ar, ag, ab, usable and 0.25 or 0)
 	for _, parts in pairs(icon.glyphs) do
 		for _, part in ipairs(parts) do
-			part:SetColorTexture(ar, ag, ab, alpha or 0.9)
+			part:SetColorTexture(ar, ag, ab, alpha or (usable and 0.9 or 0.4))
 		end
 	end
 end
@@ -581,7 +583,7 @@ local function Icon(w, kind, glyphs)
 		Run("window", Clicks[kind], w)
 	end)
 	button:SetScript("OnMouseDown", function(_, mouse)
-		if mouse == "LeftButton" then
+		if mouse == "LeftButton" and icon.usable ~= false then
 			icon.pressed = true
 			PaintIcon(icon, 0.6)
 			icon.hover:SetAlpha(0)
@@ -738,6 +740,7 @@ local function MakeBar(w)
 	if w.which == "bags" then
 		Icon(w, "bank", { "bank" })
 	end
+	Icon(w, "expand", { "expand" })
 	local box = Call(Search, "Box", bar, w.which)
 	if type(box) == "table" then
 		w.search = box
@@ -750,6 +753,27 @@ local function MakeBar(w)
 	w.barRule = rule
 end
 
+local function Folded(w)
+	local count = Call(Layout, "FoldCount", w.which)
+	return Finite(count) and count or 0
+end
+
+local function PaintExpand(w, on)
+	local icon = w.icons.expand
+	if not icon then
+		return
+	end
+	local count = on and Folded(w) or 0
+	if icon.count == count then
+		return
+	end
+	icon.count, icon.usable = count, count > 0
+	if not icon.pressed then
+		PaintIcon(icon)
+	end
+	Tips.Again(icon.button, Tips.expand, w, icon.button)
+end
+
 function ArrangeBar(w)
 	local bar = w.bar
 	local ok, width = pcall(w.frame.GetWidth, w.frame)
@@ -758,8 +782,9 @@ function ArrangeBar(w)
 	w.close.button:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
 	local x = -(4 + CLOSE + 4)
 	local _, _, live = Layout.Viewed(w.which)
-	local shown = { bank = w.which == "bags", sort = live == true, view = true }
-	for _, kind in ipairs({ "bank", "sort", "view" }) do
+	local view = Opt("view") == "bags" and "bags" or "sections"
+	local shown = { bank = w.which == "bags", sort = live == true, view = true, expand = view == "sections" }
+	for _, kind in ipairs({ "bank", "sort", "view", "expand" }) do
 		local icon = w.icons[kind]
 		if icon then
 			icon.button:SetShown(shown[kind] == true)
@@ -770,10 +795,10 @@ function ArrangeBar(w)
 			end
 		end
 	end
-	local view = Opt("view") == "bags" and "bags" or "sections"
 	local icon = w.icons.view
 	SetGlyph(icon.glyphs.sections, view == "sections")
 	SetGlyph(icon.glyphs.bags, view == "bags")
+	PaintExpand(w, shown.expand)
 	local right = width + x + ICON_GAP - 6
 	local room = right - PAD
 	local most = w.search and math.max(PICKER_LEAST, math.min(room * PICKER_MOST, room - SEARCH_LEAST - 6)) or room
@@ -1693,7 +1718,11 @@ function Resize(w, keep)
 	local cw, ch = Layout.Size(which)
 	cw = Finite(cw) and math.max(0, cw) or 0
 	ch = Finite(ch) and math.max(0, ch) or 0
-	local least = 2 * PAD + PICKER_LEAST + (w.search and (SEARCH_LEAST + 12) or 6) + 3 * (ICON + ICON_GAP) + CLOSE + 8
+	local icons = 0
+	for _ in pairs(w.icons) do
+		icons = icons + 1
+	end
+	local least = 2 * PAD + PICKER_LEAST + (w.search and (SEARCH_LEAST + 12) or 6) + icons * (ICON + ICON_GAP) + CLOSE + 8
 	least = math.max(least, FootLeast(w))
 	local strip = StripHeight(w)
 	if strip > 0 then
@@ -2647,6 +2676,21 @@ function Tips.view(w, owner)
 	else
 		Say(owner, "Sections", "Items grouped by kind.", "Click for Bag by bag.")
 	end
+end
+
+function Clicks.expand(w)
+	if Folded(w) == 0 then
+		return
+	end
+	Call(Layout, "UnfoldAll", w.which)
+	ArrangeBar(w)
+end
+
+function Tips.expand(w, owner)
+	local count = Folded(w)
+	local folded = count > 0 and ("%d %s folded in this window."):format(count, Plural(count, "section is", "sections are"))
+		or "No section in this window is folded."
+	Say(owner, "Expand all", "Opens every folded section.", folded)
 end
 
 function Clicks.sort(w)

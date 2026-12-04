@@ -175,6 +175,7 @@ barblock.ownGap	0.4.82
 barblock.ownGap2	0.5.27
 barblock.ownGap3	0.5.27
 barblock.perRow	0.4.82
+barblock.petBar	0.5.64
 barblock.showEmpty	0.4.82
 barblock.size	0.4.82
 barblock.spacing	0.4.82
@@ -1103,11 +1104,15 @@ movers.dragFrom	0.4.82
 movers.dragKey	0.4.82
 movers.editMode	0.4.82
 movers.enabled	0.4.82
+movers.follow	0.5.64
 movers.grip	0.4.82
 movers.keep	0.4.82
 movers.keepSpots	0.4.82
 movers.layoutText	0.4.82
 movers.leaveOthers	0.5.57
+movers.meterHeight	0.5.64
+movers.meterOwn	0.5.64
+movers.meterWidth	0.5.64
 movers.middleLine	0.4.82
 movers.presetLayout	0.4.82
 movers.resetWindows	0.4.82
@@ -1115,6 +1120,8 @@ movers.sizeScope	0.4.82
 movers.snap	0.4.82
 movers.systems	0.4.82
 movers.titles	0.4.82
+movers.trackerHeight	0.5.64
+movers.trackerOwn	0.5.64
 movers.windowSize	0.4.82
 nameplates.absorbs	0.4.82
 nameplates.aggroTarget	0.5.9

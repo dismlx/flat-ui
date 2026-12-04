@@ -14,7 +14,7 @@ Open the bags with B, as with the game's bags, or with `/flatui bags`. Open the 
 
 ### The bag window
 
-The title bar holds the name of the character whose bags you see, and buttons that switch between **Sections** and **Bag by bag**, clean up your bags and open the bank window. Drag the title to move the window. `/flatui move` also has a box for each window, **Flat UI bags** and **Flat UI bank**. See [Layout](Layout).
+The title bar holds the name of the character whose bags you see, and buttons that open every folded section (**Expand all**, in Sections), switch between **Sections** and **Bag by bag**, clean up your bags and open the bank window. Drag the title to move the window. `/flatui move` also has a box for each window, **Flat UI bags** and **Flat UI bank**. See [Layout](Layout).
 
 **Show items** sets how the window lays out your items:
 
@@ -83,6 +83,7 @@ Keep in place always keeps the order of your bags. Right-click a section's title
 ### Folding, moving and colouring sections
 
 - **Fold.** Click a section's title to fold it to one line, and again to open it. Shift-click it to open only that section and fold the others, and Shift-click again to open them all. Point at a folded title to see what it holds. **Folded sections** on the page opens one folded section, or all of them.
+- **Expand all.** The button with two arrows pointing apart, left of the other buttons in the title bar of the bag and bank windows, opens every folded section in one click, as **Unfold every section** in a title's right-click menu does. Point at it to see how many sections that window has folded. It dims while none is and lights up again once one folds. It shows in Sections, for your other characters' bags too and while you search; Bag by bag has no sections, so it is not there.
 - **Move.** Drag a section's title to put the sections in your own order, or right-click it to move it up, down, to the top or to the bottom. **Section order** puts Flat UI's own order back. New items stays at the top and Free slots at the bottom.
 - **Colour.** Right-click a section's title to give it a colour, which its title and its + slot take.
 

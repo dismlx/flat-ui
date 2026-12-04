@@ -126,7 +126,9 @@ local function Requests(lines)
 	local pet = Opt("petPlace")
 	if ns.Enabled(KEY) and pet ~= "game" then
 		if MainOwnsPet() then
-			lines[#lines + 1] = "Pet bar: placed by the Bar block page."
+			local shape = ns.Get("barblock.petBar")
+			lines[#lines + 1] = (shape == "row" or shape == "column") and "Pet bar: the Bar block page leaves it on its own, where its handle in /flatui move puts it."
+				or "Pet bar: placed by the Bar block page."
 		else
 			list[#list + 1] = { frame = PET, label = PET_LABEL, place = pet, name = PET_LABEL }
 		end

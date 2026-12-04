@@ -691,6 +691,16 @@ function Order.FoldAll(st, except)
 	return changed
 end
 
+function Order.FoldCount(st)
+	local count = 0
+	for _, sec in ipairs(type(st) == "table" and st.sections or {}) do
+		if Movable(st, sec) and Order.Folded(sec.key) then
+			count = count + 1
+		end
+	end
+	return count
+end
+
 local function Alone(st, sec)
 	if Order.Folded(sec.key) then
 		return false
