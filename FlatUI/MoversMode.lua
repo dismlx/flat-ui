@@ -38,11 +38,36 @@ local function Try(fn, ...)
 	return ns.Try(KEY, fn, ...)
 end
 
+local function Hangs(method, ...)
+	local H = ns.MoverHangs
+	local call = type(H) == "table" and H[method] or nil
+	if type(call) ~= "function" then
+		return nil
+	end
+	local ok, first, second = pcall(call, ...)
+	if ok then
+		return first, second
+	end
+	if not S.hangsTold then
+		S.hangsTold = true
+		geterrorhandler()(first)
+	end
+	return nil
+end
+
+local function SameHang(a, b)
+	if a == nil or b == nil or a == b then
+		return a == b
+	end
+	return Hangs("Same", a, b) == true
+end
+
 local function Copy(entry)
 	if type(entry) ~= "table" then
 		return nil
 	end
-	return { point = entry.point, rel = entry.rel, x = entry.x, y = entry.y, scale = entry.scale, kind = entry.kind, label = entry.label }
+	return { point = entry.point, rel = entry.rel, x = entry.x, y = entry.y, scale = entry.scale, kind = entry.kind, label = entry.label,
+		hang = entry.hang }
 end
 
 local function Same(a, b)
@@ -50,6 +75,7 @@ local function Same(a, b)
 		return a == b
 	end
 	return a.point == b.point and a.rel == b.rel and math.abs(a.x - b.x) < 0.001 and math.abs(a.y - b.y) < 0.001 and a.scale == b.scale
+		and SameHang(a.hang, b.hang)
 end
 
 local function CopyAll(saved)
@@ -573,6 +599,29 @@ function MM.Chosen(name)
 	return S.chosen[name] == true
 end
 
+local function Remouse()
+	local kit = Kit()
+	if not kit.IsOpen() then
+		return
+	end
+	for name in pairs(kit.handles) do
+		Try(kit.ShowHandle, name)
+	end
+end
+
+function MM.Picking()
+	return S.picking ~= nil
+end
+
+function MM.StopPicking()
+	if S.picking == nil then
+		return
+	end
+	S.picking = nil
+	Remouse()
+	MM.Refresh(true)
+end
+
 function MM.Choose(set)
 	local was = S.chosen
 	local changed, count, only = false, 0, nil
@@ -587,6 +636,10 @@ function MM.Choose(set)
 		return
 	end
 	S.chosen, S.selected, S.press, S.burst, S.told = set, count == 1 and only or nil, nil, nil, nil
+	if S.picking ~= nil and S.picking ~= S.selected then
+		S.picking = nil
+		Remouse()
+	end
 	for name in pairs(was) do
 		MM.Paint(name)
 	end
@@ -614,9 +667,23 @@ function MM.Toggle(name)
 	MM.Choose(set)
 end
 
+local HangOn
+
 function MM.Press(name, button)
 	S.press = nil
 	if not name then
+		return
+	end
+	if S.picking ~= nil then
+		local from = S.picking
+		if button == "RightButton" then
+			MM.StopPicking()
+		elseif button == "LeftButton" and name ~= from then
+			S.picking = nil
+			Remouse()
+			HangOn(from, name)
+			MM.Refresh(true)
+		end
 		return
 	end
 	if button == "LeftButton" and Modified() then
@@ -705,6 +772,43 @@ local function Clamp(boxes, dx, dy)
 	return dx, dy
 end
 
+local function Up(name)
+	local saved, at, chain = Kit().Saved() or {}, name, {}
+	for _ = 1, 16 do
+		local entry = saved[at]
+		local hang = type(entry) == "table" and entry.hang or nil
+		at = type(hang) == "table" and hang.to or nil
+		if at == nil then
+			break
+		end
+		chain[#chain + 1] = at
+	end
+	return chain
+end
+
+local function Pulled(name, moved)
+	for _, up in ipairs(Up(name)) do
+		if moved[up] then
+			return true
+		end
+	end
+	return false
+end
+
+local function Ordered(boxes)
+	local depth, index = {}, {}
+	for at, box in ipairs(boxes) do
+		depth[box], index[box] = #Up(box[5]), at
+	end
+	table.sort(boxes, function(a, b)
+		if depth[a] ~= depth[b] then
+			return depth[a] < depth[b]
+		end
+		return index[a] < index[b]
+	end)
+	return boxes
+end
+
 local function Put(box, left, bottom)
 	local kit = Kit()
 	local info = kit.Describe(box[5])
@@ -715,7 +819,7 @@ local function Put(box, left, bottom)
 end
 
 local function Shift(boxes, dx, dy)
-	for _, box in ipairs(boxes) do
+	for _, box in ipairs(Ordered(boxes)) do
 		Put(box, box[1] + dx, box[2] + dy)
 	end
 end
@@ -732,6 +836,128 @@ local function Grouped(fn, ...)
 		error(err, 0)
 	end
 	MM.Refresh(true)
+end
+
+local function LabelOf(name)
+	local info = name and Kit().Describe(name)
+	return info and info.label or name or ""
+end
+
+local function HangOf(name)
+	local entry = name and (Kit().Saved() or {})[name]
+	local hang = type(entry) == "table" and entry.hang or nil
+	if hang ~= nil and Hangs("Valid", hang) == true then
+		return hang
+	end
+	return nil
+end
+
+local function Reaches(from, name)
+	for _, up in ipairs(Up(from)) do
+		if up == name then
+			return true
+		end
+	end
+	return false
+end
+
+local function Stays(name)
+	local kit = Kit()
+	local info, look, label = kit.Describe(name), kit.looks[name], LabelOf(name)
+	if info and info.kind == "window" then
+		return ("Flat UI: %s is a window, so it cannot hang on another frame."):format(label)
+	elseif info and info.part then
+		return ("Flat UI: %s moves with its unit frame, so it cannot hang on another frame."):format(label)
+	elseif info and info.own then
+		return ("Flat UI: %s cannot hang on another frame, but other frames can hang on it."):format(label)
+	elseif (look and look.placedByGame) or kit.Unmovable(name) then
+		return ("Flat UI: %s is placed by the game, so other frames can hang on it but it cannot hang on them."):format(label)
+	end
+	return ("Flat UI: %s is placed by Edit Mode, so other frames can hang on it but it cannot hang on them."):format(label)
+end
+
+local function Told(why, fallback)
+	if type(why) == "string" and not ns.IsSecret(why) and why ~= "" then
+		print(why:find("^Flat UI: ") and why or "Flat UI: " .. why)
+	else
+		print(fallback)
+	end
+end
+
+function HangOn(name, to)
+	if Hangs("Follows", name) ~= true then
+		print(Stays(name))
+		return
+	end
+	if Reaches(to, name) then
+		print(("Flat UI: %s already hangs on %s, so they cannot hang on each other."):format(LabelOf(to), LabelOf(name)))
+		return
+	end
+	Grouped(function()
+		local ok, why = Hangs("Attach", name, to)
+		if not ok then
+			Told(why, ("Flat UI: %s cannot hang on %s now."):format(LabelOf(name), LabelOf(to)))
+			return
+		end
+		local hang = HangOf(name)
+		if hang and hang.to == to then
+			Hangs("Insert", name, to, hang.side)
+		end
+	end)
+end
+
+local function HangPick()
+	local name = S.selected
+	if not (name and ns.MoverHangs) then
+		return
+	end
+	if S.picking == name then
+		MM.StopPicking()
+		return
+	end
+	if Hangs("Follows", name) ~= true then
+		print(Stays(name))
+		return
+	end
+	S.picking = name
+	Remouse()
+	MM.Refresh(true)
+end
+
+local function Unhang()
+	local name = S.selected
+	if not (name and HangOf(name)) then
+		return
+	end
+	if S.picking ~= nil then
+		S.picking = nil
+		Remouse()
+	end
+	Grouped(function()
+		local ok, why = Hangs("LetGo", name)
+		if not ok then
+			Told(why, ("Flat UI: %s cannot let go now."):format(LabelOf(name)))
+		end
+	end)
+end
+
+local function HangTip()
+	local name = S.selected
+	if name ~= nil and S.picking == name then
+		return "Stop", "Stops picking without hanging this frame on another."
+	elseif name and ns.MoverHangs and Hangs("Follows", name) ~= true then
+		return "Hang on…", (Stays(name):gsub("^Flat UI: ", ""))
+	end
+	return "Hang on…", "Then click another box. This frame keeps its side, edges and gap to that frame, and follows it when it grows, moves, shows or "
+		.. "hides. If frames already hang on that side, this one slots in between and they move along to make room. Escape or a right-click stops. "
+		.. "Undo takes it back in one step."
+end
+
+local function LetGoTip()
+	if HangOf(S.selected) then
+		return "Let go", "Keeps this frame where it is and stops it following the frame it hangs on. Undo takes it back."
+	end
+	return "Let go", "This frame hangs on nothing."
 end
 
 local function Burst()
@@ -853,18 +1079,27 @@ local function Land(carry, name, info, left, bottom, width, height, middle)
 	if middle and not (sw and math.abs(left + width / 2 - sw / 2) < 1) then
 		middle = nil
 	end
+	local boxes, others = {}, {}
 	if not info.part then
-		kit.Commit(name, info, left, bottom, width, height, middle)
+		boxes[1] = { left, bottom, width, height, name, lead = true }
 	end
 	if dx ~= 0 or dy ~= 0 then
-		local boxes = {}
 		for _, box in pairs(carry.followers) do
-			boxes[#boxes + 1] = box
+			others[#others + 1] = box
 		end
-		table.sort(boxes, function(a, b)
+		table.sort(others, function(a, b)
 			return a[5] < b[5]
 		end)
-		Shift(boxes, dx, dy)
+	end
+	for _, box in ipairs(others) do
+		boxes[#boxes + 1] = box
+	end
+	for _, box in ipairs(Ordered(boxes)) do
+		if box.lead then
+			kit.Commit(name, info, left, bottom, width, height, middle)
+		else
+			Put(box, box[1] + dx, box[2] + dy)
+		end
 	end
 	if info.part then
 		kit.Commit(name, info, left, bottom, width, height, middle)
@@ -911,10 +1146,12 @@ local function Line(boxes, how)
 		edge[1], edge[2] = math.min(edge[1], box[1]), math.min(edge[2], box[2])
 		edge[3], edge[4] = math.max(edge[3], box[1] + box[3]), math.max(edge[4], box[2] + box[4])
 	end
-	for _, box in ipairs(boxes) do
+	local moved = {}
+	for _, box in ipairs(Ordered(boxes)) do
 		local left, bottom = ARRANGE[how](box, edge)
-		if math.abs(left - box[1]) >= 0.5 or math.abs(bottom - box[2]) >= 0.5 then
+		if math.abs(left - box[1]) >= 0.5 or math.abs(bottom - box[2]) >= 0.5 or Pulled(box[5], moved) then
 			Put(box, left, bottom)
+			moved[box[5]] = true
 		end
 	end
 end
@@ -925,11 +1162,15 @@ local function Spread(boxes, axis)
 	for index, box in ipairs(boxes) do
 		spans[index] = { box[at], box[at + 2] }
 	end
-	local starts = ns.MoversSnap.Spread(spans) or {}
+	local starts, target, moved = ns.MoversSnap.Spread(spans) or {}, {}, {}
 	for index, box in ipairs(boxes) do
-		local start = starts[index]
-		if start and math.abs(start - box[at]) >= 0.5 then
+		target[box] = starts[index]
+	end
+	for _, box in ipairs(Ordered(boxes)) do
+		local start = target[box]
+		if start and (math.abs(start - box[at]) >= 0.5 or Pulled(box[5], moved)) then
 			Put(box, axis == "y" and box[1] or start, axis == "y" and start or box[2])
+			moved[box[5]] = true
 		end
 	end
 end
@@ -1209,6 +1450,16 @@ local function BuildInspector()
 		SetScale((text:gsub("%%", "")))
 	end)
 	ui.scale:SetPoint("TOPLEFT", body, "TOPLEFT", 164, -66)
+	ui.hangLine = Text(body, "GameFontHighlightSmall", "text-dim")
+	ui.hangLine:SetPoint("TOPLEFT", body, "TOPLEFT", 12, -98)
+	ui.hangLine:SetWidth(SIDE_W - 24)
+	ui.hangLine:SetWordWrap(false)
+	ui.hangLine:SetText("Hangs on nothing")
+	local hangOn, letGo
+	hangOn, ui.hangOnLabel = Button(body, "Hang on…", 96, HangPick, nil, HangTip)
+	hangOn:SetPoint("TOPLEFT", body, "TOPLEFT", 12, -118)
+	letGo, ui.letGoLabel = Button(body, "Let go", 96, Unhang, nil, LetGoTip)
+	letGo:SetPoint("TOPLEFT", body, "TOPLEFT", 116, -118)
 	local centre = Button(body, "Centre", 96, function()
 		if S.selected and Kit().Centre(S.selected) then
 			MM.Refresh(true)
@@ -1318,6 +1569,17 @@ function MM.Refresh(force)
 		ui.trackBar:SetWidth(math.max(1, TRACK_W * (percent - low) / (high - low)))
 		ui.track:EnableMouse(not info.noScale)
 		ui.trackBar:SetShown(not info.noScale)
+		local hang, picking = HangOf(name), S.picking ~= nil and S.picking == name
+		if picking then
+			ui.hangLine:SetText("Click a box to hang it on")
+		elseif hang then
+			ui.hangLine:SetText(("Hangs on: %s, %s"):format(LabelOf(hang.to), hang.side))
+		else
+			ui.hangLine:SetText("Hangs on nothing")
+		end
+		ui.hangOnLabel:SetText(picking and "Stop" or "Hang on…")
+		ui.hangOnLabel:SetAlpha((picking or Hangs("Follows", name) == true) and 1 or 0.4)
+		ui.letGoLabel:SetAlpha(hang and 1 or 0.4)
 	end
 	local handle = info and kit.handles[name]
 	if handle and readable and x then
@@ -1963,7 +2225,11 @@ local function BuildSweep()
 	local screen = ui.screen
 	screen:EnableMouse(true)
 	screen:SetScript("OnMouseDown", function(_, mouseButton)
-		if mouseButton == "LeftButton" then
+		if S.picking ~= nil then
+			if mouseButton == "RightButton" then
+				Try(MM.StopPicking)
+			end
+		elseif mouseButton == "LeftButton" then
 			Try(SweepStart)
 		end
 	end)
@@ -2021,6 +2287,8 @@ local function BuildKeys()
 				handled = true
 			elseif ui.ask and ui.ask:IsShown() then
 				ui.ask:Hide()
+			elseif S.picking ~= nil then
+				Try(MM.StopPicking)
 			elseif S.sweep then
 				Try(SweepEnd, true)
 			elseif next(S.chosen) then
@@ -2117,7 +2385,7 @@ end
 
 local function Unchoose()
 	local was = S.chosen
-	S.chosen, S.selected, S.press, S.burst, S.told = {}, nil, nil, nil, nil
+	S.chosen, S.selected, S.press, S.burst, S.told, S.picking = {}, nil, nil, nil, nil, nil
 	for name in pairs(was) do
 		MM.Paint(name)
 	end
@@ -2128,6 +2396,7 @@ local function HideAll()
 		return
 	end
 	ui.bar:SetScript("OnUpdate", nil)
+	S.picking = nil
 	SweepEnd(true)
 	LetGo()
 	ns.MoversSnap.Hide()
