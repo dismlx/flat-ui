@@ -186,10 +186,13 @@ Movers.lua
 MoversMode.lua
 MoversSnap.lua
 MoversParts.lua
+MoverHangs.lua
 Hide.lua
 BarBlock.lua
 BarBlockLists.lua
 BarBlockButtons.lua
+PetBarShape.lua
+EditModeSizes.lua
 UnitGroupGame.lua
 Blocks.lua
 MountKey.lua

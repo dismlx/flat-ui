@@ -11812,6 +11812,13 @@ local PAGES = {
 		S("movers.systems", "bool", true, "Move the game's own frames", "Player frame, minimap and the rest. Edit Mode still works; a frame moved here stays where you put it. Action bars stay where the game puts them while Leave the game's action bars alone is on, but for the bars of a block of the Bar block page."),
 		S("movers.editMode", "bool", false, "Show handles in Edit Mode"),
 		S("movers.keep", "bool", true, "Keep moved frames in place", "Puts a frame back when the game moves it."),
+		S("movers.follow", "bool", true, "Frames follow what they hang on", "A frame that hangs on another keeps its side, edges and gap when that frame grows, moves, shows or hides. Off: every frame stays at its own spot."),
+		"Sizes in Edit Mode",
+		S("movers.trackerOwn", "bool", false, "Own quest tracker height", "Puts the height below into the Edit Mode layout and keeps it there. The game uses it only while the tracker is away from its own spot. Applies after a reload."),
+		S("movers.trackerHeight", "number", 800, "Quest tracker height", "How tall the quest tracker is. Quests that do not fit are left out until there is room.", { min = 400, max = 1000, step = 10, unit = " px", needs = "movers.trackerOwn" }),
+		S("movers.meterOwn", "bool", false, "Own damage meter size", "Puts the width and height below into the Edit Mode layout and keeps them there. Applies after a reload."),
+		S("movers.meterWidth", "number", 400, "Damage meter width", "How wide the damage meter is.", { min = 200, max = 600, step = 1, unit = " px", needs = "movers.meterOwn" }),
+		S("movers.meterHeight", "number", 140, "Damage meter height", "How tall the damage meter is.", { min = 120, max = 400, step = 1, unit = " px", needs = "movers.meterOwn" }),
 		"Centre",
 		S("movers.snap", "choice", "middle", "Snap while dragging", "A handle or a window snaps when its middle is within 8 units of the middle of the screen.",
 			{ choices = { { "middle", "To the middle of the screen" }, { "off", "Off" } } }),
@@ -11851,6 +11858,8 @@ local PAGES = {
 		"Other bars",
 		S("barblock.others", "choice", "above", "Stance, pet and experience bars", "Above the block: experience bars on top of block 1, stance bar left and pet bar right above them. Flat UI's experience bar goes under the block instead while Experience bar under the bar block is on. Not applied while Leave the game's action bars alone is on.",
 			{ choices = { { "above", "Above the block" }, { "game", "Left to the game" } } }),
+		S("barblock.petBar", "choice", "others", "Pet bar", "On its own: the pet bar stays where its handle in /flatui move puts it, in one row or one upright column, kept in the Edit Mode layout. Not applied while Leave the game's action bars alone is on.",
+			{ choices = { { "others", "With the stance and experience bars" }, { "row", "On its own, one row" }, { "column", "On its own, one column" } } }),
 		"Background",
 		S("barblock.background", "bool", false, "Background panel", "A flat panel behind the bars of the block."),
 		S("barblock.backgroundPad", "number", 4, "Background padding", "The room between the bars and the edge of the panel.", { min = 0, max = 24, step = 1, unit = " px", needs = "barblock.background" }),
@@ -69145,7 +69154,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1948 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1955 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69838,7 +69847,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 131 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 138 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -70031,9 +70040,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "83 new settings")[1]
+		local link = PT.byText(H, "90 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 83 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 90 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -70053,8 +70062,8 @@ function PT.runSearchProfiles()
 		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
 		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
 		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
-		check("new: What's new reads See the 6 new settings on 0.5.64, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.64",
-			joined(labels) == "See the 6 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.64",
+		check("new: What's new reads See the 13 new settings on 0.5.64, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.64",
+			joined(labels) == "See the 13 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.64",
 			joined(labels))
 		N.out = {}
 		clean(N, "new settings, what's new button")
@@ -72731,7 +72740,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1945 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1952 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -73252,7 +73261,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1539 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1546 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -73553,7 +73562,7 @@ function PT.runSetup()
 			end
 		end
 		check("setup report: every tip that names a reload need has the field, past the four that say what lasts through a reload, and the field is on no other row", #R.bad == 0, table.concat(R.bad, " | "))
-		check("setup report: the rows with the field are the 31 switches that take full effect after /reload and the 4 rows that apply after it", R.named == 35 and R.off == 31 and R.change == 4,
+		check("setup report: the rows with the field are the 31 switches that take full effect after /reload and the 6 rows that apply after it", R.named == 37 and R.off == 31 and R.change == 6,
 			R.named .. " " .. R.off .. " " .. R.change)
 	end)
 
@@ -75215,7 +75224,7 @@ function PT.runSetup()
 				warlockSpots = warlockSpots and got ~= nil and want ~= nil and got.point == "BOTTOM" and near(got.x, want.x, 1e-6) and near(got.y, want.y, 1e-6)
 			end
 			check("hidden look, first login: the DoT priority, shard count, Life Tap, stones, summons, demon abilities and debuffs spots are the look's",
-				warlockSpots and near(fitted.FlatUIWarlockDots.y, 343, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
+				warlockSpots and near(fitted.FlatUIWarlockDots.y, 330.1, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
 			check("hidden look, first login: chat has exactly the welcome back line, once", OWN.told(W, OWN.LINE) == 1 and #W.out == 1, table.concat(W.out, " | "))
 			check("hidden look, first login: /flatui status says it is in use", OWN.statusLine(W) == "Starcaller: in use.", OWN.statusLine(W))
 			local again = OWN.world("Xx Nikkibreanne - Realm", { saved = SU.deep(db), char = SU.deep(W.env.FlatUICharDB) })
@@ -75331,8 +75340,8 @@ function PT.runSetup()
 			tap(V5, "Use it")
 			V5.advance(1)
 			local moved = V5.env.FlatUIDB.profiles.Starcaller.movers
-			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -394, 111 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 8",
-				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -394, 1e-6) and near(moved.PlayerFrame.y, 111, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
+			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -394, 98.1 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 8",
+				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -394, 1e-6) and near(moved.PlayerFrame.y, 98.1, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
 				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(card5) .. " " .. tostring(moved.PlayerFrame.x) .. " " .. tostring(moved.PlayerFrame.y))
 			local mine = SU.deep(fiveSpots)
@@ -75353,8 +75362,8 @@ function PT.runSetup()
 			tap(V55, "Use it")
 			V55.advance(1)
 			local bar5 = V55.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
-			check("hidden look, a Starcaller profile seen at version 5 with that version's portrait style and cast bar spot: Use it gives the face portrait and the cast bar at BOTTOM 30, 265 at 2.0",
-				V55.ns.Get("unitframes.portraitStyle") == "picture" and bar5 ~= nil and bar5.point == "BOTTOM" and near(bar5.x, 30, 1e-6) and near(bar5.y, 265, 1e-6) and near(bar5.scale, 2.0, 1e-6)
+			check("hidden look, a Starcaller profile seen at version 5 with that version's portrait style and cast bar spot: Use it gives the face portrait and the cast bar at BOTTOM 30, 252.1 at 2.0",
+				V55.ns.Get("unitframes.portraitStyle") == "picture" and bar5 ~= nil and bar5.point == "BOTTOM" and near(bar5.x, 30, 1e-6) and near(bar5.y, 252.1, 1e-6) and near(bar5.scale, 2.0, 1e-6)
 				and V55.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(V55.ns.Get("unitframes.portraitStyle")) .. " " .. tostring(bar5 and bar5.x) .. " " .. tostring(bar5 and bar5.y) .. " " .. tostring(bar5 and bar5.scale))
 			local sixOptions = { ["windows.theme"] = "dark", ["unitframes.barTextOutline"] = "thin", ["unitframes.playerHealthText"] = "cur", ["unitframes.targetHealthText"] = "pct",
@@ -75369,12 +75378,12 @@ function PT.runSetup()
 			V7.advance(1)
 			local cast = V7.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
 			local G7 = V7.ns.Get
-			check("hidden look, a Starcaller profile seen at version 6: the card shows and Use it brings the thick bar text, value and percent, the class band, the face portrait, the full numbers, the hero cast bar at BOTTOM 30, 265 at 2.0 with the target bar size, the pet alert colour and the calm ring, and marks version 8",
+			check("hidden look, a Starcaller profile seen at version 6: the card shows and Use it brings the thick bar text, value and percent, the class band, the face portrait, the full numbers, the hero cast bar at BOTTOM 30, 252.1 at 2.0 with the target bar size, the pet alert colour and the calm ring, and marks version 8",
 				card7 and G7("unitframes.barTextOutline") == "thick" and G7("unitframes.playerHealthText") == "curpct" and G7("unitframes.targetHealthBy") == "class"
 				and G7("unitframes.portraitStyle") == "picture" and G7("unitframes.numberStyle") == "full" and G7("castbars.playerMatch") == "own" and G7("castbars.playerWidth") == 400
 				and G7("castbars.playerHeight") == 26 and G7("castbars.targetSize") == true and G7("castbars.targetWidth") == 87 and G7("castbars.targetHeight") == 18
 				and G7("combattext.petLowColour") == "ffff6b6b" and G7("general.cursorRing") == "always" and G7("hud.trackerPanel") == true
-				and cast ~= nil and cast.point == "BOTTOM" and near(cast.x, 30, 1e-6) and near(cast.y, 265, 1e-6) and near(cast.scale, 2.0, 1e-6) and V7.env.FlatUICharDB.ownLookSeen == 8,
+				and cast ~= nil and cast.point == "BOTTOM" and near(cast.x, 30, 1e-6) and near(cast.y, 252.1, 1e-6) and near(cast.scale, 2.0, 1e-6) and V7.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(card7) .. " " .. tostring(G7("unitframes.barTextOutline")) .. " " .. tostring(cast and cast.x) .. " " .. tostring(cast and cast.scale))
 			check("hidden look, a Starcaller profile seen at version 6: Use it keeps the target health text and pet missing colour they chose themselves",
 				G7("unitframes.targetHealthText") == "pct" and G7("combattext.petMissingColour") == "ff33ccff", tostring(G7("unitframes.targetHealthText")) .. " " .. tostring(G7("combattext.petMissingColour")))
@@ -75542,13 +75551,13 @@ function PT.runSetup()
 			local block, player, right = spots.FlatUIBarBlock, spots.PlayerFrame, spots.MultiBarRight
 			check("hidden look, Use it on a Starcaller profile at Custom scale 100: the scale is kept, and the positions it adds are fitted to it with the frame sizes, so each keeps its share of the screen",
 				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 27.36, 1e-6)
-				and player ~= nil and near(player.y, 66.6, 1e-6) and near(player.scale, 1.2, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
+				and player ~= nil and near(player.y, 58.86, 1e-6) and near(player.scale, 1.2, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
 				tostring(block and block.y) .. " " .. tostring(player and player.y) .. " " .. tostring(player and player.scale) .. " " .. tostring(right and right.scale))
 			local D = OWN.world(key, older({ ["chat.opacity"] = 40 }))
 			local again = use(D)
 			local same = D.env.FlatUIDB.profiles.Starcaller.movers
 			check("hidden look, Use it on a Starcaller profile at the default scale: the positions and sizes it adds are the look's own",
-				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 45.6, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 111, 1e-6)
+				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 45.6, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 98.1, 1e-6)
 				and near(same.PlayerFrame.scale, 2.0, 1e-6) and same.PetActionBar ~= nil and near(same.PetActionBar.scale, 0.7, 1e-6) and same.MultiBarLeft == nil,
 				tostring(same.FlatUIBarBlock and same.FlatUIBarBlock.y) .. " " .. tostring(same.PlayerFrame and same.PlayerFrame.scale))
 		end

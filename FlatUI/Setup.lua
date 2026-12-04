@@ -1732,7 +1732,8 @@ function S.Presets()
 			end
 		end
 		for _, spot in ipairs(type(raw.movers) == "table" and raw.movers or {}) do
-			local copy = { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale, kind = spot.kind, label = spot.label }
+			local copy = { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale, kind = spot.kind, label = spot.label,
+				hang = ns.MoverHangs and ns.MoverHangs.Copy(spot.hang) or nil }
 			if IsText(spot.frame) and ns.CleanSpot(copy) then
 				profile.movers = profile.movers or {}
 				profile.movers[spot.frame] = copy
@@ -2021,6 +2022,15 @@ function S.SpotBehind(profile, stored, frame)
 	return false
 end
 
+function S.Rehang(have, copy)
+	local hangs = ns.MoverHangs
+	if type(have) ~= "table" or copy.hang == nil or type(hangs) ~= "table" or type(hangs.Same) ~= "function" then
+		return false
+	end
+	return have.point == copy.point and S.Near(have.x, copy.x, 0.5) and S.Near(have.y, copy.y, 0.5) and S.Near(have.scale, copy.scale, 0.005)
+		and not hangs.Same(have.hang, copy.hang)
+end
+
 function S.Stale(profile, name)
 	local stored = S.Stored(name)
 	if not stored then
@@ -2068,6 +2078,9 @@ function S.Freshen(profile, name)
 				copy[field] = value
 			end
 			if type(frame) == "string" and (stored.movers[frame] == nil or S.SpotBehind(profile, stored, frame)) and ns.CleanSpot(copy) then
+				stored.movers[frame] = copy
+				count, added = count + 1, true
+			elseif type(frame) == "string" and ns.CleanSpot(copy) and S.Rehang(stored.movers[frame], copy) then
 				stored.movers[frame] = copy
 				count, added = count + 1, true
 			end

@@ -12,6 +12,7 @@ local RING = { radius = 39.6, reach = 45, room = 9, low = 0.6, high = 1.2 }
 local CAST = { far = -40, x = 43, small = 38, padSmall = 118, y = 5, smallY = 3, auraX = 18, auraY = -10 }
 local MARK = { lift = 1, quest = 3, name = -13, pad = 4 }
 local TELL = { tot = "Flat UI: the target of target frame moves when the fight ends.", icons = "Flat UI: the combat and resting icons move when the fight ends." }
+local DRAWN = { PlayerFrame = true, TargetFrame = true, FocusFrame = true, PetFrame = true }
 
 local kept = setmetatable({}, { __mode = "k" })
 local moved = setmetatable({}, { __mode = "k" })
@@ -150,7 +151,7 @@ local function Lit(region)
 	return X.ask(region, "IsShown") == true and X.number(alpha) and alpha > 0
 end
 
-local function Block(rec)
+local function Block(rec, bare)
 	local list = {}
 	local body = X.joined(rec) and X.body(rec) or nil
 	if body ~= nil then
@@ -161,26 +162,26 @@ local function Block(rec)
 		if power ~= nil and Lit(power.bar) then
 			list[#list + 1] = power.target
 		end
-		if rec.row ~= nil and X.rowOn(rec) then
+		if not bare and rec.row ~= nil and X.rowOn(rec) then
 			list[#list + 1] = rec.row.frame
 		end
 		if pic ~= nil and pic.drawn == true then
 			list[#list + 1] = pic.frame
 		end
-		for _, region in ipairs({ rec.parts.portrait or false, rec.parts.nameText or false }) do
+		for _, region in ipairs({ rec.parts.portrait or false, not bare and rec.parts.nameText or false }) do
 			if region and Lit(region) then
 				list[#list + 1] = region
 			end
 		end
 	end
-	local left, top, right
+	local left, top, right, bottom
 	for _, region in ipairs(list) do
-		local l, t, r = Rect(region)
+		local l, t, r, b = Rect(region)
 		if l ~= nil then
-			left, top, right = math.min(left or l, l), math.max(top or t, t), math.max(right or r, r)
+			left, top, right, bottom = math.min(left or l, l), math.max(top or t, t), math.max(right or r, r), math.min(bottom or b, b)
 		end
 	end
-	return left, top, right
+	return left, top, right, bottom
 end
 
 local function Held(name)
@@ -219,8 +220,8 @@ local function RingRight(parentScale)
 end
 
 local function Spot(tot, parent, rec, owner, ring)
-	local _, ownTop, ownRight = Block(owner)
-	local fromLeft, fromTop = Block(rec)
+	local _, ownTop, ownRight = Block(owner, true)
+	local fromLeft, fromTop = Block(rec, true)
 	local frameLeft, frameTop, frameRight = Rect(tot)
 	local baseLeft, baseTop = Rect(parent)
 	local scale, parentScale = X.ask(tot, "GetEffectiveScale"), X.ask(parent, "GetEffectiveScale")
@@ -237,6 +238,20 @@ local function Spot(tot, parent, rec, owner, ring)
 	local left = edge - (fromLeft - frameLeft)
 	local top = ownTop - (fromTop - frameTop)
 	return (left + frameRight - frameLeft - baseLeft) / scale, (top - baseTop) / scale
+end
+
+function ns.UnitFrameDrawn(name)
+	local frame = DRAWN[name] and Game(name) or nil
+	local rec = frame ~= nil and X.known(frame) or nil
+	if rec == nil or not rec.made or ns.IsStopped(KEY) or not X.active(rec) then
+		return nil
+	end
+	local left, top, right, bottom = Block(rec)
+	local ui = X.ask(UIParent, "GetEffectiveScale")
+	if left == nil or not (X.number(ui) and ui > 0) then
+		return nil
+	end
+	return left / ui, bottom / ui, (right - left) / ui, (top - bottom) / ui
 end
 
 local function Cast(bar, game)

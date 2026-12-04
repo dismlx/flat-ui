@@ -203,7 +203,7 @@ On the **Icons and auras** tab, **Dead text** (on) keeps the game's Dead across 
 
 The **Target of target frame** tab covers the target's target and the focus's target. **Long names** is **Smaller text** at first.
 
-**Position** at **Beside the target frame** (the default) puts the frame just right of the target frame with their tops in line, and the focus target beside the focus frame, in either **Frame style**. It goes with the target frame wherever `/flatui move` puts it. **Game's spot** leaves it below and to the right, where the game puts it. It changes out of combat.
+**Position** at **Beside the target frame** (the default) puts the frame just right of the target frame, and the focus target beside the focus frame, in either **Frame style**. With **Separate parts**, the tops of their bars and portraits are in line, leaving names and name rows out, so a name above either frame does not put the bars out of line. With **One frame**, the tops of the whole frames are in line. It goes with the target frame wherever `/flatui move` puts it. **Game's spot** leaves it below and to the right, where the game puts it. It changes out of combat.
 
 With the frame beside the target frame, the target's and the focus's cast bars keep the spot the game gives them when there is no target of target: just under the frame, or under the aura rows while the unit has auras, unless you moved its buffs and debuffs in `/flatui move`. They no longer drop as the enemy's target comes and goes, also in a fight. In the **Modern** theme the target's cast bar sits just under the target frame and ends just before the portrait Flat UI draws, also with no target of target beside it, or under the aura rows while the target has auras there.
 
@@ -212,6 +212,8 @@ A target of target or focus target you drag in `/flatui move` stays where you pu
 ### Pet frame and pet target
 
 The **Pet frame** tab adds **Long names** and **Happiness face** (on), the hunter's pet face beside the pet frame: green while the pet is happy, yellow while content, red while unhappy.
+
+Frames that hang on the pet frame in `/flatui move`, such as **Warlock: summons**, **Warlock: your demon's abilities** and **Pet cast bar** in **Starcaller**, follow the pet frame as Flat UI draws it. While no pet is out they keep to where Flat UI last drew it on that character, reckoned from the player frame, so they stay put as your pet comes and goes. Until Flat UI has drawn the pet frame once on a character, and again after the player frame's scale changes, they stay at their own spots. See [Layout](Layout).
 
 **Pet target frame** (off at first) adds a small frame for what your pet attacks:
 

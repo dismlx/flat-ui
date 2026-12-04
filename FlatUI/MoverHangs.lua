@@ -654,15 +654,27 @@ local function Reaches(saved, from, name)
 	local at = from
 	for _ = 1, DEPTH + 1 do
 		local entry = saved[at]
-		if type(entry) ~= "table" or not H.Valid(entry.hang) then
+		if type(entry) == "table" and H.Valid(entry.hang) then
+			at = entry.hang.to
+		elseif at == "PetFrame" then
+			at = "PlayerFrame"
+		else
 			return false
 		end
-		at = entry.hang.to
 		if at == name then
 			return true
 		end
 	end
 	return false
+end
+
+local function Above(hung, at)
+	if hung[at] ~= nil then
+		return hung[at]
+	elseif at == "PetFrame" and hung.PlayerFrame ~= nil then
+		return "PlayerFrame"
+	end
+	return nil
 end
 
 local function Report(kit, hung, loops)
@@ -677,7 +689,7 @@ local function Report(kit, hung, loops)
 			repeat
 				members[#members + 1] = at
 				done[at] = true
-				at = hung[at]
+				at = Above(hung, at)
 			until at == nil or done[at]
 			table.sort(members)
 			local key = table.concat(members, ",")
@@ -703,7 +715,7 @@ local function Order(kit, saved)
 	for name in pairs(hung) do
 		local at, steps = hung[name], 1
 		while at ~= nil and at ~= name and steps <= DEPTH do
-			at, steps = hung[at], steps + 1
+			at, steps = Above(hung, at), steps + 1
 		end
 		if at == name then
 			loops[name] = true
@@ -712,8 +724,8 @@ local function Order(kit, saved)
 	for name in pairs(hung) do
 		if not loops[name] then
 			local at, steps = hung[name], 1
-			while hung[at] ~= nil and not loops[at] and steps <= DEPTH do
-				at, steps = hung[at], steps + 1
+			while Above(hung, at) ~= nil and not loops[at] and steps <= DEPTH do
+				at, steps = Above(hung, at), steps + 1
 			end
 			if steps <= DEPTH then
 				depth[name] = steps
@@ -1155,13 +1167,13 @@ function H.Attach(name, to)
 	if name == to then
 		return false, SAY.self:format(Label(kit, name))
 	end
-	if Reaches(saved, to, name) then
-		return false, SAY.loop:format(Label(kit, to), Label(kit, name))
-	end
 	local entry = type(saved[name]) == "table" and saved[name] or nil
 	local why = Fixed(kit, name, entry)
 	if why and why ~= "off" then
 		return false, Refused(kit, name, to, why)
+	end
+	if Reaches(saved, to, name) then
+		return false, SAY.loop:format(Label(kit, to), Label(kit, name))
 	end
 	local info = kit.BY_NAME[name]
 	local current = Current(name, entry)

@@ -32,6 +32,7 @@ for _, name in ipairs(AROUND) do
 end
 AROUND_SET[XPOWN] = true
 local XP_SPACER = -1
+local STAYS = { XP2, XP1, XPOWN, STANCE }
 
 local LOOK = { every = 0.1, weak = { __mode = "k" } }
 local state = { queued = false, pending = false, seen = {}, fight = {}, orig = setmetatable({}, LOOK.weak), sent = setmetatable({}, LOOK.weak),
@@ -53,6 +54,19 @@ end
 
 local function Number(value)
 	return not ns.IsSecret(value) and type(value) == "number" and value == value and value > -math.huge and value < math.huge
+end
+
+local function PetApart()
+	local shape = Opt("petBar")
+	return shape ~= nil and shape ~= "others"
+end
+
+local function Forms()
+	if type(GetNumShapeshiftForms) ~= "function" then
+		return false
+	end
+	local ok, count = pcall(GetNumShapeshiftForms)
+	return ok and Number(count) and count > 0
 end
 
 local function GameFrame(name)
@@ -151,7 +165,7 @@ local function AroundSize(name)
 		return width, height, shown, frame
 	end
 	local frame = GameFrame(name)
-	if not frame or (name == TOTEM and not HasTotems(frame)) or (type(ns.OthersOwn) == "function" and ns.OthersOwn(name) == true) then
+	if not frame or (name == TOTEM and not HasTotems(frame)) or (name == PET and PetApart()) or (type(ns.OthersOwn) == "function" and ns.OthersOwn(name) == true) then
 		return nil
 	end
 	local shown = ns.MoverShown(frame)
@@ -219,7 +233,7 @@ local function AroundSpots(left, width, top, gap, under)
 			any = true
 		end
 	end
-	return spots, table.concat(parts, ","), overlap, cursor
+	return spots, table.concat(parts, ","), overlap, cursor, size
 end
 
 local function UnderRoom(n, gap)
@@ -272,10 +286,10 @@ local function Plan(n, spotX, spotY, rest)
 		parts[#parts + 1] = underSig
 		height = height + room
 	end
-	local overlap, aboveTop = false, nil
+	local overlap, aboveTop, sizes = false, nil, nil
 	if n == 1 and Opt("others") == "above" and not ns.HandsOff() then
 		local around, sig, cursor
-		around, sig, overlap, cursor = AroundSpots(left, width, spotY + height, gap, room ~= nil)
+		around, sig, overlap, cursor, sizes = AroundSpots(left, width, spotY + height, gap, room ~= nil)
 		aboveTop = cursor
 		for name, spot in pairs(around) do
 			spots[name] = spot
@@ -293,8 +307,8 @@ local function Plan(n, spotX, spotY, rest)
 		end
 		steady = still or false
 	end
-	return { rows = rows, spots = spots, spotX = spotX, spotY = spotY, width = width, height = height, gap = gap, overlap = overlap, aboveTop = aboveTop, steady = steady,
-		sig = table.concat(parts, ";") .. (";%.1f"):format(gap) }
+	return { rows = rows, spots = spots, spotX = spotX, spotY = spotY, width = width, height = height, gap = gap, overlap = overlap, aboveTop = aboveTop, sizes = sizes,
+		steady = steady, sig = table.concat(parts, ";") .. (";%.1f"):format(gap) }
 end
 
 local function AnchorRow(rows)
@@ -838,6 +852,33 @@ function ns.MainBlock()
 	return nil
 end
 
+local function Stays(name, size)
+	if name ~= STANCE then
+		return size.shown == true
+	end
+	local hide = ns.HideFrames
+	return Forms() and not (type(hide) == "table" and type(hide.Hidden) == "function" and hide.Hidden("stance") == true)
+end
+
+function ns.MainBlockRows()
+	local plan = blocks[1].last
+	if plan and plan.steady ~= nil then
+		plan = plan.steady or nil
+	end
+	local movers, systems = ns.MoverHoldGates()
+	if not (ns.Enabled(KEY) and movers and systems and plan and plan.width > 0 and plan.height > 0) then
+		return nil
+	end
+	local top = plan.spotY + plan.height
+	for _, name in ipairs(STAYS) do
+		local spot, size = plan.spots[name], plan.sizes and plan.sizes[name]
+		if spot and size and not spot.under and Number(spot.y) and Number(size.h) and size.h > 0 and Stays(name, size) then
+			top = math.max(top, spot.y + size.h)
+		end
+	end
+	return plan.spotX - plan.width / 2, plan.spotY, plan.width, top - plan.spotY
+end
+
 function ns.BarBlockClaims(name)
 	if type(name) ~= "string" or not ns.Enabled(KEY) then
 		return false
@@ -846,7 +887,7 @@ function ns.BarBlockClaims(name)
 		return true
 	end
 	local lists = type(ns.BarBlockLists) == "function" and ns.BarBlockLists() or {}
-	if #(lists[1] or {}) == 0 or Opt("others") ~= "above" or ns.HandsOff() then
+	if #(lists[1] or {}) == 0 or Opt("others") ~= "above" or ns.HandsOff() or (name == PET and PetApart()) then
 		return false
 	end
 	for _, around in ipairs(ns.XpOwn ~= nil and ns.XpOwn() and AROUND_OWN or AROUND) do

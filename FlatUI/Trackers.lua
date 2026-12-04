@@ -3576,6 +3576,10 @@ function ns.TrackerRow()
 	return frames, holder
 end
 
+function ns.TrackersOwnShown()
+	return ns.Enabled(KEY) and Opt("place") == "own"
+end
+
 function ns.TrackersMoved()
 	if ns.MoverSpot(MOVER, "CENTER") and Opt("place") ~= "own" then
 		ns.Set(KEY .. ".place", "own")

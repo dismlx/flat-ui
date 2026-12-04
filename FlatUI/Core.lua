@@ -2869,6 +2869,15 @@ function ns.FitSpots(spots, screen, options)
 				copy.scale = copy.scale * up
 				ns.CleanSpot(copy)
 			end
+			if copy.hang ~= nil then
+				local hang = ns.MoverHangs and ns.MoverHangs.Copy(copy.hang) or nil
+				if hang and copy.rel == nil then
+					local upright = hang.side == "above" or hang.side == "below"
+					hang.gap = hang.gap * (upright and up or across)
+					hang.shift = hang.shift * (upright and across or up)
+				end
+				copy.hang = hang
+			end
 			fitted[frameName] = copy
 		end
 	end
@@ -3662,8 +3671,13 @@ function ns.ExportProfile(opts)
 	table.sort(names)
 	for _, name in ipairs(names) do
 		local spot = profile.movers[name]
-		lines[#lines + 1] = table.concat({ "m", Escape(name), spot.point, ("%.17g"):format(spot.x), ("%.17g"):format(spot.y),
-			spot.scale and ("%.17g"):format(spot.scale) or "", spot.kind, Escape(spot.label or ""), spot.rel }, "|")
+		local fields = { "m", Escape(name), spot.point, ("%.17g"):format(spot.x), ("%.17g"):format(spot.y),
+			spot.scale and ("%.17g"):format(spot.scale) or "", spot.kind, Escape(spot.label or ""), spot.rel }
+		local hang = type(spot.hang) == "table" and ns.MoverHangs and ns.MoverHangs.Text(spot.hang) or nil
+		if type(hang) == "string" and hang ~= "" then
+			fields[9], fields[10] = spot.rel or "", Escape(hang)
+		end
+		lines[#lines + 1] = table.concat(fields, "|")
 	end
 	if opts then
 		table.insert(lines, 1, HeaderLine())
@@ -3729,7 +3743,8 @@ local function ReadProfile(text)
 			oldDim = tonumber(fields[3])
 		elseif fields[1] == "m" and fields[2] ~= "" then
 			spots[fields[2]] = ns.CleanSpot({ point = fields[3], x = tonumber(fields[4]), y = tonumber(fields[5]), scale = tonumber(fields[6]),
-				kind = fields[7], label = fields[8] ~= "" and fields[8] or nil, rel = fields[9] ~= "" and fields[9] or nil })
+				kind = fields[7], label = fields[8] ~= "" and fields[8] or nil, rel = fields[9] ~= "" and fields[9] or nil,
+				hang = fields[10] and fields[10] ~= "" and ns.MoverHangs and ns.MoverHangs.From(fields[10]) or nil })
 		end
 	end
 	if ns.MigrateSounds then
