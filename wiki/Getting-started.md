@@ -272,7 +272,7 @@ These rows change the options window itself, at once:
 
 ### Setup
 
-- **Profile on a new character** is used once, on a character with no profile of their own. **Show the welcome screen** (the default) greets them. **Default profile** puts them on Default. **Suggested profile** picks a ready-made look from their class, role and screen. You can also name a ready-made look or one of your own profiles.
+- **Profile on a new character** is used once, on a character with no profile of their own. **Show the welcome screen** (the default) greets them. **Default profile** puts them on Default. **Suggested profile** picks a ready-made look from their class, group role, talents and screen, usually one of the **Modern** looks. You can also name a ready-made look or one of your own profiles.
 - **Welcome screen shows** picks **New character with no profile** or **First login on the account**. The second shows it only while no character has a profile.
 - **Keep this look uses** decides what **Keep this look** on the welcome screen does: keep the **Default profile**, or use **The game's look**, a profile named Game look with every Flat UI module off.
 - **Setup result in chat** gives **One line** in chat when setup finishes, or **None**.
