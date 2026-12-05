@@ -125,13 +125,13 @@ It needs Python 3. `--check` writes nothing; it says whether the file is what th
 
 ### Proc rates
 
-`FlatUI/ProcRates.lua` holds the proc rates and cooldowns the tooltips show: for weapons, other gear and set bonuses by item ID or set name, and for weapon enchants by the enchant ID in item links, each with its rate a minute or its chance, its cooldown, what sets it off, and whether the rate is an estimate. `tools/dev/make_procrates.py` makes it from `tools/dev/procrates.tsv`, one row a proc with the line of the simulator's source each number was read from:
+`FlatUI/ProcRates.lua` holds the proc rates and cooldowns the tooltips show: for weapons, other gear and set bonuses by item ID or set name, and for weapon enchants by the enchant ID in item links, each with its rate a minute or its chance, its cooldown, what sets it off, and whether the rate is an estimate. The numbers come from two simulators by the wowsims team, both under the MIT licence: wowsims/classic at commit 7779ebb for classic items and wowsims/sod at commit 0e3f6ef for Season of Discovery items; only their numbers are used. `tools/dev/make_procrates.py` makes it from `tools/dev/procrates.tsv`, one row a proc with the simulator it comes from (`sim`: `classic` or `sod`) and the line of that simulator's source each number was read from:
 
 ```
 python3 tools/dev/make_procrates.py
 ```
 
-It needs Python 3 and Lua 5.4. `--check` writes nothing; it says whether the file is what the rows make. An item the simulator models under its Season of Discovery ID takes its classic ID from the `alt_id` column too, with the rate marked as an estimate, unless a note of its rows says the rate changed in Season of Discovery or its rows name effects of their own.
+It needs Python 3 and Lua 5.4. `--check` writes nothing; it says whether the file is what the rows make. Where a classic row and a Season of Discovery row give the same item ID, enchant ID or set name, the classic row wins, marked as an estimate only when the classic simulator says so. An item the Season of Discovery simulator models under its Season of Discovery ID takes its classic ID from the `alt_id` column too, with the rate marked as an estimate, unless the classic simulator has rows for that ID, a note of its rows says the rate changed in Season of Discovery or its rows name effects of their own.
 
 ### What's new data
 
@@ -167,7 +167,7 @@ The rotations of the gear comparison's Overall line come from [WoWSims](https://
 
 The item finder's index of armor and weapons comes from the client tables of build 1.60.1.70888 as [GrunzForever](https://github.com/10igma/GrunzForever) (a tool under the MIT licence) exports them. Flat UI holds the items in a file of its own, made from that export; none of GrunzForever's code is in it.
 
-The proc rates and cooldowns of the item tooltips come from the numbers of [wowsims/sod](https://github.com/wowsims/sod), the Season of Discovery simulator by the wowsims team (MIT licence, Copyright (c) 2024 wowsims team), at commit 0e3f6ef. Flat UI holds those numbers in a file of its own, made from a table of them with the source line of each, and the licence is beside the rotations in `tools/dev/rotations`; none of its code is in it.
+The proc rates and cooldowns of the item tooltips come from the numbers of two simulators by the wowsims team, both under the MIT licence (Copyright (c) 2024 wowsims team): [wowsims/classic](https://github.com/wowsims/classic), the Classic Era simulator, at commit 7779ebb for classic items, and [wowsims/sod](https://github.com/wowsims/sod), the Season of Discovery simulator, at commit 0e3f6ef for Season of Discovery items. Flat UI holds those numbers in a file of its own, made from a table of them with the source line of each, and the licences are beside the rotations in `tools/dev/rotations`; none of their code is in it.
 
 The threat feedback of the nameplates follows what [Threat Plates](https://www.curseforge.com/wow/addons/tidy-plates-threat-plates) by Suicidal Katt and Blacksalsify does: its threat colours and role detection, its warning glow, border colour and threat transparency, its threat value and its target of the enemy. Threat Plates is under the GNU GPL, so none of its code is in Flat UI; Flat UI does the same things in code of its own.
 

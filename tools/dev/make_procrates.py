@@ -12,8 +12,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 SOURCE = os.path.join(HERE, 'procrates.tsv')
 OUT = os.path.join(ROOT, 'FlatUI', 'ProcRates.lua')
 USAGE = 'Usage: python3 tools/dev/make_procrates.py [--check]'
-COLUMNS = ('kind', 'id', 'name', 'ppm', 'chance', 'icd', 'trigger', 'estimated', 'effect', 'pieces', 'alt_id', 'note', 'source')
+COLUMNS = ('kind', 'id', 'name', 'ppm', 'chance', 'icd', 'trigger', 'estimated', 'effect', 'pieces', 'alt_id', 'note', 'sim', 'source')
 KINDS = ('item', 'enchant', 'set')
+SIMS = ('classic', 'sod')
 TABLES = (('item', 'ITEMS'), ('enchant', 'ENCHANTS'), ('set', 'SETS'))
 MAX_BYTES = 60000
 NUMBER = re.compile(r'^(?:0|[1-9]\d*)(?:\.\d+)?$')
@@ -39,6 +40,8 @@ ON = (
     ('melee attack or direct spell cast, not ranged', 'a melee attack or spell cast', False),
     ('melee or ranged auto attack, or damage or healing spell cast', 'an auto attack or spell cast', False),
     ('melee or ranged attack, or a spell or special attack that lands', 'an attack or spell', False),
+    ('offensive ability that costs rage', 'an offensive ability that costs rage', False),
+    ('combo point spent on Eviscerate', 'a combo point spent on Eviscerate', False),
     ('damage spell hit', 'a damage spell hit', False),
     ('damage spell cast', 'a damage spell cast', False),
     ('damage or healing spell cast', 'a spell cast', False),
@@ -49,12 +52,16 @@ ON = (
     ('periodic spell damage', 'a periodic damage tick', False),
     ('Shadow periodic damage', 'a Shadow periodic damage tick', False),
     ('Fire spell hit that is not periodic', 'a direct Fire spell hit', False),
+    ('Arcane Missiles, Fireball or Frostbolt hit', 'an Arcane Missiles, Fireball or Frostbolt hit', False),
+    ('Lightning Bolt, Chain Lightning or shock hit', 'a Lightning Bolt, Chain Lightning or shock hit', False),
+    ('Judgement cast', 'a Judgement cast', False),
     ('struck by a melee attack', 'a melee hit taken', False),
+    ('struck by a spell', 'a spell hit taken', False),
     ('block', 'a block', False),
     ("the condemned enemy's auto attacks", 'an auto attack of the condemned enemy', False),
 )
 PER_MINUTE = {'hit with this weapon', 'hit with the enchanted weapon', 'melee hit with this weapon', 'melee hit', 'main-hand melee hit',
-              'melee or ranged hit', 'ranged hit'}
+              'melee or ranged hit', 'ranged hit', 'melee auto attack', 'main-hand auto attack', 'melee or ranged auto attack'}
 READ_BACK = r'''
 local text = io.read("a")
 local chunk = assert(load(text, "=ProcRates.lua", "t", {}))
@@ -156,6 +163,10 @@ def read_rows(path):
             raise Fail('%s: a rate a minute on %r, which is not a hit' % (where, trigger))
         if row['estimated'] not in ('yes', 'no'):
             raise Fail('%s: estimated is %r, not yes or no' % (where, row['estimated']))
+        if row['sim'] not in SIMS:
+            raise Fail('%s: sim is %r, not one of %s' % (where, row['sim'], ', '.join(SIMS)))
+        if row['sim'] == 'classic' and row['alt_id']:
+            raise Fail('%s: a classic row with an alt_id; its id is the classic ID' % where)
         pieces = None
         if kind == 'set':
             if not WHOLE.match(row['pieces']):
@@ -177,21 +188,21 @@ def read_rows(path):
             name = effect if effect[:1].isupper() else None
         rows.append({
             'kind': kind, 'key': key, 'ppm': ppm, 'chance': chance, 'icd': icd, 'trigger': trigger, 'about': row['estimated'] == 'yes',
-            'name': name, 'pieces': pieces, 'effect': effect, 'alt': row['alt_id'] if kind == 'item' else '', 'note': row['note'],
+            'name': name, 'pieces': pieces, 'effect': effect, 'alt': row['alt_id'] if kind == 'item' else '', 'note': row['note'], 'sim': row['sim'],
             'ppm_text': row['ppm'], 'chance_text': row['chance'], 'icd_text': row['icd'],
         })
     if not rows:
         raise Fail('%s has no rows' % os.path.relpath(path, ROOT))
     seen = set()
     for row in rows:
-        mark = (row['kind'], row['key'], row['effect'], row['pieces'])
+        mark = (row['kind'], row['key'], row['effect'], row['pieces'], row['sim'])
         if mark in seen:
-            raise Fail('%s %s is in the table twice with the same effect and pieces' % (row['kind'], row['key']))
+            raise Fail('%s %s is in the table twice with the same effect, pieces and sim' % (row['kind'], row['key']))
         seen.add(mark)
     return rows
 
 
-def classic(rows):
+def classic(rows, ours):
     items = {}
     for row in rows:
         if row['kind'] == 'item':
@@ -205,6 +216,9 @@ def classic(rows):
         if not alt:
             continue
         alt = int(alt)
+        if ('item', alt) in ours:
+            left.append((alt, key, None))
+            continue
         if alt in items:
             raise Fail('item %d: its classic ID %d has rows of its own' % (key, alt))
         if alt in taken:
@@ -239,15 +253,17 @@ def build(rows):
         if phrase in own and own[phrase] != mine:
             raise Fail('ON: %r is a hit with this weapon for one trigger and not for another' % phrase)
         own[phrase] = mine
-    used = {row['trigger'] for row in rows}
+    ours = {(row['kind'], row['key']) for row in rows if row['sim'] == 'classic'}
+    kept = [row for row in rows if row['sim'] == 'classic' or (row['kind'], row['key']) not in ours]
+    alts, left = classic([row for row in kept if row['sim'] == 'sod'], ours)
+    used = {row['trigger'] for row in kept}
     for trigger, phrase, _ in ON:
         if trigger in used and phrase not in phrases:
             phrases.append(phrase)
     index = {phrase: number_of for number_of, phrase in enumerate(phrases, 1)}
     words = {trigger: phrase for trigger, phrase, _ in ON}
-    alts, left = classic(rows)
     tables = {'item': {}, 'enchant': {}, 'set': {}}
-    for row in rows:
+    for row in kept:
         tables[row['kind']].setdefault(row['key'], []).append(dict(row))
     for alt, from_rows in alts.items():
         tables['item'][alt] = [dict(row, key=alt, about=True) for row in from_rows]
@@ -257,7 +273,7 @@ def build(rows):
                 row['on'] = index[words[row['trigger']]]
                 row['phrase'] = words[row['trigger']]
                 row['own'] = own[row['phrase']]
-    return phrases, own, tables, alts, left
+    return phrases, own, tables, alts, left, len(rows) - len(kept)
 
 
 def lua_row(row):
@@ -336,7 +352,7 @@ def main():
         return 2
     try:
         rows = read_rows(SOURCE)
-        phrases, own, tables, alts, left = build(rows)
+        phrases, own, tables, alts, left, replaced = build(rows)
         text = lua_text(phrases, own, tables)
         read_back(text, tables)
         size = len(text.encode('utf-8'))
@@ -349,8 +365,13 @@ def main():
     print('ProcRates.lua: %d rows; %d items (%d of them by the classic ID the simulator names), %d enchants, %d sets; %d kinds of trigger; '
           '%d bytes' % (len(rows), len(tables['item']), len(alts), len(tables['enchant']), len(tables['set']), len(phrases), size))
     print('rows: %s' % ', '.join('%s %d' % (kind, counts[kind]) for kind in KINDS))
+    by_sim = {sim: sum(1 for kind_rows in tables.values() for key_rows in kind_rows.values() for row in key_rows if row['sim'] == sim)
+              for sim in SIMS}
+    print('from the classic simulator %d rows, from the Season of Discovery simulator %d rows; %d Season of Discovery rows and %d classic IDs '
+          'they name give way to classic rows' % (by_sim['classic'], by_sim['sod'], replaced, sum(1 for one in left if one[2] is None)))
     for alt, key, why in left:
-        print('classic ID %d of item %d left out: %s' % (alt, key, why))
+        if why:
+            print('classic ID %d of item %d left out: %s' % (alt, key, why))
     name = os.path.relpath(OUT, ROOT)
     current = None
     if os.path.exists(OUT):
