@@ -25,7 +25,7 @@ local COPY = { LINES = { { 50, "The last 50 lines" }, { 200, "The last 200 lines
 	COPIED_PART = "Copied what you selected. Paste it where you like; Escape closes this.",
 	NOTHING = "Nothing is selected: drag over some lines, or press %s for every line.",
 	PART_HELP = "Select with the mouse or Shift and the arrows; %s selects every line. Escape closes this.",
-	KEY_NAME = "FlatUICopyKey", KEY_LABEL = "Copy recent chat",
+	KEY_NAME = "FlatUICopyKey", KEY_LABEL = "Copy recent chat", MOVER = "FlatUIChatCopy",
 	NONE = "Flat UI: no chat heard yet to copy. Lines are heard while Chat and tooltips is on.",
 	FIGHT = "Flat UI: chat is copied out of a fight.",
 	OFF = "Flat UI: Chat and tooltips is off, so no chat is heard to copy.",
@@ -535,6 +535,19 @@ local function BuildCopy()
 	return box
 end
 
+local function PlaceCopy(frame)
+	local x, y
+	if type(ns.MoverSpot) == "function" then
+		x, y = ns.MoverSpot(COPY.MOVER, "CENTER")
+	end
+	frame:ClearAllPoints()
+	if ns.Finite(x) and ns.Finite(y) then
+		frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+	else
+		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+	end
+end
+
 local function OpenCopy(count)
 	if Fighting() then
 		return
@@ -553,8 +566,7 @@ local function OpenCopy(count)
 	if box.help then
 		box.help:SetText(Said(box))
 	end
-	box.frame:ClearAllPoints()
-	box.frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+	PlaceCopy(box.frame)
 	local okShown, was = pcall(box.frame.IsShown, box.frame)
 	box.frame:Show()
 	if type(ns.ChatBoxOpened) == "function" then
@@ -616,6 +628,16 @@ function ns.ChatCopyPick(id)
 	end
 	CopyLater(id)
 	return true
+end
+
+function ns.ChatCopyBoxShown()
+	return ns.Enabled(KEY) and S.box ~= nil
+end
+
+function ns.ChatCopyBoxMoved()
+	if S.box then
+		PlaceCopy(S.box.frame)
+	end
 end
 
 ns.AddSlash(KEY, "copy", function(rest)

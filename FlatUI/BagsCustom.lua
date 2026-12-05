@@ -952,6 +952,7 @@ local function BuildBox()
 end
 
 local function PlaceBox(anchor)
+	box.anchor = anchor
 	local frame = box.frame
 	frame:ClearAllPoints()
 	local x, y
@@ -966,7 +967,15 @@ local function PlaceBox(anchor)
 	if x then
 		frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y + 4)
 	else
-		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+		local mx, my
+		if type(ns.MoverSpot) == "function" then
+			mx, my = ns.MoverSpot("FlatUIBagSectionBox", "CENTER")
+		end
+		if ns.Finite(mx) and ns.Finite(my) then
+			frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", mx, my)
+		else
+			frame:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+		end
 	end
 end
 
@@ -2232,6 +2241,16 @@ function ns.BagsCustomPick(id)
 		return true, ("Flat UI: %s no longer keeps what %s finds."):format(Plain(Custom.Name(key) or key), rule)
 	end
 	return false
+end
+
+function ns.BagsCustomBoxShown()
+	return box ~= nil
+end
+
+function ns.BagsCustomBoxMoved()
+	if box and box.frame:IsShown() then
+		PlaceBox(box.anchor)
+	end
 end
 
 ns.AddStatus(KEY, function()
