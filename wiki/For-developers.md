@@ -95,7 +95,20 @@ The warlock, shaman and warrior pages are built from one kit:
 - `ClassPanel.lua`: `Kit.Panel`, the priority panel. Each spell in the class's data has a kind: `debuff` (on the target, `any` for anyone's, `stacks` to build), `buff` (on you), `cooldown` (ready or cooling), `usable` (lit while the game lets you use it) or `proc` (a buff with `need` stacks). Out of a fight it reads auras; in a fight, where the game hides them, it counts buffs and debuffs from your casts with the spell's `du`. A cooldown the game will not give is counted from your last cast with its `cd`. A `proc` has no cast to count, so it waits while auras are hidden. A class can add `Blocked` (a spell that cannot be cast now, such as a warrior's stance), `MarkOf` (the short word shown for it) and `AfterLayout` (drawing under the panel, such as the warrior's rage bar). The next spell's growth and the stack counts go through the motion kit.
 - `ClassButtons.lua`: `Kit.ButtonRow`, a row of buttons that cast a chosen spell, where a right-click out of a fight picks the next one of the same kind, with an `info` callback for its time, charges and light.
 
-A new class is a data file with its spell families, its default order and its button choices, and a file that calls `Kit.Class` and adds its buttons. Both go in `FlatUI.toc` after the kit's files, the data file first, and in the code map's `AREAS`. The class also needs its page in `Config.lua`, its frames in `Movers.lua`, its key in `MODULE_ORDER` in `Core.lua`, its step in `SetupSteps.lua` and its place in `PanelNav.lua`. The warlock keeps its own DoT panel, which also counts DoT damage still to come; it takes its spell list, picker, button and drawing helpers from the kit.
+A new class is a data file with its spell families, its default order and its button choices, and a file that calls `Kit.Class` and adds its buttons. Both go in `FlatUI.toc` after the kit's files, the data file first, and in the code map's `AREAS`. The class also needs its page in `Config.lua`, its frames in `Movers.lua`, its key in `MODULE_ORDER` in `Core.lua`, its step in `SetupSteps.lua`, its place in `PanelNav.lua`, and the spots of its panel and buttons in `CLASS_SPOTS` in `SetupProfiles.lua`, so the Modern looks place them. The warlock keeps its own DoT panel, which also counts DoT damage still to come; it takes its spell list, picker, button and drawing helpers from the kit.
+
+## Ready-made looks
+
+`FlatUI/SetupProfiles.lua` holds the ready-made looks in `ns.SETUP_PROFILES`, in the order the tiles show. Each has an `id`, a `label` (the profile it makes), a `line` and `values`, a table of setting paths. `S.Presets` in `Setup.lua` checks every value once: one with no setting, one a profile never sets, one no setup step has or one the setting does not take is left out and reported. A look's values must differ from the defaults, outside Jon Default, whose values are the defaults.
+
+- `movers` lists frame positions, as `/flatui move` saves them, and `screen` the width, height and UI scale they were made at; `ns.FitSpots` fits them to the player's screen when the look is picked.
+- `blocks = true` lets a look set the `barblock.*` rows.
+- `base = true` marks Jon Default, whose positions a new install and **Create** start from.
+- `only` names the one character a look is made for; `shared` is its line for everyone else, and without it no one else sees the look. `version`, `was` and `wasSpots` let a look made for a character offer its update again.
+
+**Modern**, **Modern Healer** and **Modern Tank** are built from Starcaller: the value tables `MODERN`, `MODERN_HEALER` and `MODERN_TANK` are Starcaller's values with its palette and unit frame border colours left out and the Damage, Healer or Tank look's rows on top, written out in full. `ModernSpots` copies Starcaller's positions and puts `CLASS_SPOTS` and the role's `ROLE_SPOTS` on top. The looks go in just before Starcaller, which stays last.
+
+`S.Recommend` picks the **Suggested** look: a group role or a tank aura first, then **Large** or **Minimal** for the scale, the Classic experience or a small screen, then `ns.PlayerRole()` (a tank stance or form, the nameplate threat role, the talent tree with the most points, then the class) for **Modern Tank**, **Modern Healer** or **Modern**, and **Standard** with no class.
 
 ## Releases
 

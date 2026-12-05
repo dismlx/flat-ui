@@ -1,5 +1,7 @@
 The **Look** group sets how Flat UI draws the whole interface: borders, backgrounds, bar fills, colours, the UI scale, how its flashes, pops and fades move, and the fonts. It holds two pages, **Flat UI** and **Fonts**, and what you choose here shows on every frame, bar and window that Flat UI styles.
 
+The **Theme**, **Flat** or the near-black **Modern**, and the **Palette** of **Modern**, one for each class, are on the **Windows** page: see [Chat and windows](Chat-and-windows#windows). The **Modern**, **Modern Healer** and **Modern Tank** looks set the theme for you with the rest of a layout: see [Profiles](Profiles#the-modern-looks).
+
 ![Flat UI in play](https://raw.githubusercontent.com/dismlx/flat-ui/main/media/flatui-in-play.jpg)
 
 ## Flat UI

@@ -73935,9 +73935,9 @@ function PT.runSetup()
 				names = names and SU.welcomeHas(W, tile.profile.label) ~= nil
 				lines = lines and SU.welcomeHas(W, tile.profile.line) ~= nil
 			end
-			check("setup profiles: Ready-made looks shows eight tiles in the order of the table, each with its name and its line, Standard to Starcaller", SU.welcomeShown(W) and V.view == "tiles" and #V.tiles == 8
-				and joined(ids) == "standard, minimal, damage, tank, healer, large, jon, starcaller" and names and lines and SU.welcomeHas(W, "Jon Default") ~= nil, joined(ids))
-			check("setup profiles: the suggested tile has the tag, and no other has one", NP.tags(W) == "-, -, -, -, Suggested, -, -, -", NP.tags(W))
+			check("setup profiles: Ready-made looks shows eleven tiles in the order of the table, each with its name and its line, Standard to Starcaller", SU.welcomeShown(W) and V.view == "tiles" and #V.tiles == 11
+				and joined(ids) == "standard, minimal, damage, tank, healer, large, jon, modern, modernhealer, moderntank, starcaller" and names and lines and SU.welcomeHas(W, "Jon Default") ~= nil, joined(ids))
+			check("setup profiles: the suggested tile has the tag, and no other has one: Modern Healer for a priest healer", NP.tags(W) == "-, -, -, -, -, -, -, -, Suggested, -, -", NP.tags(W))
 			local before = NP.accent(W, 5)
 			PT.fire(NP.tile(W, 5), "OnEnter")
 			local over = NP.accent(W, 5)
@@ -74290,7 +74290,7 @@ function PT.runSetup()
 		local _, h1 = WS.size(D)
 		WS.press(D, "Ready-made looks")
 		local _, h2 = WS.size(D)
-		check("welcome: Ready-made looks shows the eight tiles, the box and Back in the same window, taller, and Set up my screen is gone", #DW.tiles == 8 and DW.tiles[1].frame:IsShown() and h2 > h1
+		check("welcome: Ready-made looks shows the eleven tiles, the box and Back in the same window, taller, and Set up my screen is gone", #DW.tiles == 11 and DW.tiles[1].frame:IsShown() and h2 > h1
 			and WS.has(D, "Back") ~= nil and WS.has(D, "Same profile on new characters") ~= nil and WS.has(D, "Set up my screen") == nil and WS.has(D, "Click a look to use it.") ~= nil and #D.errors == 0)
 		WS.press(D, "Back")
 		check("welcome: Back shows the three buttons again", WS.has(D, "Set up my screen") ~= nil and not DW.tiles[1].frame:IsShown() and near(select(2, WS.size(D)), h1))
@@ -74314,14 +74314,14 @@ function PT.runSetup()
 		local G = WS.world(nil, { char = { setupOffered = true } })
 		G.env.SlashCmdList.FLATUI("profiles")
 		local GW = G.ns.Welcome
-		check("welcome: /flatui profiles shows the tiles at once, with Close and no Back", WS.shown(G) and #GW.tiles == 8 and GW.tiles[1].frame:IsShown() and WS.has(G, "Ready-made looks") ~= nil
+		check("welcome: /flatui profiles shows the tiles at once, with Close and no Back", WS.shown(G) and #GW.tiles == 11 and GW.tiles[1].frame:IsShown() and WS.has(G, "Ready-made looks") ~= nil
 			and WS.has(G, "Close") ~= nil and WS.has(G, "Back") == nil and WS.has(G, "Set up my screen") == nil)
 		do
 			local ol, ob, ow, oh = G.rectOf(G.env.FlatUIWelcome)
 			local l7, b7, w7, h7 = G.rectOf(GW.tiles[#GW.tiles].frame)
 			local _, sb = G.rectOf(GW.shareBox)
 			local _, kb = G.rectOf(GW.back)
-			check("welcome: the eight tiles are inside the window, 196 wide at 640 wide, with the box and then Close under them", l7 >= ol and l7 + w7 <= ol + ow and b7 >= ob and b7 + h7 <= ob + oh
+			check("welcome: the eleven tiles are inside the window, 196 wide at 640 wide, with the box and then Close under them", l7 >= ol and l7 + w7 <= ol + ow and b7 >= ob and b7 + h7 <= ob + oh
 				and near(w7, 196) and near(ow, 640) and sb < b7 and kb < sb, g(w7) .. " " .. g(oh))
 		end
 		SU.tap(G, WS.tile(G, 1))
@@ -74539,10 +74539,10 @@ function PT.runSetup()
 				lines = lines and type(profile.line) == "string" and profile.line ~= ""
 				named = named and ns.ProfileNameCheck(profile.label) == profile.label
 			end
-			check("setup profiles: seven profiles everyone sees, in order, each with a name Core takes and one line", joined(ids) == "standard, minimal, damage, tank, healer, large, jon"
-				and joined(names) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default" and lines and named, joined(ids))
+			check("setup profiles: ten profiles everyone sees, in order, each with a name Core takes and one line", joined(ids) == "standard, minimal, damage, tank, healer, large, jon, modern, modernhealer, moderntank"
+				and joined(names) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default, Modern, Modern Healer, Modern Tank" and lines and named, joined(ids))
 			local checked, defs = S.Presets(), S.Defs()
-			local same, count, defaults, banned, picked, threat = #checked == 8 and checked[8].id == "starcaller" and checked[8].only == nil, 0, true, true, true, true
+			local same, count, defaults, banned, picked, threat = #checked == 11 and checked[11].id == "starcaller" and checked[11].only == nil, 0, true, true, true, true
 			local base = list[7].base == true
 			for index, profile in ipairs(list) do
 				local got = checked[index]
@@ -74555,15 +74555,15 @@ function PT.runSetup()
 					else
 						defaults = defaults and def ~= nil and def.default ~= value
 					end
-					banned = banned and def ~= nil and not path:find("^setup%.") and not path:find("^barblock%.") and not RP.NEVER[path] and not ns.RowUnsaved(def)
+					banned = banned and def ~= nil and not path:find("^setup%.") and (profile.blocks == true or not path:find("^barblock%.")) and not RP.NEVER[path] and not ns.RowUnsaved(def)
 					picked = picked and not (RP.PICKED[path] and not (profile.id == "large" and path == "combattext.size") and profile.id ~= "jon")
 					threat = threat and path ~= "nameplates.threat" and path ~= "nameplates.threatRole" and path ~= "chat.combat"
 				end
 			end
-			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 245 and #W.errors == 0, tostring(count))
+			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 600 and #W.errors == 0, tostring(count))
 			check("setup profiles: no value equals its setting's default, outside Jon Default", defaults)
 			check("setup profiles: every value of Jon Default is its setting's default, as Jon Default is the baseline of every setting", base)
-			check("setup profiles: no profile sets Custom scale, Pixel-perfect scale, Pixels per unit, a setup row, a bar block row or a setting the game holds", banned)
+			check("setup profiles: no profile sets Custom scale, Pixel-perfect scale, Pixels per unit, a setup row or a setting the game holds, nor a bar block row unless it has blocks", banned)
 			check("setup profiles: no profile changes a setting the author picked, except the size of combat text in Large and every row in Jon Default", picked and list[6].values["combattext.size"] == 200)
 			check("setup profiles: no profile turns on threat colours or sets Tooltips in combat, and Standard has no values", threat and next(list[1].values) == nil and next(list[2].values) ~= nil)
 			local bad = SU.world()
@@ -74586,6 +74586,51 @@ function PT.runSetup()
 		do
 			local W = SU.world()
 			local S = W.ns.Setup
+			local modern, healer, tank, star = S.PresetOf("modern"), S.PresetOf("modernhealer"), S.PresetOf("moderntank"), S.PresetOf("starcaller")
+			local looks = { modern, healer, tank }
+			local themed, crimson, blocks, classSpots, carried = true, false, true, true, true
+			for _, look in ipairs(looks) do
+				themed = themed and look.values["windows.theme"] == "dark" and look.values["windows.palette"] == nil and look.only == nil
+				for _, path in ipairs({ "unitframes.lookOwn", "unitframes.lookBorder", "unitframes.lookBack", "unitframes.lookBackAlpha" }) do
+					crimson = crimson or look.values[path] ~= nil
+				end
+				blocks = blocks and look.values["barblock.enabled"] == true and look.values["barblock.bars1"] == "main,bar2,bar3"
+				for _, frame in ipairs({ "FlatUIShamanPanel", "FlatUIWarriorPanel" }) do
+					local spot = look.movers[frame]
+					classSpots = classSpots and spot ~= nil and spot.point == "BOTTOM" and spot.x == 0 and spot.y == 321
+				end
+				for _, frame in ipairs({ "FlatUIShamanTools", "FlatUIWarriorTools" }) do
+					local spot = look.movers[frame]
+					classSpots = classSpots and spot ~= nil and spot.point == "BOTTOM" and spot.x == -520 and spot.y == 233
+				end
+				for _, frame in ipairs({ "PlayerFrame", "TargetFrame", "FlatUIBarBlock", "FlatUIWarlockDots", "FlatUIWarlockShards", "MinimapCluster" }) do
+					local a, b = look.movers[frame], star.movers[frame]
+					carried = carried and a ~= nil and b ~= nil and a.point == b.point and a.x == b.x and a.y == b.y and a.scale == b.scale
+				end
+			end
+			check("modern looks: Modern, Modern Healer and Modern Tank are the Modern theme in the class palette, with no own unit frame border colours, for everyone", themed and not crimson, tostring(themed))
+			check("modern looks: each keeps Starcaller's bar block and frame positions, the warlock's tools included", blocks and carried)
+			check("modern looks: each puts the shaman's and warrior's priority panels where the warlock's sits and their buttons beside the player frame", classSpots)
+			check("modern looks: Modern adds the Damage look's rows, and keeps Starcaller's party and raid frame spots", modern.values["castbars.latency"] == true and modern.values["combattext.school"] == true
+				and modern.values["nameplates.targetBar"] == true and modern.movers.PartyFrame.x == star.movers.PartyFrame.x and modern.movers.CompactRaidFrameContainer.y == star.movers.CompactRaidFrameContainer.y)
+			check("modern looks: Modern Healer adds the Healer look's rows, keeps healer mana on, and moves the party and raid frames above the bars with healer mana beside the target",
+				healer.values["unitframes.hotSquares"] == true and healer.values["unitframes.partyHealthText"] == "miss" and healer.values["combattext.friend"] == "frames"
+				and healer.values["healermana.enabled"] == nil and healer.movers.PartyFrame.point == "BOTTOM" and healer.movers.PartyFrame.y == 340
+				and healer.movers.CompactRaidFrameContainer.point == "BOTTOM" and healer.movers.FlatUIHealerMana.x == 600 and healer.movers.FlatUIThreat == nil)
+			check("modern looks: Modern Tank adds the Tank look's health numbers, keeps the threat list and the hit table on, and puts the threat list beside the target",
+				tank.values["unitframes.partyHealthText"] == "curpct" and tank.values["unitframes.targetHealthText"] == "curpct" and tank.values["threat.enabled"] == nil
+				and tank.values["unitframes.threatTanks"] == nil and tank.values["hud.hitTable"] == nil and tank.movers.FlatUIThreat.x == 600 and tank.movers.FlatUIThreat.y == 233)
+			local ok = S.UseReady("moderntank")
+			local made = W.env.FlatUIDB.profiles["Modern Tank"]
+			check("modern looks: a pick of Modern Tank makes the Modern Tank profile with its values and its positions, fitted to the screen",
+				ok == true and made ~= nil and made.options["threat.enabled"] == nil and made.options["windows.theme"] == "dark" and made.movers.FlatUIThreat ~= nil
+				and made.movers.FlatUIWarriorTools ~= nil and made.movers.FlatUIWarriorTools.point == "BOTTOM" and W.ns.Profile() == "Modern Tank")
+			clean(W, "modern looks")
+		end
+
+		do
+			local W = SU.world()
+			local S = W.ns.Setup
 			local env, rules = W.env, W.env.C_GameRules
 			local function fn(value)
 				if type(value) == "function" then return value end
@@ -74602,17 +74647,17 @@ function PT.runSetup()
 				return S.Recommend()
 			end
 			local cases = {
-				{ "tank", { class = "DRUID", role = "TANK" } }, { "tank", { class = "WARRIOR", aura = true } }, { "tank", { class = "PALADIN", role = "TANK" } },
-				{ "damage", { class = "MAGE", role = "TANK" } }, { "standard", { class = "WARRIOR", aura = false } },
-				{ "healer", { class = "PRIEST", role = "HEALER" } }, { "healer", { class = "SHAMAN", role = "HEALER" } }, { "standard", { class = "WARRIOR", role = "HEALER" } },
-				{ "damage", { class = "WARRIOR", role = "DAMAGER" } },
-				{ "large", { class = "WARRIOR", font = "1.100000" } }, { "standard", { class = "WARRIOR", font = "1.050000" } },
-				{ "large", { class = "WARRIOR", useScale = "1", scale = "1.0" } }, { "standard", { class = "WARRIOR", useScale = "1", scale = "0.9" } },
-				{ "standard", { class = "WARRIOR", useScale = "0", scale = "1.0" } },
-				{ "minimal", { class = "WARRIOR", preset = 0 } }, { "standard", { class = "WARRIOR", preset = 1 } },
-				{ "minimal", { class = "WARRIOR", height = 800 } }, { "standard", { class = "WARRIOR", height = 900 } },
-				{ "damage", { class = "MAGE" } }, { "damage", { class = "WARLOCK" } }, { "damage", { class = "ROGUE" } }, { "damage", { class = "HUNTER" } },
-				{ "standard", { class = "WARRIOR" } }, { "standard", { class = "PRIEST" } }, { "standard", {} },
+				{ "moderntank", { class = "DRUID", role = "TANK" } }, { "moderntank", { class = "WARRIOR", aura = true } }, { "moderntank", { class = "PALADIN", role = "TANK" } },
+				{ "modern", { class = "MAGE", role = "TANK" } }, { "modern", { class = "WARRIOR", aura = false } },
+				{ "modernhealer", { class = "PRIEST", role = "HEALER" } }, { "modernhealer", { class = "SHAMAN", role = "HEALER" } }, { "modern", { class = "WARRIOR", role = "HEALER" } },
+				{ "modern", { class = "WARRIOR", role = "DAMAGER" } },
+				{ "large", { class = "WARRIOR", font = "1.100000" } }, { "modern", { class = "WARRIOR", font = "1.050000" } },
+				{ "large", { class = "WARRIOR", useScale = "1", scale = "1.0" } }, { "modern", { class = "WARRIOR", useScale = "1", scale = "0.9" } },
+				{ "modern", { class = "WARRIOR", useScale = "0", scale = "1.0" } },
+				{ "minimal", { class = "WARRIOR", preset = 0 } }, { "modern", { class = "WARRIOR", preset = 1 } },
+				{ "minimal", { class = "WARRIOR", height = 800 } }, { "modern", { class = "WARRIOR", height = 900 } },
+				{ "modern", { class = "MAGE" } }, { "modern", { class = "WARLOCK" } }, { "modern", { class = "ROGUE" } }, { "modern", { class = "HUNTER" } },
+				{ "modern", { class = "WARRIOR" } }, { "modernhealer", { class = "PRIEST" } }, { "standard", {} },
 			}
 			local wrong = {}
 			for index, case in ipairs(cases) do
@@ -74635,17 +74680,18 @@ function PT.runSetup()
 			local count = {}
 			for _, case in ipairs(guards) do
 				local got = ask(case[2])
-				if got ~= "standard" then count[#count + 1] = case[1] .. ":" .. tostring(got) end
+				local want = type(case[2].class) == "string" and "modern" or "standard"
+				if got ~= want then count[#count + 1] = case[1] .. ":" .. tostring(got) end
 			end
-			check("setup profiles: a call that is missing, raises or is withheld counts as no match", #count == 0, joined(count))
+			check("setup profiles: a call that is missing, raises or is withheld counts as no match: Modern for a known class, Standard with no class", #count == 0, joined(count))
 			local order = {
-				{ "tank", { class = "WARRIOR", role = "TANK", font = "1.100000", preset = 0 } },
-				{ "healer", { class = "PRIEST", role = "HEALER", font = "1.100000" } },
-				{ "damage", { class = "WARRIOR", role = "DAMAGER", font = "1.100000", preset = 0 } },
+				{ "moderntank", { class = "WARRIOR", role = "TANK", font = "1.100000", preset = 0 } },
+				{ "modernhealer", { class = "PRIEST", role = "HEALER", font = "1.100000" } },
+				{ "modern", { class = "WARRIOR", role = "DAMAGER", font = "1.100000", preset = 0 } },
 				{ "large", { class = "HUNTER", font = "1.100000", preset = 0 } },
 				{ "minimal", { class = "HUNTER", preset = 0 } },
 				{ "minimal", { class = "HUNTER", height = 800 } },
-				{ "damage", { class = "HUNTER", height = 1080 } },
+				{ "modern", { class = "HUNTER", height = 1080 } },
 			}
 			local out = {}
 			for index, case in ipairs(order) do
@@ -74653,13 +74699,30 @@ function PT.runSetup()
 				if got ~= case[1] then out[#out + 1] = index .. ":" .. tostring(got) end
 			end
 			check("setup profiles: the first rule that matches wins", #out == 0, joined(out))
+			local talent, talents = nil, {}
+			local realRole = W.ns.PlayerRole
+			W.ns.PlayerRole = function() return talent, "Suggested from your talents." end
+			for _, case in ipairs({ { "tank", "WARRIOR", "moderntank" }, { "tank", "PALADIN", "moderntank" }, { "tank", "DRUID", "moderntank" }, { "tank", "MAGE", "modern" },
+				{ "healer", "SHAMAN", "modernhealer" }, { "healer", "DRUID", "modernhealer" }, { "healer", "PALADIN", "modernhealer" }, { "healer", "WARRIOR", "modern" },
+				{ "damage", "PRIEST", "modern" }, { "damage", "SHAMAN", "modern" } }) do
+				talent = case[1]
+				local got = ask({ class = case[2] })
+				if got ~= case[3] then talents[#talents + 1] = case[1] .. " " .. case[2] .. ":" .. tostring(got) end
+			end
+			talent = "tank"
+			local grouped = ask({ class = "WARRIOR", role = "DAMAGER" })
+			W.ns.PlayerRole = function() error("boom", 0) end
+			local raised = ask({ class = "PRIEST" })
+			W.ns.PlayerRole = realRole
+			check("setup profiles: with no group role, the Modern look of the role your talents give: Modern Tank, Modern Healer or Modern; a group role wins, and a role call that raises gives Modern",
+				#talents == 0 and grouped == "modern" and raised == "modern", joined(talents) .. " " .. tostring(grouped) .. " " .. tostring(raised))
 			check("setup profiles: the recommendation changes nothing", #W.cvarWrites == 0 and #W.errors == 0)
 		end
 
 		do
 			local A = RP.panel()
 			local S = A.ns.Welcome
-			check("setup profiles: a character with no profile and not offered gets the welcome screen, and Ready-made looks has eight tiles, and nothing is wrong", RP.shown(A) and #S.tiles == 8 and #A.errors == 0 and #A.violations == 0)
+			check("setup profiles: a character with no profile and not offered gets the welcome screen, and Ready-made looks has eleven tiles, and nothing is wrong", RP.shown(A) and #S.tiles == 11 and #A.errors == 0 and #A.violations == 0)
 			check("setup profiles: it is not shown to a character that was offered, nor with Default profile on a new character", not RP.welcomeShown(RP.world(nil, { char = { setupOffered = true } }))
 				and not RP.welcomeShown(RP.world(nil, { saved = { setup = { newCharacter = "default" } } })))
 			local order, lines, place = {}, true, true
@@ -74670,7 +74733,8 @@ function PT.runSetup()
 				local l, b, w, h = A.rectOf(tile.frame)
 				place = place and near(w, 196) and near(h, 127) and near(l - l1, ((index - 1) % 3) * 206) and near(b1 - b, math.floor((index - 1) / 3) * 137)
 			end
-			check("setup profiles: the tiles are Standard, Minimal, Damage, Tank, Healer, Large, Jon Default and Starcaller, three to a row, 196 by 127, 10 apart, each with its line", joined(order) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default, Starcaller"
+			check("setup profiles: the tiles are Standard, Minimal, Damage, Tank, Healer, Large, Jon Default, Modern, Modern Healer, Modern Tank and Starcaller, three to a row, 196 by 127, 10 apart, each with its line",
+				joined(order) == "Standard, Minimal, Damage, Tank, Healer, Large, Jon Default, Modern, Modern Healer, Modern Tank, Starcaller"
 				and lines and place, joined(order) .. " " .. g(w1) .. " " .. g(h1))
 			do
 				local ol, ob, ow, oh = A.rectOf(A.env.FlatUIWelcome)
@@ -74685,7 +74749,7 @@ function PT.runSetup()
 				end
 				return joined(list)
 			end
-			check("setup profiles: Suggested is on one tile, the pick for a character with nothing to go by: Standard", tags(A) == "Suggested, -, -, -, -, -, -, -", tags(A))
+			check("setup profiles: Suggested is on one tile, the pick for a character with nothing to go by: Standard", tags(A) == "Suggested, -, -, -, -, -, -, -, -, -, -", tags(A))
 			do
 				local above, seen = true, 0
 				for _, tile in ipairs(S.tiles) do
@@ -74700,16 +74764,16 @@ function PT.runSetup()
 					seen = seen + 1
 					above = above and A.rawOf[tile.tag].level > floor and floor > A.rawOf[tile.frame].level
 				end
-				check("setup profiles: the tag on a tile is above every frame of the card under it", above and seen == 8)
+				check("setup profiles: the tag on a tile is above every frame of the card under it", above and seen == 11)
 			end
 			local T = RP.panel(function(X)
 				X.env.UnitClassBase = function() return "WARRIOR" end
 				X.env.UnitGroupRolesAssigned = function() return "TANK" end
 			end)
-			check("setup profiles: a tank gets Suggested on Tank", tags(T) == "-, -, -, Suggested, -, -, -, -", tags(T))
+			check("setup profiles: a tank gets Suggested on Modern Tank", tags(T) == "-, -, -, -, -, -, -, -, -, Suggested, -", tags(T))
 			local U = RP.panel(nil, { saved = { profiles = RP.profiles({ Standard = {} }), profileOf = { [SU.CHARACTER] = "Standard" } } })
 			U.ns.OpenProfiles()
-			check("setup profiles: In use wins over Suggested, and a character with a profile of its own is not offered by itself", tags(U) == "In use, -, -, -, -, -, -, -" and RP.shown(U)
+			check("setup profiles: In use wins over Suggested, and a character with a profile of its own is not offered by itself", tags(U) == "In use, -, -, -, -, -, -, -, -, -, -" and RP.shown(U)
 				and not RP.welcomeShown(RP.world(nil, { saved = { profiles = RP.profiles({ Standard = {} }), profileOf = { [SU.CHARACTER] = "Standard" } } })), tags(U))
 			local db = A.env.FlatUIDB
 			local before = #A.cvarWrites
@@ -74895,8 +74959,8 @@ function PT.runSetup()
 				X.env.UnitGroupRolesAssigned = function() return "TANK" end
 			end)
 			local plain = RP.login("recommended")
-			check("setup profiles: Recommended profile puts in use the profile of the recommendation, Standard when nothing is known", tank.env.FlatUIDB.profileOf[SU.CHARACTER] == "Tank"
-				and RP.told(tank, "Flat UI: using Tank.") == 1 and plain.env.FlatUIDB.profileOf[SU.CHARACTER] == "Standard" and next(plain.env.FlatUIDB.profiles.Standard.options) == nil)
+			check("setup profiles: Recommended profile puts in use the profile of the recommendation, Standard when nothing is known", tank.env.FlatUIDB.profileOf[SU.CHARACTER] == "Modern Tank"
+				and RP.told(tank, "Flat UI: using Modern Tank.") == 1 and plain.env.FlatUIDB.profileOf[SU.CHARACTER] == "Standard" and next(plain.env.FlatUIDB.profiles.Standard.options) == nil)
 			local mira = RP.login("profile:Mira", { profiles = RP.profiles({ Mira = RP.mira }), profileOf = { ["Other - Realm"] = "Mira" } })
 			check("setup profiles: a saved profile is put in use as it is", mira.env.FlatUIDB.profileOf[SU.CHARACTER] == "Mira" and mira.probe[1] == "Mira:game" and RP.count(mira) == 2
 				and RP.same(mira.env.FlatUIDB.profiles.Mira.options, RP.mira) and RP.told(mira, "Flat UI: using Mira.") == 1 and mira.env.FlatUICharDB.setupOffered == true, joined(mira.probe))
@@ -74979,8 +75043,8 @@ function PT.runSetup()
 			local lists = RP.world(nil, { saved = { profiles = RP.profiles({ Mira = {}, healer = {}, Zed = {} }), profileOf = {} } })
 			local ids = {}
 			for index, choice in ipairs(lists.ns.SetupNewChoices()) do ids[index] = choice[1] end
-			check("setup profiles: Profile on a new character lists Show profiles, Default profile, Recommended profile, the eight profiles and the saved ones, without Default and without a name of a tile",
-				joined(ids) == "ask, default, recommended, preset:standard, preset:minimal, preset:damage, preset:tank, preset:healer, preset:large, preset:jon, preset:starcaller, profile:Mira, profile:Zed", joined(ids))
+			check("setup profiles: Profile on a new character lists Show profiles, Default profile, Recommended profile, the eleven profiles and the saved ones, without Default and without a name of a tile",
+				joined(ids) == "ask, default, recommended, preset:standard, preset:minimal, preset:damage, preset:tank, preset:healer, preset:large, preset:jon, preset:modern, preset:modernhealer, preset:moderntank, preset:starcaller, profile:Mira, profile:Zed", joined(ids))
 			check("setup profiles: the lines are named as the setting has them", lists.ns.SetupNewChoices()[1][2] == "Show the welcome screen" and lists.ns.SetupNewChoices()[2][2] == "Default profile"
 				and lists.ns.SetupNewChoices()[3][2] == "Suggested profile" and lists.ns.SetupNewChoices()[8][2] == "Healer")
 			local P = RP.panel()
@@ -75057,12 +75121,12 @@ function PT.runSetup()
 				check("setup profiles: a card shows no icon, portrait, party picture or health-left colour when the switch each needs is off, and shows them when it is on", not shown and plain and back, tostring(shown) .. tostring(plain) .. tostring(back) .. " " .. tostring(W.rawOf[first.card.parts.castIcon].shown) .. tostring(W.rawOf[first.card.parts.portrait].shown) .. tostring(W.rawOf[first.card.parts.party[1].picture].shown) )
 			end
 			do
-				local inside = #S.tiles == 8
+				local inside = #S.tiles == 11
 				for _, tile in ipairs(S.tiles) do
 					local point = W.rawOf[tile.card.frame].points[1]
 					inside = inside and point ~= nil and point[1] == "TOPLEFT" and W.rawOf[point[2]] == W.rawOf[tile.frame] and W.rawOf[tile.card.frame].scale < 1
 				end
-				check("jon profile: the eight cards are each inside their tile, painted from their own values", inside and W.rawOf[card(6).outlines[1].top].height == 2 and W.rawOf[card(2).outlines[1].top].shown == false)
+				check("jon profile: the eleven cards are each inside their tile, painted from their own values", inside and W.rawOf[card(6).outlines[1].top].height == 2 and W.rawOf[card(2).outlines[1].top].shown == false)
 			end
 			clean(W, "setup profiles cards")
 		end
@@ -75178,7 +75242,7 @@ function PT.runSetup()
 			check("shared look, Mara: Starcaller is in every list of looks: listed, a preset, a choice for a new character, a tile of /flatui profiles and of the welcome screen",
 				OWN.lists(W) == "listed,presets,new character,profiles,welcome", OWN.lists(W))
 			local shared = W.ns.Setup.PresetOf("starcaller")
-			check("shared look, Mara: eight looks, Starcaller last, with its shared line, the dark theme, and none of the own look's bars", #W.ns.Setup.Presets() == 8 and #W.ns.Setup.Listed() == 8
+			check("shared look, Mara: eleven looks, Starcaller last, with its shared line, the dark theme, and none of the own look's bars", #W.ns.Setup.Presets() == 11 and #W.ns.Setup.Listed() == 11
 				and shared ~= nil and shared.only == nil and shared.line == OWN.raw(W).shared and shared.values["windows.theme"] == "dark" and W.ns.Setup.OwnPreset() == nil)
 			check("hidden look, Mara: the welcome screen is offered and no profile is made", W.ns.Profile() ~= "Starcaller" and OWN.told(W, OWN.LINE) == 0 and W.ns.Setup.FindProfile("Starcaller") == nil)
 			check("hidden look, Mara: /flatui status has no line about it", OWN.statusLine(W) == nil and not has(W.status(), "Starcaller"), OWN.statusLine(W))
@@ -75189,7 +75253,7 @@ function PT.runSetup()
 			local found = OWN.lists(W)
 			check("hidden look, " .. name .. ": listed as a look, a preset and a tile of /flatui profiles and the welcome screen, never a choice for a new character",
 				found == "listed,presets,profiles,welcome", found)
-			check("hidden look, " .. name .. ": eight looks, the hidden one last", #W.ns.Setup.Presets() == 8 and W.ns.Setup.Presets()[8].id == "starcaller")
+			check("hidden look, " .. name .. ": eleven looks, the hidden one last", #W.ns.Setup.Presets() == 11 and W.ns.Setup.Presets()[11].id == "starcaller")
 		end
 
 		for _, case in ipairs({ { "a withheld name", function(W) W.characterFault = "secret" end }, { "no name", function(W, env) env.UnitName = function() return nil end end },

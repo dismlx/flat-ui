@@ -1,6 +1,6 @@
 # Flat UI
 
-Flat UI restyles the default interface of WoW: Forever with flat backgrounds and softly shaded bar fills, borderless by default or with thin dark borders. It has its own options window and profiles, handles to move and size every frame and window, combat numbers in front of enemy nameplates, and helpers for fights, groups, gear and bags.
+Flat UI restyles the default interface of WoW: Forever with flat backgrounds and softly shaded bar fills, borderless by default or with thin dark borders, or in the near-black **Modern** theme in your class's colours. It has its own options window and profiles, handles to move and size every frame and window, combat numbers in front of enemy nameplates, and helpers for fights, groups, gear and bags.
 
 ![Flat UI in a fight: the player and target frames, the enemy's cast bar, combat numbers in front of the nameplate, proc art beside the character and the action bars](media/flatui-in-play.jpg)
 
@@ -21,7 +21,7 @@ The options window groups its pages the same way as the list below; each group h
 - **[Group](https://github.com/dismlx/flat-ui/wiki/Group)**: party cooldowns, a threat list, your healers' mana, group tools and a ping bar.
 - **[Character and gear](https://github.com/dismlx/flat-ui/wiki/Character-and-gear)**: gear comparison with an Overall line, spell tooltips with what your stats give, a hit table and a trinket queue.
 - **[HUD](https://github.com/dismlx/flat-ui/wiki/HUD)**: the minimap, buffs and debuffs, quests and loot, messages and timers, experience and reputation bars, and data panels.
-- **[Chat and windows](https://github.com/dismlx/flat-ui/wiki/Chat-and-windows)**: chat, tooltips and the game's windows in Flat UI's look, or black and red, with links to copy and your name in colour.
+- **[Chat and windows](https://github.com/dismlx/flat-ui/wiki/Chat-and-windows)**: chat, tooltips and the game's windows in Flat UI's look, or in the **Modern** theme with a palette for each class, with links to copy and your name in colour.
 - **[Bags and items](https://github.com/dismlx/flat-ui/wiki/Bags-and-items)**: one bag window with sections and a search, your bank and other characters away from the banker, and item slots that show more.
 - **[Helpers](https://github.com/dismlx/flat-ui/wiki/Helpers)**: errands such as selling, repairs and quests, drink and health macros, a consumables bar, a mount key and aids in the world.
 - **[Layout](https://github.com/dismlx/flat-ui/wiki/Layout)**: move and size any frame with `/flatui move`, and move the cast bars, buffs and debuffs on unit frames too, fading, hidden frames and the tooltip's place.
@@ -36,13 +36,13 @@ The [wiki](https://github.com/dismlx/flat-ui/wiki) has a guide to each group of 
 
 ## Getting started
 
-Every setting starts at **Jon Default**, the author's own profile, and a new character is welcomed with a short setup that walks round the screen. These commands get you going; the wiki lists [every command](https://github.com/dismlx/flat-ui/wiki/Commands).
+Every setting starts at **Jon Default**, the author's own profile, and a new character is welcomed with a short setup that walks round the screen, or a ready-made look such as **Modern**, **Modern Healer** or **Modern Tank**, the one that fits your role and talents marked **Suggested**. These commands get you going; the wiki lists [every command](https://github.com/dismlx/flat-ui/wiki/Commands).
 
 | Command | What it does |
 | --- | --- |
 | `/flatui` | Opens the options window. |
 | `/flatui setup` | Walks round your screen in six short stops and saves what you pick. |
-| `/flatui profiles` | Shows the ready-made looks. |
+| `/flatui profiles` | Shows the ready-made looks, the Modern looks among them. |
 | `/flatui move` | Shows a box for every frame, to move and size it. |
 | `/flatui test` | Turns test mode on or off: sample frames while you change options. |
 | `/flatui new` | Shows what changed in this version. |
