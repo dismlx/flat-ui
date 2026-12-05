@@ -11672,6 +11672,8 @@ local PAGES = {
 			{ needs = "chat.ids", choices = { { "always", "Always" }, { "shift", "While holding Shift" }, { "ctrl", "While holding Ctrl" }, { "alt", "While holding Alt" } } }),
 		S("chat.enchantId", "bool", true, "Temporary enchant ID", "On a weapon you wear: the ID of its poison, oil, stone or imbue.", { needs = "chat.ids" }),
 		S("chat.count", "bool", false, "Item count in bags and bank", "How many you carry, and with your bank. When Counts in tooltips on the Bags page names this character, its line takes this one's place."),
+		S("chat.procRates", "bool", true, "Proc rates and cooldowns",
+			"A grey line on a weapon, its enchant, a set bonus or other gear that procs: how many times a minute it fires, its chance on each hit at the weapon's speed, and its cooldown, as Proc: 1 a minute, 4.7% a hit at speed 2.80; no cooldown. Other gear uses your main hand's speed. About marks a rate that is not known for sure."),
 		S("chat.icons", "bool", true, "Item and spell icons", "The icon before the name of an item, a spell, a buff or a debuff: not on the target and focus frames, whose buff tooltip is the game's own."),
 		S("chat.targetLine", "bool", true, "Target of units", "A line naming what a unit targets, in its class or reaction colour: You when it is you, in red while it is a unit you can attack."),
 		"Item comparison",
@@ -23540,7 +23542,7 @@ end
 for _, path in ipairs({ "datapanels.enabled", "datapanels.top", "datapanels.top1", "datapanels.top2", "datapanels.top3", "datapanels.top4", "datapanels.top5", "datapanels.top6", "datapanels.bottom", "datapanels.bottom1", "datapanels.bottom2", "datapanels.bottom3", "datapanels.bottom4", "datapanels.bottom5", "datapanels.bottom6", "datapanels.font", "datapanels.textSize", "datapanels.background", "datapanels.tooltips", "datapanels.forgetGold", "windows.ilvlFlyout", "windows.ilvlInspect", "windows.ilvlCorner", "windows.durability" }) do
 	covered[path] = true
 end
-for _, path in ipairs({ "chat.webLinks", "chat.linkTips", "chat.classLine", "chat.idsWhen", "chat.enchantId", "chat.icons", "chat.targetLine",
+for _, path in ipairs({ "chat.webLinks", "chat.procRates", "chat.linkTips", "chat.classLine", "chat.idsWhen", "chat.enchantId", "chat.icons", "chat.targetLine",
 	"windows.boeMark", "windows.unusableTint", "windows.petFood", "fade.targetFrame", "fade.focusFrame", "fade.buffs", "fade.objectiveTracker",
 	"hud.errors", "hud.errorMana", "hud.errorPower", "hud.errorRange", "hud.errorFacing", "hud.errorReady", "hud.errorTarget", "hud.errorMoving",
 	"general.cursorRing", "general.cursorRingSize", "general.cursorRingColour", "unitframes.hitNumbers", "chat.compareShift" }) do
@@ -69157,7 +69159,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1955 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1956 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69850,7 +69852,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 138 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 139 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -70043,9 +70045,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "90 new settings")[1]
+		local link = PT.byText(H, "91 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 90 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 91 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -70065,8 +70067,8 @@ function PT.runSearchProfiles()
 		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
 		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
 		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
-		check("new: What's new reads See the 13 new settings on 0.5.64, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.64",
-			joined(labels) == "See the 13 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.64",
+		check("new: What's new reads See the 14 new settings on 0.5.64, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.64",
+			joined(labels) == "See the 14 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.64",
 			joined(labels))
 		N.out = {}
 		clean(N, "new settings, what's new button")
@@ -72743,7 +72745,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1952 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1953 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -73264,7 +73266,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1546 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1547 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)

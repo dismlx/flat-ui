@@ -1130,6 +1130,7 @@ ns.SETUP_STEPS = {
 		{ "chat.enchantId", "o", "behaviour", "Adds the ID of the poison, oil or stone on a weapon you wear to its tooltip." },
 		{ "chat.count", "o", "mock-tooltip" },
 		{ "chat.itemLevel", "o", "behaviour", "Adds the item level of a weapon or a piece of armour to its tooltip, also in the comparison beside it." },
+		{ "chat.procRates", "o", "behaviour", "Adds how often a weapon, its enchant or a piece of gear procs, and the proc's cooldown, to its tooltip." },
 		{ "chat.icons", "o", "behaviour", "Puts the icon of an item, spell, buff or debuff before its name in its tooltip." },
 		{ "chat.auraCaster", "o", "behaviour", "Adds a line naming who cast a buff or debuff to its tooltip." },
 		{ "chat.targetLine", "c", "behaviour", "Adds a line naming what a unit targets to its tooltip." },

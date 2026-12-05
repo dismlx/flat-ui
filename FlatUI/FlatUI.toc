@@ -166,6 +166,8 @@ GearModel.lua
 GearAvoid.lua
 SpellLines.lua
 GearLines.lua
+ProcRates.lua
+ProcRateTip.lua
 GearWindow.lua
 ItemIndex.lua
 GearSearch.lua

@@ -3375,6 +3375,8 @@ ns.PAGES = {
 		{ key = "count", kind = "bool", default = true, label = "Item count in bags and bank",
 			tip = "How many you carry, and with your bank. When Counts in tooltips on the Bags page names this character, its line takes this one's place." },
 		{ key = "itemLevel", kind = "bool", default = true, label = "Item level", tip = "On armor and weapons, as Item level 63 in gold, also in the comparison beside them." },
+		{ key = "procRates", kind = "bool", default = true, label = "Proc rates and cooldowns",
+			tip = "A grey line on a weapon, its enchant, a set bonus or other gear that procs: how many times a minute it fires, its chance on each hit at the weapon's speed, and its cooldown, as Proc: 1 a minute, 4.7% a hit at speed 2.80; no cooldown. Other gear uses your main hand's speed. About marks a rate that is not known for sure." },
 		{ key = "icons", kind = "bool", default = true, label = "Item and spell icons",
 			tip = "The icon before the name of an item, a spell, a buff or a debuff: not on the target and focus frames, whose buff tooltip is the game's own." },
 		{ key = "auraCaster", kind = "bool", default = true, label = "Who cast a buff or debuff",

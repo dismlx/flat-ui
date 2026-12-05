@@ -1710,6 +1710,9 @@ local function FollowData()
 		if not ns.IsStopped(KEY) then
 			ns.Each(KEY, ns.ChatTipLines, tooltip, data)
 			ns.Each(KEY, ItemLevelLine, tooltip, data)
+			if type(ns.ProcRateTipLines) == "function" then
+				ns.Each(KEY, ns.ProcRateTipLines, tooltip, data)
+			end
 			ns.Each(KEY, CompareHint, tooltip, data)
 			if type(ns.SpellTipLines) == "function" then
 				ns.Each(KEY, ns.SpellTipLines, tooltip, data)
