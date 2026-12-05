@@ -332,6 +332,7 @@ set	Core Hound's Call	Core Hound's Call		1	60	melee hit	no	Core Hound's Call	2		
 set	Core Hound's Call	Core Hound's Call			60	melee hit	no	Magmadar's Return	3		the set says a small chance; the sim uses a 60 s cooldown and no chance roll	sod	sim/common/sod/items_sets/phase_4.go:524
 set	Darkmantle Armor	Darkmantle Armor	1			melee auto attack	no		4			classic	sim/rogue/items_sets_pve.go:206
 set	Dragonstalker Armor	Dragonstalker Armor	0.5			ranged hit	no		8			classic	sim/hunter/item_sets_pve.go:96
+set	Dreadmist Raiment	Dreadmist Raiment				not modelled	no		6		the classic set's bonus is a chance when struck to make the attacker flee; the sim has no rate for it	classic	sim/common/item_sets/dungeon_set_1.go:305
 set	Dreadmist Raiment	Dreadmist Raiment		0.06		melee or ranged auto attack, or damage or healing spell cast	no		6			sod	sim/common/sod/items_sets/dungeon_set_1.go:374,381
 set	Electromantic Devastator's Mail	Electromantic Devastator's Mail		0.05		melee or ranged attack, or a spell or special attack that lands	no		3		melee auto attacks and ranged attacks roll even on a miss	sod	sim/common/sod/items_sets/phase_2.go:127
 set	Feralheart Raiment	Feralheart Raiment		0.02		melee auto attack	no	Nature's Bounty (energy)	4		only for characters that use energy	classic	sim/druid/item_sets_pve.go:38
@@ -344,6 +345,7 @@ set	Hyperconductive Wizard's Attire	Hyperconductive Wizard's Attire		0.1		damage
 set	Lightforge Armor	Lightforge Armor	3			melee auto attack	no		6		the sim's note says 3 a minute is the best data it found	classic	sim/common/item_sets/dungeon_set_1.go:166
 set	Lightforge Armor	Lightforge Armor		0.06		melee auto attack	no	Crusader's Wrath (melee)	6			sod	sim/common/sod/items_sets/dungeon_set_1.go:193
 set	Lightforge Armor	Lightforge Armor		0.04		damage or healing spell cast	no	Crusader's Wrath (spell)	6			sod	sim/common/sod/items_sets/dungeon_set_1.go:200
+set	Magister's Regalia	Magister's Regalia				not modelled	no		6		the classic set's bonus is a chance when struck to freeze the attacker; the sim has no rate for it	classic	sim/common/item_sets/dungeon_set_1.go:124
 set	Magister's Regalia	Magister's Regalia		0.06		damage or healing spell hit	no		6			sod	sim/common/sod/items_sets/dungeon_set_1.go:146
 set	Malevolent Prophet's Vestments	Malevolent Prophet's Vestments		0.2		damage spell hit	no	Malevolence	3			sod	sim/common/sod/items_sets/phase_3.go:63
 set	Netherwind Regalia	Netherwind Regalia		0.1		Arcane Missiles, Fireball or Frostbolt hit	no		8			classic	sim/mage/item_sets_pve.go:121
@@ -369,7 +371,8 @@ set	The Five Thunders	The Five Thunders		0.04		damage or healing spell cast	no		
 set	The Twin Blades of Hakkari	The Twin Blades of Hakkari		0.02	0.1	melee hit	no		2		the comment gives both 2% and 1%; the code uses 2%	sod	sim/common/sod/items_sets/phase_5.go:129,130
 set	Tools of the Nathrezim	Tools of the Nathrezim		0.02	0.1	melee hit	no	Deception	2	1956	set version of the weapon proc: hits from either hand, 2 extra attacks	sod	sim/common/sod/items_sets/phase_8.go:147,148
 set	Tools of the Nathrezim	Tools of the Nathrezim		0.02	0.1	melee hit	no	Duplicity	2	1956	set version of the weapon proc: hits from either hand, 2 extra attacks	sod	sim/common/sod/items_sets/phase_8.go:111,112
-set	Vestments of Faith	Vestments of Faith		0.05		damage or healing spell cast	no		8		the sim only lets helpful spells set it off	classic	sim/priest/item_sets_pve.go:126
+set	Vestments of Faith	Vestments of Faith		0.05		damage spell cast	no		8		the set says each spell cast; the sim counts damage spells only	classic	sim/priest/item_sets_pve.go:126
+set	Vestments of the Devout	Vestments of the Devout				not modelled	no		6		the classic set's bonus is a chance when struck to shield the wearer; the sim has no rate for it	classic	sim/common/item_sets/dungeon_set_1.go:193
 set	Vestments of the Devout	Vestments of the Devout		0.06		damage or healing spell cast	no		6			sod	sim/common/sod/items_sets/dungeon_set_1.go:235
 set	Volcanic Armor	Volcanic Armor		0.05		melee hit	no		3			classic	sim/common/item_sets/crafted.go:274
 set	Volcanic Armor	Volcanic Armor		0.05		melee hit	no		3	141 1789	the same bonus is in sim/common/sod/crafted/phase_4.go:120 under set 1789	sod	sim/common/vanilla/item_sets/crafted.go:264

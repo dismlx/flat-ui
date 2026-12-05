@@ -131,7 +131,7 @@ It needs Python 3. `--check` writes nothing; it says whether the file is what th
 python3 tools/dev/make_procrates.py
 ```
 
-It needs Python 3 and Lua 5.4. `--check` writes nothing; it says whether the file is what the rows make. Where a classic row and a Season of Discovery row give the same item ID, enchant ID or set name, the classic row wins, marked as an estimate only when the classic simulator says so. An item the Season of Discovery simulator models under its Season of Discovery ID takes its classic ID from the `alt_id` column too, with the rate marked as an estimate, unless the classic simulator has rows for that ID, a note of its rows says the rate changed in Season of Discovery or its rows name effects of their own.
+It needs Python 3 and Lua 5.4. `--check` writes nothing; it says whether the file is what the rows make. Where a classic row and a Season of Discovery row give the same item ID, enchant ID or set name, the classic row wins, marked as an estimate only when the classic simulator says so. A classic row with the trigger `not modelled` and no numbers is a bonus the classic simulator has but gives no rate for, as the 6-piece bonuses of Magister's Regalia, Vestments of the Devout and Dreadmist Raiment: it gives no line, and the Season of Discovery rows of that name, whose bonuses are not the classic ones, give none either. An item the Season of Discovery simulator models under its Season of Discovery ID takes its classic ID from the `alt_id` column too, with the rate marked as an estimate, unless the classic simulator has rows for that ID, a note of its rows says the rate changed in Season of Discovery or its rows name effects of their own.
 
 ### What's new data
 

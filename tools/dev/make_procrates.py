@@ -15,6 +15,7 @@ USAGE = 'Usage: python3 tools/dev/make_procrates.py [--check]'
 COLUMNS = ('kind', 'id', 'name', 'ppm', 'chance', 'icd', 'trigger', 'estimated', 'effect', 'pieces', 'alt_id', 'note', 'sim', 'source')
 KINDS = ('item', 'enchant', 'set')
 SIMS = ('classic', 'sod')
+NONE = 'not modelled'
 TABLES = (('item', 'ITEMS'), ('enchant', 'ENCHANTS'), ('set', 'SETS'))
 MAX_BYTES = 60000
 NUMBER = re.compile(r'^(?:0|[1-9]\d*)(?:\.\d+)?$')
@@ -154,10 +155,13 @@ def read_rows(path):
         icd = number(row['icd'], 'icd', where)
         if ppm is not None and chance is not None:
             raise Fail('%s: both a rate a minute and a chance' % where)
-        if ppm is None and chance is None and icd is None:
-            raise Fail('%s: no rate a minute, chance or cooldown' % where)
         trigger = row['trigger']
-        if trigger not in triggers:
+        if trigger == NONE:
+            if row['sim'] != 'classic' or ppm is not None or chance is not None or icd is not None or row['effect']:
+                raise Fail('%s: %r is only for a classic row with no rate a minute, chance, cooldown or effect' % (where, NONE))
+        elif ppm is None and chance is None and icd is None:
+            raise Fail('%s: no rate a minute, chance or cooldown' % where)
+        elif trigger not in triggers:
             raise Fail('%s: trigger %r is not one of ON; add its words there' % (where, trigger))
         if ppm is not None and trigger not in PER_MINUTE:
             raise Fail('%s: a rate a minute on %r, which is not a hit' % (where, trigger))
@@ -189,7 +193,7 @@ def read_rows(path):
         rows.append({
             'kind': kind, 'key': key, 'ppm': ppm, 'chance': chance, 'icd': icd, 'trigger': trigger, 'about': row['estimated'] == 'yes',
             'name': name, 'pieces': pieces, 'effect': effect, 'alt': row['alt_id'] if kind == 'item' else '', 'note': row['note'], 'sim': row['sim'],
-            'ppm_text': row['ppm'], 'chance_text': row['chance'], 'icd_text': row['icd'],
+            'ppm_text': row['ppm'], 'chance_text': row['chance'], 'icd_text': row['icd'], 'none': trigger == NONE,
         })
     if not rows:
         raise Fail('%s has no rows' % os.path.relpath(path, ROOT))
@@ -256,14 +260,15 @@ def build(rows):
     ours = {(row['kind'], row['key']) for row in rows if row['sim'] == 'classic'}
     kept = [row for row in rows if row['sim'] == 'classic' or (row['kind'], row['key']) not in ours]
     alts, left = classic([row for row in kept if row['sim'] == 'sod'], ours)
-    used = {row['trigger'] for row in kept}
+    kept_out = [row for row in kept if not row['none']]
+    used = {row['trigger'] for row in kept_out}
     for trigger, phrase, _ in ON:
         if trigger in used and phrase not in phrases:
             phrases.append(phrase)
     index = {phrase: number_of for number_of, phrase in enumerate(phrases, 1)}
     words = {trigger: phrase for trigger, phrase, _ in ON}
     tables = {'item': {}, 'enchant': {}, 'set': {}}
-    for row in kept:
+    for row in kept_out:
         tables[row['kind']].setdefault(row['key'], []).append(dict(row))
     for alt, from_rows in alts.items():
         tables['item'][alt] = [dict(row, key=alt, about=True) for row in from_rows]
@@ -368,7 +373,8 @@ def main():
     by_sim = {sim: sum(1 for kind_rows in tables.values() for key_rows in kind_rows.values() for row in key_rows if row['sim'] == sim)
               for sim in SIMS}
     print('from the classic simulator %d rows, from the Season of Discovery simulator %d rows; %d Season of Discovery rows and %d classic IDs '
-          'they name give way to classic rows' % (by_sim['classic'], by_sim['sod'], replaced, sum(1 for one in left if one[2] is None)))
+          'they name give way to classic rows; %d classic rows the simulator has no rate for give no line' % (by_sim['classic'], by_sim['sod'], replaced,
+          len({one[0] for one in left if one[2] is None}), sum(1 for row in rows if row['none'])))
     for alt, key, why in left:
         if why:
             print('classic ID %d of item %d left out: %s' % (alt, key, why))
