@@ -23,7 +23,7 @@ local K = {
 	BY_NUMBER = { [0] = "Center", "Left", "Right", "Top", "Bottom", "TopLeft", "TopRight", "LeftOutside", "RightOutside", "LeftRight", "TopBottom", "LeftRightOutside" },
 	MAX_SCALE = 5, MAX_SECONDS = 120, MAX_MOST = 20,
 	GHOST = 0.25, STEP = 0.6, LOOP = 3, TICK = 0.1, COUNT = 28, TIME = 26, TIME_LAST = 2, TIME_GROW = 1.15,
-	FONT = "NumberFontNormal", FULL_LOW = 0.35,
+	FONT = "NumberFontNormal", FULL_LOW = 0.35, ROOM = 16, TRIES = 3, WAIT = 30,
 	BURST_FROM = 1.35, BURST_TIME = 0.25, BURST_FADE = 0.1, BURST_BRIGHT = 2,
 	POP_FROM = 1.06, POP_TIME = 0.15, POP_BRIGHT = 1.5,
 	BREATHE_UP = 1.03, BREATHE_LOW = 0.6, BREATHE_TIME = 1, FLICKER_LOW = 0.5, FLICKER_TIME = 0.3, FLICKER_AT = 2, FLICKER_PAST = 1,
@@ -45,7 +45,7 @@ local G = {
 local holder, PlaceHolder, mist
 local pool, ups, fading, last = {}, {}, {}, {}
 local T = { clock = 0, ticking = false }
-local GAME = { recs = {} }
+local GAME = { recs = {}, fails = {} }
 
 local function Plain(value, kind)
 	return not IsSecret(value) and type(value) == kind
@@ -1117,6 +1117,7 @@ function ns.ProcArtShow(entry, data, again)
 			end
 		end)
 	end
+	GAME.Crest(entry)
 	return true
 end
 
@@ -1130,6 +1131,7 @@ function ns.ProcArtHide(entry, now)
 		if holder then
 			Layout(rec)
 		end
+		GAME.Crest(entry)
 		return true
 	end
 	table.remove(ups, index)
@@ -1151,6 +1153,7 @@ function ns.ProcArtHide(entry, now)
 		end
 	end
 	rec.pieces = {}
+	GAME.Crest(entry)
 	return true
 end
 
@@ -1391,6 +1394,7 @@ function GAME.Init(rec, index, kind, button)
 			ns.Own[top] = true
 			top:SetAllPoints(button)
 			top:SetFrameLevel(bar:GetFrameLevel() + 4)
+			made.top = top
 			made.text = ns.OwnText(top, "OVERLAY", K.FONT)
 			if made.text then
 				made.text:SetWordWrap(false)
@@ -1552,15 +1556,22 @@ function GAME.Enable(rec, on)
 	end
 end
 
+function GAME.Brief(err)
+	if Plain(err, "string") and err ~= "" then
+		return (err:gsub("^[^:]*:%d+: ", ""):sub(1, 80))
+	end
+	return "an error"
+end
+
 function GAME.Build(entry)
 	local data = type(ns.ProcArtData) == "function" and ns.ProcArtData(entry)
 	if data == false or type(entry.spells) ~= "table" or #entry.spells == 0 then
-		return nil
+		return false, "no art to draw"
 	end
 	local art = Normalise(data)
 	local ok, container = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
 	if not ok or type(container) ~= "table" then
-		return nil
+		return false, ok and "the game made no container" or GAME.Brief(container)
 	end
 	ns.Own[container] = true
 	local rec = { entry = entry, art = art, container = container, parts = {}, slots = {}, on = true }
@@ -1568,7 +1579,7 @@ function GAME.Build(entry)
 	for _, id in ipairs(entry.spells) do
 		set[id] = true
 	end
-	local made = pcall(function()
+	local made, err = pcall(function()
 		container:SetEditModePreviewEnabled(false)
 		container:SetUnit("player")
 		container:SetAllPoints(holder)
@@ -1590,7 +1601,12 @@ function GAME.Build(entry)
 	if not (made and rec.err == nil and first and first.ok) then
 		rec.on = nil
 		GAME.Enable(rec, false)
-		return false
+		if not made then
+			return false, GAME.Brief(err)
+		elseif rec.err ~= nil then
+			return false, GAME.Brief(rec.err)
+		end
+		return false, first and "the game refused the bar for the stacks" or "the game made no button for it"
 	end
 	GAME.Paint(rec)
 	return rec
@@ -1653,6 +1669,9 @@ function GAME.Paint(rec)
 				full.pic:ClearAllPoints()
 				full.pic:SetPoint(geometry.point, holder, geometry.rel, x, y)
 				full.pic:SetSize(w, h)
+				full.pictures:ClearAllPoints()
+				full.pictures:SetPoint("CENTER", full.pic, "CENTER", 0, 0)
+				full.pictures:SetSize(math.floor(w + 0.5) + K.ROOM, math.floor(h + 0.5) + K.ROOM)
 				full.pictures:SetAlpha(base)
 				local pictures = GAME.Pictures(art.steps, w, h, r, g, b)
 				full.counted = pictures ~= nil and pcall(full.button.SetApplicationCount, full.button, full.pictures, { formatter = pictures })
@@ -1689,6 +1708,13 @@ function GAME.Paint(rec)
 		end
 	end
 	local first = rec.parts[1] and rec.parts[1].fill
+	local over = rec.parts[1] and rec.parts[1].full
+	if first and first.top and over and over.pic then
+		local fine, level = pcall(over.pic.GetFrameLevel, over.pic)
+		if fine and Plain(level, "number") then
+			pcall(first.top.SetFrameLevel, first.top, level + 2)
+		end
+	end
 	if first and first.text then
 		local text = first.text
 		Big(text, K.COUNT * Scale())
@@ -1714,12 +1740,38 @@ function GAME.Ready(entry)
 	return type(rec) == "table" and rec.on == true and GAME.Wanted(not rec.art.most)
 end
 
+function GAME.Again(id)
+	local fail = GAME.fails[id]
+	return fail ~= nil and fail.tries < K.TRIES and Now() - fail.at >= K.WAIT
+end
+
+function GAME.Alpha(rec)
+	local own = rec.art.most and Find(rec.entry)
+	local crest = own and own.up and not GameIcon(rec.entry)
+	return (GAME.Wanted(not rec.art.most) and rec.on and rec.hidden and not crest) and 1 or 0
+end
+
+function GAME.Crest(entry)
+	local rec = type(entry) == "table" and GAME.recs[entry.id]
+	if type(rec) == "table" and rec.art.most then
+		pcall(rec.container.SetAlpha, rec.container, GAME.Alpha(rec))
+	end
+end
+
 function GAME.Show(entry, hidden, single)
 	local id = entry.id
 	local rec = GAME.recs[id]
 	local wanted = GAME.Wanted(single)
-	if rec == nil and wanted and holder and not InCombatLockdown() and GAME.Open() then
-		GAME.recs[id] = GAME.Build(entry) or false
+	if (rec == nil or (rec == false and GAME.Again(id))) and wanted and holder and not InCombatLockdown() and GAME.Open() then
+		local made, why = GAME.Build(entry)
+		if made then
+			GAME.fails[id] = nil
+		else
+			local fail = GAME.fails[id] or { tries = 0 }
+			fail.tries, fail.at, fail.why = fail.tries + 1, Now(), why
+			GAME.fails[id] = fail
+		end
+		GAME.recs[id] = made or false
 		rec = GAME.recs[id]
 		local slots = ns.TrackerSlots
 		if rec and type(slots) == "table" and type(slots.Flush) == "function" then
@@ -1729,13 +1781,27 @@ function GAME.Show(entry, hidden, single)
 	if type(rec) ~= "table" then
 		return
 	end
+	rec.hidden = hidden
 	if not InCombatLockdown() then
 		GAME.Enable(rec, wanted)
 		if rec.on and (rec.dirty or rec.key ~= GAME.Key(rec)) then
 			GAME.Paint(rec)
 		end
 	end
-	pcall(rec.container.SetAlpha, rec.container, (wanted and rec.on and hidden) and 1 or 0)
+	pcall(rec.container.SetAlpha, rec.container, GAME.Alpha(rec))
+end
+
+function GAME.State(id)
+	local rec = GAME.recs[id]
+	if rec == nil then
+		return "not made yet"
+	elseif rec == false then
+		local fail = GAME.fails[id]
+		return fail and Plain(fail.why, "string") and ("refused (%s)"):format(fail.why) or "refused"
+	elseif not rec.on then
+		return "off"
+	end
+	return nil
 end
 
 function GAME.PaintAll()
@@ -1763,7 +1829,7 @@ function ns.ProcArtStacks(entry, count, most, hidden)
 	if not (On() and StacksOn()) or hidden == true or count < 1 then
 		if rec then
 			rec.keep = nil
-			if not rec.up then
+			if not rec.up and not (hidden == true and On() and StacksOn() and not GAME.Ready(entry)) then
 				ns.ProcArtHide(entry)
 			end
 		end
@@ -1971,10 +2037,8 @@ function ns.ProcArtLine(entry)
 		elseif GAME.Refused(art) then
 			how = ("with a fill, as the game's art for %d stacks did not load"):format(GAME.Refused(art))
 		end
-		local drawn = "refused"
-		if rec == nil then
-			drawn = "not made yet"
-		elseif rec and rec.on then
+		local drawn = GAME.State(entry.id)
+		if drawn == nil then
 			local full = rec.parts[1].full
 			if full and full.counted then
 				drawn = "art and number"
@@ -1985,14 +2049,7 @@ function ns.ProcArtLine(entry)
 		stacks = (" Stacks: builds to %d %s; in fights the game draws them: %s."):format(most, how, drawn)
 	elseif not most and type(entry) == "table" and type(entry.spells) == "table" and #entry.spells > 0 and (entry.trigger == nil or entry.trigger == "aura")
 		and not GAME.Live(entry) then
-		local rec = GAME.recs[entry.id]
-		local drawn = "not made yet"
-		if rec == false then
-			drawn = "refused"
-		elseif rec then
-			drawn = rec.on and "ready" or "off"
-		end
-		stacks = (" In fights the game draws it: %s."):format(drawn)
+		stacks = (" In fights the game draws it: %s."):format(GAME.State(entry.id) or "ready")
 	end
 	local seen = type(entry) == "table" and (last[entry.id or entry] or last[entry])
 	if not seen then

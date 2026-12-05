@@ -16,7 +16,7 @@ local K = {
 }
 local A = { list = {}, byId = {}, stale = true }
 local P = { up = {}, since = {}, signalled = {}, glow = {}, ended = {}, played = {}, stopped = {}, triggers = {}, expires = {}, ends = {}, dark = {}, gave = {}, hush = {},
-	spent = {}, seen = { show = 0, hide = 0, glowShow = 0, glowHide = 0 } }
+	spent = {}, crest = {}, dim = {}, shown = {}, seen = { show = 0, hide = 0, glowShow = 0, glowHide = 0 } }
 
 local function Plain(value, kind)
 	return not IsSecret(value) and type(value) == kind
@@ -322,6 +322,7 @@ end
 
 local function Forget(id)
 	P.ended[id], P.since[id], P.expires[id], P.ends[id], P.dark[id], P.gave[id], P.hush[id], P.spent[id] = nil, nil, nil, nil, nil, nil, nil, nil
+	P.crest[id], P.dim[id] = nil, nil
 end
 
 local function Gone(id)
@@ -422,6 +423,67 @@ local function Dark(entry, reading, now)
 	return reading
 end
 
+local function Signalled(entry, row)
+	local id = entry.id
+	local signal = P.signalled[id]
+	if signal then
+		local art = row and type(row.art) == "table" and row.art or nil
+		return not (signal.file ~= nil and art ~= nil and Lists(art.steps, signal.file))
+	end
+	return P.glow[id] ~= nil and not P.shown[id]
+end
+
+local function Crest(entry, reading, now, row)
+	local id = entry.id
+	local shown = Signalled(entry, row)
+	if not (shown or P.crest[id]) then
+		return Dark(entry, reading, now)
+	end
+	P.dark[id] = now
+	if P.held == entry or (P.preview ~= nil and P.preview.entry == entry) then
+		return reading
+	end
+	if not shown then
+		P.crest[id], P.dim[id] = nil, nil
+		if P.up[id] then
+			Stop(entry)
+		end
+	elseif not P.up[id] then
+		P.up[id], P.since[id], P.ends[id], P.crest[id], P.dim[id] = entry, now, nil, true, true
+		ShowArt(entry)
+	elseif not P.crest[id] then
+		P.crest[id], P.ends[id] = true, nil
+		if P.gave[id] then
+			P.gave[id] = nil
+			ShowArt(entry, true)
+		elseif type(ns.ProcArtGame) == "function" and ns.ProcArtGame(entry) == true then
+			P.dim[id] = true
+			Call(ns.ProcGlowStop, entry)
+		end
+	end
+	return reading
+end
+
+local function Settle(entry, count, most)
+	local id = entry.id
+	local crest, dim = P.crest[id], P.dim[id]
+	P.crest[id], P.dim[id] = nil, nil
+	if count < most then
+		P.glow[id] = nil
+	end
+	if not (crest and P.up[id]) or P.held == entry or (P.preview ~= nil and P.preview.entry == entry) then
+		return
+	end
+	local kept = type(ns.TrackerKept) == "function" and ns.TrackerKept(id) == "fine"
+	if count < most then
+		if not kept then
+			Stop(entry)
+		end
+	elseif dim and kept then
+		Call(ns.ProcGlowStart, entry, true)
+	end
+end
+
 local function Ends(entry, reading, now, most)
 	local id, time = entry.id, Number(entry.time)
 	local expires = Plain(reading.expires, "number") and reading.expires or nil
@@ -474,12 +536,14 @@ end
 local function Read(entry)
 	local id, now = entry.id, Now()
 	local aura = entry.trigger == nil or entry.trigger == "aura"
-	local most = aura and Most(RowOf(entry)) or nil
+	local row = RowOf(entry)
+	local most = aura and Most(row) or nil
 	if Off(entry) then
-		Forget(id)
 		if most then
+			Settle(entry, 0, most)
 			Call(ns.ProcArtStacks, entry, 0, most, false)
 		end
+		Forget(id)
 		return { state = "missing", hidden = false }
 	end
 	local reading = Raw(entry)
@@ -493,12 +557,18 @@ local function Read(entry)
 	if most then
 		local count = reading.state == "fine" and math.max(1, Number(reading.count)) or 0
 		Call(ns.ProcArtStacks, entry, count, most, reading.state == "unknown")
+		if reading.state ~= "unknown" then
+			Settle(entry, count, most)
+		end
 		if count > 0 and count < most then
 			Forget(id)
 			return { state = "missing", hidden = false, icon = reading.icon, count = count }
 		end
 	end
 	if hidden and aura then
+		if most then
+			return Crest(entry, reading, now, row)
+		end
 		return Dark(entry, reading, now)
 	end
 	if reading.state == "fine" then
@@ -601,6 +671,9 @@ local function Event(event, ...)
 				P.signalled[id] = { since = Now(), file = Plain(file, "number") and file or nil, location = Place(place),
 					scale = Plain(scale, "number") and scale or nil, r = Plain(r, "number") and r or nil, g = Plain(g, "number") and g or nil,
 					b = Plain(b, "number") and b or nil }
+				if InCombatLockdown() then
+					P.shown[id] = true
+				end
 			end
 		elseif event == "SPELL_ACTIVATION_OVERLAY_HIDE" then
 			if spellID == nil or Lists(entry.spells, spellID) then
@@ -1038,6 +1111,10 @@ local function UpNow(entry)
 		return P.ended[entry.id] and "no" or "yes"
 	elseif state == "missing" then
 		return "no"
+	end
+	local row = RowOf(entry)
+	if reading.hidden == true and (entry.trigger == nil or entry.trigger == "aura") and Most(row) and Signalled(entry, row) then
+		return "yes, as the game signals it"
 	end
 	return "not known"
 end
