@@ -1186,6 +1186,18 @@ local function First()
 	return nil
 end
 
+local function Wanted(want)
+	if type(want) ~= "table" or want.id == nil then
+		return nil
+	end
+	for _, entry in ipairs(All()) do
+		if entry.id == want.id and entry.on ~= false and not Off(entry) then
+			return entry
+		end
+	end
+	return nil
+end
+
 local function PreviewEnd()
 	local preview = P.preview
 	if not preview then
@@ -1200,11 +1212,11 @@ local function PreviewEnd()
 	end
 end
 
-function ns.ProcPreview()
+function ns.ProcPreview(want)
 	if InCombatLockdown() or not ns.Enabled(KEY) or ns.TestMode.IsOn() or type(ns.PanelShown) ~= "function" or ns.PanelShown() ~= true then
 		return
 	end
-	local entry = First()
+	local entry = Wanted(want) or First()
 	if P.preview and P.preview.entry ~= entry then
 		PreviewEnd()
 	end

@@ -1211,7 +1211,7 @@ function ns.ProcArtReset()
 	end
 end
 
-function ns.ProcArtChanged()
+function ns.ProcArtChanged(entry)
 	if type(ns.ChargesRecheck) == "function" then
 		ns.ChargesRecheck()
 	end
@@ -1242,7 +1242,7 @@ function ns.ProcArtChanged()
 		slots.Flush()
 	end
 	if type(ns.ProcPreview) == "function" then
-		ns.ProcPreview()
+		ns.ProcPreview(entry)
 	end
 end
 

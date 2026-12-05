@@ -4212,7 +4212,7 @@ K.ART = { artX = true, artY = true }
 
 function K.ArtMoved(entry)
 	if entry.kind == "proc" and type(ns.ProcArtChanged) == "function" then
-		ns.ProcArtChanged()
+		ns.ProcArtChanged(entry)
 	end
 end
 
