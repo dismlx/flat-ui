@@ -632,6 +632,7 @@ local function Prompt()
 	frame:Hide()
 	frame:SetFrameStrata("DIALOG")
 	frame:SetSize(480, 78)
+	frame:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
 	ns.Outline(frame, frame, true)
 	local text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ns.Own[text] = true
@@ -726,19 +727,6 @@ function ns.MountKeyLines()
 	return lines
 end
 
-local function PlacePrompt(frame)
-	local x, y
-	if type(ns.MoverSpot) == "function" then
-		x, y = ns.MoverSpot("FlatUIMountKeyPrompt", "CENTER")
-	end
-	frame:ClearAllPoints()
-	if ns.Finite(x) and ns.Finite(y) then
-		frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
-	else
-		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
-	end
-end
-
 function ns.MountKeyPick(id)
 	if Fighting() then
 		return false, LINE_IN_FIGHT
@@ -758,7 +746,6 @@ function ns.MountKeyPick(id)
 	if not frame then
 		return false, "Flat UI: the game did not make the prompt; bind the key under Flat UI in the game's Key Bindings."
 	end
-	PlacePrompt(frame)
 	frame:Show()
 	pcall(frame.SetPropagateKeyboardInput, frame, false)
 	return true
@@ -766,16 +753,6 @@ end
 
 function ns.MountKeyState()
 	return S
-end
-
-function ns.MountKeyPromptShown()
-	return S.prompt ~= nil
-end
-
-function ns.MountKeyPromptMoved()
-	if S.prompt then
-		PlacePrompt(S.prompt)
-	end
 end
 
 ns.Register(KEY, {

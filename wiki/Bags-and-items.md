@@ -127,7 +127,7 @@ Click **+ New section** after the last section to make a section of your own, ty
 
 **A section that fills itself.** With a search typed, choose **Keep what the search finds here** in your section's title menu. From then on every item that search finds goes there by itself, also what you loot later. An Auction section can keep what `#boe q>=uncommon` finds. The title's tooltip names the search, and the same menu stops it, searches for it again, or keeps another search instead.
 
-**Custom sections** on the page lists your sections and does the same: make, rename, colour, empty, delete, bring back, and stop keeping a search. The box that asks for a name then opens where the **Bag section name box** of `/flatui move` puts it; opened from a bag window, it sits by the button you clicked.
+**Custom sections** on the page lists your sections and does the same: make, rename, colour, empty, delete, bring back, and stop keeping a search.
 
 ### Searching your bags
 

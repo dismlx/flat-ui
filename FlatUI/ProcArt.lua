@@ -79,30 +79,6 @@ local function Setting(name, default)
 	return default
 end
 
-local function Offset(entry, name)
-	local own = type(entry) == "table" and entry[name] or nil
-	if Plain(own, "number") then
-		return own
-	end
-	return Setting(name, 0)
-end
-
-local function Shift(entry)
-	return Offset(entry, "artX") - Setting("artX", 0), Offset(entry, "artY") - Setting("artY", 0)
-end
-
-local function Box()
-	local x, y
-	if type(ns.MoverSpot) == "function" then
-		x, y = ns.MoverSpot(MOVER, "CENTER")
-	end
-	local ok, w, h = pcall(UIParent.GetSize, UIParent)
-	if ok and ns.Finite(x) and ns.Finite(y) and ns.Finite(w) and ns.Finite(h) then
-		return x - w / 2, y - h / 2
-	end
-	return 0, 0
-end
-
 local function On()
 	return ns.Get(KEY .. ".art") == true
 end
@@ -151,10 +127,6 @@ end
 function ns.ProcArtMoved()
 	if holder then
 		PlaceHolder()
-	end
-	local slots = ns.TrackerSlots
-	if type(slots) == "table" and type(slots.Flush) == "function" then
-		slots.Flush()
 	end
 end
 
@@ -530,7 +502,7 @@ local function Acquire()
 	return piece
 end
 
-local function Spot(name, art, slot, entry)
+local function Spot(name, art, slot)
 	local g = G[name]
 	local size = Setting("artSize", K.SIZE) / 100 * art.scale
 	local w, h = g.w * size, g.h * size
@@ -544,12 +516,11 @@ local function Spot(name, art, slot, entry)
 			y = y + h
 		end
 	end
-	local sx, sy = Shift(entry)
-	return g, w, h, x + sx, y + sy
+	return g, w, h, x, y
 end
 
-local function Place(piece, name, art, slot, entry)
-	local g, w, h, x, y = Spot(name, art, slot, entry)
+local function Place(piece, name, art, slot)
+	local g, w, h, x, y = Spot(name, art, slot)
 	piece:ClearAllPoints()
 	piece:SetPoint(g.point, holder, g.rel, x, y)
 	piece:SetSize(w, h)
@@ -833,7 +804,7 @@ local function Layout(rec, again)
 			end
 		end
 		if piece then
-			Place(piece, name, rec.art, rec.slot, rec.entry)
+			Place(piece, name, rec.art, rec.slot)
 			local drawn = Draw(piece.tex, FileFor(rec), Fallback(rec))
 			rec.drew = rec.drew and drawn ~= nil
 			if name == wanted[1] then
@@ -1021,9 +992,9 @@ function PlaceHolder()
 	end
 	holder:ClearAllPoints()
 	if ns.Finite(x) and ns.Finite(y) then
-		holder:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x + Setting("artX", 0), y + Setting("artY", 0))
+		holder:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y + Setting("artY", 0))
 	else
-		holder:SetPoint("CENTER", UIParent, "CENTER", Setting("artX", 0), Setting("artY", 0))
+		holder:SetPoint("CENTER", UIParent, "CENTER", 0, Setting("artY", 0))
 	end
 	holder:SetAlpha(1)
 end
@@ -1308,9 +1279,8 @@ end
 
 local function Key(entry, art, slot)
 	local r, g, b = ColourOf(entry, art)
-	local bx, by = Box()
-	return table.concat({ On() and "on" or "off", Setting("artSize", K.SIZE), Setting("artAlpha", K.ALPHA), Setting("artX", 0), Setting("artY", 0),
-		Offset(entry, "artX"), Offset(entry, "artY"), bx, by, r, g, b, slot, tostring(art.file), art.location, Taken(entry, art) and "taken" or "own" }, "|")
+	return table.concat({ On() and "on" or "off", Setting("artSize", K.SIZE), Setting("artAlpha", K.ALPHA), Setting("artY", 0), r, g, b, slot,
+		tostring(art.file), art.location, Taken(entry, art) and "taken" or "own" }, "|")
 end
 
 function GAME.Formatter(r, g, b, most)
@@ -1555,7 +1525,7 @@ function GAME.PaintArt(rec, slot)
 	for index, name in ipairs(Locations(art.location)) do
 		local made = rec.parts[index] and rec.parts[index].art
 		if made then
-			local geometry, w, h, x, y = Spot(name, art, slot, entry)
+			local geometry, w, h, x, y = Spot(name, art, slot)
 			local tex = made.tex
 			tex:ClearAllPoints()
 			tex:SetPoint(geometry.point, holder, geometry.rel, x, y)
@@ -1654,8 +1624,7 @@ end
 function GAME.Key(rec)
 	local r, g, b = TextColour(rec.entry, rec.art)
 	local tr, tg, tb = ColourOf(rec.entry, rec.art)
-	return table.concat({ Setting("artSize", K.SIZE), Setting("artAlpha", K.ALPHA), Setting("artX", 0), Setting("artY", 0),
-		Offset(rec.entry, "artX"), Offset(rec.entry, "artY"), r, g, b, tr, tg, tb,
+	return table.concat({ Setting("artSize", K.SIZE), Setting("artAlpha", K.ALPHA), Setting("artY", 0), r, g, b, tr, tg, tb,
 		FixedSlot(rec.entry, rec.art), GAME.Stepped(rec.art) and "steps" or "crop", TimeOn() and "time" or "none" }, "|")
 end
 
@@ -1691,7 +1660,7 @@ function GAME.Paint(rec)
 	end
 	for index, name in ipairs(Locations(art.location)) do
 		local part = rec.parts[index]
-		local geometry, w, h, x, y = Spot(name, art, slot, entry)
+		local geometry, w, h, x, y = Spot(name, art, slot)
 		local flat = not (geometry.flipH or geometry.flipV or art.turn)
 		local fill, full = part and part.fill, part and part.full
 		if full and full.pictures then
@@ -2006,13 +1975,12 @@ function ns.ProcArtParts(rec, button, entry)
 		local r, g, b = ColourOf(entry, art)
 		local ratio = Ratio(button)
 		local alpha = (On() and not Taken(entry, art)) and Setting("artAlpha", K.ALPHA) / 100 or 0
-		local bx, by = Box()
-		local across, height = bx + Setting("artX", 0), by + Setting("artY", 0)
+		local height = Setting("artY", 0)
 		for name, texture in pairs(pieces) do
-			local geometry, w, h, x, y = Spot(name, art, slot, entry)
+			local geometry, w, h, x, y = Spot(name, art, slot)
 			local step = REL[geometry.rel] or REL.CENTER
 			texture:ClearAllPoints()
-			texture:SetPoint(geometry.point, UIParent, "CENTER", (x + step[1] * K.LONG / 2 + across) / ratio, (y + step[2] * K.LONG / 2 + height) / ratio)
+			texture:SetPoint(geometry.point, UIParent, "CENTER", (x + step[1] * K.LONG / 2) / ratio, (y + step[2] * K.LONG / 2 + height) / ratio)
 			texture:SetSize(w / ratio, h / ratio)
 			Draw(texture, art.file, art.spare)
 			Corners(texture, geometry, art.turn)
@@ -2044,17 +2012,6 @@ function ns.ProcArtParts(rec, button, entry)
 		end
 	end
 	return handle
-end
-
-local function OwnPlace(entry)
-	local set = {}
-	for _, row in ipairs({ { "artX", "Art across" }, { "artY", "Art height" } }) do
-		local own = type(entry) == "table" and entry[row[1]] or nil
-		if Plain(own, "number") then
-			set[#set + 1] = ("%s %d"):format(row[2], own)
-		end
-	end
-	return #set > 0 and (" Its own %s."):format(table.concat(set, ", ")) or ""
 end
 
 function ns.ProcArtLine(entry)
@@ -2095,16 +2052,15 @@ function ns.ProcArtLine(entry)
 		stacks = (" In fights the game draws it: %s."):format(GAME.State(entry.id) or "ready")
 	end
 	local seen = type(entry) == "table" and (last[entry.id or entry] or last[entry])
-	local place = OwnPlace(entry)
 	if not seen then
-		return (stacks == "" and place == "") and "Art: not drawn yet" or ("Art: not drawn yet." .. place .. stacks)
+		return stacks == "" and "Art: not drawn yet" or ("Art: not drawn yet." .. stacks)
 	end
 	local file = tostring(seen.arc and "arc" or seen.file)
 	if seen.spare then
 		file = ("%s in place of %s"):format(tostring(seen.spare), file)
 	end
-	return ("Art: file %s, %s, drew %s.%s A file that does not draw is a green block: look at /flatui tracker test.%s"):format(
-		file, K.NAMES[seen.location] or seen.location, seen.drew and "yes" or "no", place, stacks)
+	return ("Art: file %s, %s, drew %s. A file that does not draw is a green block: look at /flatui tracker test.%s"):format(
+		file, K.NAMES[seen.location] or seen.location, seen.drew and "yes" or "no", stacks)
 end
 
 local boot = CreateFrame("Frame")

@@ -68,7 +68,6 @@ The game has a setting, taintLog, that writes a log of what add-ons change. Whil
 
 - **Turn off and reload** turns taintLog off and reloads, so Flat UI follows the game's frames again. Where the game will not let Flat UI make it a secure button, a click turns taintLog off at the next reload instead and says so; then type `/reload`.
 - **Ignore** closes the box until you next log in or reload.
-- The **Taint log** box of `/flatui move` places it.
 
 Turning taintLog on during a session prints "Flat UI: taintLog is on. Turn it off with /console taintLog 0, then /reload." While it is on, the **Flat UI** button in the game menu does not show, and `/flatui status` counts the game methods Flat UI did not follow.
 

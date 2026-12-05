@@ -14,7 +14,7 @@ The **General** tab holds the merchant, loot and trainer errands.
 - **Sell at most 12 at a time**: grey items go in one go, then the items of your sell list that are not grey, at most 12 at a time, so the merchant's buyback still holds them. A **Sell next 12** button sells the next ones. The **Sell junk** button of the **Bags** page follows this row too.
 - **Items always sold** and **Items never sold** list the items you added with `/flatui sell` and `/flatui keep`. Pick one there to take it off. **Make room** never deletes an item you keep.
 - **Repair**: **Off**, **With your gold** (the default) or **Guild gold first**. With **Guild gold first**, **Guild gold where** chooses where the guild pays: **Everywhere**, **In a group or an instance**, **In dungeons, raids and battlegrounds** or **In raids**. Elsewhere your own gold pays. With items sold too, one chat line says both.
-- **Buy in bulk** (off): Shift-click an item at a merchant, and beside the game's box **Stack** buys a full stack while **Most** buys as many as your gold, the merchant's stock and your bags allow, a stack at a time. Both ask first, in a small window of Flat UI's own with **Yes** and **No**; out of a fight, Escape answers no. The **Yes or no box** of `/flatui move` places it. Not for items bought with tokens.
+- **Buy in bulk** (off): Shift-click an item at a merchant, and beside the game's box **Stack** buys a full stack while **Most** buys as many as your gold, the merchant's stock and your bags allow, a stack at a time. Both ask first, in a small window of Flat UI's own with **Yes** and **No**; out of a fight, Escape answers no. Not for items bought with tokens.
 - **Buy with tokens without asking** (off) answers Yes when the game asks before it takes items or currency for a purchase. One that also costs 150 gold or more is left to you.
 - **Sell loot still tradeable without asking** (off) answers Okay when the game asks before you sell an item you could still trade to your group.
 
@@ -223,7 +223,7 @@ The **Mount key** page gives you one key that mounts a random mount you can ride
 
 ### Setting the key
 
-Pick **Press a key to set it** under **Key**, out of a fight. The next key you press becomes the Mount key, with Shift, Ctrl or Alt if you hold one. The middle or a side mouse button, or a turn of the wheel over the box that asks, works too. Escape or a left click cancels. The **Mount key prompt** box of `/flatui move` places the box that asks.
+Pick **Press a key to set it** under **Key**, out of a fight. The next key you press becomes the Mount key, with Shift, Ctrl or Alt if you hold one. The middle or a side mouse button, or a turn of the wheel over the box that asks, works too. Escape or a left click cancels.
 
 - Chat names the key, and what it did before. That comes back when **Mount key** is off or you pick **Clear Flat UI's key**.
 - A key that moves you, such as W or Space, or a turn of the wheel that zooms your camera, is taken only when you press or turn it a second time, a moment later. The box says so first.

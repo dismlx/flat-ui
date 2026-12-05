@@ -97,6 +97,7 @@ local function Build()
 	ns.Own[box] = true
 	box:SetFrameStrata("DIALOG")
 	box:SetSize(WIDTH, LOWEST)
+	box:SetPoint("TOP", UIParent, "TOP", 0, -135)
 	box:EnableMouse(true)
 	pcall(box.SetClampedToScreen, box, true)
 	local outline = ns.Outline(box, box, true)
@@ -151,23 +152,6 @@ local function Fit()
 	ui.box:SetHeight(height)
 end
 
-local function Place()
-	local box = ui.box
-	if not box then
-		return
-	end
-	local x, y
-	if type(ns.MoverSpot) == "function" then
-		x, y = ns.MoverSpot(NAME, "TOP")
-	end
-	box:ClearAllPoints()
-	if ns.Finite(x) and ns.Finite(y) then
-		box:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y)
-	else
-		box:SetPoint("TOP", UIParent, "TOP", 0, -135)
-	end
-end
-
 local function Barred(ask)
 	if type(InCinematic) == "function" then
 		local ok, playing = pcall(InCinematic)
@@ -206,7 +190,6 @@ function ns.Confirm(ask)
 		ui.noLabel:SetText(ask.no or "No")
 	end
 	Fit()
-	Place()
 	ui.Paint()
 	ui.box:Show()
 	Keys()
@@ -225,21 +208,4 @@ function ns.ConfirmHide(key)
 	ui.box:Hide()
 	Keys()
 	return true
-end
-
-function ns.ConfirmBoxShown()
-	return ns.ConfirmShown() or (ns.Enabled("hud") and ns.Get("hud.meterClear") == "ask") or (ns.Enabled("errands") and ns.Get("errands.bulkBuy") == true)
-end
-
-function ns.ConfirmBoxHeight()
-	if ui.box then
-		local ok, height = pcall(ui.box.GetHeight, ui.box)
-		if ok and ns.Finite(height) and height > 0 then
-			return height
-		end
-	end
-end
-
-function ns.ConfirmBoxMoved()
-	Place()
 end

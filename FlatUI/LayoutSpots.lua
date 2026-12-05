@@ -541,22 +541,6 @@ function LS.NoticeText()
 	return "Reload to keep moved bars in the Edit Mode layout."
 end
 
-local function PlaceNotice()
-	if not notice or InCombatLockdown() then
-		return
-	end
-	local x, y
-	if type(ns.MoverSpot) == "function" then
-		x, y = ns.MoverSpot("FlatUILayoutNotice", "TOP")
-	end
-	notice.frame:ClearAllPoints()
-	if ns.Finite(x) and ns.Finite(y) then
-		notice.frame:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y)
-	else
-		notice.frame:SetPoint("TOP", UIParent, "TOP", 0, -90)
-	end
-end
-
 local function BuildNotice()
 	local ok, frame = pcall(CreateFrame, "Frame", nil, UIParent)
 	if not ok or type(frame) ~= "table" then
@@ -564,6 +548,7 @@ local function BuildNotice()
 	end
 	ns.Own[frame] = true
 	frame:SetSize(330, 30)
+	frame:SetPoint("TOP", UIParent, "TOP", 0, -90)
 	frame:SetFrameStrata("DIALOG")
 	local outline = ns.Outline(frame, frame, true)
 	ns.SetOutlineFill(outline, 0.09, 0.09, 0.09, 0.95)
@@ -639,30 +624,12 @@ local function ShowNotice()
 			end
 		end
 		notice.held = editing and wanted
-		PlaceNotice()
 		notice.frame:SetShown(not editing and (wanted or notice.saved == true))
 	end
 end
 
 function LS.ReloadButton()
 	return notice and notice.button or nil
-end
-
-function ns.LayoutNoticeShown()
-	return notice ~= nil
-end
-
-function ns.LayoutNoticeWidth()
-	if notice then
-		local ok, width = pcall(notice.frame.GetWidth, notice.frame)
-		if ok and ns.Finite(width) and width > 0 then
-			return width
-		end
-	end
-end
-
-function ns.LayoutNoticeMoved()
-	ns.OutOfCombat(PlaceNotice)
 end
 
 local function Changed()
