@@ -53,7 +53,7 @@ The **Chat** page has two tabs: **General** for the look of the chat windows and
 
 The box holds say, yell, emotes, party, raid, guild, officer and whispers, and with **Numbered channels too** the numbered channels. With **Show recent chat after a reload** on, it also holds lines from before your last reload. Each line reads as "[21:04] [Party] [Mara]: text", with links as their name in brackets and colours left out.
 
-Every line is selected as the box opens, so Ctrl+C copies them all and the line over the box says "Copied 50 lines." To copy a part, drag over it, or use Shift and the arrows. After a click in the box, Ctrl+A (Cmd+A on a Mac) selects every line again. The box fades in with the game's window sounds. Escape, or the small cross at its top right, closes it. It never opens in a fight.
+Every line is selected as the box opens, so Ctrl+C copies them all and the line over the box says "Copied 50 lines." To copy a part, drag over it, or use Shift and the arrows. After a click in the box, Ctrl+A (Cmd+A on a Mac) selects every line again. The box fades in with the game's window sounds. Escape, or the small cross at its top right, closes it. It never opens in a fight. The **Copy recent chat** box of `/flatui move` places it.
 
 #### Channels
 

@@ -10965,7 +10965,7 @@ local PAGES = {
 		S("trackers.art", "bool", true, "Art beside the character", "The game's own art beside the character while a proc is up, larger and fainter than the game draws it by default. Glow style sets how it fades in and pulses. Place it with the Proc art box in /flatui move."),
 		S("trackers.artSize", "number", 100, "Art size", "100% is the game's size.", { min = 50, max = 300, step = 10, unit = "%", needs = "trackers.art" }),
 		S("trackers.artAlpha", "number", 65, "Art opacity", "65% is the game's. The game's Spell Alert Opacity has no effect here.", { min = 10, max = 100, step = 5, unit = "%", needs = "trackers.art" }),
-		S("trackers.artY", "number", 0, "Art height", "Positive moves the art up from its Proc art box in /flatui move.", { min = -300, max = 300, step = 5, unit = "", needs = "trackers.art" }),
+		S("trackers.artY", "number", 0, "Art height", "Positive moves the art up from its Proc art box in /flatui move, below 0 down. Edit a tracker gives one proc its own.", { min = -300, max = 300, step = 5, unit = "", needs = "trackers.art" }),
 		S("trackers.glow", "bool", true, "Glow on the action button", "A glow on the button that casts the spell the proc is for, and a border in the proc's colour, which needs Restyle action bars. With Glow style Soft the glow takes the proc's colour too.", { changed = "ProcGlowChanged" }),
 	} },
 	{ key = "trackerlook", label = "Tracker look", switch = "trackers", rows = {
@@ -23329,7 +23329,7 @@ do local PROBES = {
 	{ "fonts.titles", "Arial Narrow", held("fonts.titles"), "default/Game font", "arial/Arial Narrow", from = "Game font", world = { fontReturn = "true" } },
 	{ "chat.fadeOut", "As the game has it", held("chat.fadeOut"), "fast/Fast", "game/As the game has it", from = "Fast" },
 }
-	for _, list in ipairs({ { "nameplates.friendly", "general.healthFull", "general.healthHalf", "general.healthLow", "nameplates.healthByLeft", "nameplates.lowHealth", "nameplates.lowHealthAt", "nameplates.lowHealthColour", "nameplates.castTime", "resource.healthByLeft", "castbars.ownTime", "unitframes.combatIcon", "unitframes.playerPowerBar", "unitframes.targetPowerBar", "unitframes.focusPowerBar", "unitframes.petHappiness", "unitframes.petPowerBar", "unitframes.totPowerBar", "unitframes.partyPowerBar", "unitframes.partyRangeDim", "unitframes.partyRangeOpacity", "unitframes.bossPowerBar", "unitframes.raidRangeAlpha", "unitframes.raidRoleIcon", "unitframes.raidName", "unitframes.raidStatusText", "unitframes.healthByLeft", "unitframes.healPrediction", "unitframes.absorbShield", "unitframes.healAbsorb", "unitframes.leaderIcon", "unitframes.roleIcon", "unitframes.pvpIcon", "unitframes.raidMarker", "unitframes.deadText", "unitframes.totemTimer", "unitframes.totemSwipe", "chat.frameBorder", "chat.inputPlace", "chat.inputIdle", "chat.inputFocus", "chat.outline", "chat.shadow", "chat.history", "chat.fade", "chat.fadeAfter", "chat.tipOwn", "chat.tipBorder", "chat.unitBorder", "chat.nameClass", "chat.tipScale", "chat.tipTitleSize", "chat.tipTextSize", "chat.barHide", "chat.barHeight", "chat.combat", "chat.combatKey", "chat.ids", "chat.count", "fonts.enabled", "fonts.outline", "fonts.shadow", "fonts.size", "fonts.minimum", "nameplates.healthTexture", "nameplates.barWidth", "nameplates.dimAmount", "nameplates.healPrediction", "nameplates.absorbs", "nameplates.healAbsorbs", "nameplates.castTexture", "nameplates.raidMarker", "nameplates.raidMarkerSize", "nameplates.raidMarkerX", "nameplates.raidMarkerY", "nameplates.offscreenIcon", "nameplates.auraCrop", "nameplates.auraBorderOwn", "nameplates.auraBorderColour", "nameplates.auraTimers", "nameplates.auraStacks", "nameplates.auraOpacity", "nameplates.aurasWhen", "unitframes.playerPicture", "unitframes.playerLevel", "unitframes.restAnimation", "unitframes.playerHealthBy", "unitframes.targetPicture", "unitframes.targetLevel", "unitframes.targetHealthBy", "unitframes.focusPicture", "unitframes.focusLevel", "unitframes.focusHealthBy", "unitframes.petPicture", "unitframes.petHealthBy", "unitframes.totPicture", "unitframes.totHealthBy", "unitframes.partyPicture", "unitframes.partypetPicture", "unitframes.partyHealthBy", "unitframes.bossLevel", "unitframes.bossHealthBy", "unitframes.healthTexture", "unitframes.powerTexture", "unitframes.stripBrightness", "unitframes.auraCrop", "unitframes.auraTypeColours", "unitframes.auraCountSize", "unitframes.auraNumbers", "trackers.mark", "trackers.art", "trackers.artSize", "trackers.artAlpha", "trackers.artY", "trackers.glow", "enemycd.show", "enemycd.flash", "enemycd.sound", "enemycd.arenaBreak", "nameplates.colours", "nameplates.colourPlayers", "nameplates.targetBar", "nameplates.targetBarColour", "nameplates.threat", "nameplates.threatRole", "nameplates.threatGood", "nameplates.threatTransition", "nameplates.threatBad", "nameplates.hover", "nameplates.hoverColour", "nameplates.kindBorder", "nameplates.eliteColour", "nameplates.rareColour", "nameplates.bossColour", "nameplates.clickThroughFriendly", "nameplates.clickThroughEnemy", "nameplates.clickExtraX", "nameplates.clickExtraY", "nameplates.nameShow", "nameplates.nameColour", "nameplates.nameCustomColour", "nameplates.healthTextColour", "nameplates.healthTextWhen", "nameplates.healthFormat", "nameplates.castTextSize", "nameplates.castTextOutline", "nameplates.castTextColour", "nameplates.castIconSize", "nameplates.castSpark", "nameplates.castShield" }, {
+	for _, list in ipairs({ { "nameplates.friendly", "general.healthFull", "general.healthHalf", "general.healthLow", "nameplates.healthByLeft", "nameplates.lowHealth", "nameplates.lowHealthAt", "nameplates.lowHealthColour", "nameplates.castTime", "resource.healthByLeft", "castbars.ownTime", "unitframes.combatIcon", "unitframes.playerPowerBar", "unitframes.targetPowerBar", "unitframes.focusPowerBar", "unitframes.petHappiness", "unitframes.petPowerBar", "unitframes.totPowerBar", "unitframes.partyPowerBar", "unitframes.partyRangeDim", "unitframes.partyRangeOpacity", "unitframes.bossPowerBar", "unitframes.raidRangeAlpha", "unitframes.raidRoleIcon", "unitframes.raidName", "unitframes.raidStatusText", "unitframes.healthByLeft", "unitframes.healPrediction", "unitframes.absorbShield", "unitframes.healAbsorb", "unitframes.leaderIcon", "unitframes.roleIcon", "unitframes.pvpIcon", "unitframes.raidMarker", "unitframes.deadText", "unitframes.totemTimer", "unitframes.totemSwipe", "chat.frameBorder", "chat.inputPlace", "chat.inputIdle", "chat.inputFocus", "chat.outline", "chat.shadow", "chat.history", "chat.fade", "chat.fadeAfter", "chat.tipOwn", "chat.tipBorder", "chat.unitBorder", "chat.nameClass", "chat.tipScale", "chat.tipTitleSize", "chat.tipTextSize", "chat.barHide", "chat.barHeight", "chat.combat", "chat.combatKey", "chat.ids", "chat.count", "fonts.enabled", "fonts.outline", "fonts.shadow", "fonts.size", "fonts.minimum", "nameplates.healthTexture", "nameplates.barWidth", "nameplates.dimAmount", "nameplates.healPrediction", "nameplates.absorbs", "nameplates.healAbsorbs", "nameplates.castTexture", "nameplates.raidMarker", "nameplates.raidMarkerSize", "nameplates.raidMarkerX", "nameplates.raidMarkerY", "nameplates.offscreenIcon", "nameplates.auraCrop", "nameplates.auraBorderOwn", "nameplates.auraBorderColour", "nameplates.auraTimers", "nameplates.auraStacks", "nameplates.auraOpacity", "nameplates.aurasWhen", "unitframes.playerPicture", "unitframes.playerLevel", "unitframes.restAnimation", "unitframes.playerHealthBy", "unitframes.targetPicture", "unitframes.targetLevel", "unitframes.targetHealthBy", "unitframes.focusPicture", "unitframes.focusLevel", "unitframes.focusHealthBy", "unitframes.petPicture", "unitframes.petHealthBy", "unitframes.totPicture", "unitframes.totHealthBy", "unitframes.partyPicture", "unitframes.partypetPicture", "unitframes.partyHealthBy", "unitframes.bossLevel", "unitframes.bossHealthBy", "unitframes.healthTexture", "unitframes.powerTexture", "unitframes.stripBrightness", "unitframes.auraCrop", "unitframes.auraTypeColours", "unitframes.auraCountSize", "unitframes.auraNumbers", "trackers.mark", "trackers.art", "trackers.artSize", "trackers.artAlpha", "trackers.artX", "trackers.artY", "trackers.glow", "enemycd.show", "enemycd.flash", "enemycd.sound", "enemycd.arenaBreak", "nameplates.colours", "nameplates.colourPlayers", "nameplates.targetBar", "nameplates.targetBarColour", "nameplates.threat", "nameplates.threatRole", "nameplates.threatGood", "nameplates.threatTransition", "nameplates.threatBad", "nameplates.hover", "nameplates.hoverColour", "nameplates.kindBorder", "nameplates.eliteColour", "nameplates.rareColour", "nameplates.bossColour", "nameplates.clickThroughFriendly", "nameplates.clickThroughEnemy", "nameplates.clickExtraX", "nameplates.clickExtraY", "nameplates.nameShow", "nameplates.nameColour", "nameplates.nameCustomColour", "nameplates.healthTextColour", "nameplates.healthTextWhen", "nameplates.healthFormat", "nameplates.castTextSize", "nameplates.castTextOutline", "nameplates.castTextColour", "nameplates.castIconSize", "nameplates.castSpark", "nameplates.castShield" }, {
 		"castbars.flash", "castbars.interruptFar", "castbars.interruptStrip", "general.whatsNew", "general.sparkleStrength", "general.sparkleGlow", "general.sparkleGlowColour", "general.sparkleGlowSize",
 		"general.sparkleGlowSound", "general.selfSparkle", "general.selfSparklePlace", "general.selfSparkleColour", "general.selfSparkleAmount", "general.selfSparkleSize",
 		"general.selfSparkleFit", "general.cursorRingClass", "general.cursorRingShake", "general.lavaTimer", "general.lavaWidth", "general.lavaHeight", "general.lavaLead", "general.lavaFlash",
@@ -69159,7 +69159,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1956 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1957 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69677,8 +69677,8 @@ function PT.runSearchProfiles()
 				covered = covered or show ~= nil
 			end
 		end
-		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 24 and beside and overs == 5 and not covered
-			and #PT.byText(V, "Show me") == 24, shows .. " " .. overs)
+		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 25 and beside and overs == 5 and not covered
+			and #PT.byText(V, "Show me") == 25, shows .. " " .. overs)
 		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 1, tostring(clear) .. " " .. plays)
 		local ground = K.row("Ground markers  New", true)
 		PT.press(V, PT.control(ground))
@@ -69852,7 +69852,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 139 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 140 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -70045,9 +70045,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "91 new settings")[1]
+		local link = PT.byText(H, "92 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 91 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 92 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -70067,8 +70067,8 @@ function PT.runSearchProfiles()
 		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
 		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
 		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
-		check("new: What's new reads See the 14 new settings on 0.5.64, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.64",
-			joined(labels) == "See the 14 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.64",
+		check("new: What's new reads See the 15 new settings on 0.5.64, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.64",
+			joined(labels) == "See the 15 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.64",
 			joined(labels))
 		N.out = {}
 		clean(N, "new settings, what's new button")
@@ -72034,7 +72034,7 @@ function PT.runTkEdit()
 		local ns = W.ns
 		local labels = { "Tracker", "Name", "On", "Spell IDs", "Shape", "Place", "Show", "Low at (charges)", "Low at (seconds left)", "When missing", "Sound when it drops", "Sound when it comes", "Sound when it stacks",
 			"Sound when it turns low", "Sound", "Colour",
-			"Icon size", "X offset", "Y offset", "Mark action buttons", "Order", "Own settings", "Remove this tracker" }
+			"Icon size", "X offset", "Y offset", "Art across", "Art height", "Mark action buttons", "Order", "Own settings", "Remove this tracker" }
 		local rows, shown = {}, {}
 		for _, r in ipairs(PT.shownRows(W)) do
 			rows[#rows + 1] = r.fonts[1].text
@@ -72745,7 +72745,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1953 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1954 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -73266,7 +73266,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1547 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1548 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -103452,7 +103452,7 @@ TOC.guard(function()
 					end
 				end
 			end
-			return table.concat(procRows, ",") == "procAuto,addProc,removeProc,restoreProc,procColour,procSound,art,artSize,artAlpha,artY,artStacks,artTime,glow,glowStyle,glowTime"
+			return table.concat(procRows, ",") == "procAuto,addProc,removeProc,restoreProc,procColour,procSound,art,artSize,artAlpha,artX,artY,artStacks,artTime,glow,glowStyle,glowTime"
 				and type(W.ns.ProcCandidates) == "function" and type(W.ns.ProcAdd) == "function" and type(W.ns.ProcPicked) == "function"
 				and type(W.ns.ProcRemove) == "function" and type(W.ns.ProcTurnedOff) == "function" and type(W.ns.ProcRestore) == "function"
 		end)(), table.concat(procRows, ","))

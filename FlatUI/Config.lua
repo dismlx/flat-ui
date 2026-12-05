@@ -1737,7 +1737,8 @@ ns.PAGES = {
 			tip = "100% is the game's size.", changed = "ProcArtChanged" },
 		{ key = "artAlpha", kind = "number", default = 40, min = 10, max = 100, step = 5, unit = "%", label = "Art opacity", needs = "art",
 			tip = "65% is the game's. The game's Spell Alert Opacity has no effect here.", changed = "ProcArtChanged" },
-		{ key = "artY", kind = "number", default = 0, min = -300, max = 300, step = 5, label = "Art height", needs = "art", tip = "Positive moves the art up from its Proc art box in /flatui move.", changed = "ProcArtChanged" },
+		{ key = "artX", kind = "number", default = 0, min = -600, max = 600, step = 5, label = "Art across", needs = "art", tip = "Positive moves the art right from its Proc art box in /flatui move, below 0 left. Edit a tracker gives one proc its own.", changed = "ProcArtChanged" },
+		{ key = "artY", kind = "number", default = 0, min = -300, max = 300, step = 5, label = "Art height", needs = "art", tip = "Positive moves the art up from its Proc art box in /flatui move, below 0 down. Edit a tracker gives one proc its own.", changed = "ProcArtChanged" },
 		{ key = "artStacks", kind = "bool", default = true, label = "Stacks build the art", needs = "art", changed = "ProcArtChanged",
 			tip = "Maelstrom Weapon builds up as the game draws it in later expansions: one more bolt of lightning with each stack, with the count on it and a small pop as each stack lands. At 5 stacks the crown appears and the art swells in brighter, then glows and pulses; the proc sound plays and, with Glow on the action button, Lightning Bolt, Chain Lightning, Lava Burst and the heals it speeds up glow. In a fight where the game hides the stacks, the game puts up the art for each stack and the number, and at 5 stacks the full art shows while the game signals the proc, with no sound or glow if it came in the fight. If the game cannot draw the stacks, the art keeps the count it had as the fight began. Where the game lacks the art for a stack, the art fills a fifth per stack as before. Off, the art shows at 5 stacks alone and swells in, and the stacks show on Charges; in a fight, unless the game's own icon draws it, the art shows while the game signals 5 stacks, and with no signal the art and glow stay as they were when the fight began." },
 		{ key = "artTime", kind = "bool", default = true, label = "Seconds left on the art", needs = "art", changed = "ProcArtChanged",
@@ -1760,6 +1761,8 @@ ns.PAGES = {
 			{ key = "comes" }, { key = "stacks" }, { key = "lowSound" },
 			{ key = "kit", tip = "This tracker's own sound for drop, come, stack and low; dimmed while it follows the Trackers page. Out of combat, a pick plays it once. Raid warning, Alarm and Whisper warning also play for a buff in a fight, since the game plays them. The others play only while the game shows your buffs." },
 			{ key = "colour" }, { key = "size" }, { key = "x" }, { key = "y" },
+			{ key = "artX", tip = "This proc's own Art across, in place of the one on Proc alerts for its art alone; dimmed while it follows that page. Only a proc tracker has it." },
+			{ key = "artY", tip = "This proc's own Art height, in place of the one on Proc alerts for its art alone; dimmed while it follows that page. Only a proc tracker has it." },
 		} },
 	},
 	{

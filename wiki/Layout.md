@@ -140,7 +140,7 @@ While the **Bar block** page is on, its blocks have one box each, **Action bar b
 
 The boxes and lines that ask you something have boxes too, under **Flat UI** in the frame list, so you can put them where they do not cover what you need:
 
-- **Yes or no box**: the question of **Clear the damage meter** at **Ask when you enter one**, of **Buy in bulk** and of the bank clean-up. Its box shows while either of those two is on, or while a question is up.
+- **Yes or no box**: the question of **Clear the damage meter** at **Ask when you enter one**, of **Buy in bulk** and of the bank clean-up. Its box shows while a question is up, or while either of those two is on with its module's switch on too.
 - **Ready-made look line**: "1 of your spells is ready for an empty bar button." and its other wordings, and the card "Your own look is ready.", which shows in the same spot.
 - **Moved bars notice**: "Reload to keep moved bars in the Edit Mode layout." and its other wordings.
 - **Copy recent chat**, **Taint log**, **Edit Mode layout as text**, **Mount key prompt** and **Bag section name box**.
