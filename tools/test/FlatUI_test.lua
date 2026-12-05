@@ -72295,7 +72295,7 @@ function PT.runTkEdit()
 			rows[#rows + 1] = r.fonts[1].text
 		end
 		check("tkedit: a row added with ns.TrackerEditorRow is after the template, once, with the label and the choices of the page", W.added[1] == true and W.added[2] == true and W.added[3] == false and W.added[4] == false
-			and rows[20] == "Mark action buttons" and rows[21] == "Tracker tooltips" and rows[22] == "Order" and #rows == 24 and T.shown(W, "Tracker tooltips") == "Out of combat only", table.concat(rows, "|"))
+			and rows[22] == "Mark action buttons" and rows[23] == "Tracker tooltips" and rows[24] == "Order" and #rows == 26 and T.shown(W, "Tracker tooltips") == "Out of combat only", table.concat(rows, "|"))
 		local picked = T.pick(W, "Tracker tooltips", "Off")
 		check("tkedit: a setting a tracker cannot hold of its own is not written, and the strip says why", picked and W.ns.TrackerOwn(1, "tooltips") == nil and W.ns.Get("trackers.tooltips") == "out"
 			and PT.strip(W) == "tooltips is not a setting of a tracker.", tostring(PT.strip(W)))
@@ -73805,7 +73805,7 @@ function PT.runSetup()
 			end
 		end
 		W.au.unit.player.class = "SHAMAN"
-		check("setup: every drawn setting of every built step changes its drawing", drawn == 964 and #failed == 0, joined(failed) .. " " .. drawn)
+		check("setup: every drawn setting of every built step changes its drawing", drawn == 965 and #failed == 0, joined(failed) .. " " .. drawn)
 		clean(W, "setup drawings")
 	end)
 

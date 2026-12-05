@@ -1186,7 +1186,7 @@ local function First()
 	return nil
 end
 
-local function Wanted(want)
+local function Chosen(want)
 	if type(want) ~= "table" or want.id == nil then
 		return nil
 	end
@@ -1216,7 +1216,7 @@ function ns.ProcPreview(want)
 	if InCombatLockdown() or not ns.Enabled(KEY) or ns.TestMode.IsOn() or type(ns.PanelShown) ~= "function" or ns.PanelShown() ~= true then
 		return
 	end
-	local entry = Wanted(want) or First()
+	local entry = Chosen(want) or First()
 	if P.preview and P.preview.entry ~= entry then
 		PreviewEnd()
 	end
