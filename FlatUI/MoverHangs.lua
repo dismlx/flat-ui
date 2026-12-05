@@ -1095,7 +1095,11 @@ function H.Again()
 	H.still = Now() or H.still
 	H.dirty = true
 	Watch()
-	Queue()
+	local kit = Kit()
+	local saved = kit and kit.Saved()
+	if next(H.derived) ~= nil or (type(saved) == "table" and Hung(saved)) then
+		Queue()
+	end
 end
 
 function H.Fit(name, entry)

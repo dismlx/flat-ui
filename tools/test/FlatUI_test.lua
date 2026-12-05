@@ -74560,7 +74560,7 @@ function PT.runSetup()
 					threat = threat and path ~= "nameplates.threat" and path ~= "nameplates.threatRole" and path ~= "chat.combat"
 				end
 			end
-			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 600 and #W.errors == 0, tostring(count))
+			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 603 and #W.errors == 0, tostring(count))
 			check("setup profiles: no value equals its setting's default, outside Jon Default", defaults)
 			check("setup profiles: every value of Jon Default is its setting's default, as Jon Default is the baseline of every setting", base)
 			check("setup profiles: no profile sets Custom scale, Pixel-perfect scale, Pixels per unit, a setup row or a setting the game holds, nor a bar block row unless it has blocks", banned)
