@@ -345,7 +345,7 @@ local function Changed(entry, before, after)
 	local now = after == "fine" or after == "low"
 	if now and not was then
 		Start(entry)
-	elseif was and not now then
+	elseif was and not now and (P.up[entry.id] or not ((entry.trigger == nil or entry.trigger == "aura") and Most(RowOf(entry)))) then
 		Stop(entry)
 	end
 end
@@ -426,11 +426,11 @@ end
 local function Signalled(entry, row)
 	local id = entry.id
 	local signal = P.signalled[id]
-	if signal then
-		local art = row and type(row.art) == "table" and row.art or nil
-		return not (signal.file ~= nil and art ~= nil and Lists(art.steps, signal.file))
+	if not (signal and P.shown[id]) then
+		return false
 	end
-	return P.glow[id] ~= nil and not P.shown[id]
+	local steps = row and type(row.art) == "table" and row.art.steps
+	return type(steps) ~= "table" or (signal.file ~= nil and not Lists(steps, signal.file))
 end
 
 local function Crest(entry, reading, now, row)
@@ -469,7 +469,7 @@ local function Settle(entry, count, most)
 	local crest, dim = P.crest[id], P.dim[id]
 	P.crest[id], P.dim[id] = nil, nil
 	if count < most then
-		P.glow[id] = nil
+		P.signalled[id] = nil
 	end
 	if not (crest and P.up[id]) or P.held == entry or (P.preview ~= nil and P.preview.entry == entry) then
 		return
