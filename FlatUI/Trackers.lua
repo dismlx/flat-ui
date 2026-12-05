@@ -265,12 +265,6 @@ local OWN = {
 	colour = function(value)
 		return Plain(value, "string") and #value == 8 and value:find("^%x+$") ~= nil
 	end,
-	artX = function(value, entry)
-		return entry ~= nil and entry.kind == "proc" and Plain(value, "number") and value >= -600 and value <= 600 and value % 5 == 0
-	end,
-	artY = function(value, entry)
-		return entry ~= nil and entry.kind == "proc" and Plain(value, "number") and value >= -300 and value <= 300 and value % 5 == 0
-	end,
 }
 
 local function Valid(key, value, entry)
@@ -1308,14 +1302,10 @@ function ns.TrackerSet(index, word, text)
 		return true, message
 	end
 	if word == "clear" and text == "" then
-		local placed = entry.artX ~= nil or entry.artY ~= nil
 		for key in pairs(OWN) do
 			entry[key] = nil
 		end
 		entry.happy, entry.health = nil, nil
-		if placed then
-			K.ArtMoved(entry)
-		end
 		return Done(("Tracker %d: every setting follows the pages."):format(index), "shape")
 	end
 	if word == "clear" then
@@ -1477,18 +1467,12 @@ function ns.TrackerSetOwn(index, key, value)
 	if not judge then
 		return false, ("%s is not a setting of a tracker."):format(tostring(key))
 	end
-	if K.ART[key] and entry.kind ~= "proc" then
-		return false, "Art across and Art height are for proc trackers."
-	end
 	if value ~= nil and not judge(value, entry) then
 		return false, "That value is not allowed for this tracker."
 	end
 	entry[key] = value
 	if key == "kit" and value ~= nil then
 		K.KitWarn(value, entry)
-	end
-	if K.ART[key] then
-		K.ArtMoved(entry)
 	end
 
 	return Done()
@@ -4206,14 +4190,6 @@ function K.Preview(only, step)
 			Dirty()
 		end
 	end)
-end
-
-K.ART = { artX = true, artY = true }
-
-function K.ArtMoved(entry)
-	if entry.kind == "proc" and type(ns.ProcArtChanged) == "function" then
-		ns.ProcArtChanged()
-	end
 end
 
 function K.OwnPreview(entry, key)

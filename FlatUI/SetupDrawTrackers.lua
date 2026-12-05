@@ -802,7 +802,6 @@ local function BuildProc(stage)
 	s.parts["trackers.art"] = s.pieces[1]
 	s.parts["trackers.artSize"] = s.pieces[1]
 	s.parts["trackers.artAlpha"] = s.holder
-	s.parts["trackers.artX"] = s.holder
 	s.parts["trackers.artY"] = s.holder
 	s.parts["trackers.procColour"] = s.pieces[1]
 	s.parts["trackers.glow"] = s.glow
@@ -815,7 +814,7 @@ local function DrawProc(s)
 	local r, g, b = U.ProcColour()
 	local art, glow = read("trackers.art") == true, read("trackers.glow") == true
 	local scale = read("trackers.artSize") / 100
-	U.At(s.holder, "CENTER", s.scene, "CENTER", read("trackers.artX"), read("trackers.artY"))
+	U.At(s.holder, "CENTER", s.scene, "CENTER", 0, read("trackers.artY"))
 	s.holder:SetAlpha(read("trackers.artAlpha") / 100)
 	local w, h = PROC.short * scale, PROC.long * scale
 	U.At(s.pieces[1], "RIGHT", s.holder, "LEFT", 0, 0)
