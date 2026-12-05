@@ -977,6 +977,16 @@ function LS.Unwrite(id, forget)
 	return true
 end
 
+function LS.Rewrite(id)
+	if not wr.unwrite[id] then
+		return false
+	end
+	wr.unwrite[id] = nil
+	Changed()
+	LS.Recheck()
+	return true
+end
+
 function LS.Refuse(id, layout, why)
 	if not wr.list[id] or type(layout) ~= "table" then
 		return false

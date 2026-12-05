@@ -4582,6 +4582,9 @@ local function Start()
 	end
 	DropCorners()
 	running = true
+	if ns.EditModeSizesSync then
+		ns.EditModeSizesSync()
+	end
 	Watch()
 	ApplyAll()
 	UpdateDriver()
@@ -4592,6 +4595,9 @@ local function Start()
 end
 
 local function Refresh()
+	if ns.EditModeSizesSync then
+		ns.EditModeSizesSync()
+	end
 	if not running then
 		return
 	end

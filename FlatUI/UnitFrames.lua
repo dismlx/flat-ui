@@ -459,10 +459,12 @@ local function ClearGlow(rec, on)
 	end
 end
 
+local function CallMethod(region, method, ...)
+	return region[method](region, ...)
+end
+
 local function Ask(region, method, ...)
-	local ok, a, b, c, d = pcall(function(...)
-		return region[method](region, ...)
-	end, ...)
+	local ok, a, b, c, d = pcall(CallMethod, region, method, ...)
 	if ok and not ns.IsSecret(a) then
 		return a, b, c, d
 	end

@@ -35,6 +35,8 @@ local SAY = {
 	unread = "Flat UI: %s cannot hang on %s just now: one of them has no size or place yet.",
 	none = "Flat UI: %s does not hang on anything.",
 	cycle = "Flat UI: %s hang on each other, so they stay where they are.",
+	gone = "Flat UI: %s no longer hangs on %s, which is hidden, so it stays where you put it.",
+	lost = "Flat UI: %s no longer hangs on %s: one of them has no size or place yet, so it stays where you put it.",
 }
 local ALIGNS = {}
 for side, axis in pairs(SIDES) do
@@ -1102,6 +1104,11 @@ function H.Again()
 	end
 end
 
+local function Lost(kit, name, to, why)
+	Say(SAY[why]:format(Label(kit, name), Label(kit, to)))
+	return nil
+end
+
 function H.Fit(name, entry)
 	local kit = Kit()
 	if not (kit and Word(name) and type(entry) == "table" and H.Valid(entry.hang)) or entry.hang.to == name then
@@ -1110,11 +1117,26 @@ function H.Fit(name, entry)
 	local hang = entry.hang
 	local l, b, w, h = AtEntry(kit, name, kit.BY_NAME[name], entry)
 	if not l then
-		return nil
+		return Lost(kit, name, hang.to, "lost")
 	end
 	local state, tl, tb, tw, th = Box(kit, hang.to, nil)
-	if state ~= "known" then
-		return nil
+	if state == "absent" then
+		tl, tb, tw, th = WouldBe(kit, hang.to, nil, 1)
+		if not tl then
+			return Lost(kit, name, hang.to, "gone")
+		end
+		local _, shift = Gaps(hang.side, hang.align, l, b, w, h, tl, tb, tw, th)
+		local kept = H.Copy({ to = hang.to, side = hang.side, align = hang.align, gap = hang.gap, shift = Tenth(shift) })
+		local pl, pb
+		if kept then
+			pl, pb = Place(kept, tl, tb, tw, th, w, h, true)
+		end
+		if not (pl and math.abs(pl - l) <= TOLERANCE and math.abs(pb - b) <= TOLERANCE) then
+			return Lost(kit, name, hang.to, "gone")
+		end
+		return kept
+	elseif state ~= "known" then
+		return Lost(kit, name, hang.to, "lost")
 	end
 	local gap, shift = Gaps(hang.side, hang.align, l, b, w, h, tl, tb, tw, th)
 	return H.Copy({ to = hang.to, side = hang.side, align = hang.align, gap = Tenth(gap), shift = Tenth(shift) })

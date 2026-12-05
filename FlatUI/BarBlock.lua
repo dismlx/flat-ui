@@ -983,6 +983,9 @@ local function Refresh()
 		if ns.BarButtonsChanged then
 			ns.BarButtonsChanged()
 		end
+		if ns.PetBarSync then
+			ns.PetBarSync()
+		end
 		if ns.BarBlockTurnOn then
 			ns.BarBlockTurnOn()
 		end
@@ -998,6 +1001,9 @@ local function Refresh()
 	Queue()
 	if ns.BarButtonsChanged then
 		ns.BarButtonsChanged()
+	end
+	if ns.PetBarSync then
+		ns.PetBarSync()
 	end
 	if ns.BarBlockTurnOn then
 		ns.BarBlockTurnOn()

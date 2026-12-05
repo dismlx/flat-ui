@@ -155,7 +155,9 @@ end
 local function Sync(size)
 	local mine, now = state[size.id], On(size)
 	mine.off = false
-	if not now then
+	if now then
+		Call("Rewrite", size.id)
+	else
 		Call("Unwrite", size.id, mine.on == true)
 	end
 	mine.on = now
@@ -165,6 +167,15 @@ end
 function ns.EditModeSizesChanged()
 	for _, size in ipairs(SIZES) do
 		Sync(size)
+	end
+end
+
+function ns.EditModeSizesSync()
+	for _, size in ipairs(SIZES) do
+		local mine = state[size.id]
+		if mine.on ~= nil and On(size) ~= mine.on then
+			Sync(size)
+		end
 	end
 end
 

@@ -151,8 +151,13 @@ local function Lit(region)
 	return X.ask(region, "IsShown") == true and X.number(alpha) and alpha > 0
 end
 
+local scratch = {}
+
 local function Block(rec, bare)
-	local list = {}
+	local list = scratch
+	for index = #list, 1, -1 do
+		list[index] = nil
+	end
 	local body = X.joined(rec) and X.body(rec) or nil
 	if body ~= nil then
 		list[1] = body
@@ -168,10 +173,12 @@ local function Block(rec, bare)
 		if pic ~= nil and pic.drawn == true then
 			list[#list + 1] = pic.frame
 		end
-		for _, region in ipairs({ rec.parts.portrait or false, not bare and rec.parts.nameText or false }) do
-			if region and Lit(region) then
-				list[#list + 1] = region
-			end
+		local portrait, name = rec.parts.portrait, not bare and rec.parts.nameText or nil
+		if portrait and Lit(portrait) then
+			list[#list + 1] = portrait
+		end
+		if name and Lit(name) then
+			list[#list + 1] = name
 		end
 	end
 	local left, top, right, bottom

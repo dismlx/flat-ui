@@ -148,7 +148,9 @@ end
 local function Sync()
 	local now = On()
 	state.off = false
-	if not now then
+	if now then
+		Call("Rewrite", WRITER)
+	else
 		Call("Unwrite", WRITER, state.on == true)
 	end
 	state.on = now
@@ -159,6 +161,12 @@ function ns.PetBarChanged()
 	ns.ClearNote(KEY, LINES.refused)
 	Sync()
 	ns.RefreshModule(KEY)
+end
+
+function ns.PetBarSync()
+	if state.on ~= nil and On() ~= state.on then
+		Sync()
+	end
 end
 
 local function Check()
