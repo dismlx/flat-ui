@@ -17,6 +17,8 @@ Then each part of Flat UI has a line, in one of these forms:
 | "Trackers: on, not started" | Its switch is on, but it has not started yet |
 | "Nameplates: on, 40 styled, 2 failed." | It runs, but some frames failed. The first error follows. |
 | "Chat and tooltips: stopped." | It hit an error and stopped. The error follows. |
+| "Not installed: Bags, Warlock." | Those parts' add-ons are not loaded: their folders are missing, or unticked at the character list |
+| "Other versions: FlatUI_Bags 0.5.63. Every Flat UI addon should be the same version." | That part's folder is from another version. Put in the same version of every Flat UI folder |
 
 Many parts add lines of their own under theirs, such as what they see or why they show nothing. Later lines cover test mode, the UI scale, the game settings Flat UI sets, setup's last result, and anything the game blocked.
 

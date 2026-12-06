@@ -34,10 +34,10 @@ jobs:
       - name: Lua parses
         run: |
           set -euo pipefail
-          for f in FlatUI/*.lua extras/Provisions/*.lua tools/test/FlatUI_test.lua; do luac5.4 -p "$f"; done
+          for f in FlatUI*/*.lua extras/Provisions/*.lua tools/test/FlatUI_test.lua; do luac5.4 -p "$f"; done
 
       - name: Lua 5.1 only
-        run: python3 tools/dev/lua51_check.py FlatUI/*.lua extras/Provisions/*.lua
+        run: python3 tools/dev/lua51_check.py FlatUI*/*.lua extras/Provisions/*.lua
 
       - name: No comments in code
         run: |
@@ -45,7 +45,7 @@ jobs:
           import glob, re, sys
           LONG = re.compile(r'\[(=*)\[')
           hits = []
-          for path in sorted(glob.glob('FlatUI/*.lua') + glob.glob('extras/Provisions/*.lua')):
+          for path in sorted(glob.glob('FlatUI*/*.lua') + glob.glob('extras/Provisions/*.lua')):
               s = open(path, encoding='utf-8').read()
               i, n = 0, len(s)
               while i < n:
@@ -72,11 +72,24 @@ jobs:
           sys.exit(1 if hits else 0)
           PY
 
+      - name: Every addon has its toc
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^## Version: //p' FlatUI/FlatUI.toc)"
+          for d in FlatUI*/; do
+            d="${d%/}"
+            test -f "$d/$d.toc"
+            grep -q "^## Version: ${VERSION}$" "$d/$d.toc"
+            if [ "$d" != FlatUI ]; then grep -q "^## Dependencies: FlatUI" "$d/$d.toc"; fi
+            sed -n '/^[^#].*\.lua$/p' "$d/$d.toc" | while read -r f; do test -f "$d/$f"; done
+          done
+
       - name: Made files match their sources
         run: |
           set -euo pipefail
           python3 tools/dev/make_whatsnew.py --check
           python3 tools/dev/make_wiki.py --check
+          python3 tools/dev/make_procrates.py --check
 
   suite:
     name: suite ${{ matrix.shard }}

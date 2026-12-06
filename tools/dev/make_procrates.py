@@ -6,11 +6,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import addon_files
 import strip_lua
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOURCE = os.path.join(HERE, 'procrates.tsv')
-OUT = os.path.join(ROOT, 'FlatUI', 'ProcRates.lua')
+OUT = addon_files.find('ProcRates.lua')
 USAGE = 'Usage: python3 tools/dev/make_procrates.py [--check]'
 COLUMNS = ('kind', 'id', 'name', 'ppm', 'chance', 'icd', 'trigger', 'estimated', 'effect', 'pieces', 'alt_id', 'note', 'sim', 'source')
 KINDS = ('item', 'enchant', 'set')

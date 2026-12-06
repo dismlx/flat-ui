@@ -9,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import addon_files
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULTS = {
     "repo": os.path.dirname(os.path.dirname(HERE)),
@@ -1358,17 +1361,23 @@ def description(f):
 def build(args):
     repo = args.repo
     addon = os.path.join(repo, "FlatUI")
-    toc_files, version = read_toc(os.path.join(addon, "FlatUI.toc"))
-    on_disk = sorted(n for n in os.listdir(addon) if n.lower().endswith(".lua"))
-    present = [n for n in toc_files if os.path.exists(os.path.join(addon, n))]
+    toc_files, on_disk, home, version = [], [], {}, ""
+    for folder in addon_files.folders(repo):
+        listed, found = read_toc(os.path.join(folder, os.path.basename(folder) + ".toc"))
+        version = version or found
+        toc_files += listed
+        for n in listed:
+            home[n] = folder
+        on_disk += sorted(n for n in os.listdir(folder) if n.lower().endswith(".lua"))
+    present = [n for n in toc_files if os.path.exists(os.path.join(home[n], n))]
     order = [n[:-4] for n in present]
     client = Client(args.interface, args.products)
 
     files = {}
     for n in present:
         mid = n[:-4]
-        path = os.path.join(addon, n)
-        f = LuaFile(path, "FlatUI/" + n, mid, open(path, encoding="utf-8", errors="replace").read())
+        path = os.path.join(home[n], n)
+        f = LuaFile(path, os.path.basename(home[n]) + "/" + n, mid, open(path, encoding="utf-8", errors="replace").read())
         f.fns = find_functions(f, set())
         f.nsd = ns_definitions(f)
         f.spans = enclosing_names(f, f.fns)

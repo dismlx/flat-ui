@@ -11,9 +11,10 @@ import textwrap
 HERE = os.path.dirname(os.path.abspath(__file__))
 USAGE = 'Usage: python3 tools/dev/make_itemindex.py SQLITE [--check]'
 sys.path.insert(0, HERE)
+import addon_files
 import strip_lua
 ROOT = os.path.dirname(os.path.dirname(HERE))
-OUT = os.path.join(ROOT, 'FlatUI', 'ItemIndex.lua')
+OUT = addon_files.find('ItemIndex.lua')
 MAX_BYTES = 600000
 MAX_LEVEL = 60
 FIELDS = ('id', 'name', 'class', 'subclass', 'req', 'ilvl', 'quality', 'classes')

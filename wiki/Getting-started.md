@@ -94,7 +94,7 @@ The sidebar at the left lists **Home**, **Flat UI setup**, **Profiles** and **Mo
 | **Helpers** | [Helpers](Helpers) |
 | **Layout** | [Layout](Layout) |
 
-A page can have tabs across its top. Tabs that do not fit sit under **More**. A module's switch sits in its page header, and a page that holds part of a module shows that module's switch too.
+A page can have tabs across its top. Tabs that do not fit sit under **More**. A module's switch sits in its page header, and a page that holds part of a module shows that module's switch too. A part whose add-on is not installed has no page, tile or setup step; put its folder back and it comes back with its settings.
 
 A small dot in the accent colour marks what you changed:
 

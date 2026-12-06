@@ -8,7 +8,11 @@ Flat UI is plain Lua 5.1 for the WoW: Forever client 1.60.1 (interface 16001), w
 lua5.4 tools/test/FlatUI_test.lua FlatUI
 ```
 
-The last line must say `N passed, 0 failed`.
+The last line must say `N passed, 0 failed`. The suite reads `FlatUI/FlatUI.toc` and then the toc of every `FlatUI_` folder beside it, in the order the game loads them: an add-on after the ones it depends on.
+
+## The core and the module add-ons
+
+`FlatUI/` is the core: settings, profiles, the options window and its pages in `Config.lua`, setup, test mode, moving frames, fonts and the data several parts read. Each module of `MODULE_ORDER` is an add-on of its own, `FlatUI_` and its name, whose toc has `## Dependencies: FlatUI` and lists first a file of its folder's name. That file points the add-on's own table at the core's, which `Core.lua` puts in the global `FlatUI`, so every file reads and writes one `ns` as before. `ns.Installed(key)` says whether a module's add-on is loaded; rows, pages, Home tiles, setup steps, test mode samples and `/flatui move` boxes of a module that is not loaded are left out.
 
 On one core the suite takes over half an hour. `tools/test/shards.sh` runs it in parallel: it shares the blocks of checks out over shards (8 unless you give a number), runs as many at once as you have cores, and merges their results into the same `FAIL` lines and last line as the serial run.
 
@@ -30,7 +34,7 @@ python3 tools/dev/flatui_map.py --fetch
 
 `--fetch` clones the game's interface source and the client lists that name the game's functions into `tools/dev/sources`, or brings them up to date. The page is `tools/dev/out/flat-ui-map.html`, with its data beside it.
 
-The map sorts the files into areas, listed in `AREAS` in the script. Each file in `FlatUI.toc` must be in one of them, or match one of `AREA_PATTERNS`, such as `SetupDraw*`; a file in none stops the script, which names the file. Add a new file to its area with the change that adds it.
+The map sorts the files into areas, listed in `AREAS` in the script. Each file in `FlatUI.toc` and in every module's toc must be in one of them, or match one of `AREA_PATTERNS`, such as `SetupDraw*`; a file in none stops the script, which names the file. Add a new file to its area with the change that adds it.
 
 ## Files made from data
 
@@ -39,8 +43,9 @@ Each of these files is made by a script in `tools/dev`, and each script takes `-
 | File | Script | Made from |
 | --- | --- | --- |
 | `FlatUI/SpellData.lua` | `make_spelltips.py` | The client's spell rows in `tools/dev/spelltips`, read again with `spelltips_import.py` after a client build or a hotfix. `--check` lists every value the new rows contradict. |
-| `FlatUI/RotationData.lua` | `make_rotations.py` | The simulated rotations in `tools/dev/rotations/data.json` and the keys of `FlatUI/SpellData.lua`. The gear comparison's **Overall** line counts them. |
-| `FlatUI/ItemIndex.lua` | `make_itemindex.py` | An export of the client's item tables. The item finder searches it. |
+| `FlatUI_ChatAndTooltips/RotationData.lua` | `make_rotations.py` | The simulated rotations in `tools/dev/rotations/data.json` and the keys of `FlatUI/SpellData.lua`. The gear comparison's **Overall** line counts them. |
+| `FlatUI_ChatAndTooltips/ItemIndex.lua` | `make_itemindex.py` | An export of the client's item tables. The item finder searches it. |
+| `FlatUI_ChatAndTooltips/ProcRates.lua` | `make_procrates.py` | The proc rates and cooldowns in `tools/dev/procrates.tsv`, each with its source line. The item tooltips show them. |
 | `FlatUI/WhatsNewData.lua` | `make_whatsnew.py` | The newest six versions of `CHANGELOG.md`, for the **What's new** window, and for each the settings that came in it, from `tools/dev/row_since.tsv`. Run it after each change to the changelog or to the settings in `Config.lua`; it needs Lua 5.4. |
 
 `tools/dev/row_since.tsv` holds the first version of every setting. It is kept by the script: a setting it has not seen gets the version in `FlatUI.toc`, and a setting gone from `Config.lua` leaves it. Commit it with the change.
@@ -95,7 +100,7 @@ The warlock, shaman and warrior pages are built from one kit:
 - `ClassPanel.lua`: `Kit.Panel`, the priority panel. Each spell in the class's data has a kind: `debuff` (on the target, `any` for anyone's, `stacks` to build), `buff` (on you), `cooldown` (ready or cooling), `usable` (lit while the game lets you use it) or `proc` (a buff with `need` stacks). Out of a fight it reads auras; in a fight, where the game hides them, it counts buffs and debuffs from your casts with the spell's `du`. A cooldown the game will not give is counted from your last cast with its `cd`. A `proc` has no cast to count, so it waits while auras are hidden. A class can add `Blocked` (a spell that cannot be cast now, such as a warrior's stance), `MarkOf` (the short word shown for it) and `AfterLayout` (drawing under the panel, such as the warrior's rage bar). The next spell's growth and the stack counts go through the motion kit.
 - `ClassButtons.lua`: `Kit.ButtonRow`, a row of buttons that cast a chosen spell, where a right-click out of a fight picks the next one of the same kind, with an `info` callback for its time, charges and light.
 
-A new class is a data file with its spell families, its default order and its button choices, and a file that calls `Kit.Class` and adds its buttons. Both go in `FlatUI.toc` after the kit's files, the data file first, and in the code map's `AREAS`. The class also needs its page in `Config.lua`, its frames in `Movers.lua`, its key in `MODULE_ORDER` in `Core.lua`, its step in `SetupSteps.lua`, its place in `PanelNav.lua`, and the spots of its panel and buttons in `CLASS_SPOTS` in `SetupProfiles.lua`, so the Modern looks place them. The warlock keeps its own DoT panel, which also counts DoT damage still to come; it takes its spell list, picker, button and drawing helpers from the kit.
+A new class is a data file with its spell families, its default order and its button choices, and a file that calls `Kit.Class` and adds its buttons. Both go in an add-on of the class's own, `FlatUI_` and the class, whose toc depends on `FlatUI` and lists its folder's file first and then the data file, and in the code map's `AREAS`. The class also needs its page in `Config.lua`, its frames in `Movers.lua`, its key in `MODULE_ORDER` in `Core.lua`, its step in `SetupSteps.lua`, its place in `PanelNav.lua`, and the spots of its panel and buttons in `CLASS_SPOTS` in `SetupProfiles.lua`, so the Modern looks place them. The warlock keeps its own DoT panel, which also counts DoT damage still to come; it takes its spell list, picker, button and drawing helpers from the kit.
 
 ## Ready-made looks
 
@@ -112,6 +117,6 @@ A new class is a data file with its spell families, its default order and its bu
 
 ## Releases
 
-A tag such as `v0.5.47` pushed to the repository, or the **Release** workflow run by hand with a tag and a commit, builds `FlatUI-<version>.zip` from the `FlatUI` folder and publishes a GitHub release with that version's notes from `CHANGELOG.md` (`.github/workflows/release.yml`). The version in `FlatUI/FlatUI.toc` must match the tag.
+A tag such as `v0.5.47` pushed to the repository, or the **Release** workflow run by hand with a tag and a commit, builds `FlatUI-<version>.zip` with every add-on folder, `FlatUI-Core-<version>.zip` with the `FlatUI` folder alone and a zip for each `FlatUI_` folder, and publishes a GitHub release of them with that version's notes from `CHANGELOG.md` (`.github/workflows/release.yml`). The version in every add-on's toc must match the tag.
 
 Every setting, with its default: start at [Settings: Look](Settings-Look), or see the full list on [Home](Home).

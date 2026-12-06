@@ -344,7 +344,7 @@ Guide: [Troubleshooting](Troubleshooting)
 
 | Command | What it does |
 | --- | --- |
-| `/flatui status` | Says what is styled, and any error |
+| `/flatui status` | Says what is styled, and any error, and which parts are not installed |
 | `/flatui check` | Says what the game shows and hides from add-ons where you stand |
 | `/flatui check last` | Prints the lines of the last check again |
 | `/flatui taint` | Checks the click path of the action buttons, and the frames and settings the game reads around it, for values an add-on changed |
