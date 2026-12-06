@@ -1014,7 +1014,7 @@ local OWN_STATUS = { "buttons", "waiting", "page", "keys", "flyoutkeys", "parked
 for _, id in ipairs(OWN_STATUS) do
 	ns.ClickPathReporter(function()
 		local line = ns.OwnStatus and ns.OwnStatus(id)
-		if line == nil and id == "buttons" and ns.Get("actionbars.own") == "game" then
+		if line == nil and id == "buttons" and ns.Installed("actionbars") and ns.Get("actionbars.own") == "game" then
 			line = "Action buttons: the game's."
 		end
 		return line
