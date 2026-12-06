@@ -29,6 +29,13 @@ local READERS = {
 	["unitframes.lookBackAlpha"] = "unitframes",
 }
 
+local CORE_READS = { ["windows.theme"] = true, ["windows.palette"] = true, ["windows.opacity"] = true, ["windows.panel"] = true, ["windows.accent"] = true,
+	["windows.crop"] = true, ["windows.titleOwn"] = true, ["windows.titleColour"] = true }
+local MODULE_KEYS = {}
+for moduleIndex = 1, #MODULE_ORDER do
+	MODULE_KEYS[MODULE_ORDER[moduleIndex]] = true
+end
+
 local db
 local charDB
 local current = DEFAULT
@@ -58,6 +65,79 @@ local screenHeight
 ns.MODULE_ORDER = MODULE_ORDER
 ns.modules = modules
 ns.Own = own
+
+FlatUI = ns
+
+function ns.Installed(key)
+	return not MODULE_KEYS[key] or modules[key] ~= nil
+end
+
+function ns.PathInstalled(path)
+	local key = type(path) == "string" and path:match("^([^.]+)%.") or nil
+	return key == nil or ns.Installed(key) or CORE_READS[path] == true
+end
+
+function ns.StepInstalled(step)
+	local rows = type(step) == "table" and step.rows or nil
+	if type(rows) ~= "table" or #rows == 0 then
+		return true
+	end
+	for _, row in ipairs(rows) do
+		if type(row) == "table" and ns.PathInstalled(row[1]) then
+			return true
+		end
+	end
+	return false
+end
+
+function ns.ModuleLabel(key)
+	if modules[key] and type(modules[key].label) == "string" then
+		return modules[key].label
+	end
+	for _, page in ipairs(type(ns.PAGES) == "table" and ns.PAGES or {}) do
+		if page.key == key then
+			return page.moduleLabel or page.label or key
+		end
+	end
+	return key
+end
+
+ns.BarFrames = {
+	main = { frame = "MainActionBar", label = "Main action bar" },
+	bar2 = { frame = "MultiBarBottomLeft", label = "Action bar 2", toggle = 1 },
+	bar3 = { frame = "MultiBarBottomRight", label = "Action bar 3", toggle = 2 },
+	bar4 = { frame = "MultiBarRight", label = "Action bar 4", toggle = 3 },
+	bar5 = { frame = "MultiBarLeft", label = "Action bar 5", toggle = 4 },
+	bar6 = { frame = "MultiBar5", label = "Action bar 6", toggle = 5 },
+	bar7 = { frame = "MultiBar6", label = "Action bar 7", toggle = 6 },
+	bar8 = { frame = "MultiBar7", label = "Action bar 8", toggle = 7 },
+}
+
+function ns.MigrateBarBlock(options)
+	if type(options) ~= "table" or options["barblock.bars1"] ~= nil then
+		return
+	end
+	local old = { "main", "bar2", "bar3", "none", "none", "none" }
+	local any = false
+	for index = 1, #old do
+		any = any or options["barblock.slot" .. index] ~= nil
+	end
+	if not any then
+		return
+	end
+	local list, seen, bars = {}, {}, ns.BarFrames
+	for index = 1, #old do
+		local id = options["barblock.slot" .. index]
+		if id == nil then
+			id = old[index]
+		end
+		if type(id) == "string" and bars[id] and not seen[id] then
+			seen[id] = true
+			list[#list + 1] = id
+		end
+	end
+	options["barblock.bars1"] = table.concat(list, ",")
+end
 
 local function Define()
 	for path in pairs(defs) do
@@ -297,6 +377,9 @@ local function Normalise(def, value)
 			return value:lower()
 		end
 	elseif def.kind == "choice" then
+		if type(def.choices) == "string" and type(ns[def.choices]) ~= "function" and (type(value) == "string" or type(value) == "number") then
+			return value
+		end
 		for _, choice in ipairs(ns.Choices(def)) do
 			if choice[1] == value then
 				return value
@@ -644,10 +727,10 @@ function ns.CVarsLogin()
 	local asked = ns.CVarAskedList()
 	for _, page in ipairs(ns.PAGES) do
 		for _, item in ipairs(page) do
-			local text = item.path and item.cvar and ns.CVarAsked(item.cvar)
+			local text = item.path and item.cvar and ns.PathInstalled(item.path) and ns.CVarAsked(item.cvar)
 			local held = text and CVarText(item.cvar)
 			local want
-			if asked and item.path and item.get and not item.cvar then
+			if asked and item.path and item.get and not item.cvar and ns.PathInstalled(item.path) then
 				want = asked.rows[item.path]
 			end
 			if held ~= nil then
@@ -790,6 +873,9 @@ function ns.RowShown(path)
 	if def and def.hidden then
 		return false
 	end
+	if not ns.PathInstalled(path) then
+		return false
+	end
 	if def and def.cvar then
 		return CVarText(def.cvar) ~= nil
 	end
@@ -797,8 +883,9 @@ function ns.RowShown(path)
 end
 
 function ns.PageHasRows(page, panel)
+	local here = ns.Installed(page.owner or page.switch or page.key)
 	for _, item in ipairs(page) do
-		if (item.key and (item.path == nil or ns.RowShown(item.path))) or (panel == true and item.kind == "entries") then
+		if (item.key and (item.path == nil or ns.RowShown(item.path))) or (panel == true and here and item.kind == "entries") then
 			return true
 		end
 	end
@@ -868,7 +955,7 @@ function ns.Colour(path)
 end
 
 function ns.Enabled(key)
-	return db ~= nil and ns.Get(key .. ".enabled") == true and not status[key].error
+	return db ~= nil and status[key] ~= nil and ns.Get(key .. ".enabled") == true and not status[key].error
 end
 
 function ns.HandsOff()
@@ -2020,7 +2107,9 @@ end
 
 function ns.Try(key, fn, ...)
 	local state = status[key]
-	if state.restoring then
+	if state == nil then
+		return false
+	elseif state.restoring then
 		return (Run(key, fn, ...))
 	elseif state.error then
 		return false
@@ -2034,7 +2123,9 @@ end
 
 function ns.Each(key, fn, ...)
 	local state = status[key]
-	if state.restoring then
+	if state == nil then
+		return false
+	elseif state.restoring then
 		return (Run(key, fn, ...))
 	elseif state.error then
 		return false
@@ -2057,7 +2148,9 @@ end
 
 function ns.EachPart(key, part, fn, ...)
 	local state = status[key]
-	if state.restoring then
+	if state == nil then
+		return false
+	elseif state.restoring then
 		return (Run(key, fn, ...))
 	elseif state.error or (state.partsStopped and state.partsStopped[part]) then
 		return false
@@ -2089,20 +2182,29 @@ function ns.EachPart(key, part, fn, ...)
 end
 
 function ns.PartStopped(key, part)
+	if status[key] == nil then
+		return true
+	end
 	local stopped = status[key].partsStopped
 	return stopped ~= nil and stopped[part] == true
 end
 
 function ns.IsStopped(key)
-	return status[key].error ~= nil
+	return status[key] == nil or status[key].error ~= nil
 end
 
 function ns.Count(key, n)
+	if status[key] == nil then
+		return
+	end
 	status[key].count = (status[key].count or 0) + (n or 1)
 end
 
 function ns.Note(key, text)
 	local state = status[key]
+	if state == nil then
+		return
+	end
 	state.notes = state.notes or {}
 	for _, note in ipairs(state.notes) do
 		if note == text then
@@ -2113,7 +2215,7 @@ function ns.Note(key, text)
 end
 
 function ns.ClearNote(key, text)
-	local notes = status[key].notes or {}
+	local notes = status[key] and status[key].notes or {}
 	for index = #notes, 1, -1 do
 		if notes[index] == text then
 			table.remove(notes, index)
@@ -2581,6 +2683,28 @@ function ns.ReloadLines()
 	return lines
 end
 
+function ns.FlatAddons()
+	local list = { ADDON_NAME }
+	if type(C_AddOns) ~= "table" or type(C_AddOns.GetNumAddOns) ~= "function" or type(C_AddOns.GetAddOnInfo) ~= "function"
+		or type(C_AddOns.IsAddOnLoaded) ~= "function" then
+		return list
+	end
+	local ok, count = pcall(C_AddOns.GetNumAddOns)
+	if not ok or IsSecret(count) or not Finite(count) then
+		return list
+	end
+	for index = 1, count do
+		local got, name = pcall(C_AddOns.GetAddOnInfo, index)
+		if got and not IsSecret(name) and type(name) == "string" and name:find("^FlatUI_") then
+			local fine, loaded = pcall(C_AddOns.IsAddOnLoaded, name)
+			if fine and not IsSecret(loaded) and loaded then
+				list[#list + 1] = name
+			end
+		end
+	end
+	return list
+end
+
 local function Version()
 	if type(C_AddOns) ~= "table" or type(C_AddOns.GetAddOnMetadata) ~= "function" then
 		return nil
@@ -2631,6 +2755,27 @@ function ns.StatusLines()
 				lines[#lines + 1] = extra
 			end
 		end
+	end
+	local absent = {}
+	for _, key in ipairs(MODULE_ORDER) do
+		if not modules[key] then
+			absent[#absent + 1] = ns.ModuleLabel(key)
+		end
+	end
+	if #absent > 0 then
+		lines[#lines + 1] = ("Not installed: %s."):format(table.concat(absent, ", "))
+	end
+	local others = {}
+	for _, name in ipairs(ns.FlatAddons()) do
+		if name ~= ADDON_NAME and version ~= nil and type(C_AddOns) == "table" and type(C_AddOns.GetAddOnMetadata) == "function" then
+			local ok, theirs = pcall(C_AddOns.GetAddOnMetadata, name, "Version")
+			if ok and not IsSecret(theirs) and type(theirs) == "string" and theirs ~= version then
+				others[#others + 1] = ("%s %s"):format(name, theirs)
+			end
+		end
+	end
+	if #others > 0 then
+		lines[#lines + 1] = ("Other versions: %s. Every Flat UI addon should be the same version."):format(table.concat(others, ", "))
 	end
 	local test = ns.TestMode and ns.TestMode.Status()
 	if test then
@@ -3839,6 +3984,19 @@ local function Listen(event)
 	return pcall(frame.RegisterEvent, frame, event)
 end
 
+local function HearModules()
+	for key, module in pairs(modules) do
+		for name in pairs(module.events or {}) do
+			if not moduleEvents[name] then
+				moduleEvents[name] = Listen(name) and {} or nil
+			end
+			if moduleEvents[name] then
+				moduleEvents[name][key] = true
+			end
+		end
+	end
+end
+
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -3854,16 +4012,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	if event == "ADDON_LOADED" then
 		if ... == ADDON_NAME then
 			LoadSettings()
-			for key, module in pairs(modules) do
-				for name in pairs(module.events or {}) do
-					if not moduleEvents[name] then
-						moduleEvents[name] = Listen(name) and {} or nil
-					end
-					if moduleEvents[name] then
-						moduleEvents[name][key] = true
-					end
-				end
-			end
+			HearModules()
 			if ns.RegisterOptions then
 				local ok, err = pcall(ns.RegisterOptions)
 				if not ok then
@@ -3872,10 +4021,14 @@ frame:SetScript("OnEvent", function(_, event, ...)
 			end
 			return
 		end
+		local name = ...
+		if type(name) == "string" and not IsSecret(name) and name:find("^FlatUI_") then
+			HearModules()
+		end
 	end
 	if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
 		local addon, call = ...
-		if addon == ADDON_NAME then
+		if addon == ADDON_NAME or (type(addon) == "string" and not IsSecret(addon) and addon:find("^FlatUI_")) then
 			blockedTotal = blockedTotal + 1
 			blockedLast = tostring(call)
 			if #blocked < MAX_BLOCKED then
@@ -3899,6 +4052,11 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		return
 	end
 	if event == "PLAYER_LOGIN" then
+		for _, saved in pairs(db.profiles) do
+			if type(saved) == "table" and type(saved.options) == "table" then
+				NormaliseValues(saved.options)
+			end
+		end
 		local claimed, why = pcall(LoginProfile)
 		if not claimed then
 			geterrorhandler()(why)
@@ -4038,6 +4196,10 @@ SlashCmdList["FLATUI"] = function(msg)
 				end
 				return
 			end
+		end
+		if MODULE_KEYS[verb:lower()] and not modules[verb:lower()] then
+			print(("Flat UI: %s is not installed."):format(ns.ModuleLabel(verb:lower())))
+			return
 		end
 	end
 	if verb and verb:lower() == "cvar" and type(ns.CVarCommand) == "function" then

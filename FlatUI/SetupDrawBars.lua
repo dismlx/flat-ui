@@ -899,7 +899,7 @@ local function PlacesScene()
 	end
 	local gap, used, claimed = ns.Get("blocks.gap"), {}, {}
 	local function Hang(item, place)
-		if place == "free" then
+		if place == "free" or not ns.BlockWhere then
 			loose[#loose + 1] = item
 			return
 		end

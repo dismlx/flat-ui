@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Flat UI: Class and item bars
+## Notes: Places the class and item bars you pick around your action bars.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_ClassAndItemBars.lua
+Blocks.lua

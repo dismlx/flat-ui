@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Flat UI: Action bars
+## Notes: Flat action buttons and Flat UI's own action bars, with their text, states and effects.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_ActionBars.lua
+ActionBars.lua
+OwnBars.lua
+OwnPaint.lua
+ButtonText.lua
+ButtonStates.lua
+ButtonEffects.lua

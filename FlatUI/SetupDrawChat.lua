@@ -426,7 +426,7 @@ do
 
 	local function Draw(stage)
 		local S = instances[stage]
-		if not S then
+		if not S or type(ns.TipFill) ~= "function" then
 			return
 		end
 		local mod = ns.Get("chat.enabled") == true
@@ -549,7 +549,7 @@ end
 
 do
 	local instances = setmetatable({}, { __mode = "k" })
-	local SHAPE = ns.CombatShape
+	local SHAPE
 	local WIDE, HIGH, PLATE_X, PLATE_Y, OWN_X = 650, 204, 150, 44, 430
 	local BURST_AGE = 0.03
 	local ENEMY = {
@@ -586,6 +586,7 @@ do
 	local INLINE = "|T%s:0:0:0:0:64:64:5:59:5:59|t "
 
 	local function Build(stage)
+		SHAPE = ns.CombatShape
 		local S = { enemy = {}, own = {}, out = {} }
 		instances[stage] = S
 		S.root = U.frame(stage, WIDE, HIGH)
@@ -739,6 +740,7 @@ do
 	end
 
 	local function Draw(stage)
+		SHAPE = ns.CombatShape
 		local S = instances[stage]
 		if not S then
 			return

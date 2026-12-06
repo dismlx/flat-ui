@@ -4,7 +4,7 @@ local function Rows()
 	local rows = {}
 	for _, page in ipairs(ns.PAGES) do
 		for _, item in ipairs(page) do
-			if item.key and item.cvar then
+			if item.key and item.cvar and ns.PathInstalled(item.path) then
 				rows[#rows + 1] = item
 			end
 		end

@@ -420,7 +420,7 @@ end
 local function Needed(page, item)
 	local list = {}
 	local owner = page.owner or page.switch or page.key
-	local switch = ns.RowLive(item) and "" or owner
+	local switch = (ns.RowLive(item) or not ns.Installed(owner)) and "" or owner
 	local path = item.needsPath
 	if not path and switch ~= "" and owner ~= "general" and item.key ~= "enabled" then
 		path = switch .. ".enabled"
@@ -1808,10 +1808,11 @@ local function BuildModel()
 	for index, page in ipairs(ns.PAGES) do
 		if index == 1 or ns.PageHasRows(page, true) then
 			local entry = { key = page.key, label = page.label, parent = page.parent, page = page, sections = {} }
+			local gone = not ns.Installed(page.owner or page.switch or page.key)
 			for _, item in ipairs(page) do
 				if item.section then
 					entry.sections[#entry.sections + 1] = item.section
-				elseif item.key == "enabled" and item.kind == "bool" and not item.page and not entry.switchItem then
+				elseif item.key == "enabled" and item.kind == "bool" and not item.page and not entry.switchItem and not gone then
 					entry.switchItem = item
 				end
 			end
@@ -1819,7 +1820,7 @@ local function BuildModel()
 			if not page.parent and not entry.switchItem and from and from ~= page.key then
 				entry.partOf = from
 				local switch = from ~= "general" and ns.Def(from .. ".enabled") or nil
-				if switch and switch.kind == "bool" then
+				if switch and switch.kind == "bool" and not gone then
 					entry.switchItem = switch
 				end
 			end
@@ -2911,7 +2912,7 @@ local function Collect(words)
 	end
 	local steps = { label = STEPS_GROUP, hits = {} }
 	for _, step in ipairs(type(ns.SETUP_STEPS) == "table" and ns.SETUP_STEPS or {}) do
-		local tier = step.built and ns.PanelSearch.Tier(words, step.title, "", step.area, STEPS_GROUP)
+		local tier = step.built and ns.StepInstalled(step) and ns.PanelSearch.Tier(words, step.title, "", step.area, STEPS_GROUP)
 		if tier then
 			steps.hits[#steps.hits + 1] = { tier = tier, label = step.title, link = true, key = STEPS_GROUP .. "/" .. step.id, Open = function()
 				ui.search:ClearFocus()

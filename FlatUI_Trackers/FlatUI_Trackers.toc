@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: Flat UI: Trackers
+## Notes: Tracker icons for buffs, debuffs and cooldowns, with proc alerts.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## OptionalDeps: FlatUI_ActionBars
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_Trackers.lua
+Trackers.lua
+TrackerSound.lua
+TrackerSlots.lua
+TrackerShapes.lua
+TrackerKinds.lua
+TrackerMarks.lua
+Procs.lua
+ProcArt.lua
+ProcGlow.lua
+ProcTriggers.lua
+TrackerShare.lua
+TrackerGroup.lua
+TrackerClicks.lua

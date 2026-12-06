@@ -1,0 +1,6 @@
+<Bindings>
+	<Binding name="CLICK FlatUIGearKey:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUICopyKey:LeftButton" category="Flat UI">
+	</Binding>
+</Bindings>

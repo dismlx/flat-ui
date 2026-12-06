@@ -74,7 +74,7 @@ function Walk.CheckCard(raw, owned, claimed, say)
 	local card = { id = raw.id, label = IsText(raw.label) and raw.label or tostring(raw.id), line = IsText(raw.line) and raw.line or "",
 		suggest = type(raw.suggest) == "table" and raw.suggest or {}, icon = raw.icon, values = {} }
 	for path, value in pairs(type(raw.values) == "table" and raw.values or {}) do
-		if not claimed[path] then
+		if not claimed[path] and ns.PathInstalled(path) then
 			local why = Walk.Refused(path, value)
 			if why then
 				say(path, why)
@@ -99,7 +99,7 @@ function Walk.CheckPart(raw, claimed, say)
 	local defs = S.Defs()
 	local owned = {}
 	for _, path in ipairs(type(raw.owns) == "table" and raw.owns or {}) do
-		if not claimed[path] then
+		if not claimed[path] and ns.PathInstalled(path) then
 			local def = IsText(path) and defs[path] or nil
 			local why = Walk.Refused(path, def and def.default)
 			if why then
@@ -192,7 +192,7 @@ function Walk.Stops()
 				for _, id in ipairs(stop.more) do
 					for number, step in ipairs(steps) do
 						if step.id == id then
-							if step.built then
+							if step.built and ns.StepInstalled(step) then
 								stop.pages[#stop.pages + 1] = number
 							end
 							break

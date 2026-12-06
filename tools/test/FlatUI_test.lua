@@ -41,6 +41,76 @@ for line in io.lines(ADDON_DIR .. "/FlatUI.toc") do
 	end
 end
 
+function TOC.modules()
+	TOC.core, TOC.dirOf, TOC.tocs, TOC.addons = {}, {}, {}, {}
+	for index, file in ipairs(FILES) do
+		TOC.core[index] = file
+	end
+	local found, names = {}, {}
+	local pipe = io.popen('ls -d "' .. ADDON_DIR .. '"/../FlatUI_*/ 2>/dev/null')
+	if pipe then
+		for path in pipe:lines() do
+			local dir = path:match("(FlatUI_[%w_]+)/?$")
+			local toc = dir and (ADDON_DIR .. "/../" .. dir .. "/" .. dir .. ".toc")
+			local handle = toc and io.open(toc, "r")
+			if handle then
+				local entry = { toc = toc, files = {}, deps = {} }
+				for line in handle:lines() do
+					line = line:gsub("%s+$", "")
+					local key, value = line:match("^## ([%w%-]+): (.+)$")
+					if key == "Dependencies" or key == "RequiredDeps" or key == "OptionalDeps" then
+						for dep in value:gmatch("[^,%s]+") do
+							entry.deps[#entry.deps + 1] = dep
+						end
+					elseif not key and line:match("%.lua$") then
+						entry.files[#entry.files + 1] = line
+					end
+				end
+				handle:close()
+				found[dir] = entry
+				names[#names + 1] = dir
+			end
+		end
+		pipe:close()
+	end
+	table.sort(names, function(a, b) return a:lower() < b:lower() end)
+	local done = {}
+	local function visit(dir)
+		local entry = found[dir]
+		if done[dir] or not entry then
+			return
+		end
+		done[dir] = true
+		for _, dep in ipairs(entry.deps) do
+			visit(dep)
+		end
+		TOC.addons[#TOC.addons + 1] = dir
+		for _, file in ipairs(entry.files) do
+			FILES[#FILES + 1] = "../" .. dir .. "/" .. file
+			TOC.dirOf[file] = dir
+			TOC.tocs[file] = entry.toc
+		end
+	end
+	for _, dir in ipairs(names) do
+		visit(dir)
+	end
+end
+
+function TOC.base(file)
+	return type(file) == "string" and file:match("[^/]+$") or nil
+end
+
+function TOC.path(file)
+	local dir = TOC.dirOf[file]
+	return dir and (ADDON_DIR .. "/../" .. dir .. "/" .. file) or (ADDON_DIR .. "/" .. file)
+end
+
+function TOC.tocOf(file)
+	return TOC.tocs[file] or (ADDON_DIR .. "/FlatUI.toc")
+end
+
+TOC.modules()
+
 function TOC.fromLast(n)
 	local core = {}
 	for _, file in ipairs(FILES) do
@@ -12104,8 +12174,8 @@ TOC.guard(function()
 	for _, file in ipairs(FILES) do
 		local handle = io.open(ADDON_DIR .. "/" .. file, "r")
 		if handle then handle:close() else missing[#missing + 1] = file end
-		if listed[file] then twice[#twice + 1] = file end
-		listed[file] = true
+		if listed[TOC.base(file)] then twice[#twice + 1] = file end
+		listed[TOC.base(file)] = true
 	end
 	local guarded = {}
 	for _, file in ipairs(FILES) do
@@ -12120,7 +12190,7 @@ TOC.guard(function()
 	end
 	check("toc: no file calls RegisterEventCallback or RegisterUnitEventCallback, which the game guards and blames on the addon even inside pcall", #guarded == 0, table.concat(guarded, ","))
 	local panelAt, tail, plain = nil, true, true
-	for index, file in ipairs(FILES) do
+	for index, file in ipairs(TOC.core) do
 		if file == "Panel.lua" then
 			panelAt = index
 		elseif panelAt then
@@ -12131,12 +12201,12 @@ TOC.guard(function()
 		end
 	end
 	local setupAt = {}
-	for index, file in ipairs(FILES) do
+	for index, file in ipairs(TOC.core) do
 		setupAt[file] = index
 	end
 	check("toc: load order: every file of FlatUI.toc exists and is listed once, Config.lua and Core.lua first, Panel.lua before every Setup file, the Setup files after it, Setup.lua, SetupWalk.lua, SetupWelcome.lua and SetupBars.lua the last of them, then WhatsNewData.lua and WhatsNew.lua last", #FILES > 2 and #missing == 0 and #twice == 0
-		and FILES[1] == "Config.lua" and FILES[2] == "Core.lua" and FILES[#FILES - 5] == "Setup.lua" and FILES[#FILES - 4] == "SetupWalk.lua" and FILES[#FILES - 3] == "SetupWelcome.lua" and FILES[#FILES - 2] == "SetupBars.lua"
-		and FILES[#FILES - 1] == "WhatsNewData.lua" and FILES[#FILES] == "WhatsNew.lua" and panelAt ~= nil and tail and plain and #FILES - panelAt >= 3
+		and TOC.core[1] == "Config.lua" and TOC.core[2] == "Core.lua" and TOC.core[#TOC.core - 5] == "Setup.lua" and TOC.core[#TOC.core - 4] == "SetupWalk.lua" and TOC.core[#TOC.core - 3] == "SetupWelcome.lua" and TOC.core[#TOC.core - 2] == "SetupBars.lua"
+		and TOC.core[#TOC.core - 1] == "WhatsNewData.lua" and TOC.core[#TOC.core] == "WhatsNew.lua" and panelAt ~= nil and tail and plain and #TOC.core - panelAt >= 3
 		and setupAt["SetupSteps.lua"] and setupAt["SetupDraw.lua"] and setupAt["SetupSteps.lua"] > panelAt and setupAt["SetupDraw.lua"] > panelAt,
 		table.concat(missing, ",") .. " " .. table.concat(twice, ",") .. " " .. table.concat(FILES, ","))
 	function TOC.lastCore()
@@ -12224,7 +12294,7 @@ end)
 TOC.guard(function()
 	local at = {}
 	for index, file in ipairs(FILES) do
-		at[file] = index
+		at[TOC.base(file)] = index
 	end
 	local placed = at["CursorTrail.lua"] and at["CursorTrail.lua"] + 1 == at["CursorRing.lua"] and at["SocialTint.lua"] == at["Windows.lua"] + 1
 		and at["WindowArt.lua"] == at["Items.lua"] + 1 and at["CharacterLook.lua"] == at["CharacterThorns.lua"] + 1 and at["UnitBand.lua"] == at["UnitTrail.lua"] + 1
@@ -12239,7 +12309,7 @@ TOC.guard(function()
 	local areas = map:match("\nAREAS = %[(.-)\n%]") or ""
 	local loaded, mapped = {}, {}
 	for _, name in ipairs({ "UnitBand", "CastDark", "WindowArt", "CharacterLook", "SocialTint", "CursorTrail", "HudTheme" }) do
-		if loadfile(ADDON_DIR .. "/" .. name .. ".lua") == nil then
+		if loadfile(TOC.path(name .. ".lua")) == nil then
 			loaded[#loaded + 1] = name
 		end
 		if not areas:find("%f[%w]" .. name .. "%f[%W]") then
@@ -20276,7 +20346,7 @@ TOC.guard(function()
 				if code:find("Settings%.SetValue") then
 					settings[#settings + 1] = file .. ":" .. number
 				end
-				local allowed = ALLOWED[file]
+				local allowed = ALLOWED[TOC.base(file)]
 				if code:find("SetCVar") and not (allowed == true or (type(allowed) == "table" and owner ~= nil and allowed[owner])) then
 					writers[#writers + 1] = file .. ":" .. number
 				end
@@ -27103,7 +27173,7 @@ TOC.guard(function()
 		and TOC.wrgb(wraw(FW, frow.label).textColour) == "1.000,0.820,0.000" and wa(FW, frow.back) == 1 and wraw(FW, frow.value).text == "|cff19ff1936|r"
 		and wraw(FW, FB.title).text == "General" and TOC.charTint(FW, frow.row) == nil,
 		TOC.wrgb(wraw(FW, frow.label).textColour) .. " " .. g(wa(FW, frow.back)) .. " " .. tostring(wraw(FW, frow.value).text) .. " " .. tostring(wraw(FW, FB.title).text))
-	check("charlook: CharacterLook.lua compiles", loadfile(ADDON_DIR .. "/CharacterLook.lua") ~= nil)
+	check("charlook: CharacterLook.lua compiles", loadfile(TOC.path("CharacterLook.lua")) ~= nil)
 end)
 
 TOC.guard(function()
@@ -37595,7 +37665,7 @@ function FH.after(W, frame, name)
 	end
 	if FH.laterLine == nil then
 		local number = 0
-		for line in io.lines(ADDON_DIR .. "/UnitFrames.lua") do
+		for line in io.lines(TOC.path("UnitFrames.lua")) do
 			number = number + 1
 			if line == "function Later.run()" then
 				FH.laterLine = number
@@ -47502,7 +47572,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local file = assert(io.open(ADDON_DIR .. "/Windows.lua", "rb"))
+	local file = assert(io.open(TOC.path("Windows.lua"), "rb"))
 	local source = file:read("*a")
 	file:close()
 	local UNMOVED = { ContainerFrameCombinedBags = true, GameMenuFrame = true, SettingsPanel = true, AddonList = true, LegacySystemFrame = true, ColorPickerFrame = true,
@@ -47948,7 +48018,7 @@ TOC.guard(function()
 	check("trackers place: the bottom of the row is 4 units above the top of the highest bar of the display, and the row is centred on it", near(by, 124, 1e-6) and near(bh2, 36) and near(bx + bw2 / 2, 960, 1e-6), g(bx) .. "," .. g(by))
 	check("trackers: no violation", allClean(B) and allClean(D) and allClean(S) and allClean(P) and allClean(R) and allClean(Q), problems(B) .. problems(D) .. problems(P))
 	local function compiles(name)
-		return loadfile(ADDON_DIR .. "/" .. name) ~= nil
+		return loadfile(TOC.path(name)) ~= nil
 	end
 	check("Movers.lua and Trackers.lua compile: their main chunks have at most 200 locals", compiles("Movers.lua") and compiles("Trackers.lua"))
 end)
@@ -67530,9 +67600,9 @@ function PT.runBuild()
 		check("toc: Panel.lua loads after Reload.lua and Options.lua, with the add-on compartment and icon lines",
 			(function()
 				local at = {}
-				for i, name in ipairs(FILES) do at[name] = i end
+				for i, name in ipairs(TOC.core) do at[name] = i end
 				local setupOnly = at["Panel.lua"] ~= nil
-				for i, name in ipairs(FILES) do
+				for i, name in ipairs(TOC.core) do
 					if at["Panel.lua"] and i > at["Panel.lua"] and not name:match("^Setup.*%.lua$") and not name:match("^Panel.+%.lua$") and not name:match("^WhatsNew.*%.lua$") then setupOnly = false end
 				end
 				return setupOnly and at["Panel.lua"] > at["Reload.lua"] and at["Panel.lua"] > at["Options.lua"]
@@ -79924,7 +79994,7 @@ TOC.guard(function()
 		check("trackers merge: Trackers.lua and TrackerSlots.lua load after Cooldowns.lua and before Windows.lua", (function()
 			local at = {}
 			for i, name in ipairs(FILES) do
-				at[name] = i
+				at[TOC.base(name)] = i
 			end
 			return at["Cooldowns.lua"] ~= nil and at["CooldownLooks.lua"] == at["Cooldowns.lua"] + 1 and at["ButtonStates.lua"] == at["CooldownLooks.lua"] + 1 and at["ClassData.lua"] == at["ButtonStates.lua"] + 1 and at["Trackers.lua"] == at["ClassData.lua"] + 1 and at["TrackerSlots.lua"] == at["Trackers.lua"] + 2 and at["Windows.lua"] ~= nil and at["Windows.lua"] > at["TrackerSlots.lua"]
 		end)())
@@ -79945,14 +80015,14 @@ TOC.guard(function()
 		check("trackers: no violation, no error", TK.ok(W), TK.why(W))
 		local none = 0
 		for _, f in ipairs(W.addonFrames) do
-			if f.onUpdate and debug.getinfo(f.onUpdate, "S").short_src:find("FlatUI/Tracker", 1, true) then
+			if f.onUpdate and TOC.base(debug.getinfo(f.onUpdate, "S").short_src):find("^Tracker") then
 				none = none + 1
 			end
 		end
 		check("trackers: no frame of the trackers has an OnUpdate script", none == 0, none)
 		local watcher
 		for _, f in ipairs(W.eventFrames) do
-			if f.unitEvents and f.unitEvents.UNIT_AURA and f.script and debug.getinfo(f.script, "S").short_src == "FlatUI/Trackers.lua" then
+			if f.unitEvents and f.unitEvents.UNIT_AURA and f.script and TOC.base(debug.getinfo(f.script, "S").short_src) == "Trackers.lua" then
 				watcher = f
 			end
 		end
@@ -81375,7 +81445,7 @@ TOC.guard(function()
 			local n = 0
 			for _, t in ipairs(W.timers) do
 				local info = type(t.fn) == "function" and debug.getinfo(t.fn, "S")
-				if info and info.short_src:find("FlatUI/Track", 1, true) then
+				if info and TOC.base(info.short_src):find("^Track") then
 					n = n + 1
 				end
 			end
@@ -81384,7 +81454,7 @@ TOC.guard(function()
 		function TK.own(f)
 			local fn = f.script or (f.scripts and f.scripts.OnEvent)
 			local info = type(fn) == "function" and debug.getinfo(fn, "S")
-			return info and info.short_src:find("FlatUI/Track", 1, true) ~= nil or false
+			return info and TOC.base(info.short_src):find("^Track") ~= nil or false
 		end
 		function TK.flash(r)
 			return type(r.color) == "table" and near(r.color[1], 0.3, 1e-3) and near(r.color[2], 0.85, 1e-3) and near(r.color[3], 0.4, 1e-3)
@@ -83217,7 +83287,7 @@ TOC.guard(function()
 		end
 
 		local function read(name)
-			local handle = assert(io.open(ADDON_DIR .. "/" .. name, "rb"))
+			local handle = assert(io.open(TOC.path(name), "rb"))
 			local text = handle:read("*a")
 			handle:close()
 			return text
@@ -83654,15 +83724,15 @@ TOC.guard(function()
 			W.au.hidden = false
 			return #W.violations == before
 		end)())
-		check("the main chunk of TrackerSlots.lua compiles, so it has at most 200 locals and 60 upvalues in each function", loadfile(ADDON_DIR .. "/TrackerSlots.lua") ~= nil)
+		check("the main chunk of TrackerSlots.lua compiles, so it has at most 200 locals and 60 upvalues in each function", loadfile(TOC.path("TrackerSlots.lua")) ~= nil)
 		check("the TOC loads TrackerSlots.lua after Trackers.lua, and the page has the row", (function()
 			local at
 			for i, file in ipairs(FILES) do
-				if file == "Trackers.lua" then
+				if TOC.base(file) == "Trackers.lua" then
 					at = i
 				end
 			end
-			if FILES[at + 2] ~= "TrackerSlots.lua" then
+			if TOC.base(FILES[at + 2]) ~= "TrackerSlots.lua" then
 				return false
 			end
 			local page
@@ -84412,7 +84482,7 @@ TOC.guard(function()
 			check("tkweapon: TrackerKinds.lua is loaded after TrackerShapes.lua", (function()
 				local at = {}
 				for i, name in ipairs(FILES) do
-					at[name] = i
+					at[TOC.base(name)] = i
 				end
 				return at["TrackerKinds.lua"] == at["TrackerShapes.lua"] + 1
 			end)())
@@ -85339,7 +85409,7 @@ TOC.guard(function()
 			S.flush()
 			TK.step(S, 0.3)
 			check("tktotem: the game's own icons are given the buff trackers alone", slots.has("Sync:1") and not slots.has("Sync:2") and not slots.has("Sync:3"), table.concat(slots.calls, ","))
-			check("tktotem: the two files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerKinds.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil)
+			check("tktotem: the two files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerKinds.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil)
 		end
 	end)
 
@@ -85917,7 +85987,7 @@ TOC.guard(function()
 			check("tkshare: a line with nothing to go by does not use a place of the 40", S.H.slash("tracker import " .. S.H.ns.PackText("FlatUIT1:", { "item|items=l|name=sBroken", "ammo|low=n5" })) == "Imported 1 tracker." and #TK.list(S.H) == 40 and TK.list(S.H)[40].kind == "ammo", #TK.list(S.H))
 			check("tkshare: the help lines name export and import", S.A.slash("tracker help"):find("/flatui tracker export - opens Share", 1, true) ~= nil and S.A.slash("tracker help"):find("/flatui tracker import - opens Share", 1, true) ~= nil)
 			check("tkshare: no violation after the odd texts", TK.ok(S.W) and TK.ok(S.F) and TK.ok(S.E), TK.why(S.W))
-			check("tkshare: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerShare.lua") ~= nil and loadfile(ADDON_DIR .. "/Core.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil)
+			check("tkshare: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerShare.lua")) ~= nil and loadfile(ADDON_DIR .. "/Core.lua") ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil)
 			check("tkshare: a profile text still round trips through the shared packing", (function()
 				local P = S.up({})
 				P.ns.Set("trackers.low", 7)
@@ -85952,7 +86022,7 @@ TOC.guard(function()
 			S.flush()
 			TK.step(S, 0.3)
 			check("tkitem: the game's own icons are given the buff trackers alone", slots.has("Sync:1") and not slots.has("Sync:2") and not slots.has("Sync:5"), table.concat(slots.calls, ","))
-			check("tkitem: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerKinds.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil and loadfile(ADDON_DIR .. "/Config.lua") ~= nil)
+			check("tkitem: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerKinds.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil and loadfile(ADDON_DIR .. "/Config.lua") ~= nil)
 			local D = TK.up({ list = { { id = "unk001", kind = "mark", later = { 1 } }, Q.item() } })
 			check("tkitem: a kind no build here knows stays in the saved list untouched", D.env.FlatUICharDB.trackers[1].kind == "mark" and D.env.FlatUICharDB.trackers[1].later[1] == 1 and #D.ns.TrackerPicked() == 1)
 		end
@@ -86600,7 +86670,7 @@ TOC.guard(function()
 			check("tkdebuff: a client without IsSpellHarmful lists none", table.concat(N.menu("trackers.addDebuff"), ",") == "Choose a spell")
 		end
 		do
-			check("tkdebuff: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerKinds.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil and loadfile(ADDON_DIR .. "/TrackerSlots.lua") ~= nil)
+			check("tkdebuff: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerKinds.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil and loadfile(TOC.path("TrackerSlots.lua")) ~= nil)
 		end
 	end)
 
@@ -86808,10 +86878,10 @@ TOC.guard(function()
 			local W = up({ list = { TK.shield() }, options = on() })
 			check("tksound: the session probe is still there and says its own line", has(W.slash("tracker check sound"), "on for 3 spell IDs, until /reload.") and TK.ok(W), TK.why(W))
 		end
-		check("tksound: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerSound.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil)
+		check("tksound: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerSound.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil)
 		check("tksound: the TOC loads TrackerSound.lua right after Trackers.lua", (function()
 			local prior
-			for line in io.lines(ADDON_DIR .. "/FlatUI.toc") do
+			for line in io.lines(TOC.tocOf("TrackerSound.lua")) do
 				if line == "TrackerSound.lua" then
 					return prior == "Trackers.lua"
 				end
@@ -90655,14 +90725,14 @@ TOC.guard(function()
 	check("defensives: the module is in the order of the modules after the trackers, with its page, and its TOC files load after TrackerSlots.lua and before Windows.lua in their order", (function()
 		local at = {}
 		for i, file in ipairs(FILES) do
-			at[file] = i
+			at[TOC.base(file)] = i
 		end
 		local order = table.concat(K.ns.MODULE_ORDER, ",")
 		return order:find("trackers,defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["CooldownData.lua"] == at["TrackerSlots.lua"] + 1 and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
 			and at["Defensives.lua"] == at["Tracking.lua"] + 1 and at["Windows.lua"] > at["Defensives.lua"] and K.setting("defensives.place") ~= nil
 	end)())
 	check("defensives: the page has the switch, Place with its four choices, and Caster's name, all on by default but the choice, which starts above the player frame", K.ns.Get("defensives.enabled") == true and K.ns.Get("defensives.place") == "player" and K.ns.Get("defensives.caster") == true)
-	check("defensives: the main chunks of the four new files compile, so each has at most 200 locals and 60 upvalues in each function", loadfile(ADDON_DIR .. "/Defensives.lua") ~= nil and loadfile(ADDON_DIR .. "/Tracking.lua") ~= nil and loadfile(ADDON_DIR .. "/IconRow.lua") ~= nil and loadfile(ADDON_DIR .. "/CooldownData.lua") ~= nil)
+	check("defensives: the main chunks of the four new files compile, so each has at most 200 locals and 60 upvalues in each function", loadfile(TOC.path("Defensives.lua")) ~= nil and loadfile(ADDON_DIR .. "/Tracking.lua") ~= nil and loadfile(ADDON_DIR .. "/IconRow.lua") ~= nil and loadfile(ADDON_DIR .. "/CooldownData.lua") ~= nil)
 	check("defensives: no call on a closed button was recorded in any world of this section", TOC.closedSince(TOC.df.closedAtStart) == 0, tostring(TOC.closedSince(TOC.df.closedAtStart)))
 end)
 TOC.guard(function()
@@ -92891,14 +92961,14 @@ TOC.guard(function()
 	check("partycd: the module is after Defensives on you in the order, with its page and its file after Defensives.lua", (function()
 		local at = {}
 		for i, file in ipairs(FILES) do
-			at[file] = i
+			at[TOC.base(file)] = i
 		end
 		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["PartyCooldowns.lua"] == at["Defensives.lua"] + 1 and W.setting("partycd.side") ~= nil
 	end)())
 	check("partycd: the page has the switch on, Party icons on the right, six icons of 24 units, Always, no own row, and the five kinds with two off", W.ns.Get("partycd.enabled") == true and W.ns.Get("partycd.side") == "right"
 		and W.ns.Get("partycd.count") == 6 and W.ns.Get("partycd.size") == 24 and W.ns.Get("partycd.show") == "always" and W.ns.Get("partycd.ownRow") == false and W.ns.Get("partycd.interrupts") == true
 		and W.ns.Get("partycd.defensives") == true and W.ns.Get("partycd.externals") == true and W.ns.Get("partycd.breaks") == false and W.ns.Get("partycd.group") == false)
-	check("partycd: the new file has at most 200 locals and 60 upvalues in each function, so it compiles under Lua 5.1 rules too", loadfile(ADDON_DIR .. "/PartyCooldowns.lua") ~= nil)
+	check("partycd: the new file has at most 200 locals and 60 upvalues in each function, so it compiles under Lua 5.1 rules too", loadfile(TOC.path("PartyCooldowns.lua")) ~= nil)
 	check("partycd: nothing in this section broke a rule of the client", PC.ok(W) and PC.ok(C) and PC.ok(N), PC.why(W))
 end)
 TOC.guard(function()
@@ -93287,7 +93357,7 @@ TOC.guard(function()
 	Off.advance(2)
 	TOC.pchear(Off, "1 C 6552 7", "Mate2")
 	check("sharing: with the page off nothing is sent or received", #Off.au.chat.sent == 0 and next(Off.ns.Tracking.books) == nil and PC.ok(Off), PC.why(Off))
-	check("sharing: the new file loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/PartySync.lua") ~= nil)
+	check("sharing: the new file loads under Lua 5.1 rules", loadfile(TOC.path("PartySync.lua")) ~= nil)
 end)
 
 TOC.guard(function()
@@ -94101,14 +94171,14 @@ TOC.guard(function()
 	check("enemycd: the module is after Party cooldowns in the order, with its page and its file after PartyCooldowns.lua", (function()
 		local at = {}
 		for i, file in ipairs(FILES) do
-			at[file] = i
+			at[TOC.base(file)] = i
 		end
 		return table.concat(W.ns.MODULE_ORDER, ","):find("partycd,enemycd,windows", 1, true) ~= nil and at["EnemyCooldowns.lua"] > at["PartyCooldowns.lua"] and W.setting("enemycd.size") ~= nil
 	end)())
 	check("enemycd: the page has the switch on, interrupts, defensives, breaks and wards on, mobility and offensive off, seconds and border on, 24 units", W.ns.Get("enemycd.enabled") == true and W.ns.Get("enemycd.interrupts") == true
 		and W.ns.Get("enemycd.defensives") == true and W.ns.Get("enemycd.breaks") == true and W.ns.Get("enemycd.wards") == true and W.ns.Get("enemycd.mobility") == false and W.ns.Get("enemycd.offensive") == false
 		and W.ns.Get("enemycd.seconds") == true and W.ns.Get("enemycd.kindBorder") == true and W.ns.Get("enemycd.size") == 24)
-	check("enemycd: the new file has at most 200 locals and 60 upvalues in each function, so it compiles under Lua 5.1 rules too", loadfile(ADDON_DIR .. "/EnemyCooldowns.lua") ~= nil)
+	check("enemycd: the new file has at most 200 locals and 60 upvalues in each function, so it compiles under Lua 5.1 rules too", loadfile(TOC.path("EnemyCooldowns.lua")) ~= nil)
 	check("enemycd: nothing in this section broke a rule of the client", EC.ok(W), EC.why(W))
 end)
 TOC.guard(function()
@@ -94578,7 +94648,7 @@ TOC.guard(function()
 	local N = PC.world({ setup = function(X)
 		X.env.FlatUIDB = nil
 	end })
-	check("partyraid: the file has at most 120 locals, so that nothing needs a second file", loadfile(ADDON_DIR .. "/PartyCooldowns.lua") ~= nil)
+	check("partyraid: the file has at most 120 locals, so that nothing needs a second file", loadfile(TOC.path("PartyCooldowns.lua")) ~= nil)
 	check("partyraid: nothing in this section broke a rule of the client", PC.ok(W) and PC.ok(N), PC.why(W))
 end)
 
@@ -95195,7 +95265,7 @@ TOC.guard(function()
 	W.fontReturn = "true"
 	W.change("unitframes.nameOutline", "As the game has it")
 	check("ms-uftext: and the line goes when the rows are as the game has them", not has(W.status(), "Text style:"), W.status():sub(1, 300))
-	check("ms-uftext: the new file loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/UnitText.lua") ~= nil)
+	check("ms-uftext: the new file loads under Lua 5.1 rules", loadfile(TOC.path("UnitText.lua")) ~= nil)
 end)
 TOC.guard(function()
 	local TF = {}
@@ -95759,7 +95829,7 @@ TOC.guard(function()
 		MX.text(S, SP.health) .. " " .. MX.text(S, SP.power))
 	S.change("unitframes.playerPowerText", "Missing")
 	check("ms-uffmt: Missing with a withheld value goes to SetFormattedText after its minus", MX.text(S, SP.power) == "-<withheld>" and MX.silent(S), MX.text(S, SP.power))
-	check("ms-uffmt: the new code loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/UnitText.lua") ~= nil)
+	check("ms-uffmt: the new code loads under Lua 5.1 rules", loadfile(TOC.path("UnitText.lua")) ~= nil)
 end)
 TOC.guard(function()
 	local T = {}
@@ -96969,7 +97039,7 @@ TOC.guard(function()
 		V.ns.Set("chat.combat", "all")
 		V.ns.Set("chat.ids", true)
 		check("ms-chat: a client with no tooltip data or tooltips makes no error", #V.errors == 0 and #V.violations == 0, table.concat(V.errors, "|"))
-		check("ms-chat: the new file loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/ChatText.lua") ~= nil)
+		check("ms-chat: the new file loads under Lua 5.1 rules", loadfile(TOC.path("ChatText.lua")) ~= nil)
 	end)
 end)
 TOC.guard(function()
@@ -97384,7 +97454,7 @@ TOC.guard(function()
 			return found.alpha.min == 0 and found.alpha.max == 90 and found.alpha.step == 5 and found.delay.min == 0 and found.delay.max == 3000 and found.delay.step == 100
 				and found.time.min == 100 and found.time.max == 2000 and found.time.step == 100 and found["What fades"] and found.Fade and found["Stay visible"]
 		end)())
-		check("ms-fade: file: Fade.lua loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/Fade.lua") ~= nil)
+		check("ms-fade: file: Fade.lua loads under Lua 5.1 rules", loadfile(TOC.path("Fade.lua")) ~= nil)
 		check("ms-fade: status: on with no row ticked says on and holds no frame", W.line("Fading") == "Fading: on" and W.status():find("Fading: 0 frames, 0 faded", 1, true) ~= nil, W.status())
 	end)
 end)
@@ -97817,9 +97887,9 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
-		check("proctrig: the file compiles, and the TOC loads it after Procs.lua, ProcArt.lua and ProcGlow.lua", loadfile(ADDON_DIR .. "/ProcTriggers.lua") ~= nil and (function()
+		check("proctrig: the file compiles, and the TOC loads it after Procs.lua, ProcArt.lua and ProcGlow.lua", loadfile(TOC.path("ProcTriggers.lua")) ~= nil and (function()
 			local order = {}
-			for line in io.open(ADDON_DIR .. "/FlatUI.toc", "rb"):read("*a"):gmatch("[^\r\n]+") do
+			for line in io.open(TOC.tocOf("ProcTriggers.lua"), "rb"):read("*a"):gmatch("[^\r\n]+") do
 				if line:match("%.lua$") then
 					order[#order + 1] = line
 				end
@@ -97831,7 +97901,7 @@ TOC.guard(function()
 			end
 			return false
 		end)())
-		local text = io.open(ADDON_DIR .. "/ProcTriggers.lua", "rb"):read("*a")
+		local text = io.open(TOC.path("ProcTriggers.lua"), "rb"):read("*a")
 		local banned = {}
 		for _, word in ipairs({ "\226\128\148", "delve", "leverage", "robust", "seamless" }) do
 			if text:find(word, 1, true) then
@@ -102488,15 +102558,15 @@ TOC.guard(function()
 			calls[#calls + 1] = key .. "," .. kind
 			return true
 		end
-		loadWithEnv(ADDON_DIR .. "/TrackerMarks.lua", W.env)("FlatUI", W.ns)
+		loadWithEnv(TOC.path("TrackerMarks.lua"), W.env)("FlatUI", W.ns)
 		check("bmarks: the editor is asked for the row mark, a boolean, once", #calls == 1 and calls[1] == "mark,bool", table.concat(calls, ";"))
 		W.ns.TrackerEditorRow = nil
-		check("bmarks: no editor, no error", pcall(loadWithEnv(ADDON_DIR .. "/TrackerMarks.lua", W.env), "FlatUI", W.ns))
-		check("bmarks: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerMarks.lua") ~= nil and loadfile(ADDON_DIR .. "/ActionBars.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil)
+		check("bmarks: no editor, no error", pcall(loadWithEnv(TOC.path("TrackerMarks.lua"), W.env), "FlatUI", W.ns))
+		check("bmarks: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerMarks.lua")) ~= nil and loadfile(TOC.path("ActionBars.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil)
 		check("bmarks: TrackerMarks.lua is loaded after TrackerKinds.lua, and after ActionBars.lua", (function()
 			local at = {}
 			for i, file in ipairs(FILES) do
-				at[file] = i
+				at[TOC.base(file)] = i
 			end
 			return at["TrackerMarks.lua"] == at["TrackerKinds.lua"] + 1 and at["TrackerMarks.lua"] > at["ActionBars.lua"]
 		end)())
@@ -103432,11 +103502,11 @@ TOC.guard(function()
 		Z.step(R, 0.5)
 		check("procs: a proc part that raises on three trackers is stopped alone, named in the status", has(R.status(), "procs stopped") and not has(R.status(), "Trackers: stopped"), R.line("Trackers"))
 		check("procs: and the buff tracker goes on: its icon is the buff, white", Z.parts(R, 4).icon.alpha == 1 and Z.parts(R, 4).icon.vertex[1] == 1 and Z.alpha(R, 4) == 1, tostring(Z.parts(R, 4).icon.alpha))
-		check("procs: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/Procs.lua") ~= nil and loadfile(ADDON_DIR .. "/ProcData.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil and loadfile(ADDON_DIR .. "/TrackerSlots.lua") ~= nil)
+		check("procs: the files compile, so each has at most 200 locals", loadfile(TOC.path("Procs.lua")) ~= nil and loadfile(ADDON_DIR .. "/ProcData.lua") ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil and loadfile(TOC.path("TrackerSlots.lua")) ~= nil)
 		check("procs: the TOC loads ProcData.lua and then Procs.lua right after TrackerMarks.lua", (function()
 			local at = {}
 			for i, name in ipairs(FILES) do
-				at[name] = i
+				at[TOC.base(name)] = i
 			end
 			return at["ProcData.lua"] == at["TrackerMarks.lua"] + 1 and at["Procs.lua"] == at["ProcData.lua"] + 1
 		end)())
@@ -103615,7 +103685,7 @@ TOC.guard(function()
 		if opts.colour then
 			ns.ProcColour = function() return opts.colour[1], opts.colour[2], opts.colour[3] end
 		end
-		loadWithEnv(ADDON_DIR .. "/ProcArt.lua", env)("FlatUI", ns)
+		loadWithEnv(TOC.path("ProcArt.lua"), env)("FlatUI", ns)
 		W.ns = ns
 		function W.endCombat()
 			W.combat = false
@@ -103953,11 +104023,11 @@ TOC.guard(function()
 		check("procart: ProcArt.lua is loaded after Procs.lua", (function()
 			local at = {}
 			for i, name in ipairs(FILES) do
-				at[name] = i
+				at[TOC.base(name)] = i
 			end
 			return at["ProcArt.lua"] ~= nil and at["Procs.lua"] ~= nil and at["ProcArt.lua"] == at["Procs.lua"] + 1
 		end)())
-		check("procart: ProcArt.lua compiles, so it has at most 200 locals", loadfile(ADDON_DIR .. "/ProcArt.lua") ~= nil)
+		check("procart: ProcArt.lua compiles, so it has at most 200 locals", loadfile(TOC.path("ProcArt.lua")) ~= nil)
 		local f = assert(io.open(ADDON_DIR .. "/Media/ProcArc.tga", "rb"))
 		local data = f:read("*a")
 		f:close()
@@ -104143,11 +104213,11 @@ TOC.guard(function()
 		end)() and (function()
 			local at = {}
 			for i, file in ipairs(FILES) do
-				at[file] = i
+				at[TOC.base(file)] = i
 			end
 			return at["ProcGlow.lua"] == at["ProcArt.lua"] + 1 and at["ProcGlow.lua"] > at["TrackerMarks.lua"] and at["ProcGlow.lua"] > at["ActionBars.lua"]
 		end)())
-		check("procglow: ProcGlow.lua compiles", loadfile(ADDON_DIR .. "/ProcGlow.lua") ~= nil)
+		check("procglow: ProcGlow.lua compiles", loadfile(TOC.path("ProcGlow.lua")) ~= nil)
 		clean(W, "procglow")
 	end)
 
@@ -105371,7 +105441,7 @@ TOC.guard(function()
 	function L.border(W, plate)
 		local holder
 		for _, f in ipairs(W.addonFrames) do
-			if f.parent == plate.healthBar and f.source == "HealthColour" then
+			if f.parent == plate.healthBar and f.source == "HealthColourPlates" then
 				holder = holder or f
 			end
 		end
@@ -106729,7 +106799,7 @@ TOC.guard(function()
 		and type(D.text.build) == "function" and type(D.text.draw) == "function" and type(D.scale.parts) == "table" and type(D.text.parts) == "table")
 	check("sdlook: SetupDrawLook.lua is listed in the TOC after Panel.lua", (function()
 		local at = {}
-		for i, name in ipairs(FILES) do at[name] = i end
+		for i, name in ipairs(FILES) do at[TOC.base(name)] = i end
 		return at["SetupDrawLook.lua"] ~= nil and at["Panel.lua"] ~= nil and at["SetupDrawLook.lua"] > at["Panel.lua"]
 	end)())
 
@@ -111599,7 +111669,7 @@ TOC.guard(function()
 			end
 		end
 		luac = luac or "luac5.4"
-		local allowed = { FlatUICharDB = true, FlatUIDB = true, SLASH_FLATUI1 = true, SLASH_FLATUIWAY1 = true, FlatUI_OnAddonCompartmentClick = true }
+		local allowed = { FlatUI = true, FlatUICharDB = true, FlatUIDB = true, SLASH_FLATUI1 = true, SLASH_FLATUIWAY1 = true, FlatUI_OnAddonCompartmentClick = true }
 		local extra, scanned = {}, 0
 		for _, file in ipairs(FILES) do
 			local pipe = io.popen(('%s -l -p "%s/%s" 2>&1'):format(luac, ADDON_DIR, file))
@@ -112587,8 +112657,8 @@ TOC.guard(function()
 			Own = {},
 			ClickPathReporter = function() end,
 		}
-		loadWithEnv(ADDON_DIR .. "/BarBlockLists.lua", env)("FlatUI", ns)
-		loadWithEnv(ADDON_DIR .. "/BarBlockButtons.lua", env)("FlatUI", ns)
+		loadWithEnv(TOC.path("BarBlockLists.lua"), env)("FlatUI", ns)
+		loadWithEnv(TOC.path("BarBlockButtons.lua"), env)("FlatUI", ns)
 		W.ns, W.env = ns, env
 		W.writer = W.writers and W.writers.buttons
 		if opts.inUse == nil and W.writer then
@@ -113268,11 +113338,11 @@ TOC.guard(function()
 		W.fire("ACTIONBAR_SHOWGRID")
 		A.step(W)
 		check("ablook: no hook is made with every part on", A.hooks(W) == 0, select(2, A.hooks(W)))
-		local handle = io.open(ADDON_DIR .. "/ActionBars.lua", "r")
+		local handle = io.open(TOC.path("ActionBars.lua"), "r")
 		local text = handle and handle:read("*a") or ""
 		if handle then handle:close() end
 		check("ablook: ActionBars.lua has no hooksecurefunc and no ns.Follow", text ~= "" and not text:find("hooksecurefunc", 1, true) and not text:find("ns.Follow", 1, true))
-		check("ablook: and compiles", loadfile(ADDON_DIR .. "/ActionBars.lua") ~= nil)
+		check("ablook: and compiles", loadfile(TOC.path("ActionBars.lua")) ~= nil)
 	end)
 end)
 TOC.guard(function()
@@ -113381,7 +113451,7 @@ TOC.guard(function()
 		check("abtext: the wizard step Button text is built, right after Action buttons, and holds every row", stepFound ~= nil and stepFound.step.built == true and W.ns.SETUP_STEPS[stepFound.index - 1].id == "ab-bars" and all
 			and stepFound.step.title == "Button text")
 		local order = {}
-		for line in io.lines(ADDON_DIR .. "/FlatUI.toc") do
+		for line in io.lines(TOC.tocOf("ButtonText.lua")) do
 			if line:match("%.lua%s*$") then order[#order + 1] = (line:gsub("%s+$", "")) end
 		end
 		local pos = {}
@@ -113892,10 +113962,10 @@ TOC.guard(function()
 
 	check("abstate: ButtonStates.lua is in the TOC right after Cooldowns.lua and its CooldownLooks.lua, and is not a module", (function()
 		for index, name in ipairs(FILES) do
-			if name == "Cooldowns.lua" then return FILES[index + 1] == "CooldownLooks.lua" and FILES[index + 2] == "ButtonStates.lua" end
+			if TOC.base(name) == "Cooldowns.lua" then return TOC.base(FILES[index + 1]) == "CooldownLooks.lua" and TOC.base(FILES[index + 2]) == "ButtonStates.lua" end
 		end
 		return false
-	end)() and loadfile(ADDON_DIR .. "/ButtonStates.lua") ~= nil)
+	end)() and loadfile(TOC.path("ButtonStates.lua")) ~= nil)
 	TOC.guard(function()
 		local W = K.world()
 		local defaults = { usableOwn = false, manaColour = "ff8080ff", unusableColour = "ff666666", rangeTint = false, rangeColour = "ffa32626", sweep = true, sweepOwn = false, sweepAlpha = 65, cdFont = "game", cdGrey = false }
@@ -114332,14 +114402,14 @@ TOC.guard(function()
 		end
 		check("abfx: the wizard has the step Glows and animations right after Button colours and cooldowns, built, with the seven settings", found ~= nil and steps[found - 1].id == "ab-colours" and steps[found].title == "Glows and animations"
 			and steps[found].area == "Action bars" and steps[found].built == true and #steps[found].rows == 7 and steps[found].rows[6][1] == "actionbars.aimAnim", tostring(found) .. " " .. tostring(found and #steps[found].rows))
-		local source = io.open(ADDON_DIR .. "/ButtonEffects.lua", "rb"):read("*a")
+		local source = io.open(TOC.path("ButtonEffects.lua"), "rb"):read("*a")
 		local listed = false
 		for _, key in ipairs(W.ns.MODULE_ORDER) do
 			listed = listed or key == "buttoneffects" or key == "effects"
 		end
 		check("abfx: it is no module", not source:find("ns.Register(", 1, true) and not listed)
 		local toc = {}
-		for line in io.open(ADDON_DIR .. "/FlatUI.toc", "rb"):read("*a"):gmatch("[^\r\n]+") do
+		for line in io.open(TOC.tocOf("ButtonEffects.lua"), "rb"):read("*a"):gmatch("[^\r\n]+") do
 			if line:match("%.lua$") then
 				toc[#toc + 1] = line
 			end
@@ -114350,7 +114420,7 @@ TOC.guard(function()
 				glow = i
 			end
 		end
-		check("abfx: ButtonEffects.lua compiles, and the TOC lists it right after ProcGlow.lua", loadfile(ADDON_DIR .. "/ButtonEffects.lua") ~= nil and glow ~= nil and toc[glow + 1] == "ButtonEffects.lua")
+		check("abfx: ButtonEffects.lua compiles, and the TOC lists it right after ProcGlow.lua", loadfile(TOC.path("ButtonEffects.lua")) ~= nil and glow ~= nil and toc[glow + 1] == "ButtonEffects.lua")
 	end)
 
 	TOC.guard(function()
@@ -116660,7 +116730,7 @@ TOC.guard(function()
 		check("ownpaint: no registration, no alert and no range switch", #never == 0, table.concat(never, ","))
 		check("ownpaint: nothing is written on a game frame, a twin or a bar", #W.gameWritesByAddon() == 0)
 		check("ownpaint: no method of the game's mixin is named in the file", (function()
-			local text = io.open(ADDON_DIR .. "/OwnPaint.lua", "rb"):read("*a")
+			local text = io.open(TOC.path("OwnPaint.lua"), "rb"):read("*a")
 			local code = text:gsub("%-%-[^\n]*", "")
 			for _, word in ipairs({ ":Update(", ":UpdateAction(", ":UpdateFlyout(", ":SetShowGrid(", "RegisterActionUIButton", "ShowAlert", "EnableActionRangeCheck", "hooksecurefunc" }) do
 				if code:find(word, 1, true) then return false, word end
@@ -117250,7 +117320,7 @@ TOC.guard(function()
 	TOC.guard(function()
 		local at = {}
 		for index, file in ipairs(FILES) do
-			at[file] = index
+			at[TOC.base(file)] = index
 		end
 		check("ownset: the TOC loads OwnBars.lua then OwnPaint.lua right after ActionBars.lua", at["ActionBars.lua"] ~= nil and at["OwnBars.lua"] == at["ActionBars.lua"] + 1 and at["OwnPaint.lua"] == at["OwnBars.lua"] + 1)
 		local changelog, description = slurp("CHANGELOG.md"), slurp("wiki/Action-bars.md")
@@ -117561,7 +117631,7 @@ TOC.guard(function()
 		check("xpown: parking: no size, scale, place, parent, shown state, hook or unregistering of the addon's own on the manager, the containers, the bars, the pip or the frame picture",
 			H.X.n == 0 and clean(H), H.X.n .. " " .. table.concat(H.X.log, ","):sub(1, 200))
 		local text = ""
-		local handle = io.open(ADDON_DIR .. "/XpBar.lua", "rb")
+		local handle = io.open(TOC.path("XpBar.lua"), "rb")
 		if handle then
 			text = handle:read("*a")
 			handle:close()
@@ -118858,7 +118928,7 @@ TOC.guard(function()
 		local W = MB.world(1894, MB.names(3))
 		check("addon buttons: the row is a choice with the default Column beside the map, and its callback is there", W.ns.Get("hud.addonButtons") == "edge" and type(W.ns.MapButtonsChanged) == "function")
 		local order = {}
-		for line in io.lines(ADDON_DIR .. "/FlatUI.toc") do
+		for line in io.lines(TOC.tocOf("MapButtons.lua")) do
 			if line:match("%.lua%s*$") then order[#order + 1] = (line:gsub("%s+$", "")) end
 		end
 		local pos = {}
@@ -120276,7 +120346,7 @@ TOC.guard(function()
 		local HOOK = 'ns.FollowTable(_G.C_Container, "SplitContainerItem", Splitting)'
 		local found, scanned = {}, 0
 		for _, file in ipairs(FILES) do
-			if not LEFT[file] then
+			if not LEFT[TOC.base(file)] then
 				local handle = io.open(ADDON_DIR .. "/" .. file, "rb")
 				local text = handle and handle:read("*a") or ""
 				if handle then
@@ -121861,7 +121931,7 @@ TOC.guard(function()
 	D.env.UnitClassBase = function(u) return u == "nameplate1" and P.class or "WARLOCK" end
 	D.env.UnitReaction = function() return 2 end
 	D.env.UnitIsTapDenied = function() return false end
-	local chunk = assert(loadfile(ADDON_DIR .. "/PlatePaint.lua", "t", D.env))
+	local chunk = assert(loadfile(TOC.path("PlatePaint.lua"), "t", D.env))
 	chunk("FlatUI", P.sandbox)
 	function P.paint(class, r, gg, b)
 		P.class, P.got = class, nil
@@ -122957,7 +123027,7 @@ TOC.guard(function()
 	WK.step(T, 0.5)
 	check("warlock: and Stop hides them", T.WL.Panel.goal == 0 and not T.rawOf[T.WL.Shards.sample].shown and not T.rawOf[T.WL.Panel.popSample].shown)
 
-	local licence = io.open(ADDON_DIR .. "/Licences/DoesItDie.txt")
+	local licence = io.open(ADDON_DIR .. "/../FlatUI_Warlock/Licences/DoesItDie.txt")
 	local body = licence and licence:read("*a") or ""
 	if licence then
 		licence:close()

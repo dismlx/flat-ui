@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Flat UI: Group tools
+## Notes: Ready check and pull timer buttons for your group.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_GroupTools.lua
+GroupTools.lua

@@ -26,6 +26,37 @@ local function Whole(value)
 	return ns.Finite(value) and value > 0 and value % 1 == 0
 end
 
+function E.Placer()
+	if type(PlaceAction) == "function" then
+		return PlaceAction
+	elseif type(C_ActionBar) == "table" and type(C_ActionBar.PutActionInSlot) == "function" then
+		return C_ActionBar.PutActionInSlot
+	end
+	return nil
+end
+
+function E.CursorBusy()
+	if type(GetCursorInfo) ~= "function" then
+		return true
+	end
+	local ok, kind = pcall(GetCursorInfo)
+	if not ok or ns.IsSecret(kind) or kind ~= nil then
+		return true
+	end
+	return E.Ask(CursorHasItem) == true or E.Ask(CursorHasSpell) == true
+end
+
+function E.PickupSpell(item)
+	if type(C_Spell) == "table" and type(C_Spell.PickupSpell) == "function" then
+		return E.Call(C_Spell.PickupSpell, item.new)
+	elseif type(PickupSpell) == "function" then
+		return E.Call(PickupSpell, item.new)
+	elseif type(C_SpellBook) == "table" and type(C_SpellBook.PickupSpellBookItem) == "function" and Whole(item.bookSlot) then
+		return E.Call(C_SpellBook.PickupSpellBookItem, item.bookSlot, Enum.SpellBookSpellBank.Player)
+	end
+	return false
+end
+
 local function Using(profile)
 	local name = ns.Profile()
 	return type(profile) == "table" and type(profile.label) == "string" and type(name) == "string" and not ns.IsSecret(name)
@@ -243,7 +274,7 @@ end
 local function Spares(look)
 	local list = {}
 	for _, bar in ipairs(SPARE) do
-		local hidden = ns.Get("hide.enabled") ~= false and ns.Get("hide." .. bar.key) == true
+		local hidden = ns.Installed("hide") and ns.Get("hide.enabled") ~= false and ns.Get("hide." .. bar.key) == true
 		if not hidden and E.Shown(_G[bar.frame]) then
 			for index = 1, WIDTH do
 				local slot = ButtonSlot(bar.button, bar.first, index)

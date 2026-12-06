@@ -1,0 +1,14 @@
+<Bindings>
+	<Binding name="CLICK FlatUIConsumeButton1:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIConsumeButton2:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIConsumeButton3:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIConsumeButton4:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIConsumeButton5:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIConsumeButton6:LeftButton" category="Flat UI">
+	</Binding>
+</Bindings>

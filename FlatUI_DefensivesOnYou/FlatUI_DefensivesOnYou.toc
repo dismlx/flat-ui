@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Flat UI: Defensives on you
+## Notes: Icons for the defensive cooldowns on you.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_DefensivesOnYou.lua
+Defensives.lua

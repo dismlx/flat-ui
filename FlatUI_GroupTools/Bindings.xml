@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="CLICK FlatUIGroupReady:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIGroupPull:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIGroupPull:RightButton" category="Flat UI">
+	</Binding>
+</Bindings>

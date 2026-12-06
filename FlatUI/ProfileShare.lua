@@ -62,7 +62,7 @@ end
 function Share.Modules()
 	local list = {}
 	for _, page in ipairs(type(ns.PAGES) == "table" and ns.PAGES or {}) do
-		if not page.parent and not page.owner and type(page.key) == "string" and type(page.label) == "string" then
+		if not page.parent and not page.owner and type(page.key) == "string" and type(page.label) == "string" and ns.Installed(page.key) then
 			list[#list + 1] = { key = page.key, label = type(page.moduleLabel) == "string" and page.moduleLabel or page.label }
 		end
 	end

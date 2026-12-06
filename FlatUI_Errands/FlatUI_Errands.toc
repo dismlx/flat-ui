@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Flat UI: Errands
+## Notes: Help with vendors, loot, trainers, quests and other errands.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_Errands.lua
+ErrandsModule.lua
+ErrandsMerchant.lua
+ErrandsLoot.lua
+ErrandsTrainer.lua
+ErrandsPopups.lua
+ErrandsSocial.lua
+ErrandsQuests.lua
+ErrandsRanks.lua
+ErrandsLevelling.lua
+ErrandsNavigation.lua
+ErrandsBulkBuy.lua

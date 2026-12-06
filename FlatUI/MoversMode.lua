@@ -1639,7 +1639,7 @@ local function Entries()
 	local H, listed = ns.HideFrames, {}
 	for _, name in ipairs(names) do
 		local info = kit.Describe(name)
-		if info and (filter == "" or info.label:lower():find(filter, 1, true)) then
+		if info and (info.owner == nil or ns.Installed(info.owner)) and (filter == "" or info.label:lower():find(filter, 1, true)) then
 			local key = H and H.Key(name)
 			local hidden = key ~= nil and H.Hidden(key)
 			local list = groups[hidden and "Hidden" or GroupOf(info)]

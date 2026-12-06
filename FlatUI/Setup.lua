@@ -37,6 +37,21 @@ for number, step in ipairs(STEPS) do
 	end
 end
 
+function S.KeepInstalled()
+	for index = #S.built, 1, -1 do
+		S.built[index] = nil
+	end
+	for id in pairs(S.numberOf) do
+		S.numberOf[id] = nil
+	end
+	for number, step in ipairs(STEPS) do
+		if step.built and ns.StepInstalled(step) then
+			S.built[#S.built + 1] = number
+			S.numberOf[step.id] = number
+		end
+	end
+end
+
 S.where = {}
 for number, step in ipairs(STEPS) do
 	for index, row in ipairs(step.rows) do
@@ -2235,6 +2250,7 @@ function S.ShowOffer()
 end
 
 function ns.SetupLogin()
+	S.KeepInstalled()
 	if S.Touched then
 		S.Touched()
 	end
