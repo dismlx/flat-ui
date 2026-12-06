@@ -289,7 +289,7 @@ function Home.Modules(model)
 	local list = {}
 	for _, group in ipairs(Nav.Groups(model)) do
 		for _, entry in ipairs(group.entries) do
-			if not entry.partOf then
+			if not entry.partOf and not entry.gone then
 				list[#list + 1] = entry
 			end
 		end

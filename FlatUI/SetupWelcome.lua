@@ -87,6 +87,8 @@ function W.Setup()
 	W.OpenSetup()
 end
 
+W.RESTYLED = { { "actionbars", "action bars" }, { "windows", "windows" } }
+
 function W.Keep()
 	local game = ns.Get("setup.welcomeSkip") == "game"
 	if game then
@@ -99,7 +101,14 @@ function W.Keep()
 			W.line:SetText(tostring(why))
 			return
 		end
-		print(("Flat UI: using %s. Restyled action bars and windows change after /reload."):format(S.FindProfile(GAME) or GAME))
+		local restyled = {}
+		for _, part in ipairs(W.RESTYLED) do
+			if ns.Installed(part[1]) then
+				restyled[#restyled + 1] = part[2]
+			end
+		end
+		local after = #restyled > 0 and (" Restyled %s change after /reload."):format(table.concat(restyled, " and ")) or ""
+		print(("Flat UI: using %s.%s"):format(S.FindProfile(GAME) or GAME, after))
 	end
 	W.Done()
 	if game then
@@ -117,7 +126,7 @@ function W.ReloadBefore()
 	local before = {}
 	for _, page in ipairs(type(ns.PAGES) == "table" and ns.PAGES or {}) do
 		for _, item in ipairs(page) do
-			if item.path and item.reload and IsText(item.label) and not ns.RowUnsaved(item) then
+			if item.path and item.reload and IsText(item.label) and not ns.RowUnsaved(item) and ns.PathInstalled(item.path) then
 				before[item] = ns.Get(item.path)
 			end
 		end
@@ -589,14 +598,18 @@ end
 
 function W.LayoutStart(y)
 	W.title:SetText("Welcome to Flat UI")
-	W.line:SetText("Flat UI is on. Walk round your screen and pick how each part looks: six short stops, about two minutes.")
+	W.line:SetText("Flat UI is on. Walk round your screen and pick how each part looks: " .. ns.SetupStopsText() .. ", about two minutes.")
 	y = math.max(BAND_Y, y + Height(W.line, 30) + 4)
 	W.At(W.band, y)
 	W.band:Show()
-	W.caption:SetShown(W.Paint())
-	y = y + BAND_H + 6
-	W.At(W.caption, y)
-	y = y + 24
+	local painted = W.Paint()
+	W.band:SetShown(painted)
+	W.caption:SetShown(painted)
+	if painted then
+		y = y + BAND_H + 6
+		W.At(W.caption, y)
+		y = y + 24
+	end
 	W.keepText:SetText(ns.Get("setup.welcomeSkip") == "game" and "Use the game's look" or "Keep this look")
 	for index, button in ipairs({ W.setup, W.ready, W.keep }) do
 		W.At(button, y + (index - 1) * (kit.BUTTON + GAP))
@@ -616,7 +629,8 @@ function W.LayoutTiles(y)
 	end
 	local across = (INNER - 2 * TILE_GAP) / 3
 	local scale = across / CARD_W
-	local picture = math.floor(CARD_H * scale + 0.5)
+	local pictured = not (D and type(D.CardShows) == "function") or D.CardShows()
+	local picture = pictured and math.floor(CARD_H * scale + 0.5) or 0
 	local high = picture + TEXT_H
 	local pick, using, db = S.Recommend(), ns.Profile(), ns.Account()
 	for index, entry in ipairs(W.tiles) do
@@ -629,6 +643,7 @@ function W.LayoutTiles(y)
 		entry.frame:SetSize(across, high)
 		W.At(entry.frame, y + math.floor((index - 1) / 3) * (high + TILE_GAP), PAD + ((index - 1) % 3) * (across + TILE_GAP))
 		entry.card.frame:SetScale(scale)
+		entry.card.frame:SetShown(pictured)
 		entry.name:ClearAllPoints()
 		entry.name:SetPoint("TOPLEFT", entry.frame, "TOPLEFT", 8, -(picture + 4))
 		entry.line:ClearAllPoints()

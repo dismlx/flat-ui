@@ -474,7 +474,7 @@ function S.ReloadLines()
 	local lines = {}
 	for _, page in ipairs(ns.PAGES) do
 		for _, item in ipairs(page) do
-			if item.path and item.reload and IsText(item.label) and not ns.RowUnsaved(item) then
+			if item.path and item.reload and IsText(item.label) and not ns.RowUnsaved(item) and ns.PathInstalled(item.path) then
 				local now, later = ns.Get(item.path), S.Value(item.path)
 				if item.reload == "off" and now == true and later == false or item.reload == "change" and now ~= later then
 					lines[#lines + 1] = { item.label, item.reload }
@@ -681,8 +681,9 @@ function S.StepView(number)
 	if view then
 		return view
 	end
-	local scroller = kit.Scroller(S.right, kit.RIGHT_W, PAGE_H)
-	scroller.frame:SetPoint("TOPLEFT", S.right, "TOPLEFT", 0, -PAGE_Y)
+	local drawn = ns.SetupDraw.Has(STEPS[number].draw)
+	local scroller = kit.Scroller(S.right, kit.RIGHT_W, drawn and PAGE_H or PAGE_H + DRAW_H)
+	scroller.frame:SetPoint("TOPLEFT", S.right, "TOPLEFT", 0, drawn and -PAGE_Y or -kit.HEADER)
 	view = { scroller = scroller, step = number }
 	view.rows = S.BuildRows(number, scroller)
 	local more, text = kit.Button(scroller.child, "Show all", 150, function()
@@ -1239,6 +1240,14 @@ function S.LayoutMap()
 		S.boxes[index].id = nil
 		S.boxes[index].frame:Hide()
 	end
+	local mapped = used > 0
+	if mapped ~= S.map:IsShown() then
+		local top = mapped and LIST_Y or 10
+		S.map:SetShown(mapped)
+		S.listScroller.frame:ClearAllPoints()
+		S.listScroller.frame:SetPoint("TOPLEFT", S.map:GetParent(), "TOPLEFT", 0, -top)
+		S.listScroller.Resize(kit.LEFT - 1, kit.HEIGHT - kit.TITLE - kit.STRIP - top - 8)
+	end
 end
 
 function S.ReadMap(force)
@@ -1443,7 +1452,7 @@ function S.Show()
 	for _, other in pairs(S.views) do
 		other.scroller.frame:Hide()
 	end
-	S.band:SetShown(screen.kind == "page")
+	S.band:SetShown(screen.kind == "page" and ns.SetupDraw.Has(STEPS[screen.number].draw))
 	if screen.kind == "page" then
 		S.Walk("Hide")
 		local view = S.StepView(screen.number)

@@ -547,7 +547,7 @@ local function PlateWanted(entry)
 	if bar == nil or not ns.Enabled(KEY) or not Opt("plate") or not Opt(entry[2]) or ns.Forbidden(bar) then
 		return false
 	end
-	if type(ns.MoverHeld) == "function" and ns.Get("barblock.background") and ns.MoverHeld(entry[1]).held then
+	if type(ns.MoverHeld) == "function" and ns.Installed("barblock") and ns.Get("barblock.background") and ns.MoverHeld(entry[1]).held then
 		return false
 	end
 	return true

@@ -1807,11 +1807,13 @@ local function BuildModel()
 	local model = { pages = {}, byKey = {} }
 	for index, page in ipairs(ns.PAGES) do
 		if index == 1 or ns.PageHasRows(page, true) then
-			local entry = { key = page.key, label = page.label, parent = page.parent, page = page, sections = {} }
 			local gone = not ns.Installed(page.owner or page.switch or page.key)
-			for _, item in ipairs(page) do
+			local entry = { key = page.key, label = page.label, parent = page.parent, page = page, sections = {}, gone = gone or nil }
+			for at, item in ipairs(page) do
 				if item.section then
-					entry.sections[#entry.sections + 1] = item.section
+					if ns.SectionShown(page, at) then
+						entry.sections[#entry.sections + 1] = item.section
+					end
 				elseif item.key == "enabled" and item.kind == "bool" and not item.page and not entry.switchItem and not gone then
 					entry.switchItem = item
 				end
@@ -1841,11 +1843,13 @@ local function BuildView(entry)
 	local y = 8
 	for index, item in ipairs(entry.page) do
 		if item.section then
-			view.sections[#view.sections + 1] = y
-			if cards then
-				y = cards.Section(item, y, entry.page, index)
-			else
-				y = Header(scroller.child, item.section, y)
+			if ns.SectionShown(entry.page, index) then
+				view.sections[#view.sections + 1] = y
+				if cards then
+					y = cards.Section(item, y, entry.page, index)
+				else
+					y = Header(scroller.child, item.section, y)
+				end
 			end
 		elseif item == entry.switchItem and not entry.parent then
 		elseif item.kind == "entries" then
@@ -2070,8 +2074,9 @@ local function BuildProfiles()
 		copy:SetPoint("LEFT", row.frame, "LEFT", CONTROL + FIELD + 10 + SMALL + 8, 0)
 		row.Hover(copy)
 		if type(ns.OpenSetup) == "function" then
-			row = Row("Setup", "Set up my screen walks round your screen in six short stops and saves what you pick. Ready-made looks shows finished "
-				.. "profiles; a click puts one in use.")
+			local stops = Call("SetupStopsText")
+			row = Row("Setup", "Set up my screen walks round your screen in " .. (IsText(stops) and stops ~= "" and stops or "six short stops")
+				.. " and saves what you pick. Ready-made looks shows finished profiles; a click puts one in use.")
 			local start, text = Button(row.frame, "Set up my screen", 170, function()
 				Call("OpenSetup")
 			end)

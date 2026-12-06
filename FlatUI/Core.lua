@@ -30,7 +30,12 @@ local READERS = {
 }
 
 local CORE_READS = { ["windows.theme"] = true, ["windows.palette"] = true, ["windows.opacity"] = true, ["windows.panel"] = true, ["windows.accent"] = true,
-	["windows.crop"] = true, ["windows.titleOwn"] = true, ["windows.titleColour"] = true }
+	["windows.crop"] = true, ["windows.titleOwn"] = true, ["windows.titleColour"] = true,
+	["unitframes.numberStyle"] = "nameplates", ["trackers.ammoMin"] = "datapanels", ["trackers.thrownMin"] = "datapanels",
+	["castbars.castColour"] = { "actionbars", "hud" }, ["castbars.channelColour"] = { "actionbars", "hud" }, ["castbars.interruptedColour"] = "actionbars",
+	["castbars.craftColour"] = "hud", ["hud.hitTableTip"] = "chat", ["hud.hitTableTipCtrl"] = "chat", ["hud.hitTableTipHint"] = "chat",
+	["hud.hitTableTipSize"] = "chat", ["hud.hitTableSpecial"] = "chat", ["hud.hitTableFacing"] = "chat", ["hud.hitTableLines"] = { "chat", "windows" },
+	["hud.hitTableRules"] = { "chat", "windows" }, ["hud.durationColour"] = "unitframes", ["ownbuffs.barTexture"] = "defensives" }
 local MODULE_KEYS = {}
 for moduleIndex = 1, #MODULE_ORDER do
 	MODULE_KEYS[MODULE_ORDER[moduleIndex]] = true
@@ -79,15 +84,9 @@ end
 
 function ns.StepInstalled(step)
 	local rows = type(step) == "table" and step.rows or nil
-	if type(rows) ~= "table" or #rows == 0 then
-		return true
-	end
-	for _, row in ipairs(rows) do
-		if type(row) == "table" and ns.PathInstalled(row[1]) then
-			return true
-		end
-	end
-	return false
+	local first = type(rows) == "table" and type(rows[1]) == "table" and rows[1][1] or nil
+	local key = type(first) == "string" and first:match("^([^.]+)%.") or nil
+	return key == nil or ns.Installed(key)
 end
 
 function ns.ModuleLabel(key)
@@ -96,7 +95,7 @@ function ns.ModuleLabel(key)
 	end
 	for _, page in ipairs(type(ns.PAGES) == "table" and ns.PAGES or {}) do
 		if page.key == key then
-			return page.moduleLabel or page.label or key
+			return page.statusLabel or page.moduleLabel or page.label or key
 		end
 	end
 	return key
@@ -874,7 +873,13 @@ function ns.RowShown(path)
 		return false
 	end
 	if not ns.PathInstalled(path) then
-		return false
+		local reads, read = CORE_READS[path], false
+		for _, reader in ipairs(type(reads) == "table" and reads or { reads }) do
+			read = read or ns.Installed(reader)
+		end
+		if not read then
+			return false
+		end
 	end
 	if def and def.cvar then
 		return CVarText(def.cvar) ~= nil
@@ -886,6 +891,19 @@ function ns.PageHasRows(page, panel)
 	local here = ns.Installed(page.owner or page.switch or page.key)
 	for _, item in ipairs(page) do
 		if (item.key and (item.path == nil or ns.RowShown(item.path))) or (panel == true and here and item.kind == "entries") then
+			return true
+		end
+	end
+	return false
+end
+
+function ns.SectionShown(page, index)
+	local here = ns.Installed(page.owner or page.switch or page.key)
+	for at = index + 1, #page do
+		local item = page[at]
+		if item.section then
+			return false
+		elseif (item.key and (item.path == nil or ns.RowShown(item.path))) or (here and item.kind == "entries") then
 			return true
 		end
 	end
@@ -2685,18 +2703,22 @@ end
 
 function ns.FlatAddons()
 	local list = { ADDON_NAME }
-	if type(C_AddOns) ~= "table" or type(C_AddOns.GetNumAddOns) ~= "function" or type(C_AddOns.GetAddOnInfo) ~= "function"
-		or type(C_AddOns.IsAddOnLoaded) ~= "function" then
+	local addOns = rawget(_G, "C_AddOns")
+	addOns = type(addOns) == "table" and not IsSecret(addOns) and addOns or {}
+	local GetNum = type(addOns.GetNumAddOns) == "function" and addOns.GetNumAddOns or rawget(_G, "GetNumAddOns")
+	local GetInfo = type(addOns.GetAddOnInfo) == "function" and addOns.GetAddOnInfo or rawget(_G, "GetAddOnInfo")
+	local IsLoaded = type(addOns.IsAddOnLoaded) == "function" and addOns.IsAddOnLoaded or rawget(_G, "IsAddOnLoaded")
+	if type(GetNum) ~= "function" or type(GetInfo) ~= "function" or type(IsLoaded) ~= "function" then
 		return list
 	end
-	local ok, count = pcall(C_AddOns.GetNumAddOns)
+	local ok, count = pcall(GetNum)
 	if not ok or IsSecret(count) or not Finite(count) then
 		return list
 	end
 	for index = 1, count do
-		local got, name = pcall(C_AddOns.GetAddOnInfo, index)
+		local got, name = pcall(GetInfo, index)
 		if got and not IsSecret(name) and type(name) == "string" and name:find("^FlatUI_") then
-			local fine, loaded = pcall(C_AddOns.IsAddOnLoaded, name)
+			local fine, loaded = pcall(IsLoaded, name)
 			if fine and not IsSecret(loaded) and loaded then
 				list[#list + 1] = name
 			end
@@ -4348,7 +4370,16 @@ SlashCmdList["FLATUI"] = function(msg)
 		print("/flatui status - what is styled, and any error")
 		print("/flatui profile - the profile in use and the others")
 		print("/flatui profile Name - switch to a profile; in a fight it switches as the fight ends")
-		print("/flatui setup - walk round your screen in six short stops")
+		local stops = "six short stops"
+		if type(ns.SetupStopsText) == "function" then
+			local ok, said = pcall(ns.SetupStopsText)
+			if not ok then
+				geterrorhandler()(said)
+			elseif IsText(said) and said ~= "" then
+				stops = said
+			end
+		end
+		print("/flatui setup - walk round your screen in " .. stops)
 		print("/flatui profiles - the ready-made looks; a click puts one in use")
 		print("/flatui welcome - the welcome screen")
 		print("/flatui new - what changed in this version; /flatui new <version> shows that version (changes works too)")

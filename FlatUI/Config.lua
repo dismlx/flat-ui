@@ -3985,7 +3985,7 @@ ns.PAGES = {
 			choices = { { "game", "Where the game puts it" }, { "aboveRight", "Above, right" }, { "aboveLeft", "Above, left" } } },
 	},
 	{
-		key = "tooltip", label = "Tooltip position",
+		key = "tooltip", label = "Tooltip position", statusLabel = "Tooltip",
 		{ key = "enabled", kind = "bool", default = true, label = "Place the tooltip" },
 		{ key = "mode", kind = "choice", default = "cursor", label = "Position", tip = "The Tooltip handle shows with /flatui move while Fixed is chosen.",
 			choices = { { "cursor", "At the cursor" }, { "fixed", "Fixed" } } },
