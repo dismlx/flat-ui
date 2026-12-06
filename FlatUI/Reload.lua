@@ -327,7 +327,6 @@ local function TaintBuild()
 	ns.Own[box] = true
 	box:SetSize(380, 124)
 	box:SetFrameStrata("DIALOG")
-	box:SetPoint("CENTER", UIParent, "CENTER", 0, 140)
 	box:EnableMouse(true)
 	local outline = ns.Outline(box, box, true)
 	local r, g, b = TaintShade(0.06)
@@ -414,6 +413,22 @@ local function TaintBuild()
 	return box
 end
 
+local function TaintPlace()
+	if not taintBox or InCombatLockdown() then
+		return
+	end
+	local x, y
+	if type(ns.MoverSpot) == "function" then
+		x, y = ns.MoverSpot("FlatUITaintLog", "CENTER")
+	end
+	taintBox:ClearAllPoints()
+	if ns.Finite(x) and ns.Finite(y) then
+		taintBox:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+	else
+		taintBox:SetPoint("CENTER", UIParent, "CENTER", 0, 140)
+	end
+end
+
 local function TaintShow()
 	if taint.ignored or InCombatLockdown() then
 		return
@@ -425,6 +440,7 @@ local function TaintShow()
 		end
 		taintBox = box
 	end
+	TaintPlace()
 	TaintAttach()
 	taintBox:Show()
 	taint.shown = true
@@ -466,6 +482,14 @@ function ns.TaintReminder()
 	taint.wanted = true
 	TaintWatch()
 	TaintShow()
+end
+
+function ns.TaintBoxShown()
+	return taintBox ~= nil and not taint.ignored
+end
+
+function ns.TaintBoxMoved()
+	ns.OutOfCombat(TaintPlace)
 end
 
 local NOTICE = { name = "FlatUIReloadNotice", width = 520, height = 52, y = -40, reload = 80, undo = 60, later = 64, chars = 64, every = 0.25,

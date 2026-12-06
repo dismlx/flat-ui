@@ -175,6 +175,7 @@ barblock.ownGap	0.4.82
 barblock.ownGap2	0.5.27
 barblock.ownGap3	0.5.27
 barblock.perRow	0.4.82
+barblock.petBar	0.5.64
 barblock.showEmpty	0.4.82
 barblock.size	0.4.82
 barblock.spacing	0.4.82
@@ -358,6 +359,7 @@ chat.mentions	0.5.36
 chat.nameClass	0.4.82
 chat.opacity	0.4.82
 chat.outline	0.4.82
+chat.procRates	0.5.64
 chat.quality	0.4.82
 chat.raidMarker	0.5.49
 chat.restore	0.5.9
@@ -832,6 +834,12 @@ general.scale	0.4.82
 general.scaleBelow	0.4.82
 general.scaleOn	0.4.82
 general.scaleSmall	0.4.82
+general.selfSparkle	0.5.64
+general.selfSparkleAmount	0.5.64
+general.selfSparkleColour	0.5.64
+general.selfSparkleFit	0.5.64
+general.selfSparklePlace	0.5.64
+general.selfSparkleSize	0.5.64
 general.sparkleGlow	0.5.14
 general.sparkleGlowColour	0.5.33
 general.sparkleGlowSize	0.5.44
@@ -1097,11 +1105,15 @@ movers.dragFrom	0.4.82
 movers.dragKey	0.4.82
 movers.editMode	0.4.82
 movers.enabled	0.4.82
+movers.follow	0.5.64
 movers.grip	0.4.82
 movers.keep	0.4.82
 movers.keepSpots	0.4.82
 movers.layoutText	0.4.82
 movers.leaveOthers	0.5.57
+movers.meterHeight	0.5.64
+movers.meterOwn	0.5.64
+movers.meterWidth	0.5.64
 movers.middleLine	0.4.82
 movers.presetLayout	0.4.82
 movers.resetWindows	0.4.82
@@ -1109,6 +1121,8 @@ movers.sizeScope	0.4.82
 movers.snap	0.4.82
 movers.systems	0.4.82
 movers.titles	0.4.82
+movers.trackerHeight	0.5.64
+movers.trackerOwn	0.5.64
 movers.windowSize	0.4.82
 nameplates.absorbs	0.4.82
 nameplates.aggroTarget	0.5.9
@@ -1513,6 +1527,7 @@ trackers.artAlpha	0.4.82
 trackers.artSize	0.4.82
 trackers.artStacks	0.5.49
 trackers.artTime	0.5.49
+trackers.artX	0.5.64
 trackers.artY	0.4.82
 trackers.barFill	0.4.82
 trackers.barHeight	0.4.82

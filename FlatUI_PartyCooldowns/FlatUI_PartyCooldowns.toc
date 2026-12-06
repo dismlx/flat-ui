@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Flat UI: Party cooldowns
+## Notes: Your party's cooldowns beside their frames.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_PartyCooldowns.lua
+PartyCooldowns.lua
+PartySync.lua

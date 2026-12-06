@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Flat UI: Cooldowns
+## Notes: Cooldown text on buttons and the row of cooldown icons.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_Cooldowns.lua
+Cooldowns.lua
+CooldownLooks.lua

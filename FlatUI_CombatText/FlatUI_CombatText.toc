@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Flat UI: Combat text
+## Notes: Flat UI's own combat text, with its cues for avoids, pets and announcements.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_CombatText.lua
+CombatBurst.lua
+CombatText.lua
+ScrollText.lua
+CombatCues.lua
+PetCues.lua
+AvoidAnnounce.lua

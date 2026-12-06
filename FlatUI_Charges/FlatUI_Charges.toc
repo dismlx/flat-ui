@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Flat UI: Charges
+## Notes: A bar of your buffs with charges and stacks.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_Charges.lua
+ChargesLook.lua
+ChargesBar.lua
+ChargesGame.lua
+Charges.lua

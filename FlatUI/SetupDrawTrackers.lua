@@ -605,8 +605,8 @@ end
 local function DrawTracker(s, stage)
 	local read = ns.Get
 	local only = type(stage.section) == "string" and stage.section or nil
-	local showTrackers = read("trackers.enabled") == true and only ~= "defensives"
-	local showDefensives = read("defensives.enabled") == true and read("defensives.place") ~= "off" and only ~= "trackers"
+	local showTrackers = ns.Installed("trackers") and read("trackers.enabled") == true and only ~= "defensives"
+	local showDefensives = ns.Installed("defensives") and read("defensives.enabled") == true and read("defensives.place") ~= "off" and only ~= "trackers"
 	U.Show(s.trackers, showTrackers)
 	U.Show(s.defensives.frame, showDefensives)
 	local left, tall = PAD, 0
@@ -802,6 +802,7 @@ local function BuildProc(stage)
 	s.parts["trackers.art"] = s.pieces[1]
 	s.parts["trackers.artSize"] = s.pieces[1]
 	s.parts["trackers.artAlpha"] = s.holder
+	s.parts["trackers.artX"] = s.holder
 	s.parts["trackers.artY"] = s.holder
 	s.parts["trackers.procColour"] = s.pieces[1]
 	s.parts["trackers.glow"] = s.glow
@@ -812,9 +813,9 @@ end
 local function DrawProc(s)
 	local read = ns.Get
 	local r, g, b = U.ProcColour()
-	local art, glow = read("trackers.art") == true, read("trackers.glow") == true
+	local art, glow = read("trackers.art") == true, ns.Installed("actionbars") and read("trackers.glow") == true
 	local scale = read("trackers.artSize") / 100
-	U.At(s.holder, "CENTER", s.scene, "CENTER", 0, read("trackers.artY"))
+	U.At(s.holder, "CENTER", s.scene, "CENTER", read("trackers.artX"), read("trackers.artY"))
 	s.holder:SetAlpha(read("trackers.artAlpha") / 100)
 	local w, h = PROC.short * scale, PROC.long * scale
 	U.At(s.pieces[1], "RIGHT", s.holder, "LEFT", 0, 0)
@@ -1229,7 +1230,7 @@ local function BuildEnemy(stage)
 	local s = { root = Root(stage), parts = {} }
 	s.plate = U.Frame(s.root)
 	s.plate:SetSize(PLATE_W, PLATE_H)
-	s.plateOutline = ns.SetOutlineArea(ns.Outline(s.plate, s.plate), "nameplates")
+	s.plateOutline = ns.SetOutlineArea(ns.Outline(s.plate, s.plate), ns.Installed("nameplates") and "nameplates" or nil)
 	s.plateFill = U.Tex(s.plate, "ARTWORK", 0)
 	s.plateFill:SetAllPoints(s.plate)
 	s.plateFill:SetColorTexture(0.77, 0.23, 0.23, 1)

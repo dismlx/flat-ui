@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Flat UI: Quest lines
+## Notes: Follows long quest lines step by step.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_QuestLines.lua
+QuestLinesData.lua
+QuestLines.lua
+QuestLinesCard.lua
+QuestLinesWindow.lua

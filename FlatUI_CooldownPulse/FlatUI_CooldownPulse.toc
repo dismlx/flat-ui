@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Flat UI: Cooldown pulse
+## Notes: Shows an icon in the middle of the screen when a spell or item is ready again.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_CooldownPulse.lua
+Pulse.lua

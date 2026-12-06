@@ -1,5 +1,7 @@
 Every Flat UI command starts with `/flatui`, apart from `/way`. The tables below group them by area, each with a link to the guide for that area. `/flatui help` (or `/flatui ?`) lists the commands in chat, and words that are no command open the options window with those words in **Search**.
 
+A part of Flat UI you left out takes its commands with it: `/flatui help` does not list them, a command such as `/flatui bags` says the part is not installed, and the others open **Search** as other words do.
+
 Where a command takes a spell or an item, you can usually type its name or ID, or shift-click it into the chat box.
 
 ## Options, setup and help
@@ -9,7 +11,7 @@ Guide: [Getting started](Getting-started)
 | Command | What it does |
 | --- | --- |
 | `/flatui` | Opens or closes the options window. In a fight, before the window was first opened, it opens as the fight ends. |
-| `/flatui setup` | Walks round your screen in six short stops and saves what you pick. It continues a setup you left. |
+| `/flatui setup` | Walks round your screen in six short stops, fewer with a part left out, and saves what you pick. It continues a setup you left. |
 | `/flatui welcome` | Opens the welcome screen |
 | `/flatui new` (or `/flatui changes`) | Opens **What's new** on the newest version that has notes |
 | `/flatui new 0.5.45` | Opens **What's new** on that version, if it is one of the newest six. The window's "<" and ">" buttons step through the others. |
@@ -344,7 +346,7 @@ Guide: [Troubleshooting](Troubleshooting)
 
 | Command | What it does |
 | --- | --- |
-| `/flatui status` | Says what is styled, and any error |
+| `/flatui status` | Says what is styled, and any error, and which parts are not installed |
 | `/flatui check` | Says what the game shows and hides from add-ons where you stand |
 | `/flatui check last` | Prints the lines of the last check again |
 | `/flatui taint` | Checks the click path of the action buttons, and the frames and settings the game reads around it, for values an add-on changed |

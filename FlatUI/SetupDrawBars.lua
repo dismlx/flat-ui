@@ -114,7 +114,7 @@ local function Look()
 	local hr, hg, hb = ns.Colour(AREA .. ".hoverColour")
 	local pr, pg, pb = ns.Colour(AREA .. ".pressedColour")
 	local cr, cg, cb = ns.Colour(AREA .. ".checkedColour")
-	return { enabled = ns.Get(AREA .. ".enabled") == true, square = ns.Get(AREA .. ".square") == true, crop = ns.Get(AREA .. ".crop"),
+	return { enabled = ns.Installed(AREA) and ns.Get(AREA .. ".enabled") == true, square = ns.Get(AREA .. ".square") == true, crop = ns.Get(AREA .. ".crop"),
 		backdrop = ns.Get(AREA .. ".backdrop") == true, tints = ns.Get(AREA .. ".tints") == true, border = ns.Get(AREA .. ".border") == true,
 		empty = ns.Get(AREA .. ".empty"), emptyAlpha = ns.Get(AREA .. ".emptyAlpha"),
 		states = { hover = { hr, hg, hb, 0.2 }, pressed = { pr, pg, pb, 0.25 }, checked = { cr, cg, cb, 0.3 } } }
@@ -273,7 +273,7 @@ local function NewXp(inst)
 	xp.fill = Tex(xp.frame, "ARTWORK", 0)
 	xp.fill:SetPoint("TOPLEFT", xp.frame, "TOPLEFT", 0, 0)
 	xp.fill:SetPoint("BOTTOMLEFT", xp.frame, "BOTTOMLEFT", 0, 0)
-	xp.outline = Outlined(inst, ns.SetOutlineArea(ns.Outline(xp.frame, xp.frame), "hud"))
+	xp.outline = Outlined(inst, ns.SetOutlineArea(ns.Outline(xp.frame, xp.frame), ns.Installed("hud") and "hud" or nil))
 	xp.label = Text(inst.labels, "GameFontHighlightSmall")
 	xp.label:SetPoint("CENTER", xp.frame, "CENTER", 0, 0)
 	return xp
@@ -452,7 +452,7 @@ function ACTION.build(stage)
 	Colour(fx.art, { 0.55, 0.45, 0.25, 1 })
 	main.fx = fx
 	local parts = inst.parts
-	parts["trackers.mark"] = main.buttons[7].frame
+	parts["trackers.mark"] = ns.Installed("trackers") and main.buttons[7].frame or nil
 	parts["actionbars.enabled"] = inst.box
 	parts["actionbars.main"], parts["actionbars.extra"] = main.holder, inst.rows[2].holder
 	parts["actionbars.pet"], parts["actionbars.stance"] = inst.rows[3].holder, inst.rows[4].holder
@@ -566,7 +566,7 @@ function ACTION.draw(stage)
 	local caps = not (look.enabled and ns.Get(AREA .. ".caps") == true)
 	main.capLeft:SetShown(caps)
 	main.capRight:SetShown(caps)
-	main.mark:SetShown(ns.Get("trackers.mark") == true)
+	main.mark:SetShown(ns.Installed("trackers") and ns.Get("trackers.mark") == true)
 	local fx, fxOn = main.fx, look.enabled
 	local proc = fxOn and ns.Get(AREA .. ".proc") or "game"
 	fx.proc:ClearAllPoints()
@@ -633,14 +633,14 @@ local function BlockPlan(on)
 end
 
 local function XpSize(width)
-	if ns.Get("hud.enabled") == true and ns.Get("hud.xpOwn") == "flat" then
+	if ns.Installed("hud") and ns.Get("hud.enabled") == true and ns.Get("hud.xpOwn") == "flat" then
 		return 1192 * ns.Get("hud.xpWidth") / 100, ns.Get("hud.xpHeight"), ns.Get("hud.xpGap")
 	end
 	return width, XP_H, XP_SPACER
 end
 
 local function XpUnder()
-	return ns.Get("hud.enabled") == true and ns.Get("hud.xpOwn") == "flat" and ns.Get("hud.xpUnder") == true
+	return ns.Installed("hud") and ns.Get("hud.enabled") == true and ns.Get("hud.xpOwn") == "flat" and ns.Get("hud.xpUnder") == true
 end
 
 local function Around(plan, alpha, under)
@@ -899,7 +899,7 @@ local function PlacesScene()
 	end
 	local gap, used, claimed = ns.Get("blocks.gap"), {}, {}
 	local function Hang(item, place)
-		if place == "free" then
+		if place == "free" or not ns.BlockWhere then
 			loose[#loose + 1] = item
 			return
 		end
@@ -1058,7 +1058,7 @@ function FADE.build(stage)
 		local back = Tex(tile.body, "BACKGROUND", -7)
 		back:SetAllPoints(tile.body)
 		Colour(back, { 0.1, 0.1, 0.12, 1 })
-		tile.outline = Outlined(inst, ns.SetOutlineArea(ns.Outline(tile.body, tile.body), "hud"))
+		tile.outline = Outlined(inst, ns.SetOutlineArea(ns.Outline(tile.body, tile.body), ns.Installed("hud") and "hud" or nil))
 		TileArt(inst, tile, entry[3], position)
 		tile.label = Text(inst.labels, "GameFontHighlightSmall")
 		tile.label:SetPoint("TOP", tile.holder, "BOTTOM", 0, -3)

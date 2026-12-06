@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Flat UI: Enemy cooldowns
+## Notes: Enemy cooldowns by their nameplates and frames.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## OptionalDeps: FlatUI_PartyCooldowns
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_EnemyCooldowns.lua
+EnemyCooldowns.lua

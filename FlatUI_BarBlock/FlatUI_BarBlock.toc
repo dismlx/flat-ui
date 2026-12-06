@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Flat UI: Bar block
+## Notes: Keeps the action bars you choose together in one block.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_BarBlock.lua
+BarBlock.lua
+BarBlockLists.lua
+BarBlockButtons.lua
+PetBarShape.lua

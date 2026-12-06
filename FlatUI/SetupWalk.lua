@@ -71,10 +71,12 @@ function Walk.Before(a, b)
 end
 
 function Walk.CheckCard(raw, owned, claimed, say)
-	local card = { id = raw.id, label = IsText(raw.label) and raw.label or tostring(raw.id), line = IsText(raw.line) and raw.line or "",
+	local bare = raw.bare
+	local words = type(bare) == "table" and IsText(bare.needs) and not ns.Installed(bare.needs) and bare or raw
+	local card = { id = raw.id, label = IsText(words.label) and words.label or tostring(raw.id), line = IsText(words.line) and words.line or "",
 		suggest = type(raw.suggest) == "table" and raw.suggest or {}, icon = raw.icon, values = {} }
 	for path, value in pairs(type(raw.values) == "table" and raw.values or {}) do
-		if not claimed[path] then
+		if not claimed[path] and ns.PathInstalled(path) then
 			local why = Walk.Refused(path, value)
 			if why then
 				say(path, why)
@@ -91,6 +93,25 @@ function Walk.CheckCard(raw, owned, claimed, say)
 	return card
 end
 
+function Walk.Note(raw)
+	if type(raw.also) ~= "table" then
+		return IsText(raw.note) and raw.note or nil
+	end
+	local names = {}
+	for _, pair in ipairs(raw.also) do
+		if type(pair) == "table" and IsText(pair[1]) and IsText(pair[2]) and ns.Installed(pair[1]) then
+			names[#names + 1] = pair[2]
+		end
+	end
+	local joined = Walk.Join(names)
+	return joined and ("Also on %s."):format(joined) or nil
+end
+
+function Walk.Drawn(id)
+	local D = ns.SetupDraw
+	return not (type(D) == "table" and type(D.Has) == "function") or D.Has(id)
+end
+
 function Walk.CheckPart(raw, claimed, say)
 	local kind = raw.kind
 	if kind ~= "cards" and kind ~= "chips" and kind ~= "ticks" then
@@ -99,7 +120,7 @@ function Walk.CheckPart(raw, claimed, say)
 	local defs = S.Defs()
 	local owned = {}
 	for _, path in ipairs(type(raw.owns) == "table" and raw.owns or {}) do
-		if not claimed[path] then
+		if not claimed[path] and ns.PathInstalled(path) then
 			local def = IsText(path) and defs[path] or nil
 			local why = Walk.Refused(path, def and def.default)
 			if why then
@@ -130,7 +151,7 @@ function Walk.CheckPart(raw, claimed, say)
 		list[#list + 1] = path
 	end
 	table.sort(list, Walk.Before)
-	local part = { id = raw.id, label = IsText(raw.label) and raw.label or "", note = IsText(raw.note) and raw.note or nil, kind = kind, cards = {},
+	local part = { id = raw.id, label = IsText(raw.label) and raw.label or "", note = Walk.Note(raw), kind = kind, cards = {},
 		owned = owned, list = list }
 	local seen = {}
 	for _, card in ipairs(cards) do
@@ -180,11 +201,16 @@ function Walk.Stops()
 					said[#said + 1] = line
 				end
 			end
-			local stop = { id = raw.id, title = title, line = IsText(raw.line) and raw.line or "", draw = IsText(raw.draw) and raw.draw or nil,
-				spot = type(raw.spot) == "table" and raw.spot or nil, more = type(raw.more) == "table" and raw.more or {}, pages = {}, parts = {} }
+			local draw = IsText(raw.draw) and Walk.Drawn(raw.draw) and raw.draw or nil
+			local words = (IsText(raw.draw) and not draw and type(raw.bare) == "table") and raw.bare or raw
+			local stop = { id = raw.id, title = IsText(words.title) and words.title or title, line = IsText(words.line) and words.line or "", draw = draw,
+				spot = words == raw and type(raw.spot) == "table" and raw.spot or nil, more = type(raw.more) == "table" and raw.more or {}, pages = {}, parts = {} }
 			for _, rawPart in ipairs(type(raw.parts) == "table" and raw.parts or {}) do
 				local part = type(rawPart) == "table" and Walk.CheckPart(rawPart, claimed, Say) or nil
 				if part then
+					if words ~= raw then
+						part.note = nil
+					end
 					stop.parts[#stop.parts + 1] = part
 				end
 			end
@@ -192,7 +218,7 @@ function Walk.Stops()
 				for _, id in ipairs(stop.more) do
 					for number, step in ipairs(steps) do
 						if step.id == id then
-							if step.built then
+							if step.built and ns.StepInstalled(step) then
 								stop.pages[#stop.pages + 1] = number
 							end
 							break
@@ -212,6 +238,13 @@ function Walk.Stops()
 		geterrorhandler()(line)
 	end
 	return list
+end
+
+Walk.COUNTS = { "one short stop", "two short stops", "three short stops", "four short stops", "five short stops", "six short stops" }
+
+function ns.SetupStopsText()
+	local count = #Walk.Stops()
+	return Walk.COUNTS[count] or ("%d short stops"):format(count)
 end
 
 function Walk.Stop(id)
@@ -986,9 +1019,12 @@ function Walk.Notes()
 	end
 	local defs = S.Defs()
 	local more, game = {}, {}
+	local steps = type(ns.SETUP_STEPS) == "table" and ns.SETUP_STEPS or {}
 	for _, change in ipairs(type(S.Changes) == "function" and S.Changes() or {}) do
 		local def = defs[change.path]
-		if def and not owned[change.path] then
+		local step = steps[change.step]
+		local reachable = type(step) ~= "table" or ns.StepInstalled(step)
+		if def and not owned[change.path] and (ns.RowUnsaved(def) or (reachable and (ns.PathInstalled(change.path) or ns.RowShown(change.path)))) then
 			local list = ns.RowUnsaved(def) and game or more
 			list[#list + 1] = def.label
 		end

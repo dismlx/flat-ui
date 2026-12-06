@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Flat UI: Killing blow flourish
+## Notes: A short flourish on screen when you land a killing blow.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_KillingBlowFlourish.lua
+KillFlourishArt.lua
+KillFlourishClasses.lua
+KillFlourish.lua

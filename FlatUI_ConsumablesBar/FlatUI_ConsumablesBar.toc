@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Flat UI: Consumables bar
+## Notes: A bar of buttons for your consumables.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_ConsumablesBar.lua
+ConsumeBar.lua

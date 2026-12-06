@@ -9,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import addon_files
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULTS = {
     "repo": os.path.dirname(os.path.dirname(HERE)),
@@ -1285,18 +1288,18 @@ def loop_over_list(f, k):
 
 
 AREAS = [
-    ("core", "Core and settings", """Config Core GiveBack Confirm TaintScan Scale Fonts Fade Motion LayoutSpots EditModeFit LayoutText ConfigGame Options Reload
+    ("core", "Core and settings", """Config Core GiveBack Confirm TaintScan Scale Fonts Fade Motion LayoutSpots EditModeSizes EditModeFit LayoutText ConfigGame Options Reload
         Panel ProfileSwitch ProfileShare PanelLook PanelCards PanelSamples PanelColour PanelTrust PanelSearch PanelNav
         PanelTabs PanelHome PanelPreview PanelNew WhatsNewData WhatsNew TestMode TestUnits TestHud"""),
     ("setup", "Setup", "SetupSteps SetupProfiles SetupStops Setup SetupWalk SetupWelcome SetupBars"),
     ("unitframes", "Unit frames", """ClassData UnitFrames UnitFramePortrait UnitFrameLevel UnitFrameCells UnitFrameLooks
-        UnitFrameHead UnitText UnitParts UnitPartyBars UnitFrameSizes UnitExtras UnitFrameSpots UnitTrail UnitBand UnitGroupMarks UnitDruidMana UnitManaRule UnitPetTarget UnitTotems UnitHots HealthColour
+        UnitFrameHead UnitText UnitParts UnitPartyBars UnitFrameSizes UnitExtras UnitFrameSpots UnitTrail UnitBand UnitGroupMarks UnitDruidMana UnitManaRule UnitPetTarget UnitTotems UnitHots HealthColour HealthColourUnits
         PetFrameSize UnitGroupGame"""),
     ("nameplates", "Nameplates, combat text and cast bars", """Nameplates PlateThreat PlateColours PlateThreatLook PlateText
         PlateClick PlateThreatText PlateSlip PlateOverpower PlateQuest PlateCombo PlateTarget PlateMark PlatePaint PlateSpread CombatBurst CombatTextSpells CombatText ScrollText CombatCues PetCues AvoidAnnounce KillFlourishArt KillFlourishClasses KillFlourish Bars CastTime CastTicks CastRank CastDark
-        Interrupt CastBarSize"""),
+        Interrupt CastBarSize HealthColourPlates HealthColourResource"""),
     ("actionbars", "Action bars", """ActionBars OwnBars OwnPaint ButtonText Cooldowns CooldownLooks ButtonStates CooldownData
-        ProcData Procs ProcArt ProcGlow ButtonEffects ProcTriggers BarBlock BarBlockButtons BarBlockLists Blocks"""),
+        ProcData Procs ProcArt ProcGlow ButtonEffects ProcTriggers BarBlock BarBlockButtons PetBarShape BarBlockLists Blocks"""),
     ("trackers", "Trackers and cooldowns", """Trackers TrackerSound TrackerSlots IconRow Tracking Defensives PartyCooldowns
         PartySync EnemyCooldowns Threat ThreatLook ThreatMobs HealerMana GroupTools OwnBuffs TrackerShapes TrackerKinds TrackerMarks
         TrackerShare TrackerGroup TrackerClicks Pulse Items Absorbs ResourceBarrier ChargesLook ChargesBar ChargesGame Charges PingBar
@@ -1305,13 +1308,13 @@ AREAS = [
     ("hud", "HUD, windows, movers, chat and tooltips", """BagSort BagKey Bags BagsData BagsCategories BagsSearch BagsItems
         BagsLayout BagsWindow BagsBank BagsSlots BagsCurrency BagsTooltip BagsOrder BagsPins BagsCustom Windows ThemePalette WindowTheme ThemeBand SocialTint WindowArt ItemMarks CharacterDurability CharacterThorns CharacterLook StatTips StatTipsMore HudTheme Hud MapButtons
         AuraTime XpStats XpBar QuestCount QuestieSkin GuideSkin GuideSkinPolestar MapText ErrorFilter ScreenText MeterClear HitTableCalc HitTable HitTableTip Chat
-        ChatText ChatTips ChatLinks ChatNames ItemCompare ChatHistory SpellData SpellModel GearModel GearAvoid SpellLines GearLines GearWindow
-        ItemIndex RotationData GearSearch GearButton TrinketQueue TrinketQueueWindow TrinketQueueButtons MoverOthers Movers MoversMode MoversSnap MoversParts Hide Tooltip"""),
-    ("errands", "Errands, panels and world", """Sparkle SparkleGlow CameraZoom CursorTrail CursorRing MountKey Errands ErrandsMerchant
+        ChatText ChatTips ChatLinks ChatNames ItemCompare ChatHistory SpellData SpellModel GearModel GearAvoid SpellLines GearLines ProcRates ProcRateTip GearWindow
+        ItemIndex RotationData GearSearch GearButton TrinketQueue TrinketQueueWindow TrinketQueueButtons MoverOthers Movers MoversMode MoversSnap MoversParts MoverHangs Hide Tooltip"""),
+    ("errands", "Errands, panels and world", """Sparkle SparkleGlow CameraZoom CursorTrail CursorRing SelfSparkle MountKey Errands ErrandsMerchant
         ErrandsLoot ErrandsTrainer ErrandsPopups ErrandsSocial ErrandsQuests ErrandsRanks ErrandsLevelling
-        ErrandsNavigation ErrandsBulkBuy QuestLinesData QuestLines QuestLinesCard QuestLinesWindow ConsumableData Consumables ConsumeBar DataPanels DataStreams LavaWalk"""),
+        ErrandsNavigation ErrandsBulkBuy QuestLinesData QuestLines QuestLinesCard QuestLinesWindow ConsumableData Consumables ConsumeBar DataPanels DataStreams LavaWalk ErrandsModule"""),
 ]
-AREA_PATTERNS = [("SetupDraw*", re.compile(r"^SetupDraw"), "setup")]
+AREA_PATTERNS = [("SetupDraw*", re.compile(r"^SetupDraw"), "setup"), ("FlatUI_*", re.compile(r"^FlatUI_"), "core")]
 
 
 def area_of(mid):
@@ -1325,15 +1328,38 @@ def area_of(mid):
 
 
 def read_toc(path):
-    files, version = [], ""
+    files, version, deps = [], "", []
     for line in open(path, encoding="utf-8", errors="replace"):
         s = line.strip()
         m = re.match(r"^##\s*Version:\s*(.+)$", s)
         if m:
             version = m.group(1).strip()
+        m = re.match(r"^##\s*(?:Dependencies|RequiredDeps|OptionalDeps):\s*(.+)$", s)
+        if m:
+            deps += [d for d in re.split(r"[\s,]+", m.group(1)) if d]
         if s and not s.startswith("#") and s.lower().endswith(".lua"):
             files.append(s.replace("\\", "/"))
-    return files, version
+    return files, version, deps
+
+
+def load_order(repo):
+    tocs = {}
+    for folder in addon_files.folders(repo):
+        name = os.path.basename(folder)
+        tocs[name] = (folder,) + read_toc(os.path.join(folder, name + ".toc"))
+    order, done = [], set()
+
+    def visit(name):
+        if name in done or name not in tocs:
+            return
+        done.add(name)
+        for dep in tocs[name][3]:
+            visit(dep)
+        order.append(tocs[name][:3])
+
+    for name in [addon_files.CORE] + sorted(tocs, key=str.lower):
+        visit(name)
+    return order
 
 
 def description(f):
@@ -1358,17 +1384,22 @@ def description(f):
 def build(args):
     repo = args.repo
     addon = os.path.join(repo, "FlatUI")
-    toc_files, version = read_toc(os.path.join(addon, "FlatUI.toc"))
-    on_disk = sorted(n for n in os.listdir(addon) if n.lower().endswith(".lua"))
-    present = [n for n in toc_files if os.path.exists(os.path.join(addon, n))]
+    toc_files, on_disk, home, version = [], [], {}, ""
+    for folder, listed, found in load_order(repo):
+        version = version or found
+        toc_files += listed
+        for n in listed:
+            home[n] = folder
+        on_disk += sorted(n for n in os.listdir(folder) if n.lower().endswith(".lua"))
+    present = [n for n in toc_files if os.path.exists(os.path.join(home[n], n))]
     order = [n[:-4] for n in present]
     client = Client(args.interface, args.products)
 
     files = {}
     for n in present:
         mid = n[:-4]
-        path = os.path.join(addon, n)
-        f = LuaFile(path, "FlatUI/" + n, mid, open(path, encoding="utf-8", errors="replace").read())
+        path = os.path.join(home[n], n)
+        f = LuaFile(path, os.path.basename(home[n]) + "/" + n, mid, open(path, encoding="utf-8", errors="replace").read())
         f.fns = find_functions(f, set())
         f.nsd = ns_definitions(f)
         f.spans = enclosing_names(f, f.fns)
@@ -1609,9 +1640,9 @@ def build(args):
     data = collections.OrderedDict()
     data["meta"] = collections.OrderedDict([
         ("title", "Flat UI map"), ("version", version), ("generated_by", VERSION_LABEL),
-        ("source", "FlatUI/*.lua in TOC order, FlatUI/Config.lua (ns.PAGES, run by lua5.4), tools/test/FlatUI_test.lua; game names "
-                   "from Forever's interface source (Interface/AddOns, Blizzard_APIDocumentationGenerated) and the "
-                   "client lists of wowless (apis.yaml, events.yaml, cvars.yaml)")])
+        ("source", "FlatUI/*.lua, then FlatUI_*/*.lua, in the order the game loads them, FlatUI/Config.lua (ns.PAGES, "
+                   "run by lua5.4), tools/test/FlatUI_test.lua; game names from Forever's interface source (Interface/AddOns, "
+                   "Blizzard_APIDocumentationGenerated) and the client lists of wowless (apis.yaml, events.yaml, cvars.yaml)")])
     data["summary"] = summary
     data["areas"] = areas
     data["area_links"] = area_links
@@ -1635,7 +1666,7 @@ def gaps(fallback_rows, unmatched):
         "and %d more matched only files that do not own them; they went to the file that registers their module, unless "
         "another file writes their path. A row saved under a name that no file registers (general, and setup and panel, "
         "which rows of the Flat UI page are saved under) goes to the file that holds its value (its get or set "
-        "function), else the first file in TOC order that writes its path. Setup files only use rows, but for those saved "
+        "function), else the first file the game loads that writes its path. Setup files only use rows, but for those saved "
         "under setup. Each row has one owning file; other files that name it show it as used." % (unmatched, fallback_rows),
         "Links: only calls written as ns.Name are counted. A call through a local copy of ns, through ns[name] or "
         "through a table passed as an argument is missed. A name defined in several files links to the file with the "

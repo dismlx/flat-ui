@@ -408,7 +408,7 @@ local function Layout(S, uw, uh)
 end
 
 local function DrawTooltip(S, focus, uw, uh)
-	local used = ns.Get("tooltip.enabled") == true
+	local used = ns.Installed("tooltip") and ns.Get("tooltip.enabled") == true
 	local fixed = used and ns.Get("tooltip.mode") == "fixed"
 	local show = Shows(focus, "tooltip")
 	local handle = S.tipHandle
@@ -476,7 +476,7 @@ local function TrackerSpot(S, uw, uh, cooldownX, cooldownY, cooldownSpot)
 	local total = SAMPLE_ICONS * size + (SAMPLE_ICONS - 1) * spacing
 	if place == "resource" then
 		if ns.Get("trackers.side") == "below" then
-			if ns.Get("cooldowns.enabled") == true and ns.Get("cooldowns.place") == "resource" and not cooldownSpot then
+			if ns.Installed("cooldowns") and ns.Get("cooldowns.enabled") == true and ns.Get("cooldowns.place") == "resource" and not cooldownSpot then
 				local cooldownSize = ns.Get("cooldowns.size")
 				local depth = ns.Get("cooldowns.rows") == "up" and 0 or cooldownSize
 				return cooldownX + x, cooldownY + y - depth - GAP - size / 2
@@ -496,7 +496,7 @@ local function TrackerSpot(S, uw, uh, cooldownX, cooldownY, cooldownSpot)
 end
 
 local function DrawRows(S, focus, uw, uh)
-	local showTrackers, showCooldowns = Shows(focus, "trackers"), Shows(focus, "cooldowns")
+	local showTrackers, showCooldowns = ns.Installed("trackers") and Shows(focus, "trackers"), ns.Installed("cooldowns") and Shows(focus, "cooldowns")
 	local cooldownX, cooldownY, cooldownSpot = CooldownSpot(S, uw, uh)
 	local interplay = focus == "trackers" and ns.Get("trackers.place") == "resource" and ns.Get("trackers.side") == "below"
 		and ns.Get("cooldowns.enabled") == true and ns.Get("cooldowns.place") == "resource"

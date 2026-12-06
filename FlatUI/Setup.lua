@@ -37,6 +37,21 @@ for number, step in ipairs(STEPS) do
 	end
 end
 
+function S.KeepInstalled()
+	for index = #S.built, 1, -1 do
+		S.built[index] = nil
+	end
+	for id in pairs(S.numberOf) do
+		S.numberOf[id] = nil
+	end
+	for number, step in ipairs(STEPS) do
+		if step.built and ns.StepInstalled(step) then
+			S.built[#S.built + 1] = number
+			S.numberOf[step.id] = number
+		end
+	end
+end
+
 S.where = {}
 for number, step in ipairs(STEPS) do
 	for index, row in ipairs(step.rows) do
@@ -459,7 +474,7 @@ function S.ReloadLines()
 	local lines = {}
 	for _, page in ipairs(ns.PAGES) do
 		for _, item in ipairs(page) do
-			if item.path and item.reload and IsText(item.label) and not ns.RowUnsaved(item) then
+			if item.path and item.reload and IsText(item.label) and not ns.RowUnsaved(item) and ns.PathInstalled(item.path) then
 				local now, later = ns.Get(item.path), S.Value(item.path)
 				if item.reload == "off" and now == true and later == false or item.reload == "change" and now ~= later then
 					lines[#lines + 1] = { item.label, item.reload }
@@ -666,8 +681,9 @@ function S.StepView(number)
 	if view then
 		return view
 	end
-	local scroller = kit.Scroller(S.right, kit.RIGHT_W, PAGE_H)
-	scroller.frame:SetPoint("TOPLEFT", S.right, "TOPLEFT", 0, -PAGE_Y)
+	local drawn = ns.SetupDraw.Has(STEPS[number].draw)
+	local scroller = kit.Scroller(S.right, kit.RIGHT_W, drawn and PAGE_H or PAGE_H + DRAW_H)
+	scroller.frame:SetPoint("TOPLEFT", S.right, "TOPLEFT", 0, drawn and -PAGE_Y or -kit.HEADER)
 	view = { scroller = scroller, step = number }
 	view.rows = S.BuildRows(number, scroller)
 	local more, text = kit.Button(scroller.child, "Show all", 150, function()
@@ -1224,6 +1240,14 @@ function S.LayoutMap()
 		S.boxes[index].id = nil
 		S.boxes[index].frame:Hide()
 	end
+	local mapped = used > 0
+	if mapped ~= S.map:IsShown() then
+		local top = mapped and LIST_Y or 10
+		S.map:SetShown(mapped)
+		S.listScroller.frame:ClearAllPoints()
+		S.listScroller.frame:SetPoint("TOPLEFT", S.map:GetParent(), "TOPLEFT", 0, -top)
+		S.listScroller.Resize(kit.LEFT - 1, kit.HEIGHT - kit.TITLE - kit.STRIP - top - 8)
+	end
 end
 
 function S.ReadMap(force)
@@ -1428,7 +1452,7 @@ function S.Show()
 	for _, other in pairs(S.views) do
 		other.scroller.frame:Hide()
 	end
-	S.band:SetShown(screen.kind == "page")
+	S.band:SetShown(screen.kind == "page" and ns.SetupDraw.Has(STEPS[screen.number].draw))
 	if screen.kind == "page" then
 		S.Walk("Hide")
 		local view = S.StepView(screen.number)
@@ -1732,7 +1756,8 @@ function S.Presets()
 			end
 		end
 		for _, spot in ipairs(type(raw.movers) == "table" and raw.movers or {}) do
-			local copy = { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale, kind = spot.kind, label = spot.label }
+			local copy = { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale, kind = spot.kind, label = spot.label,
+				hang = ns.MoverHangs and ns.MoverHangs.Copy(spot.hang) or nil }
 			if IsText(spot.frame) and ns.CleanSpot(copy) then
 				profile.movers = profile.movers or {}
 				profile.movers[spot.frame] = copy
@@ -1948,10 +1973,10 @@ function S.UseReady(id)
 	end
 	if ok then
 		S.Flag()
+		if found and (profile.only ~= nil or profile.was ~= nil or profile.wasSpots ~= nil) then
+			S.Freshen(profile, found)
+		end
 		if profile.only ~= nil then
-			if found then
-				S.Freshen(profile, found)
-			end
 			S.Seen(profile)
 			S.ShowBars(profile)
 		end
@@ -2029,6 +2054,15 @@ function S.SpotBehind(profile, stored, frame)
 	return false
 end
 
+function S.Rehang(have, copy)
+	local hangs = ns.MoverHangs
+	if type(have) ~= "table" or copy.hang == nil or type(hangs) ~= "table" or type(hangs.Same) ~= "function" then
+		return false
+	end
+	return have.point == copy.point and S.Near(have.x, copy.x, 0.5) and S.Near(have.y, copy.y, 0.5) and S.Near(have.scale, copy.scale, 0.005)
+		and not hangs.Same(have.hang, copy.hang)
+end
+
 function S.Stale(profile, name)
 	local stored = S.Stored(name)
 	if not stored then
@@ -2076,6 +2110,9 @@ function S.Freshen(profile, name)
 				copy[field] = value
 			end
 			if type(frame) == "string" and (stored.movers[frame] == nil or S.SpotBehind(profile, stored, frame)) and ns.CleanSpot(copy) then
+				stored.movers[frame] = copy
+				count, added = count + 1, true
+			elseif type(frame) == "string" and ns.CleanSpot(copy) and S.Rehang(stored.movers[frame], copy) then
 				stored.movers[frame] = copy
 				count, added = count + 1, true
 			end
@@ -2209,6 +2246,9 @@ function ns.SetupAuto()
 	end
 	if name and ns.AssignProfile(name, picks, spots) then
 		S.Flag()
+		if look and picks == nil and (look.was ~= nil or look.wasSpots ~= nil) then
+			S.Freshen(look, name)
+		end
 		S.ShowBars(look)
 		S.line = ("Flat UI: using %s."):format(name)
 	end
@@ -2219,6 +2259,7 @@ function S.ShowOffer()
 end
 
 function ns.SetupLogin()
+	S.KeepInstalled()
 	if S.Touched then
 		S.Touched()
 	end

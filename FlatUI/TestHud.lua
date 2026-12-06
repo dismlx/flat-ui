@@ -141,7 +141,7 @@ local function CastStandIn(spec)
 		label = spec.label,
 		fit = true,
 		gate = spec.unit and function()
-			return TM.Shown(spec.unit)
+			return type(ns.DrawCasts) == "table" and TM.Shown(spec.unit)
 		end or nil,
 		Build = function(holder)
 			holder.row = ns.DrawCasts.Cast(holder, { opt = spec.opt, small = spec.small, shield = true, time = "",

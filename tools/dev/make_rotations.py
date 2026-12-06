@@ -9,11 +9,12 @@ import textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import addon_files
 import strip_lua
 DATA = os.path.join(HERE, 'rotations', 'data.json')
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SPELLDATA = os.path.join(ROOT, 'FlatUI', 'SpellData.lua')
-OUT = os.path.join(ROOT, 'FlatUI', 'RotationData.lua')
+SPELLDATA = addon_files.find('SpellData.lua')
+OUT = addon_files.find('RotationData.lua')
 CLASSES = ('WARRIOR', 'PALADIN', 'HUNTER', 'ROGUE', 'PRIEST', 'SHAMAN', 'MAGE', 'WARLOCK', 'DRUID')
 
 SPECS = {
@@ -429,7 +430,7 @@ def main():
         except OSError:
             same = False
         print('--check: every check passed; %s; nothing written.' % (
-            'FlatUI/RotationData.lua is what the input makes' if same else 'FlatUI/RotationData.lua is NOT what the input makes'))
+            '%s is what the input makes' % os.path.relpath(OUT, ROOT) if same else '%s is NOT what the input makes' % os.path.relpath(OUT, ROOT)))
         return 0 if same else 1
     with open(OUT, 'w', encoding='utf-8', newline='\n') as handle:
         handle.write(text)

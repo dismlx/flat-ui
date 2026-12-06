@@ -33,6 +33,20 @@ A moved frame keeps its place from the nearest corner, edge or the middle of the
 
 A grey box moves with the frame it hangs from. A hidden frame the game has not placed yet has no box. A name too long for its box is cut short; point at the box to see it drawn over the others with its whole name.
 
+### Frames that follow
+
+A frame can hang on another frame. It keeps the side it sits on (above, below, left or right), the edges it lines up by and the gap between them. When the frame it hangs on grows, moves, shows or hides, it moves along, and so does anything hanging on it. A frame that is turned off leaves its place to the one hanging on it. To hang a frame, select its box and press **Hang on…** in the inspector; see The inspector below.
+
+- Flat UI's own frames, the player, target and focus frames and the pet cast bar can follow. The cast bar and the swing timer follow once Edit Mode has let them go, after the reload that keeps their spots in the Edit Mode layout.
+- Action bars and the other frames Edit Mode places, rather than Flat UI, never follow, so following never asks for a reload. Nor do the bar blocks, Flat UI's experience bar, the pet frame, the parts of unit frames, the game's windows and the frames the game places itself. Other frames can still hang on them.
+- The player, target, focus and pet frames count as the frame Flat UI draws for them, so the player, target and focus frames follow, and frames hanging on any of them move along, only while Flat UI restyles them on the **Unit frames** page. While no pet is out, a frame hanging on the pet frame keeps to where Flat UI last drew the pet frame on that character; see [Frames and bars](Frames-and-bars).
+- **Action bar block** counts as its rows, with the stance and experience bars above it while they show. A bar that shows only while something is on the cursor does not move what hangs on it. With **Group action bars into blocks** off, frames hanging on it stay where they are.
+- Nothing follows in a fight or while Edit Mode is open. Frames catch up as either ends.
+- Dragging a frame that hangs on another keeps it hanging there, with the gap you left. While the frame it hangs on is hidden, it sits in that frame's place, and moving it along that place, such as left or right for a frame hanging above or below, keeps it hanging there too. Moved anywhere else, or while either frame has no size or place yet, it stays where you put it and lets go, and chat says so, as "Flat UI: Consumables bar no longer hangs on Warlock: Soul Shard count, which is hidden, so it stays where you put it." An exported profile keeps what each frame hangs on.
+- Frames that hang on each other in a ring stay where they are, and chat names them once, as "Flat UI: Cast bar and Player frame hang on each other, so they stay where they are."
+- **Frames follow what they hang on**, on the **Movers** page, turns following off: every frame then stays at its own spot.
+- **Starcaller** comes with its frames hung this way. See [Profiles](Profiles).
+
 ### Parts of unit frames
 
 The parts that hang on the game's unit frames have boxes of their own, listed under **Unit frames** in the frame list:
@@ -54,7 +68,7 @@ Drag, scroll, the arrow keys, right-click and **Undo** work on them as on any ot
 - With **Move the game's own frames** off, every part is back where the game puts it and has no box, as the game's other frames. A part left to another frame mover has no box either; see Next to another frame mover below.
 - In test mode, the samples of the target, focus, target of target, party frames and cast bars show the moved parts where they would be, with the rows of a block of auras in the order the game stacks them.
 
-**Pet cast bar**, also listed under **Unit frames**, moves your pet's cast bar. It hangs from your own cast bar, not from a unit frame, so it is not a part: its box works as the boxes of the game's other frames do. It keeps a spot on the screen, Ctrl and scroll size it, and it keeps its box and its spot with **Move the game's own frames** off, as **Error text** does.
+**Pet cast bar**, also listed under **Unit frames**, moves your pet's cast bar. It hangs from your own cast bar, not from a unit frame, so it is not a part: its box works as the boxes of the game's other frames do. It keeps a spot on the screen, Ctrl and scroll size it, and it keeps its box and its spot with **Move the game's own frames** off, as **Error text** does. It can also hang on another frame, as it hangs on the pet frame in **Starcaller**; see Frames that follow above.
 
 ### Snapping and centring
 
@@ -90,6 +104,8 @@ With one box selected, the inspector at the right shows its **X** and **Y**, a *
 
 For a window, **Scale** and its track go from 60% to 150%. While **Size applies to** is **Every window together**, a window's **Scale** reads and sets **Size of every window**, as Ctrl and scroll and the grip on its box do, and the box's label shows that size. None of them saves a spot then, and **Undo** and **Discard** do not take that size back.
 
+Under the scale, a line says what the frame hangs on, as "Hangs on: Player frame, above", or "Hangs on nothing". **Hang on…** starts picking: the line reads "Click a box to hang it on", and a click on another box hangs this frame on that one, just where it stands: on the side it is on, by the edges nearest in line and with the gap between them now. If frames already hang on that side of the other box, this one slots in between and they move along to make room. Escape, a right-click or the same button, which reads **Stop** while picking, stops without hanging it. **Let go** keeps the frame where it is and stops it following. **Undo** takes back either in one step. A frame that cannot hang on another, such as a window, a part of a unit frame or a frame Edit Mode places, has **Hang on…** dimmed, and its tooltip and chat say why, as "Flat UI: Action bar 4 is placed by Edit Mode, so other frames can hang on it but it cannot hang on them." A frame cannot hang on one that already hangs on it, also through others, and chat says so, as "Flat UI: Cast bar already hangs on Player frame, so they cannot hang on each other."
+
 ### The toolbar
 
 - The grid: **Off**, **Dim** or **Bright**. It draws lines every 32 units behind the frames, with the middle of the screen marked. **Movers grid**, on the **Options and setup** tab, sets the same choice.
@@ -120,6 +136,17 @@ You can drag the panel out of the way.
 
 While the **Bar block** page is on, its blocks have one box each, **Action bar block** to **Action bar block 3**. Drag the tab on a bar of a block to give it another place in the block, or to put it in another block. See [Action bars](Action-bars).
 
+### Boxes that ask
+
+The boxes and lines that ask you something have boxes too, under **Flat UI** in the frame list, so you can put them where they do not cover what you need:
+
+- **Yes or no box**: the question of **Clear the damage meter** at **Ask when you enter one**, of **Buy in bulk** and of the bank clean-up. Its box shows while a question is up, or while either of those two is on with its module's switch on too.
+- **Ready-made look line**: "1 of your spells is ready for an empty bar button." and its other wordings, and the card "Your own look is ready.", which shows in the same spot.
+- **Moved bars notice**: "Reload to keep moved bars in the Edit Mode layout." and its other wordings.
+- **Copy recent chat**, **Taint log**, **Edit Mode layout as text**, **Mount key prompt** and **Bag section name box**.
+
+Apart from the **Yes or no box**, each has a box once it has shown in the session. Each opens where its box puts it, and until you move it, where it always did. One with a secure button, such as **Reload**, moves only out of a fight; moved in one, it goes there as the fight ends.
+
 ### Commands
 
 | Command | What it does |
@@ -136,10 +163,11 @@ The **Movers** page holds the switches and rules behind `/flatui move`. Its firs
 ### Frames of the game
 
 - **Move the game's own frames** lets the boxes move the player frame, the minimap and the game's other frames, and the parts that hang on the unit frames. Edit Mode still works, and a frame moved here stays where you put it. While **Leave the game's action bars alone** is on (on the **Flat UI** page), the game's action bars stay where the game puts them, except the bars of a block of the **Bar block** page.
-- **Moved bars in Edit Mode**: Flat UI never writes into a preset or into an Edit Mode layout of yours. With **Copy into a Flat UI layout**, the Reload button copies the layout in use into a character layout named Flat UI, keeps the moved bars there and switches to it in the click that reloads the game, so your own layout stays as it was. Flat UI never switches the layout in use while you play on: if the game still has your old layout in use after the reload, `/flatui status` says so, and you choose Flat UI in Edit Mode. Every Reload of Flat UI saves these changes first: the welcome card, the options window, Home and the reload notice as well as the line's own. Only the line's own Reload takes you back to the layout named Flat UI after you chose another one in Edit Mode, or away from a layout of your own. **Leave the layout as it is** writes nothing, and moved bars go back to the game's spot in a fight. **Give back the game's setup** on the **Flat UI** page names your own layout, to choose in Edit Mode (see [Look](Look)).
-- **Edit Mode layout as text**: pick **Show as import text** to open a box with your layout as text. Copy it, open Edit Mode, choose Import in the layout list, paste it and name it Flat UI. Close Edit Mode first, and do it out of a fight.
+- **Moved bars in Edit Mode**: Flat UI never writes into a preset or into an Edit Mode layout of yours. With **Copy into a Flat UI layout**, the Reload button copies the layout in use into a character layout named Flat UI, keeps the moved bars there and switches to it in the click that reloads the game, so your own layout stays as it was. Flat UI never switches the layout in use while you play on: if the game still has your old layout in use after the reload, `/flatui status` says so, and you choose Flat UI in Edit Mode. Every Reload of Flat UI saves these changes first: the welcome card, the options window, Home and the reload notice as well as the line's own. Only the line's own Reload takes you back to the layout named Flat UI after you chose another one in Edit Mode, or away from a layout of your own. **Leave the layout as it is** writes nothing, and moved bars go back to the game's spot in a fight. **Give back the game's setup** on the **Flat UI** page names your own layout, to choose in Edit Mode (see [Look](Look)). For each character, Flat UI keeps what each bar had in its layout named Flat UI before Flat UI first changed it, so a bar Flat UI lets go, or a bar block turned off, gets back that character's own spot and settings, never another character's. A layout named Flat UI that Flat UI makes again, such as after you delete it in Edit Mode, starts afresh from the layout in use.
+- **Edit Mode layout as text**: pick **Show as import text** to open a box with your layout as text. Copy it, open Edit Mode, choose Import in the layout list, paste it and name it Flat UI. Close Edit Mode first, and do it out of a fight. The **Edit Mode layout as text** box of `/flatui move` places it.
 - **Show handles in Edit Mode** shows Flat UI's boxes while Edit Mode is open. It is off as Flat UI comes.
 - **Keep moved frames in place** puts a frame back when the game moves it. A moved part of a unit frame goes back to its spot either way.
+- **Frames follow what they hang on** lets a frame that hangs on another move along with it. It is on as Flat UI comes. Off, every frame stays at its own spot. See Frames that follow above.
 - **Leave frames MoveAnything moves** is on as Flat UI comes. See Next to another frame mover below.
 
 ### Next to another frame mover
@@ -161,6 +189,15 @@ Next to that mover:
 At login one chat line says how many frames are left to it and names them, and `/flatui status` has the same line, for example "Left to another addon: 2 frames: Buffs, Error text." An entry Flat UI cannot read is skipped, and the status line says how many were. Nothing that addon saved is ever changed by Flat UI, so turning Flat UI off leaves your setup there as it was.
 
 Turn **Leave frames MoveAnything moves** off to have Flat UI place those frames too; the two addons may then move a frame back and forth. If you turn it on after **Every window together** sized windows while it was off, chat says once to type /reload, so that a window the game fits to the screen keeps the size that addon gives it.
+
+### Sizes in Edit Mode
+
+The **Sizes in Edit Mode** section puts the sizes of two frames into the Edit Mode layout and keeps them there:
+
+- **Own quest tracker height** (off) with **Quest tracker height** (800 px; 400 to 1000 px). The game uses that height only while the tracker is away from its own spot. Quests that do not fit are left out until there is room.
+- **Own damage meter size** (off) with **Damage meter width** (400 px; 200 to 600 px) and **Damage meter height** (140 px; 120 to 400 px).
+
+They apply after a reload, and only while **Move frames** is on: a line at the top of the screen says "Reload to keep bar changes in the Edit Mode layout.", and its **Reload** saves them and reloads. Turning one off gives the layout back what it had there before, at the next reload, and so does turning **Move frames** off or switching to a profile where it is off. If Edit Mode does not keep a size, `/flatui status` says so, as "Quest tracker height: Edit Mode did not take it.", and where the game has no such frame it says, for example, "Damage meter size: not available in this build." **Starcaller** makes the tracker 460 px tall and the meter 284 by 169 px.
 
 ### Centre
 

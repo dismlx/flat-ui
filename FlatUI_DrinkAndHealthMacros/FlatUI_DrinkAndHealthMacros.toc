@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Flat UI: Drink and health macros
+## Notes: Two macros, Flat UI Drink and Flat UI Health, kept up to date with your best items.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_DrinkAndHealthMacros.lua
+ConsumableData.lua
+Consumables.lua

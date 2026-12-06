@@ -25,7 +25,6 @@ local function Build()
 	end
 	ns.Own[frame] = true
 	frame:SetSize(460, 220)
-	frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
 	frame:SetFrameStrata("DIALOG")
 	frame:EnableMouse(true)
 	local outline = ns.Outline(frame, frame, true)
@@ -77,6 +76,19 @@ local function Build()
 	return { frame = frame, scroll = scroll, edit = edit, button = button }
 end
 
+local function Place(frame)
+	local x, y
+	if type(ns.MoverSpot) == "function" then
+		x, y = ns.MoverSpot("FlatUILayoutText", "CENTER")
+	end
+	frame:ClearAllPoints()
+	if x and y and ns.Finite(x) and ns.Finite(y) then
+		frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+	else
+		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+	end
+end
+
 local function Open(text)
 	if not win then
 		win = Build()
@@ -86,6 +98,7 @@ local function Open(text)
 		return
 	end
 	win.edit:SetText(text)
+	Place(win.frame)
 	win.frame:Show()
 	if C_Timer and C_Timer.After then
 		C_Timer.After(0.05, function()
@@ -129,5 +142,15 @@ end
 function ns.LayoutTextPick(id)
 	if id == 1 then
 		ns.LayoutTextShow()
+	end
+end
+
+function ns.LayoutTextBoxShown()
+	return win ~= nil
+end
+
+function ns.LayoutTextBoxMoved()
+	if win then
+		Place(win.frame)
 	end
 end

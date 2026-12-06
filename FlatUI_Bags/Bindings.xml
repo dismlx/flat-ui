@@ -1,0 +1,6 @@
+<Bindings>
+	<Binding name="CLICK FlatUIBankButton:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIBagSearchButton:LeftButton" category="Flat UI">
+	</Binding>
+</Bindings>

@@ -17,6 +17,8 @@ Then each part of Flat UI has a line, in one of these forms:
 | "Trackers: on, not started" | Its switch is on, but it has not started yet |
 | "Nameplates: on, 40 styled, 2 failed." | It runs, but some frames failed. The first error follows. |
 | "Chat and tooltips: stopped." | It hit an error and stopped. The error follows. |
+| "Not installed: Bags, Warlock." | Those parts' add-ons are not loaded: their folders are missing, or unticked at the character list |
+| "Other versions: FlatUI_Bags 0.5.63. Every Flat UI addon should be the same version." | That part's folder is from another version. Put in the same version of every Flat UI folder |
 
 Many parts add lines of their own under theirs, such as what they see or why they show nothing. Later lines cover test mode, the UI scale, the game settings Flat UI sets, setup's last result, and anything the game blocked.
 
@@ -68,6 +70,7 @@ The game has a setting, taintLog, that writes a log of what add-ons change. Whil
 
 - **Turn off and reload** turns taintLog off and reloads, so Flat UI follows the game's frames again. Where the game will not let Flat UI make it a secure button, a click turns taintLog off at the next reload instead and says so; then type `/reload`.
 - **Ignore** closes the box until you next log in or reload.
+- The **Taint log** box of `/flatui move` places it.
 
 Turning taintLog on during a session prints "Flat UI: taintLog is on. Turn it off with /console taintLog 0, then /reload." While it is on, the **Flat UI** button in the game menu does not show, and `/flatui status` counts the game methods Flat UI did not follow.
 

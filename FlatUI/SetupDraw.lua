@@ -100,7 +100,7 @@ end
 
 local function Groups()
 	local function Cast(label, share, path)
-		return { label, share, function() return ns.Colour(path) end }
+		return { label, share, function() return ns.Colour(path) end, path }
 	end
 	local function Reaction(label, key, row)
 		return { label, 1, function()
@@ -117,14 +117,25 @@ local function Groups()
 	local function Health(share)
 		return { ("%d%%"):format(share * 100), share, function() return ns.HealthLeftColour(share) end }
 	end
-	return {
+	local groups = {
 		{ "Health", 0, 0, { Health(1), Health(0.7), Health(0.4), Health(0.15) } },
-		{ "Cast bar", 330, 0, { Cast("Cast", 0.6, "castbars.castColour"), Cast("Channel", 0.4, "castbars.channelColour"),
-			Cast("Locked", 0.6, "castbars.shieldColour"), Cast("Broken", 1, "castbars.interruptedColour"), Cast("Craft", 0.5, "castbars.craftColour") } },
 		{ "Reaction", 0, 100, { Reaction("Hostile", "hostile", "reactionHostile"), Reaction("Neutral", "neutral", "reactionNeutral"),
 			Reaction("Friendly", "friendly", "reactionFriendly"), Reaction("Tapped", "tapped", "reactionTapped") } },
 		{ "Power", 330, 100, { Mana("Mana", "MANA"), Mana("Rage", "RAGE"), Mana("Energy", "ENERGY"), Mana("Focus", "FOCUS"), Mana("Runic", "RUNIC_POWER") } },
 	}
+	local casts = {}
+	for _, row in ipairs({ Cast("Cast", 0.6, "castbars.castColour"), Cast("Channel", 0.4, "castbars.channelColour"),
+		Cast("Locked", 0.6, "castbars.shieldColour"), Cast("Broken", 1, "castbars.interruptedColour"), Cast("Craft", 0.5, "castbars.craftColour") }) do
+		if ns.RowShown(row[4]) then
+			casts[#casts + 1] = row
+		end
+	end
+	if #casts > 0 then
+		table.insert(groups, 2, { "Cast bar", 330, 0, casts })
+	else
+		groups[3][3] = 0
+	end
+	return groups
 end
 
 local function BuildBars(drawing)
@@ -299,9 +310,11 @@ function D.Card(parent, view)
 			end
 			return get("unitframes." .. key)
 		end
+		local units = ns.Installed("unitframes")
 		local square = get("unitframes.squarePortrait") == true
 		local pictured = square and pick("portraitPlayer") == true and get("unitframes.portraitStyle") ~= "none"
 		local left = pictured and 24 or 4
+		player:SetShown(units)
 		Shown(portrait, pictured)
 		name:SetPoint("TOPLEFT", player, "TOPLEFT", left, -3)
 		name:SetText(PlayerName())
@@ -320,20 +333,22 @@ function D.Card(parent, view)
 		Resized(power, 136 - left, 5)
 		power.frame:SetShown(pick("playerPowerBar") == true)
 		D.SetBar(power, 0.7, Power("MANA"))
-		Shown(defensive, get("defensives.enabled") == true and get("defensives.own") == true)
+		Shown(defensive, ns.Installed("defensives") and get("defensives.enabled") == true and get("defensives.own") == true)
+		local casts = ns.Installed("castbars")
 		local custom = get("castbars.playerSize") == true
 		local width = (custom and get("castbars.playerWidth") or 208) * 140 / 208
 		local height = (custom and get("castbars.playerHeight") or 11) * 140 / 208
 		local icon = get("castbars.flat") == true and get("castbars.playerIcon") == true
 		castIcon:SetSize(height, height)
 		castIcon:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -50)
-		Shown(castIcon, icon)
+		Shown(castIcon, casts and icon)
+		cast.frame:SetShown(casts)
 		cast.frame:SetPoint("TOPLEFT", root, "TOPLEFT", icon and height + 1 or 0, -50)
 		Resized(cast, icon and width - height - 1 or width, height)
 		castText:SetText("Fireball")
 		Sized(castText, get("castbars.textSize"))
 		D.SetBar(cast, 0.6, ns.Colour("castbars.castColour"))
-		local on = get("unitframes.party") == true
+		local on = units and get("unitframes.party") == true
 		local pictureOn = square and pick("partyPicture") ~= "none"
 		local shade = get("unitframes.partyRangeDim") == true and get("unitframes.partyRangeOpacity") / 100 or 1
 		for index, row in ipairs(party) do
@@ -351,7 +366,9 @@ function D.Card(parent, view)
 		local barWidth, barHeight = 76 * get("nameplates.barWidth") / 100, 8 * get("nameplates.healthHeight") / 100
 		local base = get("nameplates.colours") == true and REACTION.hostile or GREY
 		local always = get("nameplates.aurasWhen") == "always"
+		local plated = ns.Installed("nameplates")
 		for index, plate in ipairs(plates) do
+			plate.frame:SetShown(plated)
 			plate.frame:SetSize(barWidth, barHeight)
 			Resized(plate.bar, barWidth, barHeight)
 			local pr, pg, pb = base[1], base[2], base[3]
@@ -366,7 +383,7 @@ function D.Card(parent, view)
 			Shown(plate.text, get("nameplates.healthText") == true)
 			for slot, aura in ipairs(plate.auras) do
 				aura:SetPoint("TOPLEFT", root, "TOPLEFT", plate.x + (slot - 1) * 8, -1)
-				Shown(aura, index == 1 or always)
+				Shown(aura, plated and (index == 1 or always))
 			end
 		end
 		local boxed = get("nameplates.level") == "box"
@@ -376,19 +393,22 @@ function D.Card(parent, view)
 		level:SetPoint("TOPLEFT", root, "TOPLEFT", 170 + barWidth + (square and get("nameplates.levelGap") or 2), -10)
 		ns.SetOutline(levelOutline, boxed, boxed)
 		Sized(levelText, get("nameplates.nameSize"))
-		Shown(level, not hiddenLevel)
+		Shown(level, plated and not hiddenLevel)
+		plateCast.frame:SetShown(plated)
 		plateCast.frame:SetPoint("TOPLEFT", root, "TOPLEFT", 170, -(10 + barHeight + 2))
 		Resized(plateCast, barWidth, 5 * get("nameplates.castHeight") / 100)
 		D.SetBar(plateCast, 0.5, ns.Colour("castbars.castColour"))
 		plateCastTime:SetText("0.8")
-		Shown(plateCastTime, get("nameplates.castTime") == true)
+		Shown(plateCastTime, casts and get("nameplates.castTime") == true)
 		number:SetText("1,240")
-		Shown(number, get("combattext.enabled") == true)
+		Shown(number, ns.Installed("combattext") and get("combattext.enabled") == true)
 		Sized(number, get("combattext.size"))
 		local keyShow, nameShow = get("actionbars.hotkeyShow"), get("actionbars.nameShow")
-		local side = get("fade.enabled") == true and get("fade.bar2") == true and get("fade.alpha") / 100 or 1
+		local side = ns.Installed("fade") and get("fade.enabled") == true and get("fade.bar2") == true and get("fade.alpha") / 100 or 1
 		local size = get("actionbars.square") == true and 20 or 18
+		local actionOn = ns.Installed("actionbars")
 		for index, row in ipairs(rows) do
+			row.frame:SetShown(actionOn)
 			row.frame:SetAlpha(index == 2 and side or 1)
 			local keys = keyShow == "all" or (index == 1 and keyShow == "main") or (index == 2 and keyShow == "side")
 			for slot, button in ipairs(row.buttons) do
@@ -433,6 +453,17 @@ function D.Card(parent, view)
 	return card
 end
 
+D.CARD_PARTS = { "unitframes", "castbars", "nameplates", "combattext", "actionbars", "defensives" }
+
+function D.CardShows()
+	for _, key in ipairs(D.CARD_PARTS) do
+		if ns.Installed(key) then
+			return true
+		end
+	end
+	return false
+end
+
 D.noSpots = {}
 function D.CardView(valuesOf)
 	return setmetatable({ spots = D.noSpots }, { __index = function(_, path)
@@ -448,6 +479,10 @@ local BUILDERS = { ["mock-panel"] = BuildPanel, ["mock-bars"] = BuildBars }
 
 function D.Builds(id)
 	return BUILDERS[id] ~= nil
+end
+
+function D.Has(id)
+	return type(id) == "string" and (ns.SetupDrawings[id] ~= nil or BUILDERS[id] ~= nil)
 end
 
 ns.SetupDrawings = ns.SetupDrawings or {}

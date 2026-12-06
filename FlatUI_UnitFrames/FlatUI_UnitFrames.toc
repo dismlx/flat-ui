@@ -1,0 +1,35 @@
+## Interface: 16001
+## Title: Flat UI: Unit frames
+## Notes: Flat unit frames for you, your target, your group and the rest.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_UnitFrames.lua
+TestUnits.lua
+UnitFrames.lua
+UnitFramePortrait.lua
+UnitFrameLevel.lua
+UnitFrameCells.lua
+UnitFrameLooks.lua
+UnitFrameHead.lua
+UnitText.lua
+UnitParts.lua
+UnitPartyBars.lua
+UnitFrameSizes.lua
+UnitExtras.lua
+UnitFrameSpots.lua
+UnitGroupMarks.lua
+UnitDruidMana.lua
+UnitManaRule.lua
+UnitPetTarget.lua
+UnitTotems.lua
+UnitHots.lua
+UnitTrail.lua
+UnitBand.lua
+HealthColourUnits.lua
+UnitGroupGame.lua
+PetFrameSize.lua
+SetupDrawUnits.lua

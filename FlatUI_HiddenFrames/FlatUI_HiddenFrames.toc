@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Flat UI: Hidden frames
+## Notes: Keeps the game frames you tick hidden.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_HiddenFrames.lua
+Hide.lua

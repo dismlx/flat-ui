@@ -1,8 +1,8 @@
-Every setting of the **Action bars** group of the options window, 126 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Action bars](Action-bars).
+Every setting of the **Action bars** group of the options window, 127 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Action bars](Action-bars).
 
 Pages: [Action bars](#action-bars) · [Bar block](#bar-block) · [Class and item bars](#class-and-item-bars)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.64.
 
 ## Action bars
 
@@ -203,6 +203,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **Stance, pet and experience bars** | Above the block | Above the block: experience bars on top of block 1, stance bar left and pet bar right above them. Flat UI's experience bar goes under the block instead while Experience bar under the bar block is on. Not applied while Leave the game's action bars alone is on. Choices: Above the block, Left to the game. |
+| **Pet bar** | With the stance and experience bars | On its own: the pet bar stays where its handle in /flatui move puts it, in one row or one upright column, kept in the Edit Mode layout. Not applied while Leave the game's action bars alone is on. Choices: With the stance and experience bars, On its own, one row, On its own, one column. |
 
 **Background**
 
