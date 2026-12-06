@@ -29,6 +29,8 @@ While test mode is on, a bar sits at the top of the screen. It moves under the `
 | **Move** | Opens `/flatui move` with the samples kept on, so you can place each frame where it shows. Press it again to close it. |
 | **End** | Turns test mode off. Your settings stay as they were, and the bar keeps its **Group** and place. |
 
+**Bags** and **Bank** need the Bags part, **Gear** and **Finder** the Chat and tooltips part and **Queue** the Trinket queue part: a button whose part is left out is not on the bar. A part left out has no samples either.
+
 The bar's title counts the samples drawn now, as "Test mode · 14 samples". Point at it to see their names ("Shows now: Party frames, Focus frame, Threat list... and 6 more."). Double-click the title to put a dragged bar back at its own place.
 
 A dim line under the bar names any frame that has no place yet, as "Focus frame: no place yet (open Edit Mode once)". A frame the game has never placed gets no sample, so it does not land in a corner.

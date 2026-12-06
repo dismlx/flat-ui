@@ -10,10 +10,6 @@ lua5.4 tools/test/FlatUI_test.lua FlatUI
 
 The last line must say `N passed, 0 failed`. The suite reads `FlatUI/FlatUI.toc` and then the toc of every `FlatUI_` folder beside it, in the order the game loads them: an add-on after the ones it depends on.
 
-## The core and the module add-ons
-
-`FlatUI/` is the core: settings, profiles, the options window and its pages in `Config.lua`, setup, test mode, moving frames, fonts and the data several parts read. Each module of `MODULE_ORDER` is an add-on of its own, `FlatUI_` and its name, whose toc has `## Dependencies: FlatUI` and lists first a file of its folder's name. That file points the add-on's own table at the core's, which `Core.lua` puts in the global `FlatUI`, so every file reads and writes one `ns` as before. `ns.Installed(key)` says whether a module's add-on is loaded; rows, pages, Home tiles, setup steps, test mode samples and `/flatui move` boxes of a module that is not loaded are left out.
-
 On one core the suite takes over half an hour. `tools/test/shards.sh` runs it in parallel: it shares the blocks of checks out over shards (8 unless you give a number), runs as many at once as you have cores, and merges their results into the same `FAIL` lines and last line as the serial run.
 
 ```
@@ -23,6 +19,20 @@ tools/test/shards.sh 8 4
 The first number is the number of shards, the second how many run at once. The **Checks** workflow runs the same shards on GitHub for each pull request and each push to `main`: one job for the parse, Lua 5.1, comment and made-file checks, eight `suite` jobs, and a `checks` job that merges them. It fails if any check fails, a shard stops, or a block of checks ran in no shard or in two. A newer push to the same branch cancels the older run.
 
 Each `TOC.guard` block at the top level runs in one shard only, so it must not need anything another block makes. A block that only makes helpers or data for other blocks is a `TOC.setup`, which runs in every shard; a wrapper whose own code makes helpers for the blocks inside it is a `TOC.kit`, whose own code runs in every shard while its inner blocks are shared out. `tools/test/FlatUI_test_weights.txt` holds how long each block takes, so the shards come out even; the `checks` job keeps a fresh copy as the `suite-weights` artifact.
+
+## The core and the module add-ons
+
+`FlatUI/` is the core: settings, profiles, the options window and the rows and pages of every module in `Config.lua`, setup, test mode, moving frames, fonts and the data several parts read. Every other part is an add-on of its own, `FlatUI_` and its name, with one module of `MODULE_ORDER`, or `castbars`, `resource` and `swing` for cast bars; `fonts` and `movers` stay in the core. Its toc has `## Dependencies: FlatUI`, and `## OptionalDeps` for the parts it must load after, and lists first a file of its folder's name. That file points the add-on's own table at the core's, which `Core.lua` puts in the global `FlatUI`, so every file reads and writes one `ns` as before. Its keys go in a `Bindings.xml` in its own folder, under the **Flat UI** heading.
+
+`Config.lua` holds every module's rows, so `ns.Get` answers for a module that is not loaded too. `Core.lua` decides what such a module leaves out:
+
+- `ns.Installed(key)` is true for a key that is no module's, and for a module's key once its add-on has registered it. Home tiles, module switches, test mode samples, `/flatui move` boxes and `/flatui help` lines follow it.
+- `ns.PathInstalled(path)` asks it about the module the path starts with, but also passes the rows `CORE_READS` marks `true`, which the core reads itself: the **Windows** look, which also colours Flat UI's own windows.
+- `ns.RowShown(path)` decides which rows the options window, search, Home and setup show. It also shows a row `CORE_READS` names an installed reader for, such as `unitframes.numberStyle`, which the nameplates use, so a setting an installed part still reads stays in reach. `ns.PageHasRows` and `ns.SectionShown` keep only the pages and sections with a row to show.
+- `ns.StepInstalled(step)` keeps a setup step while the module of its first row is loaded. The walk leaves out values whose path is not installed, a part left with too few cards and a stop left with no part.
+- `READERS` names the modules that refresh when a setting of another module changes.
+
+A file that reads another module's setting asks first whether that module is there, with `ns.Enabled` or `ns.Installed`, unless `CORE_READS` lists the setting for the reader's module.
 
 ## Code map
 
@@ -34,7 +44,7 @@ python3 tools/dev/flatui_map.py --fetch
 
 `--fetch` clones the game's interface source and the client lists that name the game's functions into `tools/dev/sources`, or brings them up to date. The page is `tools/dev/out/flat-ui-map.html`, with its data beside it.
 
-The map sorts the files into areas, listed in `AREAS` in the script. Each file in `FlatUI.toc` and in every module's toc must be in one of them, or match one of `AREA_PATTERNS`, such as `SetupDraw*`; a file in none stops the script, which names the file. Add a new file to its area with the change that adds it.
+The map reads `FlatUI.toc` and then every module's toc, in the order the game loads them, and sorts the files into areas, listed in `AREAS` in the script. Each file must be in one of them, or match one of `AREA_PATTERNS`: `SetupDraw*` goes to setup, and `FlatUI_*`, the file each module's toc lists first, to the core. A file in none stops the script, which names the file. Add a new file to its area with the change that adds it.
 
 ## Files made from data
 

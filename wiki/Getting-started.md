@@ -4,7 +4,7 @@ This page walks you through your first minutes with Flat UI: the welcome screen,
 
 ## The welcome screen
 
-A new character with no profile of their own is greeted by the welcome screen. It shows a picture of their own frame as Flat UI draws it now, and three buttons:
+A new character with no profile of their own is greeted by the welcome screen. It shows a picture of their own frame as Flat UI draws it now, while the Unit frames part is in, and three buttons:
 
 - **Set up my screen** starts Flat UI setup, the short walk round your screen described below.
 - **Ready-made looks** shows finished profiles side by side. A click puts one in use. See [Profiles](Profiles).
@@ -21,11 +21,11 @@ Some things to know:
 
 ## Flat UI setup
 
-Setup walks round your screen in six short stops and saves what you pick. It takes about two minutes. Nothing changes until you press **Finish**, and every setting it touches stays in the options window afterwards.
+Setup walks round your screen in six short stops, fewer with a part of Flat UI left out, and saves what you pick. It takes about two minutes. Nothing changes until you press **Finish**, and every setting it touches stays in the options window afterwards.
 
 Open it with `/flatui setup`, with **Flat UI setup** at the top of the options window's sidebar, or with **Set up my screen** on the welcome screen, on Home or on the **Profiles** page. Setup opens inside the options window.
 
-### The six stops
+### The stops
 
 | Stop | What you pick |
 | --- | --- |
@@ -35,6 +35,8 @@ Open it with `/flatui setup`, with **Flat UI setup** at the top of the options w
 | Enemies' nameplates | How much the bars over enemies show: plain, taller with cast times, or small and quiet |
 | Chat | How much the chat window stands out: dark, light, solid or no panel |
 | Helpers | Ticks for class trackers, errands, data panels, the threat list, healer mana, group tools, the mount key and the drink and health macros |
+
+A stop goes with its part: **Your target and party** needs the Unit frames part, **Your action bars** the Action bars part, **Enemies' nameplates** the Nameplates part and **Chat** the Chat and tooltips part. Without Unit frames, **Your character** keeps only the borders and bars, as **Borders and bars**. **Helpers** offers only the helpers whose parts are in, and goes when none is. The welcome screen and `/flatui help` count the stops you have.
 
 Each stop draws its choices side by side as cards, and a small map shows where on the screen that part sits. A card marked **Now** matches what you have. A card marked **Suggested** fits your role, screen or level, for example **Errands** while you are levelling.
 
@@ -94,7 +96,7 @@ The sidebar at the left lists **Home**, **Flat UI setup**, **Profiles** and **Mo
 | **Helpers** | [Helpers](Helpers) |
 | **Layout** | [Layout](Layout) |
 
-A page can have tabs across its top. Tabs that do not fit sit under **More**. A module's switch sits in its page header, and a page that holds part of a module shows that module's switch too. A part whose add-on is not installed has no page, tile or setup step; put its folder back and it comes back with its settings.
+A page can have tabs across its top. Tabs that do not fit sit under **More**. A module's switch sits in its page header, and a page that holds part of a module shows that module's switch too. A part whose add-on is not installed has no tile, switch or setup step. Its pages go too, unless parts you have still use some of its settings, such as the **Windows** look, which also colours Flat UI's own windows; then the page shows only those rows. Put its folder back and it comes back with its settings.
 
 A small dot in the accent colour marks what you changed:
 
@@ -200,7 +202,7 @@ Most settings apply at once, in a fight too. A few wait for the end of the fight
 - **Accent and density**: the window's **Accent**, **Density** and **Corners**, the same rows as on the **Options and setup** tab.
 - **Needs a reload**: each change that waits for a reload, with its own **Undo**, and a **Reload** button.
 - **Recent changes**: your last changes, with **Every change** at its top right.
-- **Modules**: a tile for each module, with its switch and how many of its settings you changed, as "3 changed". A click on a tile opens its page.
+- **Modules**: a tile for each installed module, with its switch and how many of its settings you changed, as "3 changed". A click on a tile opens its page.
 - **What's new** at the bottom, as "What's new in 0.5.48", which opens the **What's new** window. It names the newest version that has notes, the one it opens. After an update, "16 new settings" beside it opens `#new`.
 
 ### Recent changes

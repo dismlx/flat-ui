@@ -111752,7 +111752,7 @@ TOC.guard(function()
 				pipe:close()
 			end
 		end
-		check("useaction: globals: the only globals the addon writes are FlatUICharDB, FlatUIDB, SLASH_FLATUI1, SLASH_FLATUIWAY1 and FlatUI_OnAddonCompartmentClick", scanned > 1000 and #extra == 0, table.concat(extra, ","):sub(1, 200) .. " " .. scanned)
+		check("useaction: globals: the only globals the addon writes are FlatUI, FlatUICharDB, FlatUIDB, SLASH_FLATUI1, SLASH_FLATUIWAY1 and FlatUI_OnAddonCompartmentClick", scanned > 1000 and #extra == 0, table.concat(extra, ","):sub(1, 200) .. " " .. scanned)
 		local writes = {}
 		for _, file in ipairs(FILES) do
 			local handle = io.open(ADDON_DIR .. "/" .. file, "rb")

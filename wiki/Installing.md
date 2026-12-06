@@ -82,7 +82,7 @@ Do this with the game closed.
 
 ## Your first login
 
-- A new character with no profile is greeted by the welcome screen, with a picture of their own frame and a short setup. See [Getting started](Getting-started).
+- A new character with no profile is greeted by the welcome screen, with a picture of their own frame while the Unit frames part is in, and a short setup. See [Getting started](Getting-started).
 - A new install does not show **What's new**, since the welcome screen and setup walk you through Flat UI.
 - Every setting starts at the settings of the **Jon Default** look, with its frame positions fitted to your screen. See [Profiles](Profiles).
 
@@ -104,7 +104,7 @@ The full list of changes is in the changelog: https://github.com/dismlx/flat-ui/
 
 - To try the game without Flat UI, untick **Flat UI** in the **AddOns** list at the character list. Its parts need it, so they do not load either.
 - To take it out for good, first type `/flatui giveback`, so the game gets back its own settings, then delete the `FlatUI` folder and every `FlatUI_` folder from `Interface\AddOns`.
-- To keep Flat UI but drop a part of it, turn that part's switch off in the options window. Each module has its own switch, at the top of its page and on its tile on **Home**. Or untick the part at the character list, or delete its folder: its pages, tiles and setup steps go until it is back, and its settings wait for it. Type `/flatui giveback` before you take out a part that changed the game's settings, since only the parts that are loaded can give them back.
+- To keep Flat UI but drop a part of it, turn that part's switch off in the options window. Each module has its own switch, at the top of its page and on its tile on **Home**. Or untick the part at the character list, or delete its folder: until it is back it has no tile, setup step, test mode sample, box in `/flatui move` or key binding, and the setup walk leaves it out. Its pages go too, unless parts you have still use some of its settings, such as the **Windows** look, which also colours Flat UI's own windows; then only those settings show. Its settings wait for it. Type `/flatui giveback` before you take out a part that changed the game's settings, since only the parts that are loaded can give them back.
 
 ## Check that it works
 

@@ -34,7 +34,7 @@ Flat UI is a core addon, `FlatUI`, and an addon for each of its parts, in a fold
 2. Put the `FlatUI` folder, and the `FlatUI_` folder of each part you want, in the `Interface\AddOns` folder of your WoW: Forever install. Keep every Flat UI folder on the same version.
 3. Start the game and type `/flatui`.
 
-A part you leave out keeps its settings for when you put it in; until then its pages, tiles and setup steps are gone. The [installing guide](https://github.com/dismlx/flat-ui/wiki/Installing) lists every part's folder.
+A part you leave out keeps its settings for when you put it in. Until then it has no tile, setup step, test mode sample, box in `/flatui move` or key binding, and the setup walk leaves it out. Its pages are gone too, unless parts you have still use some of its settings, such as the Windows look, which also colours Flat UI's own windows; then only those settings show. The [installing guide](https://github.com/dismlx/flat-ui/wiki/Installing) lists every part's folder.
 
 The [wiki](https://github.com/dismlx/flat-ui/wiki) has a guide to each group of the options window and a list of every setting with its default.
 
@@ -45,7 +45,7 @@ Every setting starts at **Jon Default**, the author's own profile, and a new cha
 | Command | What it does |
 | --- | --- |
 | `/flatui` | Opens the options window. |
-| `/flatui setup` | Walks round your screen in six short stops and saves what you pick. |
+| `/flatui setup` | Walks round your screen in six short stops, fewer with a part left out, and saves what you pick. |
 | `/flatui profiles` | Shows the ready-made looks, the Modern looks among them. |
 | `/flatui move` | Shows a box for every frame, to move and size it. |
 | `/flatui test` | Turns test mode on or off: sample frames while you change options. |
