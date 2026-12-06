@@ -71,7 +71,9 @@ function Walk.Before(a, b)
 end
 
 function Walk.CheckCard(raw, owned, claimed, say)
-	local card = { id = raw.id, label = IsText(raw.label) and raw.label or tostring(raw.id), line = IsText(raw.line) and raw.line or "",
+	local bare = raw.bare
+	local words = type(bare) == "table" and IsText(bare.needs) and not ns.Installed(bare.needs) and bare or raw
+	local card = { id = raw.id, label = IsText(words.label) and words.label or tostring(raw.id), line = IsText(words.line) and words.line or "",
 		suggest = type(raw.suggest) == "table" and raw.suggest or {}, icon = raw.icon, values = {} }
 	for path, value in pairs(type(raw.values) == "table" and raw.values or {}) do
 		if not claimed[path] and ns.PathInstalled(path) then
@@ -1017,9 +1019,12 @@ function Walk.Notes()
 	end
 	local defs = S.Defs()
 	local more, game = {}, {}
+	local steps = type(ns.SETUP_STEPS) == "table" and ns.SETUP_STEPS or {}
 	for _, change in ipairs(type(S.Changes) == "function" and S.Changes() or {}) do
 		local def = defs[change.path]
-		if def and not owned[change.path] and (ns.RowUnsaved(def) or ns.PathInstalled(change.path) or ns.RowShown(change.path)) then
+		local step = steps[change.step]
+		local reachable = type(step) ~= "table" or ns.StepInstalled(step)
+		if def and not owned[change.path] and (ns.RowUnsaved(def) or (reachable and (ns.PathInstalled(change.path) or ns.RowShown(change.path)))) then
 			local list = ns.RowUnsaved(def) and game or more
 			list[#list + 1] = def.label
 		end

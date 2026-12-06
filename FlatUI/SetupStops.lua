@@ -86,6 +86,7 @@ ns.SETUP_STOPS = {
 				cards = {
 					{ id = "plain", label = "Plain plates", line = "Flat bars at the game's size.", values = {} },
 					{ id = "tall", label = "Taller, with cast times", line = "Reaction colours, cast times and a border under 20% health.", suggest = { "tank", "damage" },
+						bare = { needs = "castbars", label = "Taller plates", line = "Reaction colours and a border under 20% health." },
 						values = { ["nameplates.healthHeight"] = 125, ["nameplates.castTime"] = true, ["nameplates.colours"] = true, ["nameplates.lowHealth"] = true } },
 					{ id = "small", label = "Small and quiet", line = "Narrow, no health text, auras only on your target.", suggest = { "healer", "small" },
 						values = { ["nameplates.healthHeight"] = 80, ["nameplates.barWidth"] = 80, ["nameplates.nameSize"] = 90, ["nameplates.healthText"] = false,

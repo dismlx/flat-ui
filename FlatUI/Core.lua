@@ -35,7 +35,9 @@ local CORE_READS = { ["windows.theme"] = true, ["windows.palette"] = true, ["win
 	["castbars.castColour"] = { "actionbars", "hud" }, ["castbars.channelColour"] = { "actionbars", "hud" }, ["castbars.interruptedColour"] = "actionbars",
 	["castbars.craftColour"] = "hud", ["hud.hitTableTip"] = "chat", ["hud.hitTableTipCtrl"] = "chat", ["hud.hitTableTipHint"] = "chat",
 	["hud.hitTableTipSize"] = "chat", ["hud.hitTableSpecial"] = "chat", ["hud.hitTableFacing"] = "chat", ["hud.hitTableLines"] = { "chat", "windows" },
-	["hud.hitTableRules"] = { "chat", "windows" }, ["hud.durationColour"] = "unitframes", ["ownbuffs.barTexture"] = "defensives" }
+	["hud.hitTableRules"] = { "chat", "windows" }, ["hud.durationColour"] = "unitframes", ["ownbuffs.barTexture"] = "defensives",
+	["hud.trackerCombat"] = "questlines", ["nameplates.threatGood"] = "threat", ["nameplates.threatTransition"] = "threat",
+	["nameplates.threatBad"] = "threat", ["nameplates.threatTankColour"] = "threat" }
 local MODULE_KEYS = {}
 for moduleIndex = 1, #MODULE_ORDER do
 	MODULE_KEYS[MODULE_ORDER[moduleIndex]] = true

@@ -427,7 +427,9 @@ local function Needed(page, item)
 	end
 	while path do
 		local needed = path
-		list[#list + 1] = needed
+		if ns.PathInstalled(needed) or ns.RowShown(needed) then
+			list[#list + 1] = needed
+		end
 		path = ns.Needs(needed)
 		if not path and switch ~= "" and owner ~= "general" and needed ~= switch .. ".enabled" then
 			path = switch .. ".enabled"
