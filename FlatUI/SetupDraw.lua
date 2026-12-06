@@ -100,7 +100,7 @@ end
 
 local function Groups()
 	local function Cast(label, share, path)
-		return { label, share, function() return ns.Colour(path) end }
+		return { label, share, function() return ns.Colour(path) end, path }
 	end
 	local function Reaction(label, key, row)
 		return { label, 1, function()
@@ -123,9 +123,15 @@ local function Groups()
 			Reaction("Friendly", "friendly", "reactionFriendly"), Reaction("Tapped", "tapped", "reactionTapped") } },
 		{ "Power", 330, 100, { Mana("Mana", "MANA"), Mana("Rage", "RAGE"), Mana("Energy", "ENERGY"), Mana("Focus", "FOCUS"), Mana("Runic", "RUNIC_POWER") } },
 	}
-	if ns.Installed("castbars") then
-		table.insert(groups, 2, { "Cast bar", 330, 0, { Cast("Cast", 0.6, "castbars.castColour"), Cast("Channel", 0.4, "castbars.channelColour"),
-			Cast("Locked", 0.6, "castbars.shieldColour"), Cast("Broken", 1, "castbars.interruptedColour"), Cast("Craft", 0.5, "castbars.craftColour") } })
+	local casts = {}
+	for _, row in ipairs({ Cast("Cast", 0.6, "castbars.castColour"), Cast("Channel", 0.4, "castbars.channelColour"),
+		Cast("Locked", 0.6, "castbars.shieldColour"), Cast("Broken", 1, "castbars.interruptedColour"), Cast("Craft", 0.5, "castbars.craftColour") }) do
+		if ns.RowShown(row[4]) then
+			casts[#casts + 1] = row
+		end
+	end
+	if #casts > 0 then
+		table.insert(groups, 2, { "Cast bar", 330, 0, casts })
 	else
 		groups[3][3] = 0
 	end

@@ -600,7 +600,7 @@ do
 		U.font(S.plateName, U.FRIZ, 10, "", true, U.WHITE)
 		S.bar = U.frame(S.plate, 120, 10)
 		S.bar:SetPoint("BOTTOM", S.plate, "BOTTOM", 0, 0)
-		S.barOutline = U.outlined(S.bar, "nameplates")
+		S.barOutline = U.outlined(S.bar, ns.Installed("nameplates") and "nameplates" or nil)
 		S.barBack = U.tex(S.bar, "BACKGROUND", -6)
 		S.barBack:SetAllPoints(S.bar)
 		S.barBack:SetColorTexture(0.06, 0.06, 0.06, 1)

@@ -605,8 +605,8 @@ end
 local function DrawTracker(s, stage)
 	local read = ns.Get
 	local only = type(stage.section) == "string" and stage.section or nil
-	local showTrackers = read("trackers.enabled") == true and only ~= "defensives"
-	local showDefensives = read("defensives.enabled") == true and read("defensives.place") ~= "off" and only ~= "trackers"
+	local showTrackers = ns.Installed("trackers") and read("trackers.enabled") == true and only ~= "defensives"
+	local showDefensives = ns.Installed("defensives") and read("defensives.enabled") == true and read("defensives.place") ~= "off" and only ~= "trackers"
 	U.Show(s.trackers, showTrackers)
 	U.Show(s.defensives.frame, showDefensives)
 	local left, tall = PAD, 0
@@ -1230,7 +1230,7 @@ local function BuildEnemy(stage)
 	local s = { root = Root(stage), parts = {} }
 	s.plate = U.Frame(s.root)
 	s.plate:SetSize(PLATE_W, PLATE_H)
-	s.plateOutline = ns.SetOutlineArea(ns.Outline(s.plate, s.plate), "nameplates")
+	s.plateOutline = ns.SetOutlineArea(ns.Outline(s.plate, s.plate), ns.Installed("nameplates") and "nameplates" or nil)
 	s.plateFill = U.Tex(s.plate, "ARTWORK", 0)
 	s.plateFill:SetAllPoints(s.plate)
 	s.plateFill:SetColorTexture(0.77, 0.23, 0.23, 1)

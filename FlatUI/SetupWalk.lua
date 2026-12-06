@@ -1019,7 +1019,7 @@ function Walk.Notes()
 	local more, game = {}, {}
 	for _, change in ipairs(type(S.Changes) == "function" and S.Changes() or {}) do
 		local def = defs[change.path]
-		if def and not owned[change.path] and (ns.RowUnsaved(def) or ns.PathInstalled(change.path)) then
+		if def and not owned[change.path] and (ns.RowUnsaved(def) or ns.PathInstalled(change.path) or ns.RowShown(change.path)) then
 			local list = ns.RowUnsaved(def) and game or more
 			list[#list + 1] = def.label
 		end
