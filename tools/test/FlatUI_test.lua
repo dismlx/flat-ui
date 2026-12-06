@@ -79991,12 +79991,29 @@ TOC.guard(function()
 		local W = TK.up({ list = { TK.shield() } })
 		check("trackers: the module is registered after the cooldowns, with its page, and counts what it shows", has(W.status(), "\nCooldowns: on, 0 styled\nTrackers: on, 1 shown\nDefensives on you: on\n")
 			and has(W.status(), "\nParty cooldowns: on\nEnemy cooldowns: on\nWindows:"), W.status())
-		check("trackers merge: Trackers.lua and TrackerSlots.lua load after Cooldowns.lua and before Windows.lua", (function()
-			local at = {}
+		check("trackers merge: CooldownLooks.lua loads right after Cooldowns.lua and TrackerSlots.lua two files after Trackers.lua; ClassData.lua is a core file, so it loads before every module addon; FlatUI_ActionBars, which holds ButtonStates.lua, loads before FlatUI_Cooldowns, and FlatUI_Cooldowns before FlatUI_Trackers; FlatUI_Bags lists FlatUI_Windows as an optional dependency, so FlatUI_Windows loads before FlatUI_Bags, and both before FlatUI_Cooldowns; the modules keep the order cooldowns, trackers, windows", (function()
+			local at, addon = {}, {}
 			for i, name in ipairs(FILES) do
 				at[TOC.base(name)] = i
 			end
-			return at["Cooldowns.lua"] ~= nil and at["CooldownLooks.lua"] == at["Cooldowns.lua"] + 1 and at["ButtonStates.lua"] == at["CooldownLooks.lua"] + 1 and at["ClassData.lua"] == at["ButtonStates.lua"] + 1 and at["Trackers.lua"] == at["ClassData.lua"] + 1 and at["TrackerSlots.lua"] == at["Trackers.lua"] + 2 and at["Windows.lua"] ~= nil and at["Windows.lua"] > at["TrackerSlots.lua"]
+			for i, dir in ipairs(TOC.addons) do
+				addon[dir] = i
+			end
+			local function before(a, b)
+				return a ~= nil and b ~= nil and a < b
+			end
+			local handle = io.open(TOC.tocOf("Bags.lua"), "rb")
+			local bags = handle and handle:read("*a") or ""
+			if handle then
+				handle:close()
+			end
+			return at["Cooldowns.lua"] ~= nil and at["CooldownLooks.lua"] == at["Cooldowns.lua"] + 1 and at["Trackers.lua"] ~= nil and at["TrackerSlots.lua"] == at["Trackers.lua"] + 2
+				and TOC.dirOf["ClassData.lua"] == nil and before(at["ClassData.lua"], #TOC.core + 1)
+				and TOC.dirOf["ButtonStates.lua"] == "FlatUI_ActionBars" and TOC.dirOf["Cooldowns.lua"] == "FlatUI_Cooldowns" and TOC.dirOf["Trackers.lua"] == "FlatUI_Trackers"
+				and before(addon.FlatUI_ActionBars, addon.FlatUI_Cooldowns) and before(addon.FlatUI_Cooldowns, addon.FlatUI_Trackers) and before(at["ButtonStates.lua"], at["Cooldowns.lua"]) and before(at["CooldownLooks.lua"], at["Trackers.lua"])
+				and TOC.dirOf["Windows.lua"] == "FlatUI_Windows" and TOC.dirOf["Bags.lua"] == "FlatUI_Bags" and ("\n" .. bags):find("\n## OptionalDeps:[^\r\n]*FlatUI_Windows") ~= nil
+				and before(addon.FlatUI_Windows, addon.FlatUI_Bags) and before(addon.FlatUI_Bags, addon.FlatUI_Cooldowns) and before(at["Windows.lua"], at["Cooldowns.lua"])
+				and TOC.inOrder(W.ns.MODULE_ORDER, { "cooldowns", "trackers", "windows" })
 		end)())
 		check("trackers merge: the page follows Cooldowns and is labelled Trackers", (function()
 			local at = {}
@@ -90722,14 +90739,37 @@ TOC.guard(function()
 		local help = K.slash("help")
 		return has(help, "/flatui check - what the game shows and hides where you stand") and has(help, "/flatui check last - the lines of the last check") and has(help, "/flatui test icons - three sample icons for Defensives on you, for 8 seconds")
 	end)())
-	check("defensives: the module is in the order of the modules after the trackers, with its page, and its TOC files load after TrackerSlots.lua and before Windows.lua in their order", (function()
-		local at = {}
+	check("defensives: the module is in the order of the modules after the trackers, with its page; CooldownData.lua, IconRow.lua and Tracking.lua load in a row among the core files, so before TrackerSlots.lua of FlatUI_Trackers; Defensives.lua of FlatUI_DefensivesOnYou loads right after FlatUI_DefensivesOnYou.lua, after the core files, and its module holds the core's Tracking and test mode tables; it loads before TrackerSlots.lua, as FlatUI_DefensivesOnYou comes before FlatUI_Trackers, and test mode lists Defensives on you before Trackers; Windows.lua of FlatUI_Windows loads before it when FlatUI_Bags is installed, as FlatUI_Windows then comes before FlatUI_Bags and FlatUI_Bags before FlatUI_DefensivesOnYou, and after it otherwise, as FlatUI_DefensivesOnYou then comes before FlatUI_Windows", (function()
+		local at, addon, testAt = {}, {}, {}
 		for i, file in ipairs(FILES) do
 			at[TOC.base(file)] = i
 		end
+		for i, dir in ipairs(TOC.addons) do
+			addon[dir] = i
+		end
+		local function upvalueOf(fn, name)
+			for index = 1, 60 do
+				local key, value = debug.getupvalue(fn, index)
+				if key == nil or key == name then
+					return value
+				end
+			end
+		end
+		local function before(a, b)
+			return a ~= nil and b ~= nil and a < b
+		end
+		for i, entry in ipairs(upvalueOf(K.ns.TestMode.Register, "entries") or {}) do
+			testAt[entry.id] = i
+		end
+		local D = K.ns.DefensivesModule
+		local bags = addon["FlatUI_Bags"]
 		local order = table.concat(K.ns.MODULE_ORDER, ",")
-		return order:find("trackers,defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["CooldownData.lua"] == at["TrackerSlots.lua"] + 1 and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
-			and at["Defensives.lua"] == at["Tracking.lua"] + 1 and at["Windows.lua"] > at["Defensives.lua"] and K.setting("defensives.place") ~= nil
+		return order:find("trackers,defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and TOC.core[at["CooldownData.lua"]] == "CooldownData.lua" and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
+			and TOC.core[at["Tracking.lua"]] == "Tracking.lua" and TOC.dirOf["TrackerSlots.lua"] == "FlatUI_Trackers" and at["TrackerSlots.lua"] > #TOC.core and TOC.dirOf["Defensives.lua"] == "FlatUI_DefensivesOnYou" and FILES[at["Defensives.lua"] - 1] == "../FlatUI_DefensivesOnYou/FlatUI_DefensivesOnYou.lua"
+			and at["Defensives.lua"] > #TOC.core and type(K.ns.Tracking) == "table" and upvalueOf(D.Start, "T") == K.ns.Tracking and type(K.ns.TestMode) == "table" and upvalueOf(D.Held, "TM") == K.ns.TestMode
+			and before(addon["FlatUI_DefensivesOnYou"], addon["FlatUI_Trackers"]) and before(at["Defensives.lua"], at["TrackerSlots.lua"]) and before(testAt.defensives, testAt.trackers) and TOC.dirOf["Windows.lua"] == "FlatUI_Windows"
+			and (bags ~= nil and before(addon["FlatUI_Windows"], bags) and before(bags, addon["FlatUI_DefensivesOnYou"]) and before(at["Windows.lua"], at["Defensives.lua"])
+				or bags == nil and before(addon["FlatUI_DefensivesOnYou"], addon["FlatUI_Windows"]) and before(at["Defensives.lua"], at["Windows.lua"])) and K.setting("defensives.place") ~= nil
 	end)())
 	check("defensives: the page has the switch, Place with its four choices, and Caster's name, all on by default but the choice, which starts above the player frame", K.ns.Get("defensives.enabled") == true and K.ns.Get("defensives.place") == "player" and K.ns.Get("defensives.caster") == true)
 	check("defensives: the main chunks of the four new files compile, so each has at most 200 locals and 60 upvalues in each function", loadfile(TOC.path("Defensives.lua")) ~= nil and loadfile(ADDON_DIR .. "/Tracking.lua") ~= nil and loadfile(ADDON_DIR .. "/IconRow.lua") ~= nil and loadfile(ADDON_DIR .. "/CooldownData.lua") ~= nil)
@@ -92958,12 +92998,29 @@ TOC.guard(function()
 	out = #N.out
 	N.ns.PartyTest()
 	check("partycd: and out of a party it makes no row and says the same", #N.out == out + 1 and next(PC.mod(N).assigned) == nil)
-	check("partycd: the module is after Defensives on you in the order, with its page and its file after Defensives.lua", (function()
-		local at = {}
+	check("partycd: the module is after Defensives on you in the order, with its page; PartyCooldowns.lua of FlatUI_PartyCooldowns loads right after FlatUI_PartyCooldowns.lua, after the core files, and its module holds the core's Tracking and test mode tables; it loads after Defensives.lua of FlatUI_DefensivesOnYou, as FlatUI_DefensivesOnYou comes before FlatUI_PartyCooldowns, and test mode lists Party cooldowns right after Defensives on you", (function()
+		local at, addon, testAt = {}, {}, {}
 		for i, file in ipairs(FILES) do
 			at[TOC.base(file)] = i
 		end
-		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["PartyCooldowns.lua"] == at["Defensives.lua"] + 1 and W.setting("partycd.side") ~= nil
+		for i, dir in ipairs(TOC.addons) do
+			addon[dir] = i
+		end
+		local function upvalueOf(fn, name)
+			for index = 1, 60 do
+				local key, value = debug.getupvalue(fn, index)
+				if key == nil or key == name then
+					return value
+				end
+			end
+		end
+		for i, entry in ipairs(upvalueOf(W.ns.TestMode.Register, "entries") or {}) do
+			testAt[entry.id] = i
+		end
+		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and TOC.dirOf["PartyCooldowns.lua"] == "FlatUI_PartyCooldowns"
+			and FILES[at["PartyCooldowns.lua"] - 1] == "../FlatUI_PartyCooldowns/FlatUI_PartyCooldowns.lua" and at["PartyCooldowns.lua"] > #TOC.core and type(W.ns.Tracking) == "table" and upvalueOf(W.ns.PartyRaidShown, "T") == W.ns.Tracking
+			and type(W.ns.TestMode) == "table" and upvalueOf(W.ns.PartyRaidShown, "TM") == W.ns.TestMode and TOC.dirOf["Defensives.lua"] == "FlatUI_DefensivesOnYou" and addon["FlatUI_DefensivesOnYou"] < addon["FlatUI_PartyCooldowns"]
+			and at["PartyCooldowns.lua"] > at["Defensives.lua"] and testAt.defensives ~= nil and testAt.partycd == testAt.defensives + 1 and W.setting("partycd.side") ~= nil
 	end)())
 	check("partycd: the page has the switch on, Party icons on the right, six icons of 24 units, Always, no own row, and the five kinds with two off", W.ns.Get("partycd.enabled") == true and W.ns.Get("partycd.side") == "right"
 		and W.ns.Get("partycd.count") == 6 and W.ns.Get("partycd.size") == 24 and W.ns.Get("partycd.show") == "always" and W.ns.Get("partycd.ownRow") == false and W.ns.Get("partycd.interrupts") == true
@@ -97887,16 +97944,26 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
-		check("proctrig: the file compiles, and the TOC loads it after Procs.lua, ProcArt.lua and ProcGlow.lua", loadfile(TOC.path("ProcTriggers.lua")) ~= nil and (function()
+		check("proctrig: the file compiles; its TOC loads Procs.lua, ProcArt.lua, ProcGlow.lua and ProcTriggers.lua in a row; ButtonEffects.lua is in FlatUI_ActionBars, which FlatUI_Trackers lists as an optional dependency, so it loads before all four", loadfile(TOC.path("ProcTriggers.lua")) ~= nil and (function()
 			local order = {}
-			for line in io.open(TOC.tocOf("ProcTriggers.lua"), "rb"):read("*a"):gmatch("[^\r\n]+") do
+			local toc = io.open(TOC.tocOf("ProcTriggers.lua"), "rb"):read("*a")
+			for line in toc:gmatch("[^\r\n]+") do
 				if line:match("%.lua$") then
 					order[#order + 1] = line
 				end
 			end
+			local at, addon = {}, {}
+			for i, name in ipairs(FILES) do
+				at[TOC.base(name)] = i
+			end
+			for i, dir in ipairs(TOC.addons) do
+				addon[dir] = i
+			end
+			local effects = TOC.dirOf["ButtonEffects.lua"] == "FlatUI_ActionBars" and TOC.dirOf["ProcTriggers.lua"] == "FlatUI_Trackers" and ("\n" .. toc):find("\n## OptionalDeps:[^\r\n]*FlatUI_ActionBars") ~= nil
+				and addon.FlatUI_ActionBars ~= nil and addon.FlatUI_Trackers ~= nil and addon.FlatUI_ActionBars < addon.FlatUI_Trackers and at["ButtonEffects.lua"] ~= nil and at["Procs.lua"] ~= nil and at["ButtonEffects.lua"] < at["Procs.lua"]
 			for i, file in ipairs(order) do
 				if file == "Procs.lua" then
-					return order[i + 1] == "ProcArt.lua" and order[i + 2] == "ProcGlow.lua" and order[i + 3] == "ButtonEffects.lua" and order[i + 4] == "ProcTriggers.lua"
+					return effects and order[i + 1] == "ProcArt.lua" and order[i + 2] == "ProcGlow.lua" and order[i + 3] == "ProcTriggers.lua"
 				end
 			end
 			return false
@@ -103503,12 +103570,13 @@ TOC.guard(function()
 		check("procs: a proc part that raises on three trackers is stopped alone, named in the status", has(R.status(), "procs stopped") and not has(R.status(), "Trackers: stopped"), R.line("Trackers"))
 		check("procs: and the buff tracker goes on: its icon is the buff, white", Z.parts(R, 4).icon.alpha == 1 and Z.parts(R, 4).icon.vertex[1] == 1 and Z.alpha(R, 4) == 1, tostring(Z.parts(R, 4).icon.alpha))
 		check("procs: the files compile, so each has at most 200 locals", loadfile(TOC.path("Procs.lua")) ~= nil and loadfile(ADDON_DIR .. "/ProcData.lua") ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil and loadfile(TOC.path("TrackerSlots.lua")) ~= nil)
-		check("procs: the TOC loads ProcData.lua and then Procs.lua right after TrackerMarks.lua", (function()
+		check("procs: ProcData.lua is a core file, so it loads before every module addon, and Procs.lua loads right after TrackerMarks.lua in FlatUI_Trackers", (function()
 			local at = {}
 			for i, name in ipairs(FILES) do
 				at[TOC.base(name)] = i
 			end
-			return at["ProcData.lua"] == at["TrackerMarks.lua"] + 1 and at["Procs.lua"] == at["ProcData.lua"] + 1
+			return TOC.dirOf["ProcData.lua"] == nil and at["ProcData.lua"] ~= nil and at["ProcData.lua"] <= #TOC.core and TOC.dirOf["TrackerMarks.lua"] == "FlatUI_Trackers" and TOC.dirOf["Procs.lua"] == "FlatUI_Trackers"
+				and at["TrackerMarks.lua"] ~= nil and at["Procs.lua"] == at["TrackerMarks.lua"] + 1
 		end)())
 		check("procs: the page has the defaults of its four rows", W.ns.Get("trackers.procColour") == "ffffd100" and W.ns.Get("trackers.procSound") == "spell" and W.read("trackers.addProc") == "Choose a proc" and W.read("trackers.removeProc") == "Choose a proc")
 		local procRows = {}
@@ -113960,11 +114028,18 @@ TOC.guard(function()
 	function K.quiet(W) return #W.violations == 0 and #W.errors == 0 end
 	local HEX = { mana = { 128 / 255, 128 / 255, 1 }, unusable = { 0.4, 0.4, 0.4 }, range = { 163 / 255, 38 / 255, 38 / 255 } }
 
-	check("abstate: ButtonStates.lua is in the TOC right after Cooldowns.lua and its CooldownLooks.lua, and is not a module", (function()
+	check("abstate: CooldownLooks.lua loads right after Cooldowns.lua; ButtonStates.lua is in FlatUI_ActionBars, which loads before FlatUI_Cooldowns; ButtonStates.lua compiles and registers no module", (function()
+		local at = {}
 		for index, name in ipairs(FILES) do
-			if TOC.base(name) == "Cooldowns.lua" then return TOC.base(FILES[index + 1]) == "CooldownLooks.lua" and TOC.base(FILES[index + 2]) == "ButtonStates.lua" end
+			at[TOC.base(name)] = index
 		end
-		return false
+		local handle = io.open(TOC.path("ButtonStates.lua"), "rb")
+		local source = handle and handle:read("*a") or ""
+		if handle then
+			handle:close()
+		end
+		return at["Cooldowns.lua"] ~= nil and at["CooldownLooks.lua"] == at["Cooldowns.lua"] + 1 and TOC.dirOf["ButtonStates.lua"] == "FlatUI_ActionBars" and TOC.dirOf["Cooldowns.lua"] == "FlatUI_Cooldowns"
+			and at["ButtonStates.lua"] ~= nil and at["ButtonStates.lua"] < at["Cooldowns.lua"] and source ~= "" and not source:find("ns.Register(", 1, true)
 	end)() and loadfile(TOC.path("ButtonStates.lua")) ~= nil)
 	TOC.guard(function()
 		local W = K.world()
@@ -114408,19 +114483,163 @@ TOC.guard(function()
 			listed = listed or key == "buttoneffects" or key == "effects"
 		end
 		check("abfx: it is no module", not source:find("ns.Register(", 1, true) and not listed)
-		local toc = {}
-		for line in io.open(TOC.tocOf("ButtonEffects.lua"), "rb"):read("*a"):gmatch("[^\r\n]+") do
-			if line:match("%.lua$") then
-				toc[#toc + 1] = line
-			end
+		local fileAt, addonAt = {}, {}
+		for i, file in ipairs(FILES) do
+			fileAt[TOC.base(file)] = i
 		end
-		local glow
-		for i, file in ipairs(toc) do
-			if file == "ProcGlow.lua" then
-				glow = i
-			end
+		for i, dir in ipairs(TOC.addons) do
+			addonAt[dir] = i
 		end
-		check("abfx: ButtonEffects.lua compiles, and the TOC lists it right after ProcGlow.lua", loadfile(TOC.path("ButtonEffects.lua")) ~= nil and glow ~= nil and toc[glow + 1] == "ButtonEffects.lua")
+		check("abfx: ButtonEffects.lua compiles and is in FlatUI_ActionBars, which loads before FlatUI_Trackers, so it loads before ProcGlow.lua", loadfile(TOC.path("ButtonEffects.lua")) ~= nil and TOC.dirOf["ButtonEffects.lua"] == "FlatUI_ActionBars"
+			and TOC.dirOf["ProcGlow.lua"] == "FlatUI_Trackers" and addonAt.FlatUI_ActionBars ~= nil and addonAt.FlatUI_Trackers ~= nil and addonAt.FlatUI_ActionBars < addonAt.FlatUI_Trackers
+			and fileAt["ButtonEffects.lua"] ~= nil and fileAt["ProcGlow.lua"] ~= nil and fileAt["ButtonEffects.lua"] < fileAt["ProcGlow.lua"])
+	end)
+
+	TOC.guard(function()
+		local NAMES = { "ActionButton1", "ActionButton2", "ActionButton5", "MultiBarBottomLeftButton1" }
+		local HELD = { ActionButton1 = { "spell", 905 }, ActionButton2 = { "spell", 325 }, ActionButton5 = { "spell", 974 }, MultiBarBottomLeftButton1 = { "macro", 324, "spell" } }
+		local PROC = { id = "fx0001", name = "Lightning Shield proc", lights = { 905 } }
+		local function slot(name)
+			local group, index = name:match("^(%a+)(%d+)$")
+			return (group == "ActionButton" and 0 or 60) + tonumber(index)
+		end
+		local function step(W)
+			W.advance(0.1)
+			W.advance(0)
+			W.frameUpdate(0.1)
+			W.frameUpdate(0.15)
+			W.advance(0.3)
+			W.advance(0)
+		end
+		local function seen(W)
+			local text, rows = {}, {}
+			for _, name in ipairs(NAMES) do
+				local look, glow = W.look(W.buttons[name].parts.icon), nil
+				for _, candidate in ipairs(W.addonFrames) do
+					local raw = W.rawOf[candidate]
+					local point = raw and raw.points and raw.points[1]
+					if point ~= nil and point[1] == "CENTER" and W.rawOf[point[2]] == W.buttons[name].inner then
+						glow = raw
+					end
+				end
+				local row = { look = look, alert = W.fx.alerts[name].alpha, glow = glow and glow.alpha, playing = glow ~= nil and glow.onUpdate ~= nil }
+				rows[name] = row
+				text[#text + 1] = ("%s %.3f %.3f %.3f %s alert %s glow %s %s"):format(name, look and look.r or -1, look and look.g or -1, look and look.b or -1, tostring(look and look.thick),
+					tostring(row.alert), tostring(row.glow), tostring(row.playing))
+			end
+			return { text = table.concat(text, "; "), rows = rows }
+		end
+		local function run(old)
+			local saved = {}
+			for i, file in ipairs(FILES) do
+				saved[i] = file
+			end
+			if old then
+				local effects
+				for i, file in ipairs(FILES) do
+					if TOC.base(file) == "ButtonEffects.lua" then
+						effects = table.remove(FILES, i)
+						break
+					end
+				end
+				for i, file in ipairs(FILES) do
+					if effects ~= nil and TOC.base(file) == "ProcGlow.lua" then
+						table.insert(FILES, i + 1, effects)
+						break
+					end
+				end
+			end
+			local order = {}
+			for i, file in ipairs(FILES) do
+				order[TOC.base(file)] = i
+			end
+			local ok, W = pcall(newWorld, { trackers = true, char = { trackers = { { id = "shld01", kind = "buff", name = "Lightning Shield", names = { "Lightning Shield" }, spells = { 324, 325, 905 } } } },
+				saved = { options = { ["trackers.mark"] = true, ["trackers.glowStyle"] = "game", ["actionbars.proc"] = "border", ["actionbars.procColour"] = "ff3366cc" } } })
+			for i = #FILES, 1, -1 do
+				FILES[i] = nil
+			end
+			for i, file in ipairs(saved) do
+				FILES[i] = file
+			end
+			if not ok then
+				error(W, 0)
+			end
+			W.fx = { order = order, alerts = {}, hooks = {}, held = {} }
+			W.ns.TrackerSlots = nil
+			W.addLine({ name = "General" })
+			W.addSpell(324, { name = "Lightning Shield", icon = 136051, lowRank = true, base = 0 })
+			W.addSpell(325, { name = "Lightning Shield", icon = 136051, lowRank = true, base = 0 })
+			W.addSpell(905, { name = "Lightning Shield", icon = 136051, base = 0 })
+			W.addSpell(974, { name = "Earth Shield", icon = 136089, base = 0 })
+			for name, held in pairs(HELD) do
+				W.fx.held[slot(name)] = held
+				W.buttons[name].inner.action = slot(name)
+			end
+			W.env.GetActionInfo = function(action)
+				local held = W.fx.held[action]
+				if held then
+					return held[1], held[2], held[3]
+				end
+			end
+			W.env.C_Texture = { GetAtlasInfo = function(name)
+				if name == "UI-HUD-ActionBar-Proc-Loop-Flipbook" then
+					return { width = 150, height = 150 }
+				end
+			end }
+			for _, name in ipairs(NAMES) do
+				W.fx.alerts[name] = X.region()
+				W.buttons[name].inner.SpellActivationAlert = W.fx.alerts[name]
+			end
+			local manager = { activeAlerts = {}, SpellAlertType = { Default = 1, AssistedCombatRotation = 2 } }
+			function manager:ShowAlert(button, kind) if button then self.activeAlerts[button] = kind or 1 end end
+			function manager:HideAlert(button) if button then self.activeAlerts[button] = nil end end
+			function manager:HasAlert(button) local has = self.activeAlerts[button] ~= nil return has, has and 0 or nil end
+			local hook = W.env.hooksecurefunc
+			W.env.hooksecurefunc = function(object, method, ...)
+				if object == manager and method == "ShowAlert" then
+					W.fx.hooks[#W.fx.hooks + 1] = TOC.base(debug.getinfo((...), "S").short_src)
+				end
+				return hook(object, method, ...)
+			end
+			W.login()
+			W.flush()
+			W.advance(0.3)
+			W.advance(0)
+			W.ns.ProcGlowStart(PROC)
+			step(W)
+			W.env.ActionButtonSpellAlertManager = manager
+			W.fire("SPELLS_CHANGED")
+			step(W)
+			manager:ShowAlert(W.buttons.ActionButton1.button)
+			manager:ShowAlert(W.buttons.ActionButton5.button)
+			step(W)
+			W.fx.shown = seen(W)
+			manager:HideAlert(W.buttons.ActionButton1.button)
+			step(W)
+			W.fx.hidden = seen(W)
+			W.ns.ProcGlowStop(PROC)
+			step(W)
+			W.fx.stopped = seen(W)
+			return W
+		end
+		local function colour(row, r, g, b)
+			return row.look ~= nil and near(row.look.r, r, 1e-3) and near(row.look.g, g, 1e-3) and near(row.look.b, b, 1e-3) and near(row.look.thick, 2)
+		end
+		local split, old = run(false), run(true)
+		local a, b = split.fx, old.fx
+		check("abfx: load order: the split loads ButtonEffects.lua before ProcGlow.lua, and the old order built here loads it right after ProcGlow.lua", a.order["ButtonEffects.lua"] < a.order["ProcGlow.lua"] and b.order["ButtonEffects.lua"] == b.order["ProcGlow.lua"] + 1)
+		check("abfx: load order: with the game's alert manager there only after login, ButtonEffects.lua and ProcGlow.lua hook ShowAlert in one pass in load order, ButtonEffects.lua first in the split and ProcGlow.lua first in the old order",
+			table.concat(a.hooks, " ") == "ButtonEffects.lua ProcGlow.lua" and table.concat(b.hooks, " ") == "ProcGlow.lua ButtonEffects.lua", table.concat(a.hooks, " ") .. " / " .. table.concat(b.hooks, " "))
+		check("abfx: load order: both orders give the same borders, game alerts and proc glows while the game's alert is up, after it hides and after the proc ends",
+			a.shown.text == b.shown.text and a.hidden.text == b.hidden.text and a.stopped.text == b.stopped.text, a.shown.text .. " || " .. b.shown.text)
+		local up = a.shown.rows
+		check("abfx: load order: while the game's alert is up, the proc's button keeps the proc's gold border, its alert at alpha 0 and its proc glow held, the proc's other buttons are gold and glow, and the other alerted button takes the Coloured border colour with its alert at alpha 0",
+			colour(up.ActionButton1, 1, 0.82, 0) and up.ActionButton1.alert == 0 and up.ActionButton1.glow == 0 and not up.ActionButton1.playing and colour(up.ActionButton5, 0.2, 0.4, 0.8) and up.ActionButton5.alert == 0
+			and colour(up.ActionButton2, 1, 0.82, 0) and up.ActionButton2.playing and colour(up.MultiBarBottomLeftButton1, 1, 0.82, 0) and up.MultiBarBottomLeftButton1.playing, a.shown.text)
+		check("abfx: load order: once the game's alert hides, the proc's button keeps the gold border and plays its proc glow; once the proc ends, it takes the red mark of the missing buff back",
+			a.hidden.rows.ActionButton1.playing and colour(a.hidden.rows.ActionButton1, 1, 0.82, 0) and colour(a.stopped.rows.ActionButton1, 0.851, 0.251, 0.251), a.hidden.text .. " || " .. a.stopped.text)
+		clean(split, "abfx: load order: split")
+		clean(old, "abfx: load order: old order")
 	end)
 
 	TOC.guard(function()
