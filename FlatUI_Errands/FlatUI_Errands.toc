@@ -9,7 +9,6 @@
 
 FlatUI_Errands.lua
 ErrandsModule.lua
-ErrandsMerchant.lua
 ErrandsLoot.lua
 ErrandsTrainer.lua
 ErrandsPopups.lua

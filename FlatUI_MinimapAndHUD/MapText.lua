@@ -10,7 +10,6 @@ local LINES = {
 local GAP, SPACING, UNDER_GAME, LINE = 4, 2, 21, 10
 local RAISE = 5
 local WHITE, YELLOW, RED = { 1, 1, 1 }, { 1, 0.82, 0.18 }, { 0.93, 0.07, 0.07 }
-local FPS_MIDDLING, FPS_POOR, MS_MIDDLING, MS_POOR = 60, 30, 100, 200
 local FIRST_SLOT, LAST_SLOT = 1, 19
 local SLOW = 1
 local STREAMS = { coords = "coords", durability = "durability", perf = "fps" }
@@ -162,24 +161,6 @@ local function Durability()
 		word = "Durability"
 	end
 	return ("%s %d%%"):format(word, lowest), (lowest <= 20 and RED) or (lowest <= 50 and YELLOW) or WHITE
-end
-
-local function Code(rgb)
-	return ("|cff%02x%02x%02x"):format(math.floor(rgb[1] * 255 + 0.5), math.floor(rgb[2] * 255 + 0.5), math.floor(rgb[3] * 255 + 0.5))
-end
-local PERF_CODES = { Code({ 0.1, 1, 0.1 }), Code(YELLOW), Code(RED) }
-
-function ns.PerfColour(kind, value, codes)
-	if not ns.Finite(value) then
-		return nil
-	end
-	local level
-	if kind == "fps" then
-		level = (value < FPS_POOR and 3) or (value < FPS_MIDDLING and 2) or 1
-	else
-		level = (value > MS_POOR and 3) or (value > MS_MIDDLING and 2) or 1
-	end
-	return (type(codes) == "table" and codes or PERF_CODES)[level]
 end
 
 local function PerfLine(fps, home, world)
@@ -336,9 +317,9 @@ local function SessionTime()
 	if not ns.Finite(seconds) or seconds < 0 then
 		return nil
 	end
-	local panels = ns.DataPanels
-	if type(panels) == "table" and type(panels.Time) == "function" then
-		local ok, text = pcall(panels.Time, seconds)
+	local tips = ns.DataTips
+	if type(tips) == "table" and type(tips.Time) == "function" then
+		local ok, text = pcall(tips.Time, seconds)
 		if ok and type(text) == "string" then
 			return text
 		end
@@ -394,9 +375,15 @@ local function Tip(_, line, button, fresh)
 		ClockTip(button)
 		return
 	end
-	local panels = ns.DataPanels
+	local hints = (InCombatLockdown() and FIGHT_HINTS[line.id]) or HINTS[line.id]
+	local panels, tips = ns.DataPanels, ns.DataTips
 	if type(panels) == "table" and type(panels.TipAt) == "function" then
-		panels.TipAt(button, ANCHOR, STREAMS[line.id], fresh, (InCombatLockdown() and FIGHT_HINTS[line.id]) or HINTS[line.id])
+		panels.TipAt(button, ANCHOR, STREAMS[line.id], fresh, hints)
+	elseif type(tips) == "table" and type(tips.Tips[STREAMS[line.id]]) == "function" then
+		local ok, lines = pcall(tips.Tips[STREAMS[line.id]], fresh)
+		if ok then
+			tips.Draw(button, ANCHOR, lines, line.label, hints)
+		end
 	end
 end
 
@@ -1353,48 +1340,4 @@ end
 
 function ns.MapTextAbove()
 	return S.above
-end
-
-function ns.PutInChat(text)
-	local util = _G.ChatFrameUtil
-	if type(text) ~= "string" or text == "" or type(util) ~= "table" or ns.IsSecret(util) then
-		return false
-	end
-	if type(util.GetActiveWindow) == "function" then
-		local ok, box = pcall(util.GetActiveWindow)
-		if ok and type(box) == "table" and not ns.IsSecret(box) and not ns.Forbidden(box) and type(box.Insert) == "function"
-			and pcall(box.Insert, box, text) then
-			pcall(box.SetFocus, box)
-			return true
-		end
-	end
-	if type(util.OpenChat) == "function" then
-		return (pcall(util.OpenChat, text))
-	end
-	return false
-end
-
-local opening = {}
-function ns.OpenAfterFight(open, said)
-	if type(open) ~= "function" then
-		return false
-	end
-	if not InCombatLockdown() then
-		return (pcall(open))
-	end
-	if type(said) == "string" and said ~= opening.said then
-		print(said)
-	end
-	opening.open, opening.said = open, said
-	if not opening.queued then
-		opening.queued = true
-		ns.OutOfCombat(function()
-			local fn = opening.open
-			opening.queued, opening.open, opening.said = false, nil, nil
-			if type(fn) == "function" then
-				pcall(fn)
-			end
-		end)
-	end
-	return false
 end

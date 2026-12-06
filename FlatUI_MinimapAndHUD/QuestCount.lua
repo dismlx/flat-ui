@@ -164,8 +164,9 @@ local function Unowned(button)
 end
 
 local function Tip(_, button, fresh)
-	local panels = ns.DataPanels
-	if type(panels) == "table" and type(panels.TipAt) == "function" then
+	local panels, tips = ns.DataPanels, ns.DataTips
+	local through = type(panels) == "table" and type(panels.TipAt) == "function"
+	if through or (type(tips) == "table" and type(tips.Tips.quests) == "function") then
 		local hints, names, rest = {}, ReadyNames()
 		if names then
 			local code = ReadyCode()
@@ -179,7 +180,14 @@ local function Tip(_, button, fresh)
 		for _, hint in ipairs(InCombatLockdown() and FIGHT_HINT or HINT) do
 			hints[#hints + 1] = hint
 		end
-		panels.TipAt(button, ANCHOR, "quests", fresh, hints)
+		if through then
+			panels.TipAt(button, ANCHOR, "quests", fresh, hints)
+		else
+			local ok, lines = pcall(tips.Tips.quests, fresh)
+			if ok then
+				tips.Draw(button, ANCHOR, lines, "Quest log", hints)
+			end
+		end
 	end
 end
 

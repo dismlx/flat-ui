@@ -104,78 +104,6 @@ local function IsDot(hotkey)
 	return text == (RANGE_INDICATOR or "\226\151\143")
 end
 
-local MODS = { "ALT", "CTRL", "META", "SHIFT" }
-local shortWords
-local function Words()
-	if shortWords ~= nil then
-		return shortWords
-	end
-	local map = {}
-	local function Add(name, to)
-		local word = _G[name]
-		if type(word) == "string" and Plain(word) and word ~= "" then
-			map[word] = to
-		end
-	end
-	for n = 1, 31 do
-		Add("KEY_BUTTON" .. n, "M" .. n)
-	end
-	for n = 0, 9 do
-		Add("KEY_NUMPAD" .. n, "N" .. n)
-	end
-	Add("KEY_MOUSEWHEELUP", "WU")
-	Add("KEY_MOUSEWHEELDOWN", "WD")
-	Add("KEY_NUMPADPLUS", "N+")
-	Add("KEY_NUMPADMINUS", "N-")
-	Add("KEY_NUMPADMULTIPLY", "N*")
-	Add("KEY_NUMPADDIVIDE", "N/")
-	Add("KEY_NUMPADDECIMAL", "N.")
-	Add("KEY_PAGEUP", "PU")
-	Add("KEY_PAGEDOWN", "PD")
-	Add("KEY_SPACE", "Sp")
-	Add("KEY_BACKSPACE", "Bs")
-	Add("KEY_DELETE", "Del")
-	Add("KEY_INSERT", "Ins")
-	Add("KEY_HOME", "Hm")
-	Add("KEY_UP", "Up")
-	Add("KEY_DOWN", "Dn")
-	Add("KEY_LEFT", "Lt")
-	Add("KEY_RIGHT", "Rt")
-	Add("KEY_NUMLOCK", "NL")
-	Add("KEY_ESCAPE", "Esc")
-	Add("KEY_ENTER", "Ent")
-	if next(map) ~= nil then
-		shortWords = map
-	end
-	return map
-end
-
-function ns.HotkeyText(text, button)
-	if type(text) ~= "string" or not Plain(text) then
-		return text
-	end
-	if button ~= nil and not (ns.Enabled(KEY) == true and Opt("hotkeyText") == "short" and ns.ButtonIsOn(button) == true) then
-		return text
-	end
-	local words = Words()
-	local prefix, rest = "", text
-	local found = true
-	while found do
-		found = false
-		for _, mod in ipairs(MODS) do
-			local abbr = _G[mod .. "_KEY_TEXT_ABBR"]
-			if type(abbr) == "string" and Plain(abbr) and abbr ~= "" then
-				local head = abbr .. "-"
-				if rest:sub(1, #head) == head and #rest > #head then
-					prefix, rest, found = prefix .. head, rest:sub(#head + 1), true
-					break
-				end
-			end
-		end
-	end
-	return prefix .. (words[rest] or rest)
-end
-
 local function Text(fontString)
 	if fontString ~= nil and Plain(fontString) and type(fontString) == "table" then
 		return fontString
@@ -199,7 +127,7 @@ local function Short(record, hotkey, on)
 	if record.hotShort ~= nil and now == record.hotShort then
 		long = record.hotLong
 	end
-	local want = on and ns.HotkeyText(long) or long
+	local want = on and type(ns.HotkeyText) == "function" and ns.HotkeyText(long) or long
 	if want ~= now then
 		pcall(hotkey.SetText, hotkey, want)
 	end

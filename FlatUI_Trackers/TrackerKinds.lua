@@ -405,40 +405,7 @@ local function Truth(call, ...)
 	return nil
 end
 
-local function SlotHidden(slot)
-	local call = type(C_Secrets) == "table" and C_Secrets.ShouldTotemSlotBeSecret
-	if type(call) ~= "function" then
-		return false
-	end
-	local ok, answer = pcall(call, slot)
-	if not ok or IsSecret(answer) or type(answer) ~= "boolean" then
-		return true
-	end
-	return answer
-end
-
-local function TotemInfo(slot)
-	local ok, have, _, start, duration, icon = pcall(GetTotemInfo, slot)
-	if not ok then
-		return nil, "the call is missing or raised an error"
-	elseif IsSecret(have) or IsSecret(start) or IsSecret(duration) or IsSecret(icon) then
-		return nil, "hidden"
-	elseif have == nil then
-		return { have = false }
-	elseif type(have) ~= "boolean" then
-		return nil, "the game gave no boolean"
-	end
-	local info = { have = have }
-	if have then
-		info.start = Plain(start, "number") and start or nil
-		info.duration = Plain(duration, "number") and duration or nil
-		info.icon = (Plain(icon, "number") or Plain(icon, "string")) and icon or nil
-	end
-	return info
-end
-
-ns.TotemSlotHidden = SlotHidden
-ns.TotemInfo = TotemInfo
+local SlotHidden, TotemInfo = ns.TotemSlotHidden, ns.TotemInfo
 
 local function TotemRead(entry)
 	local id, slot = entry.id, T.NUMBERS[entry.slot]

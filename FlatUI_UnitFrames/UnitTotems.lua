@@ -361,11 +361,12 @@ local function Quiet(button)
 end
 
 local function Lend(on)
-	local H = ns.HideFrames
-	if type(H) ~= "table" or type(H.Lend) ~= "function" then
+	local H, hold = ns.HideFrames, ns.FrameHold
+	local lend = type(H) == "table" and type(H.Lend) == "function" and H.Lend or (type(hold) == "table" and hold.Lend)
+	if type(lend) ~= "function" then
 		return false
 	end
-	local ok, held = pcall(H.Lend, "TotemFrame", LENT, on)
+	local ok, held = pcall(lend, "TotemFrame", LENT, on)
 	return ok and held == true
 end
 

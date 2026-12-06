@@ -65,7 +65,7 @@ local T = {
 	PAGE = "%s, page %d of %d",
 	NONE = "No items match. Loosen a filter or the level range.",
 	NO_INDEX = "The item index is not loaded: All items finds nothing.",
-	NO_BAGS = "Bags keeps no record: your bags and other characters find nothing.",
+	NO_BAGS = "Bags keeps no record: Other characters finds nothing.",
 	WORKING = "Best for me: %d of %d worked out",
 	FIGHT = "Best for me waits for the end of the fight.",
 	SORTED = "Best for me: sorted by %s for this page",
@@ -88,6 +88,7 @@ local T = {
 		bags = "What your bags and bank hold, as Bags keeps them. Your bank as you last saw it.",
 		alts = "What your other characters' bags and banks hold, as Bags keeps them; items bound to them are left out.",
 	},
+	LIVE_TIP = "What your bags hold, and your bank while it is open.",
 	BEST_TIP = "Works out the Overall change of each item on this page for you, with the spells you chose for the gear comparison, and sorts the page by it: healing for a healer, threat for a tank, damage for the others. The game is asked to load the items first. Click again to sort by item level.",
 	PREV = "The page before",
 	NEXT = "The next page",
@@ -638,13 +639,73 @@ local function Before(a, b)
 	return (a.where or "") < (b.where or "")
 end
 
-local function BagsData()
-	local bags = ns.Bags
-	local data = type(bags) == "table" and not IsSecret(bags) and bags.Data or nil
-	if type(data) == "table" and Fn(data, "Containers") and Fn(data, "Size") and Fn(data, "Item") then
-		return data
+local BagsData
+do
+	local BANKERS = { { "Banker", 8 }, { "CharacterBanker", 67 }, { "AccountBanker", 68 } }
+	local Live = {}
+
+	local function EnumOf(group, name, fallback)
+		local enum = _G.Enum
+		local values = not IsSecret(enum) and type(enum) == "table" and enum[group] or nil
+		if IsSecret(values) or type(values) ~= "table" then
+			return fallback
+		end
+		return Num(values[name]) or fallback
 	end
-	return nil
+
+	local function AtBank()
+		local ask = Client("C_PlayerInteractionManager", "IsInteractingWithNpcOfType")
+		if ask then
+			for _, banker in ipairs(BANKERS) do
+				local ok, yes = pcall(ask, EnumOf("PlayerInteractionType", banker[1], banker[2]))
+				if ok and not IsSecret(yes) and yes == true then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	function Live.Containers(which)
+		local list = {}
+		if which == "bags" then
+			for bag = 0, Num(NUM_BAG_SLOTS) or 4 do
+				list[#list + 1] = bag
+			end
+		elseif which == "bank" and AtBank() then
+			local fetch = Client("C_Bank", "FetchPurchasedBankTabIDs")
+			local ids = fetch and fetch(EnumOf("BankType", "Character", 0))
+			if not IsSecret(ids) and type(ids) == "table" then
+				for _, id in ipairs(ids) do
+					list[#list + 1] = Num(id)
+				end
+			end
+		end
+		return list
+	end
+
+	function Live.Size(_, bag)
+		local size = Client("C_Container", "GetContainerNumSlots")
+		return size and size(bag) or 0
+	end
+
+	function Live.Item(_, bag, slot)
+		local info = Client("C_Container", "GetContainerItemInfo")
+		local item = info and info(bag, slot)
+		if IsSecret(item) or type(item) ~= "table" then
+			return nil
+		end
+		return { id = item.itemID, link = item.hyperlink, quality = item.quality, name = item.itemName }
+	end
+
+	function BagsData(live)
+		local bags = ns.Bags
+		local data = type(bags) == "table" and not IsSecret(bags) and bags.Data or nil
+		if type(data) == "table" and Fn(data, "Containers") and Fn(data, "Size") and Fn(data, "Item") then
+			return data
+		end
+		return live and Live or nil
+	end
 end
 
 local function Owned(r, source, where)
@@ -776,7 +837,7 @@ local function Find(query)
 			waiting = waiting or rec.waiting == true
 		end
 	end
-	local data = (q.sources.bags or q.sources.alts) and BagsData() or nil
+	local data = (q.sources.bags or q.sources.alts) and BagsData(true) or nil
 	if data and q.sources.bags then
 		EachSlot(data, nil, "bags", function(r)
 			Take(Owned(r, "bags", T.BAGS))
@@ -1383,7 +1444,7 @@ local function Notes()
 	if sources.all and not Index() then
 		notes[#notes + 1] = T.NO_INDEX
 	end
-	if (sources.bags or sources.alts) and not BagsData() then
+	if sources.alts and not BagsData() then
 		notes[#notes + 1] = T.NO_BAGS
 	end
 	local best = S.best
@@ -1909,7 +1970,8 @@ local function MakeFilters(frame, y)
 	local left = L.PAD
 	for _, source in ipairs(SOURCES) do
 		local key = source[1]
-		local check = MakeCheck(frame, key, source[2], T.SOURCE_TIP[key], function()
+		local tip = key == "bags" and not BagsData() and T.LIVE_TIP or T.SOURCE_TIP[key]
+		local check = MakeCheck(frame, key, source[2], tip, function()
 			return S.query.sources[key] == true
 		end, function(on)
 			S.query.sources[key] = on or nil

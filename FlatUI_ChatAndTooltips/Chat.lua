@@ -1266,14 +1266,14 @@ local function ItemLevelLine(tooltip, data)
 	if not ns.Enabled(KEY) or Opt("itemLevel") ~= true or not IsData(data, "Item") or not Usable(tooltip) or ns.Forbidden(tooltip) then
 		return
 	end
-	local items, link = ns.Items, data.hyperlink
+	local levelOf, link = ns.ItemLevelOf, data.hyperlink
 	if ns.IsSecret(link) or type(link) ~= "string" or link == "" then
 		link = data.id
 	end
-	if not Usable(items) or type(items.LevelOf) ~= "function" or not (IsNumber(link) or type(link) == "string") or HasLevelLine(data) then
+	if type(levelOf) ~= "function" or not (IsNumber(link) or type(link) == "string") or HasLevelLine(data) then
 		return
 	end
-	local okLevel, level = pcall(items.LevelOf, link)
+	local okLevel, level = pcall(levelOf, link)
 	local ok, shown = pcall(tooltip.NumLines, tooltip)
 	local record = X.levels[tooltip]
 	if not okLevel or not ns.Finite(level) or level <= 0 or not ok or not IsNumber(shown)
@@ -1451,8 +1451,7 @@ local function Hostile(data)
 end
 
 local function GroupOwned(owner)
-	local extra = ns.UnitFrameExtra
-	local test = type(extra) == "table" and extra.isGroupFrame or nil
+	local test = ns.IsGroupFrame
 	if owner == nil or type(test) ~= "function" then
 		return false
 	end

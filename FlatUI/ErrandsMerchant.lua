@@ -1,7 +1,29 @@
 local _, ns = ...
 
 local E = ns.Errands
-local part = E.Part({ label = "Merchant" })
+local part = E.Part({ label = "Merchant", joins = { events = {}, words = {}, help = {} } })
+
+function part.Listen(event, fn)
+	part.joins.events[#part.joins.events + 1] = { event, fn }
+end
+
+do
+	local reported = false
+	function part.Run(fn, ...)
+		if ns.Installed("errands") then
+			return E.Run(part, fn, ...)
+		end
+		local ok, err = pcall(fn, ...)
+		if not ok and not reported then
+			reported = true
+			local handler = type(geterrorhandler) == "function" and geterrorhandler()
+			if type(handler) == "function" then
+				pcall(handler, ("Flat UI Errands, %s: %s"):format(part.label, tostring(err)))
+			end
+		end
+		return ok
+	end
+end
 
 local SPACING = 0.15
 local GUILD_CHECK = 2
@@ -204,7 +226,7 @@ WaitForMoney = function()
 	C_Timer.After(MONEY_WAIT, function()
 		if at == visit and moneyWait then
 			moneyWait = false
-			E.Run(part, Repair, true)
+			part.Run(Repair, true)
 		end
 	end)
 end
@@ -318,7 +340,7 @@ local function SellNext(at)
 		end
 	end
 	C_Timer.After(SPACING, function()
-		E.Run(part, SellNext, at)
+		part.Run(SellNext, at)
 	end)
 end
 
@@ -387,9 +409,9 @@ local function MakeNext()
 		return false
 	end
 	local ok, made = pcall(E.Button, frame, NEXT_LABEL, NEXT_WIDTH, function()
-		E.Run(part, SellMore)
+		part.Run(SellMore)
 	end, function(owner)
-		E.Run(part, NextTip, owner)
+		part.Run(NextTip, owner)
 	end)
 	if not ok or type(made) ~= "table" then
 		nextBroken = true
@@ -495,7 +517,7 @@ Repair = function(last, hold)
 		if type(allowed) == "number" and (allowed < 0 or allowed >= cost) and E.Call(RepairAllItems, true) then
 			local at = visit
 			C_Timer.After(GUILD_CHECK, function()
-				E.Run(part, GuildCheck, at, cost)
+				part.Run(GuildCheck, at, cost)
 			end)
 			return
 		end
@@ -547,7 +569,7 @@ local function Visit(at, keep, tries)
 	if not E.Shown(MerchantFrame) then
 		if (tries or 0) < LOOKS then
 			C_Timer.After(LOOK, function()
-				E.Run(part, Visit, at, keep, (tries or 0) + 1)
+				part.Run(Visit, at, keep, (tries or 0) + 1)
 			end)
 		end
 		return
@@ -569,7 +591,7 @@ local function Visit(at, keep, tries)
 	end
 end
 
-E.Listen(part, "PLAYER_MONEY", function()
+part.Listen("PLAYER_MONEY", function()
 	if not moneyWait or not MerchantOpen() then
 		return
 	end
@@ -582,7 +604,7 @@ E.Listen(part, "PLAYER_MONEY", function()
 	end
 end)
 
-E.Listen(part, "MERCHANT_SHOW", function()
+part.Listen("MERCHANT_SHOW", function()
 	if run then
 		Finish("the merchant closed")
 	end
@@ -617,15 +639,15 @@ local function Closed()
 	visit = visit + 1
 end
 
-E.Listen(part, "MERCHANT_CLOSED", Closed)
+part.Listen("MERCHANT_CLOSED", Closed)
 
-E.Listen(part, "TRADE_SHOW", function()
+part.Listen("TRADE_SHOW", function()
 	if run then
 		Finish("a trade opened")
 	end
 end)
 
-E.Listen(part, "PLAYER_REGEN_ENABLED", function()
+part.Listen("PLAYER_REGEN_ENABLED", function()
 	if pending then
 		local wait = pending
 		pending = nil
@@ -646,7 +668,7 @@ E.Listen(part, "PLAYER_REGEN_ENABLED", function()
 	end
 end)
 
-E.Listen(part, "INPUT_DEVICE_INTERFACE_TRANSITION", function()
+part.Listen("INPUT_DEVICE_INTERFACE_TRANSITION", function()
 	if more > 0 or nextButton then
 		ShowNext()
 	end
@@ -756,14 +778,14 @@ local function Toggle(which, rest)
 	ListsChanged()
 end
 
-E.slash.sell = function(rest)
+part.joins.words[#part.joins.words + 1] = { "sell", function(rest)
 	Toggle("sell", rest)
-end
-E.slash.keep = function(rest)
+end }
+part.joins.words[#part.joins.words + 1] = { "keep", function(rest)
 	Toggle("keep", rest)
-end
-E.help[#E.help + 1] = "/flatui sell <item> - always sell an item at merchants, or stop; with no item, both lists"
-E.help[#E.help + 1] = "/flatui keep <item> - never sell a grey item, or sell it again"
+end }
+part.joins.help[#part.joins.help + 1] = "/flatui sell <item> - always sell an item at merchants, or stop; with no item, both lists"
+part.joins.help[#part.joins.help + 1] = "/flatui keep <item> - never sell a grey item, or sell it again"
 
 local function ListLines(which)
 	local lists, rows = E.Lists(), {}
@@ -923,11 +945,11 @@ end
 
 function ns.ErrandsSellJunk()
 	local stopped = "selling stopped after an error (/flatui status)"
-	if ns.IsStopped("errands") or ns.PartStopped("errands", part.label) then
+	if ns.Installed("errands") and (ns.IsStopped("errands") or ns.PartStopped("errands", part.label)) then
 		return false, stopped
 	end
 	local done, why = false, nil
-	if not E.Run(part, function()
+	if not part.Run(function()
 		done, why = SellJunk()
 	end) then
 		return false, stopped
@@ -936,7 +958,7 @@ function ns.ErrandsSellJunk()
 end
 
 function ns.ErrandsMerchantClosed()
-	E.Run(part, Closed)
+	part.Run(Closed)
 end
 
 function ns.ErrandsSelling()
@@ -976,4 +998,16 @@ function ns.ErrandsJunkMark(id, junk, noValue)
 		ListsChanged()
 	end
 	return true
+end
+
+function E.MerchantJoin()
+	for _, join in ipairs(part.joins.events) do
+		E.Listen(part, join[1], join[2])
+	end
+	for _, word in ipairs(part.joins.words) do
+		E.slash[word[1]] = word[2]
+	end
+	for _, line in ipairs(part.joins.help) do
+		E.help[#E.help + 1] = line
+	end
 end

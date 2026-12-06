@@ -40,8 +40,8 @@ local K = {
 	HEALS = { heal = true, hot = true }, LASTING = { dot = true, hot = true, channel = true },
 	KINDS = { melee = true, ranged = true, spell = true },
 	MAX_LEVEL = 60,
-	CACHE = 64, SHORT = 60, LINES = 60, NONE_UNDER = 0.05,
-	USAGE = 43, ON_USE = 44, ON_EQUIP = 45, ON_PROC = 46, RED_LEAST = 0.9, OTHER_MOST = 0.25,
+	CACHE = 64, SHORT = 60, NONE_UNDER = 0.05,
+	USAGE = 43, ON_USE = 44, ON_EQUIP = 45, ON_PROC = 46,
 	MODES = { cast = true, second = true, threat = true },
 	UNITS = { tooltip = "a cast", cast = "a cast", second = "a second", threat = "threat a cast" },
 	STRINGS = {
@@ -409,46 +409,7 @@ local function ItemStats(link)
 	return out
 end
 
-local function Clean(value)
-	local text = Text(value)
-	if not text then
-		return nil
-	end
-	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-	text = text:match("^%s*(.-)%s*$")
-	if text == "" then
-		return nil
-	end
-	return text
-end
-
-local function Red(colour)
-	local r, g, b = Num(Field(colour, "r")), Num(Field(colour, "g")), Num(Field(colour, "b"))
-	return r ~= nil and g ~= nil and b ~= nil and r >= K.RED_LEAST and g <= K.OTHER_MOST and b <= K.OTHER_MOST
-end
-
-local function TipLines(given, link, slot)
-	local lines = Table(given)
-	if not lines then
-		local data
-		if slot then
-			data = Call(Api("C_TooltipInfo", "GetInventoryItem"), "player", slot)
-		elseif link then
-			data = Call(Api("C_TooltipInfo", "GetHyperlink"), link)
-		end
-		lines = Table(Field(data, "lines"))
-	end
-	local out = {}
-	for index = 1, K.LINES do
-		local line = Table(Field(lines, index))
-		if not line then
-			break
-		end
-		out[#out + 1] = { left = Clean(Field(line, "leftText")), right = Clean(Field(line, "rightText")), kind = Num(Field(line, "type")),
-			red = Red(Field(line, "leftColor")) }
-	end
-	return out
-end
+local TipLines = ns.ItemTipLines
 G.TipLines = TipLines
 
 local function Range(name, text)

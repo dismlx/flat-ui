@@ -521,7 +521,7 @@ local function Tables(kinds)
 		return ById(C.Table(spec, copy))
 	end
 	local bossLevel = nil
-	local avoid = ns.GearAvoid
+	local avoid = ns.AvoidSheet
 	if type(avoid) == "table" and type(avoid.Against) == "function" then
 		local okAt, at, isBoss = pcall(avoid.Against, inputs.level)
 		if okAt and Finite(at) and isBoss == true then

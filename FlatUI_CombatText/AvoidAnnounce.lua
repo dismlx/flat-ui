@@ -575,7 +575,7 @@ local function Choice(row)
 end
 
 local function KickChoice()
-	return Choice("announceKicks")
+	return ns.Installed("castbars") and Choice("announceKicks") or nil
 end
 
 local function LockChoice()
@@ -1637,7 +1637,9 @@ local function Report()
 	if S.unmade then
 		print("The game would not make a timer frame, so a line held back waits for your next block, dodge, parry or miss.")
 	end
-	print(KickSummary())
+	if ns.Installed("castbars") then
+		print(KickSummary())
+	end
 	print(ChoiceSummary(LABELS.lockout, LockChoice(), S.locks, true))
 	if not NotShaman() then
 		print(ChoiceSummary(LABELS.grounding, GroundChoice(), S.grounds, true))
@@ -1732,22 +1734,6 @@ local function Test()
 		local groundTo, groundWhy = Channel(choice, true)
 		print(groundTo and ("Now they would go to %s."):format(PLACES[groundTo]) or ("Now nothing would be sent, as %s."):format(groundWhy))
 	end
-end
-
-function ns.AnnounceSend(text, chatType, target)
-	local info = C_ChatInfo
-	local fn = type(info) == "table" and not IsSecret(info) and info.SendChatMessage or nil
-	if type(fn) ~= "function" then
-		fn = _G.SendChatMessage
-	end
-	if type(fn) ~= "function" then
-		return false, "the game gives no way to send a chat line"
-	end
-	local ok, err = pcall(fn, text, chatType, nil, target)
-	if not ok then
-		return false, tostring(err)
-	end
-	return true
 end
 
 function ns.AnnounceKicksChanged()

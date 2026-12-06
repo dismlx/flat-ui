@@ -161,7 +161,7 @@ function ns.TrackerMarkLine(entry)
 		return "Marks: off."
 	end
 	if not ns.Enabled("actionbars") then
-		return "Marks: Restyle action bars is off."
+		return ns.Installed("actionbars") and "Marks: Restyle action bars is off." or "Marks: Action bars is not installed."
 	end
 	local record = marked[entry.id]
 	local set = record and record.set

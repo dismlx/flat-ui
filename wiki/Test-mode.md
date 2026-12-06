@@ -133,7 +133,7 @@ Test mode saves nothing: no setting, game setting, key binding, target or focus,
 | --- | --- |
 | `/flatui test` | Turns test mode on or off |
 | `/flatui test on`, `/flatui test off` | Turns test mode on, or off |
-| `/flatui test icons` | Shows three sample icons for 8 seconds on **Defensives on you**, **Your buffs**, **Party cooldowns** and **Enemy cooldowns** |
+| `/flatui test icons` | Shows three sample icons for 8 seconds on those you have of **Defensives on you**, **Your buffs**, **Party cooldowns** and **Enemy cooldowns** |
 | `/flatui threat`, `/flatui healers` | Shows sample bars of the threat list or healer mana for a few seconds, out of combat |
 | `/flatui combat test` | Shows sample combat numbers and one round of the combat alerts |
 | `/flatui lava test` | Shows a sample of the lava tick timer for 8 seconds |

@@ -36,8 +36,10 @@ local CORE_READS = { ["windows.theme"] = true, ["windows.palette"] = true, ["win
 	["castbars.craftColour"] = "hud", ["hud.hitTableTip"] = "chat", ["hud.hitTableTipCtrl"] = "chat", ["hud.hitTableTipHint"] = "chat",
 	["hud.hitTableTipSize"] = "chat", ["hud.hitTableSpecial"] = "chat", ["hud.hitTableFacing"] = "chat", ["hud.hitTableLines"] = { "chat", "windows" },
 	["hud.hitTableRules"] = { "chat", "windows" }, ["hud.durationColour"] = "unitframes", ["ownbuffs.barTexture"] = "defensives",
-	["hud.trackerCombat"] = "questlines", ["nameplates.threatGood"] = "threat", ["nameplates.threatTransition"] = "threat",
-	["nameplates.threatBad"] = "threat", ["nameplates.threatTankColour"] = "threat" }
+	["hud.trackerCombat"] = "questlines", ["datapanels.perfColour"] = "hud", ["nameplates.threatGood"] = "threat", ["nameplates.threatTransition"] = "threat",
+	["nameplates.threatBad"] = "threat", ["nameplates.threatTankColour"] = "threat", ["hud.durationFormat"] = "unitframes", ["hud.durationWarn"] = "unitframes",
+	["actionbars.hotkeyText"] = "cooldowns", ["trackers.glowStyle"] = "actionbars", ["nameplates.threatRole"] = true,
+	["threat.slipAt"] = "nameplates", ["threat.otherTanks"] = "nameplates", ["errands.sellTwelve"] = { "bags", "datapanels" }, ["errands.chat"] = "bags" }
 local MODULE_KEYS = {}
 for moduleIndex = 1, #MODULE_ORDER do
 	MODULE_KEYS[MODULE_ORDER[moduleIndex]] = true
@@ -81,6 +83,10 @@ end
 
 function ns.PathInstalled(path)
 	local key = type(path) == "string" and path:match("^([^.]+)%.") or nil
+	local part = key and defs[path] and defs[path].needsPart
+	if part and not ns.Installed(part) then
+		return false
+	end
 	return key == nil or ns.Installed(key) or CORE_READS[path] == true
 end
 
@@ -310,6 +316,106 @@ local function MostPoints(count)
 	return best, name
 end
 
+do
+	local FURY = { 25780, 20468, 20469, 20470, 407627 }
+	local DEFENSIVE, BEAR, DIRE_BEAR = 18, 5, 8
+	local class, fury = nil, false
+
+	local function Call(fn, ...)
+		if type(fn) ~= "function" then
+			return nil
+		end
+		local ok, answer = pcall(fn, ...)
+		if ok and not ns.IsSecret(answer) then
+			return answer
+		end
+		return nil
+	end
+
+	local function Assigned(assignment, unit)
+		if type(GetPartyAssignment) ~= "function" then
+			return false
+		end
+		local ok, yes = pcall(GetPartyAssignment, assignment, unit)
+		return ok and not ns.IsSecret(yes) and yes ~= nil and yes ~= false
+	end
+
+	local function Class()
+		if class == nil then
+			local value = Call(UnitClassBase, "player")
+			class = type(value) == "string" and value or false
+		end
+		return class
+	end
+
+	local function Form()
+		if type(GetShapeshiftFormID) ~= "function" then
+			return nil
+		end
+		local ok, form = pcall(GetShapeshiftFormID)
+		if ok and ns.Finite(form) then
+			return form
+		end
+		return nil
+	end
+
+	local function InBearForm()
+		local form = Form()
+		if form == nil then
+			return false
+		end
+		local bear = DRUID_BEAR_FORM
+		return form == BEAR or form == DIRE_BEAR or (ns.Finite(bear) and form == bear)
+	end
+
+	local function ReadFury()
+		if Class() ~= "PALADIN" then
+			fury = false
+			return
+		end
+		local auras = C_UnitAuras
+		local get = type(auras) == "table" and not ns.IsSecret(auras) and auras.GetPlayerAuraBySpellID or nil
+		if type(get) ~= "function" then
+			return
+		end
+		for _, id in ipairs(FURY) do
+			local ok, aura = pcall(get, id)
+			if ok and not ns.IsSecret(aura) and type(aura) == "table" then
+				fury = true
+				return
+			end
+		end
+		local ok, combat = pcall(InCombatLockdown)
+		if ok and not ns.IsSecret(combat) and combat == false then
+			fury = false
+		end
+	end
+
+	local function Auto()
+		local given = Call(UnitGroupRolesAssigned, "player")
+		if given == "TANK" then
+			return true, "your group role"
+		elseif given == "HEALER" or given == "DAMAGER" then
+			return false, "your group role"
+		elseif Assigned("MAINTANK", "player") then
+			return true, "Main Tank"
+		elseif Call(UnitHasEffectivelyTankAura, "player") == true then
+			return true, "a tank aura"
+		end
+		local kind = Class()
+		if kind == "WARRIOR" and Form() == DEFENSIVE then
+			return true, "Defensive Stance"
+		elseif kind == "DRUID" and InBearForm() then
+			return true, "Bear Form"
+		elseif kind == "PALADIN" and fury then
+			return true, "Righteous Fury"
+		end
+		return false, "no tank stance or form"
+	end
+
+	ns.TankFury, ns.TankAuto = ReadFury, Auto
+end
+
 function ns.PlayerRole()
 	local given = Ask(UnitGroupRolesAssigned, "player")
 	if IsText(given) and ROLE_GIVEN[given] then
@@ -323,6 +429,17 @@ function ns.PlayerRole()
 				return "tank", "Suggested from your role.", "Your role of nameplate threat"
 			end
 			return "tank", ("Suggested from %s."):format(reason), reason
+		end
+	elseif type(ns.TankAuto) == "function" then
+		local choice = ns.Get("nameplates.threatRole")
+		if choice == "tank" then
+			return "tank", "Suggested from your role.", "Your role of nameplate threat"
+		elseif choice ~= "damage" then
+			pcall(ns.TankFury)
+			local ok, tank, reason = pcall(ns.TankAuto)
+			if ok and tank == true and IsText(reason) and reason ~= "your group role" then
+				return "tank", ("Suggested from %s."):format(reason), reason
+			end
 		end
 	end
 	local class = Ask(UnitClassBase, "player")
@@ -874,6 +991,9 @@ function ns.RowShown(path)
 	if def and def.hidden then
 		return false
 	end
+	if def and def.needsPart and not ns.Installed(def.needsPart) then
+		return false
+	end
 	if not ns.PathInstalled(path) then
 		local reads, read = CORE_READS[path], false
 		for _, reader in ipairs(type(reads) == "table" and reads or { reads }) do
@@ -995,14 +1115,29 @@ function ns.OwnChanged()
 end
 
 local clickReporters = {}
-function ns.ClickPathReporter(fn)
-	clickReporters[#clickReporters + 1] = fn
+function ns.ClickPathReporter(fn, key)
+	clickReporters[#clickReporters + 1] = { fn, key }
 end
 
 function ns.ClickPathLines()
+	local order = { "hud", "fade", "movers", "barblock", "errands", "consumables" }
+	local rank = {}
+	for index, key in ipairs(order) do
+		rank[key] = index
+	end
+	local list = {}
+	for index, each in ipairs(clickReporters) do
+		list[#list + 1] = { fn = each[1], at = each[2] == nil and 0 or rank[each[2]] or #order + 1, index = index }
+	end
+	table.sort(list, function(a, b)
+		if a.at ~= b.at then
+			return a.at < b.at
+		end
+		return a.index < b.index
+	end)
 	local lines = {}
-	for _, fn in ipairs(clickReporters) do
-		local ok, line = pcall(fn)
+	for _, each in ipairs(list) do
+		local ok, line = pcall(each.fn)
 		if ok and type(line) == "string" then
 			lines[#lines + 1] = line
 		end
@@ -2586,6 +2721,19 @@ local function Changed(path)
 		end
 	elseif readers then
 		Reread(readers)
+	end
+	local borrowed = CORE_READS[path]
+	if borrowed ~= nil and borrowed ~= true and not ns.Installed(page) then
+		local done = type(readers) == "table" and readers or { readers }
+		for _, reader in ipairs(type(borrowed) == "table" and borrowed or { borrowed }) do
+			local again = true
+			for _, each in ipairs(done) do
+				again = again and each ~= reader
+			end
+			if again then
+				Reread(reader)
+			end
+		end
 	end
 end
 
@@ -4193,6 +4341,93 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
+function ns.AnnounceSend(text, chatType, target)
+	local info = C_ChatInfo
+	local fn = type(info) == "table" and not IsSecret(info) and info.SendChatMessage or nil
+	if type(fn) ~= "function" then
+		fn = _G.SendChatMessage
+	end
+	if type(fn) ~= "function" then
+		return false, "the game gives no way to send a chat line"
+	end
+	local ok, err = pcall(fn, text, chatType, nil, target)
+	if not ok then
+		return false, tostring(err)
+	end
+	return true
+end
+
+function ns.DefensivesSeenText()
+	local T = ns.Tracking
+	if type(T) ~= "table" then
+		return "not seen"
+	end
+	if not T.Open() then
+		return "hidden by the game right now"
+	end
+	for _, id in ipairs(T.ListedIDs()) do
+		if ns.UnitBuff("player", id) then
+			return "seen readable"
+		end
+	end
+	return "not seen"
+end
+
+function ns.CheckSlash(rest)
+	if (rest or ""):lower():match("^%s*last%s*$") then
+		local record = ns.CheckLast()
+		if not record then
+			print("No check yet. Type /flatui check.")
+			return
+		end
+		if record.when then
+			print("Check of " .. record.when)
+		end
+		for _, line in ipairs(record.lines) do
+			print(line)
+		end
+		return
+	end
+	ns.Tracking.OnReply = function(text)
+		print(text)
+	end
+	for _, line in ipairs(ns.CheckLines()) do
+		print(line)
+	end
+end
+
+do
+	local SAMPLES = { { "OwnBuffsTest", "ownbuffs" }, { "PartyTest", "partycd" }, { "EnemyTest", "enemycd" } }
+
+	function ns.TestIconsSlash(rest)
+		local calls, names = {}, {}
+		for _, sample in ipairs(SAMPLES) do
+			if type(ns[sample[1]]) == "function" then
+				calls[#calls + 1] = ns[sample[1]]
+				names[#names + 1] = ns.ModuleLabel(sample[2])
+			end
+		end
+		local icons = (rest or ""):lower():match("^%s*icons%s*$") ~= nil
+		if icons and #calls > 0 then
+			for _, call in ipairs(calls) do
+				local ok, err = pcall(call)
+				if not ok then
+					geterrorhandler()(err)
+				end
+			end
+			return
+		elseif icons then
+			print("Flat UI: no installed part has sample icons.")
+			return
+		end
+		print("/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work")
+		if #calls > 0 then
+			local last = table.remove(names)
+			print("/flatui test icons - three sample icons for 8 seconds on " .. (#names > 0 and table.concat(names, ", ") .. " and " .. last or last))
+		end
+	end
+end
+
 SLASH_FLATUI1 = "/flatui"
 SlashCmdList["FLATUI"] = function(msg)
 	if not db then
@@ -4221,8 +4456,22 @@ SlashCmdList["FLATUI"] = function(msg)
 				return
 			end
 		end
-		if MODULE_KEYS[verb:lower()] and not modules[verb:lower()] then
-			print(("Flat UI: %s is not installed."):format(ns.ModuleLabel(verb:lower())))
+		local word = verb:lower()
+		local answer = word == "check" and ns.CheckSlash or word == "test" and ns.TestIconsSlash or nil
+		if type(answer) == "function" then
+			local ok, err = pcall(answer, rest)
+			if not ok then
+				geterrorhandler()(err)
+			end
+			return
+		end
+		local owner = MODULE_KEYS[word] and word or ({ bank = "bags", block = "barblock", gear = "chat", words = "chat", copy = "chat", combat = "combattext",
+			announce = "combattext", cooldown = "cooldowns", enemy = "enemycd", sell = "errands", keep = "errands", train = "errands", way = "errands",
+			rank = "errands", uprank = "errands", npc = "errands", gossip = "errands", healers = "healermana", flourish = "killflourish", xp = "hud",
+			role = "nameplates", party = "partycd", lines = "questlines", tracker = "trackers", queue = "trinkets", art = "unitframes", sort = "windows",
+			buffs = "ownbuffs" })[word]
+		if owner and not modules[owner] then
+			print(("Flat UI: %s is not installed."):format(ns.ModuleLabel(owner)))
 			return
 		end
 	end
@@ -4396,6 +4645,10 @@ SlashCmdList["FLATUI"] = function(msg)
 		print("/flatui cvar - each game setting row: value, default, secure flag")
 		print("/flatui cvar check - which of those the game takes at the next reload, from its own flags; it changes nothing")
 		print("/flatui giveback - puts back the game's own settings and action bars Flat UI changed, most of them at the next reload out of a fight, and names the Edit Mode layout to choose, so Flat UI can be turned off")
+		if not ns.Installed("defensives") then
+			print("/flatui check - what the game shows and hides where you stand")
+			print("/flatui check last - the lines of the last check")
+		end
 		for _, key in ipairs(MODULE_ORDER) do
 			for _, line in ipairs(modules[key] and modules[key].help or {}) do
 				print(line)

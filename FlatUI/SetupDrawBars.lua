@@ -452,7 +452,7 @@ function ACTION.build(stage)
 	Colour(fx.art, { 0.55, 0.45, 0.25, 1 })
 	main.fx = fx
 	local parts = inst.parts
-	parts["trackers.mark"] = ns.Installed("trackers") and main.buttons[7].frame or nil
+	parts["trackers.mark"] = ns.RowShown("trackers.mark") and main.buttons[7].frame or nil
 	parts["actionbars.enabled"] = inst.box
 	parts["actionbars.main"], parts["actionbars.extra"] = main.holder, inst.rows[2].holder
 	parts["actionbars.pet"], parts["actionbars.stance"] = inst.rows[3].holder, inst.rows[4].holder
@@ -566,7 +566,7 @@ function ACTION.draw(stage)
 	local caps = not (look.enabled and ns.Get(AREA .. ".caps") == true)
 	main.capLeft:SetShown(caps)
 	main.capRight:SetShown(caps)
-	main.mark:SetShown(ns.Installed("trackers") and ns.Get("trackers.mark") == true)
+	main.mark:SetShown(ns.RowShown("trackers.mark") and ns.Get("trackers.mark") == true)
 	local fx, fxOn = main.fx, look.enabled
 	local proc = fxOn and ns.Get(AREA .. ".proc") or "game"
 	fx.proc:ClearAllPoints()
@@ -1047,7 +1047,13 @@ function FADE.build(stage)
 		label:SetText(index == 1 and "Full opacity" or "Faded opacity")
 		inst.samples[index] = { holder = holder, button = b, label = label }
 	end
-	for position, entry in ipairs(FADERS) do
+	local shown = {}
+	for _, entry in ipairs(FADERS) do
+		if ns.RowShown("fade." .. entry[1]) then
+			shown[#shown + 1] = entry
+		end
+	end
+	for position, entry in ipairs(shown) do
 		local column, row = (position - 1) % 5, math.floor((position - 1) / 5)
 		local tile = { key = entry[1] }
 		tile.holder = Frame(inst.box)

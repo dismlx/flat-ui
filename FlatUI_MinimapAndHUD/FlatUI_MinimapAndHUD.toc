@@ -12,7 +12,6 @@ FlatUI_MinimapAndHUD.lua
 HudTheme.lua
 Hud.lua
 MapButtons.lua
-AuraTime.lua
 XpStats.lua
 XpBar.lua
 QuestCount.lua

@@ -68,6 +68,7 @@ How picking works:
 - Each look is drawn as a small picture. A click puts it in use.
 - The first pick makes a profile under the look's name, such as Healer. A later pick puts that same profile back in use, with any changes you made to it since. When a Flat UI update has changed the look, as with **Starcaller**, that later pick also updates the profile's settings and frame positions on any character, keeping those you changed yourself.
 - The look in use is marked **In use**, and the one that fits your character is marked **Suggested**.
+- With parts of Flat UI left out, a look that changes only those parts is not offered, and one that changes some of them says so on its line, as "Not installed here: Nameplates."
 - Tick **Same profile on new characters** before you pick, and new characters start with that look too.
 - **Same as** puts in use the profile most of your characters use, leaving out Default and the profile in use, as "Same as Raid". It shows only when there is one.
 - Looks cannot be picked in a fight ("In a fight. Pick a look after it.").

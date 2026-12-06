@@ -1654,10 +1654,6 @@ function ns.EachPlate(fn, ...)
 	end
 end
 
-function ns.PlateUnitFrame(unit)
-	return UnitFrameOf(unit)
-end
-
 function ns.IsPlate(frame)
 	return frame ~= nil and not ns.IsSecret(frame) and plates[frame] ~= nil
 end

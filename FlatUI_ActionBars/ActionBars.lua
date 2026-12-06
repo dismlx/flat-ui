@@ -832,40 +832,12 @@ function ns.OwnLookOnly()
 	return true
 end
 
-function ns.ButtonAction(button)
-	local action
-	if OwnBarOf(button) and type(ns.OwnSlot) == "function" then
-		local ok, slot = pcall(ns.OwnSlot, button)
-		action = ok and slot or nil
-	else
-		action = button.action
-	end
-	if type(action) ~= "number" or ns.IsSecret(action) or type(GetActionInfo) ~= "function" then
-		return nil
-	end
-	local ok, kind, id, sub = pcall(GetActionInfo, action)
-	if not ok or ns.IsSecret(kind) or ns.IsSecret(id) or ns.IsSecret(sub) or type(id) ~= "number" then
-		return nil
-	end
-	if kind == "item" then
-		return "item", id
-	end
-	if (kind == "spell" or (kind == "macro" and sub == "spell")) and C_Spell and C_Spell.GetSpellName then
-		local named, name = pcall(C_Spell.GetSpellName, id)
-		if not named or ns.IsSecret(name) or type(name) ~= "string" then
-			return nil
-		end
-		return "spell", id, name
-	end
-	return nil
-end
-
 local function Map()
 	if map then
 		return map
 	end
 	map = { spell = {}, item = {} }
-	for _, button in ipairs(ns.ActionButtons()) do
+	for _, button in ipairs(type(ns.ButtonAction) == "function" and ns.ActionButtons() or {}) do
 		local kind, id, name = ns.ButtonAction(button)
 		local key = kind == "spell" and name:lower() or kind == "item" and id or nil
 		if key ~= nil then

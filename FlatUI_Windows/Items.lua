@@ -4,7 +4,6 @@ local KEY = "windows"
 local PART = "item details"
 
 local MIN_QUALITY = { all = 0, uncommon = 2, rare = 3, epic = 4 }
-local WEAPON, ARMOUR = 2, 4
 local LEVEL_FONT = "NumberFontNormal"
 local AVERAGE_FONT = "GameFontHighlightSmall"
 local WHITE, GOLD = { 1, 1, 1 }, { 1, 0.82, 0 }
@@ -366,20 +365,7 @@ local function Junk(info)
 	return quality == 0 and noValue == false
 end
 
-local function LevelOf(link)
-	if link == nil or type(C_Item) ~= "table" then
-		return nil
-	end
-	local ok, _, _, _, _, _, class = pcall(C_Item.GetItemInfoInstant, link)
-	if not ok or ns.IsSecret(class) or (class ~= WEAPON and class ~= ARMOUR) then
-		return nil
-	end
-	local okLevel, level = pcall(C_Item.GetDetailedItemLevelInfo, link)
-	if okLevel and ns.Finite(level) and level > 0 then
-		return level
-	end
-	return nil
-end
+local LevelOf = ns.ItemLevelOf
 
 local function LevelColour(link, info)
 	local choice = Opt("ilvlColour")

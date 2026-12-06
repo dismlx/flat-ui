@@ -37,6 +37,7 @@ local T = {
 	NO_SHIELD = "With no shield nothing is blocked, so a boss's crushing blows stay.",
 	NO_BOSS_AUTO = "A boss's numbers show from level 60, or with Against on the Gear comparison page set to a boss.",
 	NO_BOSS_LEVEL = "A boss's numbers show with Against on the Gear comparison page set to a boss.",
+	NO_BOSS = "A boss's numbers show from level 60.",
 	OLD = "From before the fight: the game hides your stats during one.",
 	POINTER = "Defense's tooltip shows every way an enemy's swing can land.",
 	ENEMY = "Level %d enemy",
@@ -99,7 +100,7 @@ local function Text(value)
 end
 
 local function Gear()
-	local A = ns.GearAvoid
+	local A = ns.AvoidSheet
 	if type(A) == "table" then
 		return A
 	end
@@ -247,7 +248,11 @@ end
 local function Aims(tip, sheet)
 	local B, s = sheet.boss, sheet.snap
 	if not B then
-		ST.Note(tip, ns.Get("chat.gearAgainst") == "level" and T.NO_BOSS_LEVEL or T.NO_BOSS_AUTO)
+		local note = T.NO_BOSS
+		if ns.Installed("chat") then
+			note = ns.Get("chat.gearAgainst") == "level" and T.NO_BOSS_LEVEL or T.NO_BOSS_AUTO
+		end
+		ST.Note(tip, note)
 		return
 	end
 	ST.Head(tip, T.AIMS)

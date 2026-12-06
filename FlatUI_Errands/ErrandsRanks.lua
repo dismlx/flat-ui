@@ -1589,7 +1589,7 @@ ns.ClickPathReporter(function()
 			placedSession == 1 and "slot" or "slots")
 	end
 	return nil
-end)
+end, "errands")
 
 function part.Status()
 	local lines = {}

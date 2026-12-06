@@ -979,3 +979,6 @@ function ns.WindowArtProbe()
 end
 
 ns.AddStatus(KEY, A.Status)
+
+ns.ItemMarks.Hear(KEY)
+ns.AddStatus(KEY, ns.ItemMarks.Status)

@@ -643,7 +643,7 @@ ns.SETUP_PROFILES = {
 		{ frame = "FlatUIXpBar", point = "BOTTOM", x = 0, y = 65.222366333007812, kind = "hud" },
 		{ frame = "SwingTimerMainHandFrame", point = "BOTTOM", x = 0, y = 350.89999389648438, kind = "hud" },
 	} },
-	{ id = "starcaller", label = "Starcaller", line = "Your own look, ready for you.", shared = "Near-black windows with deep red borders, the Modern theme in its Starcaller palette, on a calm warlock-made layout.", only = "nikkibreanne", blocks = true, version = 8,
+	{ id = "starcaller", label = "Starcaller", line = "Your own look, ready for you.", shared = "The Modern theme's Starcaller palette, with deep red borders, on a calm warlock-made layout.", only = "nikkibreanne", blocks = true, version = 8,
 		was = { ["unitframes.petSizePct"] = 75, ["unitframes.strip"] = false, ["windows.theme"] = "flat", ["barblock.bars1"] = "main,bar2", ["barblock.perRow"] = "4",
 			["barblock.size"] = 100, ["hide.bar3"] = true, ["unitframes.portraitStyle"] = { "none", "icon" }, ["unitframes.portraitPlayer"] = false,
 			["unitframes.portraitTarget"] = false, ["unitframes.portraitPet"] = false, ["unitframes.tot"] = false,
@@ -988,7 +988,7 @@ local function ModernSpots(role)
 end
 
 local MODERN_LOOKS = {
-	{ id = "modern", label = "Modern", line = "Near-black windows in your class's colours on the Starcaller layout, with your class's tools in place.", blocks = true,
+	{ id = "modern", label = "Modern", line = "Near-black windows in your class's colours on the Starcaller layout, with your class's tools.", blocks = true,
 		screen = SCREEN, values = MODERN, movers = ModernSpots("damage") },
 	{ id = "modernhealer", label = "Modern Healer", line = "Modern, with missing health and your party and raid frames above your bars, near the middle.", blocks = true,
 		screen = SCREEN, values = MODERN_HEALER, movers = ModernSpots("healer") },

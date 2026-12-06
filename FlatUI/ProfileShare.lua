@@ -60,11 +60,17 @@ function Share.NewName(preview)
 end
 
 function Share.Modules()
-	local list = {}
-	for _, page in ipairs(type(ns.PAGES) == "table" and ns.PAGES or {}) do
+	local list, held = {}, {}
+	local pages = type(ns.PAGES) == "table" and ns.PAGES or {}
+	for _, page in ipairs(pages) do
+		if type(page.owner) == "string" and page.owner ~= page.key and not ns.Installed(page.owner) and ns.PageHasRows(page, true) then
+			held[page.owner] = true
+		end
+	end
+	for _, page in ipairs(pages) do
 		local alone = page.parent and not ns.Installed(page.parent) and ns.PageHasRows(page, true)
-		if (alone or not page.parent and (ns.Installed(page.key) or ns.PageHasRows(page, true))) and not page.owner and type(page.key) == "string"
-			and type(page.label) == "string" then
+		if (alone or not page.parent and (ns.Installed(page.key) or held[page.key] or ns.PageHasRows(page, true))) and not page.owner
+			and type(page.key) == "string" and type(page.label) == "string" then
 			list[#list + 1] = { key = page.key, label = type(page.moduleLabel) == "string" and page.moduleLabel or page.label }
 		end
 	end

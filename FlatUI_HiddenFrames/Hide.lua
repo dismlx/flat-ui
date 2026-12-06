@@ -84,151 +84,12 @@ for _, entry in ipairs(ENTRIES) do
 	BY_KEY[entry.key] = entry
 end
 
-local state = { held = {}, found = {}, lent = {}, told = false, waiting = false, clock = 0, toasts = setmetatable({}, { __mode = "k" }) }
-local SNIPPET_HOLD = [[
-	local f = self:GetFrameRef("f")
-	if f then f:SetParent(self) end
-]]
-local SNIPPET_SHOWN = [[
-	local f = self:GetFrameRef("f")
-	if not f then return end
-	if self:GetAttribute("show") then f:Show(true) else f:Hide(true) end
-]]
-local SNIPPET_BACK = [[
-	local f, p = self:GetFrameRef("f"), self:GetFrameRef("p")
-	if not (f and p) then return end
-	local shown = self:GetAttribute("show")
-	if shown then f:Hide(true) end
-	f:SetParent(p)
-	local strata, level = self:GetAttribute("strata"), self:GetAttribute("level")
-	if strata and f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
-	if level and f:GetFrameLevel() ~= level then f:SetFrameLevel(level) end
-	if shown then f:Show(true) end
-]]
-local SNIPPET_FILL = [[
-	self:ClearAllPoints()
-	self:SetAllPoints("$parent")
-]]
+local state = { held = {}, lent = {}, told = false, waiting = false, clock = 0, toasts = setmetatable({}, { __mode = "k" }) }
+local Read, Holder, Snippet, Resolve, SNIPPET_HOLD = ns.FrameHold.Read, ns.FrameHold.Holder,
+	ns.FrameHold.Snippet, ns.FrameHold.Resolve, ns.FrameHold.SNIPPET_HOLD
 
 local function Opt(key)
 	return ns.Get(KEY .. "." .. key)
-end
-
-local function Methods()
-	if state.methods == nil then
-		local ok, meta = pcall(GetFrameMetatable)
-		state.methods = ok and type(meta) == "table" and type(meta.__index) == "table" and meta.__index or false
-	end
-	return state.methods or nil
-end
-
-local function Read(method, frame)
-	local methods = Methods()
-	if not (methods and type(methods[method]) == "function") then
-		return nil
-	end
-	local ok, value = pcall(methods[method], frame)
-	if not ok or ns.IsSecret(value) then
-		return nil
-	end
-	return value
-end
-
-local function Call(method, frame, ...)
-	local methods = Methods()
-	return methods ~= nil and type(methods[method]) == "function" and (pcall(methods[method], frame, ...))
-end
-
-local function Holder()
-	if state.holder ~= nil then
-		return state.holder or nil
-	end
-	if InCombatLockdown() then
-		return nil
-	end
-	local ok, frame = pcall(CreateFrame, "Frame", nil, UIParent, "SecureHandlerBaseTemplate")
-	if ok and type(frame) == "table" and not ns.IsSecret(frame) then
-		ns.Own[frame] = true
-		frame:Hide()
-		frame:SetAllPoints(UIParent)
-		state.holder = frame
-	else
-		state.holder = false
-	end
-	return state.holder or nil
-end
-
-local function Protected(frame)
-	return Read("IsProtected", frame) == true
-end
-
-local function Explicit(frame)
-	local methods = Methods()
-	if type(frame) ~= "table" or not (methods and type(methods.IsProtected) == "function") then
-		return false
-	end
-	local ok, _, explicit = pcall(methods.IsProtected, frame)
-	return ok and not ns.IsSecret(explicit) and explicit == true
-end
-
-local function Returner()
-	if state.returner ~= nil then
-		return state.returner or nil
-	end
-	if InCombatLockdown() then
-		return nil
-	end
-	local ok, frame = pcall(CreateFrame, "Frame", nil, UIParent, "SecureHandlerBaseTemplate")
-	if ok and type(frame) == "table" and not ns.IsSecret(frame) and pcall(frame.Execute, frame, SNIPPET_FILL) then
-		ns.Own[frame] = true
-		state.returner = frame
-	else
-		state.returner = false
-	end
-	return state.returner or nil
-end
-
-local function Snippet(frame, body, show, back)
-	local holder = not InCombatLockdown() and not state.inside and Holder()
-	if not holder then
-		return false
-	end
-	state.inside = true
-	local ok = pcall(function()
-		holder:SetFrameRef("f", frame)
-		holder:SetAttribute("show", show == true or nil)
-		if back then
-			holder:SetFrameRef("p", back.parent)
-			holder:SetAttribute("strata", back.strata)
-			holder:SetAttribute("level", back.level)
-		end
-		holder:Execute(body)
-	end)
-	state.inside = false
-	return ok
-end
-
-local function Resolve(name)
-	local frame = state.found[name]
-	if frame then
-		return frame
-	end
-	local first, rest = name:match("^([^.]+)%.?(.*)$")
-	local at = _G[first]
-	for key in rest:gmatch("[^.]+") do
-		if type(at) ~= "table" or ns.IsSecret(at) or ns.Forbidden(at) then
-			return nil
-		end
-		local ok, child = pcall(function()
-			return at[key]
-		end)
-		at = ok and child or nil
-	end
-	if type(at) == "table" and not ns.IsSecret(at) and not ns.Forbidden(at) and at ~= UIParent then
-		state.found[name] = at
-		return at
-	end
-	return nil
 end
 
 local function Wait()
@@ -240,85 +101,21 @@ local function Wait()
 end
 
 local function Hold(frame, key, lent)
-	local holder = Holder()
-	local parent = Read("GetParent", frame)
-	if holder and parent == holder then
-		if state.held[frame] then
-			state.held[frame].stuck = nil
-		end
-		return
-	elseif InCombatLockdown() then
-		Wait()
-		return
-	elseif not (holder and parent) then
-		return
-	end
-	local record = { parent = parent, strata = Read("GetFrameStrata", frame), level = Read("GetFrameLevel", frame), key = key, lent = lent == true }
-	if type(ns.FadeLetGo) == "function" then
-		pcall(ns.FadeLetGo, frame)
-	end
-	if Snippet(frame, SNIPPET_HOLD) and Read("GetParent", frame) == holder then
-		state.held[frame] = record
-	end
-end
-
-local function PutBack(frame, record, shown)
-	if shown then
-		Snippet(frame, SNIPPET_SHOWN, false)
-	end
-	if not (Call("SetParent", frame, record.parent) and Read("GetParent", frame) == record.parent) then
-		return false
-	end
-	if record.strata and Read("GetFrameStrata", frame) ~= record.strata then
-		Call("SetFrameStrata", frame, record.strata)
-	end
-	if ns.Finite(record.level) and Read("GetFrameLevel", frame) ~= record.level then
-		Call("SetFrameLevel", frame, record.level)
-	end
-	if shown then
-		Snippet(frame, SNIPPET_SHOWN, true)
-	end
-	return true
+	ns.FrameHold.Hold(state.held, Wait, frame, key, lent)
 end
 
 local function Release(frame)
-	local record = state.held[frame]
-	if not record or record.stuck then
-		return
-	elseif InCombatLockdown() then
-		Wait()
-		return
-	end
-	local holder = Holder()
-	if not (holder and Read("GetParent", frame) == holder) then
-		state.held[frame] = nil
-		return
-	end
-	local shown = Read("IsShown", frame) == true
-	local done
-	if Protected(frame) then
-		local parent = Explicit(record.parent) and record.parent or Returner()
-		local back = { parent = parent, strata = record.strata, level = ns.Finite(record.level) and record.level or nil }
-		done = parent ~= nil and Snippet(frame, SNIPPET_BACK, shown, back) and Read("GetParent", frame) == parent
-	else
-		done = PutBack(frame, record, shown)
-	end
-	if done then
-		state.held[frame] = nil
-	else
-		record.stuck = true
-		print(("Flat UI: %s could not be shown again. It comes back after a reload (/reload)."):format(ns.HideFrames.Label(record.key)))
-	end
+	ns.FrameHold.Release(state.held, Wait, frame)
 end
 
 local function HoldToasts()
-	if not state.toastsOn or state.inside or InCombatLockdown() or not Holder() then
+	if not state.toastsOn or ns.FrameHold.inside or InCombatLockdown() or not Holder() then
 		return
 	end
 	for _ = 1, 8 do
 		local due = {}
 		for toast in pairs(state.toasts) do
-			if Read("IsShown", toast) == true and Read("GetParent", toast) ~= state.holder then
+			if Read("IsShown", toast) == true and Read("GetParent", toast) ~= ns.FrameHold.holder then
 				due[#due + 1] = toast
 			end
 		end
@@ -507,7 +304,7 @@ function H.Hidden(key)
 end
 
 function H.Holds(frame)
-	local holder = state.holder
+	local holder = ns.FrameHold.holder
 	if not holder or next(state.held) == nil or type(frame) ~= "table" then
 		return false
 	end
@@ -545,7 +342,7 @@ function H.Toggle(key)
 end
 
 function H.HeldBy(frame)
-	local holder = state.holder
+	local holder = ns.FrameHold.holder
 	if not holder or next(state.held) == nil or type(frame) ~= "table" then
 		return nil
 	end
@@ -580,7 +377,7 @@ function H.Lend(name, label, on)
 	end
 	local frame = Resolve(name)
 	local record = frame and state.held[frame]
-	return want ~= nil and record ~= nil and record.lent and Read("GetParent", frame) == state.holder
+	return want ~= nil and record ~= nil and record.lent and Read("GetParent", frame) == ns.FrameHold.holder
 end
 
 function H.List()

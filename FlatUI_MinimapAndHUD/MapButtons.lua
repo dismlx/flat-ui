@@ -3,7 +3,6 @@ local _, ns = ...
 local PREFIX = "LibDBIcon10_"
 local GAP = 2
 local MARGIN, TEXT = 3, 24
-local LOOK_AGAIN = 1
 local TICK = "|A:common-icon-checkmark:14:14|a "
 local MOST_KEPT, LONGEST = 200, 120
 
@@ -14,7 +13,7 @@ local ROUND_PATHS = { "minimap\\minimap-trackingborder", "minimap\\ui-minimap-ba
 local ROUND_ATLAS = "ui-hud-minimap-button"
 local INSET = 4
 local skinned = setmetatable({}, weak)
-local state = { ticker = nil, found = nil, foundAt = nil, ids = {}, names = {} }
+local state = { ticker = nil, ids = {}, names = {} }
 
 local function Num(value)
 	return type(value) == "number" and not ns.IsSecret(value) and value == value
@@ -74,39 +73,11 @@ local function Kept(name)
 end
 
 local function Scan(map)
-	local list = { pcall(map.GetChildren, map) }
-	if not list[1] then
-		return nil
-	end
-	local out = {}
-	for i = 2, #list do
-		local child = list[i]
-		if ns.IsSecret(child) then
-			return nil
-		end
-		if type(child) == "table" and not ns.Forbidden(child) then
-			local name = Ask(child.GetName, child)
-			if type(name) == "string" and name:sub(1, #PREFIX) == PREFIX and #name > #PREFIX and Ask(child.IsProtected, child) == false
-				and Ask(child.IsShown, child) == true then
-				out[#out + 1] = { name = name, frame = child }
-			end
-		end
-	end
-	table.sort(out, function(a, b) return a.name < b.name end)
-	return out
-end
-
-local function Now()
-	local ok, now = pcall(GetTime)
-	return ok and Num(now) and now or nil
+	return ns.MapAddonScan(map)
 end
 
 local function Fresh(map)
-	local all = Scan(map)
-	if all then
-		state.found, state.foundAt = all, Now()
-	end
-	return all
+	return ns.MapAddonFresh(map)
 end
 
 local function Buttons(map)
@@ -346,17 +317,6 @@ function ns.MapButtonsChanged()
 	Pass()
 end
 
-function ns.MapAddonButtons()
-	local now = Now()
-	if state.found and now and state.foundAt and now >= state.foundAt and now - state.foundAt < LOOK_AGAIN then
-		return state.found
-	end
-	local map = Map()
-	local all = map and Scan(map) or nil
-	state.found, state.foundAt = all or {}, now
-	return state.found
-end
-
 local function IdOf(short)
 	local id = state.ids[short]
 	if id == nil then
@@ -433,3 +393,5 @@ for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ADDON_LOADED" }) do
 	pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", Pass)
+ns.AddEvent("hud", "PLAYER_ENTERING_WORLD", ns.AuraTimeFollow)
+ns.AddStart("hud", ns.AuraTimeFollow)

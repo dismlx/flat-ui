@@ -824,4 +824,4 @@ ns.ClickPathReporter(function()
 		return "Click path: Flat UI faded " .. table.concat(names, ", ") .. "."
 	end
 	return nil
-end)
+end, KEY)

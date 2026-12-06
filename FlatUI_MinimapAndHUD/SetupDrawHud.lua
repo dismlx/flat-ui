@@ -4,7 +4,7 @@ local GAME = 0.55
 local BAR_FILE = "Interface\\TargetingFrame\\UI-StatusBar"
 local MAP_MASK = "ui-hud-minimap-frame-generic-mask"
 local ICONS = { 135940, 135964, 136089, 136243, 134400, 136048 }
-local GAME_DEBUFF = { { 0.2, 0.6, 1 }, { 0.6, 0, 1 }, { 0.6, 0.4, 0 }, { 0, 0.6, 0 }, { 0.8, 0, 0 } }
+local GAME_DEBUFF = ns.GAME_DEBUFF
 local DEBUFF_ROWS = { "colourMagic", "colourCurse", "colourDisease", "colourPoison", "colourOther" }
 local QUALITY = { { 0.12, 1, 0, "Uncommon" }, { 0, 0.44, 0.87, "Rare" }, { 0.64, 0.21, 0.93, "Epic" } }
 
@@ -998,9 +998,7 @@ function DH.Aura(parent, x, y, size, icon, game)
 	return NewAura(parent, x, y, icon, "", "", game or { 0.5, 0.5, 0.5 }, size)
 end
 
-function DH.DebuffColour(kind)
-	return GAME_DEBUFF[kind] or GAME_DEBUFF[5]
-end
+DH.DebuffColour = ns.GameDebuffColour
 
 function DH.PaintAura(cell, kind)
 	PaintAura(cell, kind)

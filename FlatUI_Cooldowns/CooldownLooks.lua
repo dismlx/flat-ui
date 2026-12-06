@@ -521,7 +521,7 @@ local function Proc(record)
 		return
 	end
 	local on = Opt("procGlow") == true and ns.Enabled(KEY)
-		and ((record.held ~= nil and Slot(record) == 3) or (record.spell ~= nil and ProcUp(record.spell)))
+		and ((record.held ~= nil and Slot(record) == 3 and ns.Installed("trackers")) or (record.spell ~= nil and ProcUp(record.spell)))
 	local look = on and ProcLook(proc) or false
 	if proc.look == look then
 		return

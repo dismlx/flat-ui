@@ -1294,25 +1294,25 @@ AREAS = [
     ("setup", "Setup", "SetupSteps SetupProfiles SetupStops Setup SetupWalk SetupWelcome SetupBars"),
     ("unitframes", "Unit frames", """ClassData UnitFrames UnitFramePortrait UnitFrameLevel UnitFrameCells UnitFrameLooks
         UnitFrameHead UnitText UnitParts UnitPartyBars UnitFrameSizes UnitExtras UnitFrameSpots UnitTrail UnitBand UnitGroupMarks UnitDruidMana UnitManaRule UnitPetTarget UnitTotems UnitHots HealthColour HealthColourUnits
-        PetFrameSize UnitGroupGame"""),
+        PetFrameSize UnitGroupGame GroupFrames"""),
     ("nameplates", "Nameplates, combat text and cast bars", """Nameplates PlateThreat PlateColours PlateThreatLook PlateText
         PlateClick PlateThreatText PlateSlip PlateOverpower PlateQuest PlateCombo PlateTarget PlateMark PlatePaint PlateSpread CombatBurst CombatTextSpells CombatText ScrollText CombatCues PetCues AvoidAnnounce KillFlourishArt KillFlourishClasses KillFlourish Bars CastTime CastTicks CastRank CastDark
-        Interrupt CastBarSize HealthColourPlates HealthColourResource"""),
+        InterruptWatch Interrupt CastBarSize HealthColourPlates HealthColourResource"""),
     ("actionbars", "Action bars", """ActionBars OwnBars OwnPaint ButtonText Cooldowns CooldownLooks ButtonStates CooldownData
-        ProcData Procs ProcArt ProcGlow ButtonEffects ProcTriggers BarBlock BarBlockButtons PetBarShape BarBlockLists Blocks"""),
+        ProcData ActionButtons ButtonGlow Procs ProcArt ProcGlow ButtonEffects ProcTriggers BarBlock BarBlockButtons PetBarShape BarBlockLists BarSwitches Blocks"""),
     ("trackers", "Trackers and cooldowns", """Trackers TrackerSound TrackerSlots IconRow Tracking Defensives PartyCooldowns
-        PartySync EnemyCooldowns Threat ThreatLook ThreatMobs HealerMana GroupTools OwnBuffs TrackerShapes TrackerKinds TrackerMarks
+        PartySync EnemyCooldowns Threat ThreatLook ThreatMobs ThreatJudge HealerMana GroupTools OwnBuffs TrackerShapes TrackerKinds TrackerMarks
         TrackerShare TrackerGroup TrackerClicks Pulse Items Absorbs ResourceBarrier ChargesLook ChargesBar ChargesGame Charges PingBar
         WarlockData WarlockDotParse WarlockDotTrack WarlockDotLearn WarlockDotMarker WarlockPanel WarlockPicker WarlockShards WarlockSummon Warlock
         ClassKit ClassPanel ClassButtons ClassPicker ShamanData Shaman WarriorData Warrior"""),
-    ("hud", "HUD, windows, movers, chat and tooltips", """BagSort BagKey Bags BagsData BagsCategories BagsSearch BagsItems
-        BagsLayout BagsWindow BagsBank BagsSlots BagsCurrency BagsTooltip BagsOrder BagsPins BagsCustom Windows ThemePalette WindowTheme ThemeBand SocialTint WindowArt ItemMarks CharacterDurability CharacterThorns CharacterLook StatTips StatTipsMore HudTheme Hud MapButtons
+    ("hud", "HUD, windows, movers, chat and tooltips", """BagSort BagKey Bags BagsData GoldSession BagsCategories BagsSearch BagsItems
+        BagsLayout BagsWindow BagsBank BagsSlots BagsCurrency BagsTooltip BagsOrder BagsPins BagsCustom Windows ThemePalette WindowTheme ThemeBand SocialTint WindowArt ItemMarks CharacterDurability CharacterThorns CharacterLook StatTips StatTipsMore HudTheme Hud MapButtons MapAddons
         AuraTime XpStats XpBar QuestCount QuestieSkin GuideSkin GuideSkinPolestar MapText ErrorFilter ScreenText MeterClear HitTableCalc HitTable HitTableTip Chat
-        ChatText ChatTips ChatLinks ChatNames ItemCompare ChatHistory SpellData SpellModel GearModel GearAvoid SpellLines GearLines ProcRates ProcRateTip GearWindow
-        ItemIndex RotationData GearSearch GearButton TrinketQueue TrinketQueueWindow TrinketQueueButtons MoverOthers Movers MoversMode MoversSnap MoversParts MoverHangs Hide Tooltip"""),
+        ChatText ChatTips ChatLinks ChatNames ItemCompare ChatHistory SpellData SpellModel SpellBook GearSheet GearModel GearAvoid SpellLines GearLines ProcRates ProcRateTip GearWindow
+        ItemIndex RotationData GearSearch GearButton TrinketQueue TrinketQueueWindow TrinketQueueButtons MoverOthers Movers MoversMode MoversSnap MoversParts MoverHangs FrameHold Hide Tooltip"""),
     ("errands", "Errands, panels and world", """Sparkle SparkleGlow CameraZoom CursorTrail CursorRing SelfSparkle MountKey Errands ErrandsMerchant
         ErrandsLoot ErrandsTrainer ErrandsPopups ErrandsSocial ErrandsQuests ErrandsRanks ErrandsLevelling
-        ErrandsNavigation ErrandsBulkBuy QuestLinesData QuestLines QuestLinesCard QuestLinesWindow ConsumableData Consumables ConsumeBar DataPanels DataStreams LavaWalk ErrandsModule"""),
+        ErrandsNavigation ErrandsBulkBuy QuestLinesData QuestLines QuestLinesCard QuestLinesWindow ConsumableData Consumables ConsumeBar DataPanels DataStreams DataTips LavaWalk ErrandsModule"""),
 ]
 AREA_PATTERNS = [("SetupDraw*", re.compile(r"^SetupDraw"), "setup"), ("FlatUI_*", re.compile(r"^FlatUI_"), "core")]
 

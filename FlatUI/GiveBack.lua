@@ -244,3 +244,226 @@ function ns.GiveBackStatus()
 	end
 	return ("Game setup: Flat UI changed the game's %s. %s"):format(Joined(held), how)
 end
+
+do
+	local KEY = "chat"
+	local CVAR = "alwaysCompareItems"
+	local OFF = "0"
+
+	local result = nil
+
+	local function Wanted()
+		return ns.Enabled(KEY) and ns.Get(KEY .. ".compareShift") == true and not (ns.GivenBack ~= nil and ns.GivenBack())
+	end
+
+	local function Apply()
+		local now, db = Text(CVAR), ns.Account()
+		if now == nil or type(db) ~= "table" then
+			return
+		end
+		if Wanted() then
+			result = ns.CVarAim(CVAR, OFF, KEY .. ".compareShift")
+			if result == "later" and db.compareGame == nil then
+				db.compareGame = now
+			elseif result == "refused" then
+				db.compareGame = nil
+			end
+			return
+		end
+		result = nil
+		local game = db.compareGame
+		if type(game) ~= "string" then
+			return
+		end
+		if now == OFF and game ~= OFF and ns.CVarAim(CVAR, game, KEY .. ".compareShift") == "later" then
+			return
+		end
+		db.compareGame = nil
+		ns.CVarUnqueue(CVAR)
+	end
+
+	local function Held()
+		local db = ns.Account()
+		return type(db) == "table" and type(db.compareGame) == "string" and Text(CVAR) == OFF and ns.CVarQueued(CVAR) ~= db.compareGame
+	end
+
+	ns.GiveBackPart(20, "item comparison", Held, function()
+		local had = Held()
+		Apply()
+		ns.CVarWhenWritten(CVAR, function()
+			local db = ns.Account()
+			if type(db) == "table" then
+				db.compareGame = nil
+			end
+		end)
+		return had and (ns.CVarQueued(CVAR) ~= nil and "later" or "back") or nil
+	end)
+
+	function ns.ItemCompareHeld()
+		return Wanted() and Text(CVAR) == OFF
+	end
+
+	function ns.ItemCompareSync()
+		Apply()
+	end
+
+	function ns.ItemCompareState()
+		return result, Wanted(), Text(CVAR)
+	end
+end
+
+do
+	local KEY = "windows"
+	local CVAR = "questTextContrast"
+	local DARK = "4"
+	local result = nil
+
+	local function Wanted()
+		return ns.Enabled(KEY) and ns.Get(KEY .. ".npc") == true and ns.Get(KEY .. ".questPages") == true and not (ns.GivenBack ~= nil and ns.GivenBack())
+	end
+
+	local function Apply()
+		local now, db = Text(CVAR), ns.Account()
+		if now == nil or type(db) ~= "table" then
+			return
+		end
+		if Wanted() then
+			result = ns.CVarAim(CVAR, DARK, KEY .. ".questPages")
+			if result == "later" and db.questContrastGame == nil then
+				db.questContrastGame = now
+			elseif result == "refused" then
+				db.questContrastGame = nil
+			end
+			return
+		end
+		result = nil
+		local game = db.questContrastGame
+		if type(game) ~= "string" then
+			return
+		end
+		if now == DARK and game ~= DARK and ns.CVarAim(CVAR, game, KEY .. ".questPages") == "later" then
+			return
+		end
+		db.questContrastGame = nil
+		ns.CVarUnqueue(CVAR)
+	end
+
+	local function Held()
+		local db = ns.Account()
+		return type(db) == "table" and type(db.questContrastGame) == "string" and Text(CVAR) == DARK and ns.CVarQueued(CVAR) ~= db.questContrastGame
+	end
+
+	ns.GiveBackPart(30, "quest page contrast", Held, function()
+		local had = Held()
+		Apply()
+		ns.CVarWhenWritten(CVAR, function()
+			local db = ns.Account()
+			if type(db) == "table" then
+				db.questContrastGame = nil
+			end
+		end)
+		return had and (ns.CVarQueued(CVAR) ~= nil and "later" or "back") or nil
+	end)
+
+	function ns.QuestPagesSync()
+		Apply()
+	end
+
+	function ns.QuestPagesState()
+		return result, Wanted(), Text(CVAR)
+	end
+end
+
+do
+	local LEFT = {
+		{ key = "unitframes", order = 66, label = "party and raid options", field = "groupCvars", db = "Character" },
+		{ key = "combattext", order = 71, label = "combat text settings", field = "cvars", db = "Account", asked = true },
+	}
+
+	local function Store(part)
+		local db = ns[part.db]()
+		local store = type(db) == "table" and db[part.field] or nil
+		return type(store) == "table" and store or nil, db
+	end
+
+	local function Ours(rec, now)
+		return type(rec) == "table" and type(rec.game) == "string" and type(rec.wrote) == "string" and now ~= nil and not ns.CVarTextSame(now, rec.game)
+			and (ns.CVarTextSame(now, rec.wrote) or ns.CVarTextSame(now, rec.held))
+	end
+
+	local function Drop(part, name)
+		local store, db = Store(part)
+		if store then
+			store[name] = nil
+			if next(store) == nil then
+				db[part.field] = nil
+			end
+		end
+	end
+
+	local function Names(part)
+		local list = {}
+		for name in pairs(Store(part) or {}) do
+			if type(name) == "string" then
+				list[#list + 1] = name
+			end
+		end
+		return list
+	end
+
+	local function Held(part)
+		local store = not ns.Installed(part.key) and Store(part)
+		for _, name in ipairs(store and Names(part) or {}) do
+			local rec = store[name]
+			if Ours(rec, Text(name)) and not ns.CVarTextSame(ns.CVarQueued(name), rec.game) then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function Back(part)
+		local store, waits = not ns.Installed(part.key) and Store(part), false
+		for _, name in ipairs(store and Names(part) or {}) do
+			local rec, now = store[name], Text(name)
+			if part.asked and type(rec) == "table" and type(rec.wrote) == "string" and now ~= nil and not ns.CVarTextSame(now, rec.wrote)
+				and not ns.CVarTextSame(now, rec.game) and ns.CVarTextSame(ns.CVarAsked(name), rec.wrote) then
+				rec.wrote, rec.held = now, nil
+			end
+			if Ours(rec, now) then
+				ns.CVarQueue(name, rec.game)
+				ns.CVarWhenWritten(name, function()
+					Drop(part, name)
+				end)
+				waits = true
+			elseif now ~= nil then
+				Drop(part, name)
+			end
+		end
+		return waits
+	end
+
+	for _, part in ipairs(LEFT) do
+		ns.GiveBackPart(part.order, part.label, function()
+			return Held(part)
+		end, function()
+			return Back(part) and "later" or nil
+		end)
+	end
+
+	function ns.GiveBackLeftovers()
+		for _, part in ipairs(LEFT) do
+			Back(part)
+		end
+	end
+
+	local login = CreateFrame("Frame")
+	ns.Own[login] = true
+	login:RegisterEvent("PLAYER_LOGIN")
+	login:SetScript("OnEvent", function()
+		local ok, err = pcall(ns.GiveBackLeftovers)
+		if not ok then
+			geterrorhandler()(err)
+		end
+	end)
+end

@@ -1844,19 +1844,19 @@ ns.ClickPathReporter(function()
 	if S.mode == "flat" then
 		return "Experience bar: Flat UI's. The game's bar is not drawn."
 	end
-end)
+end, KEY)
 ns.ClickPathReporter(function()
 	if S.put > 0 then
 		return ("Experience bar: the game made its bars visible or clickable again %d %s."):format(S.put, S.put == 1 and "time" or "times")
 	end
-end)
+end, KEY)
 ns.ClickPathReporter(function()
 	if S.waiting then
 		return "Experience bar: changes after the fight."
 	elseif S.queued > 0 and S.alphaWait ~= nil then
 		return "Experience bar: the game's bar is hidden after the fight."
 	end
-end)
+end, KEY)
 
 if ns.TestMode then
 	ns.TestMode.Register("xpbar", { module = KEY, label = "Experience bar", Start = ns.XpBarRedraw, Stop = ns.XpBarRedraw,

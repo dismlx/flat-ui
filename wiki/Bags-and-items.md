@@ -184,7 +184,7 @@ Item levels and bag sizes show in both windows, also for your other characters.
 
 ### Junk and selling
 
-**Sell junk button** (on) puts a **Sell junk** button under the bag window at a merchant. It sells every item with the junk coin, as Errands sells, also with Errands off: grey items with a price, except in a bag you leave out of junk selling, and the items of your sell list.
+**Sell junk button** (on) puts a **Sell junk** button under the bag window at a merchant. It sells every item with the junk coin, as Errands sells, also with Errands off or left out: grey items with a price, except in a bag you leave out of junk selling, and the items of your sell list.
 
 - Its tooltip lists what it will sell, the item that brings the most first, each with its icon, count and what it brings (12 lines, then "and 3 more").
 - While you point at it, every other item in the bag window dims, and so do the titles of sections with nothing to sell, so you can check before you click.
@@ -199,7 +199,7 @@ Item levels and bag sizes show in both windows, also for your other characters.
 
 Quest items, items with no sell price and pinned items stay off the list. Right-click the Junk title for **Your sell list (5)** and **Never sold (2)**, each a small menu of its items, also of those no longer in your bags, each with its icon and its name in its quality's colour. Point at one for the item's tooltip. A click takes one off, and the menu opens again without it until the list is empty.
 
-Two rows of the **Errands** page apply here too: **Sell at most 12 at a time**, so the items of your sell list that are not grey go 12 a click, and **Say what was done**, for the line in chat after a sale. They change only while Errands is on. See [Helpers](Helpers).
+Two rows of the **Errands** page apply here too: **Sell at most 12 at a time**, so the items of your sell list that are not grey go 12 a click, and **Say what was done**, for the line in chat after a sale. They change only while Errands is on, or at any time with Errands left out. See [Helpers](Helpers).
 
 ### Pinned slots
 
@@ -217,7 +217,7 @@ With **Put pinned items back** on (as Flat UI comes), Flat UI puts each pinned i
 
 ### Cleaning up
 
-The clean up button in the bag window's title cleans up your bags with the game's sound. So does `/flatui sort`, and the **Flat UI bags: clean up** key under **Flat UI** in Key Bindings. The key works also while **Restyle windows** is off, as long as **Flat UI bags** is on. If a clean up still runs, the key waits and chat says so. The tooltips of the clean up button, the bank button and the search box name the keys you bound.
+The clean up button in the bag window's title cleans up your bags with the game's sound. So does `/flatui sort`, with the Windows part, and the **Flat UI bags: clean up** key under **Flat UI** in Key Bindings. The key works also while **Restyle windows** is off or Windows is left out, as long as **Flat UI bags** is on. If a clean up still runs, the key waits and chat says so. The tooltips of the clean up button, the bank button and the search box name the keys you bound.
 
 **Items gather**, on the **Item slots** page, sets which end of your bags the items gather at.
 
@@ -269,6 +269,8 @@ These keys are under **Flat UI** in the game's Key Bindings:
 | `/flatui sell <item>` | Always sells an item at merchants (an item link, an item ID or the name of an item in your bags). Type it again to stop. |
 | `/flatui keep <item>` | Never sells the item, such as a grey one you want to keep, and **Make room in full bags** never deletes it. Type it again to sell it again. |
 | `/flatui sell` | Lists the items always sold and never sold |
+
+`/flatui sort` comes with the Windows part, and `/flatui sell` and `/flatui keep` with Errands. Without Errands, the Junk title and Alt+right-click still put items on your lists.
 
 ## Item slots
 
@@ -335,7 +337,7 @@ These rows add lines to the Character window.
 
 **Explain the stats** (on) adds a few plain lines under the game's own to the tooltip of each stat on the Character window, in your numbers now:
 
-- What the stat does for you against an enemy of your level and, from level 60 or with **Against** set to a boss on the **Gear comparison** page, against a boss three levels above. The heads read as "Level 60  ·  Boss 63".
+- What the stat does for you against an enemy of your level and, from level 60 or with **Against** set to a boss on the **Gear comparison** page of Chat and tooltips, against a boss three levels above. The heads read as "Level 60  ·  Boss 63".
 - Defense shows what happens to 100 melee swings: how many miss you, are dodged, parried or blocked, crit or crush, and how many hit normally. It also gives the two marks a tank aims for: 440 defence, at which a raid boss can no longer crit you, and 100% of a boss's swings avoided or blocked, at which it lands no crushing blows.
 - Dodge, Parry and Block say how many of 100 swings each stops. Block also says how much one block stops and where that comes from.
 - Armour says the share of physical damage it takes off, and what 100 more would add. Each resistance says the share of that school's damage it resists on average, and what 10 more would add.

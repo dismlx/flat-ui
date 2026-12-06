@@ -48,3 +48,7 @@ ns.Register(KEY, {
 	slash = Errands.slash,
 	help = Errands.help,
 })
+
+if type(Errands.MerchantJoin) == "function" then
+	Errands.MerchantJoin()
+end

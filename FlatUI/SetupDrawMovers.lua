@@ -498,7 +498,7 @@ end
 local function DrawRows(S, focus, uw, uh)
 	local showTrackers, showCooldowns = ns.Installed("trackers") and Shows(focus, "trackers"), ns.Installed("cooldowns") and Shows(focus, "cooldowns")
 	local cooldownX, cooldownY, cooldownSpot = CooldownSpot(S, uw, uh)
-	local interplay = focus == "trackers" and ns.Get("trackers.place") == "resource" and ns.Get("trackers.side") == "below"
+	local interplay = ns.Installed("cooldowns") and focus == "trackers" and ns.Get("trackers.place") == "resource" and ns.Get("trackers.side") == "below"
 		and ns.Get("cooldowns.enabled") == true and ns.Get("cooldowns.place") == "resource"
 	showCooldowns = showCooldowns or interplay
 	S.trackers.holder:SetShown(showTrackers)

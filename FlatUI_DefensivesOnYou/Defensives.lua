@@ -1182,40 +1182,7 @@ function ns.DefensivesPathText()
 	return "Defensives on you: not started."
 end
 
-function ns.DefensivesSeenText()
-	if not T.Open() then
-		return "hidden by the game right now"
-	end
-	for _, id in ipairs(T.ListedIDs()) do
-		if ns.UnitBuff("player", id) then
-			return "seen readable"
-		end
-	end
-	return "not seen"
-end
-
-function D.Check(rest)
-	if (rest or ""):lower():match("^%s*last%s*$") then
-		local record = ns.CheckLast()
-		if not record then
-			print("No check yet. Type /flatui check.")
-			return
-		end
-		if record.when then
-			print("Check of " .. record.when)
-		end
-		for _, line in ipairs(record.lines) do
-			print(line)
-		end
-		return
-	end
-	T.OnReply = function(text)
-		print(text)
-	end
-	for _, line in ipairs(ns.CheckLines()) do
-		print(line)
-	end
-end
+D.Check = ns.CheckSlash
 
 local function Now()
 	return type(GetTime) == "function" and GetTime() or 0
@@ -1588,8 +1555,15 @@ ns.Register(KEY, {
 	},
 	slash = { check = D.Check, defensives = D.Slash, test = function(rest)
 		if not (rest or ""):lower():match("^%s*icons%s*$") then
+			local names = { ns.ModuleLabel(KEY) }
+			for _, sample in ipairs({ { "OwnBuffsTest", "ownbuffs" }, { "PartyTest", "partycd" }, { "EnemyTest", "enemycd" } }) do
+				if type(ns[sample[1]]) == "function" then
+					names[#names + 1] = ns.ModuleLabel(sample[2])
+				end
+			end
+			local last = table.remove(names)
 			print("/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work")
-			print("/flatui test icons - three sample icons for 8 seconds on Defensives on you, Your buffs, Party and Enemy cooldowns")
+			print("/flatui test icons - three sample icons for 8 seconds on " .. (#names > 0 and table.concat(names, ", ") .. " and " .. last or last))
 			return
 		end
 		D.Test()

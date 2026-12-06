@@ -1,6 +1,6 @@
 Every Flat UI command starts with `/flatui`, apart from `/way`. The tables below group them by area, each with a link to the guide for that area. `/flatui help` (or `/flatui ?`) lists the commands in chat, and words that are no command open the options window with those words in **Search**.
 
-A part of Flat UI you left out takes its commands with it: `/flatui help` does not list them, a command such as `/flatui bags` says the part is not installed, and the others open **Search** as other words do.
+A part of Flat UI you left out takes its commands with it: `/flatui help` does not list them, and each of its `/flatui` commands says the part is not installed, as "Flat UI: Bags is not installed." `/flatui check` and `/flatui test icons` work with any parts.
 
 Where a command takes a spell or an item, you can usually type its name or ID, or shift-click it into the chat box.
 
@@ -55,7 +55,7 @@ Guide: [Test mode](Test-mode)
 | --- | --- |
 | `/flatui test` | Turns test mode on or off |
 | `/flatui test on`, `/flatui test off` | Turns test mode on, or off |
-| `/flatui test icons` | Shows three sample icons for 8 seconds on **Defensives on you**, **Your buffs**, **Party cooldowns** and **Enemy cooldowns**. On the last two they flash and sound at their end, as each page's **Flash when ready** and **Sound** say. |
+| `/flatui test icons` | Shows three sample icons for 8 seconds on those you have of **Defensives on you**, **Your buffs**, **Party cooldowns** and **Enemy cooldowns**. On the last two they flash and sound at their end, as each page's **Flash when ready** and **Sound** say. |
 
 ## Moving and hiding frames
 
@@ -290,6 +290,8 @@ Guide: [Bags and items](Bags-and-items)
 | `/flatui bank <name>` | Shows another character's bank |
 | `/flatui sort` | Cleans up your bags |
 | `/flatui sort bank` | Cleans up the bank that is open |
+
+`/flatui sort` comes with the **Windows** part.
 
 ## Helpers
 

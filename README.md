@@ -28,13 +28,13 @@ The options window groups its pages the same way as the list below; each group h
 
 ## Install
 
-Flat UI is a core addon, `FlatUI`, and an addon for each of its parts, in a folder named `FlatUI_` and the part's name, such as `FlatUI_Nameplates` or `FlatUI_Bags`. The core holds your settings and profiles, the options window, the setup, moving frames, test mode and the look every part shares; each part needs it. Put in the core with the parts you want, or every part.
+Flat UI is a core addon, `FlatUI`, and an addon for each of its parts, in a folder named `FlatUI_` and the part's name, such as `FlatUI_Nameplates` or `FlatUI_Bags`. The core holds your settings and profiles, the options window, the setup, moving frames, test mode, the look every part shares and what several parts use; each part needs it and works with it alone. Put in the core with the parts you want, or every part.
 
 1. Download the newest file from [CurseForge](https://www.curseforge.com/projects/1750813) or from the releases of this repository. `FlatUI-<version>.zip` holds the core and every part. The releases also have `FlatUI-Core-<version>.zip`, the core alone, and a zip for each part, such as `FlatUI_Bags-<version>.zip`.
 2. Put the `FlatUI` folder, and the `FlatUI_` folder of each part you want, in the `Interface\AddOns` folder of your WoW: Forever install. Keep every Flat UI folder on the same version.
 3. Start the game and type `/flatui`.
 
-A part you leave out keeps its settings for when you put it in. Until then it has no tile, setup step, test mode sample, box in `/flatui move` or key binding, and the setup walk leaves it out. Its pages are gone too, unless parts you have still use some of its settings, such as the Windows look, which also colours Flat UI's own windows; then only those settings show. The [installing guide](https://github.com/dismlx/flat-ui/wiki/Installing) lists every part's folder.
+A part you leave out keeps its settings for when you put it in. Until then it has no tile, test mode sample, box in `/flatui move` or key binding of its own, and the setup walk leaves it out. Its pages and setup steps are gone too, unless parts you have still use some of its settings, such as the Windows look, which also colours Flat UI's own windows; then only those settings show. The [installing guide](https://github.com/dismlx/flat-ui/wiki/Installing) lists every part's folder and the few settings that hide while another part is missing.
 
 The [wiki](https://github.com/dismlx/flat-ui/wiki) has a guide to each group of the options window and a list of every setting with its default.
 
@@ -58,7 +58,7 @@ The wiki also covers [getting started](https://github.com/dismlx/flat-ui/wiki/Ge
 
 | Path | What it holds |
 | --- | --- |
-| `FlatUI/` | The core addon: settings, profiles, the options window, setup, moving frames, fonts and the shared data. Plain Lua 5.1, no libraries. |
+| `FlatUI/` | The core addon: settings, profiles, the options window, setup, moving frames, fonts, and the helpers and data the parts share. Plain Lua 5.1, no libraries. |
 | `FlatUI_*/` | An addon for each part of Flat UI, each needing `FlatUI`. |
 | `wiki/` | The wiki, published from `main`. |
 | `tools/test/` | `FlatUI_test.lua`, which runs the addon in a simulated client, and `shards.sh`, which runs it in parallel. |

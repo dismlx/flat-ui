@@ -397,7 +397,11 @@ function D.Card(parent, view)
 		plateCast.frame:SetShown(plated)
 		plateCast.frame:SetPoint("TOPLEFT", root, "TOPLEFT", 170, -(10 + barHeight + 2))
 		Resized(plateCast, barWidth, 5 * get("nameplates.castHeight") / 100)
-		D.SetBar(plateCast, 0.5, ns.Colour("castbars.castColour"))
+		if casts then
+			D.SetBar(plateCast, 0.5, ns.Colour("castbars.castColour"))
+		else
+			D.SetBar(plateCast, 0.5, 1, 0.7, 0)
+		end
 		plateCastTime:SetText("0.8")
 		Shown(plateCastTime, casts and get("nameplates.castTime") == true)
 		number:SetText("1,240")

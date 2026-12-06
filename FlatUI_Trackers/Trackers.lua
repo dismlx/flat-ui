@@ -618,34 +618,7 @@ end
 
 ns.TrackerResolve = Resolve
 
-local function SpellBook()
-	local book = C_SpellBook
-	if book and book.GetNumSpellBookSkillLines and book.GetSpellBookSkillLineInfo and book.GetSpellBookItemInfo
-		and Enum and Enum.SpellBookSpellBank and Enum.SpellBookItemType then
-		return book
-	end
-	return nil
-end
-
-local function WalkBook(book, visit)
-	local bank, spellType = Enum.SpellBookSpellBank.Player, Enum.SpellBookItemType.Spell
-	local lines = Ask(book.GetNumSpellBookSkillLines)
-	for line = 1, Plain(lines, "number") and lines or 0 do
-		local skill = Ask(book.GetSpellBookSkillLineInfo, line)
-		if type(skill) == "table" and skill.shouldHide ~= true and skill.offSpecID == nil
-			and Plain(skill.itemIndexOffset, "number") and Plain(skill.numSpellBookItems, "number") then
-			for slot = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
-				local item = Ask(book.GetSpellBookItemInfo, slot, bank)
-				if type(item) == "table" and item.itemType == spellType and item.isPassive ~= true and item.isOffSpec ~= true then
-					local id = item.spellID or item.actionID
-					if Whole(id) then
-						visit(slot, id, item, bank)
-					end
-				end
-			end
-		end
-	end
-end
+local SpellBook, WalkBook = ns.SpellBookKit.SpellBook, ns.SpellBookKit.Walk
 
 local function Castable(entry)
 	if bookIds == nil then
@@ -1147,17 +1120,7 @@ function ns.TrackerDebuffCandidates()
 	return rows
 end
 
-function ns.TrackerRanks(name)
-	local ids, book = {}, SpellBook()
-	if book then
-		WalkBook(book, function(_, id)
-			if SpellName(id) == name then
-				ids[#ids + 1] = id
-			end
-		end)
-	end
-	return ids
-end
+ns.TrackerRanks = ns.SpellRanks
 
 function ns.TrackerUnkeep(id)
 	mem.kept[id], mem.drops[id] = nil, nil
@@ -1676,20 +1639,6 @@ function ns.AuraReading(entry)
 		end
 	end
 	return Settle(entry, aura, auraID, failed)
-end
-
-function ns.TrackerTarget()
-	local exists = Ask(UnitExists, "target")
-	if exists == nil then
-		return nil
-	elseif exists ~= true then
-		return "none"
-	end
-	local attack, dead = Ask(UnitCanAttack, "player", "target"), Ask(UnitIsDeadOrGhost, "target")
-	if attack == nil or dead == nil then
-		return nil
-	end
-	return (attack == true and dead ~= true) and "attackable" or "none"
 end
 
 function K.DebuffByName(entry)

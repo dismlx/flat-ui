@@ -94,13 +94,13 @@ With two or more selected, the inspector reads, for example, "3 frames selected"
 - **Centre horizontally** and **Centre vertically**, on the middle of the space they cover together.
 - **Distribute across** and **Distribute down**. The outer two stay put and the gaps between them all become the same. These need three or more frames.
 - **Reset these**, which puts each selected frame you moved back where the game has it.
-- **Hide these**, beside it, which hides every selected frame that has a row on the **Hidden frames** page, as a tick there does. It reads **Show these** when all of them are hidden already, and shows them again. It is dimmed when no selected frame has such a row, and chat names once any selected frame that has none, as "Flat UI: Chat has no row on the Hidden frames page, so it stays."
+- **Hide these**, beside it while the Hidden frames part is in, which hides every selected frame that has a row on the **Hidden frames** page, as a tick there does. It reads **Show these** when all of them are hidden already, and shows them again. It is dimmed when no selected frame has such a row, and chat names once any selected frame that has none, as "Flat UI: Chat has no row on the Hidden frames page, so it stays."
 
 A frame that is hidden, not on screen now or placed by the game stays put in these group moves, and the inspector says how many stay put.
 
 ### The inspector
 
-With one box selected, the inspector at the right shows its **X** and **Y**, a **Scale** slider with its own box, and buttons for **Centre** and **Reset**. A HUD frame of the game also gets **Hide frame**, which reads **Show frame** once it is hidden. Type a number in **X**, **Y** or the scale box to place the frame exactly. A frame the game places, or one not on screen now, reads **Not available** for its position.
+With one box selected, the inspector at the right shows its **X** and **Y**, a **Scale** slider with its own box, and buttons for **Centre** and **Reset**. With the Hidden frames part in, a HUD frame of the game also gets **Hide frame**, which reads **Show frame** once it is hidden. Type a number in **X**, **Y** or the scale box to place the frame exactly. A frame the game places, or one not on screen now, reads **Not available** for its position.
 
 For a window, **Scale** and its track go from 60% to 150%. While **Size applies to** is **Every window together**, a window's **Scale** reads and sets **Size of every window**, as Ctrl and scroll and the grip on its box do, and the box's label shows that size. None of them saves a spot then, and **Undo** and **Discard** do not take that size back.
 

@@ -52,62 +52,7 @@ local function Text(fn, ...)
 	return Plain(answer, "string") and answer ~= "" and answer or nil
 end
 
-local function Shown(frame)
-	if frame == nil or IsSecret(frame) or type(frame) ~= "table" then
-		return false
-	end
-	local ok, shown = pcall(frame.IsShown, frame)
-	return ok and not IsSecret(shown) and shown == true
-end
-
-function P.Members()
-	local list = {}
-	local pool = type(_G.PartyFrame) == "table" and not IsSecret(_G.PartyFrame) and _G.PartyFrame.PartyMemberFramePool or nil
-	if type(pool) ~= "table" or IsSecret(pool) or type(pool.EnumerateActive) ~= "function" then
-		return list
-	end
-	local ok = pcall(function()
-		for frame in pool:EnumerateActive() do
-			local unit = type(frame) == "table" and not ns.Forbidden(frame) and frame.unit or nil
-			if Plain(unit, "string") and unit:match("^party%d$") and Shown(frame) then
-				list[#list + 1] = { frame = frame, unit = unit }
-			end
-		end
-	end)
-	if not ok then
-		return {}
-	end
-	table.sort(list, function(a, b)
-		return a.unit < b.unit
-	end)
-	return list
-end
-
-local function Token(unit)
-	return Plain(unit, "string") and (unit == "player" or unit:match("^party%d$") ~= nil)
-end
-
-function P.StyleMembers()
-	local list, seen = {}, {}
-	for index = 1, 5 do
-		local frame = _G["CompactPartyFrameMember" .. index]
-		if Shown(frame) and not ns.Forbidden(frame) then
-			local ok, unit, shown = pcall(function()
-				return frame.unit, frame.displayedUnit
-			end)
-			if ok and not Token(unit) then
-				unit = shown
-			end
-			if ok and Token(unit) and not seen[unit] then
-				seen[unit] = true
-				list[#list + 1] = { frame = frame, unit = unit }
-			end
-		end
-	end
-	return list
-end
-
-ns.PartyMembers, ns.PartyStyleMembers = P.Members, P.StyleMembers
+P.Members, P.StyleMembers = ns.PartyMembers, ns.PartyStyleMembers
 
 function P.RaidMembers()
 	local list = {}
@@ -1595,27 +1540,6 @@ function P.SlashList()
 	end
 end
 
-function P.Undone(label, added, hidden, seconds)
-	local parts = {}
-	if added > 0 then
-		parts[#parts + 1] = ("%d added"):format(added)
-	end
-	if hidden > 0 then
-		parts[#parts + 1] = ("%d hidden"):format(hidden)
-	end
-	if seconds > 0 then
-		parts[#parts + 1] = ("%d %s"):format(seconds, seconds == 1 and "cooldown" or "cooldowns")
-	end
-	if #parts == 0 then
-		return ("%s: nothing to undo, the abilities are as shipped."):format(label)
-	end
-	local last = table.remove(parts)
-	local list = #parts > 0 and (table.concat(parts, ", ") .. " and " .. last) or last
-	return ("%s: the abilities are back as shipped (%s undone)."):format(label, list)
-end
-
-ns.AbilitiesUndone = P.Undone
-
 function P.Reset()
 	local saved = P.Saved()
 	if not saved then
@@ -1632,7 +1556,7 @@ function P.Reset()
 	local added, hidden, seconds = P.Added(saved), Size(saved.hidden), Size(saved.seconds)
 	saved.added, saved.hidden, saved.seconds, saved.custom = {}, {}, {}, {}
 	P.Changed()
-	print(P.Undone("Party cooldowns", added, hidden, seconds))
+	print(ns.AbilitiesUndone("Party cooldowns", added, hidden, seconds))
 end
 
 function P.Slash(rest)

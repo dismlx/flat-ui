@@ -25,6 +25,10 @@ local LINE_FEED = "Data panels: no addon has made the feed %s yet."
 local P = { streams = {}, order = {}, panels = {}, used = {}, dirty = {}, last = {}, feedStreams = {}, usedFeeds = {}, reported = {}, owner = {},
 	petBattle = false, DIM = DIM, GOOD = GOOD, WARN = WARN, BAD = BAD, FEED = FEED }
 ns.DataPanels = P
+do
+	local T = ns.DataTips
+	P.Plain, P.Ask, P.Read, P.Count, P.Field, P.Text, P.InCombat, P.Time = T.Plain, T.Ask, T.Read, T.Count, T.Field, T.Text, T.InCombat, T.Time
+end
 
 local function Opt(key)
 	return ns.Get(KEY .. "." .. key)
@@ -33,62 +37,6 @@ end
 local function Own(object)
 	ns.Own[object] = true
 	return object
-end
-
-function P.Plain(value)
-	if value == nil or ns.IsSecret(value) then
-		return nil
-	end
-	return value
-end
-
-function P.Ask(fn, ...)
-	if type(fn) ~= "function" then
-		return nil
-	end
-	local ok, a, b, c, d = pcall(fn, ...)
-	if not ok then
-		return nil
-	end
-	return P.Plain(a), P.Plain(b), P.Plain(c), P.Plain(d)
-end
-
-function P.Read(fn, ...)
-	if type(fn) ~= "function" then
-		return false
-	end
-	local ok, a, b, c, d = pcall(fn, ...)
-	if not ok then
-		return false
-	end
-	if ns.IsSecret(a) or ns.IsSecret(b) or ns.IsSecret(c) or ns.IsSecret(d) then
-		return true
-	end
-	return false, a, b, c, d
-end
-
-function P.Count(value)
-	if ns.Finite(value) and value >= 0 then
-		return math.floor(value)
-	end
-	return nil
-end
-
-function P.Field(object, key)
-	if type(object) ~= "table" or ns.IsSecret(object) then
-		return nil
-	end
-	local ok, value = pcall(function()
-		return object[key]
-	end)
-	return ok and P.Plain(value) or nil
-end
-
-function P.Text(value)
-	if type(value) == "number" and ns.Finite(value) then
-		return tostring(value)
-	end
-	return type(value) == "string" and value ~= "" and value or nil
 end
 
 function P.Now()
@@ -101,10 +49,6 @@ function P.After(delay, fn)
 		return
 	end
 	fn()
-end
-
-function P.InCombat()
-	return P.Ask(InCombatLockdown) == true
 end
 
 function P.Hex(r, g, b)
@@ -134,15 +78,6 @@ end
 
 function P.Labelled(label, value)
 	return DIM .. label .. "|r " .. value
-end
-
-function P.Time(seconds)
-	if seconds >= 3600 then
-		return ("%dh %dm"):format(math.floor(seconds / 3600), math.floor(seconds % 3600 / 60))
-	elseif seconds >= 60 then
-		return ("%dm"):format(math.ceil(seconds / 60))
-	end
-	return ("%ds"):format(math.ceil(seconds))
 end
 
 function P.Store(create)
@@ -1259,21 +1194,7 @@ function P.TipAt(owner, anchor, id, fresh, hints)
 	if not ok or type(lines) ~= "table" then
 		return false
 	end
-	return (pcall(function()
-		tip:SetOwner(owner, anchor or "ANCHOR_TOP")
-		tip:SetText(lines.title or stream.label, 1, 1, 1)
-		for _, line in ipairs(lines) do
-			if line[2] ~= nil then
-				tip:AddDoubleLine(line[1], line[2], DIM_RGB[1], DIM_RGB[2], DIM_RGB[3], 1, 1, 1)
-			else
-				tip:AddLine(line[1] or " ", 1, 1, 1)
-			end
-		end
-		for _, hint in ipairs(type(hints) == "table" and hints or {}) do
-			tip:AddLine(hint, DIM_RGB[1], DIM_RGB[2], DIM_RGB[3])
-		end
-		tip:Show()
-	end))
+	return ns.DataTips.Draw(owner, anchor, lines, stream.label, hints)
 end
 
 function P.Retip(slot)

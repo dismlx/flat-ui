@@ -7,7 +7,7 @@ Flat UI is an add-on for WoW: Forever, client 1.60.1 (build 70938, interface num
 
 ## The core and the parts
 
-Flat UI is a core add-on, `FlatUI`, and an add-on for each of its parts, in a folder named `FlatUI_` and the part's name. The core holds your settings and profiles, the options window, the setup, moving frames, test mode, fonts and the look every part shares. Every part needs the core; no part needs another part. Put in the core with the parts you want, or all of them.
+Flat UI is a core add-on, `FlatUI`, and an add-on for each of its parts, in a folder named `FlatUI_` and the part's name. The core holds your settings and profiles, the options window, the setup, moving frames, test mode, fonts, the look every part shares and what several parts use, such as proc glows on action buttons, item levels and junk selling. Every part needs the core; no part needs another part. Put in the core with the parts you want, or all of them.
 
 | Folder | Part | What it holds |
 | --- | --- | --- |
@@ -47,8 +47,19 @@ Flat UI is a core add-on, `FlatUI`, and an add-on for each of its parts, in a fo
 | `FlatUI_UnitFrames` | Unit frames | Flat unit frames for you, your target, your group and the rest. |
 | `FlatUI_Warlock` | Warlock | Warlock tools: DoT timing, soul shards and summons. |
 | `FlatUI_Warrior` | Warrior | A priority panel, a marked rage bar and buttons for a warrior's shouts and stances. |
-| `FlatUI_Windows` | Windows | Flat game windows, the character sheet and the bag sort key. |
+| `FlatUI_Windows` | Windows | Flat game windows, the character sheet and the bag clean-up button. |
 | `FlatUI_YourBuffs` | Your buffs | Short buffs you cast, with their time left. |
+
+A few settings work through another part, so they hide while that part is missing:
+
+- **Cast bars**: the flat cast bar and **Cast time** of nameplates, and **Your interrupts** and **Announce your interrupts** of **Combat text**.
+- **Trackers**: **Glow on procs** of the cooldown icons, **Buffs that have a tracker** of **Your buffs**, and the proc rows of **Fading** and **Bar block**.
+- **Action bars**: **Mark action buttons** of **Trackers**.
+- **Chat and tooltips**: the hit table on enemy tooltips.
+- **Minimap and HUD**: the experience bar of **Fading**.
+- **Hidden frames**: hiding a frame of the game in `/flatui move`.
+
+`/flatui sort` is a command of **Windows**, and `/flatui sell` and `/flatui keep` are commands of **Errands**.
 
 ## Download
 
@@ -104,7 +115,7 @@ The full list of changes is in the changelog: https://github.com/dismlx/flat-ui/
 
 - To try the game without Flat UI, untick **Flat UI** in the **AddOns** list at the character list. Its parts need it, so they do not load either.
 - To take it out for good, first type `/flatui giveback`, so the game gets back its own settings, then delete the `FlatUI` folder and every `FlatUI_` folder from `Interface\AddOns`.
-- To keep Flat UI but drop a part of it, turn that part's switch off in the options window. Each module has its own switch, at the top of its page and on its tile on **Home**. Or untick the part at the character list, or delete its folder: until it is back it has no tile, setup step, test mode sample, box in `/flatui move` or key binding, and the setup walk leaves it out. Its pages go too, unless parts you have still use some of its settings, such as the **Windows** look, which also colours Flat UI's own windows; then only those settings show. Its settings wait for it. Type `/flatui giveback` before you take out a part that changed the game's settings, since only the parts that are loaded can give them back.
+- To keep Flat UI but drop a part of it, turn that part's switch off in the options window. Each module has its own switch, at the top of its page and on its tile on **Home**. Or untick the part at the character list, or delete its folder: until it is back it has no tile, test mode sample, box in `/flatui move` or key binding of its own, and the setup walk leaves it out. The **Flat UI bags: clean up** key is the core's, for Bags and Windows alike; with both out, it says "Flat UI: Bags is not installed." Its pages and setup steps go too, unless parts you have still use some of its settings, such as the **Windows** look, which also colours Flat UI's own windows; then only those settings show. Its settings wait for it. `/flatui giveback` still gives back what it changed in the game's settings, apart from the macros of **Drink and health macros** and the **In-game navigation** of **Errands**: type it before you take out either of those.
 
 ## Check that it works
 

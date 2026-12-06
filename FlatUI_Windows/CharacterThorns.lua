@@ -115,7 +115,7 @@ local function Starts(text, word)
 end
 
 local function ReadItems(found, words)
-	local lines = ns.GearModel and ns.GearModel.TipLines
+	local lines = ns.ItemTipLines
 	if type(lines) ~= "function" then
 		return
 	end

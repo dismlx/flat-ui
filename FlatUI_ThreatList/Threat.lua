@@ -619,28 +619,7 @@ function T.Holding(entry)
 	return Opt("warn") ~= false and not T.tank and entry ~= nil and entry.me == true and not entry.withheld and entry.tanking == true
 end
 
-local function Assigned(assignment, unit)
-	if type(GetPartyAssignment) ~= "function" then
-		return false
-	end
-	local ok, yes = pcall(GetPartyAssignment, assignment, unit)
-	return ok and not IsSecret(yes) and yes ~= nil and yes ~= false
-end
-
-function T.OtherTank(entry)
-	if entry and entry.sample then
-		return entry.sample[1] == "Tank"
-	end
-	local member = entry and entry.member
-	if not member or entry.me or member.pet or type(member.unit) ~= "string" then
-		return false
-	end
-	local unit = member.unit
-	if Ask(UnitGroupRolesAssigned, unit) == "TANK" or Assigned("MAINTANK", unit) then
-		return true
-	end
-	return Ask(IsInRaid) ~= true and Ask(UnitHasEffectivelyTankAura, unit) == true
-end
+T.OtherTank = ns.ThreatOtherTank
 
 function T.Others(entry)
 	if not T.tank or Opt("others") == false or not entry or entry.me or entry.withheld or entry.tanking then

@@ -29,6 +29,45 @@ local function Reported(ok, ...)
 	return ...
 end
 
+function S.Bare(step)
+	local bare = type(step) == "table" and step.bare or nil
+	if type(bare) == "table" and IsText(bare.needs) and not ns.Installed(bare.needs) then
+		return bare
+	end
+	return nil
+end
+
+function S.StepShown(step)
+	if ns.StepInstalled(step) then
+		return true
+	end
+	if type(step) ~= "table" or type(step.bare) ~= "table" then
+		return false
+	end
+	for _, row in ipairs(type(step.rows) == "table" and step.rows or {}) do
+		if type(row) == "table" and IsText(row[1]) and ns.RowShown(row[1]) then
+			return true
+		end
+	end
+	return false
+end
+
+function S.StepTitle(step)
+	local bare = S.Bare(step)
+	if bare and IsText(bare.title) then
+		return bare.title
+	end
+	return type(step) == "table" and step.title or nil
+end
+
+function S.StepDraw(step)
+	local bare = S.Bare(step)
+	if bare and bare.draw ~= nil then
+		return IsText(bare.draw) and bare.draw or nil
+	end
+	return type(step) == "table" and step.draw or nil
+end
+
 S.built, S.numberOf = {}, {}
 for number, step in ipairs(STEPS) do
 	if step.built then
@@ -45,7 +84,7 @@ function S.KeepInstalled()
 		S.numberOf[id] = nil
 	end
 	for number, step in ipairs(STEPS) do
-		if step.built and ns.StepInstalled(step) then
+		if step.built and S.StepShown(step) then
 			S.built[#S.built + 1] = number
 			S.numberOf[step.id] = number
 		end
@@ -157,11 +196,90 @@ function S.ForYou(raw)
 	return #S.you >= #only and S.you:sub(-#only) == only
 end
 
+function S.Missing(raw)
+	local missing, kept = {}, false
+	for path in pairs(type(raw) == "table" and type(raw.values) == "table" and raw.values or {}) do
+		local key = IsText(path) and path:match("^([^.]+)%.") or nil
+		if key and not ns.PathInstalled(path) and not ns.RowShown(path) then
+			local def = ns.Installed(key) and type(ns.Def) == "function" and ns.Def(path) or nil
+			missing[type(def) == "table" and IsText(def.needsPart) and def.needsPart or key] = true
+		else
+			kept = true
+		end
+	end
+	local list, rest = {}, {}
+	for _, key in ipairs(type(ns.MODULE_ORDER) == "table" and ns.MODULE_ORDER or {}) do
+		if missing[key] then
+			list[#list + 1] = key
+			missing[key] = nil
+		end
+	end
+	for key in pairs(missing) do
+		rest[#rest + 1] = key
+	end
+	table.sort(rest)
+	for _, key in ipairs(rest) do
+		list[#list + 1] = key
+	end
+	return list, kept
+end
+
+function S.NotHere(keys, counted)
+	if counted or #keys > 2 then
+		return ("Not installed here: %d parts."):format(#keys)
+	end
+	local names = {}
+	for index = 1, #keys do
+		names[index] = ns.ModuleLabel(keys[index])
+	end
+	return ("Not installed here: %s."):format(table.concat(names, ", "))
+end
+
+S.LINE_ROOM = 96
+
+function S.Noted(line, keys, room)
+	local notes = { S.NotHere(keys) }
+	if #keys == 2 then
+		notes[#notes + 1] = S.NotHere(keys, true)
+	end
+	notes[#notes + 1] = "Some parts not installed."
+	if not IsText(line) or line == "" then
+		return notes[1]
+	end
+	local cuts, seen = { line }, { [line] = true }
+	local stops = { (line:find(" and ", 1, true)) }
+	for at in line:gmatch("(),") do
+		stops[#stops + 1] = at
+	end
+	for _, at in ipairs(stops) do
+		local cut = line:sub(1, at - 1):gsub("[,%s]+$", "")
+		if cut ~= "" and not seen[cut] then
+			seen[cut] = true
+			cuts[#cuts + 1] = cut
+		end
+	end
+	table.sort(cuts, function(a, b)
+		return #a > #b
+	end)
+	for _, cut in ipairs(cuts) do
+		for _, note in ipairs(notes) do
+			local text = cut == line and line .. " " .. note or cut .. ". " .. note
+			if #text <= room then
+				return text
+			end
+		end
+	end
+	return line
+end
+
 function S.Listed()
 	local list = {}
 	for _, raw in ipairs(type(ns.SETUP_PROFILES) == "table" and ns.SETUP_PROFILES or {}) do
 		if type(raw) == "table" and (S.ForYou(raw) or IsText(raw.shared)) then
-			list[#list + 1] = raw
+			local missing, kept = S.Missing(raw)
+			if kept or #missing == 0 or raw.base or raw.movers or raw.screen or raw.bars or raw.trackers or raw.blocks then
+				list[#list + 1] = raw
+			end
 		end
 	end
 	return list
@@ -605,6 +723,7 @@ end
 function S.BuildRows(number, scroller)
 	local defs = S.Defs()
 	local rows = {}
+	local bare = S.Bare(STEPS[number]) ~= nil
 	for _, entry in ipairs(STEPS[number].rows) do
 		local def = defs[entry[1]]
 		if def and ns.RowShown(def.path) and not S.APART[def.path] then
@@ -618,7 +737,7 @@ function S.BuildRows(number, scroller)
 				row.left = function()
 					ns.SetupDraw.Mark(nil)
 				end
-				rows[#rows + 1] = { row = row, item = item, page = page, tier = entry[2], path = def.path }
+				rows[#rows + 1] = { row = row, item = item, page = page, tier = bare and "c" or entry[2], path = def.path }
 			end
 		end
 	end
@@ -681,7 +800,7 @@ function S.StepView(number)
 	if view then
 		return view
 	end
-	local drawn = ns.SetupDraw.Has(STEPS[number].draw)
+	local drawn = ns.SetupDraw.Has(S.StepDraw(STEPS[number]))
 	local scroller = kit.Scroller(S.right, kit.RIGHT_W, drawn and PAGE_H or PAGE_H + DRAW_H)
 	scroller.frame:SetPoint("TOPLEFT", S.right, "TOPLEFT", 0, drawn and -PAGE_Y or -kit.HEADER)
 	view = { scroller = scroller, step = number }
@@ -734,15 +853,20 @@ function S.Gates(entry)
 	local list = {}
 	local item, page = entry.item, entry.page
 	local owner = page.owner or page.switch or page.key
-	local switch = ns.RowLive(item) and "" or owner
+	local switch = (ns.RowLive(item) or not ns.Installed(owner)) and "" or owner
 	local path = item.needsPath
 	if not path and switch ~= "" and owner ~= "general" and item.key ~= "enabled" then
 		path = switch .. ".enabled"
 	end
-	while path and #list < 8 do
-		list[#list + 1] = path
-		path = ns.Needs(path)
-		if not path and switch ~= "" and owner ~= "general" and list[#list] ~= switch .. ".enabled" then
+	local walked = 0
+	while path and #list < 8 and walked < 16 do
+		walked = walked + 1
+		local needed = path
+		if ns.PathInstalled(needed) or ns.RowShown(needed) then
+			list[#list + 1] = needed
+		end
+		path = ns.Needs(needed)
+		if not path and switch ~= "" and owner ~= "general" and needed ~= switch .. ".enabled" then
 			path = switch .. ".enabled"
 		end
 	end
@@ -961,7 +1085,7 @@ function S.Entries()
 				last = step.area
 				list[#list + 1] = { kind = "area", text = step.area }
 			end
-			list[#list + 1] = { kind = "step", key = "step:" .. number, number = number, text = step.title }
+			list[#list + 1] = { kind = "step", key = "step:" .. number, number = number, text = S.StepTitle(step) }
 		end
 	end
 	if type(ns.OpenProfiles) == "function" then
@@ -1297,7 +1421,7 @@ end
 function S.Redraw()
 	local screen = S.screen
 	if S.draft and screen and screen.kind == "page" then
-		ns.SetupDraw.Show(STEPS[screen.number].draw)
+		ns.SetupDraw.Show(S.StepDraw(STEPS[screen.number]))
 		S.Under(S.view, ns.SetupDraw.Paint)
 	end
 end
@@ -1452,11 +1576,11 @@ function S.Show()
 	for _, other in pairs(S.views) do
 		other.scroller.frame:Hide()
 	end
-	S.band:SetShown(screen.kind == "page" and ns.SetupDraw.Has(STEPS[screen.number].draw))
+	S.band:SetShown(screen.kind == "page" and ns.SetupDraw.Has(S.StepDraw(STEPS[screen.number])))
 	if screen.kind == "page" then
 		S.Walk("Hide")
 		local view = S.StepView(screen.number)
-		S.title:SetText(STEPS[screen.number].title)
+		S.title:SetText(S.StepTitle(STEPS[screen.number]))
 		view.scroller.frame:Show()
 		S.Under(S.view, function()
 			for _, entry in ipairs(view.rows) do
@@ -1745,6 +1869,10 @@ function S.Presets()
 			only = mine and raw.only or nil,
 			bars = type(raw.bars) == "table" and raw.bars or nil, trackers = type(raw.trackers) == "table" and raw.trackers or nil,
 			version = Number(raw.version) and raw.version >= 1 and math.floor(raw.version) or 1, was = type(raw.was) == "table" and raw.was or nil }
+		local missing = S.Missing(raw)
+		if #missing > 0 then
+			profile.line = S.Noted(profile.line, missing, S.LINE_ROOM)
+		end
 		for frame, spots in pairs(type(raw.wasSpots) == "table" and raw.wasSpots or {}) do
 			for _, spot in ipairs(type(spots) == "table" and (spots[1] ~= nil and spots or { spots }) or {}) do
 				local copy = type(spot) == "table" and { point = spot.point, x = spot.x, y = spot.y, scale = spot.scale } or nil
@@ -1881,6 +2009,16 @@ S.TANKS = { WARRIOR = true, PALADIN = true, DRUID = true }
 S.HEALERS = { PRIEST = true, PALADIN = true, SHAMAN = true, DRUID = true }
 
 function S.Recommend()
+	local pick = S.Suggested()
+	for _, raw in ipairs(S.Listed()) do
+		if raw.id == pick then
+			return pick
+		end
+	end
+	return "standard"
+end
+
+function S.Suggested()
 	local class = S.Ask(UnitClassBase, "player")
 	class = type(class) == "string" and class or nil
 	local role = S.Ask(UnitGroupRolesAssigned, "player")

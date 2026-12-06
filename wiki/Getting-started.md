@@ -43,7 +43,7 @@ Each stop draws its choices side by side as cards, and a small map shows where o
 ### Moving through setup
 
 - **Next** goes to the next stop, and **Back** to the one before.
-- **More settings** opens the pages of settings that belong to the stop, each with a drawing that follows your choices.
+- **More settings** opens the pages of settings that belong to the stop, most with a drawing that follows your choices.
 - **Skip the rest** jumps to the last screen.
 
 ### Your screen and Finish
@@ -96,7 +96,7 @@ The sidebar at the left lists **Home**, **Flat UI setup**, **Profiles** and **Mo
 | **Helpers** | [Helpers](Helpers) |
 | **Layout** | [Layout](Layout) |
 
-A page can have tabs across its top. Tabs that do not fit sit under **More**. A module's switch sits in its page header, and a page that holds part of a module shows that module's switch too. A part whose add-on is not installed has no tile, switch or setup step. Its pages go too, unless parts you have still use some of its settings, such as the **Windows** look, which also colours Flat UI's own windows; then the page shows only those rows. Put its folder back and it comes back with its settings.
+A page can have tabs across its top. Tabs that do not fit sit under **More**. A module's switch sits in its page header, and a page that holds part of a module shows that module's switch too. A part whose add-on is not installed has no tile or switch. Its pages and setup steps go too, unless parts you have still use some of its settings, such as the **Windows** look, which also colours Flat UI's own windows; then the page or step shows only those rows. Put its folder back and it comes back with its settings.
 
 A small dot in the accent colour marks what you changed:
 

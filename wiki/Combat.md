@@ -428,7 +428,7 @@ Out of combat with no defensive on you, changing **Place**, **X offset**, **Y of
 
 | Command | What it does |
 | --- | --- |
-| `/flatui test icons` | Three sample icons for 8 seconds on **Defensives on you**, **Your buffs**, **Party cooldowns** and **Enemy cooldowns** |
+| `/flatui test icons` | Three sample icons for 8 seconds on those you have of **Defensives on you**, **Your buffs**, **Party cooldowns** and **Enemy cooldowns** |
 | `/flatui defensives add 10060` | Adds a buff, by spell ID or shift-clicked spell |
 | `/flatui defensives remove <spell>` | Removes one, by spell ID or name |
 | `/flatui defensives list` | Lists the listed defensives with their spell IDs |

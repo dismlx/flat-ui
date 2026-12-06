@@ -19,6 +19,12 @@ ns.SOUNDS = {
 	{ 37666, "Whisper warning" },
 }
 
+ns.SOUND_FILES = { raid = 567397, alarm = 567458, whisper = 876098 }
+
+function ns.TrackerSoundFile(word)
+	return ns.SOUND_FILES[word]
+end
+
 local COUNT_FONTS = { small = "NumberFontNormalSmall", normal = "NumberFontNormal", large = "NumberFontNormalLarge", huge = "NumberFontNormalHuge" }
 
 function ns.IconCountdownFont(icon, choice, frame)
@@ -371,6 +377,22 @@ function ns.PlayKit(id, key, urgent)
 		lastUrgent = now
 	end
 	return true
+end
+
+function ns.CombatCueSoundPicked(path)
+	if type(path) ~= "string" then
+		return
+	end
+	local ok, fighting = pcall(InCombatLockdown)
+	if (ok and not IsSecret(fighting) and fighting == true) or not (type(ns.PanelShown) == "function" and ns.PanelShown() == true) then
+		return
+	end
+	local kits = { spell = 1, chimes = 2, bell = 3, warhorn = 4, raid = 5, alarm = 6, whisper = 7 }
+	local kit = kits[ns.Get(path)]
+	local sound = kit and ns.SOUNDS and ns.SOUNDS[kit]
+	if sound and type(ns.PlayKit) == "function" then
+		ns.PlayKit(sound[1])
+	end
 end
 
 function ns.IconSample(icon, index, start, seconds, key, look)

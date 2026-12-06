@@ -813,7 +813,7 @@ end
 local function DrawProc(s)
 	local read = ns.Get
 	local r, g, b = U.ProcColour()
-	local art, glow = read("trackers.art") == true, ns.Installed("actionbars") and read("trackers.glow") == true
+	local art, glow = read("trackers.art") == true, read("trackers.glow") == true
 	local scale = read("trackers.artSize") / 100
 	U.At(s.holder, "CENTER", s.scene, "CENTER", read("trackers.artX"), read("trackers.artY"))
 	s.holder:SetAlpha(read("trackers.artAlpha") / 100)
@@ -850,7 +850,7 @@ local function DrawProc(s)
 	else
 		s.glowTex:SetColorTexture(r, g, b, 0.35)
 	end
-	if glow then
+	if glow and ns.Installed("actionbars") then
 		ns.SetOutlineColour(s.buttonOutline, r, g, b)
 	else
 		ns.SetOutlineColour(s.buttonOutline, nil, nil, nil)

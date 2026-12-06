@@ -1102,8 +1102,7 @@ local function Level(record)
 	end
 	level = levels[link]
 	if level == nil then
-		local items = ns.Items
-		local levelOf = type(items) == "table" and items.LevelOf or nil
+		local levelOf = ns.ItemLevelOf
 		level = type(levelOf) == "function" and levelOf(link) or nil
 		if not ns.Finite(level) then
 			return nil

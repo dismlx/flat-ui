@@ -2007,6 +2007,8 @@ local function MakeHandle(name)
 			ns.Try(KEY, ShowHandle, name)
 			ns.Try(KEY, ns.MoversMode.Layout)
 			ns.Try(KEY, ns.MoversMode.Refresh, true)
+		elseif shift and not ns.HideFrames then
+			print("Flat UI: hiding a frame of the game needs Flat UI: Hidden frames, which is not installed.")
 		elseif shift then
 			local info = Describe(name)
 			print(("Flat UI: %s cannot be hidden. The Hidden frames page has the game's HUD frames."):format(info and info.label or name))
@@ -4250,7 +4252,8 @@ local function BuildBar()
 	local hint = MM.Text(bar, "GameFontHighlightSmall", "text-dim")
 	hint:SetWidth(416)
 	hint:SetPoint("TOPLEFT", bar, "TOPLEFT", 12, -30)
-	hint:SetText("Drag to move. Scroll or Shift and scroll to nudge. Ctrl and scroll to scale. Right-click to reset, Shift and right-click to hide a HUD frame.")
+	hint:SetText(ns.HideFrames and "Drag to move. Scroll or Shift and scroll to nudge. Ctrl and scroll to scale. Right-click to reset, Shift and right-click to hide a HUD frame."
+		or "Drag to move. Scroll or Shift and scroll to nudge. Ctrl and scroll to scale. Right-click to reset.")
 	local edit = MM.Text(bar, "GameFontDisableSmall", "text-dim")
 	edit:SetWidth(416)
 	edit:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -8)
@@ -4862,7 +4865,7 @@ ns.Register(KEY, {
 				Open(waited)
 				if open and not win.toldHow then
 					win.toldHow = true
-					win.Say(HOW)
+					win.Say(ns.HideFrames and HOW or (HOW:gsub(", Shift and right%-click hides a HUD frame of the game", "")))
 				end
 			end
 			if win.waitPick then
@@ -4896,7 +4899,7 @@ ns.Register(KEY, {
 				Open("slash")
 				if open and not win.toldHow then
 					win.toldHow = true
-					win.Say(HOW)
+					win.Say(ns.HideFrames and HOW or (HOW:gsub(", Shift and right%-click hides a HUD frame of the game", "")))
 				end
 			end
 		end,
@@ -4942,4 +4945,4 @@ ns.ClickPathReporter(function()
 		return "Click path: Flat UI placed " .. table.concat(placed, ", ") .. "."
 	end
 	return nil
-end)
+end, "movers")

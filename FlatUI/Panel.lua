@@ -1189,7 +1189,9 @@ function editor.Specs(item)
 	end
 	local extra = type(ns.TrackerEditorRows) == "function" and ns.TrackerEditorRows() or {}
 	for _, spec in ipairs(type(extra) == "table" and extra or {}) do
-		specs[#specs + 1] = spec
+		if spec.key ~= "mark" or ns.Installed("actionbars") then
+			specs[#specs + 1] = spec
+		end
 	end
 	return specs
 end
@@ -1830,6 +1832,15 @@ local function BuildModel()
 			end
 			model.pages[#model.pages + 1] = entry
 			model.byKey[page.key] = entry
+		end
+	end
+	for _, entry in ipairs(model.pages) do
+		if entry.gone and entry.parent and not model.byKey[entry.parent] then
+			for _, page in ipairs(ns.PAGES) do
+				if page.key == entry.parent and type(page.label) == "string" then
+					entry.label = ns.PanelNav.Qualified(page.label, entry.label)
+				end
+			end
 		end
 	end
 	model.profiles = { key = "profiles", label = "Profiles", profiles = true, sections = { "Profile", "Switch automatically", "Share" } }
@@ -2918,10 +2929,16 @@ local function Collect(words)
 		end
 	end
 	local steps = { label = STEPS_GROUP, hits = {} }
+	local setup = type(ns.Setup) == "table" and ns.Setup or {}
+	local StepShown = type(setup.StepShown) == "function" and setup.StepShown or ns.StepInstalled
+	local StepTitle = type(setup.StepTitle) == "function" and setup.StepTitle or function(step)
+		return step.title
+	end
 	for _, step in ipairs(type(ns.SETUP_STEPS) == "table" and ns.SETUP_STEPS or {}) do
-		local tier = step.built and ns.StepInstalled(step) and ns.PanelSearch.Tier(words, step.title, "", step.area, STEPS_GROUP)
+		local title = StepTitle(step)
+		local tier = step.built and StepShown(step) and ns.PanelSearch.Tier(words, title, "", step.area, STEPS_GROUP)
 		if tier then
-			steps.hits[#steps.hits + 1] = { tier = tier, label = step.title, link = true, key = STEPS_GROUP .. "/" .. step.id, Open = function()
+			steps.hits[#steps.hits + 1] = { tier = tier, label = title, link = true, key = STEPS_GROUP .. "/" .. step.id, Open = function()
 				ui.search:ClearFocus()
 				ShowPage(ui.current)
 				Call("OpenSetup", step.id)

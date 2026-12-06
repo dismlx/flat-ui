@@ -9,8 +9,7 @@ local K = {
 	KEY = "chat",
 	DEFENSE = 2, DODGE = 3, PARRY = 4, BLOCK = 5,
 	RATING_NAMES = { [2] = "Defense", [3] = "Dodge", [4] = "Parry", [5] = "Block chance" },
-	MISS = 5, CRIT = 5, PER_SKILL = 0.04, PER_LEVEL = 5, CRUSH_FROM = 15, CRUSH_PER = 2, CRUSH_LESS = 15, ARMOR_PER_AGILITY = 2, BASE_BLOCK = 5,
-	BOSS = 3, MAX_LEVEL = 60,
+	CRIT = 5, PER_SKILL = 0.04, PER_LEVEL = 5, ARMOR_PER_AGILITY = 2, BASE_BLOCK = 5,
 	FORM_ARMOR = { [5] = 2.8, [8] = 4.6 },
 	CACHE = 64, STILL = 0.005, STILL_ARMOR = 0.05, STILL_VALUE = 0.5,
 	ROWS = {
@@ -18,10 +17,7 @@ local K = {
 		{ "crit", "Critical hit", false }, { "crush", "Crushing blow", false }, { "hit", "Normal hit", false },
 		{ "armor", "Armor reduction", true }, { "blockValue", "Block value", true },
 	},
-	ROLL = { "missed", "dodged", "parried", "blocked", "crit", "crush" },
 	AVOIDED = { "missed", "dodged", "parried", "blocked" },
-	READS = { { "dodge", "GetDodgeChance" }, { "parry", "GetParryChance" }, { "block", "GetBlockChance" }, { "blockValue", "GetShieldBlock" },
-		{ "fromAgility", "GetDodgeChanceFromAttribute" } },
 	SLOTS = { [0] = "Ammo", "Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrist", "Hands", "Finger 1", "Finger 2",
 		"Trinket 1", "Trinket 2", "Back", "Main hand", "Off hand", "Ranged", "Tabard" },
 	STYLE = { header = { 1, 0.82, 0 }, label = { 0.82, 0.82, 0.82 }, value = { 1, 1, 1 }, good = { 0.1, 1, 0.1 }, bad = { 1, 0.1, 0.1 },
@@ -146,16 +142,6 @@ local function Call(fn, ...)
 	return answers
 end
 
-local function First(fn, at, ...)
-	local answers, why = Call(fn, ...)
-	if answers then
-		return Num(answers[at])
-	elseif why == "missing" then
-		return nil
-	end
-	return false
-end
-
 local function Ask(fn, ...)
 	if type(fn) ~= "function" then
 		return nil
@@ -167,13 +153,8 @@ local function Ask(fn, ...)
 	return nil
 end
 
-local function Model()
-	local M = ns.SpellModel
-	if type(M) == "table" then
-		return M
-	end
-	return nil
-end
+local Model, InCombat, Copy, Register, Snapshot, Attacker, Work = ns.AvoidSheet.Model, ns.AvoidSheet.InCombat, ns.AvoidSheet.Copy,
+	ns.AvoidSheet.Register, ns.AvoidSheet.Snapshot, ns.AvoidSheet.Attacker, ns.AvoidSheet.Work
 
 local function Gear()
 	local G = ns.GearModel
@@ -182,22 +163,6 @@ local function Gear()
 		return G
 	end
 	return nil
-end
-
-local function InCombat()
-	local answers, why = Call(Global("InCombatLockdown"))
-	if not answers then
-		return why ~= "missing"
-	end
-	return answers[1] == true
-end
-
-local function Copy(t)
-	local out = {}
-	for key, value in pairs(t) do
-		out[key] = value
-	end
-	return out
 end
 
 local function AddOnce(list, text)
@@ -213,103 +178,7 @@ local function LinkAt(state, slot)
 	return Text(Field(Field(state, "links"), slot))
 end
 
-local held = { registered = false, snap = nil, version = 0, cache = {}, kept = {}, last = {}, now = nil, nowKey = nil }
-
-local function ReadSnapshot(stats)
-	local s = {}
-	local level = First(Global("UnitLevel"), 1, "player")
-	local answers, why = Call(Global("UnitDefenseSkill") or Global("UnitDefense"), "player")
-	if level == false or (not answers and why ~= "missing") then
-		return nil
-	end
-	s.level = level
-	local base, modifier = answers and Num(answers[1]), answers and Num(answers[2])
-	s.defense = base and math.max(0, base + (modifier or 0)) or nil
-	for _, read in ipairs(K.READS) do
-		local value = First(Global(read[2]), 1)
-		if value == false then
-			return nil
-		end
-		s[read[1]] = value
-	end
-	local armor = First(Global("UnitArmor"), 2, "player")
-	if armor == false then
-		return nil
-	end
-	s.armor = armor
-	answers = Call(Api("C_PaperDollInfo", "OffhandHasShield"))
-	if answers and type(answers[1]) == "boolean" then
-		s.shield = answers[1]
-	else
-		s.shield = (s.block or 0) > 0
-	end
-	if not s.shield then
-		s.block, s.blockValue = 0, nil
-	end
-	local stat = Field(stats, "stat")
-	s.strength, s.agility = Num(Field(stat, 1)), Num(Field(stat, 2))
-	if s.fromAgility and s.agility and s.agility > 0 then
-		s.perAgility = s.fromAgility * 100 / s.agility
-	end
-	return s
-end
-
-local function Same(a, b)
-	if not (a and b) then
-		return false
-	end
-	for key, value in pairs(a) do
-		if b[key] ~= value then
-			return false
-		end
-	end
-	for key in pairs(b) do
-		if a[key] == nil then
-			return false
-		end
-	end
-	return true
-end
-
-local function AfterRead(stats)
-	local s = ReadSnapshot(stats)
-	if s and not Same(held.snap, s) then
-		held.snap, held.version = s, held.version + 1
-	end
-end
-
-local function Register()
-	if held.registered then
-		return true
-	end
-	local M = Model()
-	if not (M and type(M.AfterRead) == "function") then
-		return false
-	end
-	held.registered = pcall(M.AfterRead, AfterRead) == true
-	return held.registered
-end
-
-local function Snapshot()
-	Register()
-	local M = not held.snap and Model() or nil
-	if M then
-		Ask(M.Mark, "stats")
-		Ask(M.Stats)
-	end
-	return held.snap
-end
-
-local function Attacker(level)
-	local against = ns.Get("chat.gearAgainst") or "auto"
-	if against == "auto" then
-		against = level >= K.MAX_LEVEL and "boss" or "level"
-	end
-	if against == "boss" then
-		return level + K.BOSS, true
-	end
-	return level, false
-end
+local held = { cache = {}, kept = {}, last = {}, now = nil, nowKey = nil }
 
 local function Swing()
 	local value = Num(ns.Get("chat.gearSwing"))
@@ -329,51 +198,6 @@ local function BaseName(link)
 		return T.THAT_ITEM
 	end
 	return colour and ("|c" .. colour .. name .. "|r") or name
-end
-
-local function Clamp(value)
-	return math.max(0, math.min(100, value))
-end
-
-local function ArmorPct(armor, attacker)
-	if not armor then
-		return nil
-	end
-	local answers = Call(Api("C_PaperDollInfo", "GetArmorEffectiveness"), math.max(0, armor), attacker)
-	local value = answers and Num(answers[1])
-	return value and value * 100 or nil
-end
-
-local function Work(s, attacker)
-	local cap, skill = s.level * K.PER_LEVEL, attacker * K.PER_LEVEL
-	local diff, fall = skill - s.defense, (skill - cap) * K.PER_SKILL
-	local raw = {
-		missed = Clamp(K.MISS - diff * K.PER_SKILL),
-		dodged = math.max(0, (s.dodge or 0) - fall),
-		parried = (s.parry or 0) > 0 and math.max(0, s.parry - fall) or 0,
-		blocked = (s.block or 0) > 0 and math.max(0, s.block - fall) or 0,
-		crit = Clamp(K.CRIT + diff * K.PER_SKILL),
-	}
-	local crushing = skill - math.min(s.defense, cap)
-	raw.crush = crushing >= K.CRUSH_FROM and Clamp(crushing * K.CRUSH_PER - K.CRUSH_LESS) or 0
-	local t = { attacker = attacker, estimate = {}, immuneAt = skill + K.CRIT / K.PER_SKILL }
-	local est = t.estimate
-	est.dodged = fall ~= 0 and (s.dodge or 0) > 0
-	est.parried = fall ~= 0 and (s.parry or 0) > 0
-	est.blocked = (fall ~= 0 and (s.block or 0) > 0) or s.guess == true
-	local left, any = 100, false
-	for _, key in ipairs(K.ROLL) do
-		local got = math.min(raw[key], left)
-		if got < raw[key] - 1e-9 then
-			est[key] = true
-		end
-		t[key], left = got, left - got
-		any = any or est[key] == true
-	end
-	t.hit, est.hit = left, any
-	t.armor = ArmorPct(s.armor, attacker)
-	t.blockValue = s.shield and s.blockValue or nil
-	return t
 end
 
 local function Rating(rating, amount)
@@ -709,7 +533,7 @@ function A.Compare(itemOrSlot, opts)
 		return result
 	end
 	local attacker, boss = Attacker(s.level)
-	local key = table.concat({ subject, tostring(Ask(M.Version)), held.version, attacker, Swing() }, "|")
+	local key = table.concat({ subject, tostring(Ask(M.Version)), ns.AvoidSheet.Version(), attacker, Swing() }, "|")
 	if held.cache[key] then
 		return held.cache[key]
 	end
@@ -737,7 +561,7 @@ function A.Now()
 		return nil, T.NO_DEFENSE
 	end
 	local attacker, boss = Attacker(s.level)
-	local key = held.version .. "|" .. attacker .. "|" .. Swing()
+	local key = ns.AvoidSheet.Version() .. "|" .. attacker .. "|" .. Swing()
 	if not (held.now and held.nowKey == key) then
 		local now = Work(s, attacker)
 		held.now, held.nowKey = Carry({ attacker = attacker, boss = boss, table = now, rows = Rows(now, nil) }), key
@@ -748,39 +572,7 @@ function A.Now()
 	return held.now
 end
 
-function A.Sheet()
-	Register()
-	local M = Model()
-	local stats = M and Table(Ask(M.Stats))
-	local s = Snapshot()
-	if not s then
-		return nil, T.NO_STATS
-	elseif not (s.defense and s.level) then
-		return nil, T.NO_DEFENSE
-	end
-	local attacker, boss = Attacker(s.level)
-	local secret = Call(Api("C_Secrets", "ShouldUnitStatsBeSecret"))
-	local out = { snap = Copy(s), cap = s.level * K.PER_LEVEL, level = Work(s, s.level),
-		old = InCombat() or (stats ~= nil and stats.old == true) or (secret ~= nil and secret[1] == true) }
-	if boss then
-		out.boss = Work(s, attacker)
-	end
-	return out
-end
-
-function A.Against(level)
-	if not Num(level) then
-		return nil, false
-	end
-	return Attacker(level)
-end
-
-function A.ArmorPct(armor, attacker)
-	if not (Num(armor) and Num(attacker)) then
-		return nil
-	end
-	return ArmorPct(armor, attacker)
-end
+A.Sheet, A.Against, A.ArmorPct = ns.AvoidSheet.Sheet, ns.AvoidSheet.Against, ns.AvoidSheet.ArmorPct
 
 function A.Wanted()
 	local choice = ns.Get("chat.gearAvoid")
@@ -794,7 +586,7 @@ function A.Wanted()
 end
 
 function A.Stamp()
-	return table.concat({ held.version, A.Wanted() and "on" or "off", tostring(ns.Get("chat.gearAgainst")), Swing(),
+	return table.concat({ ns.AvoidSheet.Version(), A.Wanted() and "on" or "off", tostring(ns.Get("chat.gearAgainst")), Swing(),
 		tostring(ns.Get("chat.tipDetail")) }, "|")
 end
 

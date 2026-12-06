@@ -637,7 +637,8 @@ function RUNS.selfsparkle()
 end
 
 function RUNS.icons()
-	Slash("defensives", "test")("icons")
+	local run = Slash("defensives", "test") or ns.TestIconsSlash
+	run("icons")
 	return true
 end
 
@@ -682,7 +683,10 @@ local READY = {
 	pulse = function() return Slash("pulse", "pulse") ~= nil end,
 	flourish = function() return type(ns.KillFlourishSample) == "function" end,
 	selfsparkle = function() return type(ns.SelfSparkleSample) == "function" end,
-	icons = function() return Slash("defensives", "test") ~= nil end,
+	icons = function()
+		return Slash("defensives", "test") ~= nil or type(ns.TestIconsSlash) == "function"
+			and (type(ns.OwnBuffsTest) == "function" or type(ns.PartyTest) == "function" or type(ns.EnemyTest) == "function")
+	end,
 	proc = function() return type(ns.ProcPreview) == "function" end,
 	test = function() return type(ns.TestMode) == "table" and type(ns.TestMode.On) == "function" end,
 }

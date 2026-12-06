@@ -798,7 +798,7 @@ ns.ClickPathReporter(function()
 		return LABEL .. ": the game updated an action button while Flat UI deleted its macro. /reload makes it clean."
 	end
 	return nil
-end)
+end, KEY)
 
 ns.Register(KEY, {
 	label = LABEL,

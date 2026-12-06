@@ -218,7 +218,7 @@ function Walk.Stops()
 				for _, id in ipairs(stop.more) do
 					for number, step in ipairs(steps) do
 						if step.id == id then
-							if step.built and ns.StepInstalled(step) then
+							if step.built and S.StepShown(step) then
 								stop.pages[#stop.pages + 1] = number
 							end
 							break
@@ -1023,7 +1023,7 @@ function Walk.Notes()
 	for _, change in ipairs(type(S.Changes) == "function" and S.Changes() or {}) do
 		local def = defs[change.path]
 		local step = steps[change.step]
-		local reachable = type(step) ~= "table" or ns.StepInstalled(step)
+		local reachable = type(step) ~= "table" or S.StepShown(step)
 		if def and not owned[change.path] and (ns.RowUnsaved(def) or (reachable and (ns.PathInstalled(change.path) or ns.RowShown(change.path)))) then
 			local list = ns.RowUnsaved(def) and game or more
 			list[#list + 1] = def.label

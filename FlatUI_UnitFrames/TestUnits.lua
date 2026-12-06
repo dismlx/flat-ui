@@ -125,13 +125,12 @@ local function AuraBlock(parent, look)
 	local block = Own(CreateFrame("Frame", nil, parent))
 	block:SetSize(look.width, look.height)
 	block.look, block.icons = look, {}
-	local DH = ns.DrawHud
 	for _, row in ipairs(look.rows) do
 		for _, aura in ipairs(row) do
 			local icon = ns.IconNew(block)
 			if icon then
 				ns.IconSet(icon, aura[1], nil, nil, { numbers = false })
-				local colour = aura[2] and type(DH) == "table" and DH.DebuffColour(aura[2]) or nil
+				local colour = aura[2] and ns.GameDebuffColour(aura[2]) or nil
 				if colour then
 					ns.SetOutlineColour(icon.outline, colour[1], colour[2], colour[3])
 				end

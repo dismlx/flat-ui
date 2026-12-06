@@ -19,7 +19,6 @@ local ROOTS = {
 	tot = { "TargetFrameToT", "FocusFrameToT" },
 	boss = { "Boss1TargetFrame", "Boss2TargetFrame", "Boss3TargetFrame", "Boss4TargetFrame", "Boss5TargetFrame" },
 }
-local RAID_NAMES = { "^CompactPartyFrameMember%d$", "^CompactPartyFramePet%d$", "^CompactRaidGroup%dMember%d$", "^CompactRaidFrame%d+$" }
 local RAID_UPDATES = { "CompactUnitFrame_UpdateSelectionHighlight", "CompactUnitFrame_UpdateAggroHighlight", "CompactUnitFrame_UpdateHealthColor",
 	"CompactUnitFrame_UpdatePowerColor" }
 local TOT = { debuffs = 4, every = 0.2 }
@@ -2640,17 +2639,7 @@ end
 local function FramesOf(kind)
 	local list = {}
 	if kind == "party" or kind == "partypet" then
-		local pool = Path(_G.PartyFrame, "PartyMemberFramePool")
-		if pool and type(pool.EnumerateActive) == "function" then
-			for frame in pool:EnumerateActive() do
-				if kind == "party" then
-					list[#list + 1] = frame
-				elseif not ns.Forbidden(frame) then
-					list[#list + 1] = Path(frame, "PetFrame")
-				end
-			end
-		end
-		return list
+		return ns.PartyFrames(kind)
 	elseif kind == "raid" then
 		local names = {}
 		for index = 1, 5 do
@@ -3096,34 +3085,9 @@ local function OnParty()
 	end
 end
 
-local function IsRaidFrame(frame)
-	local ok, name = pcall(frame.GetName, frame)
-	if ok and not ns.IsSecret(name) and type(name) == "string" then
-		for _, pattern in ipairs(RAID_NAMES) do
-			if name:find(pattern) then
-				return true
-			end
-		end
-	end
-	return false
-end
+local IsRaidFrame = ns.IsRaidFrame
 
-function ns.UnitFrameExtra.isGroupFrame(frame)
-	if ns.Forbidden(frame) then
-		return false
-	end
-	if IsRaidFrame(frame) then
-		return true
-	end
-	for _, kind in ipairs({ "party", "partypet" }) do
-		for _, member in ipairs(FramesOf(kind)) do
-			if rawequal(member, frame) then
-				return true
-			end
-		end
-	end
-	return false
-end
+ns.UnitFrameExtra.isGroupFrame = ns.IsGroupFrame
 
 local function OnRaidSetUp(frame)
 	if ns.Enabled(KEY) and not ns.Forbidden(frame) and IsRaidFrame(frame) then

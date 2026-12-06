@@ -114,6 +114,47 @@ local function CastStandIn(spec)
 		end
 		return ROUNDS[spec.round or (spec.opt == "player" and "player" or "enemy")]
 	end
+	local function PlainBar(holder)
+		local bar = CreateFrame("StatusBar", nil, holder)
+		ns.Own[bar] = true
+		bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+		bar:SetSize(150, 10)
+		bar:SetStatusBarTexture(ns.BarFile("game"))
+		bar:SetMinMaxValues(0, 1)
+		bar:SetValue(0)
+		local back = bar:CreateTexture(nil, "BACKGROUND")
+		ns.Own[back] = true
+		back:SetAllPoints(bar)
+		back:SetColorTexture(0, 0, 0, 0.5)
+		local spark = bar:CreateTexture(nil, "OVERLAY")
+		ns.Own[spark] = true
+		spark:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
+		pcall(spark.SetBlendMode, spark, "ADD")
+		spark:SetSize(6, 16)
+		local name = ns.OwnText(bar, "OVERLAY", "GameFontHighlightSmall")
+		if name then
+			name:SetPoint("CENTER", bar, "CENTER", 0, 0)
+		end
+		return { plain = true, bar = bar, spark = spark, name = name, w = 150 }
+	end
+	local function Plain(row, state, part, name)
+		local r, g, b = 1, 0.7, 0
+		if state == "shield" then
+			r, g, b = 0.7, 0.7, 0.7
+		elseif state == "interrupted" then
+			r, g, b = 1, 0, 0
+		end
+		part = ns.Finite(part) and math.max(0, math.min(1, part)) or 0
+		row.bar:SetStatusBarColor(r, g, b)
+		row.bar:SetValue(part)
+		row.spark:ClearAllPoints()
+		row.spark:SetPoint("CENTER", row.bar, "LEFT", row.w * part, 0)
+		row.spark:SetShown(state ~= "interrupted")
+		if row.name and (name or row.state ~= state) then
+			row.name:SetText(name or CastName(spec, state))
+		end
+		row.state = state
+	end
 	local function Shows(holder, state, part, left, into, total)
 		if spec.opt == "player" and state == "interrupted" and holder.row.state ~= "interrupted" and type(ns.CastKickedSample) == "function" then
 			pcall(ns.CastKickedSample)
@@ -128,10 +169,14 @@ local function CastStandIn(spec)
 				end
 			end
 		end
-		if spec.cool then
-			ns.DrawCasts.CastKick(holder.row, KickOf(spec, state, into), spec.cool - (into or 0), state)
+		if holder.row.plain then
+			Plain(holder.row, state, part)
+		else
+			if spec.cool then
+				ns.DrawCasts.CastKick(holder.row, KickOf(spec, state, into), spec.cool - (into or 0), state)
+			end
+			ns.DrawCasts.CastProgress(holder.row, state, part, left, holder.row.state ~= state and CastName(spec, state) or nil, total)
 		end
-		ns.DrawCasts.CastProgress(holder.row, state, part, left, holder.row.state ~= state and CastName(spec, state) or nil, total)
 		holder.row.bar:SetAlpha(state == "interrupted" and not Dark() and (0.45 + 0.55 * math.abs(math.cos(into * 6))) or 1)
 	end
 	TM.StandIn({
@@ -141,9 +186,13 @@ local function CastStandIn(spec)
 		label = spec.label,
 		fit = true,
 		gate = spec.unit and function()
-			return type(ns.DrawCasts) == "table" and TM.Shown(spec.unit)
+			return (type(ns.DrawCasts) == "table" or spec.opt == "boss") and TM.Shown(spec.unit)
 		end or nil,
 		Build = function(holder)
+			if type(ns.DrawCasts) ~= "table" and spec.opt == "boss" then
+				holder.row = PlainBar(holder)
+				return
+			end
 			holder.row = ns.DrawCasts.Cast(holder, { opt = spec.opt, small = spec.small, shield = true, time = "",
 				name = spec.opt == "player" and "Shadow Bolt" or spec.names.cast, rank = spec.opt == "player" and "Rank 3" or nil,
 				ticks = spec.ticks, aim = spec.aim, kick = spec.cool and "cooling" or nil })
@@ -151,7 +200,14 @@ local function CastStandIn(spec)
 		end,
 		Paint = function(holder, w, h)
 			local state, part, left, into, total = Phase(Round(), spec.offset, Now())
-			ns.DrawCasts.PaintCast(holder.row, spec.opt, state, part, w, h, CastName(spec, state), KickOf(spec, state, into))
+			if holder.row.plain then
+				local row = holder.row
+				row.w = ns.Finite(w) and w or 150
+				row.bar:SetSize(row.w, ns.Finite(h) and h or 10)
+				Plain(row, state, part, CastName(spec, state))
+			else
+				ns.DrawCasts.PaintCast(holder.row, spec.opt, state, part, w, h, CastName(spec, state), KickOf(spec, state, into))
+			end
 			Shows(holder, state, part, left, into, total)
 		end,
 		Animate = function(holder, _, now)

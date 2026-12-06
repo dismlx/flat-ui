@@ -22,15 +22,45 @@ Each `TOC.guard` block at the top level runs in one shard only, so it must not n
 
 ## The core and the module add-ons
 
-`FlatUI/` is the core: settings, profiles, the options window and the rows and pages of every module in `Config.lua`, setup, test mode, moving frames, fonts and the data several parts read. Every other part is an add-on of its own, `FlatUI_` and its name, with one module of `MODULE_ORDER`, or `castbars`, `resource` and `swing` for cast bars; `fonts` and `movers` stay in the core. Its toc has `## Dependencies: FlatUI`, and `## OptionalDeps` for the parts it must load after, and lists first a file of its folder's name. That file points the add-on's own table at the core's, which `Core.lua` puts in the global `FlatUI`, so every file reads and writes one `ns` as before. Its keys go in a `Bindings.xml` in its own folder, under the **Flat UI** heading.
+`FlatUI/` is the core: settings, profiles, the options window and the rows and pages of every module in `Config.lua`, setup, test mode, moving frames, fonts, and the helpers and data several parts use. Every other part is an add-on of its own, `FlatUI_` and its name, with one module of `MODULE_ORDER`, or `castbars`, `resource` and `swing` for cast bars; `fonts` and `movers` stay in the core. Its toc has `## Dependencies: FlatUI`, and `## OptionalDeps` for the parts it must load after, and lists first a file of its folder's name. That file points the add-on's own table at the core's, which `Core.lua` puts in the global `FlatUI`, so every file reads and writes one `ns` as before. Its keys go in a `Bindings.xml` in its own folder, under the **Flat UI** heading; a key two parts share, as **Flat UI bags: clean up** for Bags and Windows, goes in the core's.
+
+A helper that two parts use lives once in the core, never in a module: modules load after the core, so a module that set the same `ns` name would replace the core's for every part. The core has made them by the time a module's files run, so a module can bind the ones it calls to locals as its file loads, as `local TipLines = ns.ItemTipLines` in `GearModel.lua`. These core files hold such helpers:
+
+| File | What the parts share |
+| --- | --- |
+| `ActionButtons.lua` | `ns.ButtonAction` and `ns.HotkeyText`, the action and the hotkey text of a button |
+| `ButtonGlow.lua` | The proc glow on buttons: `ns.ProcGlowOwn`, `ns.ProcGlowSoft`, `ns.ProcGlowSoftFit`, `ns.ProcGlowTint`, and `ns.ButtonGlowKit` for Trackers |
+| `AuraTime.lua` | Time text of auras and totems: `ns.AuraWarnAt`, `ns.AuraTenthsAt`, `ns.AuraTimeFollow`, `ns.TotemTimeText`, `ns.TotemTimeNote` |
+| `DataTips.lua` | `ns.DataTips`, the tooltips of the data texts, with `ns.PerfColour`, `ns.PutInChat` and `ns.OpenAfterFight` |
+| `MapAddons.lua` | Other add-ons' minimap buttons: `ns.MapAddonScan`, `ns.MapAddonFresh`, `ns.MapAddonButtons` |
+| `SpellBook.lua` | `ns.SpellKnown`, `ns.SpellRanks`, `ns.SpellBookList`, `ns.ActionSpell`, `ns.BarSpells` and `ns.SpellBookKit` |
+| `GearSheet.lua` | `ns.ItemTipLines`, the lines of an item's tooltip, and `ns.AvoidSheet` |
+| `ItemMarks.lua` | Item levels and marks on item slots: `ns.ItemMarks`, `ns.ItemLevelOf` |
+| `BagSort.lua` | `ns.BagSort`, the clean up of your bags, with its key and the give-back of the clean-up direction |
+| `GroupFrames.lua` | `ns.PartyFrames`, `ns.IsRaidFrame`, `ns.IsGroupFrame` |
+| `FrameHold.lua` | `ns.FrameHold`, which holds a frame of the game hidden, for Hidden frames and the totem bar of Unit frames |
+| `ThreatJudge.lua` | `ns.ThreatMobs`, which judges who holds each enemy, and `ns.ThreatOtherTank` |
+| `InterruptWatch.lua` | Your interrupt and its cooldown: `ns.InterruptReady`, `ns.InterruptSpell`, `ns.InterruptStatusLines` and the rest |
+| `BarSwitches.lua` | The game's action bar switches: `ns.BarTurnOn`, `ns.BarSwitchQueue`, `ns.BarSwitchQueued`, `ns.BarSwitchesNow`, and their give-back |
+| `ErrandsMerchant.lua` | Junk, selling and the sell and keep lists; Errands adds its events, words and help lines with `E.MerchantJoin` |
+| `GoldSession.lua` | The gold of this session: `ns.SessionMoney`, `ns.SessionSince`, `ns.SessionRestart` |
+| `Tracking.lua` | Also `ns.TotemInfo`, `ns.TotemSlotHidden`, `ns.PlateUnitFrame`, `ns.PartyMembers`, `ns.PartyStyleMembers`, `ns.AbilitiesUndone`, `ns.CombatWithheld` |
+| `IconRow.lua` | Also `ns.SOUND_FILES`, `ns.TrackerSoundFile`, `ns.CombatCueSoundPicked` |
+| `ThemePalette.lua` | Also `ns.GAME_DEBUFF` and `ns.GameDebuffColour` |
+| `ClassKit.lua` | Also `ns.TrackerTarget` |
+| `GiveBack.lua` | Also the give-back of item comparison and quest page contrast, and of the party and raid options and combat text settings of a part that is not installed |
+| `Core.lua` | Also `ns.CheckSlash`, `ns.TestIconsSlash`, `ns.AnnounceSend`, `ns.DefensivesSeenText`, and `ns.TankFury` and `ns.TankAuto` for `ns.PlayerRole` |
 
 `Config.lua` holds every module's rows, so `ns.Get` answers for a module that is not loaded too. `Core.lua` decides what such a module leaves out:
 
 - `ns.Installed(key)` is true for a key that is no module's, and for a module's key once its add-on has registered it. Home tiles, module switches, test mode samples, `/flatui move` boxes and `/flatui help` lines follow it.
 - `ns.PathInstalled(path)` asks it about the module the path starts with, but also passes the rows `CORE_READS` marks `true`, which the core reads itself: the **Windows** look, which also colours Flat UI's own windows.
 - `ns.RowShown(path)` decides which rows the options window, search, Home and setup show. It also shows a row `CORE_READS` names an installed reader for, such as `unitframes.numberStyle`, which the nameplates use, so a setting an installed part still reads stays in reach. `ns.PageHasRows` and `ns.SectionShown` keep only the pages and sections with a row to show.
-- `ns.StepInstalled(step)` keeps a setup step while the module of its first row is loaded. The walk leaves out values whose path is not installed, a part left with too few cards and a stop left with no part.
-- `READERS` names the modules that refresh when a setting of another module changes.
+- `ns.StepInstalled(step)` keeps a setup step while the module of its first row is loaded. A step with a `bare` table stays without that module while one of its rows shows, under the bare `title` and `draw`; `S.StepShown` decides. The walk leaves out values whose path is not installed, a part left with too few cards and a stop left with no part.
+- `needsPart` on a row names another module it works through. While that module is not installed, `ns.PathInstalled` and `ns.RowShown` leave the row out, and a ready-made look names that module.
+- `READERS` names the modules that refresh when a setting of another module changes. While the setting's own module is not installed, the readers `CORE_READS` names for it refresh too.
+- A `/flatui` word of a module that is not installed prints "Flat UI: Bags is not installed." A module's key does that by itself; any other word goes in the word map of the slash handler in `Core.lua`. The core answers `check` and `test icons` when no module takes them.
+- `ns.ClickPathReporter(fn, key)` adds a line to `/flatui status`. The lines keep one order whatever loads: those with no key first, then `hud`, `fade`, `movers`, `barblock`, `errands` and `consumables`.
 
 A file that reads another module's setting asks first whether that module is there, with `ns.Enabled` or `ns.Installed`, unless `CORE_READS` lists the setting for the reader's module.
 
@@ -124,6 +154,8 @@ A new class is a data file with its spell families, its default order and its bu
 **Modern**, **Modern Healer** and **Modern Tank** are built from Starcaller: the value tables `MODERN`, `MODERN_HEALER` and `MODERN_TANK` are Starcaller's values with its palette and unit frame border colours left out and the Damage, Healer or Tank look's rows on top, written out in full. `ModernSpots` copies Starcaller's positions and puts `CLASS_SPOTS` and the role's `ROLE_SPOTS` on top. The looks go in just before Starcaller, which stays last.
 
 `S.Recommend` picks the **Suggested** look: a group role or a tank aura first, then **Large** or **Minimal** for the scale, the Classic experience or a small screen, then `ns.PlayerRole()` (a tank stance or form, the nameplate threat role, the talent tree with the most points, then the class) for **Modern Tank**, **Modern Healer** or **Modern**, and **Standard** with no class.
+
+`S.Listed` leaves out a look whose values all belong to parts that are not installed, unless it also has `base`, `movers`, `screen`, `bars`, `trackers` or `blocks`, and `S.Noted` adds a note such as "Not installed here: Nameplates." to the line of a look that sets some of them. A **Suggested** look that is left out falls back to **Standard**.
 
 ## Releases
 

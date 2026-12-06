@@ -2386,87 +2386,17 @@ local function InstallHooks()
 	HookGlobal("PanelTemplates_DeselectTab", Watch.TabChosen)
 end
 
-do
-	local CVAR = "questTextContrast"
-	local DARK = "4"
-	local result = nil
-
-	local function Text()
-		local cvar = _G.C_CVar
-		if type(cvar) ~= "table" or ns.IsSecret(cvar) or type(cvar.GetCVar) ~= "function" then
-			return nil
-		end
-		local ok, value = pcall(cvar.GetCVar, CVAR)
-		if ok and not ns.IsSecret(value) and type(value) == "string" then
-			return value
-		end
-		return nil
+function Watch.QuestPagesStatus()
+	local result, wanted, now = ns.QuestPagesState()
+	if not wanted or now == nil then
+		return {}
 	end
-
-	local function Wanted()
-		return ns.Enabled(KEY) and Opt("npc") == true and Opt("questPages") == true and not (ns.GivenBack ~= nil and ns.GivenBack())
+	if result == "later" then
+		return { "Quest pages: dark from the next reload, the game's Quest Text Contrast at Dark." }
+	elseif result == "refused" then
+		return { "Quest pages: the game kept its own Quest Text Contrast, so they keep their parchment." }
 	end
-
-	local function Apply()
-		local now, db = Text(), ns.Account()
-		if now == nil or type(db) ~= "table" then
-			return
-		end
-		if Wanted() then
-			result = ns.CVarAim(CVAR, DARK, KEY .. ".questPages")
-			if result == "later" and db.questContrastGame == nil then
-				db.questContrastGame = now
-			elseif result == "refused" then
-				db.questContrastGame = nil
-			end
-			return
-		end
-		result = nil
-		local game = db.questContrastGame
-		if type(game) ~= "string" then
-			return
-		end
-		if now == DARK and game ~= DARK and ns.CVarAim(CVAR, game, KEY .. ".questPages") == "later" then
-			return
-		end
-		db.questContrastGame = nil
-		ns.CVarUnqueue(CVAR)
-	end
-
-	local function Held()
-		local db = ns.Account()
-		return type(db) == "table" and type(db.questContrastGame) == "string" and Text() == DARK and ns.CVarQueued(CVAR) ~= db.questContrastGame
-	end
-
-	if ns.GiveBackPart then
-		ns.GiveBackPart(30, "quest page contrast", Held, function()
-			local had = Held()
-			Apply()
-			ns.CVarWhenWritten(CVAR, function()
-				local db = ns.Account()
-				if type(db) == "table" then
-					db.questContrastGame = nil
-				end
-			end)
-			return had and (ns.CVarQueued(CVAR) ~= nil and "later" or "back") or nil
-		end)
-	end
-
-	function ns.QuestPagesSync()
-		Apply()
-	end
-
-	function Watch.QuestPagesStatus()
-		if not Wanted() or Text() == nil then
-			return {}
-		end
-		if result == "later" then
-			return { "Quest pages: dark from the next reload, the game's Quest Text Contrast at Dark." }
-		elseif result == "refused" then
-			return { "Quest pages: the game kept its own Quest Text Contrast, so they keep their parchment." }
-		end
-		return { "Quest pages: dark, the game's Quest Text Contrast at Dark." }
-	end
+	return { "Quest pages: dark, the game's Quest Text Contrast at Dark." }
 end
 
 local SWITCHES = { "enabled", "character", "groupfinder", "social", "npc", "bags", "spells", "menus", "buttons", "tabs", "sideTabs", "scroll", "checks", "inputs", "bars", "slots" }

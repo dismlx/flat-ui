@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Flat UI: Windows
-## Notes: Flat game windows, the character sheet and the bag sort key.
+## Notes: Flat game windows, the character sheet and the bag clean-up button.
 ## Version: 0.5.64
 ## Author: dismlx
 ## X-License: MIT
@@ -8,13 +8,11 @@
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 
 FlatUI_Windows.lua
-BagSort.lua
 BagKey.lua
 Windows.lua
 SocialTint.lua
 Items.lua
 WindowArt.lua
-ItemMarks.lua
 CharacterDurability.lua
 CharacterThorns.lua
 CharacterLook.lua

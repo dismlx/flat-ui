@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local KEY = "trackers"
-local FILES = { raid = 567397, alarm = 567458, whisper = 876098 }
+local FILES = ns.SOUND_FILES
 local THROTTLE = 1
 local TRIGGERS = {
 	{ row = "sound", trigger = "Removed", what = "a buff ending" },
@@ -210,10 +210,6 @@ if type(ns.AddStatus) == "function" then
 end
 
 ns.TrackerGameSound = { Sync = Sync, Taken = Taken, Lines = Lines }
-
-function ns.TrackerSoundFile(word)
-	return FILES[word]
-end
 
 function ns.TrackerKitInFights(word)
 	return FILES[word] ~= nil

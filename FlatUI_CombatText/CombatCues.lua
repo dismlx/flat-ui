@@ -1285,14 +1285,3 @@ function ns.CombatCuesMoved()
 		ns.PetCuesMoved()
 	end
 end
-
-function ns.CombatCueSoundPicked(path)
-	if type(path) ~= "string" or Ask(InCombatLockdown) == true or not (type(ns.PanelShown) == "function" and ns.PanelShown() == true) then
-		return
-	end
-	local kit = KITS[ns.Get(path)]
-	local sound = kit and ns.SOUNDS and ns.SOUNDS[kit]
-	if sound and type(ns.PlayKit) == "function" then
-		ns.PlayKit(sound[1])
-	end
-end

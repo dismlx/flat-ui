@@ -18,8 +18,6 @@ local WANT = {
 	[true] = { high = "good", medium = "changing", low = "bad", offtank = "offtank" },
 	[false] = { low = "good", medium = "changing", high = "bad", offtank = "offtank" },
 }
-local FURY = { 25780, 20468, 20469, 20470, 407627 }
-local DEFENSIVE, BEAR, DIRE_BEAR = 18, 5, 8
 local HELP = { "/flatui role [tank|damage|auto|toggle] - the role nameplate threat reads you as, or set it" }
 local MISSING = "Nameplate threat: the game's threat update was not found, so the glow, the fade and the threat value follow the health colour."
 
@@ -31,7 +29,7 @@ local telling = setmetatable({}, { __mode = "k" })
 local changeFns, updateFns = {}, {}
 local followed, inColour, seen = nil, 0, false
 local role = { tank = false }
-local class, fury = nil, false
+local class = nil
 local group = { tanks = {}, others = {} }
 local listener, hearing = nil, false
 
@@ -138,70 +136,7 @@ local function Class()
 	return class
 end
 
-local function Form()
-	if type(GetShapeshiftFormID) ~= "function" then
-		return nil
-	end
-	local ok, form = pcall(GetShapeshiftFormID)
-	if ok and ns.Finite(form) then
-		return form
-	end
-	return nil
-end
-
-local function InBearForm()
-	local form = Form()
-	if form == nil then
-		return false
-	end
-	local own = DRUID_BEAR_FORM
-	return form == BEAR or form == DIRE_BEAR or (ns.Finite(own) and form == own)
-end
-
-local function ReadFury()
-	if Class() ~= "PALADIN" then
-		fury = false
-		return
-	end
-	local auras = C_UnitAuras
-	local get = type(auras) == "table" and not ns.IsSecret(auras) and auras.GetPlayerAuraBySpellID or nil
-	if type(get) ~= "function" then
-		return
-	end
-	for _, id in ipairs(FURY) do
-		local ok, aura = pcall(get, id)
-		if ok and not ns.IsSecret(aura) and type(aura) == "table" then
-			fury = true
-			return
-		end
-	end
-	local ok, combat = pcall(InCombatLockdown)
-	if ok and not ns.IsSecret(combat) and combat == false then
-		fury = false
-	end
-end
-
-local function Auto()
-	local given = Call(UnitGroupRolesAssigned, "player")
-	if given == "TANK" then
-		return true, "your group role"
-	elseif given == "HEALER" or given == "DAMAGER" then
-		return false, "your group role"
-	elseif Assigned("MAINTANK", "player") then
-		return true, "Main Tank"
-	elseif Call(UnitHasEffectivelyTankAura, "player") == true then
-		return true, "a tank aura"
-	end
-	local kind = Class()
-	if kind == "WARRIOR" and Form() == DEFENSIVE then
-		return true, "Defensive Stance"
-	elseif kind == "DRUID" and InBearForm() then
-		return true, "Bear Form"
-	elseif kind == "PALADIN" and fury then
-		return true, "Righteous Fury"
-	end
-	return false, "no tank stance or form"
-end
+local ReadFury, Auto = ns.TankFury, ns.TankAuto
 
 local function WorkOut()
 	local choice = Opt("threatRole")

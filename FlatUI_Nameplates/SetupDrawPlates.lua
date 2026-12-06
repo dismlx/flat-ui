@@ -183,7 +183,7 @@ function P.Look(friend)
 	o.castHeight, o.castTextSize, o.castIconSize = Row("castHeight", 100), Row("castTextSize", 100), Row("castIconSize", 100)
 	o.castOutline = Row("castTextOutline", "game")
 	o.castColour = (styled and Get("castTextColour") ~= "ffffffff") and Rgb(KEY .. ".castTextColour") or { 1, 1, 1 }
-	o.spark, o.shield, o.castTime = Row("castSpark", true) and not o.dark, Row("castShield", true), styled and Get("castTime") == true
+	o.spark, o.shield, o.castTime = Row("castSpark", true) and not o.dark, Row("castShield", true), styled and Get("castTime") == true and ns.Installed("castbars")
 	o.auras = styled and Get("auras") == true
 	o.auraCrop, o.timers, o.stacks = Get("auraCrop") / 100, Row("auraTimers", true), Row("auraStacks", true)
 	o.auraColour = (styled and Get("auraBorderOwn") == true) and Rgb(KEY .. ".auraBorderColour") or (o.dark and { ns.WindowColour("windows.accent") }) or nil
@@ -1652,12 +1652,12 @@ function P.Cast(p, spec, o, m)
 	ns.SetOutline(p.cOutline, o.cast, o.castBackdrop)
 	local colour = cast.shield and Rgb("castbars.shieldColour") or Rgb("castbars.castColour")
 	p.castColour = colour
-	if o.castFlat or o.dark then
+	if ns.Installed("castbars") and (o.castFlat or o.dark) then
 		P.Fill(p.cfill, p.cbar, m.BW, ns.BarTexture(o.castTexture), cast.share, colour)
 	else
 		P.GameFill(p.cfill, p.cbar, m.BW, cast.share, { 1, 0.7, 0 }, P.ATLAS.cast)
 	end
-	P.Band(p, "cBand", p.cbar, p.cfill, o.dark and ns.BandNamed("shadow") or nil)
+	P.Band(p, "cBand", p.cbar, p.cfill, o.dark and ns.Installed("castbars") and ns.BandNamed("shadow") or nil)
 	if p.cBand then
 		ns.BandDim(p.cBand, cast.shield == true, 0.42, 1)
 	end
@@ -1721,7 +1721,7 @@ function P.CastProgress(p, share, left)
 	if not (m and o and p.castColour and p.cast:IsShown()) then
 		return
 	end
-	if o.castFlat or o.dark then
+	if ns.Installed("castbars") and (o.castFlat or o.dark) then
 		P.Fill(p.cfill, p.cbar, m.BW, ns.BarTexture(o.castTexture), share, p.castColour)
 	else
 		P.GameFill(p.cfill, p.cbar, m.BW, share, { 1, 0.7, 0 }, P.ATLAS.cast)

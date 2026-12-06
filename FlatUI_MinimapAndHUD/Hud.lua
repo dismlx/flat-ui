@@ -2750,4 +2750,4 @@ ns.ClickPathReporter(function()
 		return "Click path: Flat UI restyled the experience bar."
 	end
 	return nil
-end)
+end, KEY)

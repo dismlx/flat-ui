@@ -251,3 +251,5 @@ events:SetScript("OnEvent", function(_, event)
 		ns.PetFrameSize()
 	end
 end)
+ns.AddEvent(KEY, "PLAYER_ENTERING_WORLD", ns.AuraTimeFollow)
+ns.AddStart(KEY, ns.AuraTimeFollow)

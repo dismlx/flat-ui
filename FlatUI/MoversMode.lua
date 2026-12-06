@@ -1364,6 +1364,7 @@ local function BuildGroup(panel)
 			.. "shows each one again with its eye."
 	end)
 	hide:SetPoint("TOPLEFT", body, "TOPLEFT", 12 + GROUP_BUTTON + 8, -36 - 4 * GROUP_ROW)
+	ui.groupHideButton = hide
 	ui.groupNote = Text(body, "GameFontHighlightSmall", "text-dim")
 	ui.groupNote:SetPoint("TOPLEFT", body, "TOPLEFT", 12, -40 - 5 * GROUP_ROW)
 	ui.groupNote:SetWidth(GROUP_W - 24)
@@ -1503,6 +1504,7 @@ local function RefreshGroup(count)
 	ui.groupHideText = any and all and "Show these" or "Hide these"
 	ui.groupHide:SetText(ui.groupHideText)
 	ui.groupHide:SetAlpha(any and 1 or 0.4)
+	ui.groupHideButton:SetShown(H ~= nil)
 	local note = "Drag one of them to move them all. The arrow keys move them, Shift ten at a time."
 	if #skipped == 1 then
 		note = "1 of them stays put: it is hidden, not on screen now or placed by the game."

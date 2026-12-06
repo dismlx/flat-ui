@@ -606,29 +606,6 @@ local function Suffix(flag)
 end
 ns.CombatSuffix = Suffix
 
-function ns.CombatWithheld(value, before, after)
-	local util = C_StringUtil
-	if type(util) ~= "table" or type(util.TruncateWhenZero) ~= "function" then
-		return false
-	end
-	local ok, digits = pcall(util.TruncateWhenZero, value)
-	if not ok or not (ns.IsSecret(digits) or type(digits) == "string") then
-		return false
-	end
-	if before == nil and after == nil then
-		return true, digits
-	end
-	if type(util.WrapString) ~= "function" then
-		return false
-	end
-	local wrapped
-	ok, wrapped = pcall(util.WrapString, digits, before, after)
-	if not ok or not (ns.IsSecret(wrapped) or type(wrapped) == "string") then
-		return false
-	end
-	return true, wrapped
-end
-
 function ns.CombatColour(school, bySchool, palette)
 	local physical = ns.IsSecret(school) or type(school) ~= "number" or school == 1
 	local colour = not physical and bySchool and SCHOOLS[school]

@@ -28,6 +28,21 @@ local watchers, heard = {}, {}
 local ItemMarks = { PART = PART }
 ns.ItemMarks = ItemMarks
 
+function ns.ItemLevelOf(link)
+	if link == nil or type(C_Item) ~= "table" then
+		return nil
+	end
+	local ok, _, _, _, _, _, class = pcall(C_Item.GetItemInfoInstant, link)
+	if not ok or ns.IsSecret(class) or (class ~= 2 and class ~= 4) then
+		return nil
+	end
+	local okLevel, level = pcall(C_Item.GetDetailedItemLevelInfo, link)
+	if okLevel and ns.Finite(level) and level > 0 then
+		return level
+	end
+	return nil
+end
+
 local function Usable(value)
 	return value ~= nil and not ns.IsSecret(value) and type(value) == "table"
 end
@@ -551,8 +566,6 @@ local function Listen(key)
 	return true
 end
 
-Listen(KEY)
-
 local function LinkOf(id, link)
 	if not ns.IsSecret(link) and type(link) == "string" and (link:find("|H", 1, true) or link:find("^item:")) then
 		return link
@@ -623,7 +636,7 @@ function ItemMarks.Hear(key)
 	return Listen(key)
 end
 
-ns.AddStatus(KEY, function()
+function ItemMarks.Status()
 	if not ns.Enabled(KEY) or ns.PartStopped(KEY, PART) then
 		return {}
 	end
@@ -660,4 +673,4 @@ ns.AddStatus(KEY, function()
 		lines[#lines + 1] = ("Bag marks: the game has no %s here, so those marks show nothing."):format(list)
 	end
 	return lines
-end)
+end

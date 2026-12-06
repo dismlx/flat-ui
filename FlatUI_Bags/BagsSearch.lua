@@ -458,8 +458,8 @@ local function Level(record)
 	if not Cached() then
 		return nil
 	end
-	local items, link = ns.Items, Text(record.link)
-	local levelOf = type(items) == "table" and items.LevelOf or nil
+	local link = Text(record.link)
+	local levelOf = ns.ItemLevelOf
 	level = link and type(levelOf) == "function" and levelOf(link) or nil
 	if not ns.Finite(level) then
 		return false

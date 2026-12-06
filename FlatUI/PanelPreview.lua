@@ -223,9 +223,9 @@ function Preview.Build(right, host)
 		end)
 		for _, path in ipairs(paths) do
 			local region = drawing.parts[path]
-			if not seen[region] then
+			local full = registered and registered.itemsOf and not path:find(".", 1, true) and "unitframes." .. path or path
+			if not seen[region] and (ns.PathInstalled(full) or ns.RowShown(full)) then
 				seen[region] = true
-				local full = registered and registered.itemsOf and not path:find(".", 1, true) and "unitframes." .. path or path
 				list[#list + 1] = { region = region, path = full, frame = Owner(region, byRoot), area = Size(region) }
 			end
 		end

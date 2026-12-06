@@ -278,8 +278,7 @@ local function LevelOf(link)
 	if known ~= nil then
 		return known
 	end
-	local items = ns.Items
-	local value = Usable(items) and Ask(items.LevelOf, link) or nil
+	local value = Ask(ns.ItemLevelOf, link)
 	if ns.Finite(value) and value > 0 then
 		levels[link] = value
 		return value
