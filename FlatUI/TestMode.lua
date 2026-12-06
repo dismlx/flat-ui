@@ -724,13 +724,15 @@ local function BuildBar()
 		end)
 	end
 	local x = 622
-	for _, button in ipairs({ { "Bags", 50, function() Word("bags") end }, { "Bank", 50, function() Word("bank") end },
-		{ "Gear", 50, function() Word("gear") end }, { "Finder", 60, Finder }, { "Queue", 50, function() Word("queue") end },
-		{ "Move", 54, function() Word("move") end } }) do
-		local made = kit.Button(live, button[1], button[2], button[3])
-		made:SetPoint("LEFT", live, "LEFT", x, 0)
-		Tipped(made, button[1])
-		x = x + button[2] + 4
+	for _, button in ipairs({ { "Bags", 50, function() Word("bags") end, "bags" }, { "Bank", 50, function() Word("bank") end, "bags" },
+		{ "Gear", 50, function() Word("gear") end, "chat" }, { "Finder", 60, Finder, "chat" }, { "Queue", 50, function() Word("queue") end, "trinkets" },
+		{ "Move", 54, function() Word("move") end, "movers" } }) do
+		if ns.Installed(button[4]) then
+			local made = kit.Button(live, button[1], button[2], button[3])
+			made:SetPoint("LEFT", live, "LEFT", x, 0)
+			Tipped(made, button[1])
+			x = x + button[2] + 4
+		end
 	end
 	local finish = kit.Button(bar, "End", 56, function()
 		TM.Off("toggle")
