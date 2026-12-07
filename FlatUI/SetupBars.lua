@@ -20,9 +20,41 @@ local SPARE = { { key = "bar4", frame = "MultiBarRight", button = "MultiBarRight
 local LOGIN_WAIT, PICK_WAIT, LEARN_WAIT, CARD_WAIT = 2, 0.2, 1, 3
 local NOTICE_WIDTH, NOTICE_HEIGHT, NOTICE_Y, PLACE_WIDTH, LATER_WIDTH, GAP = 380, 30, -222, 124, 60, 4
 local TICK_ROW, TICK_SIZE, TICK_WIDTH, CARD_WIDTH, USE_WIDTH, NOT_WIDTH = 24, 14, 240, 300, 70, 70
+local MOVER = "FlatUIReadyLine"
 
 local function Whole(value)
 	return ns.Finite(value) and value > 0 and value % 1 == 0
+end
+
+function E.Placer()
+	if type(PlaceAction) == "function" then
+		return PlaceAction
+	elseif type(C_ActionBar) == "table" and type(C_ActionBar.PutActionInSlot) == "function" then
+		return C_ActionBar.PutActionInSlot
+	end
+	return nil
+end
+
+function E.CursorBusy()
+	if type(GetCursorInfo) ~= "function" then
+		return true
+	end
+	local ok, kind = pcall(GetCursorInfo)
+	if not ok or ns.IsSecret(kind) or kind ~= nil then
+		return true
+	end
+	return E.Ask(CursorHasItem) == true or E.Ask(CursorHasSpell) == true
+end
+
+function E.PickupSpell(item)
+	if type(C_Spell) == "table" and type(C_Spell.PickupSpell) == "function" then
+		return E.Call(C_Spell.PickupSpell, item.new)
+	elseif type(PickupSpell) == "function" then
+		return E.Call(PickupSpell, item.new)
+	elseif type(C_SpellBook) == "table" and type(C_SpellBook.PickupSpellBookItem) == "function" and Whole(item.bookSlot) then
+		return E.Call(C_SpellBook.PickupSpellBookItem, item.bookSlot, Enum.SpellBookSpellBank.Player)
+	end
+	return false
 end
 
 local function Using(profile)
@@ -242,7 +274,7 @@ end
 local function Spares(look)
 	local list = {}
 	for _, bar in ipairs(SPARE) do
-		local hidden = ns.Get("hide.enabled") ~= false and ns.Get("hide." .. bar.key) == true
+		local hidden = ns.Installed("hide") and ns.Get("hide.enabled") ~= false and ns.Get("hide." .. bar.key) == true
 		if not hidden and E.Shown(_G[bar.frame]) then
 			for index = 1, WIDTH do
 				local slot = ButtonSlot(bar.button, bar.first, index)
@@ -591,6 +623,22 @@ local function Tick(frame)
 	return { box = box, mark = mark, label = label, hit = hit }
 end
 
+local function Place(frame)
+	if not frame or E.InCombat() then
+		return
+	end
+	local x, y
+	if type(ns.MoverSpot) == "function" then
+		x, y = ns.MoverSpot(MOVER, "TOP")
+	end
+	frame:ClearAllPoints()
+	if ns.Finite(x) and ns.Finite(y) then
+		frame:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y)
+	else
+		frame:SetPoint("TOP", UIParent, "TOP", 0, NOTICE_Y)
+	end
+end
+
 local function Build()
 	if B.notice then
 		return true
@@ -602,7 +650,7 @@ local function Build()
 		local frame = CreateFrame("Frame", nil, UIParent)
 		ns.Own[frame] = true
 		frame:SetSize(NOTICE_WIDTH, NOTICE_HEIGHT)
-		frame:SetPoint("TOP", UIParent, "TOP", 0, NOTICE_Y)
+		Place(frame)
 		frame:SetFrameStrata("DIALOG")
 		pcall(frame.SetClampedToScreen, frame, true)
 		local outline = ns.Outline(frame, frame, true)
@@ -665,6 +713,7 @@ local function Show(count, plan)
 	end
 	notice.frame:SetHeight(plan > 0 and NOTICE_HEIGHT + TICK_ROW or NOTICE_HEIGHT)
 	Words()
+	Place(notice.frame)
 	Attach()
 	notice.frame:Show()
 end
@@ -807,7 +856,7 @@ local function CardBuild()
 		local frame = CreateFrame("Frame", nil, UIParent)
 		ns.Own[frame] = true
 		frame:SetSize(CARD_WIDTH, NOTICE_HEIGHT)
-		frame:SetPoint("TOP", UIParent, "TOP", 0, NOTICE_Y)
+		Place(frame)
 		frame:SetFrameStrata("DIALOG")
 		pcall(frame.SetClampedToScreen, frame, true)
 		local outline = ns.Outline(frame, frame, true)
@@ -845,6 +894,7 @@ local function CardMaybe()
 		return
 	end
 	Hide()
+	Place(B.card.frame)
 	B.card.frame:Show()
 end
 
@@ -925,6 +975,37 @@ local function Heard(event)
 	if B.touch == nil and ns.Started() and Record(false) and Look() then
 		Soon(LEARN_WAIT)
 	end
+end
+
+local function Sized(method)
+	local frame = (CardShown() and B.card.frame) or (B.notice and B.notice.frame)
+	if frame then
+		local ok, value = pcall(frame[method], frame)
+		if ok and ns.Finite(value) and value > 0 then
+			return value
+		end
+	end
+end
+
+function ns.ReadyLineShown()
+	return B.notice ~= nil or B.card ~= nil
+end
+
+function ns.ReadyLineWidth()
+	return Sized("GetWidth")
+end
+
+function ns.ReadyLineHeight()
+	return Sized("GetHeight")
+end
+
+function ns.ReadyLineMoved()
+	if E.InCombat() then
+		ns.OutOfCombat(ns.ReadyLineMoved)
+		return
+	end
+	Place(B.notice and B.notice.frame)
+	Place(B.card and B.card.frame)
 end
 
 local frame = CreateFrame("Frame")

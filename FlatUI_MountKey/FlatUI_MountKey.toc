@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Flat UI: Mount key
+## Notes: One key that mounts you.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_MountKey.lua
+MountKey.lua

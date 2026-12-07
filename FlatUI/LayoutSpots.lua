@@ -177,17 +177,6 @@ local function Target(frame, spot)
 	return { point = spot.point, relativePoint = spot.point, x = spot.x * scale, y = spot.y * scale }
 end
 
-local function Records()
-	local account = ns.Account()
-	if type(account) ~= "table" then
-		return nil
-	end
-	if type(account.layoutBefore) ~= "table" then
-		account.layoutBefore = {}
-	end
-	return account.layoutBefore
-end
-
 local function Tried()
 	local account = ns.Account()
 	if type(account) ~= "table" then
@@ -225,6 +214,33 @@ local function MoveKey(lkey, name)
 	local key = lkey .. "|" .. name
 	local guid = Owner(lkey)
 	return guid and (key .. "|" .. guid) or key
+end
+
+local function RecordKey(lkey)
+	local guid = Owner(lkey)
+	return guid and (lkey .. "|" .. guid) or lkey
+end
+
+local swept = false
+
+local function Records()
+	local account = ns.Account()
+	if type(account) ~= "table" then
+		return nil
+	end
+	if type(account.layoutBefore) ~= "table" then
+		account.layoutBefore = {}
+	end
+	local records = account.layoutBefore
+	if not swept and Player() then
+		swept = true
+		for key in pairs(records) do
+			if type(key) == "string" and Owner(key) and not key:find("|Player%-[^|]+$") then
+				records[key] = nil
+			end
+		end
+	end
+	return records
 end
 
 local function Near(spot, target)
@@ -434,8 +450,8 @@ function LS.Noter(records, lkey, id)
 end
 
 function LS.WroteAny(records, id)
-	for _, list in pairs(records or {}) do
-		if type(list) == "table" and type(list.by) == "table" and list.by[id] and next(list.by[id]) ~= nil then
+	for key, list in pairs(records or {}) do
+		if type(key) == "string" and Mine(key) and type(list) == "table" and type(list.by) == "table" and list.by[id] and next(list.by[id]) ~= nil then
 			return true
 		end
 	end
@@ -443,7 +459,8 @@ function LS.WroteAny(records, id)
 end
 
 function LS.PutBack(records, layout, id)
-	local list = records[Key(layout)]
+	local rkey = RecordKey(Key(layout))
+	local list = records[rkey]
 	local owned = list and list.by and list.by[id]
 	if not owned then
 		return false
@@ -482,7 +499,7 @@ function LS.PutBack(records, layout, id)
 		end
 	end
 	if next(list) == nil then
-		records[Key(layout)] = nil
+		records[rkey] = nil
 	end
 	return did
 end
@@ -524,6 +541,22 @@ function LS.NoticeText()
 	return "Reload to keep moved bars in the Edit Mode layout."
 end
 
+local function PlaceNotice()
+	if not notice or InCombatLockdown() then
+		return
+	end
+	local x, y
+	if type(ns.MoverSpot) == "function" then
+		x, y = ns.MoverSpot("FlatUILayoutNotice", "TOP")
+	end
+	notice.frame:ClearAllPoints()
+	if ns.Finite(x) and ns.Finite(y) then
+		notice.frame:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y)
+	else
+		notice.frame:SetPoint("TOP", UIParent, "TOP", 0, -90)
+	end
+end
+
 local function BuildNotice()
 	local ok, frame = pcall(CreateFrame, "Frame", nil, UIParent)
 	if not ok or type(frame) ~= "table" then
@@ -531,7 +564,6 @@ local function BuildNotice()
 	end
 	ns.Own[frame] = true
 	frame:SetSize(330, 30)
-	frame:SetPoint("TOP", UIParent, "TOP", 0, -90)
 	frame:SetFrameStrata("DIALOG")
 	local outline = ns.Outline(frame, frame, true)
 	ns.SetOutlineFill(outline, 0.09, 0.09, 0.09, 0.95)
@@ -607,12 +639,30 @@ local function ShowNotice()
 			end
 		end
 		notice.held = editing and wanted
+		PlaceNotice()
 		notice.frame:SetShown(not editing and (wanted or notice.saved == true))
 	end
 end
 
 function LS.ReloadButton()
 	return notice and notice.button or nil
+end
+
+function ns.LayoutNoticeShown()
+	return notice ~= nil
+end
+
+function ns.LayoutNoticeWidth()
+	if notice then
+		local ok, width = pcall(notice.frame.GetWidth, notice.frame)
+		if ok and ns.Finite(width) and width > 0 then
+			return width
+		end
+	end
+end
+
+function ns.LayoutNoticeMoved()
+	ns.OutOfCombat(PlaceNotice)
 end
 
 local function Changed()
@@ -654,8 +704,7 @@ local function MarkRefusedBars(entry, batch)
 		end
 	end
 	local records = Records()
-	local enum = Enum and Enum.EditModeLayoutType
-	local list = records and enum and records[tostring(enum.Character) .. ":" .. FLAT]
+	local list = records and records[RecordKey(FlatKey())]
 	for name, record in pairs(list or {}) do
 		if type(record) == "table" and type(record.wrote) == "table" then
 			refused[name], flat.bars[name] = true, true
@@ -788,13 +837,17 @@ local function Flush()
 					tried[id] = nil
 					Unmark(tried, key, target)
 				end
-				if pending[name] and not pending[name].release then
+				if pending[name] then
 					pending[name] = nil
 					changed = true
 				end
 			elseif tried and (tried[id] or NearMark(tried[key], target)) then
 				refused[name] = true
 				kept[name] = nil
+				if pending[name] and not pending[name].release then
+					pending[name] = nil
+					changed = true
+				end
 			else
 				pending[name] = { frame = frame, spot = item.spot }
 				changed = true
@@ -808,7 +861,7 @@ local function Flush()
 	end
 	local records = Records()
 	for id in pairs(wr.unwrite) do
-		local list = records and records[tkey]
+		local list = records and records[RecordKey(tkey)]
 		if type(list) ~= "table" or type(list.by) ~= "table" or not list.by[id] then
 			wr.unwrite[id] = nil
 		end
@@ -957,6 +1010,16 @@ function LS.Unwrite(id, forget)
 	return true
 end
 
+function LS.Rewrite(id)
+	if not wr.unwrite[id] then
+		return false
+	end
+	wr.unwrite[id] = nil
+	Changed()
+	LS.Recheck()
+	return true
+end
+
 function LS.Refuse(id, layout, why)
 	if not wr.list[id] or type(layout) ~= "table" then
 		return false
@@ -989,8 +1052,8 @@ end
 
 function LS.Written(name)
 	local records = Records()
-	for _, list in pairs(records or {}) do
-		if type(list) == "table" and list[name] then
+	for key, list in pairs(records or {}) do
+		if type(key) == "string" and Mine(key) and type(list) == "table" and list[name] then
 			return true
 		end
 	end
@@ -1021,7 +1084,7 @@ local function Put(info, count, name, frame, spot, commit)
 	for index = count + 1, #info.layouts do
 		local layout = info.layouts[index]
 		if not IsPreset(layout, index, count) then
-			local lkey = Key(layout)
+			local lkey = RecordKey(Key(layout))
 			local list = records and records[lkey]
 			local record = list and list[name]
 			local row = LS.Entry(layout, frame)
@@ -1150,6 +1213,10 @@ local function Save(quiet, reloading)
 		end
 	end
 	local lkey, layoutName = Key(layout), Name(layout)
+	local rkey = RecordKey(lkey)
+	if makeFlat and not existing then
+		records[rkey] = nil
+	end
 	local writable = makeFlat or not presetLayout
 	local changed, wrote, wroteBy, noWrite = makeFlat, {}, {}, {}
 	for name, item in pairs(list) do
@@ -1161,7 +1228,7 @@ local function Save(quiet, reloading)
 			local row = LS.Entry(layout, item.frame)
 			local target = Target(item.frame, item.spot)
 			if row and target and not LS.Agrees(row, target) then
-				WriteRow(records, lkey, row, name, target)
+				WriteRow(records, rkey, row, name, target)
 				changed = true
 				wrote[name] = target
 			end
@@ -1176,7 +1243,7 @@ local function Save(quiet, reloading)
 		for _, id in ipairs(ids) do
 			local writer = wr.list[id]
 			if writer then
-				local ok, did = pcall(writer.Write, layout, LS.Noter(records, lkey, id))
+				local ok, did = pcall(writer.Write, layout, LS.Noter(records, rkey, id))
 				if ok and did == true then
 					changed = true
 					wroteBy[id] = true
@@ -1214,7 +1281,7 @@ local function Save(quiet, reloading)
 	if not ok then
 		if makeFlat then
 			if not existing then
-				records[lkey] = nil
+				records[rkey] = nil
 			end
 			SaveRefusal()
 			flat.want = false
@@ -1309,17 +1376,18 @@ function LS.Forget(name)
 	end
 	local info, _, entry = Load()
 	if info then
-		local list = records[Key(entry)]
+		local rkey = RecordKey(Key(entry))
+		local list = records[rkey]
 		if list then
 			list[name] = nil
 			if next(list) == nil then
-				records[Key(entry)] = nil
+				records[rkey] = nil
 			end
 		end
 		return
 	end
 	for lkey, list in pairs(records) do
-		if type(list) == "table" then
+		if type(lkey) == "string" and Mine(lkey) and type(list) == "table" then
 			list[name] = nil
 			if next(list) == nil then
 				records[lkey] = nil
@@ -1407,9 +1475,11 @@ end
 function LS.OthersWritten()
 	local names = {}
 	for lkey, list in pairs(Records() or {}) do
-		local enum = Enum and Enum.EditModeLayoutType
-		if type(list) == "table" and next(list) ~= nil and not (enum and lkey == tostring(enum.Character) .. ":" .. FLAT) then
-			names[#names + 1] = (tostring(lkey):gsub("^[^:]*:", ""))
+		if type(lkey) == "string" and Mine(lkey) and type(list) == "table" and next(list) ~= nil then
+			local layoutKey = lkey:gsub("|Player%-[^|]+$", "")
+			if layoutKey ~= FlatKey() then
+				names[#names + 1] = (layoutKey:gsub("^[^:]*:", ""))
+			end
 		end
 	end
 	table.sort(names)

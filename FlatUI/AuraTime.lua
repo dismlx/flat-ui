@@ -77,7 +77,7 @@ local function Style(text, timeLeft, totem)
 	end
 	local mode = ns.Get(COLOUR)
 	if (mode == "white" or mode == "warn")
-		and not (totem and ns.Get("unitframes.totemTimer") == false and not ns.UnitFrameExtra.off("Totem timers")) then
+		and not (totem and ns.Get("unitframes.totemTimer") == false and not (type(ns.UnitFrameExtra) == "table" and ns.UnitFrameExtra.off("Totem timers"))) then
 		if mode == "warn" and not ns.IsSecret(timeLeft) and type(timeLeft) == "number" and timeLeft < ns.AuraWarnAt() then
 			text:SetVertexColor(RED[1], RED[2], RED[3])
 		else
@@ -143,7 +143,7 @@ function ns.TotemTimeNote()
 	ns.Note("unitframes", NOTE)
 end
 
-local function Follow()
+function ns.AuraTimeFollow()
 	local mixin = _G.AuraButtonMixin
 	local made = type(mixin) == "table" and not ns.IsSecret(mixin)
 	if made then
@@ -161,8 +161,3 @@ local function Follow()
 		end
 	end
 end
-
-ns.AddEvent("hud", "PLAYER_ENTERING_WORLD", Follow)
-ns.AddEvent("unitframes", "PLAYER_ENTERING_WORLD", Follow)
-ns.AddStart("hud", Follow)
-ns.AddStart("unitframes", Follow)

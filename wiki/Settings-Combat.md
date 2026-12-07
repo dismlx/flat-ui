@@ -1,8 +1,8 @@
-Every setting of the **Combat** group of the options window, 425 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 426 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
 Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Shaman](#shaman) · [Warrior](#warrior) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.64.
 
 ## Cooldowns
 
@@ -366,8 +366,9 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
 | **Art beside the character** | On | The game's own art beside the character while a proc is up, larger and fainter than the game draws it by default. Glow style sets how it fades in and pulses. Place it with the Proc art box in /flatui move. |
 | **Art size** | 150% | 100% is the game's size. Needs **Art beside the character** on. |
 | **Art opacity** | 40% | 65% is the game's. The game's Spell Alert Opacity has no effect here. Needs **Art beside the character** on. |
-| **Art height** | 0 | Positive moves the art up from its Proc art box in /flatui move. Needs **Art beside the character** on. |
-| **Stacks build the art** | On | Maelstrom Weapon builds up as the game draws it in later expansions: one more bolt of lightning with each stack, with the count on it and a small pop as each stack lands. At 5 stacks the crown appears and the art swells in brighter, then glows and pulses; the proc sound plays and, with Glow on the action button, Lightning Bolt, Chain Lightning, Lava Burst and the heals it speeds up glow. In a fight where the game hides the stacks, the game puts up the art for each stack and the number, with no sound or glow. Where the game lacks the art for a stack, the art fills a fifth per stack as before. Off, the art shows at 5 stacks alone and swells in, and the stacks show on Charges; in a fight, unless the game's own icon draws it, the art and glow stay as they were when the fight began. Needs **Art beside the character** on. |
+| **Art across** | 0 | Positive moves the art right from its Proc art box in /flatui move, below 0 left. Edit a tracker gives one proc its own. Needs **Art beside the character** on. |
+| **Art height** | 0 | Positive moves the art up from its Proc art box in /flatui move, below 0 down. Edit a tracker gives one proc its own. Needs **Art beside the character** on. |
+| **Stacks build the art** | On | Maelstrom Weapon builds up as the game draws it in later expansions: one more bolt of lightning with each stack, with the count on it and a small pop as each stack lands. At 5 stacks the crown appears and the art swells in brighter, then glows and pulses; the proc sound plays and, with Glow on the action button, Lightning Bolt, Chain Lightning, Lava Burst and the heals it speeds up glow. In a fight where the game hides the stacks, the game puts up the art for each stack and the number, and at 5 stacks the full art shows while the game signals the proc, with no sound or glow if it came in the fight. If the game cannot draw the stacks, the art keeps the count it had as the fight began. Where the game lacks the art for a stack, the art fills a fifth per stack as before. Off, the art shows at 5 stacks alone and swells in, and the stacks show on Charges; in a fight, unless the game's own icon draws it, the art shows while the game signals 5 stacks, and with no signal the art and glow stay as they were when the fight began. Needs **Art beside the character** on. |
 | **Seconds left on the art** | On | The seconds a proc with a time has left, such as Overpower or Revenge, as a large number on its art in its colour, white and a little larger for the last 2 seconds. It fades out with the art. Execute and other procs with no time show none. In a fight, where the game hides your buffs, the game writes the seconds of the art it draws, white for the last 2 seconds. Needs **Art beside the character** on. |
 
 **Glow**
@@ -538,7 +539,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
 | **Move a spell later** |  | One place later on the panel. |
 | **Falling off under** | 3 s | A DoT with less time left than this pulses, and its edge, bar and seconds turn amber. In a fight the game keeps the time to itself: the bar and seconds are the game's own, and the pulse follows Flat UI's count from your cast. |
 | **Icon size** | 64 px | The next one to cast is a quarter larger. |
-| **Shadow Trance over the panel** | On | A large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds left inside it. The game draws it, so it also shows in a fight. |
+| **Shadow Trance over the panel** | On | A large, dark Shadow Bolt icon fades in over the panel while Shadow Trance is up, with a violet edge that runs down as it runs out and the seconds left inside it. The game draws it, so it also shows in a fight. While it shows, Shadow Trance plays no proc art beside your character; the glow on Shadow Bolt stays. |
 | **Your debuffs over the target frame** | On | A row of your other debuffs on your target, such as a curse, Fear or Banish, with their time left. Spells on the panel are left out. The game draws it, so it also shows in a fight. /flatui move places it. |
 
 **Damage still to come**

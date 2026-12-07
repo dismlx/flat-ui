@@ -1,8 +1,8 @@
-Every setting of the **Chat and windows** group of the options window, 140 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
+Every setting of the **Chat and windows** group of the options window, 141 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Chat and windows](Chat-and-windows).
 
 Pages: [Chat](#chat) · [Tooltips](#tooltips) · [Windows](#windows)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.64.
 
 ## Chat
 
@@ -197,6 +197,7 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.63.
 | **Temporary enchant ID** | On | On a weapon you wear: the ID of its poison, oil, stone or imbue. Needs **Item, spell, quest and NPC IDs** on. |
 | **Item count in bags and bank** | On | How many you carry, and with your bank. When Counts in tooltips on the Bags page names this character, its line takes this one's place. |
 | **Item level** | On | On armor and weapons, as Item level 63 in gold, also in the comparison beside them. |
+| **Proc rates and cooldowns** | On | A grey line on a weapon, its enchant, a set bonus or other gear that procs: how many times a minute it fires, its chance on each hit at the weapon's speed, and its cooldown, as Proc: 1 a minute, 4.7% a hit at speed 2.80; no cooldown. Other gear uses your main hand's speed. About marks a rate that is not known for sure. |
 | **Item and spell icons** | On | The icon before the name of an item, a spell, a buff or a debuff: not on the target and focus frames, whose buff tooltip is the game's own. |
 | **Who cast a buff or debuff** | On | A grey line under a buff's or debuff's tooltip naming who cast it, in their class colour: You, your pet, a group member, a group member's pet (as Mara's pet (Imp)) or an enemy. On your own buffs and debuffs and those on party and raid frames. The target and focus frames use a tooltip of the game's own that Flat UI cannot add to. |
 | **Target of units** | On | A line naming what a unit targets, in its class or reaction colour: You when it is you, in red while it is a unit you can attack. |

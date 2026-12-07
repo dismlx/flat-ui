@@ -47,6 +47,11 @@ function Nav.Cell(texture, name)
 	texture:SetTexCoord(column / COLUMNS, (column + 1) / COLUMNS, row / ROWS, (row + 1) / ROWS)
 end
 
+function Nav.Qualified(prefix, label)
+	local own = type(label) == "string" and (label:match("^[^:]+: (.+)$") or label) or ""
+	return prefix .. ": " .. own:sub(1, 1):upper() .. own:sub(2)
+end
+
 function Nav.Top(model, entry)
 	for _ = 1, 8 do
 		local up = entry and entry.parent and entry.parent ~= entry.key and model.byKey[entry.parent]
@@ -69,7 +74,12 @@ function Nav.Children(model, top)
 end
 
 function Nav.Groups(model)
-	local groups, placed = {}, {}
+	local groups, placed, listed = {}, {}, {}
+	for _, group in ipairs(Nav.GROUPS) do
+		for _, key in ipairs(group) do
+			listed[key] = true
+		end
+	end
 	for _, group in ipairs(Nav.GROUPS) do
 		local list = {}
 		for _, key in ipairs(group) do
@@ -77,6 +87,14 @@ function Nav.Groups(model)
 			if entry then
 				list[#list + 1] = entry
 				placed[entry] = true
+			else
+				for _, other in ipairs(model.pages) do
+					local from = other.parent or (other.page and other.page.owner)
+					if from == key and not placed[other] and not listed[other.key] and Nav.Top(model, other) == other then
+						list[#list + 1] = other
+						placed[other] = true
+					end
+				end
 			end
 		end
 		if #list > 0 then

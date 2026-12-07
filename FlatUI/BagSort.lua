@@ -321,6 +321,13 @@ local function Release()
 end
 
 local function Guard(fn, ...)
+	if not ns.Installed(KEY) then
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			geterrorhandler()(err)
+		end
+		return
+	end
 	if not ns.EachPart(KEY, PART, fn, ...) and ns.PartStopped(KEY, PART) then
 		Release()
 	end
@@ -631,6 +638,14 @@ do
 		end
 		return false
 	end
+	local function Idle()
+		if ns.Installed(KEY) then
+			return "Flat UI: the clean up key works while the Windows page (Restyle windows) or Flat UI bags is on."
+		elseif ns.Installed("bags") then
+			return "Flat UI: the clean up key works while Flat UI bags is on."
+		end
+		return ("Flat UI: %s is not installed."):format(ns.ModuleLabel("bags"))
+	end
 	local ok, button = pcall(CreateFrame, "Button", name, UIParent)
 	if ok and type(button) == "table" then
 		ns.Own[button] = true
@@ -638,7 +653,7 @@ do
 		button:SetScript("OnClick", function()
 			local okRun, err = pcall(function()
 				if not ns.Enabled(KEY) and not BagsOn() then
-					print("Flat UI: the clean up key works while the Windows page (Restyle windows) or Flat UI bags is on.")
+					print(Idle())
 				elseif Busy() then
 					print("Flat UI: your bags are still being cleaned up.")
 				elseif Run("bags") then

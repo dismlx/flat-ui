@@ -1,0 +1,16 @@
+<Bindings>
+	<Binding name="CLICK FlatUIPingPing:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIPingAttack:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIPingWarning:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIPingOnMyWay:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIPingAssist:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIPingNotThreat:LeftButton" category="Flat UI">
+	</Binding>
+	<Binding name="CLICK FlatUIPingThreat:LeftButton" category="Flat UI">
+	</Binding>
+</Bindings>

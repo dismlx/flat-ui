@@ -420,14 +420,16 @@ end
 local function Needed(page, item)
 	local list = {}
 	local owner = page.owner or page.switch or page.key
-	local switch = ns.RowLive(item) and "" or owner
+	local switch = (ns.RowLive(item) or not ns.Installed(owner)) and "" or owner
 	local path = item.needsPath
 	if not path and switch ~= "" and owner ~= "general" and item.key ~= "enabled" then
 		path = switch .. ".enabled"
 	end
 	while path do
 		local needed = path
-		list[#list + 1] = needed
+		if ns.PathInstalled(needed) or ns.RowShown(needed) then
+			list[#list + 1] = needed
+		end
 		path = ns.Needs(needed)
 		if not path and switch ~= "" and owner ~= "general" and needed ~= switch .. ".enabled" then
 			path = switch .. ".enabled"
@@ -1187,7 +1189,9 @@ function editor.Specs(item)
 	end
 	local extra = type(ns.TrackerEditorRows) == "function" and ns.TrackerEditorRows() or {}
 	for _, spec in ipairs(type(extra) == "table" and extra or {}) do
-		specs[#specs + 1] = spec
+		if spec.key ~= "mark" or ns.Installed("actionbars") then
+			specs[#specs + 1] = spec
+		end
 	end
 	return specs
 end
@@ -1807,11 +1811,14 @@ local function BuildModel()
 	local model = { pages = {}, byKey = {} }
 	for index, page in ipairs(ns.PAGES) do
 		if index == 1 or ns.PageHasRows(page, true) then
-			local entry = { key = page.key, label = page.label, parent = page.parent, page = page, sections = {} }
-			for _, item in ipairs(page) do
+			local gone = not ns.Installed(page.owner or page.switch or page.key)
+			local entry = { key = page.key, label = page.label, parent = page.parent, page = page, sections = {}, gone = gone or nil }
+			for at, item in ipairs(page) do
 				if item.section then
-					entry.sections[#entry.sections + 1] = item.section
-				elseif item.key == "enabled" and item.kind == "bool" and not item.page and not entry.switchItem then
+					if ns.SectionShown(page, at) then
+						entry.sections[#entry.sections + 1] = item.section
+					end
+				elseif item.key == "enabled" and item.kind == "bool" and not item.page and not entry.switchItem and not gone then
 					entry.switchItem = item
 				end
 			end
@@ -1819,12 +1826,21 @@ local function BuildModel()
 			if not page.parent and not entry.switchItem and from and from ~= page.key then
 				entry.partOf = from
 				local switch = from ~= "general" and ns.Def(from .. ".enabled") or nil
-				if switch and switch.kind == "bool" then
+				if switch and switch.kind == "bool" and not gone then
 					entry.switchItem = switch
 				end
 			end
 			model.pages[#model.pages + 1] = entry
 			model.byKey[page.key] = entry
+		end
+	end
+	for _, entry in ipairs(model.pages) do
+		if entry.gone and entry.parent and not model.byKey[entry.parent] then
+			for _, page in ipairs(ns.PAGES) do
+				if page.key == entry.parent and type(page.label) == "string" then
+					entry.label = ns.PanelNav.Qualified(page.label, entry.label)
+				end
+			end
 		end
 	end
 	model.profiles = { key = "profiles", label = "Profiles", profiles = true, sections = { "Profile", "Switch automatically", "Share" } }
@@ -1840,11 +1856,13 @@ local function BuildView(entry)
 	local y = 8
 	for index, item in ipairs(entry.page) do
 		if item.section then
-			view.sections[#view.sections + 1] = y
-			if cards then
-				y = cards.Section(item, y, entry.page, index)
-			else
-				y = Header(scroller.child, item.section, y)
+			if ns.SectionShown(entry.page, index) then
+				view.sections[#view.sections + 1] = y
+				if cards then
+					y = cards.Section(item, y, entry.page, index)
+				else
+					y = Header(scroller.child, item.section, y)
+				end
 			end
 		elseif item == entry.switchItem and not entry.parent then
 		elseif item.kind == "entries" then
@@ -2069,8 +2087,9 @@ local function BuildProfiles()
 		copy:SetPoint("LEFT", row.frame, "LEFT", CONTROL + FIELD + 10 + SMALL + 8, 0)
 		row.Hover(copy)
 		if type(ns.OpenSetup) == "function" then
-			row = Row("Setup", "Set up my screen walks round your screen in six short stops and saves what you pick. Ready-made looks shows finished "
-				.. "profiles; a click puts one in use.")
+			local stops = Call("SetupStopsText")
+			row = Row("Setup", "Set up my screen walks round your screen in " .. (IsText(stops) and stops ~= "" and stops or "six short stops")
+				.. " and saves what you pick. Ready-made looks shows finished profiles; a click puts one in use.")
 			local start, text = Button(row.frame, "Set up my screen", 170, function()
 				Call("OpenSetup")
 			end)
@@ -2910,10 +2929,16 @@ local function Collect(words)
 		end
 	end
 	local steps = { label = STEPS_GROUP, hits = {} }
+	local setup = type(ns.Setup) == "table" and ns.Setup or {}
+	local StepShown = type(setup.StepShown) == "function" and setup.StepShown or ns.StepInstalled
+	local StepTitle = type(setup.StepTitle) == "function" and setup.StepTitle or function(step)
+		return step.title
+	end
 	for _, step in ipairs(type(ns.SETUP_STEPS) == "table" and ns.SETUP_STEPS or {}) do
-		local tier = step.built and ns.PanelSearch.Tier(words, step.title, "", step.area, STEPS_GROUP)
+		local title = StepTitle(step)
+		local tier = step.built and StepShown(step) and ns.PanelSearch.Tier(words, title, "", step.area, STEPS_GROUP)
 		if tier then
-			steps.hits[#steps.hits + 1] = { tier = tier, label = step.title, link = true, key = STEPS_GROUP .. "/" .. step.id, Open = function()
+			steps.hits[#steps.hits + 1] = { tier = tier, label = title, link = true, key = STEPS_GROUP .. "/" .. step.id, Open = function()
 				ui.search:ClearFocus()
 				ShowPage(ui.current)
 				Call("OpenSetup", step.id)

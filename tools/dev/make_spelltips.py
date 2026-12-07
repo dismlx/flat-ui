@@ -8,10 +8,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import addon_files
 import strip_lua
 DATA = os.path.join(HERE, 'spelltips')
 ROOT = os.path.dirname(os.path.dirname(HERE))
-OUT = os.path.join(ROOT, 'FlatUI', 'SpellData.lua')
+OUT = addon_files.find('SpellData.lua')
 CLASSES = ('WARRIOR', 'PALADIN', 'HUNTER', 'ROGUE', 'PRIEST', 'SHAMAN', 'MAGE', 'WARLOCK', 'DRUID')
 SPELL_POWER_CLASSES = ('MAGE', 'WARLOCK', 'PRIEST', 'DRUID', 'SHAMAN', 'PALADIN')
 CLASS_FAMILY = {'MAGE': 3, 'WARRIOR': 4, 'WARLOCK': 5, 'PRIEST': 6, 'DRUID': 7, 'ROGUE': 8, 'HUNTER': 9, 'PALADIN': 10, 'SHAMAN': 11}

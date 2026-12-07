@@ -387,16 +387,29 @@ local SAMPLES_LISTED = 10
 
 local function Samples()
 	local names = {}
-	for _, entry in ipairs(entries) do
-		if entry.running then
-			names[#names + 1] = entry.label
+	local function Add(list, flag, order)
+		local rank, picked = {}, {}
+		for index, id in ipairs(order) do
+			rank[id] = index
+		end
+		for index, item in ipairs(list) do
+			if item[flag] then
+				picked[#picked + 1] = { rank[item.id] or #order + index, item.label }
+			end
+		end
+		table.sort(picked, function(a, b)
+			return a[1] < b[1]
+		end)
+		for _, pick in ipairs(picked) do
+			names[#names + 1] = pick[2]
 		end
 	end
-	for _, si in ipairs(standins) do
-		if si.shown then
-			names[#names + 1] = si.label
-		end
-	end
+	Add(entries, "running", { "combattext", "combatcues", "killflourish", "actionbars", "cooldowns", "trackers", "defensives", "partycd", "enemycd",
+		"threat", "healermana", "grouptools", "pingbar", "ownbuffs", "absorbs", "resourceBarrier", "charges", "procs", "pulse", "pettarget", "totembar",
+		"xpbar", "maptext", "mapping", "hittable", "errandsuprank", "questlines", "warlock", "shaman", "warrior", "consumebar", "datapanels" })
+	Add(standins, "shown", { "party", "raid", "target", "tot", "focus", "focustot", "pet", "targetAuras", "focusAuras", "boss", "totem", "loot", "mirror",
+		"plate", "castPlayer", "castTarget", "castFocus", "castPet", "castBoss", "swingMain", "swingOff", "swingRanged", "debuffs", "buffs", "errortext",
+		"zonetext" })
 	return #names, names
 end
 
@@ -724,13 +737,15 @@ local function BuildBar()
 		end)
 	end
 	local x = 622
-	for _, button in ipairs({ { "Bags", 50, function() Word("bags") end }, { "Bank", 50, function() Word("bank") end },
-		{ "Gear", 50, function() Word("gear") end }, { "Finder", 60, Finder }, { "Queue", 50, function() Word("queue") end },
-		{ "Move", 54, function() Word("move") end } }) do
-		local made = kit.Button(live, button[1], button[2], button[3])
-		made:SetPoint("LEFT", live, "LEFT", x, 0)
-		Tipped(made, button[1])
-		x = x + button[2] + 4
+	for _, button in ipairs({ { "Bags", 50, function() Word("bags") end, "bags" }, { "Bank", 50, function() Word("bank") end, "bags" },
+		{ "Gear", 50, function() Word("gear") end, "chat" }, { "Finder", 60, Finder, "chat" }, { "Queue", 50, function() Word("queue") end, "trinkets" },
+		{ "Move", 54, function() Word("move") end, "movers" } }) do
+		if ns.Installed(button[4]) then
+			local made = kit.Button(live, button[1], button[2], button[3])
+			made:SetPoint("LEFT", live, "LEFT", x, 0)
+			Tipped(made, button[1])
+			x = x + button[2] + 4
+		end
 	end
 	local finish = kit.Button(bar, "End", 56, function()
 		TM.Off("toggle")

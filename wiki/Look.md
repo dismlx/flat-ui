@@ -36,7 +36,8 @@ It sets:
 - tracker icons fading in and out;
 - the pop of the count on **Charges** as it goes up;
 - on the shaman's and warrior's priority panels, the next spell growing to its larger size and the pop of a stack count;
-- the killing blow flourish: with **Calm** it keeps its timing and moves half as far, and with **Off** it shows a still picture of its strike for a moment.
+- the killing blow flourish: with **Calm** it keeps its timing and moves half as far, and with **Off** it shows a still picture of its strike for a moment;
+- **Sparkles on your character**, on the **World and cursor** page: with **Calm** the stars twinkle a quarter slower and drift half as far, and with **Off** they hold still.
 
 The cooldown pulse, **Pulse the low health border** and the proc glow keep their own easing at every setting.
 

@@ -41,6 +41,76 @@ for line in io.lines(ADDON_DIR .. "/FlatUI.toc") do
 	end
 end
 
+function TOC.modules()
+	TOC.core, TOC.dirOf, TOC.tocs, TOC.addons = {}, {}, {}, {}
+	for index, file in ipairs(FILES) do
+		TOC.core[index] = file
+	end
+	local found, names = {}, {}
+	local pipe = io.popen('ls -d "' .. ADDON_DIR .. '"/../FlatUI_*/ 2>/dev/null')
+	if pipe then
+		for path in pipe:lines() do
+			local dir = path:match("(FlatUI_[%w_]+)/?$")
+			local toc = dir and (ADDON_DIR .. "/../" .. dir .. "/" .. dir .. ".toc")
+			local handle = toc and io.open(toc, "r")
+			if handle then
+				local entry = { toc = toc, files = {}, deps = {} }
+				for line in handle:lines() do
+					line = line:gsub("%s+$", "")
+					local key, value = line:match("^## ([%w%-]+): (.+)$")
+					if key == "Dependencies" or key == "RequiredDeps" or key == "OptionalDeps" then
+						for dep in value:gmatch("[^,%s]+") do
+							entry.deps[#entry.deps + 1] = dep
+						end
+					elseif not key and line:match("%.lua$") then
+						entry.files[#entry.files + 1] = line
+					end
+				end
+				handle:close()
+				found[dir] = entry
+				names[#names + 1] = dir
+			end
+		end
+		pipe:close()
+	end
+	table.sort(names, function(a, b) return a:lower() < b:lower() end)
+	local done = {}
+	local function visit(dir)
+		local entry = found[dir]
+		if done[dir] or not entry then
+			return
+		end
+		done[dir] = true
+		for _, dep in ipairs(entry.deps) do
+			visit(dep)
+		end
+		TOC.addons[#TOC.addons + 1] = dir
+		for _, file in ipairs(entry.files) do
+			FILES[#FILES + 1] = "../" .. dir .. "/" .. file
+			TOC.dirOf[file] = dir
+			TOC.tocs[file] = entry.toc
+		end
+	end
+	for _, dir in ipairs(names) do
+		visit(dir)
+	end
+end
+
+function TOC.base(file)
+	return type(file) == "string" and file:match("[^/]+$") or nil
+end
+
+function TOC.path(file)
+	local dir = TOC.dirOf[file]
+	return dir and (ADDON_DIR .. "/../" .. dir .. "/" .. file) or (ADDON_DIR .. "/" .. file)
+end
+
+function TOC.tocOf(file)
+	return TOC.tocs[file] or (ADDON_DIR .. "/FlatUI.toc")
+end
+
+TOC.modules()
+
 function TOC.fromLast(n)
 	local core = {}
 	for _, file in ipairs(FILES) do
@@ -10965,7 +11035,7 @@ local PAGES = {
 		S("trackers.art", "bool", true, "Art beside the character", "The game's own art beside the character while a proc is up, larger and fainter than the game draws it by default. Glow style sets how it fades in and pulses. Place it with the Proc art box in /flatui move."),
 		S("trackers.artSize", "number", 100, "Art size", "100% is the game's size.", { min = 50, max = 300, step = 10, unit = "%", needs = "trackers.art" }),
 		S("trackers.artAlpha", "number", 65, "Art opacity", "65% is the game's. The game's Spell Alert Opacity has no effect here.", { min = 10, max = 100, step = 5, unit = "%", needs = "trackers.art" }),
-		S("trackers.artY", "number", 0, "Art height", "Positive moves the art up from its Proc art box in /flatui move.", { min = -300, max = 300, step = 5, unit = "", needs = "trackers.art" }),
+		S("trackers.artY", "number", 0, "Art height", "Positive moves the art up from its Proc art box in /flatui move, below 0 down. Edit a tracker gives one proc its own.", { min = -300, max = 300, step = 5, unit = "", needs = "trackers.art" }),
 		S("trackers.glow", "bool", true, "Glow on the action button", "A glow on the button that casts the spell the proc is for, and a border in the proc's colour, which needs Restyle action bars. With Glow style Soft the glow takes the proc's colour too.", { changed = "ProcGlowChanged" }),
 	} },
 	{ key = "trackerlook", label = "Tracker look", switch = "trackers", rows = {
@@ -11672,6 +11742,8 @@ local PAGES = {
 			{ needs = "chat.ids", choices = { { "always", "Always" }, { "shift", "While holding Shift" }, { "ctrl", "While holding Ctrl" }, { "alt", "While holding Alt" } } }),
 		S("chat.enchantId", "bool", true, "Temporary enchant ID", "On a weapon you wear: the ID of its poison, oil, stone or imbue.", { needs = "chat.ids" }),
 		S("chat.count", "bool", false, "Item count in bags and bank", "How many you carry, and with your bank. When Counts in tooltips on the Bags page names this character, its line takes this one's place."),
+		S("chat.procRates", "bool", true, "Proc rates and cooldowns",
+			"A grey line on a weapon, its enchant, a set bonus or other gear that procs: how many times a minute it fires, its chance on each hit at the weapon's speed, and its cooldown, as Proc: 1 a minute, 4.7% a hit at speed 2.80; no cooldown. Other gear uses your main hand's speed. About marks a rate that is not known for sure."),
 		S("chat.icons", "bool", true, "Item and spell icons", "The icon before the name of an item, a spell, a buff or a debuff: not on the target and focus frames, whose buff tooltip is the game's own."),
 		S("chat.targetLine", "bool", true, "Target of units", "A line naming what a unit targets, in its class or reaction colour: You when it is you, in red while it is a unit you can attack."),
 		"Item comparison",
@@ -11812,6 +11884,13 @@ local PAGES = {
 		S("movers.systems", "bool", true, "Move the game's own frames", "Player frame, minimap and the rest. Edit Mode still works; a frame moved here stays where you put it. Action bars stay where the game puts them while Leave the game's action bars alone is on, but for the bars of a block of the Bar block page."),
 		S("movers.editMode", "bool", false, "Show handles in Edit Mode"),
 		S("movers.keep", "bool", true, "Keep moved frames in place", "Puts a frame back when the game moves it."),
+		S("movers.follow", "bool", true, "Frames follow what they hang on", "A frame that hangs on another keeps its side, edges and gap when that frame grows, moves, shows or hides. Off: every frame stays at its own spot."),
+		"Sizes in Edit Mode",
+		S("movers.trackerOwn", "bool", false, "Own quest tracker height", "Puts the height below into the Edit Mode layout and keeps it there. The game uses it only while the tracker is away from its own spot. Applies after a reload."),
+		S("movers.trackerHeight", "number", 800, "Quest tracker height", "How tall the quest tracker is. Quests that do not fit are left out until there is room.", { min = 400, max = 1000, step = 10, unit = " px", needs = "movers.trackerOwn" }),
+		S("movers.meterOwn", "bool", false, "Own damage meter size", "Puts the width and height below into the Edit Mode layout and keeps them there. Applies after a reload."),
+		S("movers.meterWidth", "number", 400, "Damage meter width", "How wide the damage meter is.", { min = 200, max = 600, step = 1, unit = " px", needs = "movers.meterOwn" }),
+		S("movers.meterHeight", "number", 140, "Damage meter height", "How tall the damage meter is.", { min = 120, max = 400, step = 1, unit = " px", needs = "movers.meterOwn" }),
 		"Centre",
 		S("movers.snap", "choice", "middle", "Snap while dragging", "A handle or a window snaps when its middle is within 8 units of the middle of the screen.",
 			{ choices = { { "middle", "To the middle of the screen" }, { "off", "Off" } } }),
@@ -11851,6 +11930,8 @@ local PAGES = {
 		"Other bars",
 		S("barblock.others", "choice", "above", "Stance, pet and experience bars", "Above the block: experience bars on top of block 1, stance bar left and pet bar right above them. Flat UI's experience bar goes under the block instead while Experience bar under the bar block is on. Not applied while Leave the game's action bars alone is on.",
 			{ choices = { { "above", "Above the block" }, { "game", "Left to the game" } } }),
+		S("barblock.petBar", "choice", "others", "Pet bar", "On its own: the pet bar stays where its handle in /flatui move puts it, in one row or one upright column, kept in the Edit Mode layout. Not applied while Leave the game's action bars alone is on.",
+			{ choices = { { "others", "With the stance and experience bars" }, { "row", "On its own, one row" }, { "column", "On its own, one column" } } }),
 		"Background",
 		S("barblock.background", "bool", false, "Background panel", "A flat panel behind the bars of the block."),
 		S("barblock.backgroundPad", "number", 4, "Background padding", "The room between the bars and the edge of the panel.", { min = 0, max = 24, step = 1, unit = " px", needs = "barblock.background" }),
@@ -12087,14 +12168,14 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.63" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.64" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
 		local handle = io.open(ADDON_DIR .. "/" .. file, "r")
 		if handle then handle:close() else missing[#missing + 1] = file end
-		if listed[file] then twice[#twice + 1] = file end
-		listed[file] = true
+		if listed[TOC.base(file)] then twice[#twice + 1] = file end
+		listed[TOC.base(file)] = true
 	end
 	local guarded = {}
 	for _, file in ipairs(FILES) do
@@ -12109,7 +12190,7 @@ TOC.guard(function()
 	end
 	check("toc: no file calls RegisterEventCallback or RegisterUnitEventCallback, which the game guards and blames on the addon even inside pcall", #guarded == 0, table.concat(guarded, ","))
 	local panelAt, tail, plain = nil, true, true
-	for index, file in ipairs(FILES) do
+	for index, file in ipairs(TOC.core) do
 		if file == "Panel.lua" then
 			panelAt = index
 		elseif panelAt then
@@ -12120,12 +12201,12 @@ TOC.guard(function()
 		end
 	end
 	local setupAt = {}
-	for index, file in ipairs(FILES) do
+	for index, file in ipairs(TOC.core) do
 		setupAt[file] = index
 	end
 	check("toc: load order: every file of FlatUI.toc exists and is listed once, Config.lua and Core.lua first, Panel.lua before every Setup file, the Setup files after it, Setup.lua, SetupWalk.lua, SetupWelcome.lua and SetupBars.lua the last of them, then WhatsNewData.lua and WhatsNew.lua last", #FILES > 2 and #missing == 0 and #twice == 0
-		and FILES[1] == "Config.lua" and FILES[2] == "Core.lua" and FILES[#FILES - 5] == "Setup.lua" and FILES[#FILES - 4] == "SetupWalk.lua" and FILES[#FILES - 3] == "SetupWelcome.lua" and FILES[#FILES - 2] == "SetupBars.lua"
-		and FILES[#FILES - 1] == "WhatsNewData.lua" and FILES[#FILES] == "WhatsNew.lua" and panelAt ~= nil and tail and plain and #FILES - panelAt >= 3
+		and TOC.core[1] == "Config.lua" and TOC.core[2] == "Core.lua" and TOC.core[#TOC.core - 5] == "Setup.lua" and TOC.core[#TOC.core - 4] == "SetupWalk.lua" and TOC.core[#TOC.core - 3] == "SetupWelcome.lua" and TOC.core[#TOC.core - 2] == "SetupBars.lua"
+		and TOC.core[#TOC.core - 1] == "WhatsNewData.lua" and TOC.core[#TOC.core] == "WhatsNew.lua" and panelAt ~= nil and tail and plain and #TOC.core - panelAt >= 3
 		and setupAt["SetupSteps.lua"] and setupAt["SetupDraw.lua"] and setupAt["SetupSteps.lua"] > panelAt and setupAt["SetupDraw.lua"] > panelAt,
 		table.concat(missing, ",") .. " " .. table.concat(twice, ",") .. " " .. table.concat(FILES, ","))
 	function TOC.lastCore()
@@ -12213,7 +12294,7 @@ end)
 TOC.guard(function()
 	local at = {}
 	for index, file in ipairs(FILES) do
-		at[file] = index
+		at[TOC.base(file)] = index
 	end
 	local placed = at["CursorTrail.lua"] and at["CursorTrail.lua"] + 1 == at["CursorRing.lua"] and at["SocialTint.lua"] == at["Windows.lua"] + 1
 		and at["WindowArt.lua"] == at["Items.lua"] + 1 and at["CharacterLook.lua"] == at["CharacterThorns.lua"] + 1 and at["UnitBand.lua"] == at["UnitTrail.lua"] + 1
@@ -12228,7 +12309,7 @@ TOC.guard(function()
 	local areas = map:match("\nAREAS = %[(.-)\n%]") or ""
 	local loaded, mapped = {}, {}
 	for _, name in ipairs({ "UnitBand", "CastDark", "WindowArt", "CharacterLook", "SocialTint", "CursorTrail", "HudTheme" }) do
-		if loadfile(ADDON_DIR .. "/" .. name .. ".lua") == nil then
+		if loadfile(TOC.path(name .. ".lua")) == nil then
 			loaded[#loaded + 1] = name
 		end
 		if not areas:find("%f[%w]" .. name .. "%f[%W]") then
@@ -20265,7 +20346,7 @@ TOC.guard(function()
 				if code:find("Settings%.SetValue") then
 					settings[#settings + 1] = file .. ":" .. number
 				end
-				local allowed = ALLOWED[file]
+				local allowed = ALLOWED[TOC.base(file)]
 				if code:find("SetCVar") and not (allowed == true or (type(allowed) == "table" and owner ~= nil and allowed[owner])) then
 					writers[#writers + 1] = file .. ":" .. number
 				end
@@ -23318,9 +23399,10 @@ do local PROBES = {
 	{ "fonts.titles", "Arial Narrow", held("fonts.titles"), "default/Game font", "arial/Arial Narrow", from = "Game font", world = { fontReturn = "true" } },
 	{ "chat.fadeOut", "As the game has it", held("chat.fadeOut"), "fast/Fast", "game/As the game has it", from = "Fast" },
 }
-	for _, list in ipairs({ { "nameplates.friendly", "general.healthFull", "general.healthHalf", "general.healthLow", "nameplates.healthByLeft", "nameplates.lowHealth", "nameplates.lowHealthAt", "nameplates.lowHealthColour", "nameplates.castTime", "resource.healthByLeft", "castbars.ownTime", "unitframes.combatIcon", "unitframes.playerPowerBar", "unitframes.targetPowerBar", "unitframes.focusPowerBar", "unitframes.petHappiness", "unitframes.petPowerBar", "unitframes.totPowerBar", "unitframes.partyPowerBar", "unitframes.partyRangeDim", "unitframes.partyRangeOpacity", "unitframes.bossPowerBar", "unitframes.raidRangeAlpha", "unitframes.raidRoleIcon", "unitframes.raidName", "unitframes.raidStatusText", "unitframes.healthByLeft", "unitframes.healPrediction", "unitframes.absorbShield", "unitframes.healAbsorb", "unitframes.leaderIcon", "unitframes.roleIcon", "unitframes.pvpIcon", "unitframes.raidMarker", "unitframes.deadText", "unitframes.totemTimer", "unitframes.totemSwipe", "chat.frameBorder", "chat.inputPlace", "chat.inputIdle", "chat.inputFocus", "chat.outline", "chat.shadow", "chat.history", "chat.fade", "chat.fadeAfter", "chat.tipOwn", "chat.tipBorder", "chat.unitBorder", "chat.nameClass", "chat.tipScale", "chat.tipTitleSize", "chat.tipTextSize", "chat.barHide", "chat.barHeight", "chat.combat", "chat.combatKey", "chat.ids", "chat.count", "fonts.enabled", "fonts.outline", "fonts.shadow", "fonts.size", "fonts.minimum", "nameplates.healthTexture", "nameplates.barWidth", "nameplates.dimAmount", "nameplates.healPrediction", "nameplates.absorbs", "nameplates.healAbsorbs", "nameplates.castTexture", "nameplates.raidMarker", "nameplates.raidMarkerSize", "nameplates.raidMarkerX", "nameplates.raidMarkerY", "nameplates.offscreenIcon", "nameplates.auraCrop", "nameplates.auraBorderOwn", "nameplates.auraBorderColour", "nameplates.auraTimers", "nameplates.auraStacks", "nameplates.auraOpacity", "nameplates.aurasWhen", "unitframes.playerPicture", "unitframes.playerLevel", "unitframes.restAnimation", "unitframes.playerHealthBy", "unitframes.targetPicture", "unitframes.targetLevel", "unitframes.targetHealthBy", "unitframes.focusPicture", "unitframes.focusLevel", "unitframes.focusHealthBy", "unitframes.petPicture", "unitframes.petHealthBy", "unitframes.totPicture", "unitframes.totHealthBy", "unitframes.partyPicture", "unitframes.partypetPicture", "unitframes.partyHealthBy", "unitframes.bossLevel", "unitframes.bossHealthBy", "unitframes.healthTexture", "unitframes.powerTexture", "unitframes.stripBrightness", "unitframes.auraCrop", "unitframes.auraTypeColours", "unitframes.auraCountSize", "unitframes.auraNumbers", "trackers.mark", "trackers.art", "trackers.artSize", "trackers.artAlpha", "trackers.artY", "trackers.glow", "enemycd.show", "enemycd.flash", "enemycd.sound", "enemycd.arenaBreak", "nameplates.colours", "nameplates.colourPlayers", "nameplates.targetBar", "nameplates.targetBarColour", "nameplates.threat", "nameplates.threatRole", "nameplates.threatGood", "nameplates.threatTransition", "nameplates.threatBad", "nameplates.hover", "nameplates.hoverColour", "nameplates.kindBorder", "nameplates.eliteColour", "nameplates.rareColour", "nameplates.bossColour", "nameplates.clickThroughFriendly", "nameplates.clickThroughEnemy", "nameplates.clickExtraX", "nameplates.clickExtraY", "nameplates.nameShow", "nameplates.nameColour", "nameplates.nameCustomColour", "nameplates.healthTextColour", "nameplates.healthTextWhen", "nameplates.healthFormat", "nameplates.castTextSize", "nameplates.castTextOutline", "nameplates.castTextColour", "nameplates.castIconSize", "nameplates.castSpark", "nameplates.castShield" }, {
+	for _, list in ipairs({ { "nameplates.friendly", "general.healthFull", "general.healthHalf", "general.healthLow", "nameplates.healthByLeft", "nameplates.lowHealth", "nameplates.lowHealthAt", "nameplates.lowHealthColour", "nameplates.castTime", "resource.healthByLeft", "castbars.ownTime", "unitframes.combatIcon", "unitframes.playerPowerBar", "unitframes.targetPowerBar", "unitframes.focusPowerBar", "unitframes.petHappiness", "unitframes.petPowerBar", "unitframes.totPowerBar", "unitframes.partyPowerBar", "unitframes.partyRangeDim", "unitframes.partyRangeOpacity", "unitframes.bossPowerBar", "unitframes.raidRangeAlpha", "unitframes.raidRoleIcon", "unitframes.raidName", "unitframes.raidStatusText", "unitframes.healthByLeft", "unitframes.healPrediction", "unitframes.absorbShield", "unitframes.healAbsorb", "unitframes.leaderIcon", "unitframes.roleIcon", "unitframes.pvpIcon", "unitframes.raidMarker", "unitframes.deadText", "unitframes.totemTimer", "unitframes.totemSwipe", "chat.frameBorder", "chat.inputPlace", "chat.inputIdle", "chat.inputFocus", "chat.outline", "chat.shadow", "chat.history", "chat.fade", "chat.fadeAfter", "chat.tipOwn", "chat.tipBorder", "chat.unitBorder", "chat.nameClass", "chat.tipScale", "chat.tipTitleSize", "chat.tipTextSize", "chat.barHide", "chat.barHeight", "chat.combat", "chat.combatKey", "chat.ids", "chat.count", "fonts.enabled", "fonts.outline", "fonts.shadow", "fonts.size", "fonts.minimum", "nameplates.healthTexture", "nameplates.barWidth", "nameplates.dimAmount", "nameplates.healPrediction", "nameplates.absorbs", "nameplates.healAbsorbs", "nameplates.castTexture", "nameplates.raidMarker", "nameplates.raidMarkerSize", "nameplates.raidMarkerX", "nameplates.raidMarkerY", "nameplates.offscreenIcon", "nameplates.auraCrop", "nameplates.auraBorderOwn", "nameplates.auraBorderColour", "nameplates.auraTimers", "nameplates.auraStacks", "nameplates.auraOpacity", "nameplates.aurasWhen", "unitframes.playerPicture", "unitframes.playerLevel", "unitframes.restAnimation", "unitframes.playerHealthBy", "unitframes.targetPicture", "unitframes.targetLevel", "unitframes.targetHealthBy", "unitframes.focusPicture", "unitframes.focusLevel", "unitframes.focusHealthBy", "unitframes.petPicture", "unitframes.petHealthBy", "unitframes.totPicture", "unitframes.totHealthBy", "unitframes.partyPicture", "unitframes.partypetPicture", "unitframes.partyHealthBy", "unitframes.bossLevel", "unitframes.bossHealthBy", "unitframes.healthTexture", "unitframes.powerTexture", "unitframes.stripBrightness", "unitframes.auraCrop", "unitframes.auraTypeColours", "unitframes.auraCountSize", "unitframes.auraNumbers", "trackers.mark", "trackers.art", "trackers.artSize", "trackers.artAlpha", "trackers.artX", "trackers.artY", "trackers.glow", "enemycd.show", "enemycd.flash", "enemycd.sound", "enemycd.arenaBreak", "nameplates.colours", "nameplates.colourPlayers", "nameplates.targetBar", "nameplates.targetBarColour", "nameplates.threat", "nameplates.threatRole", "nameplates.threatGood", "nameplates.threatTransition", "nameplates.threatBad", "nameplates.hover", "nameplates.hoverColour", "nameplates.kindBorder", "nameplates.eliteColour", "nameplates.rareColour", "nameplates.bossColour", "nameplates.clickThroughFriendly", "nameplates.clickThroughEnemy", "nameplates.clickExtraX", "nameplates.clickExtraY", "nameplates.nameShow", "nameplates.nameColour", "nameplates.nameCustomColour", "nameplates.healthTextColour", "nameplates.healthTextWhen", "nameplates.healthFormat", "nameplates.castTextSize", "nameplates.castTextOutline", "nameplates.castTextColour", "nameplates.castIconSize", "nameplates.castSpark", "nameplates.castShield" }, {
 		"castbars.flash", "castbars.interruptFar", "castbars.interruptStrip", "general.whatsNew", "general.sparkleStrength", "general.sparkleGlow", "general.sparkleGlowColour", "general.sparkleGlowSize",
-		"general.sparkleGlowSound", "general.cursorRingClass", "general.cursorRingShake", "general.lavaTimer", "general.lavaWidth", "general.lavaHeight", "general.lavaLead", "general.lavaFlash",
+		"general.sparkleGlowSound", "general.selfSparkle", "general.selfSparklePlace", "general.selfSparkleColour", "general.selfSparkleAmount", "general.selfSparkleSize",
+		"general.selfSparkleFit", "general.cursorRingClass", "general.cursorRingShake", "general.lavaTimer", "general.lavaWidth", "general.lavaHeight", "general.lavaLead", "general.lavaFlash",
 		"general.lavaSound", "general.lavaColour", "general.lavaJumpColour", "nameplates.lowHealthLine", "nameplates.threatFlash", "nameplates.threatRingPx", "nameplates.threatSlipping", "nameplates.threatSlipGrow",
 		"nameplates.threatSlipScale", "nameplates.threatSlipBack", "nameplates.targetFlash", "nameplates.targetMark", "nameplates.targetMarkColour", "nameplates.targetMarkGlow", "nameplates.targetArrows", "nameplates.targetArrowSize",
 		"nameplates.targetArrowsLow", "nameplates.targetArrowsMove", "nameplates.focusMark", "nameplates.overpower", "nameplates.overpowerSize", "nameplates.overpowerX", "nameplates.overpowerY", "nameplates.overpowerSwipe",
@@ -23502,6 +23584,9 @@ covered["general.questSparkle"] = true
 covered["swing.autoShot"], covered["swing.autoShotColour"] = true, true
 covered["actionbars.own"] = true
 covered["unitframes.totNameFit"] = true
+for _, path in ipairs({ "movers.follow", "movers.trackerOwn", "movers.trackerHeight", "movers.meterOwn", "movers.meterWidth", "movers.meterHeight", "barblock.petBar" }) do
+	covered[path] = true
+end
 for _, path in ipairs({ "ownbuffs.enabled", "ownbuffs.which", "ownbuffs.limit", "ownbuffs.trackers", "ownbuffs.time", "ownbuffs.size", "ownbuffs.tooltips", "ownbuffs.place", "ownbuffs.x", "ownbuffs.y" }) do
 	covered[path] = true
 end
@@ -23527,7 +23612,7 @@ end
 for _, path in ipairs({ "datapanels.enabled", "datapanels.top", "datapanels.top1", "datapanels.top2", "datapanels.top3", "datapanels.top4", "datapanels.top5", "datapanels.top6", "datapanels.bottom", "datapanels.bottom1", "datapanels.bottom2", "datapanels.bottom3", "datapanels.bottom4", "datapanels.bottom5", "datapanels.bottom6", "datapanels.font", "datapanels.textSize", "datapanels.background", "datapanels.tooltips", "datapanels.forgetGold", "windows.ilvlFlyout", "windows.ilvlInspect", "windows.ilvlCorner", "windows.durability" }) do
 	covered[path] = true
 end
-for _, path in ipairs({ "chat.webLinks", "chat.linkTips", "chat.classLine", "chat.idsWhen", "chat.enchantId", "chat.icons", "chat.targetLine",
+for _, path in ipairs({ "chat.webLinks", "chat.procRates", "chat.linkTips", "chat.classLine", "chat.idsWhen", "chat.enchantId", "chat.icons", "chat.targetLine",
 	"windows.boeMark", "windows.unusableTint", "windows.petFood", "fade.targetFrame", "fade.focusFrame", "fade.buffs", "fade.objectiveTracker",
 	"hud.errors", "hud.errorMana", "hud.errorPower", "hud.errorRange", "hud.errorFacing", "hud.errorReady", "hud.errorTarget", "hud.errorMoving",
 	"general.cursorRing", "general.cursorRingSize", "general.cursorRingColour", "unitframes.hitNumbers", "chat.compareShift" }) do
@@ -27088,7 +27173,7 @@ TOC.guard(function()
 		and TOC.wrgb(wraw(FW, frow.label).textColour) == "1.000,0.820,0.000" and wa(FW, frow.back) == 1 and wraw(FW, frow.value).text == "|cff19ff1936|r"
 		and wraw(FW, FB.title).text == "General" and TOC.charTint(FW, frow.row) == nil,
 		TOC.wrgb(wraw(FW, frow.label).textColour) .. " " .. g(wa(FW, frow.back)) .. " " .. tostring(wraw(FW, frow.value).text) .. " " .. tostring(wraw(FW, FB.title).text))
-	check("charlook: CharacterLook.lua compiles", loadfile(ADDON_DIR .. "/CharacterLook.lua") ~= nil)
+	check("charlook: CharacterLook.lua compiles", loadfile(TOC.path("CharacterLook.lua")) ~= nil)
 end)
 
 TOC.guard(function()
@@ -37580,7 +37665,7 @@ function FH.after(W, frame, name)
 	end
 	if FH.laterLine == nil then
 		local number = 0
-		for line in io.lines(ADDON_DIR .. "/UnitFrames.lua") do
+		for line in io.lines(TOC.path("UnitFrames.lua")) do
 			number = number + 1
 			if line == "function Later.run()" then
 				FH.laterLine = number
@@ -47487,7 +47572,7 @@ TOC.guard(function()
 end)
 
 TOC.guard(function()
-	local file = assert(io.open(ADDON_DIR .. "/Windows.lua", "rb"))
+	local file = assert(io.open(TOC.path("Windows.lua"), "rb"))
 	local source = file:read("*a")
 	file:close()
 	local UNMOVED = { ContainerFrameCombinedBags = true, GameMenuFrame = true, SettingsPanel = true, AddonList = true, LegacySystemFrame = true, ColorPickerFrame = true,
@@ -47933,7 +48018,7 @@ TOC.guard(function()
 	check("trackers place: the bottom of the row is 4 units above the top of the highest bar of the display, and the row is centred on it", near(by, 124, 1e-6) and near(bh2, 36) and near(bx + bw2 / 2, 960, 1e-6), g(bx) .. "," .. g(by))
 	check("trackers: no violation", allClean(B) and allClean(D) and allClean(S) and allClean(P) and allClean(R) and allClean(Q), problems(B) .. problems(D) .. problems(P))
 	local function compiles(name)
-		return loadfile(ADDON_DIR .. "/" .. name) ~= nil
+		return loadfile(TOC.path(name)) ~= nil
 	end
 	check("Movers.lua and Trackers.lua compile: their main chunks have at most 200 locals", compiles("Movers.lua") and compiles("Trackers.lua"))
 end)
@@ -67515,9 +67600,9 @@ function PT.runBuild()
 		check("toc: Panel.lua loads after Reload.lua and Options.lua, with the add-on compartment and icon lines",
 			(function()
 				local at = {}
-				for i, name in ipairs(FILES) do at[name] = i end
+				for i, name in ipairs(TOC.core) do at[name] = i end
 				local setupOnly = at["Panel.lua"] ~= nil
-				for i, name in ipairs(FILES) do
+				for i, name in ipairs(TOC.core) do
 					if at["Panel.lua"] and i > at["Panel.lua"] and not name:match("^Setup.*%.lua$") and not name:match("^Panel.+%.lua$") and not name:match("^WhatsNew.*%.lua$") then setupOnly = false end
 				end
 				return setupOnly and at["Panel.lua"] > at["Reload.lua"] and at["Panel.lua"] > at["Options.lua"]
@@ -69144,7 +69229,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1942 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1957 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69607,12 +69692,12 @@ function PT.runSearchProfiles()
 		PT.ns = nil
 	end)
 
-	PT.NEW_057 = { "general.giveBack", "killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size",
+	PT.NEW_KEPT = { "general.giveBack", "killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size",
 		"killflourish.sound", "trackers.classBuffs", "warlock.enabled", "warlock.dots", "warlock.spells", "warlock.earlier", "warlock.later", "warlock.lowTime", "warlock.size", "warlock.nightfall",
 		"warlock.debuffs", "warlock.marker", "warlock.plates", "warlock.skull", "warlock.shards", "warlock.shardsLow", "warlock.lifeTap", "warlock.lifeTapKeep", "warlock.lifeTapButtons",
 		"warlock.stones", "warlock.summons", "warlock.petKeys", "warlock.buttonSize", "warlock.summonSay", "warlock.summonWhisper", "windows.polestarSkin", "unitframes.groupGame",
 		"unitframes.raidLayout", "chat.who", "chat.whoShows", "chat.whoBnet", "chat.whoBnetColour", "chat.whoFriend", "chat.whoFriendColour", "chat.whoGuild", "chat.whoGuildColour",
-		"chat.whoGroup", "chat.whoGroupColour", "movers.leaveOthers" }
+		"chat.whoGroup", "chat.whoGroupColour", "movers.leaveOthers", "grouptools.ground", "chat.tabByWindow" }
 	function PT.keepNew(W, rows)
 		local data = W.ns.WhatsNewData
 		local oldest = data[#data]
@@ -69627,7 +69712,7 @@ function PT.runSearchProfiles()
 	TOC.guard(function()
 		local V = PT.world({ saved = { seenVersion = "0.5.56", options = { ["general.whatsNew"] = "off" } } })
 		local ns = V.ns
-		PT.keepNew(V, PT.NEW_057)
+		PT.keepNew(V, PT.NEW_KEPT)
 		ns.OpenPanel()
 		PT.ns = ns
 		local K = PT.goKit(V)
@@ -69662,8 +69747,8 @@ function PT.runSearchProfiles()
 				covered = covered or show ~= nil
 			end
 		end
-		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 17 and beside and overs == 5 and not covered
-			and #PT.byText(V, "Show me") == 17, shows .. " " .. overs)
+		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 25 and beside and overs == 5 and not covered
+			and #PT.byText(V, "Show me") == 25, shows .. " " .. overs)
 		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 1, tostring(clear) .. " " .. plays)
 		local ground = K.row("Ground markers  New", true)
 		PT.press(V, PT.control(ground))
@@ -69743,7 +69828,7 @@ function PT.runSearchProfiles()
 		local same0 = PT.world()
 		local first = PT.world({ firstStart = true })
 		check("new: a login at the same version and a new install save no newFrom", same0.env.FlatUIDB.newFrom == nil and (first.env.FlatUIDB == nil or first.env.FlatUIDB.newFrom == nil))
-		local again = PT.world(from("0.5.58", { saved = { newFrom = "0.5.55" } }))
+		local again = PT.world(from("0.5.62", { saved = { newFrom = "0.5.55" } }))
 		check("new: a second update while marks remain keeps the older from", again.env.FlatUIDB.newFrom == "0.5.55" and again.env.FlatUIDB.seenVersion == TOC.Version,
 			tostring(again.env.FlatUIDB.newFrom))
 
@@ -69765,9 +69850,9 @@ function PT.runSearchProfiles()
 			end
 			if data[index + 1] and not ns.WhatsNew.Newer(section.version, data[index + 1].version) then ordered = false end
 		end
-		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, windows.palette is in 0.5.60 and grouptools.ground in 0.5.58",
-			allSettings and ordered and #data == 6 and has("0.5.60", "windows.palette") and has("0.5.58", "grouptools.ground") and not has("0.5.58", "windows.palette"), joined(versions))
-		PT.keepNew(W, PT.NEW_057)
+		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, windows.palette is in 0.5.60 and general.selfSparkle in 0.5.64",
+			allSettings and ordered and #data == 6 and has("0.5.60", "windows.palette") and has("0.5.64", "general.selfSparkle") and not has("0.5.64", "windows.palette"), joined(versions))
+		PT.keepNew(W, PT.NEW_KEPT)
 
 		ns.OpenPanel()
 		PT.goPage(W, "chatText")
@@ -69802,7 +69887,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" or section.version == "0.5.64" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -69820,7 +69905,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" or section.version == "0.5.64" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -69837,7 +69922,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 125 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 140 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -70030,9 +70115,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "79 new settings")[1]
+		local link = PT.byText(H, "92 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 79 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 92 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -70041,19 +70126,19 @@ function PT.runSearchProfiles()
 		nns.WhatsNewData[#nns.WhatsNewData + 1] = old55()
 		quiet(N)
 		local labels = {}
-		for _, version in ipairs({ "0.5.58", "0.5.55", "0.5.50" }) do
+		for _, version in ipairs({ "0.5.64", "0.5.55", "0.5.50" }) do
 			nns.OpenWhatsNew(version)
 			N.flush()
 			labels[#labels + 1] = PT.plain(nns.WhatsNew.optionsLabel:GetText())
 		end
-		nns.OpenWhatsNew("0.5.58")
+		nns.OpenWhatsNew("0.5.64")
 		N.flush()
 		local optionsRaw = N.rawOf[nns.WhatsNew.options]
 		N.cursor = { PT.centre(N, nns.WhatsNew.options) }
 		PT.fire(optionsRaw, "OnMouseDown", "LeftButton")
 		PT.fire(optionsRaw, "OnMouseUp", "LeftButton")
-		check("new: What's new reads See the 2 new settings on 0.5.58, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.58",
-			joined(labels) == "See the 2 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.58",
+		check("new: What's new reads See the 15 new settings on 0.5.64, See the 2 updated settings on 0.5.55 and Open Flat UI's options on 0.5.50, and the first opens Search with #new 0.5.64",
+			joined(labels) == "See the 15 new settings, See the 2 updated settings, Open Flat UI's options" and PT.title(N) == "Search" and PT.searchBox(N).editText == "#new 0.5.64",
 			joined(labels))
 		N.out = {}
 		clean(N, "new settings, what's new button")
@@ -72019,7 +72104,7 @@ function PT.runTkEdit()
 		local ns = W.ns
 		local labels = { "Tracker", "Name", "On", "Spell IDs", "Shape", "Place", "Show", "Low at (charges)", "Low at (seconds left)", "When missing", "Sound when it drops", "Sound when it comes", "Sound when it stacks",
 			"Sound when it turns low", "Sound", "Colour",
-			"Icon size", "X offset", "Y offset", "Mark action buttons", "Order", "Own settings", "Remove this tracker" }
+			"Icon size", "X offset", "Y offset", "Art across", "Art height", "Mark action buttons", "Order", "Own settings", "Remove this tracker" }
 		local rows, shown = {}, {}
 		for _, r in ipairs(PT.shownRows(W)) do
 			rows[#rows + 1] = r.fonts[1].text
@@ -72280,7 +72365,7 @@ function PT.runTkEdit()
 			rows[#rows + 1] = r.fonts[1].text
 		end
 		check("tkedit: a row added with ns.TrackerEditorRow is after the template, once, with the label and the choices of the page", W.added[1] == true and W.added[2] == true and W.added[3] == false and W.added[4] == false
-			and rows[20] == "Mark action buttons" and rows[21] == "Tracker tooltips" and rows[22] == "Order" and #rows == 24 and T.shown(W, "Tracker tooltips") == "Out of combat only", table.concat(rows, "|"))
+			and rows[22] == "Mark action buttons" and rows[23] == "Tracker tooltips" and rows[24] == "Order" and #rows == 26 and T.shown(W, "Tracker tooltips") == "Out of combat only", table.concat(rows, "|"))
 		local picked = T.pick(W, "Tracker tooltips", "Off")
 		check("tkedit: a setting a tracker cannot hold of its own is not written, and the strip says why", picked and W.ns.TrackerOwn(1, "tooltips") == nil and W.ns.Get("trackers.tooltips") == "out"
 			and PT.strip(W) == "tooltips is not a setting of a tracker.", tostring(PT.strip(W)))
@@ -72730,7 +72815,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1939 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1954 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -72899,7 +72984,7 @@ function PT.runSetup()
 			end
 			return frame
 		end
-		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.58" } }) do
+		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.60" } }) do
 			pcall(W.ns[pair[1]], pair[2])
 		end
 		W.flush()
@@ -72929,7 +73014,7 @@ function PT.runSetup()
 		for _, fs in ipairs(titles) do
 			words[#words + 1] = tostring(fs.text) .. (TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" and " grey" or "")
 		end
-		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.58",
+		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.60",
 			table.concat(words, "|"))
 		check("own titles: no error or violation in those windows through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	end)
@@ -73251,7 +73336,7 @@ function PT.runSetup()
 		S.Set("nameplates.maxDistance", 20)
 		S.Set("unitframes.playerScale", 150)
 		SU.frame(W)
-		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1533 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
+		check("setup: a walk through every built step writing a value on each row puts a value in the draft for each", written == 1548 and S.draft.values["general.thickness"] ~= nil and S.draft.values["general.barTexture"] ~= nil
 			and S.draft.values["nameplates.maxDistance"] == 20, tostring(written))
 		check("setup: and the saved variables hold only the draft: the profiles, the positions, the character data and the profile of the character are as they were", SU.same(W.env.FlatUIDB, db, "setup")
 			and SU.same(W.env.FlatUICharDB, char) and W.env.FlatUIDB.profileOf[SU.CHARACTER] == nil)
@@ -73552,7 +73637,7 @@ function PT.runSetup()
 			end
 		end
 		check("setup report: every tip that names a reload need has the field, past the four that say what lasts through a reload, and the field is on no other row", #R.bad == 0, table.concat(R.bad, " | "))
-		check("setup report: the rows with the field are the 31 switches that take full effect after /reload and the 4 rows that apply after it", R.named == 35 and R.off == 31 and R.change == 4,
+		check("setup report: the rows with the field are the 31 switches that take full effect after /reload and the 6 rows that apply after it", R.named == 37 and R.off == 31 and R.change == 6,
 			R.named .. " " .. R.off .. " " .. R.change)
 	end)
 
@@ -73790,7 +73875,7 @@ function PT.runSetup()
 			end
 		end
 		W.au.unit.player.class = "SHAMAN"
-		check("setup: every drawn setting of every built step changes its drawing", drawn == 964 and #failed == 0, joined(failed) .. " " .. drawn)
+		check("setup: every drawn setting of every built step changes its drawing", drawn == 965 and #failed == 0, joined(failed) .. " " .. drawn)
 		clean(W, "setup drawings")
 	end)
 
@@ -74547,7 +74632,7 @@ function PT.runSetup()
 					threat = threat and path ~= "nameplates.threat" and path ~= "nameplates.threatRole" and path ~= "chat.combat"
 				end
 			end
-			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 600 and #W.errors == 0, tostring(count))
+			check("setup profiles: every value passes the check of S.Presets, so nothing is dropped, and no error is reported", same and count == 603 and #W.errors == 0, tostring(count))
 			check("setup profiles: no value equals its setting's default, outside Jon Default", defaults)
 			check("setup profiles: every value of Jon Default is its setting's default, as Jon Default is the baseline of every setting", base)
 			check("setup profiles: no profile sets Custom scale, Pixel-perfect scale, Pixels per unit, a setup row or a setting the game holds, nor a bar block row unless it has blocks", banned)
@@ -75271,14 +75356,14 @@ function PT.runSetup()
 			end
 			check("hidden look, first login of Xx Nikkibreanne with no settings: the welcome screen is not shown", not OWN.welcomeShown(W))
 			check("hidden look, first login: the profile Starcaller is in use with the look's values", W.ns.Profile() == "Starcaller" and db.profileOf["Xx Nikkibreanne - Realm"] == "Starcaller" and same)
-			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 43, tostring(count))
+			check("hidden look, first login: its frame positions are the look's, fitted to this screen", spots and count == 44, tostring(count))
 			local warlockSpots = saved ~= nil
 			for _, frame in ipairs({ "FlatUIWarlockDots", "FlatUIWarlockShards", "FlatUIWarlockLifeTap", "FlatUIWarlockStones", "FlatUIWarlockSummons", "FlatUIWarlockPet", "FlatUIWarlockDebuffs" }) do
 				local got, want = saved and saved.movers[frame], fitted[frame]
 				warlockSpots = warlockSpots and got ~= nil and want ~= nil and got.point == "BOTTOM" and near(got.x, want.x, 1e-6) and near(got.y, want.y, 1e-6)
 			end
 			check("hidden look, first login: the DoT priority, shard count, Life Tap, stones, summons, demon abilities and debuffs spots are the look's",
-				warlockSpots and near(fitted.FlatUIWarlockDots.y, 321, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
+				warlockSpots and near(fitted.FlatUIWarlockDots.y, 330.1, 1e-6) and saved.movers.MultiBarLeft == nil and saved.movers.FlatUIHitTable == nil and W.ns.Get("hud.hitTable") == "off")
 			check("hidden look, first login: chat has exactly the welcome back line, once", OWN.told(W, OWN.LINE) == 1 and #W.out == 1, table.concat(W.out, " | "))
 			check("hidden look, first login: /flatui status says it is in use", OWN.statusLine(W) == "Starcaller: in use.", OWN.statusLine(W))
 			local again = OWN.world("Xx Nikkibreanne - Realm", { saved = SU.deep(db), char = SU.deep(W.env.FlatUICharDB) })
@@ -75325,7 +75410,7 @@ function PT.runSetup()
 				OWN.has(W, CARD) and tap(W, "Use it", true) ~= nil and tap(W, "Not now", true) ~= nil and #W.out == 0 and W.ns.Profile() == "Default", table.concat(W.out, " | "))
 			tap(W, "Not now")
 			check("hidden look, Not now: the card goes, the character is marked, chat points at /flatui profiles and the tile stays there",
-				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 7 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
+				not OWN.has(W, CARD) and W.env.FlatUICharDB.ownLookSeen == 8 and OWN.told(W, "Flat UI: your own look stays in /flatui profiles.") == 1
 				and W.ns.Profile() == "Default" and OWN.lists(W):find("profiles", 1, true) ~= nil, tostring(W.env.FlatUICharDB.ownLookSeen))
 			local again = OWN.world(key, { saved = SU.deep(W.env.FlatUIDB), char = SU.deep(W.env.FlatUICharDB) })
 			again.advance(3)
@@ -75343,9 +75428,9 @@ function PT.runSetup()
 				same = same and U.ns.Get(path) == value
 			end
 			check("hidden look, Use it: the card goes and Starcaller is made and in use with the look's values, as from its tile",
-				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 7 and OWN.told(U, "Flat UI: using Starcaller.") == 1
+				not OWN.has(U, CARD) and U.ns.Profile() == "Starcaller" and same and U.env.FlatUICharDB.ownLookSeen == 8 and OWN.told(U, "Flat UI: using Starcaller.") == 1
 				and U.env.FlatUICharDB.setupOffered == true, table.concat(U.out, " | "))
-			check("hidden look: the theme, fonts, faded experience bar, no clock, the target of target shown, half pet, a name row kept for the target, the fine calm cursor ring and the tracker background",
+			check("hidden look: the theme, fonts, faded experience bar, no clock, the target of target shown, half pet, the name row on but no name on the player or, through Mirror, the target, the fine calm cursor ring and the tracker background",
 				U.ns.Get("windows.theme") == "dark" and U.ns.Get("unitframes.nameFace") == "arial" and U.ns.Get("unitframes.barTextFace") == "arial"
 				and U.ns.Get("general.cursorRing") == "always" and U.ns.Get("general.cursorRingShake") == false and U.ns.Get("general.cursorRingCast") == false
 				and U.ns.Get("general.cursorRingGcd") == false and U.ns.Get("hud.trackerPanel") == true
@@ -75362,7 +75447,7 @@ function PT.runSetup()
 			local stored = O.env.FlatUIDB.profiles.Starcaller
 			check("hidden look, a Starcaller profile from an older version: the card shows and Use it brings the look's new values and positions, keeping a value of its own",
 				shown and not OWN.has(O, CARD) and O.ns.Profile() == "Starcaller" and #O.ns.Profiles() == 2 and O.ns.Get("unitframes.strip") == true and O.ns.Get("unitframes.petSizePct") == 50
-				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 7,
+				and O.ns.Get("windows.theme") == "dark" and O.ns.Get("chat.opacity") == 40 and stored.movers.PlayerCastingBarFrame ~= nil and O.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(shown) .. " " .. tostring(O.ns.Get("unitframes.strip")) .. " " .. tostring(O.ns.Get("chat.opacity")))
 			local flat = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "flat", ["chat.opacity"] = 40 }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
 			local T = OWN.world(key, { saved = flat, char = { profile = "Starcaller", setupOffered = true, ownLookSeen = 3 } })
@@ -75371,7 +75456,7 @@ function PT.runSetup()
 			tap(T, "Use it")
 			T.advance(1)
 			check("hidden look, a Starcaller profile seen at version 3 with the Flat theme: the card shows and Use it gives it the dark theme",
-				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 7,
+				offered and not OWN.has(T, CARD) and T.ns.Profile() == "Starcaller" and T.ns.Get("windows.theme") == "dark" and T.ns.Get("chat.opacity") == 40 and T.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(offered) .. " " .. tostring(T.ns.Get("windows.theme")))
 			local four = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["barblock.bars1"] = "main,bar2", ["barblock.perRow"] = "4",
 				["barblock.size"] = 70, ["hide.bar3"] = true }, movers = {} } }, profileOf = { [key] = "Starcaller" } }
@@ -75382,7 +75467,7 @@ function PT.runSetup()
 			B4.advance(1)
 			check("hidden look, a Starcaller profile seen at version 4 with the small four-a-row bars: the card shows and Use it gives one row of twelve at size 70, with bar 3 in the block and shown",
 				asked and B4.ns.Get("barblock.bars1") == "main,bar2,bar3" and B4.ns.Get("barblock.perRow") == "12" and B4.ns.Get("barblock.size") == 70 and B4.ns.Get("hide.bar3") == false
-				and B4.env.FlatUICharDB.ownLookSeen == 7,
+				and B4.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(asked) .. " " .. tostring(B4.ns.Get("barblock.bars1")) .. " " .. tostring(B4.ns.Get("barblock.perRow")) .. " " .. tostring(B4.ns.Get("barblock.size")))
 			local fiveSpots = { PlayerFrame = { point = "BOTTOM", x = -312, y = 208, scale = 1.8 }, TargetFrame = { point = "BOTTOM", x = 312, y = 208, scale = 1.8 },
 				FlatUIBarBlock = { point = "BOTTOM", x = 0, y = 60 }, MultiBarLeft = { point = "RIGHT", x = -42, y = 0, scale = 0.7 } }
@@ -75394,9 +75479,9 @@ function PT.runSetup()
 			tap(V5, "Use it")
 			V5.advance(1)
 			local moved = V5.env.FlatUIDB.profiles.Starcaller.movers
-			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -323, 93 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 7",
-				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -323, 1e-6) and near(moved.PlayerFrame.y, 93, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
-				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 7,
+			check("hidden look, a Starcaller profile seen at version 5 with the version 5 spots: the card shows and Use it moves the player frame to BOTTOM -394, 98.1 at 2.0, adds the DoT priority spot, hides bar 5 and marks version 8",
+				card5 and moved.PlayerFrame.point == "BOTTOM" and near(moved.PlayerFrame.x, -394, 1e-6) and near(moved.PlayerFrame.y, 98.1, 1e-6) and near(moved.PlayerFrame.scale, 2, 1e-6)
+				and moved.FlatUIWarlockDots ~= nil and V5.ns.Get("hide.bar5") == true and V5.ns.Get("barblock.size") == 70 and V5.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(card5) .. " " .. tostring(moved.PlayerFrame.x) .. " " .. tostring(moved.PlayerFrame.y))
 			local mine = SU.deep(fiveSpots)
 			mine.PlayerFrame = { point = "BOTTOM", x = -400, y = 150, scale = 1.5 }
@@ -75407,7 +75492,7 @@ function PT.runSetup()
 			V6.advance(1)
 			local kept = V6.env.FlatUIDB.profiles.Starcaller.movers
 			check("hidden look, a Starcaller profile whose player frame they moved themselves: Use it keeps their spot and still moves the bar block",
-				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 59, 1e-6),
+				near(kept.PlayerFrame.x, -400, 1e-6) and near(kept.PlayerFrame.y, 150, 1e-6) and near(kept.PlayerFrame.scale, 1.5, 1e-6) and near(kept.FlatUIBarBlock.y, 45.6, 1e-6),
 				tostring(kept.PlayerFrame.x) .. " " .. tostring(kept.FlatUIBarBlock.y))
 			local fiveLook = { profiles = { Default = { options = {}, movers = {} }, Starcaller = { options = { ["windows.theme"] = "dark", ["unitframes.portraitStyle"] = "none" },
 				movers = { PlayerCastingBarFrame = { point = "BOTTOM", x = 0, y = 336 } } } }, profileOf = { [key] = "Starcaller" } }
@@ -75416,9 +75501,9 @@ function PT.runSetup()
 			tap(V55, "Use it")
 			V55.advance(1)
 			local bar5 = V55.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
-			check("hidden look, a Starcaller profile seen at version 5 with that version's portrait style and cast bar spot: Use it gives the face portrait and the cast bar at BOTTOM 30, 265 at 2.0",
-				V55.ns.Get("unitframes.portraitStyle") == "picture" and bar5 ~= nil and bar5.point == "BOTTOM" and near(bar5.x, 30, 1e-6) and near(bar5.y, 265, 1e-6) and near(bar5.scale, 2.0, 1e-6)
-				and V55.env.FlatUICharDB.ownLookSeen == 7,
+			check("hidden look, a Starcaller profile seen at version 5 with that version's portrait style and cast bar spot: Use it gives the face portrait and the cast bar at BOTTOM 30, 252.1 at 2.0",
+				V55.ns.Get("unitframes.portraitStyle") == "picture" and bar5 ~= nil and bar5.point == "BOTTOM" and near(bar5.x, 30, 1e-6) and near(bar5.y, 252.1, 1e-6) and near(bar5.scale, 2.0, 1e-6)
+				and V55.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(V55.ns.Get("unitframes.portraitStyle")) .. " " .. tostring(bar5 and bar5.x) .. " " .. tostring(bar5 and bar5.y) .. " " .. tostring(bar5 and bar5.scale))
 			local sixOptions = { ["windows.theme"] = "dark", ["unitframes.barTextOutline"] = "thin", ["unitframes.playerHealthText"] = "cur", ["unitframes.targetHealthText"] = "pct",
 				["unitframes.targetHealthBy"] = "reaction", ["unitframes.portraitStyle"] = "icon", ["castbars.playerWidth"] = 266, ["combattext.petLowColour"] = "ffff3333",
@@ -75432,12 +75517,12 @@ function PT.runSetup()
 			V7.advance(1)
 			local cast = V7.env.FlatUIDB.profiles.Starcaller.movers.PlayerCastingBarFrame
 			local G7 = V7.ns.Get
-			check("hidden look, a Starcaller profile seen at version 6: the card shows and Use it brings the thick bar text, value and percent, the class band, the face portrait, the full numbers, the hero cast bar at BOTTOM 30, 265 at 2.0 with the target bar size, the pet alert colour and the calm ring, and marks version 7",
+			check("hidden look, a Starcaller profile seen at version 6: the card shows and Use it brings the thick bar text, value and percent, the class band, the face portrait, the full numbers, the hero cast bar at BOTTOM 30, 252.1 at 2.0 with the target bar size, the pet alert colour and the calm ring, and marks version 8",
 				card7 and G7("unitframes.barTextOutline") == "thick" and G7("unitframes.playerHealthText") == "curpct" and G7("unitframes.targetHealthBy") == "class"
 				and G7("unitframes.portraitStyle") == "picture" and G7("unitframes.numberStyle") == "full" and G7("castbars.playerMatch") == "own" and G7("castbars.playerWidth") == 400
 				and G7("castbars.playerHeight") == 26 and G7("castbars.targetSize") == true and G7("castbars.targetWidth") == 87 and G7("castbars.targetHeight") == 18
 				and G7("combattext.petLowColour") == "ffff6b6b" and G7("general.cursorRing") == "always" and G7("hud.trackerPanel") == true
-				and cast ~= nil and cast.point == "BOTTOM" and near(cast.x, 30, 1e-6) and near(cast.y, 265, 1e-6) and near(cast.scale, 2.0, 1e-6) and V7.env.FlatUICharDB.ownLookSeen == 7,
+				and cast ~= nil and cast.point == "BOTTOM" and near(cast.x, 30, 1e-6) and near(cast.y, 252.1, 1e-6) and near(cast.scale, 2.0, 1e-6) and V7.env.FlatUICharDB.ownLookSeen == 8,
 				tostring(card7) .. " " .. tostring(G7("unitframes.barTextOutline")) .. " " .. tostring(cast and cast.x) .. " " .. tostring(cast and cast.scale))
 			check("hidden look, a Starcaller profile seen at version 6: Use it keeps the target health text and pet missing colour they chose themselves",
 				G7("unitframes.targetHealthText") == "pct" and G7("combattext.petMissingColour") == "ff33ccff", tostring(G7("unitframes.targetHealthText")) .. " " .. tostring(G7("combattext.petMissingColour")))
@@ -75604,14 +75689,14 @@ function PT.runSetup()
 			local spots = B.env.FlatUIDB.profiles.Starcaller.movers
 			local block, player, right = spots.FlatUIBarBlock, spots.PlayerFrame, spots.MultiBarRight
 			check("hidden look, Use it on a Starcaller profile at Custom scale 100: the scale is kept, and the positions it adds are fitted to it with the frame sizes, so each keeps its share of the screen",
-				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 35.4, 1e-6)
-				and player ~= nil and near(player.y, 55.8, 1e-6) and near(player.scale, 1.2, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
+				used and B.ns.Profile() == "Starcaller" and B.ns.Get("general.scale") == 100 and B.ns.Get("general.scaleBelow") == false and block ~= nil and near(block.y, 27.36, 1e-6)
+				and player ~= nil and near(player.y, 58.86, 1e-6) and near(player.scale, 1.2, 1e-6) and right ~= nil and near(right.scale, 0.5, 1e-6),
 				tostring(block and block.y) .. " " .. tostring(player and player.y) .. " " .. tostring(player and player.scale) .. " " .. tostring(right and right.scale))
 			local D = OWN.world(key, older({ ["chat.opacity"] = 40 }))
 			local again = use(D)
 			local same = D.env.FlatUIDB.profiles.Starcaller.movers
 			check("hidden look, Use it on a Starcaller profile at the default scale: the positions and sizes it adds are the look's own",
-				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 59, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 93, 1e-6)
+				again and same.FlatUIBarBlock ~= nil and near(same.FlatUIBarBlock.y, 45.6, 1e-6) and same.PlayerFrame ~= nil and near(same.PlayerFrame.y, 98.1, 1e-6)
 				and near(same.PlayerFrame.scale, 2.0, 1e-6) and same.PetActionBar ~= nil and near(same.PetActionBar.scale, 0.7, 1e-6) and same.MultiBarLeft == nil,
 				tostring(same.FlatUIBarBlock and same.FlatUIBarBlock.y) .. " " .. tostring(same.PlayerFrame and same.PlayerFrame.scale))
 		end
@@ -75708,8 +75793,8 @@ function PT.runSetup()
 			L.fire("PLAYER_LOGOUT")
 			local first = L.sets[1]
 			check("hidden look, a later login already using Starcaller with action bars 4 and 5 off: bar 4 is turned on once, at the next reload, with no card, and the character is marked",
-				use ~= nil and marked == 7 and L.ns.Profile() == "Starcaller" and queuedL == 0 and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
-				and L.env.FlatUICharDB.ownLookBars == 7 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
+				use ~= nil and marked == 8 and L.ns.Profile() == "Starcaller" and queuedL == 0 and #L.sets == 1 and first[3] == true and first[4] == false and first[5] == false and OWN.told(L, SAID) == 1
+				and L.env.FlatUICharDB.ownLookBars == 8 and not OWN.has(L, "Use it"), tostring(marked) .. " " .. #L.sets .. " " .. table.concat(L.out, " | "))
 			local R = world(key, { saved = SU.deep(L.env.FlatUIDB), char = SU.deep(L.env.FlatUICharDB) })
 			R.advance(3)
 			R.fire("SETTINGS_LOADED")
@@ -75747,7 +75832,7 @@ function PT.runSetup()
 			end
 			check("hidden look with MoveAnything: Starcaller is made without the spots of the frames that addon places for them, and keeps the rest",
 				W.ns.Profile() == "Starcaller" and movers.PlayerFrame == nil and movers.MultiBarLeft == nil and movers.BuffFrame == nil and movers.TargetFrame ~= nil
-				and movers.MultiBarRight ~= nil and count == 41 and #W.errors == 0, tostring(count) .. " " .. table.concat(W.errors, " | "))
+				and movers.MultiBarRight ~= nil and count == 42 and #W.errors == 0, tostring(count) .. " " .. table.concat(W.errors, " | "))
 			local own = W.ns.Setup.OwnPreset()
 			check("hidden look with MoveAnything: the look just made is not counted as behind for the spots that addon places, so no card offers it again",
 				own ~= nil and W.ns.Setup.Stale(own, "Starcaller") == false, tostring(own and W.ns.Setup.Stale(own, "Starcaller")))
@@ -79906,12 +79991,29 @@ TOC.guard(function()
 		local W = TK.up({ list = { TK.shield() } })
 		check("trackers: the module is registered after the cooldowns, with its page, and counts what it shows", has(W.status(), "\nCooldowns: on, 0 styled\nTrackers: on, 1 shown\nDefensives on you: on\n")
 			and has(W.status(), "\nParty cooldowns: on\nEnemy cooldowns: on\nWindows:"), W.status())
-		check("trackers merge: Trackers.lua and TrackerSlots.lua load after Cooldowns.lua and before Windows.lua", (function()
-			local at = {}
+		check("trackers merge: CooldownLooks.lua loads right after Cooldowns.lua and TrackerSlots.lua two files after Trackers.lua; ClassData.lua is a core file, so it loads before every module addon; FlatUI_ActionBars, which holds ButtonStates.lua, loads before FlatUI_Cooldowns, and FlatUI_Cooldowns before FlatUI_Trackers; FlatUI_Bags lists FlatUI_Windows as an optional dependency, so FlatUI_Windows loads before FlatUI_Bags, and both before FlatUI_Cooldowns; the modules keep the order cooldowns, trackers, windows", (function()
+			local at, addon = {}, {}
 			for i, name in ipairs(FILES) do
-				at[name] = i
+				at[TOC.base(name)] = i
 			end
-			return at["Cooldowns.lua"] ~= nil and at["CooldownLooks.lua"] == at["Cooldowns.lua"] + 1 and at["ButtonStates.lua"] == at["CooldownLooks.lua"] + 1 and at["ClassData.lua"] == at["ButtonStates.lua"] + 1 and at["Trackers.lua"] == at["ClassData.lua"] + 1 and at["TrackerSlots.lua"] == at["Trackers.lua"] + 2 and at["Windows.lua"] ~= nil and at["Windows.lua"] > at["TrackerSlots.lua"]
+			for i, dir in ipairs(TOC.addons) do
+				addon[dir] = i
+			end
+			local function before(a, b)
+				return a ~= nil and b ~= nil and a < b
+			end
+			local handle = io.open(TOC.tocOf("Bags.lua"), "rb")
+			local bags = handle and handle:read("*a") or ""
+			if handle then
+				handle:close()
+			end
+			return at["Cooldowns.lua"] ~= nil and at["CooldownLooks.lua"] == at["Cooldowns.lua"] + 1 and at["Trackers.lua"] ~= nil and at["TrackerSlots.lua"] == at["Trackers.lua"] + 2
+				and TOC.dirOf["ClassData.lua"] == nil and before(at["ClassData.lua"], #TOC.core + 1)
+				and TOC.dirOf["ButtonStates.lua"] == "FlatUI_ActionBars" and TOC.dirOf["Cooldowns.lua"] == "FlatUI_Cooldowns" and TOC.dirOf["Trackers.lua"] == "FlatUI_Trackers"
+				and before(addon.FlatUI_ActionBars, addon.FlatUI_Cooldowns) and before(addon.FlatUI_Cooldowns, addon.FlatUI_Trackers) and before(at["ButtonStates.lua"], at["Cooldowns.lua"]) and before(at["CooldownLooks.lua"], at["Trackers.lua"])
+				and TOC.dirOf["Windows.lua"] == "FlatUI_Windows" and TOC.dirOf["Bags.lua"] == "FlatUI_Bags" and ("\n" .. bags):find("\n## OptionalDeps:[^\r\n]*FlatUI_Windows") ~= nil
+				and before(addon.FlatUI_Windows, addon.FlatUI_Bags) and before(addon.FlatUI_Bags, addon.FlatUI_Cooldowns) and before(at["Windows.lua"], at["Cooldowns.lua"])
+				and TOC.inOrder(W.ns.MODULE_ORDER, { "cooldowns", "trackers", "windows" })
 		end)())
 		check("trackers merge: the page follows Cooldowns and is labelled Trackers", (function()
 			local at = {}
@@ -79930,14 +80032,14 @@ TOC.guard(function()
 		check("trackers: no violation, no error", TK.ok(W), TK.why(W))
 		local none = 0
 		for _, f in ipairs(W.addonFrames) do
-			if f.onUpdate and debug.getinfo(f.onUpdate, "S").short_src:find("FlatUI/Tracker", 1, true) then
+			if f.onUpdate and TOC.base(debug.getinfo(f.onUpdate, "S").short_src):find("^Tracker") then
 				none = none + 1
 			end
 		end
 		check("trackers: no frame of the trackers has an OnUpdate script", none == 0, none)
 		local watcher
 		for _, f in ipairs(W.eventFrames) do
-			if f.unitEvents and f.unitEvents.UNIT_AURA and f.script and debug.getinfo(f.script, "S").short_src == "FlatUI/Trackers.lua" then
+			if f.unitEvents and f.unitEvents.UNIT_AURA and f.script and TOC.base(debug.getinfo(f.script, "S").short_src) == "Trackers.lua" then
 				watcher = f
 			end
 		end
@@ -81360,7 +81462,7 @@ TOC.guard(function()
 			local n = 0
 			for _, t in ipairs(W.timers) do
 				local info = type(t.fn) == "function" and debug.getinfo(t.fn, "S")
-				if info and info.short_src:find("FlatUI/Track", 1, true) then
+				if info and TOC.base(info.short_src):find("^Track") then
 					n = n + 1
 				end
 			end
@@ -81369,7 +81471,7 @@ TOC.guard(function()
 		function TK.own(f)
 			local fn = f.script or (f.scripts and f.scripts.OnEvent)
 			local info = type(fn) == "function" and debug.getinfo(fn, "S")
-			return info and info.short_src:find("FlatUI/Track", 1, true) ~= nil or false
+			return info and TOC.base(info.short_src):find("^Track") ~= nil or false
 		end
 		function TK.flash(r)
 			return type(r.color) == "table" and near(r.color[1], 0.3, 1e-3) and near(r.color[2], 0.85, 1e-3) and near(r.color[3], 0.4, 1e-3)
@@ -83202,7 +83304,7 @@ TOC.guard(function()
 		end
 
 		local function read(name)
-			local handle = assert(io.open(ADDON_DIR .. "/" .. name, "rb"))
+			local handle = assert(io.open(TOC.path(name), "rb"))
 			local text = handle:read("*a")
 			handle:close()
 			return text
@@ -83639,15 +83741,15 @@ TOC.guard(function()
 			W.au.hidden = false
 			return #W.violations == before
 		end)())
-		check("the main chunk of TrackerSlots.lua compiles, so it has at most 200 locals and 60 upvalues in each function", loadfile(ADDON_DIR .. "/TrackerSlots.lua") ~= nil)
+		check("the main chunk of TrackerSlots.lua compiles, so it has at most 200 locals and 60 upvalues in each function", loadfile(TOC.path("TrackerSlots.lua")) ~= nil)
 		check("the TOC loads TrackerSlots.lua after Trackers.lua, and the page has the row", (function()
 			local at
 			for i, file in ipairs(FILES) do
-				if file == "Trackers.lua" then
+				if TOC.base(file) == "Trackers.lua" then
 					at = i
 				end
 			end
-			if FILES[at + 2] ~= "TrackerSlots.lua" then
+			if TOC.base(FILES[at + 2]) ~= "TrackerSlots.lua" then
 				return false
 			end
 			local page
@@ -84397,7 +84499,7 @@ TOC.guard(function()
 			check("tkweapon: TrackerKinds.lua is loaded after TrackerShapes.lua", (function()
 				local at = {}
 				for i, name in ipairs(FILES) do
-					at[name] = i
+					at[TOC.base(name)] = i
 				end
 				return at["TrackerKinds.lua"] == at["TrackerShapes.lua"] + 1
 			end)())
@@ -85324,7 +85426,7 @@ TOC.guard(function()
 			S.flush()
 			TK.step(S, 0.3)
 			check("tktotem: the game's own icons are given the buff trackers alone", slots.has("Sync:1") and not slots.has("Sync:2") and not slots.has("Sync:3"), table.concat(slots.calls, ","))
-			check("tktotem: the two files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerKinds.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil)
+			check("tktotem: the two files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerKinds.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil)
 		end
 	end)
 
@@ -85902,7 +86004,7 @@ TOC.guard(function()
 			check("tkshare: a line with nothing to go by does not use a place of the 40", S.H.slash("tracker import " .. S.H.ns.PackText("FlatUIT1:", { "item|items=l|name=sBroken", "ammo|low=n5" })) == "Imported 1 tracker." and #TK.list(S.H) == 40 and TK.list(S.H)[40].kind == "ammo", #TK.list(S.H))
 			check("tkshare: the help lines name export and import", S.A.slash("tracker help"):find("/flatui tracker export - opens Share", 1, true) ~= nil and S.A.slash("tracker help"):find("/flatui tracker import - opens Share", 1, true) ~= nil)
 			check("tkshare: no violation after the odd texts", TK.ok(S.W) and TK.ok(S.F) and TK.ok(S.E), TK.why(S.W))
-			check("tkshare: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerShare.lua") ~= nil and loadfile(ADDON_DIR .. "/Core.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil)
+			check("tkshare: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerShare.lua")) ~= nil and loadfile(ADDON_DIR .. "/Core.lua") ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil)
 			check("tkshare: a profile text still round trips through the shared packing", (function()
 				local P = S.up({})
 				P.ns.Set("trackers.low", 7)
@@ -85937,7 +86039,7 @@ TOC.guard(function()
 			S.flush()
 			TK.step(S, 0.3)
 			check("tkitem: the game's own icons are given the buff trackers alone", slots.has("Sync:1") and not slots.has("Sync:2") and not slots.has("Sync:5"), table.concat(slots.calls, ","))
-			check("tkitem: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerKinds.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil and loadfile(ADDON_DIR .. "/Config.lua") ~= nil)
+			check("tkitem: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerKinds.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil and loadfile(ADDON_DIR .. "/Config.lua") ~= nil)
 			local D = TK.up({ list = { { id = "unk001", kind = "mark", later = { 1 } }, Q.item() } })
 			check("tkitem: a kind no build here knows stays in the saved list untouched", D.env.FlatUICharDB.trackers[1].kind == "mark" and D.env.FlatUICharDB.trackers[1].later[1] == 1 and #D.ns.TrackerPicked() == 1)
 		end
@@ -86585,7 +86687,7 @@ TOC.guard(function()
 			check("tkdebuff: a client without IsSpellHarmful lists none", table.concat(N.menu("trackers.addDebuff"), ",") == "Choose a spell")
 		end
 		do
-			check("tkdebuff: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerKinds.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil and loadfile(ADDON_DIR .. "/TrackerSlots.lua") ~= nil)
+			check("tkdebuff: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerKinds.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil and loadfile(TOC.path("TrackerSlots.lua")) ~= nil)
 		end
 	end)
 
@@ -86793,10 +86895,10 @@ TOC.guard(function()
 			local W = up({ list = { TK.shield() }, options = on() })
 			check("tksound: the session probe is still there and says its own line", has(W.slash("tracker check sound"), "on for 3 spell IDs, until /reload.") and TK.ok(W), TK.why(W))
 		end
-		check("tksound: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerSound.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil)
+		check("tksound: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerSound.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil)
 		check("tksound: the TOC loads TrackerSound.lua right after Trackers.lua", (function()
 			local prior
-			for line in io.lines(ADDON_DIR .. "/FlatUI.toc") do
+			for line in io.lines(TOC.tocOf("TrackerSound.lua")) do
 				if line == "TrackerSound.lua" then
 					return prior == "Trackers.lua"
 				end
@@ -90637,17 +90739,40 @@ TOC.guard(function()
 		local help = K.slash("help")
 		return has(help, "/flatui check - what the game shows and hides where you stand") and has(help, "/flatui check last - the lines of the last check") and has(help, "/flatui test icons - three sample icons for Defensives on you, for 8 seconds")
 	end)())
-	check("defensives: the module is in the order of the modules after the trackers, with its page, and its TOC files load after TrackerSlots.lua and before Windows.lua in their order", (function()
-		local at = {}
+	check("defensives: the module is in the order of the modules after the trackers, with its page; CooldownData.lua, IconRow.lua and Tracking.lua load in a row among the core files, so before TrackerSlots.lua of FlatUI_Trackers; Defensives.lua of FlatUI_DefensivesOnYou loads right after FlatUI_DefensivesOnYou.lua, after the core files, and its module holds the core's Tracking and test mode tables; it loads before TrackerSlots.lua, as FlatUI_DefensivesOnYou comes before FlatUI_Trackers, and test mode lists Defensives on you before Trackers; Windows.lua of FlatUI_Windows loads before it when FlatUI_Bags is installed, as FlatUI_Windows then comes before FlatUI_Bags and FlatUI_Bags before FlatUI_DefensivesOnYou, and after it otherwise, as FlatUI_DefensivesOnYou then comes before FlatUI_Windows", (function()
+		local at, addon, testAt = {}, {}, {}
 		for i, file in ipairs(FILES) do
-			at[file] = i
+			at[TOC.base(file)] = i
 		end
+		for i, dir in ipairs(TOC.addons) do
+			addon[dir] = i
+		end
+		local function upvalueOf(fn, name)
+			for index = 1, 60 do
+				local key, value = debug.getupvalue(fn, index)
+				if key == nil or key == name then
+					return value
+				end
+			end
+		end
+		local function before(a, b)
+			return a ~= nil and b ~= nil and a < b
+		end
+		for i, entry in ipairs(upvalueOf(K.ns.TestMode.Register, "entries") or {}) do
+			testAt[entry.id] = i
+		end
+		local D = K.ns.DefensivesModule
+		local bags = addon["FlatUI_Bags"]
 		local order = table.concat(K.ns.MODULE_ORDER, ",")
-		return order:find("trackers,defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["CooldownData.lua"] == at["TrackerSlots.lua"] + 1 and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
-			and at["Defensives.lua"] == at["Tracking.lua"] + 1 and at["Windows.lua"] > at["Defensives.lua"] and K.setting("defensives.place") ~= nil
+		return order:find("trackers,defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and TOC.core[at["CooldownData.lua"]] == "CooldownData.lua" and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
+			and TOC.core[at["Tracking.lua"]] == "Tracking.lua" and TOC.dirOf["TrackerSlots.lua"] == "FlatUI_Trackers" and at["TrackerSlots.lua"] > #TOC.core and TOC.dirOf["Defensives.lua"] == "FlatUI_DefensivesOnYou" and FILES[at["Defensives.lua"] - 1] == "../FlatUI_DefensivesOnYou/FlatUI_DefensivesOnYou.lua"
+			and at["Defensives.lua"] > #TOC.core and type(K.ns.Tracking) == "table" and upvalueOf(D.Start, "T") == K.ns.Tracking and type(K.ns.TestMode) == "table" and upvalueOf(D.Held, "TM") == K.ns.TestMode
+			and before(addon["FlatUI_DefensivesOnYou"], addon["FlatUI_Trackers"]) and before(at["Defensives.lua"], at["TrackerSlots.lua"]) and before(testAt.defensives, testAt.trackers) and TOC.dirOf["Windows.lua"] == "FlatUI_Windows"
+			and (bags ~= nil and before(addon["FlatUI_Windows"], bags) and before(bags, addon["FlatUI_DefensivesOnYou"]) and before(at["Windows.lua"], at["Defensives.lua"])
+				or bags == nil and before(addon["FlatUI_DefensivesOnYou"], addon["FlatUI_Windows"]) and before(at["Defensives.lua"], at["Windows.lua"])) and K.setting("defensives.place") ~= nil
 	end)())
 	check("defensives: the page has the switch, Place with its four choices, and Caster's name, all on by default but the choice, which starts above the player frame", K.ns.Get("defensives.enabled") == true and K.ns.Get("defensives.place") == "player" and K.ns.Get("defensives.caster") == true)
-	check("defensives: the main chunks of the four new files compile, so each has at most 200 locals and 60 upvalues in each function", loadfile(ADDON_DIR .. "/Defensives.lua") ~= nil and loadfile(ADDON_DIR .. "/Tracking.lua") ~= nil and loadfile(ADDON_DIR .. "/IconRow.lua") ~= nil and loadfile(ADDON_DIR .. "/CooldownData.lua") ~= nil)
+	check("defensives: the main chunks of the four new files compile, so each has at most 200 locals and 60 upvalues in each function", loadfile(TOC.path("Defensives.lua")) ~= nil and loadfile(ADDON_DIR .. "/Tracking.lua") ~= nil and loadfile(ADDON_DIR .. "/IconRow.lua") ~= nil and loadfile(ADDON_DIR .. "/CooldownData.lua") ~= nil)
 	check("defensives: no call on a closed button was recorded in any world of this section", TOC.closedSince(TOC.df.closedAtStart) == 0, tostring(TOC.closedSince(TOC.df.closedAtStart)))
 end)
 TOC.guard(function()
@@ -92873,17 +92998,34 @@ TOC.guard(function()
 	out = #N.out
 	N.ns.PartyTest()
 	check("partycd: and out of a party it makes no row and says the same", #N.out == out + 1 and next(PC.mod(N).assigned) == nil)
-	check("partycd: the module is after Defensives on you in the order, with its page and its file after Defensives.lua", (function()
-		local at = {}
+	check("partycd: the module is after Defensives on you in the order, with its page; PartyCooldowns.lua of FlatUI_PartyCooldowns loads right after FlatUI_PartyCooldowns.lua, after the core files, and its module holds the core's Tracking and test mode tables; it loads after Defensives.lua of FlatUI_DefensivesOnYou, as FlatUI_DefensivesOnYou comes before FlatUI_PartyCooldowns, and test mode lists Party cooldowns right after Defensives on you", (function()
+		local at, addon, testAt = {}, {}, {}
 		for i, file in ipairs(FILES) do
-			at[file] = i
+			at[TOC.base(file)] = i
 		end
-		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and at["PartyCooldowns.lua"] == at["Defensives.lua"] + 1 and W.setting("partycd.side") ~= nil
+		for i, dir in ipairs(TOC.addons) do
+			addon[dir] = i
+		end
+		local function upvalueOf(fn, name)
+			for index = 1, 60 do
+				local key, value = debug.getupvalue(fn, index)
+				if key == nil or key == name then
+					return value
+				end
+			end
+		end
+		for i, entry in ipairs(upvalueOf(W.ns.TestMode.Register, "entries") or {}) do
+			testAt[entry.id] = i
+		end
+		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and TOC.dirOf["PartyCooldowns.lua"] == "FlatUI_PartyCooldowns"
+			and FILES[at["PartyCooldowns.lua"] - 1] == "../FlatUI_PartyCooldowns/FlatUI_PartyCooldowns.lua" and at["PartyCooldowns.lua"] > #TOC.core and type(W.ns.Tracking) == "table" and upvalueOf(W.ns.PartyRaidShown, "T") == W.ns.Tracking
+			and type(W.ns.TestMode) == "table" and upvalueOf(W.ns.PartyRaidShown, "TM") == W.ns.TestMode and TOC.dirOf["Defensives.lua"] == "FlatUI_DefensivesOnYou" and addon["FlatUI_DefensivesOnYou"] < addon["FlatUI_PartyCooldowns"]
+			and at["PartyCooldowns.lua"] > at["Defensives.lua"] and testAt.defensives ~= nil and testAt.partycd == testAt.defensives + 1 and W.setting("partycd.side") ~= nil
 	end)())
 	check("partycd: the page has the switch on, Party icons on the right, six icons of 24 units, Always, no own row, and the five kinds with two off", W.ns.Get("partycd.enabled") == true and W.ns.Get("partycd.side") == "right"
 		and W.ns.Get("partycd.count") == 6 and W.ns.Get("partycd.size") == 24 and W.ns.Get("partycd.show") == "always" and W.ns.Get("partycd.ownRow") == false and W.ns.Get("partycd.interrupts") == true
 		and W.ns.Get("partycd.defensives") == true and W.ns.Get("partycd.externals") == true and W.ns.Get("partycd.breaks") == false and W.ns.Get("partycd.group") == false)
-	check("partycd: the new file has at most 200 locals and 60 upvalues in each function, so it compiles under Lua 5.1 rules too", loadfile(ADDON_DIR .. "/PartyCooldowns.lua") ~= nil)
+	check("partycd: the new file has at most 200 locals and 60 upvalues in each function, so it compiles under Lua 5.1 rules too", loadfile(TOC.path("PartyCooldowns.lua")) ~= nil)
 	check("partycd: nothing in this section broke a rule of the client", PC.ok(W) and PC.ok(C) and PC.ok(N), PC.why(W))
 end)
 TOC.guard(function()
@@ -93272,7 +93414,7 @@ TOC.guard(function()
 	Off.advance(2)
 	TOC.pchear(Off, "1 C 6552 7", "Mate2")
 	check("sharing: with the page off nothing is sent or received", #Off.au.chat.sent == 0 and next(Off.ns.Tracking.books) == nil and PC.ok(Off), PC.why(Off))
-	check("sharing: the new file loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/PartySync.lua") ~= nil)
+	check("sharing: the new file loads under Lua 5.1 rules", loadfile(TOC.path("PartySync.lua")) ~= nil)
 end)
 
 TOC.guard(function()
@@ -94086,14 +94228,14 @@ TOC.guard(function()
 	check("enemycd: the module is after Party cooldowns in the order, with its page and its file after PartyCooldowns.lua", (function()
 		local at = {}
 		for i, file in ipairs(FILES) do
-			at[file] = i
+			at[TOC.base(file)] = i
 		end
 		return table.concat(W.ns.MODULE_ORDER, ","):find("partycd,enemycd,windows", 1, true) ~= nil and at["EnemyCooldowns.lua"] > at["PartyCooldowns.lua"] and W.setting("enemycd.size") ~= nil
 	end)())
 	check("enemycd: the page has the switch on, interrupts, defensives, breaks and wards on, mobility and offensive off, seconds and border on, 24 units", W.ns.Get("enemycd.enabled") == true and W.ns.Get("enemycd.interrupts") == true
 		and W.ns.Get("enemycd.defensives") == true and W.ns.Get("enemycd.breaks") == true and W.ns.Get("enemycd.wards") == true and W.ns.Get("enemycd.mobility") == false and W.ns.Get("enemycd.offensive") == false
 		and W.ns.Get("enemycd.seconds") == true and W.ns.Get("enemycd.kindBorder") == true and W.ns.Get("enemycd.size") == 24)
-	check("enemycd: the new file has at most 200 locals and 60 upvalues in each function, so it compiles under Lua 5.1 rules too", loadfile(ADDON_DIR .. "/EnemyCooldowns.lua") ~= nil)
+	check("enemycd: the new file has at most 200 locals and 60 upvalues in each function, so it compiles under Lua 5.1 rules too", loadfile(TOC.path("EnemyCooldowns.lua")) ~= nil)
 	check("enemycd: nothing in this section broke a rule of the client", EC.ok(W), EC.why(W))
 end)
 TOC.guard(function()
@@ -94563,7 +94705,7 @@ TOC.guard(function()
 	local N = PC.world({ setup = function(X)
 		X.env.FlatUIDB = nil
 	end })
-	check("partyraid: the file has at most 120 locals, so that nothing needs a second file", loadfile(ADDON_DIR .. "/PartyCooldowns.lua") ~= nil)
+	check("partyraid: the file has at most 120 locals, so that nothing needs a second file", loadfile(TOC.path("PartyCooldowns.lua")) ~= nil)
 	check("partyraid: nothing in this section broke a rule of the client", PC.ok(W) and PC.ok(N), PC.why(W))
 end)
 
@@ -95180,7 +95322,7 @@ TOC.guard(function()
 	W.fontReturn = "true"
 	W.change("unitframes.nameOutline", "As the game has it")
 	check("ms-uftext: and the line goes when the rows are as the game has them", not has(W.status(), "Text style:"), W.status():sub(1, 300))
-	check("ms-uftext: the new file loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/UnitText.lua") ~= nil)
+	check("ms-uftext: the new file loads under Lua 5.1 rules", loadfile(TOC.path("UnitText.lua")) ~= nil)
 end)
 TOC.guard(function()
 	local TF = {}
@@ -95744,7 +95886,7 @@ TOC.guard(function()
 		MX.text(S, SP.health) .. " " .. MX.text(S, SP.power))
 	S.change("unitframes.playerPowerText", "Missing")
 	check("ms-uffmt: Missing with a withheld value goes to SetFormattedText after its minus", MX.text(S, SP.power) == "-<withheld>" and MX.silent(S), MX.text(S, SP.power))
-	check("ms-uffmt: the new code loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/UnitText.lua") ~= nil)
+	check("ms-uffmt: the new code loads under Lua 5.1 rules", loadfile(TOC.path("UnitText.lua")) ~= nil)
 end)
 TOC.guard(function()
 	local T = {}
@@ -96954,7 +97096,7 @@ TOC.guard(function()
 		V.ns.Set("chat.combat", "all")
 		V.ns.Set("chat.ids", true)
 		check("ms-chat: a client with no tooltip data or tooltips makes no error", #V.errors == 0 and #V.violations == 0, table.concat(V.errors, "|"))
-		check("ms-chat: the new file loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/ChatText.lua") ~= nil)
+		check("ms-chat: the new file loads under Lua 5.1 rules", loadfile(TOC.path("ChatText.lua")) ~= nil)
 	end)
 end)
 TOC.guard(function()
@@ -97369,7 +97511,7 @@ TOC.guard(function()
 			return found.alpha.min == 0 and found.alpha.max == 90 and found.alpha.step == 5 and found.delay.min == 0 and found.delay.max == 3000 and found.delay.step == 100
 				and found.time.min == 100 and found.time.max == 2000 and found.time.step == 100 and found["What fades"] and found.Fade and found["Stay visible"]
 		end)())
-		check("ms-fade: file: Fade.lua loads under Lua 5.1 rules", loadfile(ADDON_DIR .. "/Fade.lua") ~= nil)
+		check("ms-fade: file: Fade.lua loads under Lua 5.1 rules", loadfile(TOC.path("Fade.lua")) ~= nil)
 		check("ms-fade: status: on with no row ticked says on and holds no frame", W.line("Fading") == "Fading: on" and W.status():find("Fading: 0 frames, 0 faded", 1, true) ~= nil, W.status())
 	end)
 end)
@@ -97802,21 +97944,31 @@ TOC.guard(function()
 	end)
 
 	TOC.guard(function()
-		check("proctrig: the file compiles, and the TOC loads it after Procs.lua, ProcArt.lua and ProcGlow.lua", loadfile(ADDON_DIR .. "/ProcTriggers.lua") ~= nil and (function()
+		check("proctrig: the file compiles; its TOC loads Procs.lua, ProcArt.lua, ProcGlow.lua and ProcTriggers.lua in a row; ButtonEffects.lua is in FlatUI_ActionBars, which FlatUI_Trackers lists as an optional dependency, so it loads before all four", loadfile(TOC.path("ProcTriggers.lua")) ~= nil and (function()
 			local order = {}
-			for line in io.open(ADDON_DIR .. "/FlatUI.toc", "rb"):read("*a"):gmatch("[^\r\n]+") do
+			local toc = io.open(TOC.tocOf("ProcTriggers.lua"), "rb"):read("*a")
+			for line in toc:gmatch("[^\r\n]+") do
 				if line:match("%.lua$") then
 					order[#order + 1] = line
 				end
 			end
+			local at, addon = {}, {}
+			for i, name in ipairs(FILES) do
+				at[TOC.base(name)] = i
+			end
+			for i, dir in ipairs(TOC.addons) do
+				addon[dir] = i
+			end
+			local effects = TOC.dirOf["ButtonEffects.lua"] == "FlatUI_ActionBars" and TOC.dirOf["ProcTriggers.lua"] == "FlatUI_Trackers" and ("\n" .. toc):find("\n## OptionalDeps:[^\r\n]*FlatUI_ActionBars") ~= nil
+				and addon.FlatUI_ActionBars ~= nil and addon.FlatUI_Trackers ~= nil and addon.FlatUI_ActionBars < addon.FlatUI_Trackers and at["ButtonEffects.lua"] ~= nil and at["Procs.lua"] ~= nil and at["ButtonEffects.lua"] < at["Procs.lua"]
 			for i, file in ipairs(order) do
 				if file == "Procs.lua" then
-					return order[i + 1] == "ProcArt.lua" and order[i + 2] == "ProcGlow.lua" and order[i + 3] == "ButtonEffects.lua" and order[i + 4] == "ProcTriggers.lua"
+					return effects and order[i + 1] == "ProcArt.lua" and order[i + 2] == "ProcGlow.lua" and order[i + 3] == "ProcTriggers.lua"
 				end
 			end
 			return false
 		end)())
-		local text = io.open(ADDON_DIR .. "/ProcTriggers.lua", "rb"):read("*a")
+		local text = io.open(TOC.path("ProcTriggers.lua"), "rb"):read("*a")
 		local banned = {}
 		for _, word in ipairs({ "\226\128\148", "delve", "leverage", "robust", "seamless" }) do
 			if text:find(word, 1, true) then
@@ -101779,7 +101931,7 @@ TOC.guard(function()
 		U.flush()
 		local p = raw.points[1]
 		check("castdark: in Modern, Starcaller the target cast bar sits right under the target frame, its right end at the portrait", #raw.points == 1 and p[1] == "TOPRIGHT"
-			and p[2] == frame and p[3] == "BOTTOMRIGHT" and p[4] < 0 and p[5] == 5, p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
+			and p[2] == frame and p[3] == "BOTTOMRIGHT" and p[4] < 0 and near(p[5], 26, 1e-6), p and (tostring(p[1]) .. " " .. tostring(p[4])) or "no point")
 		U.change("windows.theme", "Flat")
 		U.flush()
 		p = raw.points[1]
@@ -102473,15 +102625,15 @@ TOC.guard(function()
 			calls[#calls + 1] = key .. "," .. kind
 			return true
 		end
-		loadWithEnv(ADDON_DIR .. "/TrackerMarks.lua", W.env)("FlatUI", W.ns)
+		loadWithEnv(TOC.path("TrackerMarks.lua"), W.env)("FlatUI", W.ns)
 		check("bmarks: the editor is asked for the row mark, a boolean, once", #calls == 1 and calls[1] == "mark,bool", table.concat(calls, ";"))
 		W.ns.TrackerEditorRow = nil
-		check("bmarks: no editor, no error", pcall(loadWithEnv(ADDON_DIR .. "/TrackerMarks.lua", W.env), "FlatUI", W.ns))
-		check("bmarks: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/TrackerMarks.lua") ~= nil and loadfile(ADDON_DIR .. "/ActionBars.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil)
+		check("bmarks: no editor, no error", pcall(loadWithEnv(TOC.path("TrackerMarks.lua"), W.env), "FlatUI", W.ns))
+		check("bmarks: the files compile, so each has at most 200 locals", loadfile(TOC.path("TrackerMarks.lua")) ~= nil and loadfile(TOC.path("ActionBars.lua")) ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil)
 		check("bmarks: TrackerMarks.lua is loaded after TrackerKinds.lua, and after ActionBars.lua", (function()
 			local at = {}
 			for i, file in ipairs(FILES) do
-				at[file] = i
+				at[TOC.base(file)] = i
 			end
 			return at["TrackerMarks.lua"] == at["TrackerKinds.lua"] + 1 and at["TrackerMarks.lua"] > at["ActionBars.lua"]
 		end)())
@@ -102512,17 +102664,15 @@ TOC.guard(function()
 	function Z.world(o)
 		o = o or {}
 		local opts = { trackers = true, char = { trackers = o.list or {} } }
-		if o.options or o.noAuto then
-			local options = {}
-			for key, value in pairs(o.options or {}) do
-				options[key] = value
-			end
-			if o.noAuto then
-				options["trackers.procAuto"] = false
-				options["trackers.classBuffs"] = false
-			end
-			opts.saved = { options = options }
+		local options = { ["warlock.nightfall"] = false }
+		for key, value in pairs(o.options or {}) do
+			options[key] = value
 		end
+		if o.noAuto then
+			options["trackers.procAuto"] = false
+			options["trackers.classBuffs"] = false
+		end
+		opts.saved = { options = options }
 		local W = newWorld(opts)
 		if not o.real then
 			W.ns.TrackerSlots = nil
@@ -103419,13 +103569,14 @@ TOC.guard(function()
 		Z.step(R, 0.5)
 		check("procs: a proc part that raises on three trackers is stopped alone, named in the status", has(R.status(), "procs stopped") and not has(R.status(), "Trackers: stopped"), R.line("Trackers"))
 		check("procs: and the buff tracker goes on: its icon is the buff, white", Z.parts(R, 4).icon.alpha == 1 and Z.parts(R, 4).icon.vertex[1] == 1 and Z.alpha(R, 4) == 1, tostring(Z.parts(R, 4).icon.alpha))
-		check("procs: the files compile, so each has at most 200 locals", loadfile(ADDON_DIR .. "/Procs.lua") ~= nil and loadfile(ADDON_DIR .. "/ProcData.lua") ~= nil and loadfile(ADDON_DIR .. "/Trackers.lua") ~= nil and loadfile(ADDON_DIR .. "/TrackerSlots.lua") ~= nil)
-		check("procs: the TOC loads ProcData.lua and then Procs.lua right after TrackerMarks.lua", (function()
+		check("procs: the files compile, so each has at most 200 locals", loadfile(TOC.path("Procs.lua")) ~= nil and loadfile(ADDON_DIR .. "/ProcData.lua") ~= nil and loadfile(TOC.path("Trackers.lua")) ~= nil and loadfile(TOC.path("TrackerSlots.lua")) ~= nil)
+		check("procs: ProcData.lua is a core file, so it loads before every module addon, and Procs.lua loads right after TrackerMarks.lua in FlatUI_Trackers", (function()
 			local at = {}
 			for i, name in ipairs(FILES) do
-				at[name] = i
+				at[TOC.base(name)] = i
 			end
-			return at["ProcData.lua"] == at["TrackerMarks.lua"] + 1 and at["Procs.lua"] == at["ProcData.lua"] + 1
+			return TOC.dirOf["ProcData.lua"] == nil and at["ProcData.lua"] ~= nil and at["ProcData.lua"] <= #TOC.core and TOC.dirOf["TrackerMarks.lua"] == "FlatUI_Trackers" and TOC.dirOf["Procs.lua"] == "FlatUI_Trackers"
+				and at["TrackerMarks.lua"] ~= nil and at["Procs.lua"] == at["TrackerMarks.lua"] + 1
 		end)())
 		check("procs: the page has the defaults of its four rows", W.ns.Get("trackers.procColour") == "ffffd100" and W.ns.Get("trackers.procSound") == "spell" and W.read("trackers.addProc") == "Choose a proc" and W.read("trackers.removeProc") == "Choose a proc")
 		local procRows = {}
@@ -103439,7 +103590,7 @@ TOC.guard(function()
 					end
 				end
 			end
-			return table.concat(procRows, ",") == "procAuto,addProc,removeProc,restoreProc,procColour,procSound,art,artSize,artAlpha,artY,artStacks,artTime,glow,glowStyle,glowTime"
+			return table.concat(procRows, ",") == "procAuto,addProc,removeProc,restoreProc,procColour,procSound,art,artSize,artAlpha,artX,artY,artStacks,artTime,glow,glowStyle,glowTime"
 				and type(W.ns.ProcCandidates) == "function" and type(W.ns.ProcAdd) == "function" and type(W.ns.ProcPicked) == "function"
 				and type(W.ns.ProcRemove) == "function" and type(W.ns.ProcTurnedOff) == "function" and type(W.ns.ProcRestore) == "function"
 		end)(), table.concat(procRows, ","))
@@ -103602,7 +103753,7 @@ TOC.guard(function()
 		if opts.colour then
 			ns.ProcColour = function() return opts.colour[1], opts.colour[2], opts.colour[3] end
 		end
-		loadWithEnv(ADDON_DIR .. "/ProcArt.lua", env)("FlatUI", ns)
+		loadWithEnv(TOC.path("ProcArt.lua"), env)("FlatUI", ns)
 		W.ns = ns
 		function W.endCombat()
 			W.combat = false
@@ -103940,11 +104091,11 @@ TOC.guard(function()
 		check("procart: ProcArt.lua is loaded after Procs.lua", (function()
 			local at = {}
 			for i, name in ipairs(FILES) do
-				at[name] = i
+				at[TOC.base(name)] = i
 			end
 			return at["ProcArt.lua"] ~= nil and at["Procs.lua"] ~= nil and at["ProcArt.lua"] == at["Procs.lua"] + 1
 		end)())
-		check("procart: ProcArt.lua compiles, so it has at most 200 locals", loadfile(ADDON_DIR .. "/ProcArt.lua") ~= nil)
+		check("procart: ProcArt.lua compiles, so it has at most 200 locals", loadfile(TOC.path("ProcArt.lua")) ~= nil)
 		local f = assert(io.open(ADDON_DIR .. "/Media/ProcArc.tga", "rb"))
 		local data = f:read("*a")
 		f:close()
@@ -104130,11 +104281,11 @@ TOC.guard(function()
 		end)() and (function()
 			local at = {}
 			for i, file in ipairs(FILES) do
-				at[file] = i
+				at[TOC.base(file)] = i
 			end
 			return at["ProcGlow.lua"] == at["ProcArt.lua"] + 1 and at["ProcGlow.lua"] > at["TrackerMarks.lua"] and at["ProcGlow.lua"] > at["ActionBars.lua"]
 		end)())
-		check("procglow: ProcGlow.lua compiles", loadfile(ADDON_DIR .. "/ProcGlow.lua") ~= nil)
+		check("procglow: ProcGlow.lua compiles", loadfile(TOC.path("ProcGlow.lua")) ~= nil)
 		clean(W, "procglow")
 	end)
 
@@ -105358,7 +105509,7 @@ TOC.guard(function()
 	function L.border(W, plate)
 		local holder
 		for _, f in ipairs(W.addonFrames) do
-			if f.parent == plate.healthBar and f.source == "HealthColour" then
+			if f.parent == plate.healthBar and f.source == "HealthColourPlates" then
 				holder = holder or f
 			end
 		end
@@ -106716,7 +106867,7 @@ TOC.guard(function()
 		and type(D.text.build) == "function" and type(D.text.draw) == "function" and type(D.scale.parts) == "table" and type(D.text.parts) == "table")
 	check("sdlook: SetupDrawLook.lua is listed in the TOC after Panel.lua", (function()
 		local at = {}
-		for i, name in ipairs(FILES) do at[name] = i end
+		for i, name in ipairs(FILES) do at[TOC.base(name)] = i end
 		return at["SetupDrawLook.lua"] ~= nil and at["Panel.lua"] ~= nil and at["SetupDrawLook.lua"] > at["Panel.lua"]
 	end)())
 
@@ -111586,7 +111737,7 @@ TOC.guard(function()
 			end
 		end
 		luac = luac or "luac5.4"
-		local allowed = { FlatUICharDB = true, FlatUIDB = true, SLASH_FLATUI1 = true, SLASH_FLATUIWAY1 = true, FlatUI_OnAddonCompartmentClick = true }
+		local allowed = { FlatUI = true, FlatUICharDB = true, FlatUIDB = true, SLASH_FLATUI1 = true, SLASH_FLATUIWAY1 = true, FlatUI_OnAddonCompartmentClick = true }
 		local extra, scanned = {}, 0
 		for _, file in ipairs(FILES) do
 			local pipe = io.popen(('%s -l -p "%s/%s" 2>&1'):format(luac, ADDON_DIR, file))
@@ -111601,7 +111752,7 @@ TOC.guard(function()
 				pipe:close()
 			end
 		end
-		check("useaction: globals: the only globals the addon writes are FlatUICharDB, FlatUIDB, SLASH_FLATUI1, SLASH_FLATUIWAY1 and FlatUI_OnAddonCompartmentClick", scanned > 1000 and #extra == 0, table.concat(extra, ","):sub(1, 200) .. " " .. scanned)
+		check("useaction: globals: the only globals the addon writes are FlatUI, FlatUICharDB, FlatUIDB, SLASH_FLATUI1, SLASH_FLATUIWAY1 and FlatUI_OnAddonCompartmentClick", scanned > 1000 and #extra == 0, table.concat(extra, ","):sub(1, 200) .. " " .. scanned)
 		local writes = {}
 		for _, file in ipairs(FILES) do
 			local handle = io.open(ADDON_DIR .. "/" .. file, "rb")
@@ -111931,9 +112082,11 @@ TOC.guard(function()
 	function F.world(o)
 		o = o or {}
 		local opts = { trackers = true, char = { trackers = o.list or { F.entry() } } }
-		if o.options then
-			opts.saved = { options = o.options }
+		local options = { ["warlock.nightfall"] = false }
+		for key, value in pairs(o.options or {}) do
+			options[key] = value
 		end
+		opts.saved = { options = options }
 		local W = newWorld(opts)
 		W.addLine({ name = "General" })
 		W.addSpell(686, { name = "Shadow Bolt", icon = 135808, base = 0, lowRank = true })
@@ -112572,8 +112725,8 @@ TOC.guard(function()
 			Own = {},
 			ClickPathReporter = function() end,
 		}
-		loadWithEnv(ADDON_DIR .. "/BarBlockLists.lua", env)("FlatUI", ns)
-		loadWithEnv(ADDON_DIR .. "/BarBlockButtons.lua", env)("FlatUI", ns)
+		loadWithEnv(TOC.path("BarBlockLists.lua"), env)("FlatUI", ns)
+		loadWithEnv(TOC.path("BarBlockButtons.lua"), env)("FlatUI", ns)
 		W.ns, W.env = ns, env
 		W.writer = W.writers and W.writers.buttons
 		if opts.inUse == nil and W.writer then
@@ -113253,11 +113406,11 @@ TOC.guard(function()
 		W.fire("ACTIONBAR_SHOWGRID")
 		A.step(W)
 		check("ablook: no hook is made with every part on", A.hooks(W) == 0, select(2, A.hooks(W)))
-		local handle = io.open(ADDON_DIR .. "/ActionBars.lua", "r")
+		local handle = io.open(TOC.path("ActionBars.lua"), "r")
 		local text = handle and handle:read("*a") or ""
 		if handle then handle:close() end
 		check("ablook: ActionBars.lua has no hooksecurefunc and no ns.Follow", text ~= "" and not text:find("hooksecurefunc", 1, true) and not text:find("ns.Follow", 1, true))
-		check("ablook: and compiles", loadfile(ADDON_DIR .. "/ActionBars.lua") ~= nil)
+		check("ablook: and compiles", loadfile(TOC.path("ActionBars.lua")) ~= nil)
 	end)
 end)
 TOC.guard(function()
@@ -113366,7 +113519,7 @@ TOC.guard(function()
 		check("abtext: the wizard step Button text is built, right after Action buttons, and holds every row", stepFound ~= nil and stepFound.step.built == true and W.ns.SETUP_STEPS[stepFound.index - 1].id == "ab-bars" and all
 			and stepFound.step.title == "Button text")
 		local order = {}
-		for line in io.lines(ADDON_DIR .. "/FlatUI.toc") do
+		for line in io.lines(TOC.tocOf("ButtonText.lua")) do
 			if line:match("%.lua%s*$") then order[#order + 1] = (line:gsub("%s+$", "")) end
 		end
 		local pos = {}
@@ -113875,12 +114028,19 @@ TOC.guard(function()
 	function K.quiet(W) return #W.violations == 0 and #W.errors == 0 end
 	local HEX = { mana = { 128 / 255, 128 / 255, 1 }, unusable = { 0.4, 0.4, 0.4 }, range = { 163 / 255, 38 / 255, 38 / 255 } }
 
-	check("abstate: ButtonStates.lua is in the TOC right after Cooldowns.lua and its CooldownLooks.lua, and is not a module", (function()
+	check("abstate: CooldownLooks.lua loads right after Cooldowns.lua; ButtonStates.lua is in FlatUI_ActionBars, which loads before FlatUI_Cooldowns; ButtonStates.lua compiles and registers no module", (function()
+		local at = {}
 		for index, name in ipairs(FILES) do
-			if name == "Cooldowns.lua" then return FILES[index + 1] == "CooldownLooks.lua" and FILES[index + 2] == "ButtonStates.lua" end
+			at[TOC.base(name)] = index
 		end
-		return false
-	end)() and loadfile(ADDON_DIR .. "/ButtonStates.lua") ~= nil)
+		local handle = io.open(TOC.path("ButtonStates.lua"), "rb")
+		local source = handle and handle:read("*a") or ""
+		if handle then
+			handle:close()
+		end
+		return at["Cooldowns.lua"] ~= nil and at["CooldownLooks.lua"] == at["Cooldowns.lua"] + 1 and TOC.dirOf["ButtonStates.lua"] == "FlatUI_ActionBars" and TOC.dirOf["Cooldowns.lua"] == "FlatUI_Cooldowns"
+			and at["ButtonStates.lua"] ~= nil and at["ButtonStates.lua"] < at["Cooldowns.lua"] and source ~= "" and not source:find("ns.Register(", 1, true)
+	end)() and loadfile(TOC.path("ButtonStates.lua")) ~= nil)
 	TOC.guard(function()
 		local W = K.world()
 		local defaults = { usableOwn = false, manaColour = "ff8080ff", unusableColour = "ff666666", rangeTint = false, rangeColour = "ffa32626", sweep = true, sweepOwn = false, sweepAlpha = 65, cdFont = "game", cdGrey = false }
@@ -114317,25 +114477,169 @@ TOC.guard(function()
 		end
 		check("abfx: the wizard has the step Glows and animations right after Button colours and cooldowns, built, with the seven settings", found ~= nil and steps[found - 1].id == "ab-colours" and steps[found].title == "Glows and animations"
 			and steps[found].area == "Action bars" and steps[found].built == true and #steps[found].rows == 7 and steps[found].rows[6][1] == "actionbars.aimAnim", tostring(found) .. " " .. tostring(found and #steps[found].rows))
-		local source = io.open(ADDON_DIR .. "/ButtonEffects.lua", "rb"):read("*a")
+		local source = io.open(TOC.path("ButtonEffects.lua"), "rb"):read("*a")
 		local listed = false
 		for _, key in ipairs(W.ns.MODULE_ORDER) do
 			listed = listed or key == "buttoneffects" or key == "effects"
 		end
 		check("abfx: it is no module", not source:find("ns.Register(", 1, true) and not listed)
-		local toc = {}
-		for line in io.open(ADDON_DIR .. "/FlatUI.toc", "rb"):read("*a"):gmatch("[^\r\n]+") do
-			if line:match("%.lua$") then
-				toc[#toc + 1] = line
-			end
+		local fileAt, addonAt = {}, {}
+		for i, file in ipairs(FILES) do
+			fileAt[TOC.base(file)] = i
 		end
-		local glow
-		for i, file in ipairs(toc) do
-			if file == "ProcGlow.lua" then
-				glow = i
-			end
+		for i, dir in ipairs(TOC.addons) do
+			addonAt[dir] = i
 		end
-		check("abfx: ButtonEffects.lua compiles, and the TOC lists it right after ProcGlow.lua", loadfile(ADDON_DIR .. "/ButtonEffects.lua") ~= nil and glow ~= nil and toc[glow + 1] == "ButtonEffects.lua")
+		check("abfx: ButtonEffects.lua compiles and is in FlatUI_ActionBars, which loads before FlatUI_Trackers, so it loads before ProcGlow.lua", loadfile(TOC.path("ButtonEffects.lua")) ~= nil and TOC.dirOf["ButtonEffects.lua"] == "FlatUI_ActionBars"
+			and TOC.dirOf["ProcGlow.lua"] == "FlatUI_Trackers" and addonAt.FlatUI_ActionBars ~= nil and addonAt.FlatUI_Trackers ~= nil and addonAt.FlatUI_ActionBars < addonAt.FlatUI_Trackers
+			and fileAt["ButtonEffects.lua"] ~= nil and fileAt["ProcGlow.lua"] ~= nil and fileAt["ButtonEffects.lua"] < fileAt["ProcGlow.lua"])
+	end)
+
+	TOC.guard(function()
+		local NAMES = { "ActionButton1", "ActionButton2", "ActionButton5", "MultiBarBottomLeftButton1" }
+		local HELD = { ActionButton1 = { "spell", 905 }, ActionButton2 = { "spell", 325 }, ActionButton5 = { "spell", 974 }, MultiBarBottomLeftButton1 = { "macro", 324, "spell" } }
+		local PROC = { id = "fx0001", name = "Lightning Shield proc", lights = { 905 } }
+		local function slot(name)
+			local group, index = name:match("^(%a+)(%d+)$")
+			return (group == "ActionButton" and 0 or 60) + tonumber(index)
+		end
+		local function step(W)
+			W.advance(0.1)
+			W.advance(0)
+			W.frameUpdate(0.1)
+			W.frameUpdate(0.15)
+			W.advance(0.3)
+			W.advance(0)
+		end
+		local function seen(W)
+			local text, rows = {}, {}
+			for _, name in ipairs(NAMES) do
+				local look, glow = W.look(W.buttons[name].parts.icon), nil
+				for _, candidate in ipairs(W.addonFrames) do
+					local raw = W.rawOf[candidate]
+					local point = raw and raw.points and raw.points[1]
+					if point ~= nil and point[1] == "CENTER" and W.rawOf[point[2]] == W.buttons[name].inner then
+						glow = raw
+					end
+				end
+				local row = { look = look, alert = W.fx.alerts[name].alpha, glow = glow and glow.alpha, playing = glow ~= nil and glow.onUpdate ~= nil }
+				rows[name] = row
+				text[#text + 1] = ("%s %.3f %.3f %.3f %s alert %s glow %s %s"):format(name, look and look.r or -1, look and look.g or -1, look and look.b or -1, tostring(look and look.thick),
+					tostring(row.alert), tostring(row.glow), tostring(row.playing))
+			end
+			return { text = table.concat(text, "; "), rows = rows }
+		end
+		local function run(old)
+			local saved = {}
+			for i, file in ipairs(FILES) do
+				saved[i] = file
+			end
+			if old then
+				local effects
+				for i, file in ipairs(FILES) do
+					if TOC.base(file) == "ButtonEffects.lua" then
+						effects = table.remove(FILES, i)
+						break
+					end
+				end
+				for i, file in ipairs(FILES) do
+					if effects ~= nil and TOC.base(file) == "ProcGlow.lua" then
+						table.insert(FILES, i + 1, effects)
+						break
+					end
+				end
+			end
+			local order = {}
+			for i, file in ipairs(FILES) do
+				order[TOC.base(file)] = i
+			end
+			local ok, W = pcall(newWorld, { trackers = true, char = { trackers = { { id = "shld01", kind = "buff", name = "Lightning Shield", names = { "Lightning Shield" }, spells = { 324, 325, 905 } } } },
+				saved = { options = { ["trackers.mark"] = true, ["trackers.glowStyle"] = "game", ["actionbars.proc"] = "border", ["actionbars.procColour"] = "ff3366cc" } } })
+			for i = #FILES, 1, -1 do
+				FILES[i] = nil
+			end
+			for i, file in ipairs(saved) do
+				FILES[i] = file
+			end
+			if not ok then
+				error(W, 0)
+			end
+			W.fx = { order = order, alerts = {}, hooks = {}, held = {} }
+			W.ns.TrackerSlots = nil
+			W.addLine({ name = "General" })
+			W.addSpell(324, { name = "Lightning Shield", icon = 136051, lowRank = true, base = 0 })
+			W.addSpell(325, { name = "Lightning Shield", icon = 136051, lowRank = true, base = 0 })
+			W.addSpell(905, { name = "Lightning Shield", icon = 136051, base = 0 })
+			W.addSpell(974, { name = "Earth Shield", icon = 136089, base = 0 })
+			for name, held in pairs(HELD) do
+				W.fx.held[slot(name)] = held
+				W.buttons[name].inner.action = slot(name)
+			end
+			W.env.GetActionInfo = function(action)
+				local held = W.fx.held[action]
+				if held then
+					return held[1], held[2], held[3]
+				end
+			end
+			W.env.C_Texture = { GetAtlasInfo = function(name)
+				if name == "UI-HUD-ActionBar-Proc-Loop-Flipbook" then
+					return { width = 150, height = 150 }
+				end
+			end }
+			for _, name in ipairs(NAMES) do
+				W.fx.alerts[name] = X.region()
+				W.buttons[name].inner.SpellActivationAlert = W.fx.alerts[name]
+			end
+			local manager = { activeAlerts = {}, SpellAlertType = { Default = 1, AssistedCombatRotation = 2 } }
+			function manager:ShowAlert(button, kind) if button then self.activeAlerts[button] = kind or 1 end end
+			function manager:HideAlert(button) if button then self.activeAlerts[button] = nil end end
+			function manager:HasAlert(button) local has = self.activeAlerts[button] ~= nil return has, has and 0 or nil end
+			local hook = W.env.hooksecurefunc
+			W.env.hooksecurefunc = function(object, method, ...)
+				if object == manager and method == "ShowAlert" then
+					W.fx.hooks[#W.fx.hooks + 1] = TOC.base(debug.getinfo((...), "S").short_src)
+				end
+				return hook(object, method, ...)
+			end
+			W.login()
+			W.flush()
+			W.advance(0.3)
+			W.advance(0)
+			W.ns.ProcGlowStart(PROC)
+			step(W)
+			W.env.ActionButtonSpellAlertManager = manager
+			W.fire("SPELLS_CHANGED")
+			step(W)
+			manager:ShowAlert(W.buttons.ActionButton1.button)
+			manager:ShowAlert(W.buttons.ActionButton5.button)
+			step(W)
+			W.fx.shown = seen(W)
+			manager:HideAlert(W.buttons.ActionButton1.button)
+			step(W)
+			W.fx.hidden = seen(W)
+			W.ns.ProcGlowStop(PROC)
+			step(W)
+			W.fx.stopped = seen(W)
+			return W
+		end
+		local function colour(row, r, g, b)
+			return row.look ~= nil and near(row.look.r, r, 1e-3) and near(row.look.g, g, 1e-3) and near(row.look.b, b, 1e-3) and near(row.look.thick, 2)
+		end
+		local split, old = run(false), run(true)
+		local a, b = split.fx, old.fx
+		check("abfx: load order: the split loads ButtonEffects.lua before ProcGlow.lua, and the old order built here loads it right after ProcGlow.lua", a.order["ButtonEffects.lua"] < a.order["ProcGlow.lua"] and b.order["ButtonEffects.lua"] == b.order["ProcGlow.lua"] + 1)
+		check("abfx: load order: with the game's alert manager there only after login, ButtonEffects.lua and ProcGlow.lua hook ShowAlert in one pass in load order, ButtonEffects.lua first in the split and ProcGlow.lua first in the old order",
+			table.concat(a.hooks, " ") == "ButtonEffects.lua ProcGlow.lua" and table.concat(b.hooks, " ") == "ProcGlow.lua ButtonEffects.lua", table.concat(a.hooks, " ") .. " / " .. table.concat(b.hooks, " "))
+		check("abfx: load order: both orders give the same borders, game alerts and proc glows while the game's alert is up, after it hides and after the proc ends",
+			a.shown.text == b.shown.text and a.hidden.text == b.hidden.text and a.stopped.text == b.stopped.text, a.shown.text .. " || " .. b.shown.text)
+		local up = a.shown.rows
+		check("abfx: load order: while the game's alert is up, the proc's button keeps the proc's gold border, its alert at alpha 0 and its proc glow held, the proc's other buttons are gold and glow, and the other alerted button takes the Coloured border colour with its alert at alpha 0",
+			colour(up.ActionButton1, 1, 0.82, 0) and up.ActionButton1.alert == 0 and up.ActionButton1.glow == 0 and not up.ActionButton1.playing and colour(up.ActionButton5, 0.2, 0.4, 0.8) and up.ActionButton5.alert == 0
+			and colour(up.ActionButton2, 1, 0.82, 0) and up.ActionButton2.playing and colour(up.MultiBarBottomLeftButton1, 1, 0.82, 0) and up.MultiBarBottomLeftButton1.playing, a.shown.text)
+		check("abfx: load order: once the game's alert hides, the proc's button keeps the gold border and plays its proc glow; once the proc ends, it takes the red mark of the missing buff back",
+			a.hidden.rows.ActionButton1.playing and colour(a.hidden.rows.ActionButton1, 1, 0.82, 0) and colour(a.stopped.rows.ActionButton1, 0.851, 0.251, 0.251), a.hidden.text .. " || " .. a.stopped.text)
+		clean(split, "abfx: load order: split")
+		clean(old, "abfx: load order: old order")
 	end)
 
 	TOC.guard(function()
@@ -116645,7 +116949,7 @@ TOC.guard(function()
 		check("ownpaint: no registration, no alert and no range switch", #never == 0, table.concat(never, ","))
 		check("ownpaint: nothing is written on a game frame, a twin or a bar", #W.gameWritesByAddon() == 0)
 		check("ownpaint: no method of the game's mixin is named in the file", (function()
-			local text = io.open(ADDON_DIR .. "/OwnPaint.lua", "rb"):read("*a")
+			local text = io.open(TOC.path("OwnPaint.lua"), "rb"):read("*a")
 			local code = text:gsub("%-%-[^\n]*", "")
 			for _, word in ipairs({ ":Update(", ":UpdateAction(", ":UpdateFlyout(", ":SetShowGrid(", "RegisterActionUIButton", "ShowAlert", "EnableActionRangeCheck", "hooksecurefunc" }) do
 				if code:find(word, 1, true) then return false, word end
@@ -117235,7 +117539,7 @@ TOC.guard(function()
 	TOC.guard(function()
 		local at = {}
 		for index, file in ipairs(FILES) do
-			at[file] = index
+			at[TOC.base(file)] = index
 		end
 		check("ownset: the TOC loads OwnBars.lua then OwnPaint.lua right after ActionBars.lua", at["ActionBars.lua"] ~= nil and at["OwnBars.lua"] == at["ActionBars.lua"] + 1 and at["OwnPaint.lua"] == at["OwnBars.lua"] + 1)
 		local changelog, description = slurp("CHANGELOG.md"), slurp("wiki/Action-bars.md")
@@ -117546,7 +117850,7 @@ TOC.guard(function()
 		check("xpown: parking: no size, scale, place, parent, shown state, hook or unregistering of the addon's own on the manager, the containers, the bars, the pip or the frame picture",
 			H.X.n == 0 and clean(H), H.X.n .. " " .. table.concat(H.X.log, ","):sub(1, 200))
 		local text = ""
-		local handle = io.open(ADDON_DIR .. "/XpBar.lua", "rb")
+		local handle = io.open(TOC.path("XpBar.lua"), "rb")
 		if handle then
 			text = handle:read("*a")
 			handle:close()
@@ -118843,7 +119147,7 @@ TOC.guard(function()
 		local W = MB.world(1894, MB.names(3))
 		check("addon buttons: the row is a choice with the default Column beside the map, and its callback is there", W.ns.Get("hud.addonButtons") == "edge" and type(W.ns.MapButtonsChanged) == "function")
 		local order = {}
-		for line in io.lines(ADDON_DIR .. "/FlatUI.toc") do
+		for line in io.lines(TOC.tocOf("MapButtons.lua")) do
 			if line:match("%.lua%s*$") then order[#order + 1] = (line:gsub("%s+$", "")) end
 		end
 		local pos = {}
@@ -120261,7 +120565,7 @@ TOC.guard(function()
 		local HOOK = 'ns.FollowTable(_G.C_Container, "SplitContainerItem", Splitting)'
 		local found, scanned = {}, 0
 		for _, file in ipairs(FILES) do
-			if not LEFT[file] then
+			if not LEFT[TOC.base(file)] then
 				local handle = io.open(ADDON_DIR .. "/" .. file, "rb")
 				local text = handle and handle:read("*a") or ""
 				if handle then
@@ -121846,7 +122150,7 @@ TOC.guard(function()
 	D.env.UnitClassBase = function(u) return u == "nameplate1" and P.class or "WARLOCK" end
 	D.env.UnitReaction = function() return 2 end
 	D.env.UnitIsTapDenied = function() return false end
-	local chunk = assert(loadfile(ADDON_DIR .. "/PlatePaint.lua", "t", D.env))
+	local chunk = assert(loadfile(TOC.path("PlatePaint.lua"), "t", D.env))
 	chunk("FlatUI", P.sandbox)
 	function P.paint(class, r, gg, b)
 		P.class, P.got = class, nil
@@ -122942,7 +123246,7 @@ TOC.guard(function()
 	WK.step(T, 0.5)
 	check("warlock: and Stop hides them", T.WL.Panel.goal == 0 and not T.rawOf[T.WL.Shards.sample].shown and not T.rawOf[T.WL.Panel.popSample].shown)
 
-	local licence = io.open(ADDON_DIR .. "/Licences/DoesItDie.txt")
+	local licence = io.open(ADDON_DIR .. "/../FlatUI_Warlock/Licences/DoesItDie.txt")
 	local body = licence and licence:read("*a") or ""
 	if licence then
 		licence:close()

@@ -20,7 +20,7 @@ So "the default" of a row, and **Reset page** or **Reset profile**, always mean 
 - **Show the welcome screen** (the default): the character starts on Default and the welcome screen offers setup and the ready-made looks. See [Getting started](Getting-started).
 - **Default profile**: the character uses Default.
 - **Suggested profile**: Flat UI picks a ready-made look from the character's class, group role, talents and screen. See [Which look is suggested](#which-look-is-suggested).
-- A ready-made look, or one of your own profiles, by name.
+- A ready-made look, or one of your own profiles, by name. A ready-made look a Flat UI update has changed, such as **Starcaller**, is updated first, as a pick does.
 
 ## Ready-made looks
 
@@ -38,14 +38,14 @@ The ready-made looks are finished profiles. Open them with `/flatui profiles`, w
 | **Modern** | The **Modern** theme in your class's palette on the Starcaller layout, with your class's tools in place and the **Damage** look's rows |
 | **Modern Healer** | **Modern**, with the **Healer** look's rows, and your party and raid frames above your action bars, left of the middle |
 | **Modern Tank** | **Modern**, with the **Tank** look's health numbers and the threat list beside your target frame |
-| **Starcaller** | Near-black windows with deep red borders (the **Modern** theme with its **Starcaller** palette) on its own layout, with clear, simple party and raid frames on the left; your action bars and tracker list stay as they are, and missing trackers show as small icons with their name just right of the player frame |
+| **Starcaller** | Near-black windows with deep red borders (the **Modern** theme with its **Starcaller** palette) on its own layout: the player and target frames as mirror images either side of the middle, above the action bars, with portraits at their outer ends and no names or levels, and the target of target beside the target frame; a slim experience bar under the action bars; for a warlock, the DoT priority panel with its Shadow Trance icon above your cast bar; clear, simple party and raid frames on the left; your action bars and tracker list stay as they are, and missing trackers show as small icons with their name just right of the player frame; the pet bar in one upright column just left of action bar 4, and the objective tracker and damage meter at sizes of their own; its frames hang on one another, so a bigger portrait, a bar joining the bar block or a piece turned off moves the rest with it, with no reload |
 
 ### The Modern looks
 
 **Modern**, **Modern Healer** and **Modern Tank** start from the Starcaller layout, the look the **Modern** theme was made from, for every class:
 
 - Windows, frames and bars take the **Modern** theme in your class's palette (**Palette** at **Class**), with no unit frame border colours of their own.
-- Frames sit where Starcaller has them: the player and target frames either side of a block of three action bars, and the cast bar, trackers and proc art above them. The bar block and its rows come with the look.
+- Frames sit where Starcaller has them: the player and target frames either side of a block of three action bars, and the cast bar, trackers and proc art above them. The bar block and its rows come with the look, with the pet bar in one upright column beside action bar 4, and the frames hang on one another as in Starcaller, so a bigger portrait or a bar joining the block moves the rest with it.
 - Each class's own tools have a place. The warlock's, shaman's and warrior's priority panels sit above the cast bar, and the warlock's Soul Shard, Life Tap and stone buttons, the shaman's totem, imbue and shield buttons and the warrior's stance and shout buttons sit beside the player frame. A class sees only its own.
 - **Modern** adds the **Damage** look's rows: cast latency and icon, school colours on combat text and the low health border on nameplates.
 - **Modern Healer** adds the **Healer** look's rows and keeps **Healer mana** on. Your party and raid frames sit above your action bars, left of the middle, and healer mana sits beside your target frame.
@@ -66,8 +66,9 @@ The look marked **Suggested**, and the one **Suggested profile** puts in use, is
 How picking works:
 
 - Each look is drawn as a small picture. A click puts it in use.
-- The first pick makes a profile under the look's name, such as Healer. A later pick puts that same profile back in use, with any changes you made to it since.
+- The first pick makes a profile under the look's name, such as Healer. A later pick puts that same profile back in use, with any changes you made to it since. When a Flat UI update has changed the look, as with **Starcaller**, that later pick also updates the profile's settings and frame positions on any character, keeping those you changed yourself.
 - The look in use is marked **In use**, and the one that fits your character is marked **Suggested**.
+- With parts of Flat UI left out, a look that changes only those parts is not offered, and one that changes some of them says so on its line, as "Not installed here: Nameplates."
 - Tick **Same profile on new characters** before you pick, and new characters start with that look too.
 - **Same as** puts in use the profile most of your characters use, leaving out Default and the profile in use, as "Same as Raid". It shows only when there is one.
 - Looks cannot be picked in a fight ("In a fight. Pick a look after it.").

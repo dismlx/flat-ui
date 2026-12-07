@@ -92,7 +92,8 @@ ns.SETUP_STEPS = {
 		{ "nameplates.kindMark", "o", "mock-nameplate" },
 		{ "nameplates.nameRow", "o", "mock-nameplate" },
 	} },
-	{ id = "np-colours", area = "Nameplates", title = "Nameplate colours and threat", draw = "mock-nameplate-threat", built = true, rows = {
+	{ id = "np-colours", area = "Nameplates", title = "Nameplate colours and threat", draw = "mock-nameplate-threat", built = true,
+		bare = { needs = "nameplates", title = "Threat", draw = false }, rows = {
 		{ "nameplates.colours", "c", "mock-nameplate-threat" },
 		{ "nameplates.colourPlayers", "o", "mock-nameplate-threat" },
 		{ "nameplates.classColoursEnemy", "o", "mock-nameplate-threat" },
@@ -266,7 +267,8 @@ ns.SETUP_STEPS = {
 		{ "nameplates.clickExtraX", "r", "behaviour", "Widens the part of a nameplate that takes a click." },
 		{ "nameplates.clickExtraY", "r", "behaviour", "Heightens the part of a nameplate that takes a click." },
 	} },
-	{ id = "ab-bars", area = "Action bars", title = "Action buttons", draw = "mock-action-row", built = true, rows = {
+	{ id = "ab-bars", area = "Action bars", title = "Action buttons", draw = "mock-action-row", built = true,
+		bare = { needs = "actionbars", title = "The game's action bars" }, rows = {
 		{ "actionbars.own", "c", "behaviour", "Mouse clicks go to Flat UI's buttons. Keys go through the game's buttons." },
 		{ "actionbars.pageArrows", "o", "behaviour", "Shows the main bar's page number with up and down arrows left of Flat UI's main bar, where the game has them; the arrows page the bar in a fight too." },
 		{ "actionbars.enabled", "c", "mock-action-row" },
@@ -299,7 +301,8 @@ ns.SETUP_STEPS = {
 		{ "actionbars.lookBackAlpha", "r", "mock-action-row" },
 		{ "general.handsOff", "c", "behaviour", "Flat UI does not move, group or fade the game's action bars in no bar block, its stance and pet bars, or the game's experience bar while Experience bar is The game's, and does not move the micro menu or the bag bar, which still fade and hide." },
 	} },
-	{ id = "ab-text", area = "Action bars", title = "Button text", draw = "mock-action-row", built = true, rows = {
+	{ id = "ab-text", area = "Action bars", title = "Button text", draw = "mock-action-row", built = true,
+		bare = { needs = "actionbars", title = "Hotkey text", draw = false }, rows = {
 		{ "actionbars.hotkeyShow", "o", "mock-action-row" },
 		{ "actionbars.hotkeyEmpty", "o", "behaviour", "Shows the key on buttons with nothing on them; off, their key shows only while a spell or item is on the cursor." },
 		{ "actionbars.hotkeyText", "o", "behaviour", "Chooses whether mouse button, mouse wheel, number pad, page, arrow and other long key names show short (M4, WU, N1, Sp) or as the game has them, on the action buttons and the cooldown icons." },
@@ -438,7 +441,8 @@ ns.SETUP_STEPS = {
 		{ "unitframes.kindWord", "c", "mock-unit-frame" },
 		{ "unitframes.kindLine", "o", "mock-unit-frame" },
 	} },
-	{ id = "uf-text", area = "Unit frames", title = "Names and numbers", draw = "mock-unit-frame", built = true, rows = {
+	{ id = "uf-text", area = "Unit frames", title = "Names and numbers", draw = "mock-unit-frame", built = true,
+		bare = { needs = "unitframes", title = "Number style", draw = false }, rows = {
 		{ "unitframes.nameFace", "o", "mock-unit-frame" },
 		{ "unitframes.nameSize", "c", "mock-unit-frame" },
 		{ "unitframes.nameOutline", "r", "mock-unit-frame" },
@@ -704,7 +708,8 @@ ns.SETUP_STEPS = {
 		{ "castbars.iconPos", "c", "mock-cast-bar" },
 		{ "castbars.playerIcon", "c", "mock-cast-bar" },
 	} },
-	{ id = "resource", area = "Cast bars and timers", title = "Personal resource display", draw = "mock-resource", built = true, rows = {
+	{ id = "resource", area = "Cast bars and timers", title = "Personal resource display", draw = "mock-resource", built = true,
+		bare = { needs = "resource", title = "Your buffs", draw = false }, rows = {
 		{ "resource.enabled", "c", "mock-resource" },
 		{ "resource.health", "c", "mock-resource" },
 		{ "resource.power", "c", "mock-resource" },
@@ -822,7 +827,8 @@ ns.SETUP_STEPS = {
 		{ "hud.mapClockHours", "r", "mock-minimap" },
 		{ "hud.mapTextSize", "r", "mock-minimap" },
 	} },
-	{ id = "hud-buffs", area = "HUD", title = "Buffs and debuffs", draw = "mock-buff-row", built = true, rows = {
+	{ id = "hud-buffs", area = "HUD", title = "Buffs and debuffs", draw = "mock-buff-row", built = true,
+		bare = { needs = "hud", title = "Totem times", draw = false }, rows = {
 		{ "hud.auras", "c", "mock-buff-row" },
 		{ "hud.crop", "r", "mock-buff-row" },
 		{ "hud.auraTypes", "c", "mock-buff-row" },
@@ -838,7 +844,8 @@ ns.SETUP_STEPS = {
 		{ "hud.durationTenths", "o", "behaviour", "Shows tenths of a second on a buff or debuff in its last seconds." },
 		{ "hud.countSize", "c", "mock-buff-row" },
 	} },
-	{ id = "hud-bars", area = "HUD", title = "Experience and menu bars", draw = "mock-xp-micro", built = true, rows = {
+	{ id = "hud-bars", area = "HUD", title = "Experience and menu bars", draw = "mock-xp-micro", built = true,
+		bare = { needs = "hud", title = "Game menu, world and cursor", draw = false }, rows = {
 		{ "hud.bags", "c", "mock-xp-micro" },
 		{ "hud.xpOwn", "c", "mock-xp-micro" },
 		{ "hud.xpUnder", "o", "behaviour", "Puts Flat UI's experience bar right under block 1 while the Bar block page is on, exactly as wide as the block, and moves it with the block." },
@@ -887,6 +894,12 @@ ns.SETUP_STEPS = {
 		{ "general.sparkleGlowSound", "r", "behaviour", "Plays a sound once as the glow lands on a herb, vein or quest object, out of a fight." },
 		{ "general.sparkleSetup", "r", "behaviour", "Turns on the game's Interact Key and its icons for every object, which the glow needs to show." },
 		{ "general.cameraZoom", "o", "behaviour", "Lets the camera zoom out farther than the game's own options allow, a game setting that applies to every profile." },
+		{ "general.selfSparkle", "o", "behaviour", "Twinkles stars where your character stands, like the sparkle under a quest giver, always or out of combat." },
+		{ "general.selfSparklePlace", "o", "behaviour", "Gathers the stars on your character at your feet or all around you." },
+		{ "general.selfSparkleColour", "o", "behaviour", "Colours the stars on your character white, gold or in your class colour." },
+		{ "general.selfSparkleAmount", "r", "behaviour", "Sets how many stars twinkle on your character at once." },
+		{ "general.selfSparkleSize", "r", "behaviour", "Sets the size of the stars on your character." },
+		{ "general.selfSparkleFit", "r", "behaviour", "Fits the stars to your character's height, for a steep camera, a big mount or a shapeshift form." },
 		{ "general.cursorRing", "o", "behaviour", "Draws a ring around the mouse pointer, always, in combat only or only for a moment when you shake the mouse, so you find it at a glance." },
 		{ "general.cursorRingSize", "o", "behaviour", "Sets the size of the ring around the mouse pointer." },
 		{ "general.cursorRingColour", "o", "behaviour", "Sets the colour of the ring around the mouse pointer." },
@@ -905,7 +918,8 @@ ns.SETUP_STEPS = {
 		{ "general.lavaColour", "r", "behaviour", "Sets the colour of the lava tick bar." },
 		{ "general.lavaJumpColour", "r", "behaviour", "Sets the colour of the jump window of the lava tick bar." },
 	} },
-	{ id = "hud-tracker", area = "HUD", title = "Quests, loot and messages", draw = "mock-objective", built = true, rows = {
+	{ id = "hud-tracker", area = "HUD", title = "Quests, loot and messages", draw = "mock-objective", built = true,
+		bare = { needs = "hud", title = "Next step card in a fight", draw = false }, rows = {
 		{ "hud.trackerHeaders", "c", "mock-objective" },
 		{ "hud.trackerCount", "o", "behaviour", "Shows how many quests your log holds, as 12/20, on the Quests heading." },
 		{ "hud.trackerCountWarn", "o", "behaviour", "Turns the quest count amber with one free slot, and pulses it and says so in chat when your quest log becomes full." },
@@ -966,7 +980,8 @@ ns.SETUP_STEPS = {
 		{ "windows.maps", "c", "mock-window-set" },
 		{ "windows.more", "c", "mock-window-set" },
 	} },
-	{ id = "win-look", area = "Windows", title = "Window look and controls", draw = "mock-window", built = true, rows = {
+	{ id = "win-look", area = "Windows", title = "Window look and controls", draw = "mock-window", built = true,
+		bare = { needs = "windows", title = "Window theme", draw = false }, rows = {
 		{ "windows.theme", "o", "mock-window" },
 		{ "windows.palette", "o", "mock-window" },
 		{ "windows.opacity", "c", "mock-window" },
@@ -1124,6 +1139,7 @@ ns.SETUP_STEPS = {
 		{ "chat.enchantId", "o", "behaviour", "Adds the ID of the poison, oil or stone on a weapon you wear to its tooltip." },
 		{ "chat.count", "o", "mock-tooltip" },
 		{ "chat.itemLevel", "o", "behaviour", "Adds the item level of a weapon or a piece of armour to its tooltip, also in the comparison beside it." },
+		{ "chat.procRates", "o", "behaviour", "Adds how often a weapon, its enchant or a piece of gear procs, and the proc's cooldown, to its tooltip." },
 		{ "chat.icons", "o", "behaviour", "Puts the icon of an item, spell, buff or debuff before its name in its tooltip." },
 		{ "chat.auraCaster", "o", "behaviour", "Adds a line naming who cast a buff or debuff to its tooltip." },
 		{ "chat.targetLine", "c", "behaviour", "Adds a line naming what a unit targets to its tooltip." },
@@ -1175,7 +1191,8 @@ ns.SETUP_STEPS = {
 		{ "trinkets.slotButtons", "o", "behaviour", "Puts a small square beside each trinket slot on the Character window that shows the queue's state and opens its window." },
 		{ "trinkets.tipLine", "o", "behaviour", "Adds a dim line to a trinket's tooltip that says where it stands in the trinket queue's lists." },
 	} },
-	{ id = "hud-hittable", area = "Character and gear", title = "Hit table", draw = "mock-player", built = true, rows = {
+	{ id = "hud-hittable", area = "Character and gear", title = "Hit table", draw = "mock-player", built = true,
+		bare = { needs = "hud", title = "Hit table on tooltips", draw = false }, rows = {
 		{ "hud.hitTable", "c", "behaviour", "Shows under your player frame your chances to miss, be dodged, parried or blocked, glance, crit and hit against your target, and the share of a spell's damage resisted with your Spell Piercing, while you are a tank or a damage dealer, or always." },
 		{ "hud.hitTableTip", "o", "behaviour", "Adds your hit table against an enemy to its tooltip, while you are a tank or a damage dealer, or always. Needs Restyle chat and tooltips on." },
 		{ "hud.hitTableTipCtrl", "o", "behaviour", "Shows the hit table on an enemy's tooltip only with Ctrl: pressing Ctrl adds the lines; they leave when the tooltip next changes." },
@@ -1192,7 +1209,8 @@ ns.SETUP_STEPS = {
 		{ "hud.hitTableBack", "r", "behaviour", "Draws a flat background with a thin border behind the hit table." },
 		{ "hud.hitTableTipSize", "o", "behaviour", "Sets the size of the hit table's lines on enemy tooltips, from 70% to 200%; the tooltip's other lines keep theirs." },
 	} },
-	{ id = "tr-list", area = "Trackers", title = "What trackers watch and when they show", draw = "mock-tracker", built = true, rows = {
+	{ id = "tr-list", area = "Trackers", title = "What trackers watch and when they show", draw = "mock-tracker", built = true,
+		bare = { needs = "trackers", title = "Low ammunition", draw = false }, rows = {
 		{ "trackers.enabled", "c", "mock-tracker" },
 		{ "trackers.addBuff", "c", "behaviour", "Adds a buff to the tracker list." },
 		{ "trackers.addDebuff", "c", "behaviour", "Adds a debuff on the target to the tracker list." },
@@ -1253,7 +1271,8 @@ ns.SETUP_STEPS = {
 		{ "trackers.lowSound", "r", "behaviour", "Plays a sound once when a tracker goes from fine to low." },
 		{ "trackers.kit", "r", "behaviour", "Chooses the sound a tracker plays when it drops, comes, stacks or turns low." },
 	} },
-	{ id = "tr-proc", area = "Trackers", title = "Proc alerts", draw = "mock-proc", built = true, rows = {
+	{ id = "tr-proc", area = "Trackers", title = "Proc alerts", draw = "mock-proc", built = true,
+		bare = { needs = "trackers", title = "Glow style", draw = false }, rows = {
 		{ "trackers.procAuto", "o", "behaviour", "Shows every proc of your class whose spell you know without adding it." },
 		{ "trackers.addProc", "c", "behaviour", "Adds a proc to the alert list." },
 		{ "trackers.removeProc", "o", "behaviour", "Removes a proc from the alert list, or turns off a proc of your class." },
@@ -1263,6 +1282,7 @@ ns.SETUP_STEPS = {
 		{ "trackers.art", "c", "mock-proc" },
 		{ "trackers.artSize", "o", "mock-proc" },
 		{ "trackers.artAlpha", "r", "mock-proc" },
+		{ "trackers.artX", "r", "mock-proc" },
 		{ "trackers.artY", "r", "mock-proc" },
 		{ "trackers.artStacks", "o", "behaviour", "Builds the art of Maelstrom Weapon up a bolt per stack as the game draws it, with the count on it, and swells and pulses it at 5 stacks." },
 		{ "trackers.artTime", "o", "behaviour", "Counts down the seconds left of a proc as a large number on its art." },
@@ -1338,7 +1358,8 @@ ns.SETUP_STEPS = {
 		{ "charges.mounted", "r", "behaviour", "Hides the charges while you ride." },
 		{ "charges.sound", "o", "behaviour", "Plays a sound as a buff with charges leaves you before its time is up." },
 	} },
-	{ id = "cd-row", area = "Cooldowns", title = "Cooldown icons", draw = "mock-cooldown-row", built = true, rows = {
+	{ id = "cd-row", area = "Cooldowns", title = "Cooldown icons", draw = "mock-cooldown-row", built = true,
+		bare = { needs = "cooldowns", title = "Cooldown pulse", draw = false }, rows = {
 		{ "cooldowns.enabled", "c", "mock-cooldown-row" },
 		{ "cooldowns.add", "c", "behaviour", "Adds a spell to the cooldown row." },
 		{ "cooldowns.remove", "c", "behaviour", "Removes a spell from the cooldown row." },
@@ -1649,6 +1670,7 @@ ns.SETUP_STEPS = {
 		{ "barblock.perRow", "o", "behaviour", "Sets how many buttons are in a row on every bar of the block." },
 		{ "barblock.showEmpty", "o", "behaviour", "Shows buttons with no action on every bar of the block." },
 		{ "barblock.others", "o", "mock-bar-block" },
+		{ "barblock.petBar", "o", "behaviour", "Keeps the pet bar with the stance and experience bars, or on its own at its handle in one row or one upright column." },
 		{ "barblock.background", "c", "mock-bar-block" },
 		{ "barblock.backgroundPad", "r", "mock-bar-block" },
 		{ "barblock.backgroundOwn", "r", "behaviour", "Gives the panel behind each block its own colour and opacity instead of the Flat UI page's background." },
@@ -1723,7 +1745,13 @@ ns.SETUP_STEPS = {
 		{ "movers.layoutText", "o", "behaviour", "Shows the Flat UI layout as text to import in Edit Mode." },
 		{ "movers.editMode", "o", "behaviour", "Shows the move handles while the game's Edit Mode is open." },
 		{ "movers.keep", "o", "behaviour", "Puts a frame back where it was set when the game moves it." },
+		{ "movers.follow", "o", "behaviour", "Lets a frame that hangs on another keep its side, edges and gap when that frame grows, moves, shows or hides." },
 		{ "movers.leaveOthers", "o", "behaviour", "Leaves the frames another frame mover places for this character as it has them." },
+		{ "movers.trackerOwn", "o", "behaviour", "Keeps a quest tracker height of your own in the Edit Mode layout, from the next reload." },
+		{ "movers.trackerHeight", "o", "behaviour", "Sets how tall the quest tracker is; quests that do not fit wait until there is room." },
+		{ "movers.meterOwn", "o", "behaviour", "Keeps a damage meter size of your own in the Edit Mode layout, from the next reload." },
+		{ "movers.meterWidth", "o", "behaviour", "Sets how wide the damage meter is." },
+		{ "movers.meterHeight", "o", "behaviour", "Sets how tall the damage meter is." },
 		{ "movers.snap", "c", "mock-screen" },
 		{ "movers.centreWith", "o", "mock-screen" },
 		{ "movers.middleLine", "o", "mock-screen" },

@@ -461,7 +461,7 @@ function overview(){
   frag.appendChild(det);
   var nc=h('details',{style:'margin-top:8px'},h('summary',null,'Not covered'),
     D.gaps.map(function(g){return h('p',{class:'p small muted'},g)}),
-    D.unlisted_files.length?h('p',{class:'p small muted'},plural(D.unlisted_files.length,'SetupDraw file')+' '+(D.unlisted_files.length===1?'is':'are')+' listed under Setup.'):null);
+    D.unlisted_files.length?h('p',{class:'p small muted'},plural(D.unlisted_files.length,'file')+' '+(D.unlisted_files.length===1?'is':'are')+' placed by a pattern: SetupDraw files under Setup, each part\'s first FlatUI_ file under Core.'):null);
   frag.appendChild(nc);
   return frag}
 

@@ -853,7 +853,7 @@ function ns.CheckLines()
 	Add(WhoLine("Target", "target"))
 	Add(WhoLine("party1", "party1"))
 	Add("Listed buffs the game never hides: " .. NeverHidden() .. ".")
-	Add(ns.DefensivesPathText and ns.DefensivesPathText() or "Defensives on you: " .. UNAVAILABLE .. ".")
+	Add(ns.DefensivesPathText and ns.DefensivesPathText() or "Defensives on you: not installed.")
 	Add("A listed buff on you: " .. (ns.DefensivesSeenText and ns.DefensivesSeenText() or "not seen") .. ".")
 	Add("Listed buffs of the target: " .. TargetBuffs("target") .. ".")
 	Add(("Party casts seen: %d readable, %d hidden."):format(T.counts.castRead, T.counts.castHidden))
@@ -917,4 +917,151 @@ function ns.CheckLast()
 	local account = ns.Account()
 	local list = account and account.checks
 	return type(list) == "table" and list[#list] or nil
+end
+
+function ns.TotemSlotHidden(slot)
+	local call = type(C_Secrets) == "table" and C_Secrets.ShouldTotemSlotBeSecret
+	if type(call) ~= "function" then
+		return false
+	end
+	local ok, answer = pcall(call, slot)
+	if not ok or IsSecret(answer) or type(answer) ~= "boolean" then
+		return true
+	end
+	return answer
+end
+
+function ns.TotemInfo(slot)
+	local ok, have, _, start, duration, icon = pcall(GetTotemInfo, slot)
+	if not ok then
+		return nil, "the call is missing or raised an error"
+	elseif IsSecret(have) or IsSecret(start) or IsSecret(duration) or IsSecret(icon) then
+		return nil, "hidden"
+	elseif have == nil then
+		return { have = false }
+	elseif type(have) ~= "boolean" then
+		return nil, "the game gave no boolean"
+	end
+	local info = { have = have }
+	if have then
+		info.start = Plain(start, "number") and start or nil
+		info.duration = Plain(duration, "number") and duration or nil
+		info.icon = (Plain(icon, "number") or Plain(icon, "string")) and icon or nil
+	end
+	return info
+end
+
+function ns.PlateUnitFrame(unit)
+	local plates = C_NamePlate
+	if type(plates) ~= "table" or IsSecret(plates) then
+		return nil
+	end
+	local ok, plate = pcall(plates.GetNamePlateForUnit, unit)
+	if not ok or IsSecret(plate) or plate == nil then
+		return nil
+	end
+	local unitFrame = plate.UnitFrame
+	if ns.Forbidden(unitFrame) then
+		return nil
+	end
+	return unitFrame
+end
+
+do
+	local function Shown(frame)
+		if frame == nil or IsSecret(frame) or type(frame) ~= "table" then
+			return false
+		end
+		local ok, shown = pcall(frame.IsShown, frame)
+		return ok and not IsSecret(shown) and shown == true
+	end
+
+	function ns.PartyMembers()
+		local list = {}
+		local pool = type(_G.PartyFrame) == "table" and not IsSecret(_G.PartyFrame) and _G.PartyFrame.PartyMemberFramePool or nil
+		if type(pool) ~= "table" or IsSecret(pool) or type(pool.EnumerateActive) ~= "function" then
+			return list
+		end
+		local ok = pcall(function()
+			for frame in pool:EnumerateActive() do
+				local unit = type(frame) == "table" and not ns.Forbidden(frame) and frame.unit or nil
+				if Plain(unit, "string") and unit:match("^party%d$") and Shown(frame) then
+					list[#list + 1] = { frame = frame, unit = unit }
+				end
+			end
+		end)
+		if not ok then
+			return {}
+		end
+		table.sort(list, function(a, b)
+			return a.unit < b.unit
+		end)
+		return list
+	end
+
+	local function Token(unit)
+		return Plain(unit, "string") and (unit == "player" or unit:match("^party%d$") ~= nil)
+	end
+
+	function ns.PartyStyleMembers()
+		local list, seen = {}, {}
+		for index = 1, 5 do
+			local frame = _G["CompactPartyFrameMember" .. index]
+			if Shown(frame) and not ns.Forbidden(frame) then
+				local ok, unit, shown = pcall(function()
+					return frame.unit, frame.displayedUnit
+				end)
+				if ok and not Token(unit) then
+					unit = shown
+				end
+				if ok and Token(unit) and not seen[unit] then
+					seen[unit] = true
+					list[#list + 1] = { frame = frame, unit = unit }
+				end
+			end
+		end
+		return list
+	end
+end
+
+function ns.AbilitiesUndone(label, added, hidden, seconds)
+	local parts = {}
+	if added > 0 then
+		parts[#parts + 1] = ("%d added"):format(added)
+	end
+	if hidden > 0 then
+		parts[#parts + 1] = ("%d hidden"):format(hidden)
+	end
+	if seconds > 0 then
+		parts[#parts + 1] = ("%d %s"):format(seconds, seconds == 1 and "cooldown" or "cooldowns")
+	end
+	if #parts == 0 then
+		return ("%s: nothing to undo, the abilities are as shipped."):format(label)
+	end
+	local last = table.remove(parts)
+	local list = #parts > 0 and (table.concat(parts, ", ") .. " and " .. last) or last
+	return ("%s: the abilities are back as shipped (%s undone)."):format(label, list)
+end
+
+function ns.CombatWithheld(value, before, after)
+	local util = C_StringUtil
+	if type(util) ~= "table" or type(util.TruncateWhenZero) ~= "function" then
+		return false
+	end
+	local ok, digits = pcall(util.TruncateWhenZero, value)
+	if not ok or not (ns.IsSecret(digits) or type(digits) == "string") then
+		return false
+	end
+	if before == nil and after == nil then
+		return true, digits
+	end
+	if type(util.WrapString) ~= "function" then
+		return false
+	end
+	local wrapped
+	ok, wrapped = pcall(util.WrapString, digits, before, after)
+	if not ok or not (ns.IsSecret(wrapped) or type(wrapped) == "string") then
+		return false
+	end
+	return true, wrapped
 end

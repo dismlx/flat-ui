@@ -29,6 +29,22 @@ local READERS = {
 	["unitframes.lookBackAlpha"] = "unitframes",
 }
 
+local CORE_READS = { ["windows.theme"] = true, ["windows.palette"] = true, ["windows.opacity"] = true, ["windows.panel"] = true, ["windows.accent"] = true,
+	["windows.crop"] = true, ["windows.titleOwn"] = true, ["windows.titleColour"] = true,
+	["unitframes.numberStyle"] = "nameplates", ["trackers.ammoMin"] = "datapanels", ["trackers.thrownMin"] = "datapanels",
+	["castbars.castColour"] = { "actionbars", "hud" }, ["castbars.channelColour"] = { "actionbars", "hud" }, ["castbars.interruptedColour"] = "actionbars",
+	["castbars.craftColour"] = "hud", ["hud.hitTableTip"] = "chat", ["hud.hitTableTipCtrl"] = "chat", ["hud.hitTableTipHint"] = "chat",
+	["hud.hitTableTipSize"] = "chat", ["hud.hitTableSpecial"] = "chat", ["hud.hitTableFacing"] = "chat", ["hud.hitTableLines"] = { "chat", "windows" },
+	["hud.hitTableRules"] = { "chat", "windows" }, ["hud.durationColour"] = "unitframes", ["ownbuffs.barTexture"] = "defensives",
+	["hud.trackerCombat"] = "questlines", ["datapanels.perfColour"] = "hud", ["nameplates.threatGood"] = "threat", ["nameplates.threatTransition"] = "threat",
+	["nameplates.threatBad"] = "threat", ["nameplates.threatTankColour"] = "threat", ["hud.durationFormat"] = "unitframes", ["hud.durationWarn"] = "unitframes",
+	["actionbars.hotkeyText"] = "cooldowns", ["trackers.glowStyle"] = "actionbars", ["nameplates.threatRole"] = true,
+	["threat.slipAt"] = "nameplates", ["threat.otherTanks"] = "nameplates", ["errands.sellTwelve"] = { "bags", "datapanels" }, ["errands.chat"] = "bags" }
+local MODULE_KEYS = {}
+for moduleIndex = 1, #MODULE_ORDER do
+	MODULE_KEYS[MODULE_ORDER[moduleIndex]] = true
+end
+
 local db
 local charDB
 local current = DEFAULT
@@ -58,6 +74,77 @@ local screenHeight
 ns.MODULE_ORDER = MODULE_ORDER
 ns.modules = modules
 ns.Own = own
+
+FlatUI = ns
+
+function ns.Installed(key)
+	return not MODULE_KEYS[key] or modules[key] ~= nil
+end
+
+function ns.PathInstalled(path)
+	local key = type(path) == "string" and path:match("^([^.]+)%.") or nil
+	local part = key and defs[path] and defs[path].needsPart
+	if part and not ns.Installed(part) then
+		return false
+	end
+	return key == nil or ns.Installed(key) or CORE_READS[path] == true
+end
+
+function ns.StepInstalled(step)
+	local rows = type(step) == "table" and step.rows or nil
+	local first = type(rows) == "table" and type(rows[1]) == "table" and rows[1][1] or nil
+	local key = type(first) == "string" and first:match("^([^.]+)%.") or nil
+	return key == nil or ns.Installed(key)
+end
+
+function ns.ModuleLabel(key)
+	if modules[key] and type(modules[key].label) == "string" then
+		return modules[key].label
+	end
+	for _, page in ipairs(type(ns.PAGES) == "table" and ns.PAGES or {}) do
+		if page.key == key then
+			return page.statusLabel or page.moduleLabel or page.label or key
+		end
+	end
+	return key
+end
+
+ns.BarFrames = {
+	main = { frame = "MainActionBar", label = "Main action bar" },
+	bar2 = { frame = "MultiBarBottomLeft", label = "Action bar 2", toggle = 1 },
+	bar3 = { frame = "MultiBarBottomRight", label = "Action bar 3", toggle = 2 },
+	bar4 = { frame = "MultiBarRight", label = "Action bar 4", toggle = 3 },
+	bar5 = { frame = "MultiBarLeft", label = "Action bar 5", toggle = 4 },
+	bar6 = { frame = "MultiBar5", label = "Action bar 6", toggle = 5 },
+	bar7 = { frame = "MultiBar6", label = "Action bar 7", toggle = 6 },
+	bar8 = { frame = "MultiBar7", label = "Action bar 8", toggle = 7 },
+}
+
+function ns.MigrateBarBlock(options)
+	if type(options) ~= "table" or options["barblock.bars1"] ~= nil then
+		return
+	end
+	local old = { "main", "bar2", "bar3", "none", "none", "none" }
+	local any = false
+	for index = 1, #old do
+		any = any or options["barblock.slot" .. index] ~= nil
+	end
+	if not any then
+		return
+	end
+	local list, seen, bars = {}, {}, ns.BarFrames
+	for index = 1, #old do
+		local id = options["barblock.slot" .. index]
+		if id == nil then
+			id = old[index]
+		end
+		if type(id) == "string" and bars[id] and not seen[id] then
+			seen[id] = true
+			list[#list + 1] = id
+		end
+	end
+	options["barblock.bars1"] = table.concat(list, ",")
+end
 
 local function Define()
 	for path in pairs(defs) do
@@ -229,6 +316,106 @@ local function MostPoints(count)
 	return best, name
 end
 
+do
+	local FURY = { 25780, 20468, 20469, 20470, 407627 }
+	local DEFENSIVE, BEAR, DIRE_BEAR = 18, 5, 8
+	local class, fury = nil, false
+
+	local function Call(fn, ...)
+		if type(fn) ~= "function" then
+			return nil
+		end
+		local ok, answer = pcall(fn, ...)
+		if ok and not ns.IsSecret(answer) then
+			return answer
+		end
+		return nil
+	end
+
+	local function Assigned(assignment, unit)
+		if type(GetPartyAssignment) ~= "function" then
+			return false
+		end
+		local ok, yes = pcall(GetPartyAssignment, assignment, unit)
+		return ok and not ns.IsSecret(yes) and yes ~= nil and yes ~= false
+	end
+
+	local function Class()
+		if class == nil then
+			local value = Call(UnitClassBase, "player")
+			class = type(value) == "string" and value or false
+		end
+		return class
+	end
+
+	local function Form()
+		if type(GetShapeshiftFormID) ~= "function" then
+			return nil
+		end
+		local ok, form = pcall(GetShapeshiftFormID)
+		if ok and ns.Finite(form) then
+			return form
+		end
+		return nil
+	end
+
+	local function InBearForm()
+		local form = Form()
+		if form == nil then
+			return false
+		end
+		local bear = DRUID_BEAR_FORM
+		return form == BEAR or form == DIRE_BEAR or (ns.Finite(bear) and form == bear)
+	end
+
+	local function ReadFury()
+		if Class() ~= "PALADIN" then
+			fury = false
+			return
+		end
+		local auras = C_UnitAuras
+		local get = type(auras) == "table" and not ns.IsSecret(auras) and auras.GetPlayerAuraBySpellID or nil
+		if type(get) ~= "function" then
+			return
+		end
+		for _, id in ipairs(FURY) do
+			local ok, aura = pcall(get, id)
+			if ok and not ns.IsSecret(aura) and type(aura) == "table" then
+				fury = true
+				return
+			end
+		end
+		local ok, combat = pcall(InCombatLockdown)
+		if ok and not ns.IsSecret(combat) and combat == false then
+			fury = false
+		end
+	end
+
+	local function Auto()
+		local given = Call(UnitGroupRolesAssigned, "player")
+		if given == "TANK" then
+			return true, "your group role"
+		elseif given == "HEALER" or given == "DAMAGER" then
+			return false, "your group role"
+		elseif Assigned("MAINTANK", "player") then
+			return true, "Main Tank"
+		elseif Call(UnitHasEffectivelyTankAura, "player") == true then
+			return true, "a tank aura"
+		end
+		local kind = Class()
+		if kind == "WARRIOR" and Form() == DEFENSIVE then
+			return true, "Defensive Stance"
+		elseif kind == "DRUID" and InBearForm() then
+			return true, "Bear Form"
+		elseif kind == "PALADIN" and fury then
+			return true, "Righteous Fury"
+		end
+		return false, "no tank stance or form"
+	end
+
+	ns.TankFury, ns.TankAuto = ReadFury, Auto
+end
+
 function ns.PlayerRole()
 	local given = Ask(UnitGroupRolesAssigned, "player")
 	if IsText(given) and ROLE_GIVEN[given] then
@@ -242,6 +429,17 @@ function ns.PlayerRole()
 				return "tank", "Suggested from your role.", "Your role of nameplate threat"
 			end
 			return "tank", ("Suggested from %s."):format(reason), reason
+		end
+	elseif type(ns.TankAuto) == "function" then
+		local choice = ns.Get("nameplates.threatRole")
+		if choice == "tank" then
+			return "tank", "Suggested from your role.", "Your role of nameplate threat"
+		elseif choice ~= "damage" then
+			pcall(ns.TankFury)
+			local ok, tank, reason = pcall(ns.TankAuto)
+			if ok and tank == true and IsText(reason) and reason ~= "your group role" then
+				return "tank", ("Suggested from %s."):format(reason), reason
+			end
 		end
 	end
 	local class = Ask(UnitClassBase, "player")
@@ -297,6 +495,9 @@ local function Normalise(def, value)
 			return value:lower()
 		end
 	elseif def.kind == "choice" then
+		if type(def.choices) == "string" and type(ns[def.choices]) ~= "function" and (type(value) == "string" or type(value) == "number") then
+			return value
+		end
 		for _, choice in ipairs(ns.Choices(def)) do
 			if choice[1] == value then
 				return value
@@ -644,10 +845,10 @@ function ns.CVarsLogin()
 	local asked = ns.CVarAskedList()
 	for _, page in ipairs(ns.PAGES) do
 		for _, item in ipairs(page) do
-			local text = item.path and item.cvar and ns.CVarAsked(item.cvar)
+			local text = item.path and item.cvar and ns.PathInstalled(item.path) and ns.CVarAsked(item.cvar)
 			local held = text and CVarText(item.cvar)
 			local want
-			if asked and item.path and item.get and not item.cvar then
+			if asked and item.path and item.get and not item.cvar and ns.PathInstalled(item.path) then
 				want = asked.rows[item.path]
 			end
 			if held ~= nil then
@@ -790,6 +991,18 @@ function ns.RowShown(path)
 	if def and def.hidden then
 		return false
 	end
+	if def and def.needsPart and not ns.Installed(def.needsPart) then
+		return false
+	end
+	if not ns.PathInstalled(path) then
+		local reads, read = CORE_READS[path], false
+		for _, reader in ipairs(type(reads) == "table" and reads or { reads }) do
+			read = read or ns.Installed(reader)
+		end
+		if not read then
+			return false
+		end
+	end
 	if def and def.cvar then
 		return CVarText(def.cvar) ~= nil
 	end
@@ -797,8 +1010,22 @@ function ns.RowShown(path)
 end
 
 function ns.PageHasRows(page, panel)
+	local here = ns.Installed(page.owner or page.switch or page.key)
 	for _, item in ipairs(page) do
-		if (item.key and (item.path == nil or ns.RowShown(item.path))) or (panel == true and item.kind == "entries") then
+		if (item.key and (item.path == nil or ns.RowShown(item.path))) or (panel == true and here and item.kind == "entries") then
+			return true
+		end
+	end
+	return false
+end
+
+function ns.SectionShown(page, index)
+	local here = ns.Installed(page.owner or page.switch or page.key)
+	for at = index + 1, #page do
+		local item = page[at]
+		if item.section then
+			return false
+		elseif (item.key and (item.path == nil or ns.RowShown(item.path))) or (here and item.kind == "entries") then
 			return true
 		end
 	end
@@ -868,7 +1095,7 @@ function ns.Colour(path)
 end
 
 function ns.Enabled(key)
-	return db ~= nil and ns.Get(key .. ".enabled") == true and not status[key].error
+	return db ~= nil and status[key] ~= nil and ns.Get(key .. ".enabled") == true and not status[key].error
 end
 
 function ns.HandsOff()
@@ -888,14 +1115,29 @@ function ns.OwnChanged()
 end
 
 local clickReporters = {}
-function ns.ClickPathReporter(fn)
-	clickReporters[#clickReporters + 1] = fn
+function ns.ClickPathReporter(fn, key)
+	clickReporters[#clickReporters + 1] = { fn, key }
 end
 
 function ns.ClickPathLines()
+	local order = { "hud", "fade", "movers", "barblock", "errands", "consumables" }
+	local rank = {}
+	for index, key in ipairs(order) do
+		rank[key] = index
+	end
+	local list = {}
+	for index, each in ipairs(clickReporters) do
+		list[#list + 1] = { fn = each[1], at = each[2] == nil and 0 or rank[each[2]] or #order + 1, index = index }
+	end
+	table.sort(list, function(a, b)
+		if a.at ~= b.at then
+			return a.at < b.at
+		end
+		return a.index < b.index
+	end)
 	local lines = {}
-	for _, fn in ipairs(clickReporters) do
-		local ok, line = pcall(fn)
+	for _, each in ipairs(list) do
+		local ok, line = pcall(each.fn)
 		if ok and type(line) == "string" then
 			lines[#lines + 1] = line
 		end
@@ -907,7 +1149,7 @@ local OWN_STATUS = { "buttons", "waiting", "page", "keys", "flyoutkeys", "parked
 for _, id in ipairs(OWN_STATUS) do
 	ns.ClickPathReporter(function()
 		local line = ns.OwnStatus and ns.OwnStatus(id)
-		if line == nil and id == "buttons" and ns.Get("actionbars.own") == "game" then
+		if line == nil and id == "buttons" and ns.Installed("actionbars") and ns.Get("actionbars.own") == "game" then
 			line = "Action buttons: the game's."
 		end
 		return line
@@ -2020,7 +2262,9 @@ end
 
 function ns.Try(key, fn, ...)
 	local state = status[key]
-	if state.restoring then
+	if state == nil then
+		return false
+	elseif state.restoring then
 		return (Run(key, fn, ...))
 	elseif state.error then
 		return false
@@ -2034,7 +2278,9 @@ end
 
 function ns.Each(key, fn, ...)
 	local state = status[key]
-	if state.restoring then
+	if state == nil then
+		return false
+	elseif state.restoring then
 		return (Run(key, fn, ...))
 	elseif state.error then
 		return false
@@ -2057,7 +2303,9 @@ end
 
 function ns.EachPart(key, part, fn, ...)
 	local state = status[key]
-	if state.restoring then
+	if state == nil then
+		return false
+	elseif state.restoring then
 		return (Run(key, fn, ...))
 	elseif state.error or (state.partsStopped and state.partsStopped[part]) then
 		return false
@@ -2089,20 +2337,29 @@ function ns.EachPart(key, part, fn, ...)
 end
 
 function ns.PartStopped(key, part)
+	if status[key] == nil then
+		return true
+	end
 	local stopped = status[key].partsStopped
 	return stopped ~= nil and stopped[part] == true
 end
 
 function ns.IsStopped(key)
-	return status[key].error ~= nil
+	return status[key] == nil or status[key].error ~= nil
 end
 
 function ns.Count(key, n)
+	if status[key] == nil then
+		return
+	end
 	status[key].count = (status[key].count or 0) + (n or 1)
 end
 
 function ns.Note(key, text)
 	local state = status[key]
+	if state == nil then
+		return
+	end
 	state.notes = state.notes or {}
 	for _, note in ipairs(state.notes) do
 		if note == text then
@@ -2113,7 +2370,7 @@ function ns.Note(key, text)
 end
 
 function ns.ClearNote(key, text)
-	local notes = status[key].notes or {}
+	local notes = status[key] and status[key].notes or {}
 	for index = #notes, 1, -1 do
 		if notes[index] == text then
 			table.remove(notes, index)
@@ -2465,6 +2722,19 @@ local function Changed(path)
 	elseif readers then
 		Reread(readers)
 	end
+	local borrowed = CORE_READS[path]
+	if borrowed ~= nil and borrowed ~= true and not ns.Installed(page) then
+		local done = type(readers) == "table" and readers or { readers }
+		for _, reader in ipairs(type(borrowed) == "table" and borrowed or { borrowed }) do
+			local again = true
+			for _, each in ipairs(done) do
+				again = again and each ~= reader
+			end
+			if again then
+				Reread(reader)
+			end
+		end
+	end
 end
 
 function ns.Set(path, value)
@@ -2581,6 +2851,32 @@ function ns.ReloadLines()
 	return lines
 end
 
+function ns.FlatAddons()
+	local list = { ADDON_NAME }
+	local addOns = rawget(_G, "C_AddOns")
+	addOns = type(addOns) == "table" and not IsSecret(addOns) and addOns or {}
+	local GetNum = type(addOns.GetNumAddOns) == "function" and addOns.GetNumAddOns or rawget(_G, "GetNumAddOns")
+	local GetInfo = type(addOns.GetAddOnInfo) == "function" and addOns.GetAddOnInfo or rawget(_G, "GetAddOnInfo")
+	local IsLoaded = type(addOns.IsAddOnLoaded) == "function" and addOns.IsAddOnLoaded or rawget(_G, "IsAddOnLoaded")
+	if type(GetNum) ~= "function" or type(GetInfo) ~= "function" or type(IsLoaded) ~= "function" then
+		return list
+	end
+	local ok, count = pcall(GetNum)
+	if not ok or IsSecret(count) or not Finite(count) then
+		return list
+	end
+	for index = 1, count do
+		local got, name = pcall(GetInfo, index)
+		if got and not IsSecret(name) and type(name) == "string" and name:find("^FlatUI_") then
+			local fine, loaded = pcall(IsLoaded, name)
+			if fine and not IsSecret(loaded) and loaded then
+				list[#list + 1] = name
+			end
+		end
+	end
+	return list
+end
+
 local function Version()
 	if type(C_AddOns) ~= "table" or type(C_AddOns.GetAddOnMetadata) ~= "function" then
 		return nil
@@ -2631,6 +2927,27 @@ function ns.StatusLines()
 				lines[#lines + 1] = extra
 			end
 		end
+	end
+	local absent = {}
+	for _, key in ipairs(MODULE_ORDER) do
+		if not modules[key] then
+			absent[#absent + 1] = ns.ModuleLabel(key)
+		end
+	end
+	if #absent > 0 then
+		lines[#lines + 1] = ("Not installed: %s."):format(table.concat(absent, ", "))
+	end
+	local others = {}
+	for _, name in ipairs(ns.FlatAddons()) do
+		if name ~= ADDON_NAME and version ~= nil and type(C_AddOns) == "table" and type(C_AddOns.GetAddOnMetadata) == "function" then
+			local ok, theirs = pcall(C_AddOns.GetAddOnMetadata, name, "Version")
+			if ok and not IsSecret(theirs) and type(theirs) == "string" and theirs ~= version then
+				others[#others + 1] = ("%s %s"):format(name, theirs)
+			end
+		end
+	end
+	if #others > 0 then
+		lines[#lines + 1] = ("Other versions: %s. Every Flat UI addon should be the same version."):format(table.concat(others, ", "))
 	end
 	local test = ns.TestMode and ns.TestMode.Status()
 	if test then
@@ -2689,6 +3006,10 @@ function ns.StatusLines()
 	local ring = ns.CursorRingStatus and ns.CursorRingStatus()
 	if ring then
 		lines[#lines + 1] = ring
+	end
+	local stars = ns.SelfSparkleStatus and ns.SelfSparkleStatus()
+	if stars then
+		lines[#lines + 1] = stars
 	end
 	local lava = ns.LavaStatus and ns.LavaStatus()
 	if lava then
@@ -2864,6 +3185,15 @@ function ns.FitSpots(spots, screen, options)
 			if copy.scale ~= nil and up ~= 1 then
 				copy.scale = copy.scale * up
 				ns.CleanSpot(copy)
+			end
+			if copy.hang ~= nil then
+				local hang = ns.MoverHangs and ns.MoverHangs.Copy(copy.hang) or nil
+				if hang and copy.rel == nil then
+					local upright = hang.side == "above" or hang.side == "below"
+					hang.gap = hang.gap * (upright and up or across)
+					hang.shift = hang.shift * (upright and across or up)
+				end
+				copy.hang = hang
 			end
 			fitted[frameName] = copy
 		end
@@ -3102,6 +3432,9 @@ local function Apply(wasSpots)
 	end
 	if loggedIn and ns.CursorRingChanged then
 		ns.CursorRingChanged("general.cursorRing")
+	end
+	if loggedIn and ns.SelfSparkleChanged then
+		ns.SelfSparkleChanged("general.selfSparkle")
 	end
 	if loggedIn and ns.ThemeTitlesRepaint then
 		pcall(ns.ThemeTitlesRepaint)
@@ -3655,8 +3988,13 @@ function ns.ExportProfile(opts)
 	table.sort(names)
 	for _, name in ipairs(names) do
 		local spot = profile.movers[name]
-		lines[#lines + 1] = table.concat({ "m", Escape(name), spot.point, ("%.17g"):format(spot.x), ("%.17g"):format(spot.y),
-			spot.scale and ("%.17g"):format(spot.scale) or "", spot.kind, Escape(spot.label or ""), spot.rel }, "|")
+		local fields = { "m", Escape(name), spot.point, ("%.17g"):format(spot.x), ("%.17g"):format(spot.y),
+			spot.scale and ("%.17g"):format(spot.scale) or "", spot.kind, Escape(spot.label or ""), spot.rel }
+		local hang = type(spot.hang) == "table" and ns.MoverHangs and ns.MoverHangs.Text(spot.hang) or nil
+		if type(hang) == "string" and hang ~= "" then
+			fields[9], fields[10] = spot.rel or "", Escape(hang)
+		end
+		lines[#lines + 1] = table.concat(fields, "|")
 	end
 	if opts then
 		table.insert(lines, 1, HeaderLine())
@@ -3722,7 +4060,8 @@ local function ReadProfile(text)
 			oldDim = tonumber(fields[3])
 		elseif fields[1] == "m" and fields[2] ~= "" then
 			spots[fields[2]] = ns.CleanSpot({ point = fields[3], x = tonumber(fields[4]), y = tonumber(fields[5]), scale = tonumber(fields[6]),
-				kind = fields[7], label = fields[8] ~= "" and fields[8] or nil, rel = fields[9] ~= "" and fields[9] or nil })
+				kind = fields[7], label = fields[8] ~= "" and fields[8] or nil, rel = fields[9] ~= "" and fields[9] or nil,
+				hang = fields[10] and fields[10] ~= "" and ns.MoverHangs and ns.MoverHangs.From(fields[10]) or nil })
 		end
 	end
 	if ns.MigrateSounds then
@@ -3817,6 +4156,19 @@ local function Listen(event)
 	return pcall(frame.RegisterEvent, frame, event)
 end
 
+local function HearModules()
+	for key, module in pairs(modules) do
+		for name in pairs(module.events or {}) do
+			if not moduleEvents[name] then
+				moduleEvents[name] = Listen(name) and {} or nil
+			end
+			if moduleEvents[name] then
+				moduleEvents[name][key] = true
+			end
+		end
+	end
+end
+
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -3832,16 +4184,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	if event == "ADDON_LOADED" then
 		if ... == ADDON_NAME then
 			LoadSettings()
-			for key, module in pairs(modules) do
-				for name in pairs(module.events or {}) do
-					if not moduleEvents[name] then
-						moduleEvents[name] = Listen(name) and {} or nil
-					end
-					if moduleEvents[name] then
-						moduleEvents[name][key] = true
-					end
-				end
-			end
+			HearModules()
 			if ns.RegisterOptions then
 				local ok, err = pcall(ns.RegisterOptions)
 				if not ok then
@@ -3850,10 +4193,14 @@ frame:SetScript("OnEvent", function(_, event, ...)
 			end
 			return
 		end
+		local name = ...
+		if type(name) == "string" and not IsSecret(name) and name:find("^FlatUI_") then
+			HearModules()
+		end
 	end
 	if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
 		local addon, call = ...
-		if addon == ADDON_NAME then
+		if addon == ADDON_NAME or (type(addon) == "string" and not IsSecret(addon) and addon:find("^FlatUI_")) then
 			blockedTotal = blockedTotal + 1
 			blockedLast = tostring(call)
 			if #blocked < MAX_BLOCKED then
@@ -3877,6 +4224,11 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		return
 	end
 	if event == "PLAYER_LOGIN" then
+		for _, saved in pairs(db.profiles) do
+			if type(saved) == "table" and type(saved.options) == "table" then
+				NormaliseValues(saved.options)
+			end
+		end
 		local claimed, why = pcall(LoginProfile)
 		if not claimed then
 			geterrorhandler()(why)
@@ -3919,6 +4271,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		end
 		if ns.CursorRingChanged then
 			local ok, err = pcall(ns.CursorRingChanged)
+			if not ok then
+				geterrorhandler()(err)
+			end
+		end
+		if ns.SelfSparkleChanged then
+			local ok, err = pcall(ns.SelfSparkleChanged)
 			if not ok then
 				geterrorhandler()(err)
 			end
@@ -3983,6 +4341,93 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
+function ns.AnnounceSend(text, chatType, target)
+	local info = C_ChatInfo
+	local fn = type(info) == "table" and not IsSecret(info) and info.SendChatMessage or nil
+	if type(fn) ~= "function" then
+		fn = _G.SendChatMessage
+	end
+	if type(fn) ~= "function" then
+		return false, "the game gives no way to send a chat line"
+	end
+	local ok, err = pcall(fn, text, chatType, nil, target)
+	if not ok then
+		return false, tostring(err)
+	end
+	return true
+end
+
+function ns.DefensivesSeenText()
+	local T = ns.Tracking
+	if type(T) ~= "table" then
+		return "not seen"
+	end
+	if not T.Open() then
+		return "hidden by the game right now"
+	end
+	for _, id in ipairs(T.ListedIDs()) do
+		if ns.UnitBuff("player", id) then
+			return "seen readable"
+		end
+	end
+	return "not seen"
+end
+
+function ns.CheckSlash(rest)
+	if (rest or ""):lower():match("^%s*last%s*$") then
+		local record = ns.CheckLast()
+		if not record then
+			print("No check yet. Type /flatui check.")
+			return
+		end
+		if record.when then
+			print("Check of " .. record.when)
+		end
+		for _, line in ipairs(record.lines) do
+			print(line)
+		end
+		return
+	end
+	ns.Tracking.OnReply = function(text)
+		print(text)
+	end
+	for _, line in ipairs(ns.CheckLines()) do
+		print(line)
+	end
+end
+
+do
+	local SAMPLES = { { "OwnBuffsTest", "ownbuffs" }, { "PartyTest", "partycd" }, { "EnemyTest", "enemycd" } }
+
+	function ns.TestIconsSlash(rest)
+		local calls, names = {}, {}
+		for _, sample in ipairs(SAMPLES) do
+			if type(ns[sample[1]]) == "function" then
+				calls[#calls + 1] = ns[sample[1]]
+				names[#names + 1] = ns.ModuleLabel(sample[2])
+			end
+		end
+		local icons = (rest or ""):lower():match("^%s*icons%s*$") ~= nil
+		if icons and #calls > 0 then
+			for _, call in ipairs(calls) do
+				local ok, err = pcall(call)
+				if not ok then
+					geterrorhandler()(err)
+				end
+			end
+			return
+		elseif icons then
+			print("Flat UI: no installed part has sample icons.")
+			return
+		end
+		print("/flatui test - samples of your hidden frames on screen until you turn it off; test on and test off also work")
+		if #calls > 0 then
+			local last = table.remove(names)
+			print("/flatui test icons - three sample icons for 8 seconds on " .. (#names > 0 and table.concat(names, ", ") .. " and " .. last or last))
+		end
+	end
+end
+
 SLASH_FLATUI1 = "/flatui"
 SlashCmdList["FLATUI"] = function(msg)
 	if not db then
@@ -4010,6 +4455,24 @@ SlashCmdList["FLATUI"] = function(msg)
 				end
 				return
 			end
+		end
+		local word = verb:lower()
+		local answer = word == "check" and ns.CheckSlash or word == "test" and ns.TestIconsSlash or nil
+		if type(answer) == "function" then
+			local ok, err = pcall(answer, rest)
+			if not ok then
+				geterrorhandler()(err)
+			end
+			return
+		end
+		local owner = MODULE_KEYS[word] and word or ({ bank = "bags", block = "barblock", gear = "chat", words = "chat", copy = "chat", combat = "combattext",
+			announce = "combattext", cooldown = "cooldowns", enemy = "enemycd", sell = "errands", keep = "errands", train = "errands", way = "errands",
+			rank = "errands", uprank = "errands", npc = "errands", gossip = "errands", healers = "healermana", flourish = "killflourish", xp = "hud",
+			role = "nameplates", party = "partycd", lines = "questlines", tracker = "trackers", queue = "trinkets", art = "unitframes", sort = "windows",
+			buffs = "ownbuffs" })[word]
+		if owner and not modules[owner] then
+			print(("Flat UI: %s is not installed."):format(ns.ModuleLabel(owner)))
+			return
 		end
 	end
 	if verb and verb:lower() == "cvar" and type(ns.CVarCommand) == "function" then
@@ -4158,7 +4621,16 @@ SlashCmdList["FLATUI"] = function(msg)
 		print("/flatui status - what is styled, and any error")
 		print("/flatui profile - the profile in use and the others")
 		print("/flatui profile Name - switch to a profile; in a fight it switches as the fight ends")
-		print("/flatui setup - walk round your screen in six short stops")
+		local stops = "six short stops"
+		if type(ns.SetupStopsText) == "function" then
+			local ok, said = pcall(ns.SetupStopsText)
+			if not ok then
+				geterrorhandler()(said)
+			elseif IsText(said) and said ~= "" then
+				stops = said
+			end
+		end
+		print("/flatui setup - walk round your screen in " .. stops)
 		print("/flatui profiles - the ready-made looks; a click puts one in use")
 		print("/flatui welcome - the welcome screen")
 		print("/flatui new - what changed in this version; /flatui new <version> shows that version (changes works too)")
@@ -4173,6 +4645,10 @@ SlashCmdList["FLATUI"] = function(msg)
 		print("/flatui cvar - each game setting row: value, default, secure flag")
 		print("/flatui cvar check - which of those the game takes at the next reload, from its own flags; it changes nothing")
 		print("/flatui giveback - puts back the game's own settings and action bars Flat UI changed, most of them at the next reload out of a fight, and names the Edit Mode layout to choose, so Flat UI can be turned off")
+		if not ns.Installed("defensives") then
+			print("/flatui check - what the game shows and hides where you stand")
+			print("/flatui check last - the lines of the last check")
+		end
 		for _, key in ipairs(MODULE_ORDER) do
 			for _, line in ipairs(modules[key] and modules[key].help or {}) do
 				print(line)

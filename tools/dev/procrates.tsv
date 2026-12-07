@@ -1,0 +1,383 @@
+kind	id	name	ppm	chance	icd	trigger	estimated	effect	pieces	alt_id	note	sim	source
+enchant	36	Fiery Blaze		0.15		hit with the enchanted weapon	no				fixed chance per hit, not PPM	classic	sim/common/enchant_effects.go:37
+enchant	36	Fiery Blaze		0.15		hit with the enchanted weapon	no				fixed chance per hit, not PPM	sod	sim/common/vanilla/enchant_effects.go:63
+enchant	803	Fiery Weapon	6			hit with the enchanted weapon	no					classic	sim/common/enchant_effects.go:135
+enchant	803	Fiery Weapon	6			hit with the enchanted weapon	no					sod	sim/common/vanilla/enchant_effects.go:129
+enchant	1898	Lifestealing	6.66			hit with the enchanted weapon	no					classic	sim/common/enchant_effects.go:259
+enchant	1898	Lifestealing	6.66			hit with the enchanted weapon	no					sod	sim/common/vanilla/enchant_effects.go:223
+enchant	1900	Crusader	1			hit with the enchanted weapon	no					classic	sim/common/enchant_effects.go:304
+enchant	1900	Crusader	1			hit with the enchanted weapon	no					sod	sim/common/vanilla/enchant_effects.go:241
+enchant	7210	Dismantle		0.1		hit with the enchanted weapon or damage spell hit	no				Mechanical targets only; a spell hit can set off both hands when both weapons have it	sod	sim/common/sod/enchant_effects.go:87,96
+enchant	7940	Grand Crusader	1			hit with the enchanted weapon	no					sod	sim/common/sod/enchant_effects.go:218
+enchant	7941	Grand Arcanist		0.07		damage spell hit	no					sod	sim/common/sod/enchant_effects.go:311
+enchant	7942	Grand Sorcerer		0.07		damage spell hit	no				spelled GrandSorceror in the sim	sod	sim/common/sod/enchant_effects.go:288
+enchant	7943	Grand Inquisitor	1			hit with the enchanted weapon	no					sod	sim/common/sod/enchant_effects.go:253
+item	647	Destiny	1			hit with this weapon	no					classic	sim/common/item_effects.go:798
+item	647	Destiny	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:739
+item	754	Shortsword of Vengeance	1			hit with this weapon	no					classic	sim/common/item_effects.go:2084
+item	754	Shortsword of Vengeance	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1864
+item	809	Bloodrazor	1			hit with this weapon	no					classic	sim/common/item_effects.go:669
+item	809	Bloodrazor	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:446
+item	810	Hammer of the Northern Wind	3.5			hit with this weapon	no					classic	sim/common/item_effects.go:1423
+item	810	Hammer of the Northern Wind	3.5			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1249
+item	870	Fiery War Axe	1			hit with this weapon	no					classic	sim/common/item_effects.go:1009
+item	870	Fiery War Axe	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:915
+item	871	Flurry Axe	1.9			hit with this weapon	no					classic	sim/common/item_effects.go:1123
+item	871	Flurry Axe	1.9			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1023
+item	1168	Skullflame Shield		0.03		struck by a melee attack	no	Drain Life				classic	sim/common/item_effects.go:3517
+item	1168	Skullflame Shield		0.01		struck by a melee attack	no	Flamestrike				classic	sim/common/item_effects.go:3528
+item	1168	Skullflame Shield		0.03		struck by a melee attack	no	Drain Life				sod	sim/common/vanilla/item_effects.go:3462
+item	1168	Skullflame Shield		0.01		struck by a melee attack	no	Flamestrike				sod	sim/common/vanilla/item_effects.go:3473
+item	1728	Teebu's Blazing Longsword	1			hit with this weapon	yes					classic	sim/common/item_effects.go:2273
+item	1982	Nightblade	1			hit with this weapon	no					classic	sim/common/item_effects.go:1757
+item	1982	Nightblade	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1554
+item	2163	Shadowblade	1			hit with this weapon	no					classic	sim/common/item_effects.go:2060
+item	2163	Shadowblade	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1841
+item	2164	Gut Ripper	1			hit with this weapon	no					classic	sim/common/item_effects.go:1385
+item	2164	Gut Ripper	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1242
+item	2243	Hand of Edward the Odd	1			hit with this weapon	no					classic	sim/common/item_effects.go:1427
+item	2243	Hand of Edward the Odd	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1253
+item	2825	Bow of Searing Arrows	3.35			hit with this weapon	no					classic	sim/common/item_effects.go:762
+item	2825	Bow of Searing Arrows	3.35			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:480
+item	5616	Gutwrencher	1			hit with this weapon	no					classic	sim/common/item_effects.go:1353
+item	5616	Gutwrencher	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1211
+item	6622	Sword of Zeal	1			hit with this weapon	yes				the sim's comment gives 1.8 a minute; the code uses 1	classic	sim/common/item_effects.go:2254
+item	7717	Ravager	1			hit with this weapon	no					classic	sim/common/item_effects.go:1856
+item	7717	Ravager	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1624
+item	8190	Hanzo Sword	1			hit with this weapon	no					classic	sim/common/item_effects.go:1445
+item	8190	Hanzo Sword	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1270
+item	9423	The Jackhammer	1			hit with this weapon	no					classic	sim/common/item_effects.go:2358
+item	9423	The Jackhammer	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:2209
+item	9425	Pendulum of Doom	0.5			hit with this weapon	no					classic	sim/common/item_effects.go:1802
+item	9425	Pendulum of Doom	0.5			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1562
+item	9511	Bloodletter Scalpel	1			hit with this weapon	no					classic	sim/common/item_effects.go:666
+item	9511	Bloodletter Scalpel	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:444
+item	9639	The Hand of Antu'sul	1			hit with this weapon	no					classic	sim/common/item_effects.go:2322
+item	9639	The Hand of Antu'sul	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:2174
+item	9651	Gryphon Rider's Stormhammer	1			hit with this weapon	no					classic	sim/common/item_effects.go:1305
+item	9651	Gryphon Rider's Stormhammer	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1204
+item	10626	Ragehammer	1			hit with this weapon	yes					classic	sim/common/item_effects.go:1841
+item	10761	Coldrage Dagger	2.2			hit with this weapon	no					classic	sim/common/item_effects.go:786
+item	10797	Firebreather	1			hit with this weapon	no					classic	sim/common/item_effects.go:1045
+item	10797	Firebreather	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:951
+item	10847	Dragon's Call	1			hit with this weapon	no				the sim has dropped the 1 min cooldown it once had	classic	sim/common/item_effects.go:825
+item	11603	Vilerend Slicer	1			hit with this weapon	no					classic	sim/common/item_effects.go:2549
+item	11603	Vilerend Slicer	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:2424
+item	11635	Hookfang Shanker	1			hit with this weapon	no					classic	sim/common/item_effects.go:1488
+item	11635	Hookfang Shanker	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1365
+item	11684	Ironfoe	0.8			hit with this weapon	no					classic	sim/common/item_effects.go:1524
+item	11744	Bloodfist	4			hit with this weapon	no					classic	sim/common/item_effects.go:663
+item	11809	Flame Wrath	1			hit with this weapon	yes					classic	sim/common/item_effects.go:1075
+item	11815	Hand of Justice		0.02	2	melee hit	no					classic	sim/common/item_effects.go:2824,2811
+item	11817	Lord General's Sword	1			hit with this weapon	yes				the sim's rate-assumed note is itself commented out	classic	sim/common/item_effects.go:1631
+item	11902	Linken's Sword of Mastery	1			hit with this weapon	no					classic	sim/common/item_effects.go:1587
+item	11902	Linken's Sword of Mastery	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1428
+item	11920	Wraith Scythe	1			hit with this weapon	no					classic	sim/common/item_effects.go:2595
+item	12531	Searing Needle	1			hit with this weapon	no					classic	sim/common/item_effects.go:1966
+item	12531	Searing Needle	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1750
+item	12582	Keris of Zul'Serak	1			hit with this weapon	yes					classic	sim/common/item_effects.go:1552
+item	12583	Blackhand Doomsaw	0.4			hit with this weapon	yes					classic	sim/common/item_effects.go:589
+item	12590	Felstriker	1			hit with this weapon	no					classic	sim/common/item_effects.go:997
+item	12592	Blackblade of Shahram	1			melee hit	no					classic	sim/common/item_effects.go:578
+item	12777	Blazing Rapier	1			hit with this weapon	yes					classic	sim/common/item_effects.go:632
+item	12790	Arcanite Champion	1			hit with this weapon	yes					classic	sim/common/item_effects.go:215
+item	12790	Arcanite Champion	1			hit with this weapon	yes					sod	sim/common/vanilla/item_effects.go:177
+item	12791	Barman Shanker	1			hit with this weapon	yes					classic	sim/common/item_effects.go:265
+item	12792	Volcanic Hammer	1			hit with this weapon	yes					classic	sim/common/item_effects.go:2557
+item	12794	Masterwork Stormhammer	0.5			hit with this weapon	yes					classic	sim/common/item_effects.go:1692
+item	12794	Masterwork Stormhammer	0.5			hit with this weapon	yes					sod	sim/common/vanilla/item_effects.go:1478
+item	12795	Blood Talon	1			hit with this weapon	yes					classic	sim/common/item_effects.go:700
+item	12797	Frostguard	1			main-hand melee hit	yes					classic	sim/common/item_effects.go:1250
+item	12797	Frostguard	1			main-hand melee hit	yes					sod	sim/common/vanilla/item_effects.go:1151
+item	12798	Annihilator	1			hit with this weapon	yes				the sim says the rate may be higher	classic	sim/common/item_effects.go:191
+item	12969	Seeping Willow	0.5			hit with this weapon	yes					classic	sim/common/item_effects.go:1971
+item	13035	Serpent Slicer	1			hit with this weapon	no					classic	sim/common/item_effects.go:2028
+item	13035	Serpent Slicer	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1810
+item	13060	The Needler	3			hit with this weapon	no					classic	sim/common/item_effects.go:2367
+item	13060	The Needler	3			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:2217
+item	13148	Chillpike	1			hit with this weapon	yes					classic	sim/common/item_effects.go:781
+item	13183	Venomspitter	1			hit with this weapon	yes					classic	sim/common/item_effects.go:2515
+item	13204	Bashguuder	2			hit with this weapon	no					classic	sim/common/item_effects.go:362
+item	13218	Fang of the Crystal Spider	1			hit with this weapon	yes					classic	sim/common/item_effects.go:977
+item	13246	Argent Avenger	1			hit with this weapon	no					classic	sim/common/item_effects.go:235
+item	13286	Rivenspike	2			hit with this weapon	yes				set to match Bashguuder; 1 a minute was recorded for this item	classic	sim/common/item_effects.go:1919
+item	13361	Skullforge Reaver	1.7			hit with this weapon	yes					classic	sim/common/item_effects.go:2089
+item	13401	The Cruel Hand of Timmy	0.65			hit with this weapon	no					classic	sim/common/item_effects.go:2314
+item	13983	Gravestone War Axe	0.5			hit with this weapon	yes					classic	sim/common/item_effects.go:1265
+item	13984	Darrowspike	1			hit with this weapon	no					classic	sim/common/item_effects.go:791
+item	14024	Frightalon	1			hit with this weapon	yes					classic	sim/common/item_effects.go:1176
+item	14487	Bonechill Hammer	1			hit with this weapon	no					classic	sim/common/item_effects.go:731
+item	14531	Frightskull Shaft	0.5			hit with this weapon	yes					classic	sim/common/item_effects.go:1186
+item	14541	Barovian Family Sword	0.5			hit with this weapon	yes					classic	sim/common/item_effects.go:301
+item	14555	Alcor's Sunrazor	1			hit with this weapon	no					classic	sim/common/item_effects.go:186
+item	14576	Ebon Hilt of Marduk	1			hit with this weapon	yes					classic	sim/common/item_effects.go:851
+item	15814	Hameya's Slayer	1			hit with this weapon	yes					classic	sim/common/item_effects.go:1394
+item	17054	Joonho's Mercy	1			hit with this weapon	no					classic	sim/common/item_effects.go:1544
+item	17054	Joonho's Mercy	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1423
+item	17068	Deathbringer	1			hit with this weapon	no					classic	sim/common/item_effects.go:795
+item	17068	Deathbringer	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:736
+item	17071	Gutgore Ripper	1			hit with this weapon	no					classic	sim/common/item_effects.go:1309
+item	17074	Shadowstrike	2.2			hit with this weapon	yes					classic	sim/common/item_effects.go:2065
+item	17075	Vis'kag the Bloodletter	0.6			hit with this weapon	no					classic	sim/common/item_effects.go:2552
+item	17075	Vis'kag the Bloodletter	0.6			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:2426
+item	17076	Bonereaver's Edge	2			hit with this weapon	no					classic	sim/common/item_effects.go:735
+item	17112	Empyrean Demolisher	1			hit with this weapon	no					classic	sim/common/item_effects.go:896
+item	17182	Sulfuras, Hand of Ragnaros	1			melee hit	yes					classic	sim/common/item_effects.go:2194
+item	17193	Sulfuron Hammer	1			melee hit	yes				the sim had no data for this item	classic	sim/common/item_effects.go:2244
+item	17223	Thunderstrike	1.5			hit with this weapon	yes					classic	sim/common/item_effects.go:2483
+item	17705	Thrash Blade	1			hit with this weapon	no					classic	sim/common/item_effects.go:2388
+item	17705	Thrash Blade	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:2251
+item	17752	Satyr's Lash	1			hit with this weapon	no					classic	sim/common/item_effects.go:1963
+item	17752	Satyr's Lash	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1747
+item	17774	Mark of the Chosen		0.02		struck by a melee attack	no					classic	sim/common/item_effects.go:2920
+item	17774	Mark of the Chosen		0.02		struck by a melee attack	no					sod	sim/common/vanilla/item_effects.go:2899
+item	17780	Blade of Eternal Darkness		0.1		damage spell hit	no					classic	sim/common/item_effects.go:624
+item	18168	Force Reactive Disk			1	block	no				no chance roll; every block off cooldown	classic	sim/common/item_effects.go:3451
+item	18168	Force Reactive Disk			1	block	no				no chance roll; every block off cooldown	sod	sim/common/vanilla/item_effects.go:3394
+item	18202	Eskhandar's Left Claw	1			hit with this weapon	yes				untested	classic	sim/common/item_effects.go:911
+item	18203	Eskhandar's Right Claw	1			hit with this weapon	no					classic	sim/common/item_effects.go:946
+item	18348	Quel'Serrar	2			hit with this weapon	yes				estimated from the original item	classic	sim/common/item_effects.go:1818
+item	18671	Baron Charr's Sceptre	1			hit with this weapon	yes					classic	sim/common/item_effects.go:296
+item	18816	Perdition's Blade	2.8			hit with this weapon	no					classic	sim/common/item_effects.go:1809
+item	19019	Thunderfury, Blessed Blade of the Windseeker	6			hit with this weapon	no					classic	sim/common/item_effects.go:2410
+item	19099	Glacial Blade	1.4			hit with this weapon	no					classic	sim/common/item_effects.go:1260
+item	19100	Electrified Dagger	1.4			hit with this weapon	yes				assumed the same as Glacial Blade	classic	sim/common/item_effects.go:887
+item	19169	Nightfall	2			melee hit	no					classic	sim/common/item_effects.go:1794
+item	19170	Ebon Hand	1			hit with this weapon	yes					classic	sim/common/item_effects.go:846
+item	19170	Ebon Hand	1			hit with this weapon	yes					sod	sim/common/vanilla/item_effects.go:766
+item	19287	Darkmoon Card: Heroism	2			melee hit	no					classic	sim/common/item_effects.go:2722
+item	19288	Darkmoon Card: Blue Dragon		0.02		damage or healing spell cast	no					classic	sim/common/item_effects.go:2691
+item	19289	Darkmoon Card: Maelstrom	1			melee hit	no					classic	sim/common/item_effects.go:2757
+item	19324	The Lobotomizer	0.4			hit with this weapon	no					classic	sim/common/item_effects.go:1592
+item	19334	The Untamed Blade	1			hit with this weapon	yes					classic	sim/common/item_effects.go:2373
+item	19353	Drake Talon Cleaver	1			hit with this weapon	no					classic	sim/common/item_effects.go:841
+item	19874	Halberd of Smiting	2.1			hit with this weapon	no					classic	sim/common/item_effects.go:1389
+item	19901	Zulian Slicer	1.2			hit with this weapon	no					classic	sim/common/item_effects.go:2616
+item	19918	Jeklik's Crusher	4			hit with this weapon	no					classic	sim/common/item_effects.go:1541
+item	20578	Emerald Dragonfang	1			hit with this weapon	yes					classic	sim/common/item_effects.go:892
+item	21190	Wrath of Cenarius		0.05		damage spell hit	no					classic	sim/common/item_effects.go:3557
+item	21670	Badge of the Swarmguard	10			melee or ranged hit	no				only while its on-use effect is active, for 30 sec	classic	sim/common/item_effects.go:3589
+item	21679	Kalimdor's Revenge	1.25			hit with this weapon	yes				the sim has a note to update the rate	classic	sim/common/item_effects.go:1547
+item	22321	Heart of Wyrmthalak	0.4			melee hit	yes				rate taken from a Wowhead comment	classic	sim/common/item_effects.go:2854
+item	22691	Corrupted Ashbringer	1.6			hit with this weapon	no					classic	sim/common/item_effects/phase_6.go:30
+item	23221	Misplaced Servo Arm	2			melee hit	no				hits from either hand; 4 a minute when both weapons are Misplaced Servo Arms	classic	sim/common/item_effects.go:1720
+item	213286	Electrocutioner's Needle	6.5			hit with this weapon	no					sod	sim/common/sod/item_effects/phase_2.go:240
+item	213291	Toxic Revenger II	3			hit with this weapon	no					sod	sim/common/sod/item_effects/phase_2.go:244
+item	213296	Supercharged Headchopper	1.5			hit with this weapon	no					sod	sim/common/sod/item_effects/phase_2.go:242
+item	213409	Mekkatorque's Arcano-Shredder	5			hit with this weapon	no					sod	sim/common/sod/item_effects/phase_2.go:335
+item	220569	Blistering Ragehammer	1			hit with this weapon	yes			10626		sod	sim/common/vanilla/item_effects.go:442
+item	220578	Fist of the Forsaken	7			hit with this weapon	no					sod	sim/common/sod/item_effects/phase_3.go:409
+item	220582	Dragon's Cry	1		60	hit with this weapon	no				rate reported by the Armaments Discord	sod	sim/common/sod/item_effects/phase_3.go:433,440
+item	220588	Cobra Fang Claw	1			hit with this weapon	no					sod	sim/common/sod/item_effects/phase_3.go:457
+item	220589	Serpent's Striker	5			hit with this weapon	no					sod	sim/common/sod/item_effects/phase_3.go:497
+item	220738	Shoulderplates of Dread		0.3	40	melee hit	no	Echoes of Dread			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:242,243
+item	220739	Baleful Pauldrons		0.3	40	healing spell	no	Echoes of Insanity			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:173,174
+item	220740	Fearmonger's Shoulderguards		0.3	40	melee attack or direct spell cast, not ranged	no	Echoes of Fear			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:150,151
+item	220741	Screaming Chain Pauldrons		0.3	40	damage spell cast	no	Echoes of Madness			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:206,207
+item	220742	Shrieking Spaulders		0.3	40	melee or ranged attack	no	Echoes of the Damned			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:102,103
+item	220743	Cacophonous Chain Shoulderguards		0.3	40	melee hit	no	Echoes of Dread			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:242,243
+item	220744	Wailing Chain Mantle		0.3	40	healing spell	no	Echoes of Insanity			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:173,174
+item	220745	Membrane of Dark Neurosis		0.3	40	melee attack or direct spell cast, not ranged	no	Echoes of Fear			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:150,151
+item	220747	Paranoia Mantle		0.3	40	melee hit	no	Echoes of Dread			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:242,243
+item	220748	Shoulderpads of Obsession		0.3	40	healing spell	no	Echoes of Insanity			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:173,174
+item	220749	Mantle of Insanity		0.3	40	healing spell	no	Echoes of Insanity			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:173,174
+item	220750	Fractured Mind Pauldrons		0.3	40	damage spell cast	no	Echoes of Madness			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:206,207
+item	220751	Shoulderpads of the Deranged		0.3	40	damage spell cast	no	Echoes of the Depraved			the sim only applies it at level 50	sod	sim/common/sod/crafted/phase_3.go:57,58
+item	221307	Darkmoon Card: Decay	7		3	melee or ranged hit	yes	melee or ranged			estimated from a log; the 3 s cooldown is shared with the spell trigger	sod	sim/common/sod/item_effects/phase_3.go:297,279
+item	221307	Darkmoon Card: Decay		0.35	3	damage spell cast	no	spell			the 3 s cooldown is shared with the melee and ranged trigger	sod	sim/common/sod/item_effects/phase_3.go:306,279
+item	221309	Darkmoon Card: Sandstorm	10		8	melee or ranged hit	yes	melee or ranged			estimated from a log; the 8 s cooldown is shared with the spell trigger	sod	sim/common/sod/item_effects/phase_3.go:386,368
+item	221309	Darkmoon Card: Sandstorm		0.3	8	damage spell cast	no	spell			the shared 8 s cooldown is checked when it fires	sod	sim/common/sod/item_effects/phase_3.go:395,368
+item	221440	Roar of the Dream		0.05		damage spell cast	no					sod	sim/common/sod/item_effects/phase_3.go:66
+item	223524	Fist of Stone	1			hit with this weapon	no					sod	sim/common/sod/item_effects/phase_3.go:532
+item	223964	Blade of Eternal Darkness		0.1		damage spell hit	no					sod	sim/common/sod/item_effects/phase_3.go:568
+item	224409	Serpent's Striker	5			hit with this weapon	no				second version, SerpentsStrikerSlow in the sim	sod	sim/common/sod/item_effects/phase_3.go:498
+item	227683	Sulfuras, Hand of Ragnaros		0.2		struck by a melee attack	no	Immolation		17182		sod	sim/common/vanilla/item_effects.go:1927
+item	227683	Sulfuras, Hand of Ragnaros	1			melee hit	yes	Purged by Fire		17182		sod	sim/common/vanilla/item_effects.go:1992
+item	227684	Sulfuron Hammer	1			melee hit	yes			17193	the sim had no data for this item	sod	sim/common/vanilla/item_effects.go:2150
+item	227842	Ebon Fist	1			hit with this weapon	yes					sod	sim/common/vanilla/item_effects.go:761
+item	227886	Skyrider's Masterwork Stormhammer	4			melee hit	yes	Chain Lightning (melee)			one comment says tested at 4 PPM, the item's own comment says estimated	sod	sim/common/sod/item_effects.go:84
+item	227886	Skyrider's Masterwork Stormhammer		0.1	0.1	damage spell hit	yes	Chain Lightning (spell)				sod	sim/common/sod/item_effects.go:99,92
+item	227887	Hardened Frostguard	1.5			main-hand melee hit	yes	Chilled			slows the target	sod	sim/common/vanilla/item_effects.go:1343
+item	227887	Hardened Frostguard	1.5			main-hand melee hit	yes	Frost blast			Frost damage to nearby enemies and roots them	sod	sim/common/vanilla/item_effects.go:1355
+item	227934	Flame Wrath	1			hit with this weapon	yes			11809		sod	sim/common/vanilla/item_effects.go:981
+item	227940	Lord General's Sword	1			hit with this weapon	yes			11817	the sim's rate-assumed note is itself commented out	sod	sim/common/vanilla/item_effects.go:1433
+item	227941	Wraith Scythe	1			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:2430
+item	227990	Hand of Injustice		0.02	2	ranged hit	no					sod	sim/common/sod/item_effects/phase_4.go:92,93
+item	227991	Ironfoe	0.53			hit with this weapon	yes			11684	approximate; lowered from 0.8 in SoD phase 5	sod	sim/common/vanilla/item_effects.go:1403
+item	227993	Ebon Hilt of Marduk	1			hit with this weapon	yes			14576		sod	sim/common/vanilla/item_effects.go:771
+item	227994	Frightskull Shaft	0.5			hit with this weapon	yes			14531		sod	sim/common/vanilla/item_effects.go:1087
+item	227997	Barovian Family Sword	0.5			hit with this weapon	yes			14541		sod	sim/common/vanilla/item_effects.go:182
+item	228015	Frightalon	1			hit with this weapon	yes			14024	the sim looks the weapon up as an enchant, so it never procs there	sod	sim/common/vanilla/item_effects.go:1069
+item	228029	Gravestone War Axe	0.5			hit with this weapon	yes			13983		sod	sim/common/vanilla/item_effects.go:1163
+item	228125	Refined Arcanite Champion	1			hit with this weapon	yes	Enrage				sod	sim/common/vanilla/item_effects.go:1693
+item	228125	Refined Arcanite Champion	1			hit with this weapon	yes	Strength of the Champion				sod	sim/common/vanilla/item_effects.go:1693
+item	228139	Fist of the Firesworn	1			hit with this weapon	yes					sod	sim/common/sod/item_effects/phase_4.go:39
+item	228267	Gutgore Ripper	1			hit with this weapon	no			17071		sod	sim/common/vanilla/item_effects.go:1208
+item	228272	Shadowstrike	2.2			hit with this weapon	yes			17074		sod	sim/common/vanilla/item_effects.go:1846
+item	228273	Thunderstrike	1.5			hit with this weapon	yes			17223		sod	sim/common/vanilla/item_effects.go:2338
+item	228288	Bonereaver's Edge	2			hit with this weapon	no			17076		sod	sim/common/vanilla/item_effects.go:477
+item	228296	Perdition's Blade	2.8			hit with this weapon	no			18816		sod	sim/common/vanilla/item_effects.go:1593
+item	228347	Typhoon	1			hit with this weapon	yes			18542		sod	sim/common/vanilla/item_effects.go:2373
+item	228349	Eskhandar's Left Claw	1			hit with this weapon	yes			18202	untested	sod	sim/common/vanilla/item_effects.go:818
+item	228350	Eskhandar's Right Claw	0.6			hit with this weapon	no			18203	lowered from 1.0 in SoD phase 5	sod	sim/common/vanilla/item_effects.go:854
+item	228397	Empyrean Demolisher	0.6			hit with this weapon	no			17112	lowered from 1.0 in SoD phase 5	sod	sim/common/vanilla/item_effects.go:807
+item	228410	Dreadblade of the Destructor	1			hit with this weapon	yes					sod	sim/common/vanilla/item_effects.go:756
+item	228461	Bonereaver's Edge (Molten)	2			hit with this weapon	no				Molten version of 228288	sod	sim/common/vanilla/item_effects.go:478
+item	228511	Perdition's Blade (Molten)	2.8			hit with this weapon	no				Molten version of 228296	sod	sim/common/vanilla/item_effects.go:1594
+item	228542	Skullforge Reaver	1.7			hit with this weapon	yes			13361		sod	sim/common/vanilla/item_effects.go:1869
+item	228573	Venomspitter	1			hit with this weapon	yes			13183		sod	sim/common/vanilla/item_effects.go:2391
+item	228586	Chillpike	1			hit with this weapon	yes			13148		sod	sim/common/vanilla/item_effects.go:500
+item	228592	Fang of the Crystal Spider	1			hit with this weapon	yes			13218	the sim looks the weapon up as an enchant, so it never procs there	sod	sim/common/vanilla/item_effects.go:873
+item	228599	Heart of Wyrmthalak	0.4			melee hit	yes			22321	rate taken from a Wowhead comment	sod	sim/common/vanilla/item_effects.go:2748
+item	228603	Blackhand Doomsaw	0.4			hit with this weapon	yes			12583	rate taken from the original item	sod	sim/common/vanilla/item_effects.go:437
+item	228606	Blackblade of Shahram	1			melee hit	no			12592		sod	sim/common/vanilla/item_effects.go:424
+item	228666	Seeping Willow	0.5			hit with this weapon	yes			12969		sod	sim/common/vanilla/item_effects.go:1755
+item	228679	Quel'Serrar	2			hit with this weapon	yes			18348	estimated from the original item	sod	sim/common/vanilla/item_effects.go:1604
+item	228722	Hand of Justice		0.02	2	melee hit	no			11815		sod	sim/common/vanilla/item_effects.go:2716,2717
+item	228757	Felstriker	0.6			hit with this weapon	no			12590	lowered from 1.0 in SoD phase 5; the sim looks the weapon up as an enchant, so it never procs there	sod	sim/common/vanilla/item_effects.go:897
+item	229372	Gutgore Ripper (Molten)	1			hit with this weapon	no				Molten version of 228267	sod	sim/common/vanilla/item_effects.go:1209
+item	229374	Fist of the Firesworn (Molten)	1			hit with this weapon	yes				Molten version of 228139	sod	sim/common/sod/item_effects/phase_4.go:40
+item	229379	Eskhandar's Right Claw (Molten)	0.6			hit with this weapon	no				Molten version of 228350	sod	sim/common/vanilla/item_effects.go:855
+item	230224	Thunderfury, Blessed Blade of the Windseeker	6			hit with this weapon	no			19019		sod	sim/common/vanilla/item_effects.go:2322
+item	230242	The Untamed Blade	0.55			hit with this weapon	yes			19334	lowered from 1.0 in SoD phase 5, roughly	sod	sim/common/vanilla/item_effects.go:2223
+item	230253	Heartstriker		0.02	1	ranged hit	no					sod	sim/common/sod/item_effects/phase_5.go:212,213
+item	230271	Drake Talon Cleaver	1			hit with this weapon	no			19353		sod	sim/common/vanilla/item_effects.go:749
+item	230794	Claw of Chromaggus			9.5	damage spell cast	no				no chance roll; the school it boosts is picked at random, weighted by class	sod	sim/common/sod/item_effects/phase_5.go:323
+item	230911	Jeklik's Crusher	1.5			hit with this weapon	no			19918	lowered from 4.0 in SoD phase 5	sod	sim/common/vanilla/item_effects.go:1420
+item	230930	Zulian Slicer	1.2			hit with this weapon	no			19901		sod	sim/common/vanilla/item_effects.go:2451
+item	230991	Halberd of Smiting	2.1			hit with this weapon	no			19874		sod	sim/common/vanilla/item_effects.go:1246
+item	231016	Nat Pagle's Fish Terminator	1.5			main-hand melee hit	no				tested on the PTR	sod	sim/common/sod/item_effects/phase_5.go:374
+item	231387	Stormwrath, Sanctified Shortblade of the Galefinder		0.1	0.1	damage spell hit	no					sod	sim/common/sod/item_effects/phase_5.go:98,90
+item	231784	Lightning's Cell			2	spell critical hit	no				no chance roll	sod	sim/common/sod/item_effects/phase_5.go:188
+item	231817	Windstriker	0.6			hit with this weapon	no					sod	sim/common/sod/item_effects/phase_5.go:128
+item	231848	Nat Pagle's Fish Terminator (Bloodied)	1.5			main-hand melee hit	no				Bloodied version of 231016	sod	sim/common/sod/item_effects/phase_5.go:374
+item	231861	Jeklik's Crusher (Bloodied)	1.5			hit with this weapon	no				Bloodied version of 230911	sod	sim/common/vanilla/item_effects.go:1421
+item	231870	Halberd of Smiting (Bloodied)	2.1			hit with this weapon	no				Bloodied version of 230991	sod	sim/common/vanilla/item_effects.go:1247
+item	231876	Zulian Slicer (Bloodied)	1.2			hit with this weapon	no				Bloodied version of 230930	sod	sim/common/vanilla/item_effects.go:2452
+item	232557	Claw of Chromaggus (Shadowflame)			9.5	damage spell cast	no				Shadowflame version of 230794	sod	sim/common/sod/item_effects/phase_5.go:323
+item	232562	Drake Talon Cleaver (Shadowflame)	1			hit with this weapon	no				Shadowflame version of 230271	sod	sim/common/vanilla/item_effects.go:751
+item	232566	The Untamed Blade (Shadowflame)	0.55			hit with this weapon	yes				Shadowflame version of 230242	sod	sim/common/vanilla/item_effects.go:2237
+item	233490	Obsidian Champion	1			hit with this weapon	yes	Enrage				sod	sim/common/sod/item_effects/phase_6.go:99
+item	233490	Obsidian Champion		0.05	2.1	hit with this weapon or damage spell hit	no	Obsidian Edged			fixed chance per hit, not PPM; the weapon trigger and the spell trigger each have their own 2.1 s cooldown	sod	sim/common/sod/item_effects/phase_6.go:562,569,580,581
+item	233490	Obsidian Champion	1			hit with this weapon	yes	Strength				sod	sim/common/sod/item_effects/phase_6.go:99
+item	233491	Obsidian Reaver		0.05	2.1	hit with this weapon or damage spell hit	no	Obsidian Edged			fixed chance per hit, not PPM; the weapon trigger and the spell trigger each have their own 2.1 s cooldown	sod	sim/common/sod/item_effects/phase_6.go:562,569,580,581
+item	233505	Leggings of Immersion		0.5	5	Nature spell critical hit	no				spells that are not periodic only	sod	sim/common/sod/item_effects/phase_6.go:364,356
+item	233507	Ring of Swarming Thought		1	15	damage spell hit	no					sod	sim/common/sod/item_effects/phase_6.go:214,215
+item	233575	Robes of the Battleguard		1	15	damage spell hit	no					sod	sim/common/sod/item_effects/phase_6.go:430,431
+item	233621	Kalimdor's Revenge	12			hit with this weapon	no					sod	sim/common/vanilla/item_effects.go:1425
+item	233647	Neretzek, The Blood Drinker	0.8			hit with this weapon	yes				based on an old rate from the Armaments Discord	sod	sim/common/vanilla/item_effects.go:1551
+item	233796	Obsidian Destroyer		0.05	2.1	hit with this weapon or damage spell hit	no	Obsidian Edged			fixed chance per hit, not PPM; the weapon trigger and the spell trigger each have their own 2.1 s cooldown	sod	sim/common/sod/item_effects/phase_6.go:562,569,580,581
+item	233797	Obsidian Stormhammer	4			melee hit	no	Chain Lightning (melee)			tested at 4 PPM, according to the sim	sod	sim/common/sod/item_effects.go:84
+item	233797	Obsidian Stormhammer		0.1	0.1	damage spell hit	no	Chain Lightning (spell)				sod	sim/common/sod/item_effects.go:99,92
+item	233797	Obsidian Stormhammer		0.05	2.1	hit with this weapon or damage spell hit	no	Obsidian Edged			fixed chance per hit, not PPM; the weapon trigger and the spell trigger each have their own 2.1 s cooldown	sod	sim/common/sod/item_effects/phase_6.go:562,569,580,581
+item	233798	Obsidian Sageblade		0.05	2.1	hit with this weapon or damage spell hit	no	Obsidian Edged			fixed chance per hit, not PPM; the weapon trigger and the spell trigger each have their own 2.1 s cooldown	sod	sim/common/sod/item_effects/phase_6.go:562,569,580,581
+item	233801	Obsidian Defender		0.05	2.1	hit with this weapon or damage spell hit	no	Obsidian Edged			fixed chance per hit, not PPM; the weapon trigger and the spell trigger each have their own 2.1 s cooldown	sod	sim/common/sod/item_effects/phase_6.go:562,569,580,581
+item	233826	Vampiric Cowl		0.2		struck by a melee attack	no					sod	sim/common/sod/item_effects/phase_6.go:798
+item	233833	Vampiric Shawl		0.2		struck by a melee attack	no					sod	sim/common/sod/item_effects/phase_6.go:798
+item	233837	Vampiric Robe		0.2		struck by a melee attack	no					sod	sim/common/sod/item_effects/phase_6.go:798
+item	233988	Tuned Force Reactive Disk			1	block	no				no chance roll; every block off cooldown	sod	sim/common/sod/item_effects/phase_6.go:468
+item	234017	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Dominator, rank 1	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234021	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Dominator, rank 2	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234026	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Dominator, rank 3	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234030	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Dominator, rank 4	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234034	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Dominator, rank 5	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234067	Manslayer of the Qiraji		0.01	0.2	melee hit	no					sod	sim/common/vanilla/item_effects.go:3829,3830
+item	234176	Darkmoon Card: Heroism	2			melee hit	no			19287		sod	sim/common/vanilla/item_effects.go:2556
+item	234177	Darkmoon Card: Blue Dragon		0.05		damage or healing spell cast	no			19288		sod	sim/common/vanilla/item_effects.go:2523
+item	234178	Darkmoon Card: Maelstrom	1			melee hit	no			19289		sod	sim/common/vanilla/item_effects.go:2593
+item	234198	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Conqueror, rank 1	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234199	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Conqueror, rank 2	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234200	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Conqueror, rank 3	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234201	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Conqueror, rank 4	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234202	Signet Ring of the Bronze Dragonflight		0.01	0.2	melee or ranged hit	no	Timeworn Strike			1% per Timeworn piece worn; the comment says 100 ms; Conqueror, rank 5	sod	sim/common/sod/item_effects/phase_6.go:711,719
+item	234428	Obsidian Heartseeker		0.05	2.1	hit with this weapon or damage spell hit	no	Obsidian Edged			fixed chance per hit, not PPM; the weapon trigger and the spell trigger each have their own 2.1 s cooldown	sod	sim/common/sod/item_effects/phase_6.go:562,569,580,581
+item	234434	Obsidian Shotgun		0.05	2.1	hit with this weapon or damage spell hit	no	Obsidian Edged			fixed chance per hit, not PPM; the weapon trigger and the spell trigger each have their own 2.1 s cooldown	sod	sim/common/sod/item_effects/phase_6.go:562,569,580,581
+item	234463	Wrath of Cenarius		0.05		damage spell hit	no			21190		sod	sim/common/vanilla/item_effects.go:3507
+item	234981	Kalimdor's Revenge (Void-Touched)	12			hit with this weapon	no				Void-Touched version of 233621	sod	sim/common/vanilla/item_effects.go:1426
+item	234987	Neretzek, The Blood Drinker (Void-Touched)	0.8			hit with this weapon	yes				Void-Touched version of 233647	sod	sim/common/vanilla/item_effects.go:1552
+item	234990	Manslayer of the Qiraji (Void-Touched)		0.01	0.2	melee hit	no				Void-Touched version of 234067	sod	sim/common/vanilla/item_effects.go:3829,3830
+item	235894	Doomsayer's Demise			1.5	Shadow periodic damage	no				per target; no chance roll, every tick off cooldown adds a stack	sod	sim/common/sod/item_effects/phase_7.go:138
+item	236221	Misplaced Servo Arm	2			hit with this weapon	yes			23221	the comment says 2 PPM and that the other hand can set it off too; the code uses 2.0 for melee hits and never uses its 1.0 manager	sod	sim/common/vanilla/item_effects.go:1510
+item	236341	The Hungering Cold		0.02	0.2	melee hit	no					sod	sim/common/sod/item_effects/phase_7.go:66,67
+item	237512	Blade of Inquisition	1		15	hit with this weapon	yes					sod	sim/common/sod/item_effects/phase_7.go:81,90
+item	239060	Will of the Mountain	0.5			hit with this weapon	no				rate confirmed	sod	sim/common/sod/item_effects/phase_8.go:1150
+item	239301	Corrupted Ashbringer (legendary)	5		0.1	hit with this weapon	no	Consumption			rate confirmed; switched off while Ashbringer (Agility) is up	sod	sim/common/vanilla/item_effects.go:690,689
+item	239301	Corrupted Ashbringer (legendary)	5			hit with this weapon	no	Wrath of the Ashbringer			only while Ashbringer (Agility) is up and Wrath of the Ashbringer is not already active	sod	sim/common/vanilla/item_effects.go:703
+item	240841	High Commander's Guard	2.5			hit with this weapon	no				rate confirmed	sod	sim/common/sod/item_effects/phase_8.go:537
+item	240850	Lightfist Hammer	0.7			hit with this weapon	no				rate confirmed	sod	sim/common/sod/item_effects/phase_8.go:607
+item	240919	Ravagane	0.8		8	melee hit	no				rate confirmed	sod	sim/common/sod/item_effects/phase_8.go:872,873
+item	240922	Deception		0.02	0.1	melee hit with this weapon	no				when Tools of the Nathrezim is worn, the set version takes over	sod	sim/common/sod/item_effects/phase_8.go:280,281
+item	240923	Duplicity		0.02	0.1	melee hit with this weapon	no				when Tools of the Nathrezim is worn, the set version takes over	sod	sim/common/sod/item_effects/phase_8.go:337,338
+item	241001	Tyr's Fall		0.05		periodic spell damage	no					sod	sim/common/sod/item_effects/phase_8.go:1138
+item	241002	Remnants of the Red		0.05		Fire spell hit that is not periodic	no					sod	sim/common/sod/item_effects/phase_8.go:899
+item	241003	Mirage Rod of Illusion		0.1	30	damage spell hit	no					sod	sim/common/sod/item_effects/phase_8.go:752,753
+item	241008	Condemnation			60	damage spell hit	no	Condemnation			no chance roll	sod	sim/common/sod/item_effects/phase_8.go:208
+item	241008	Condemnation			1	the condemned enemy's auto attacks	no	Condemned (on the enemy)			heals the enemy's target; the debuff lasts 20 s or 10 hits	sod	sim/common/sod/item_effects/phase_8.go:195
+item	241081	Corrupted Ashbringer	2			hit with this weapon	no			22691	rate confirmed	sod	sim/common/vanilla/item_effects.go:505
+item	242310	Hand of Reborn Justice		0.02	2	melee or ranged hit	no					sod	sim/common/sod/item_effects/phase_8.go:479,480
+set	Battlegear of Eternal Justice	Battlegear of Eternal Justice		0.2		Judgement cast	no		3			classic	sim/paladin/item_sets_pve.go:122
+set	Battlegear of Heroism	Battlegear of Heroism	1			melee hit	no		4			classic	sim/warrior/item_sets_pve.go:195
+set	Battlegear of Might	Battlegear of Might		0.2		struck by a melee attack	no		5			classic	sim/warrior/item_sets_pve.go:33
+set	Battlegear of Valor	Battlegear of Valor	1			melee hit	no		6			classic	sim/common/item_sets/dungeon_set_1.go:343
+set	Battlegear of Valor	Battlegear of Valor	1			melee hit	no		6			sod	sim/common/sod/items_sets/dungeon_set_1.go:421
+set	Battlegear of Wrath	Battlegear of Wrath		0.2		offensive ability that costs rage	no	Warrior's Wrath	5			classic	sim/warrior/item_sets_pve.go:106
+set	Battlegear of Wrath	Battlegear of Wrath		0.04		block	no	Parry	8			classic	sim/warrior/item_sets_pve.go:136
+set	Beastmaster Armor	Beastmaster Armor		0.04		melee or ranged auto attack	no		4		the set says ranged attacks; the sim also counts melee auto attacks	classic	sim/hunter/item_sets_pve.go:164
+set	Beaststalker Armor	Beaststalker Armor		0.04		melee or ranged auto attack	no		6		the set says ranged attacks; the sim also counts melee auto attacks	classic	sim/common/item_sets/dungeon_set_1.go:93
+set	Beaststalker Armor	Beaststalker Armor		0.06		melee or ranged auto attack	no		6			sod	sim/common/sod/items_sets/dungeon_set_1.go:106
+set	Bloodfang Armor	Bloodfang Armor	1			melee hit	no		8			classic	sim/rogue/items_sets_pve.go:125
+set	Bonescythe Armor	Bonescythe Armor	1			melee hit	no	Invigorate	2			classic	sim/rogue/items_sets_pve.go:279
+set	Bonescythe Armor	Bonescythe Armor		0.05		combo point spent on Eviscerate	no	Revealed Flaw	8		5% for each combo point	classic	sim/rogue/items_sets_pve.go:352
+set	Core Hound's Call	Core Hound's Call		1	60	melee hit	no	Core Hound's Call	2		the set says a small chance; the sim uses a 60 s cooldown instead	sod	sim/common/sod/items_sets/phase_4.go:497,498
+set	Core Hound's Call	Core Hound's Call			60	melee hit	no	Magmadar's Return	3		the set says a small chance; the sim uses a 60 s cooldown and no chance roll	sod	sim/common/sod/items_sets/phase_4.go:524
+set	Darkmantle Armor	Darkmantle Armor	1			melee auto attack	no		4			classic	sim/rogue/items_sets_pve.go:206
+set	Dragonstalker Armor	Dragonstalker Armor	0.5			ranged hit	no		8			classic	sim/hunter/item_sets_pve.go:96
+set	Dreadmist Raiment	Dreadmist Raiment				not modelled	no		6		the classic set's bonus is a chance when struck to make the attacker flee; the sim has no rate for it	classic	sim/common/item_sets/dungeon_set_1.go:305
+set	Dreadmist Raiment	Dreadmist Raiment		0.06		melee or ranged auto attack, or damage or healing spell cast	no		6			sod	sim/common/sod/items_sets/dungeon_set_1.go:374,381
+set	Electromantic Devastator's Mail	Electromantic Devastator's Mail		0.05		melee or ranged attack, or a spell or special attack that lands	no		3		melee auto attacks and ranged attacks roll even on a miss	sod	sim/common/sod/items_sets/phase_2.go:127
+set	Feralheart Raiment	Feralheart Raiment		0.02		melee auto attack	no	Nature's Bounty (energy)	4		only for characters that use energy	classic	sim/druid/item_sets_pve.go:38
+set	Feralheart Raiment	Feralheart Raiment		0.02		damage or healing spell cast	no	Nature's Bounty (mana)	4			classic	sim/druid/item_sets_pve.go:28
+set	Feralheart Raiment	Feralheart Raiment		0.02		struck by a melee attack	no	Nature's Bounty (rage)	4		only for characters that use rage	classic	sim/druid/item_sets_pve.go:49
+set	Frostfire Regalia	Frostfire Regalia		0.2		struck by a spell	no		4		only Fire, Frost, Nature, Shadow and Arcane spells have an effect	classic	sim/mage/item_sets_pve.go:334
+set	Frostfire Regalia	Frostfire Regalia		0.2		damage spell hit	no		6			classic	sim/mage/item_sets_pve.go:405
+set	Frostfire Regalia	Frostfire Regalia		0.15		damage spell hit	no		8			classic	sim/mage/item_sets_pve.go:439
+set	Hyperconductive Wizard's Attire	Hyperconductive Wizard's Attire		0.1		damage spell cast	no	Energized Hyperconductor	3			sod	sim/common/sod/items_sets/phase_2.go:46
+set	Lightforge Armor	Lightforge Armor	3			melee auto attack	no		6		the sim's note says 3 a minute is the best data it found	classic	sim/common/item_sets/dungeon_set_1.go:166
+set	Lightforge Armor	Lightforge Armor		0.06		melee auto attack	no	Crusader's Wrath (melee)	6			sod	sim/common/sod/items_sets/dungeon_set_1.go:193
+set	Lightforge Armor	Lightforge Armor		0.04		damage or healing spell cast	no	Crusader's Wrath (spell)	6			sod	sim/common/sod/items_sets/dungeon_set_1.go:200
+set	Magister's Regalia	Magister's Regalia				not modelled	no		6		the classic set's bonus is a chance when struck to freeze the attacker; the sim has no rate for it	classic	sim/common/item_sets/dungeon_set_1.go:124
+set	Magister's Regalia	Magister's Regalia		0.06		damage or healing spell hit	no		6			sod	sim/common/sod/items_sets/dungeon_set_1.go:146
+set	Malevolent Prophet's Vestments	Malevolent Prophet's Vestments		0.2		damage spell hit	no	Malevolence	3			sod	sim/common/sod/items_sets/phase_3.go:63
+set	Netherwind Regalia	Netherwind Regalia		0.1		Arcane Missiles, Fireball or Frostbolt hit	no		8			classic	sim/mage/item_sets_pve.go:121
+set	Primal Blessing	Primal Blessing		0.05	72	melee or ranged hit	no		2			classic	sim/common/item_sets/item_sets_pve.go:321,322
+set	Primal Blessing	Primal Blessing		0.05	72	melee or ranged hit	no		2			sod	sim/common/sod/items_sets/phase_5.go:101,102
+set	Serpent's Ascension	Serpent's Ascension		0.03	120	melee or ranged hit	no		2			sod	sim/common/sod/items_sets/phase_3.go:374,375
+set	Shadowcraft Armor	Shadowcraft Armor	1			melee auto attack	no		6			classic	sim/common/item_sets/dungeon_set_1.go:231
+set	Shadowcraft Armor	Shadowcraft Armor	1			melee hit	no		6			sod	sim/common/sod/items_sets/dungeon_set_1.go:278
+set	Shunned Devotee's Chainmail	Shunned Devotee's Chainmail		0.1		damage or healing spell cast	no	The Furious Storm	3			sod	sim/common/sod/items_sets/phase_3.go:238
+set	Spider's Kiss	Spider's Kiss		0.05		melee hit	no		2			classic	sim/common/item_sets/item_sets_pve.go:196
+set	Spider's Kiss	Spider's Kiss		0.05		melee hit	no		2			sod	sim/common/sod/items_sets/phase_4.go:409
+set	Spirit of Eskhandar	Spirit of Eskhandar		1	60	melee hit	no		4		the set says a 1% chance; the sim uses a 60 s cooldown instead	classic	sim/common/item_sets/item_sets_pve.go:239,240
+set	Spirit of Eskhandar	Spirit of Eskhandar		1	60	melee hit	no	Call of Eskhandar	4		the set says a 1% chance; the sim uses a 60 s cooldown instead	sod	sim/common/sod/items_sets/phase_4.go:470,471
+set	Stormcaller's Garb	Stormcaller's Garb		0.2		Lightning Bolt, Chain Lightning or shock hit	no		3			classic	sim/shaman/item_sets_pve.go:111
+set	Stormshroud Armor	Stormshroud Armor		0.05		melee hit	no		2			classic	sim/common/item_sets/crafted.go:189
+set	Stormshroud Armor	Stormshroud Armor		0.02		melee hit	no		3		only for characters that use energy	classic	sim/common/item_sets/crafted.go:220
+set	Stormshroud Armor	Stormshroud Armor		0.05		melee hit	no		2			sod	sim/common/vanilla/item_sets/crafted.go:179
+set	Stormshroud Armor	Stormshroud Armor		0.02		melee hit	no		3		only for characters that use energy	sod	sim/common/vanilla/item_sets/crafted.go:210
+set	The Elements	The Elements		0.04		damage or healing spell cast	no		6			classic	sim/common/item_sets/dungeon_set_1.go:278
+set	The Elements	The Elements		0.06		main-hand auto attack	no	The Furious Storm (melee)	6			sod	sim/common/sod/items_sets/dungeon_set_1.go:327
+set	The Elements	The Elements		0.04		damage or healing spell cast	no	The Furious Storm (spell)	6			sod	sim/common/sod/items_sets/dungeon_set_1.go:334
+set	The Five Thunders	The Five Thunders		0.04		damage or healing spell cast	no		4			classic	sim/shaman/item_sets_pve.go:29
+set	The Twin Blades of Hakkari	The Twin Blades of Hakkari		0.02	0.1	melee hit	no		2		the comment gives both 2% and 1%; the code uses 2%	sod	sim/common/sod/items_sets/phase_5.go:129,130
+set	Tools of the Nathrezim	Tools of the Nathrezim		0.02	0.1	melee hit	no	Deception	2	1956	set version of the weapon proc: hits from either hand, 2 extra attacks	sod	sim/common/sod/items_sets/phase_8.go:147,148
+set	Tools of the Nathrezim	Tools of the Nathrezim		0.02	0.1	melee hit	no	Duplicity	2	1956	set version of the weapon proc: hits from either hand, 2 extra attacks	sod	sim/common/sod/items_sets/phase_8.go:111,112
+set	Vestments of Faith	Vestments of Faith		0.05		damage spell cast	no		8		the set says each spell cast; the sim counts damage spells only	classic	sim/priest/item_sets_pve.go:126
+set	Vestments of the Devout	Vestments of the Devout				not modelled	no		6		the classic set's bonus is a chance when struck to shield the wearer; the sim has no rate for it	classic	sim/common/item_sets/dungeon_set_1.go:193
+set	Vestments of the Devout	Vestments of the Devout		0.06		damage or healing spell cast	no		6			sod	sim/common/sod/items_sets/dungeon_set_1.go:235
+set	Volcanic Armor	Volcanic Armor		0.05		melee hit	no		3			classic	sim/common/item_sets/crafted.go:274
+set	Volcanic Armor	Volcanic Armor		0.05		melee hit	no		3	141 1789	the same bonus is in sim/common/sod/crafted/phase_4.go:120 under set 1789	sod	sim/common/vanilla/item_sets/crafted.go:264
+set	Wailing Berserker's Plate Armor	Wailing Berserker's Plate Armor		0.03	0.2	melee hit	no	Extra Attack	3			sod	sim/common/sod/items_sets/phase_3.go:270,271
+set	Wildheart Raiment	Wildheart Raiment		0.02		struck by a melee attack	no		6		sim/druid/item_sets_pve.go:92 defines the set again with the same 2% on three triggers	classic	sim/common/item_sets/dungeon_set_1.go:43
+set	Wildheart Raiment	Wildheart Raiment		0.06		melee auto attack	no	Energize (energy)	6			sod	sim/common/sod/items_sets/dungeon_set_1.go:52
+set	Wildheart Raiment	Wildheart Raiment		0.02		damage or healing spell cast	no	Energize (mana)	6			sod	sim/common/sod/items_sets/dungeon_set_1.go:40
+set	Wildheart Raiment	Wildheart Raiment		0.03		struck by a melee attack	no	Energize (rage)	6			sod	sim/common/sod/items_sets/dungeon_set_1.go:63

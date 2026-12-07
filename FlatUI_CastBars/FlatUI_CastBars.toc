@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Flat UI: Cast bars
+## Notes: Cast bars, swing timers and the personal resource display.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## OptionalDeps: FlatUI_Nameplates
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_CastBars.lua
+Bars.lua
+ResourceBarrier.lua
+HealthColourResource.lua
+CastTime.lua
+CastTicks.lua
+CastRank.lua
+CastDark.lua
+Interrupt.lua
+CastBarSize.lua
+SetupDrawCasts.lua

@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: Flat UI: Bags
+## Notes: One bag window with sections and a search, and the bank.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## OptionalDeps: FlatUI_Errands, FlatUI_Windows
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_Bags.lua
+Bags.lua
+BagsData.lua
+BagsCategories.lua
+BagsSearch.lua
+BagsItems.lua
+BagsLayout.lua
+BagsWindow.lua
+BagsBank.lua
+BagsTooltip.lua
+BagsOrder.lua
+BagsPins.lua
+BagsSlots.lua
+BagsCurrency.lua
+BagsCustom.lua

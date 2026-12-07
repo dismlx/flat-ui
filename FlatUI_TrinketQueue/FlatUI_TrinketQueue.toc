@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Flat UI: Trinket queue
+## Notes: Puts on the best trinket of your list while the one you wear is on cooldown.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_TrinketQueue.lua
+TrinketQueue.lua
+TrinketQueueWindow.lua
+TrinketQueueButtons.lua

@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: Flat UI: Minimap and HUD
+## Notes: The minimap, experience bar, error text and other parts of the screen.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## OptionalDeps: FlatUI_UnitFrames
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_MinimapAndHUD.lua
+HudTheme.lua
+Hud.lua
+MapButtons.lua
+XpStats.lua
+XpBar.lua
+QuestCount.lua
+QuestieSkin.lua
+MapText.lua
+ErrorFilter.lua
+ScreenText.lua
+MeterClear.lua
+HitTable.lua
+SetupDrawHud.lua

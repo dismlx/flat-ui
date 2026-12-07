@@ -1,0 +1,27 @@
+## Interface: 16001
+## Title: Flat UI: Nameplates
+## Notes: Flat nameplates with health colours, threat, cast text, marks and quest icons.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_Nameplates.lua
+Nameplates.lua
+PlateThreat.lua
+PlateColours.lua
+PlateThreatLook.lua
+PlateText.lua
+PlateClick.lua
+PlateThreatText.lua
+PlateSlip.lua
+PlateOverpower.lua
+PlateQuest.lua
+PlateCombo.lua
+PlateTarget.lua
+PlateMark.lua
+PlatePaint.lua
+PlateSpread.lua
+HealthColourPlates.lua
+SetupDrawPlates.lua

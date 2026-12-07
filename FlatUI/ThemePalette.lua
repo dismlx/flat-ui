@@ -283,3 +283,9 @@ function ns.ThemeFlourish(themed)
 	end
 	return Active().flourish
 end
+
+ns.GAME_DEBUFF = { { 0.2, 0.6, 1 }, { 0.6, 0, 1 }, { 0.6, 0.4, 0 }, { 0, 0.6, 0 }, { 0.8, 0, 0 } }
+
+function ns.GameDebuffColour(kind)
+	return ns.GAME_DEBUFF[kind] or ns.GAME_DEBUFF[5]
+end

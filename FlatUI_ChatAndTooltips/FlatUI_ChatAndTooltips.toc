@@ -1,0 +1,29 @@
+## Interface: 16001
+## Title: Flat UI: Chat and tooltips
+## Notes: Flat chat and tooltips, with spell lines, the gear comparison and the item finder.
+## Version: 0.5.64
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_ChatAndTooltips.lua
+HitTableTip.lua
+Chat.lua
+ChatText.lua
+ChatTips.lua
+ChatLinks.lua
+ChatNames.lua
+ItemCompare.lua
+ChatHistory.lua
+RotationData.lua
+GearModel.lua
+GearAvoid.lua
+SpellLines.lua
+GearLines.lua
+ProcRates.lua
+ProcRateTip.lua
+GearWindow.lua
+ItemIndex.lua
+GearSearch.lua
+GearButton.lua

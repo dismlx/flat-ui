@@ -42,11 +42,8 @@ local function FindKnown(family)
 			return family.ids[index]
 		end
 	end
-	if type(ns.TrackerRanks) ~= "function" then
-		return nil
-	end
 	for _, name in ipairs(family.names) do
-		local ok, ids = pcall(ns.TrackerRanks, name)
+		local ok, ids = pcall(ns.SpellRanks, name)
 		if ok and type(ids) == "table" then
 			local best
 			for _, id in ipairs(ids) do
@@ -1171,4 +1168,18 @@ function Kit.Class(C, cfg)
 		end
 	end
 	return C
+end
+
+function ns.TrackerTarget()
+	local exists = Ask(UnitExists, "target")
+	if exists == nil then
+		return nil
+	elseif exists ~= true then
+		return "none"
+	end
+	local attack, dead = Ask(UnitCanAttack, "player", "target"), Ask(UnitIsDeadOrGhost, "target")
+	if attack == nil or dead == nil then
+		return nil
+	end
+	return (attack == true and dead ~= true) and "attackable" or "none"
 end

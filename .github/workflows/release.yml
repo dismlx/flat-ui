@@ -25,18 +25,27 @@ jobs:
           ref: ${{ inputs.target || github.ref }}
           fetch-depth: 1
 
-      - name: Build the zip and the notes
+      - name: Build the zips and the notes
         id: build
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
-          grep -q "^## Version: ${VERSION}$" FlatUI/FlatUI.toc
           test -f FlatUI/Bindings.xml
-          mkdir -p pkg
-          git archive HEAD FlatUI | tar -x -C pkg
-          (cd pkg && zip -qr "../FlatUI-${VERSION}.zip" FlatUI)
+          ADDONS=""
+          for d in FlatUI*/; do
+            d="${d%/}"
+            grep -q "^## Version: ${VERSION}$" "$d/$d.toc"
+            ADDONS="$ADDONS $d"
+          done
+          mkdir -p pkg dist
+          git archive HEAD $ADDONS | tar -x -C pkg
+          (cd pkg && zip -qr "../dist/FlatUI-${VERSION}.zip" $ADDONS)
+          (cd pkg && zip -qr "../dist/FlatUI-Core-${VERSION}.zip" FlatUI)
+          for d in $ADDONS; do
+            if [ "$d" != FlatUI ]; then (cd pkg && zip -qr "../dist/${d}-${VERSION}.zip" "$d"); fi
+          done
           python3 - "$VERSION" <<'PY'
           import sys
           version = sys.argv[1]
@@ -58,7 +67,7 @@ jobs:
           set -euo pipefail
           VERSION="${{ steps.build.outputs.version }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "FlatUI-${VERSION}.zip" --clobber
+            gh release upload "$TAG" dist/*.zip --clobber
           else
-            gh release create "$TAG" "FlatUI-${VERSION}.zip" --target "${{ steps.build.outputs.sha }}" --title "Flat UI ${VERSION}" --notes-file notes.md --latest
+            gh release create "$TAG" dist/*.zip --target "${{ steps.build.outputs.sha }}" --title "Flat UI ${VERSION}" --notes-file notes.md --latest
           fi

@@ -6,6 +6,7 @@ ns.SETUP_STOPS = {
 	{
 		id = "me", title = "Your character", line = "Your own frame, top left. The frame you pick here goes on every unit frame.",
 		draw = "mock-player", spot = { 0.03, 0.05, 0.22, 0.12 },
+		bare = { title = "Borders and bars", line = "Thin borders or soft ones, on every frame and bar Flat UI draws." },
 		more = { "uf-portraits", "uf-bars", "uf-row", "uf-text", "uf-player", "look", "bars" },
 		parts = {
 			{ id = "frame", label = "Frame", kind = "cards", styles = true, owns = { U .. "enabled", U .. "player" }, cards = {} },
@@ -22,7 +23,7 @@ ns.SETUP_STOPS = {
 				{ id = "none", label = "None", line = "Just the name and the bars.",
 					values = { [U .. "portraitStyle"] = "none" } },
 			} },
-			{ id = "finish", label = "Borders and bars", note = "Also on nameplates, action bars and windows.", kind = "chips", cards = {
+			{ id = "finish", label = "Borders and bars", also = { { "nameplates", "nameplates" }, { "actionbars", "action bars" }, { "windows", "windows" } }, kind = "chips", cards = {
 				{ id = "thin", label = "Thin borders",
 					values = { ["general.borderless"] = false, ["general.barTexture"] = "flat", [U .. "corners"] = "square", [U .. "playerHealthBy"] = "custom" } },
 				{ id = "soft", label = "Soft",
@@ -85,6 +86,7 @@ ns.SETUP_STOPS = {
 				cards = {
 					{ id = "plain", label = "Plain plates", line = "Flat bars at the game's size.", values = {} },
 					{ id = "tall", label = "Taller, with cast times", line = "Reaction colours, cast times and a border under 20% health.", suggest = { "tank", "damage" },
+						bare = { needs = "castbars", label = "Taller plates", line = "Reaction colours and a border under 20% health." },
 						values = { ["nameplates.healthHeight"] = 125, ["nameplates.castTime"] = true, ["nameplates.colours"] = true, ["nameplates.lowHealth"] = true } },
 					{ id = "small", label = "Small and quiet", line = "Narrow, no health text, auras only on your target.", suggest = { "healer", "small" },
 						values = { ["nameplates.healthHeight"] = 80, ["nameplates.barWidth"] = 80, ["nameplates.nameSize"] = 90, ["nameplates.healthText"] = false,

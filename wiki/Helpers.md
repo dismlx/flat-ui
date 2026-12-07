@@ -14,7 +14,7 @@ The **General** tab holds the merchant, loot and trainer errands.
 - **Sell at most 12 at a time**: grey items go in one go, then the items of your sell list that are not grey, at most 12 at a time, so the merchant's buyback still holds them. A **Sell next 12** button sells the next ones. The **Sell junk** button of the **Bags** page follows this row too.
 - **Items always sold** and **Items never sold** list the items you added with `/flatui sell` and `/flatui keep`. Pick one there to take it off. **Make room** never deletes an item you keep.
 - **Repair**: **Off**, **With your gold** (the default) or **Guild gold first**. With **Guild gold first**, **Guild gold where** chooses where the guild pays: **Everywhere**, **In a group or an instance**, **In dungeons, raids and battlegrounds** or **In raids**. Elsewhere your own gold pays. With items sold too, one chat line says both.
-- **Buy in bulk** (off): Shift-click an item at a merchant, and beside the game's box **Stack** buys a full stack while **Most** buys as many as your gold, the merchant's stock and your bags allow, a stack at a time. Both ask first, in a small window of Flat UI's own with **Yes** and **No**; out of a fight, Escape answers no. Not for items bought with tokens.
+- **Buy in bulk** (off): Shift-click an item at a merchant, and beside the game's box **Stack** buys a full stack while **Most** buys as many as your gold, the merchant's stock and your bags allow, a stack at a time. Both ask first, in a small window of Flat UI's own with **Yes** and **No**; out of a fight, Escape answers no. The **Yes or no box** of `/flatui move` places it. Not for items bought with tokens.
 - **Buy with tokens without asking** (off) answers Yes when the game asks before it takes items or currency for a purchase. One that also costs 150 gold or more is left to you.
 - **Sell loot still tradeable without asking** (off) answers Okay when the game asks before you sell an item you could still trade to your group.
 
@@ -223,7 +223,7 @@ The **Mount key** page gives you one key that mounts a random mount you can ride
 
 ### Setting the key
 
-Pick **Press a key to set it** under **Key**, out of a fight. The next key you press becomes the Mount key, with Shift, Ctrl or Alt if you hold one. The middle or a side mouse button, or a turn of the wheel over the box that asks, works too. Escape or a left click cancels.
+Pick **Press a key to set it** under **Key**, out of a fight. The next key you press becomes the Mount key, with Shift, Ctrl or Alt if you hold one. The middle or a side mouse button, or a turn of the wheel over the box that asks, works too. Escape or a left click cancels. The **Mount key prompt** box of `/flatui move` places the box that asks.
 
 - Chat names the key, and what it did before. That comes back when **Mount key** is off or you pick **Clear Flat UI's key**.
 - A key that moves you, such as W or Space, or a turn of the wheel that zooms your camera, is taken only when you press or turn it a second time, a moment later. The box says so first.
@@ -236,7 +236,7 @@ A press that has nothing to use, indoors, in a dungeon or on a character with no
 
 ## World and cursor
 
-The **World and cursor** page holds aids for the world around you: a glow on herbs, veins and quest objects, a farther camera, a ring round the mouse pointer and a timer for walking through lava.
+The **World and cursor** page holds aids for the world around you: a glow on herbs, veins and quest objects, a farther camera, sparkles on your character, a ring round the mouse pointer and a timer for walking through lava.
 
 ### World
 
@@ -246,6 +246,18 @@ The **World and cursor** page holds aids for the world around you: a glow on her
 - With nothing glowing near you, ticking **Glow on the nearest object** or changing **Glow colour** or **Glow size** out of a fight shows the glow for 3 seconds a little above the middle of the screen, at its new size, so you can judge it in a city. With **By what it is** it steps through green, copper, gold and white, so the four colours can be compared.
 - The glow shows only while the game gives that object a nameplate. That needs Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in its Accessibility options. **Turn on what the glow needs** sets both for you at the next reload, and chat says what turns on; the reload notice names it until then. Show All also shows the key's icons over enemies.
 - **Maximum camera distance** (off) lets the camera zoom out past the farthest the game's own Max Camera Distance allows. It is a game setting, the same in every profile, and it changes at the next reload, never while you play on; the reload notice names the row until then. Turned off, the distance you had comes back at the next reload.
+
+### Your character
+
+**Sparkles on your character** twinkles stars where your character stands, like the sparkle under a quest giver. It is **Off** as Flat UI comes. **Always** shows them all the time, and **Out of combat** hides them while you fight.
+
+- Flat UI draws the stars on the screen over your character, sized to the camera's distance, not in the world. They hide in first person, with the interface hidden and in cut scenes, and they show over walls and other players.
+- **Where they gather**: **At your feet** (the default) keeps most stars near the ground with a few up to your waist; **All around you** spreads them from your feet to over your head.
+- **Sparkle colour**: **White** (the default), **Gold** or your **Class colour**, lightened a little so it shines.
+- **Sparkle amount** (12, from 4 to 24) sets how many twinkle at once, and **Sparkle size** (100%, from 50% to 200%) how large they are.
+- **Fit to your character** (100%, from 50% to 150%): Flat UI reckons your height from your race, and a mount adds to it. Raise it if the stars float above your feet or sit too close together, lower it if they sit below your feet or spread too wide. A big mount can need it higher, a steep camera or a smaller shapeshift form lower.
+- They follow **Motion** under **Look**: a quarter slower and with half the drift at **Calm**, and still at **Off**.
+- **Show me** beside these rows in the What's new window shows them for 4 seconds, out of a fight and with the camera out of first person, even with the sparkles off.
 
 ### Cursor
 

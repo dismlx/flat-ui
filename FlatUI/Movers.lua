@@ -41,121 +41,138 @@ local LIST = {
 	{ name = "UIErrorsFrame", label = "Error text", point = "TOP", kind = "hud" },
 	{ name = "UIWidgetTopCenterContainerFrame", label = "Top widgets", point = "TOP", kind = "hud" },
 	{ name = "ZoneTextFrame", label = "Zone text", point = "TOP", kind = "hud" },
-	{ name = TOOLTIP, label = "Tooltip", point = "BOTTOMRIGHT", kind = "hud", own = true, noScale = true, width = 250, height = 150, x = -9, y = 85,
+	{ name = TOOLTIP, label = "Tooltip", point = "BOTTOMRIGHT", kind = "hud", own = true, owner = "tooltip", noScale = true, width = 250, height = 150, x = -9, y = 85,
 		gate = "TooltipSpotUsed" },
-	{ name = ROW, label = "Cooldown icons", point = "CENTER", kind = "hud", own = true, noScale = true, width = 0, height = 0,
+	{ name = ROW, label = "Cooldown icons", point = "CENTER", kind = "hud", own = true, owner = "cooldowns", noScale = true, width = 0, height = 0,
 		row = "CooldownRow", changed = "CooldownsMoved" },
-	{ name = "FlatUICooldowns2", label = "Cooldown icons: row 2", point = "CENTER", kind = "hud", own = true, noScale = true, width = 0, height = 0,
+	{ name = "FlatUICooldowns2", label = "Cooldown icons: row 2", point = "CENTER", kind = "hud", own = true, owner = "cooldowns", noScale = true, width = 0, height = 0,
 		row = "CooldownRow2", changed = "CooldownsMoved" },
-	{ name = "FlatUICooldowns3", label = "Cooldown icons: row 3", point = "CENTER", kind = "hud", own = true, noScale = true, width = 0, height = 0,
+	{ name = "FlatUICooldowns3", label = "Cooldown icons: row 3", point = "CENTER", kind = "hud", own = true, owner = "cooldowns", noScale = true, width = 0, height = 0,
 		row = "CooldownRow3", changed = "CooldownsMoved" },
-	{ name = "FlatUICooldowns4", label = "Cooldown icons: row 4", point = "CENTER", kind = "hud", own = true, noScale = true, width = 0, height = 0,
+	{ name = "FlatUICooldowns4", label = "Cooldown icons: row 4", point = "CENTER", kind = "hud", own = true, owner = "cooldowns", noScale = true, width = 0, height = 0,
 		row = "CooldownRow4", changed = "CooldownsMoved" },
-	{ name = "FlatUIPulse", label = "Cooldown pulse", point = "CENTER", kind = "hud", own = true, noScale = true, width = 72, height = 72, x = 0, y = 0,
+	{ name = "FlatUIPulse", label = "Cooldown pulse", point = "CENTER", kind = "hud", own = true, owner = "pulse", noScale = true, width = 72, height = 72, x = 0, y = 0,
 		gate = "PulseShown", changed = "PulseMoved" },
-	{ name = "FlatUIPulse2", label = "Cooldown pulse, spot 2", point = "CENTER", kind = "hud", own = true, noScale = true, width = 72, height = 72, x = -120, y = 0,
+	{ name = "FlatUIPulse2", label = "Cooldown pulse, spot 2", point = "CENTER", kind = "hud", own = true, owner = "pulse", noScale = true, width = 72, height = 72, x = -120, y = 0,
 		gate = "PulseShown2", changed = "PulseMoved" },
-	{ name = "FlatUIPulse3", label = "Cooldown pulse, spot 3", point = "CENTER", kind = "hud", own = true, noScale = true, width = 72, height = 72, x = 120, y = 0,
+	{ name = "FlatUIPulse3", label = "Cooldown pulse, spot 3", point = "CENTER", kind = "hud", own = true, owner = "pulse", noScale = true, width = 72, height = 72, x = 120, y = 0,
 		gate = "PulseShown3", changed = "PulseMoved" },
-	{ name = "FlatUIProcArt", label = "Proc art", point = "CENTER", kind = "hud", own = true, noScale = true, width = 204.8, height = 204.8, x = 0, y = 0,
+	{ name = "FlatUIProcArt", label = "Proc art", point = "CENTER", kind = "hud", own = true, owner = "trackers", noScale = true, width = 204.8, height = 204.8, x = 0, y = 0,
 		gate = "ProcArtShown", changed = "ProcArtMoved" },
-	{ name = "FlatUICombatSelf", label = "Combat text: you", point = "CENTER", kind = "hud", own = true, noScale = true, width = 160, height = 40, x = -170, y = -30,
+	{ name = "FlatUICombatSelf", label = "Combat text: you", point = "CENTER", kind = "hud", own = true, owner = "combattext", noScale = true, width = 160, height = 40, x = -170, y = -30,
 		gate = "CombatOwnShown" },
-	{ name = "FlatUICombatOut", label = "Combat text: your hits", point = "CENTER", kind = "hud", own = true, noScale = true, width = 160, height = 40, x = 170, y = -30,
+	{ name = "FlatUICombatOut", label = "Combat text: your hits", point = "CENTER", kind = "hud", own = true, owner = "combattext", noScale = true, width = 160, height = 40, x = 170, y = -30,
 		gate = "CombatOutShown" },
-	{ name = "FlatUICombatCues", label = "Combat text: alerts", point = "CENTER", kind = "hud", own = true, noScale = true, width = 200, height = 170, x = 0, y = 100,
+	{ name = "FlatUICombatCues", label = "Combat text: alerts", point = "CENTER", kind = "hud", own = true, owner = "combattext", noScale = true, width = 200, height = 170, x = 0, y = 100,
 		gate = "CombatCuesShown", changed = "CombatCuesMoved" },
-	{ name = "FlatUIBarBlock", label = "Action bar block", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "BarBlockRow", changed = "BarBlockMoved" },
-	{ name = "FlatUIBarBlock2", label = "Action bar block 2", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "BarBlockRow2",
+	{ name = "FlatUIBarBlock", label = "Action bar block", point = "BOTTOM", kind = "hud", own = true, owner = "barblock", noScale = true, width = 0, height = 0, row = "BarBlockRow", changed = "BarBlockMoved" },
+	{ name = "FlatUIBarBlock2", label = "Action bar block 2", point = "BOTTOM", kind = "hud", own = true, owner = "barblock", noScale = true, width = 0, height = 0, row = "BarBlockRow2",
 		changed = "BarBlockMoved2" },
-	{ name = "FlatUIBarBlock3", label = "Action bar block 3", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "BarBlockRow3",
+	{ name = "FlatUIBarBlock3", label = "Action bar block 3", point = "BOTTOM", kind = "hud", own = true, owner = "barblock", noScale = true, width = 0, height = 0, row = "BarBlockRow3",
 		changed = "BarBlockMoved3" },
-	{ name = "FlatUIXpBar", label = "Experience bar", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "XpBarRow", changed = "XpBarMoved",
+	{ name = "FlatUIXpBar", label = "Experience bar", point = "BOTTOM", kind = "hud", own = true, owner = "hud", noScale = true, width = 0, height = 0, row = "XpBarRow", changed = "XpBarMoved",
 		follows = "XpBarFollows" },
-	{ name = "FlatUITrackers", label = "Trackers", point = "CENTER", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "TrackerRow", changed = "TrackersMoved" },
-	{ name = "FlatUIOwnBuffs", label = "Your buffs", point = "CENTER", kind = "hud", own = true, noScale = true, width = 120, height = 42, x = 0, y = -150,
+	{ name = "FlatUITrackers", label = "Trackers", point = "CENTER", kind = "hud", own = true, owner = "trackers", noScale = true, width = 0, height = 0, row = "TrackerRow", changed = "TrackersMoved",
+		gate = "TrackersOwnShown" },
+	{ name = "FlatUIOwnBuffs", label = "Your buffs", point = "CENTER", kind = "hud", own = true, owner = "ownbuffs", noScale = true, width = 120, height = 42, x = 0, y = -150,
 		gate = "OwnBuffsOwnShown", changed = "OwnBuffsMoved" },
-	{ name = "FlatUIDefensives", label = "Defensives on you", point = "CENTER", kind = "hud", own = true, noScale = true, width = 137, height = 48, x = 0, y = 180,
+	{ name = "FlatUIDefensives", label = "Defensives on you", point = "CENTER", kind = "hud", own = true, owner = "defensives", noScale = true, width = 137, height = 48, x = 0, y = 180,
 		gate = "DefensivesOwnShown", changed = "DefensivesMoved" },
-	{ name = "FlatUIAbsorbs", label = "Absorb shields", point = "CENTER", kind = "hud", own = true, noScale = true, width = 180, height = 52, x = 0, y = -205,
+	{ name = "FlatUIAbsorbs", label = "Absorb shields", point = "CENTER", kind = "hud", own = true, owner = "absorbs", noScale = true, width = 180, height = 52, x = 0, y = -205,
 		gate = "AbsorbsShown", changed = "AbsorbsMoved" },
-	{ name = "FlatUIAbsorbsTarget", label = "Absorb shields: target", point = "CENTER", kind = "hud", own = true, noScale = true, width = 180, height = 16, x = 0, y = 140,
+	{ name = "FlatUIAbsorbsTarget", label = "Absorb shields: target", point = "CENTER", kind = "hud", own = true, owner = "absorbs", noScale = true, width = 180, height = 16, x = 0, y = 140,
 		gate = "AbsorbsTargetShown", changed = "AbsorbsMoved" },
-	{ name = "FlatUICharges", label = "Charges", point = "CENTER", kind = "hud", own = true, noScale = true, width = 160, height = 90, x = 0, y = -200,
+	{ name = "FlatUICharges", label = "Charges", point = "CENTER", kind = "hud", own = true, owner = "charges", noScale = true, width = 160, height = 90, x = 0, y = -200,
 		gate = "ChargesShown", changed = "ChargesMoved" },
-	{ name = "FlatUIWarlockDots", label = "Warlock: DoT priority", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 423, height = 105, x = 0, y = 330,
+	{ name = "FlatUIWarlockDots", label = "Warlock: DoT priority", point = "BOTTOM", kind = "hud", own = true, owner = "warlock", noScale = true, width = 423, height = 105, x = 0, y = 330,
 		gate = "WarlockShownDots", changed = "WarlockMoved" },
-	{ name = "FlatUIWarlockShards", label = "Warlock: Soul Shard count", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 71, height = 33, x = -260, y = 330,
+	{ name = "FlatUIWarlockShards", label = "Warlock: Soul Shard count", point = "BOTTOM", kind = "hud", own = true, owner = "warlock", noScale = true, width = 71, height = 33, x = -260, y = 330,
 		gate = "WarlockShownShards", changed = "WarlockMoved" },
-	{ name = "FlatUIWarlockLifeTap", label = "Warlock: Life Tap", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 39, height = 38, x = -200, y = 330,
+	{ name = "FlatUIWarlockLifeTap", label = "Warlock: Life Tap", point = "BOTTOM", kind = "hud", own = true, owner = "warlock", noScale = true, width = 39, height = 38, x = -200, y = 330,
 		gate = "WarlockShownLifeTap", changed = "WarlockMoved" },
-	{ name = "FlatUIWarlockStones", label = "Warlock: stones", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 71, height = 70, x = -260, y = 252,
+	{ name = "FlatUIWarlockStones", label = "Warlock: stones", point = "BOTTOM", kind = "hud", own = true, owner = "warlock", noScale = true, width = 71, height = 70, x = -260, y = 252,
 		gate = "WarlockShownStones", changed = "WarlockMoved" },
-	{ name = "FlatUIWarlockSummons", label = "Warlock: summons", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 180, height = 33, x = 300, y = 252,
+	{ name = "FlatUIWarlockSummons", label = "Warlock: summons", point = "BOTTOM", kind = "hud", own = true, owner = "warlock", noScale = true, width = 180, height = 33, x = 300, y = 252,
 		gate = "WarlockShownSummons", changed = "WarlockMoved" },
-	{ name = "FlatUIWarlockPet", label = "Warlock: your demon's abilities", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 143, height = 33, x = 300, y = 292,
+	{ name = "FlatUIWarlockPet", label = "Warlock: your demon's abilities", point = "BOTTOM", kind = "hud", own = true, owner = "warlock", noScale = true, width = 143, height = 33, x = 300, y = 292,
 		gate = "WarlockShownPet", changed = "WarlockMoved" },
-	{ name = "FlatUIWarlockDebuffs", label = "Warlock: your debuffs on the target", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 216, height = 33, x = 300, y = 330,
+	{ name = "FlatUIWarlockDebuffs", label = "Warlock: your debuffs on the target", point = "BOTTOM", kind = "hud", own = true, owner = "warlock", noScale = true, width = 216, height = 33, x = 300, y = 330,
 		gate = "WarlockShownDebuffs", changed = "WarlockMoved" },
-	{ name = "FlatUIShamanPanel", label = "Shaman: priority panel", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 300, height = 75, x = 0, y = 300,
+	{ name = "FlatUIShamanPanel", label = "Shaman: priority panel", point = "BOTTOM", kind = "hud", own = true, owner = "shaman", noScale = true, width = 300, height = 75, x = 0, y = 300,
 		gate = "ShamanShownPanel", changed = "ShamanMoved" },
-	{ name = "FlatUIShamanTools", label = "Shaman: totems, imbue and shield", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 210, height = 32, x = 0, y = 240,
+	{ name = "FlatUIShamanTools", label = "Shaman: totems, imbue and shield", point = "BOTTOM", kind = "hud", own = true, owner = "shaman", noScale = true, width = 210, height = 32, x = 0, y = 240,
 		gate = "ShamanShownTools", changed = "ShamanMoved" },
-	{ name = "FlatUIWarriorPanel", label = "Warrior: priority panel", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 420, height = 85, x = 0, y = 300,
+	{ name = "FlatUIWarriorPanel", label = "Warrior: priority panel", point = "BOTTOM", kind = "hud", own = true, owner = "warrior", noScale = true, width = 420, height = 85, x = 0, y = 300,
 		gate = "WarriorShownPanel", changed = "WarriorMoved" },
-	{ name = "FlatUIWarriorTools", label = "Warrior: stances and shout", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 140, height = 32, x = 0, y = 240,
+	{ name = "FlatUIWarriorTools", label = "Warrior: stances and shout", point = "BOTTOM", kind = "hud", own = true, owner = "warrior", noScale = true, width = 140, height = 32, x = 0, y = 240,
 		gate = "WarriorShownTools", changed = "WarriorMoved" },
-	{ name = "FlatUIPartyRaid", label = "Party cooldowns: raid group", point = "CENTER", kind = "hud", own = true, noScale = true, width = 220, height = 150, x = -420, y = 0,
+	{ name = "FlatUIPartyRaid", label = "Party cooldowns: raid group", point = "CENTER", kind = "hud", own = true, owner = "partycd", noScale = true, width = 220, height = 150, x = -420, y = 0,
 		gate = "PartyRaidShown", changed = "PartyRaidMoved" },
-	{ name = "FlatUIEnemyTarget", label = "Enemy cooldowns: target", point = "CENTER", kind = "hud", own = true, noScale = true, width = 200, height = 30, x = 0, y = 220,
+	{ name = "FlatUIEnemyTarget", label = "Enemy cooldowns: target", point = "CENTER", kind = "hud", own = true, owner = "enemycd", noScale = true, width = 200, height = 30, x = 0, y = 220,
 		gate = "EnemyTargetBarShown", changed = "EnemyBarsMoved" },
-	{ name = "FlatUIEnemyFocus", label = "Enemy cooldowns: focus", point = "CENTER", kind = "hud", own = true, noScale = true, width = 200, height = 30, x = 0, y = 180,
+	{ name = "FlatUIEnemyFocus", label = "Enemy cooldowns: focus", point = "CENTER", kind = "hud", own = true, owner = "enemycd", noScale = true, width = 200, height = 30, x = 0, y = 180,
 		gate = "EnemyFocusBarShown", changed = "EnemyBarsMoved" },
-	{ name = "FlatUIGroupTools", label = "Group tools", point = "TOP", kind = "hud", own = true, noScale = true, width = 576, height = 24, x = 0, y = -100,
+	{ name = "FlatUIGroupTools", label = "Group tools", point = "TOP", kind = "hud", own = true, owner = "grouptools", noScale = true, width = 576, height = 24, x = 0, y = -100,
 		gate = "GroupToolsShown", changed = "GroupToolsMoved", widthOf = "GroupToolsWidth" },
-	{ name = "FlatUIPingBar", label = "Ping bar", point = "TOP", kind = "hud", own = true, noScale = true, width = 132, height = 24, x = 0, y = -130,
+	{ name = "FlatUIPingBar", label = "Ping bar", point = "TOP", kind = "hud", own = true, owner = "pingbar", noScale = true, width = 132, height = 24, x = 0, y = -130,
 		gate = "PingBarShown", changed = "PingBarMoved" },
-	{ name = "FlatUIConsumeBar", label = "Consumables bar", point = "BOTTOMLEFT", kind = "hud", own = true, noScale = true, width = 226, height = 36,
+	{ name = "FlatUIConsumeBar", label = "Consumables bar", point = "BOTTOMLEFT", kind = "hud", own = true, owner = "consumebar", noScale = true, width = 226, height = 36,
 		x = 20, y = 280, gate = "ConsumeBarShown", changed = "ConsumeBarMoved" },
 	{ name = "FlatUIReloadNotice", label = "Reload notice", point = "TOP", kind = "hud", own = true, noScale = true, width = 520, height = 52, x = 0, y = -40,
 		gate = "ReloadNoticeShown", changed = "ReloadNoticeMoved" },
-	{ name = "FlatUIUprankNotice", label = "New spell ranks line", point = "TOP", kind = "hud", own = true, noScale = true, width = 360, height = 30, x = 0, y = -186,
+	{ name = "FlatUIUprankNotice", label = "New spell ranks line", point = "TOP", kind = "hud", own = true, owner = "errands", noScale = true, width = 360, height = 30, x = 0, y = -186,
 		gate = "ErrandsUprankShown", changed = "ErrandsUprankMoved", widthOf = "ErrandsUprankWidth" },
-	{ name = "FlatUIThreat", label = "Threat list", point = "CENTER", kind = "hud", own = true, noScale = true, width = 188, height = 112, x = 420, y = 0,
+	{ name = "FlatUIConfirm", label = "Yes or no box", point = "TOP", kind = "hud", own = true, noScale = true, width = 360, height = 84, x = 0, y = -135,
+		gate = "ConfirmBoxShown", changed = "ConfirmBoxMoved", heightOf = "ConfirmBoxHeight" },
+	{ name = "FlatUIReadyLine", label = "Ready-made look line", point = "TOP", kind = "hud", own = true, noScale = true, width = 380, height = 30, x = 0, y = -222,
+		gate = "ReadyLineShown", changed = "ReadyLineMoved", widthOf = "ReadyLineWidth", heightOf = "ReadyLineHeight" },
+	{ name = "FlatUILayoutNotice", label = "Moved bars notice", point = "TOP", kind = "hud", own = true, noScale = true, width = 330, height = 30, x = 0, y = -90,
+		gate = "LayoutNoticeShown", changed = "LayoutNoticeMoved", widthOf = "LayoutNoticeWidth" },
+	{ name = "FlatUIChatCopy", label = "Copy recent chat", point = "CENTER", kind = "hud", own = true, owner = "chat", noScale = true, width = 560, height = 340, x = 0, y = 60,
+		gate = "ChatCopyBoxShown", changed = "ChatCopyBoxMoved" },
+	{ name = "FlatUITaintLog", label = "Taint log", point = "CENTER", kind = "hud", own = true, noScale = true, width = 380, height = 124, x = 0, y = 140,
+		gate = "TaintBoxShown", changed = "TaintBoxMoved" },
+	{ name = "FlatUILayoutText", label = "Edit Mode layout as text", point = "CENTER", kind = "hud", own = true, noScale = true, width = 460, height = 220, x = 0, y = 60,
+		gate = "LayoutTextBoxShown", changed = "LayoutTextBoxMoved" },
+	{ name = "FlatUIMountKeyPrompt", label = "Mount key prompt", point = "CENTER", kind = "hud", own = true, owner = "mount", noScale = true, width = 480, height = 78, x = 0, y = 120,
+		gate = "MountKeyPromptShown", changed = "MountKeyPromptMoved" },
+	{ name = "FlatUIBagSectionBox", label = "Bag section name box", point = "CENTER", kind = "hud", own = true, owner = "bags", noScale = true, width = 260, height = 112, x = 0, y = 120,
+		gate = "BagsCustomBoxShown", changed = "BagsCustomBoxMoved" },
+	{ name = "FlatUIThreat", label = "Threat list", point = "CENTER", kind = "hud", own = true, owner = "threat", noScale = true, width = 188, height = 112, x = 420, y = 0,
 		gate = "ThreatListShown", changed = "ThreatListMoved" },
-	{ name = "FlatUIHealerMana", label = "Healer mana", point = "CENTER", kind = "hud", own = true, noScale = true, width = 158, height = 76, x = 420, y = -130,
+	{ name = "FlatUIHealerMana", label = "Healer mana", point = "CENTER", kind = "hud", own = true, owner = "healermana", noScale = true, width = 158, height = 76, x = 420, y = -130,
 		gate = "HealerManaShown", changed = "HealerManaMoved" },
 	{ name = "FlatUILavaTimer", label = "Lava tick timer", point = "CENTER", kind = "hud", own = true, noScale = true, width = 160, height = 14, x = 0, y = -100,
 		gate = "LavaTimerShown", changed = "LavaTimerMoved", widthOf = "LavaTimerWidth", heightOf = "LavaTimerHeight" },
-	{ name = "FlatUILootRolls", label = "Loot rolls", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 277, height = 367, x = 0, y = 150,
+	{ name = "FlatUILootRolls", label = "Loot rolls", point = "BOTTOM", kind = "hud", own = true, owner = "hud", noScale = true, width = 277, height = 367, x = 0, y = 150,
 		gate = "LootRollsShown", changed = "LootRollsMoved", start = "LootRollsStart" },
-	{ name = "FlatUIBags", label = "Flat UI bags", point = "BOTTOMRIGHT", kind = "hud", own = true, noScale = true, width = 360, height = 260, x = -60, y = 110,
+	{ name = "FlatUIBags", label = "Flat UI bags", point = "BOTTOMRIGHT", kind = "hud", own = true, owner = "bags", noScale = true, width = 360, height = 260, x = -60, y = 110,
 		gate = "BagsWindowShown", changed = "BagsWindowMoved", start = "BagsWindowStart" },
-	{ name = "FlatUIBank", label = "Flat UI bank", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 420, height = 300, x = 25, y = -110,
+	{ name = "FlatUIBank", label = "Flat UI bank", point = "TOPLEFT", kind = "hud", own = true, owner = "bags", noScale = true, width = 420, height = 300, x = 25, y = -110,
 		gate = "BankWindowShown", changed = "BankWindowMoved" },
-	{ name = "FlatUIPetTarget", label = "Pet target", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 120, height = 20, x = -246, y = 238,
+	{ name = "FlatUIPetTarget", label = "Pet target", point = "BOTTOM", kind = "hud", own = true, owner = "unitframes", noScale = true, width = 120, height = 20, x = -246, y = 238,
 		gate = "PetTargetShown", changed = "PetTargetMoved", widthOf = "PetTargetWidth", start = "PetTargetStart" },
-	{ name = "FlatUITotems", label = "Your totems", point = "TOPRIGHT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "TotemBarRow",
+	{ name = "FlatUITotems", label = "Your totems", point = "TOPRIGHT", kind = "hud", own = true, owner = "unitframes", noScale = true, width = 0, height = 0, row = "TotemBarRow",
 		changed = "TotemBarMoved" },
-	{ name = "FlatUIKillFlourish", label = "Killing blow flourish", point = "BOTTOM", kind = "hud", own = true, noScale = true, width = 64, height = 64, x = 0, y = 200,
+	{ name = "FlatUIKillFlourish", label = "Killing blow flourish", point = "BOTTOM", kind = "hud", own = true, owner = "killflourish", noScale = true, width = 64, height = 64, x = 0, y = 200,
 		gate = "KillFlourishShown", start = "KillFlourishStart" },
-	{ name = "FlatUIHitTable", label = "Hit table", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "HitTableRow",
+	{ name = "FlatUIHitTable", label = "Hit table", point = "TOPLEFT", kind = "hud", own = true, owner = "hud", noScale = true, width = 0, height = 0, row = "HitTableRow",
 		changed = "HitTableMoved" },
-	{ name = "FlatUIGear", label = "Gear comparison", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 460, height = 420,
+	{ name = "FlatUIGear", label = "Gear comparison", point = "TOPLEFT", kind = "hud", own = true, owner = "chat", noScale = true, width = 460, height = 420,
 		sized = "gearWindow", minWidth = 380, minHeight = 220, x = 680, y = -120, gate = "GearWindowShown", changed = "GearWindowMoved" },
-	{ name = "FlatUIGearSearch", label = "Item finder", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 344, height = 540,
+	{ name = "FlatUIGearSearch", label = "Item finder", point = "TOPLEFT", kind = "hud", own = true, owner = "chat", noScale = true, width = 344, height = 540,
 		sized = "gearFinder", x = 1144, y = -120, gate = "GearSearchShown", changed = "GearSearchMoved", start = "GearSearchStart" },
-	{ name = "FlatUIGearButton", label = "Compare gear button", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 112, height = 20,
+	{ name = "FlatUIGearButton", label = "Compare gear button", point = "TOPLEFT", kind = "hud", own = true, owner = "chat", noScale = true, width = 112, height = 20,
 		x = 485, y = -1, from = "CharacterFrame", gate = "GearButtonShown", changed = "GearButtonMoved", start = "GearButtonStart" },
-	{ name = "FlatUITrinkets", label = "Trinket queue", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 320, height = 404,
+	{ name = "FlatUITrinkets", label = "Trinket queue", point = "TOPLEFT", kind = "hud", own = true, owner = "trinkets", noScale = true, width = 320, height = 404,
 		x = 680, y = -120, gate = "TrinketWindowShown", changed = "TrinketWindowMoved", start = "TrinketWindowStart" },
-	{ name = "FlatUIQuestCard", label = "Quest lines card", point = "TOPRIGHT", kind = "hud", own = true, noScale = true, width = 240, height = 64,
+	{ name = "FlatUIQuestCard", label = "Quest lines card", point = "TOPRIGHT", kind = "hud", own = true, owner = "questlines", noScale = true, width = 240, height = 64,
 		x = -300, y = -200, gate = "QuestCardShown", changed = "QuestCardMoved", start = "QuestCardStart" },
-	{ name = "FlatUIQuestLines", label = "Quest lines", point = "TOPLEFT", kind = "hud", own = true, noScale = true, width = 460, height = 520,
+	{ name = "FlatUIQuestLines", label = "Quest lines", point = "TOPLEFT", kind = "hud", own = true, owner = "questlines", noScale = true, width = 460, height = 520,
 		x = 360, y = -120, gate = "QuestLinesShown", changed = "QuestLinesMoved", start = "QuestLinesStart" },
-	{ name = "FlatUIDataTop", label = "Top data panel", point = "TOP", kind = "hud", own = true, noScale = true, width = 0, height = 0, row = "DataPanelTopRow",
+	{ name = "FlatUIDataTop", label = "Top data panel", point = "TOP", kind = "hud", own = true, owner = "datapanels", noScale = true, width = 0, height = 0, row = "DataPanelTopRow",
 		changed = "DataPanelsMoved" },
-	{ name = "FlatUIDataBottom", label = "Bottom data panel", point = "BOTTOMLEFT", kind = "hud", own = true, noScale = true, width = 0, height = 0,
+	{ name = "FlatUIDataBottom", label = "Bottom data panel", point = "BOTTOMLEFT", kind = "hud", own = true, owner = "datapanels", noScale = true, width = 0, height = 0,
 		row = "DataPanelBottomRow", changed = "DataPanelsMoved" },
 	{ name = "PlayerFrame", label = "Player frame", kind = "hud", system = true, scaled = "PetFrameSize" },
 	{ name = "TargetFrame", label = "Target frame", kind = "hud", system = true },
@@ -335,6 +352,39 @@ end
 
 function ns.MoverHandsOff(name)
 	return hold.Off(name)
+end
+
+function hold.Hangs(method, ...)
+	local H = ns.MoverHangs
+	local call = type(H) == "table" and H[method] or nil
+	if type(call) ~= "function" then
+		return nil
+	end
+	local ok, first, second = pcall(call, ...)
+	if ok then
+		return first, second
+	end
+	if not hold.hangsTold then
+		hold.hangsTold = true
+		geterrorhandler()(first)
+	end
+	return nil
+end
+
+function hold.Kept(hang)
+	local H = ns.MoverHangs
+	if type(H) ~= "table" or type(H.Valid) ~= "function" then
+		return true
+	end
+	local ok, valid = pcall(H.Valid, hang)
+	if not ok then
+		if not hold.hangsTold then
+			hold.hangsTold = true
+			geterrorhandler()(valid)
+		end
+		return true
+	end
+	return valid == true
 end
 
 local function Number(value)
@@ -738,6 +788,9 @@ local function Clean(entry)
 	if entry.rel ~= nil and FRACTION[entry.rel] == nil then
 		entry.rel = nil
 	end
+	if entry.hang ~= nil and not hold.Kept(entry.hang) then
+		entry.hang = nil
+	end
 	return entry
 end
 ns.CleanSpot = Clean
@@ -802,7 +855,7 @@ function ns.MoverSpot(name, point)
 		return nil
 	end
 	local saved = Saved()
-	local entry = saved and Clean(saved[name])
+	local entry = saved and hold.Live(name, Clean(saved[name]))
 	local left, bottom, width, height
 	local boxWidth, boxHeight = BoxSize(info)
 	local ox, oy = Origin(info)
@@ -1036,10 +1089,41 @@ local function LayoutSpot(name, frame, entry)
 	end
 end
 
+function hold.Live(name, entry)
+	if type(entry) ~= "table" or entry.hang == nil or not ns.MoverHangs then
+		return entry
+	end
+	local live = hold.Hangs("Derived", name, entry)
+	if type(live) ~= "table" or live == entry or FRACTION[live.point] == nil or not Number(live.x) or not Number(live.y)
+		or (live.scale ~= nil and not Number(live.scale)) then
+		return entry
+	end
+	local info = BY_NAME[name]
+	if info and info.own then
+		if name:find("^FlatUIBarBlock") then
+			return entry
+		end
+	else
+		local frame = GameFrame(name)
+		if not frame or ns.Forbidden(frame) or KindOf(name, frame) == "layout" then
+			return entry
+		end
+	end
+	return live
+end
+
+function hold.Settle(name, entry)
+	local live = hold.Live(name, entry)
+	if live ~= entry then
+		entry.point, entry.x, entry.y = live.point, live.x, live.y
+	end
+	hold.Hangs("Forget", name)
+end
+
 function ApplyEntry(name)
 	local saved = Saved()
 	local held = hold.by[name]
-	local entry = held or (saved and saved[name])
+	local entry = held or hold.Live(name, saved and saved[name])
 	local info = BY_NAME[name]
 	if type(entry) ~= "table" or (info and info.own) or hold.Off(name) then
 		return
@@ -1076,7 +1160,7 @@ function ApplyEntry(name)
 	end
 	local placed = win.Entry(name, entry)
 	Move(name, frame, placed)
-	if layout and not (held and held.unseen) then
+	if layout and not (held and held.unseen) and (held or not (type(ns.BarBlockClaims) == "function" and ns.BarBlockClaims(name))) then
 		LayoutSpot(name, frame, placed)
 	end
 	if held then
@@ -1248,7 +1332,7 @@ end
 local function EyeStep(driver)
 	driver:Hide()
 	local saved = Saved()
-	local entry = hold.by[hold.eye.name] or (saved and saved[hold.eye.name])
+	local entry = hold.by[hold.eye.name] or hold.Live(hold.eye.name, saved and saved[hold.eye.name])
 	if running and ns.Enabled(KEY) and ns.Get("movers.keep") and type(entry) == "table" then
 		ns.Try(KEY, hold.Check, hold.eye.name, entry, true)
 	end
@@ -1278,7 +1362,7 @@ local function Check()
 	end
 	for name, entry in pairs(saved) do
 		if not hold.by[name] and not hold.Hooked(name) then
-			hold.Check(name, entry)
+			hold.Check(name, hold.Live(name, entry))
 		end
 	end
 	for name, entry in pairs(hold.by) do
@@ -1296,7 +1380,7 @@ function hold.PutBack()
 	end
 	local saved = Saved() or {}
 	for name, info in pairs(BY_NAME) do
-		local entry = hold.by[name] or saved[name]
+		local entry = hold.by[name] or hold.Live(name, saved[name])
 		if info.stack and type(entry) == "table" and not stopped[name] and not info.own and not hold.Off(name) then
 			local frame = GameFrame(name)
 			if frame and not ns.Forbidden(frame) and not LeftToEditMode(frame) and IsShown(frame) ~= false and not win.Fills(frame)
@@ -1407,7 +1491,7 @@ local function HandleRect(name, info)
 		return nil
 	end
 	local saved = Saved()
-	local entry = saved and Clean(saved[name])
+	local entry = saved and hold.Live(name, Clean(saved[name]))
 	if info.noBox then
 		return nil
 	elseif info.row then
@@ -1558,7 +1642,7 @@ function ns.MoverHold(owner, spots)
 				ns.Each(KEY, ApplyEntry, name)
 			else
 				local restored, released = RestoreFrame(name, true)
-				if restored ~= nil and not released and BY_NAME[name].stack then
+				if restored ~= nil and not released and BY_NAME[name].stack and not before[name].unseen then
 					left = true
 				end
 				Uncount(name)
@@ -1653,10 +1737,15 @@ local function Commit(name, info, left, bottom, width, height, centred)
 		x, y = OnScreen(point, x, y, frameWidth or width, frameHeight or height, frame)
 	end
 	x, y = x - ox, y - oy
+	local hang = previous and previous.hang or nil
+	if hang ~= nil and ns.MoverHangs then
+		hang = hold.Hangs("Fit", name, { point = point, x = x, y = y, scale = previous and previous.scale, kind = info.kind or "hud", hang = hang })
+	end
 	saved[name] = Clean({ point = point, x = x, y = y, scale = previous and previous.scale, kind = info.kind or "hud",
-		label = not BY_NAME[name] and info.label or nil })
+		label = not BY_NAME[name] and info.label or nil, hang = hang })
 	ns.Each(KEY, ApplyEntry, name)
 	Changed(info)
+	hold.Hangs("Again")
 	return true
 end
 
@@ -1709,7 +1798,9 @@ local function Wheel(name, delta)
 		ShowHandle(name)
 		return
 	end
-	if info.part then
+	local saved = Saved()
+	local hung = ns.MoverHangs ~= nil and saved ~= nil and type(saved[name]) == "table" and saved[name].hang ~= nil
+	if info.part or (hung and not scaling) then
 		local left, bottom, width, height = Rect(handles[name])
 		if left then
 			local step = ns.Pixels(UIParent, delta > 0 and 1 or -1)
@@ -1729,6 +1820,9 @@ local function Wheel(name, delta)
 	end
 	local was = entry.scale
 	if scaling then
+		if hung then
+			hold.Settle(name, entry)
+		end
 		entry.scale = Snap((entry.scale or 1) + (delta > 0 and SCALE_STEP or -SCALE_STEP))
 		if info.kind == "window" then
 			entry.scale = math.max(WIN.min / 100, math.min(WIN.max / 100, entry.scale))
@@ -1753,6 +1847,9 @@ local function Wheel(name, delta)
 	Changed(info)
 	if entry.scale ~= was then
 		ns.ResizeAll()
+	end
+	if hung then
+		hold.Hangs("Again")
 	end
 	ShowHandle(name)
 end
@@ -1808,6 +1905,10 @@ function ns.SetMoverScale(def, percent)
 	end
 	local wanted = percentNow ~= 100 and Snap(percentNow / 100) or nil
 	local resized = entry.scale ~= wanted
+	local hung = resized and entry.hang ~= nil
+	if hung then
+		hold.Settle(name, entry)
+	end
 	entry.scale = wanted
 	Clean(entry)
 	ns.Each(KEY, ApplyEntry, name)
@@ -1815,6 +1916,9 @@ function ns.SetMoverScale(def, percent)
 		ns.ResizeAll()
 	end
 	Changed(info)
+	if hung then
+		hold.Hangs("Again")
+	end
 	ShowHandle(name)
 end
 
@@ -1824,9 +1928,10 @@ local function SetMouse(name)
 		return
 	end
 	local wanted = not look.placedByGame and not pick.on
-	if look.mouse ~= wanted then
-		look.mouse = wanted
-		handle:EnableMouse(wanted)
+	local clicks = wanted or (not pick.on and ns.MoversMode.Picking() == true)
+	if look.mouse ~= wanted or look.clicks ~= clicks then
+		look.mouse, look.clicks = wanted, clicks
+		handle:EnableMouse(clicks)
 		handle:EnableMouseWheel(wanted)
 		centre.Mouse(look, wanted)
 	end
@@ -1855,13 +1960,13 @@ local function MakeHandle(name)
 	handle:EnableMouseWheel(true)
 	handle:RegisterForDrag("LeftButton")
 	local outline = ns.Outline(handle, handle, true)
-	handleLooks[name] = { outline = outline, placedByGame = false, mouse = true }
+	handleLooks[name] = { outline = outline, placedByGame = false, mouse = true, clicks = true }
 	local text = handle:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	text:SetAllPoints(handle)
 	handleTexts[name] = text
 	ns.MoversMode.Style(name, handle, outline, text)
 	handle:SetScript("OnDragStart", function(self)
-		if not InCombatLockdown() then
+		if not InCombatLockdown() and not handleLooks[name].picked then
 			dragging = name
 			handleLooks[name].left = nil
 			handleLooks[name].dragged = true
@@ -1882,11 +1987,16 @@ local function MakeHandle(name)
 	handle:SetScript("OnMouseDown", function(_, button)
 		handleLooks[name].dragged = false
 		handleLooks[name].right = button == "RightButton"
+		handleLooks[name].picked = ns.MoversMode.Picking() == true
 		ns.Try(KEY, ns.MoversMode.Press, name, button)
 	end)
 	handle:SetScript("OnMouseUp", function(self, mouseButton)
 		local right = handleLooks[name].right
 		handleLooks[name].right = false
+		if handleLooks[name].picked then
+			handleLooks[name].picked = false
+			return
+		end
 		if mouseButton == "RightButton" and not (right and Released(self)) then
 			return
 		end
@@ -1897,6 +2007,8 @@ local function MakeHandle(name)
 			ns.Try(KEY, ShowHandle, name)
 			ns.Try(KEY, ns.MoversMode.Layout)
 			ns.Try(KEY, ns.MoversMode.Refresh, true)
+		elseif shift and not ns.HideFrames then
+			print("Flat UI: hiding a frame of the game needs Flat UI: Hidden frames, which is not installed.")
 		elseif shift then
 			local info = Describe(name)
 			print(("Flat UI: %s cannot be hidden. The Hidden frames page has the game's HUD frames."):format(info and info.label or name))
@@ -2008,12 +2120,14 @@ function ResetFrame(name, was)
 	if not (saved and info) or hold.by[name] then
 		return
 	end
+	hold.Hangs("Forget", name)
 	local moved = type(was or saved[name]) == "table" and not info.own
 	local frame = GameFrame(name)
 	local laidOut = frame ~= nil and not ns.Forbidden(frame) and KindOf(name, frame) == "layout"
 	local restored, released = RestoreFrame(name)
 	saved[name] = nil
 	Changed(info)
+	hold.Hangs("Again")
 	stopped[name], corrections[name], refused[name] = nil, nil, nil
 	Uncount(name)
 	if frame and win.IsWindow(name) then
@@ -4138,7 +4252,8 @@ local function BuildBar()
 	local hint = MM.Text(bar, "GameFontHighlightSmall", "text-dim")
 	hint:SetWidth(416)
 	hint:SetPoint("TOPLEFT", bar, "TOPLEFT", 12, -30)
-	hint:SetText("Drag to move. Scroll or Shift and scroll to nudge. Ctrl and scroll to scale. Right-click to reset, Shift and right-click to hide a HUD frame.")
+	hint:SetText(ns.HideFrames and "Drag to move. Scroll or Shift and scroll to nudge. Ctrl and scroll to scale. Right-click to reset, Shift and right-click to hide a HUD frame."
+		or "Drag to move. Scroll or Shift and scroll to nudge. Ctrl and scroll to scale. Right-click to reset.")
 	local edit = MM.Text(bar, "GameFontDisableSmall", "text-dim")
 	edit:SetWidth(416)
 	edit:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -8)
@@ -4342,6 +4457,7 @@ local function KeepEditModeChanges()
 				saved[name] = nil
 				ns.MoversMode.Forget(name)
 				ns.LayoutSpots.Forget(name)
+				hold.Hangs("Forget", name)
 				refused[name], stopped[name], corrections[name] = nil, nil, nil
 				Uncount(name)
 			elseif settings ~= before.settings then
@@ -4381,6 +4497,7 @@ local function EditModeExited()
 	end
 	ns.Try(KEY, KeepEditModeChanges)
 	ApplyAllLater()
+	hold.Hangs("Again")
 end
 
 local function PanelChanged()
@@ -4455,6 +4572,7 @@ function ns.SpotsChanged(was)
 		DropCorners()
 		ns.Try(KEY, ResetAll, was)
 		ns.MoversMode.ProfileChanged()
+		hold.Hangs("Again")
 	end
 end
 
@@ -4483,6 +4601,9 @@ local function Start()
 	end
 	DropCorners()
 	running = true
+	if ns.EditModeSizesSync then
+		ns.EditModeSizesSync()
+	end
 	Watch()
 	ApplyAll()
 	UpdateDriver()
@@ -4493,6 +4614,9 @@ local function Start()
 end
 
 local function Refresh()
+	if ns.EditModeSizesSync then
+		ns.EditModeSizesSync()
+	end
 	if not running then
 		return
 	end
@@ -4502,6 +4626,7 @@ local function Refresh()
 		end
 		ApplyAll()
 		ns.LayoutSpots.Recheck()
+		hold.Hangs("Again")
 	else
 		ns.MoversMode.Abandon()
 		Close()
@@ -4636,8 +4761,30 @@ end
 
 ns.MoverKit = {
 	LIST = LIST, BY_NAME = BY_NAME, handles = handles, looks = handleLooks, Saved = Saved, Describe = Describe, Rect = Rect, ScreenSize = ScreenSize,
-	BoxSize = BoxSize,
+	BoxSize = BoxSize, Frame = GameFrame, Offsets = Offsets, RectAt = RectAt, Origin = Origin,
 	Commit = Commit, ShowHandle = function(name) ShowHandle(name) end, Cursor = function() return win.Cursor() end,
+	Apply = function(name)
+		if running and ns.Enabled(KEY) then
+			ns.Each(KEY, ApplyEntry, name)
+		end
+	end,
+	Kind = function(name, frame)
+		frame = frame or GameFrame(name)
+		if not frame or ns.Forbidden(frame) then
+			return nil
+		end
+		return KindOf(name, frame)
+	end,
+	Unmovable = function(name, frame)
+		frame = frame or GameFrame(name)
+		if not frame or ns.Forbidden(frame) then
+			return true
+		end
+		return Unmovable(name, frame) == true
+	end,
+	Held = function(name)
+		return hold.by[name] ~= nil or hold.Off(name) == true
+	end,
 	Percent = function(name) return win.Percent(name, Describe(name)) end,
 	IsOpen = function() return open == true end, Close = function() Close() end,
 	Centre = function(name) return centre.Do(name) end,
@@ -4671,6 +4818,7 @@ ns.MoverKit = {
 			ns.ResizeAll()
 		end
 		Changed(info)
+		hold.Hangs("Again")
 		ShowHandle(name)
 	end,
 }
@@ -4717,7 +4865,7 @@ ns.Register(KEY, {
 				Open(waited)
 				if open and not win.toldHow then
 					win.toldHow = true
-					win.Say(HOW)
+					win.Say(ns.HideFrames and HOW or (HOW:gsub(", Shift and right%-click hides a HUD frame of the game", "")))
 				end
 			end
 			if win.waitPick then
@@ -4751,7 +4899,7 @@ ns.Register(KEY, {
 				Open("slash")
 				if open and not win.toldHow then
 					win.toldHow = true
-					win.Say(HOW)
+					win.Say(ns.HideFrames and HOW or (HOW:gsub(", Shift and right%-click hides a HUD frame of the game", "")))
 				end
 			end
 		end,
@@ -4797,4 +4945,4 @@ ns.ClickPathReporter(function()
 		return "Click path: Flat UI placed " .. table.concat(placed, ", ") .. "."
 	end
 	return nil
-end)
+end, "movers")
