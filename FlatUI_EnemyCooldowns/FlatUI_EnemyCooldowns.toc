@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Enemy cooldowns
 ## Notes: Enemy cooldowns by their nameplates and frames.
-## Version: 0.5.64
+## Version: 0.5.65
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

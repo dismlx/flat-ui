@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Bar block
 ## Notes: Keeps the action bars you choose together in one block.
-## Version: 0.5.64
+## Version: 0.5.65
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

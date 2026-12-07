@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Action bars
 ## Notes: Flat action buttons and Flat UI's own action bars, with their text, states and effects.
-## Version: 0.5.64
+## Version: 0.5.65
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

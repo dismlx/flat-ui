@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI
 ## Notes: Flat UI by JonW. Thin dark borders on the default interface. /flatui
-## Version: 0.5.64
+## Version: 0.5.65
 ## Author: dismlx
 ## X-License: MIT
 ## X-Curse-Project-ID: 1750813
@@ -26,12 +26,9 @@ TestMode.lua
 TestHud.lua
 TaintScan.lua
 Scale.lua
-Sparkle.lua
-SparkleGlow.lua
 CameraZoom.lua
 CursorTrail.lua
 CursorRing.lua
-SelfSparkle.lua
 LavaWalk.lua
 Fonts.lua
 AuraTime.lua

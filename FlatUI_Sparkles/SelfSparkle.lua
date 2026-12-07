@@ -1,6 +1,6 @@
-local ADDON_NAME, ns = ...
+local _, ns = ...
 
-local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
+local MEDIA = "Interface\\AddOns\\FlatUI\\Media\\"
 local STAR, GLOW = MEDIA .. "Star.tga", MEDIA .. "Glow.tga"
 local PATH = "general.selfSparkle"
 local MODES = { always = true, rest = true }
@@ -56,7 +56,7 @@ local function Ask(fn, ...)
 end
 
 local function Mode()
-	local mode = ns.Get(PATH)
+	local mode = ns.Enabled("sparkles") and ns.Get(PATH) or nil
 	return MODES[mode] and mode or nil
 end
 

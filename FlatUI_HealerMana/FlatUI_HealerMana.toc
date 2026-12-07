@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Healer mana
 ## Notes: The mana of the healers in your group.
-## Version: 0.5.64
+## Version: 0.5.65
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

@@ -1,3 +1,8 @@
+## 0.5.65
+
+- For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.
+- Shipping: the sparkles are now a part of their own, `FlatUI_Sparkles`, with a page of their own, **Sparkles**, under **World and cursor**. It holds **Quest item sparkle**, **Glow on the nearest object** and **Sparkles on your character** with their rows, and a switch, **Sparkles** (on), that turns all three off and on together. Your settings stay as you set them. A new **Game look** profile from the welcome screen has **Sparkles** off, as it has every other module. If you put in only some parts, put in `FlatUI_Sparkles` to keep the sparkles. Without it, nothing gives back the game settings changed for the quest item sparkle, `/flatui giveback` included, so turn **Sparkles** off before you take it out.
+
 ## 0.5.64
 
 - For WoW: Forever 1.60.1 build 70938. The interface number stays 16001.

@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Flat UI: Sparkles
+## Notes: Sparkle on quest items, a glow on the nearest object and stars on your character.
+## Version: 0.5.65
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_Sparkles.lua
+Sparkle.lua
+SparkleGlow.lua
+SelfSparkle.lua
+Sparkles.lua

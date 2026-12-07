@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Chat and tooltips
 ## Notes: Flat chat and tooltips, with spell lines, the gear comparison and the item finder.
-## Version: 0.5.64
+## Version: 0.5.65
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

@@ -40,6 +40,7 @@ Flat UI is a core add-on, `FlatUI`, and an add-on for each of its parts, in a fo
 | `FlatUI_PingBar` | Ping bar | A bar of ping buttons. |
 | `FlatUI_QuestLines` | Quest lines | Follows long quest lines step by step. |
 | `FlatUI_Shaman` | Shaman | A priority panel and buttons for a shaman's shields, shocks, strikes and totems. |
+| `FlatUI_Sparkles` | Sparkles | Sparkle on quest items, a glow on the nearest object and stars on your character. |
 | `FlatUI_ThreatList` | Threat list | A list of the enemies you have threat on. |
 | `FlatUI_Tooltip` | Tooltip | Puts the tooltip where you want it. |
 | `FlatUI_Trackers` | Trackers | Tracker icons for buffs, debuffs and cooldowns, with proc alerts. |
@@ -75,9 +76,9 @@ Each version is on the releases page: https://github.com/dismlx/flat-ui/releases
 
 Under Assets:
 
-- the zip named after the version, such as `FlatUI-0.5.64.zip`, holds the core and every part;
-- `FlatUI-Core-0.5.64.zip` holds the core alone;
-- a zip for each part, such as `FlatUI_Bags-0.5.64.zip`, holds that part alone.
+- the zip named after the version, such as `FlatUI-0.5.65.zip`, holds the core and every part;
+- `FlatUI-Core-0.5.65.zip` holds the core alone;
+- a zip for each part, such as `FlatUI_Bags-0.5.65.zip`, holds that part alone.
 
 Do not take the "Source code" zip: it holds the whole project, not the add-on folders on their own.
 
@@ -115,10 +116,10 @@ The full list of changes is in the changelog: https://github.com/dismlx/flat-ui/
 
 - To try the game without Flat UI, untick **Flat UI** in the **AddOns** list at the character list. Its parts need it, so they do not load either.
 - To take it out for good, first type `/flatui giveback`, so the game gets back its own settings, then delete the `FlatUI` folder and every `FlatUI_` folder from `Interface\AddOns`.
-- To keep Flat UI but drop a part of it, turn that part's switch off in the options window. Each module has its own switch, at the top of its page and on its tile on **Home**. Or untick the part at the character list, or delete its folder: until it is back it has no tile, test mode sample, box in `/flatui move` or key binding of its own, and the setup walk leaves it out. The **Flat UI bags: clean up** key is the core's, for Bags and Windows alike; with both out, it says "Flat UI: Bags is not installed." Its pages and setup steps go too, unless parts you have still use some of its settings, such as the **Windows** look, which also colours Flat UI's own windows; then only those settings show. Its settings wait for it. `/flatui giveback` still gives back what it changed in the game's settings, apart from the macros of **Drink and health macros** and the **In-game navigation** of **Errands**: type it before you take out either of those.
+- To keep Flat UI but drop a part of it, turn that part's switch off in the options window. Each module has its own switch, at the top of its page and on its tile on **Home**. Or untick the part at the character list, or delete its folder: until it is back it has no tile, test mode sample, box in `/flatui move` or key binding of its own, and the setup walk leaves it out. The **Flat UI bags: clean up** key is the core's, for Bags and Windows alike; with both out, it says "Flat UI: Bags is not installed." Its pages and setup steps go too, unless parts you have still use some of its settings, such as the **Windows** look, which also colours Flat UI's own windows; then only those settings show. Its settings wait for it. `/flatui giveback` still gives back what it changed in the game's settings, apart from the macros of **Drink and health macros**, the **In-game navigation** of **Errands** and the game settings changed for the quest item sparkle of **Sparkles**: type it before you take out any of those.
 
 ## Check that it works
 
-Type `/flatui status`. The first lines name the version and the profile in use, as "Flat UI 0.5.64" and "Profile: Default", and a line follows for each part of Flat UI. A line "Not installed:" names the parts whose add-ons are not loaded. If something looks wrong, see [Troubleshooting](Troubleshooting).
+Type `/flatui status`. The first lines name the version and the profile in use, as "Flat UI 0.5.65" and "Profile: Default", and a line follows for each part of Flat UI. A line "Not installed:" names the parts whose add-ons are not loaded. If something looks wrong, see [Troubleshooting](Troubleshooting).
 
 Next: [Getting started](Getting-started). Every setting, with its default, starts at [Settings: Look](Settings-Look).
