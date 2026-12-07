@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Unit frames
 ## Notes: Flat unit frames for you, your target, your group and the rest.
-## Version: 0.5.64
+## Version: 0.5.65
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

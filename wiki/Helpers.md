@@ -1,4 +1,4 @@
-The **Helpers** group takes small chores off your hands: selling, repairs, quests and popups on **Errands**, long quest lines on **Quest lines**, drink and health macros, a bar of consumables, one key to mount, and the aids of **World and cursor**. Each of the first five pages has its own switch at the top, and each row of **World and cursor** turns its own aid on or off.
+The **Helpers** group takes small chores off your hands: selling, repairs, quests and popups on **Errands**, long quest lines on **Quest lines**, drink and health macros, a bar of consumables, one key to mount, and the aids of **World and cursor**. Each of the first five pages has its own switch at the top, and so has the **Sparkles** tab of **World and cursor**; each other row of **World and cursor** turns its own aid on or off.
 
 ## Errands
 
@@ -236,28 +236,11 @@ A press that has nothing to use, indoors, in a dungeon or on a character with no
 
 ## World and cursor
 
-The **World and cursor** page holds aids for the world around you: a glow on herbs, veins and quest objects, a farther camera, sparkles on your character, a ring round the mouse pointer and a timer for walking through lava.
+The **World and cursor** page holds aids for the world around you: a farther camera, a ring round the mouse pointer and a timer for walking through lava on its **General** tab, and on its **Sparkles** tab the quest item sparkle, a glow on herbs, veins and quest objects, and sparkles on your character.
 
 ### World
 
-- **Quest item sparkle** (on) makes quest items in the world sparkle, from the next reload; the reload notice names the row until then. It sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start.
-- **Sparkle strength** thickens the sparkle by raising the game's particle settings: **As the game has it**, **Strong** or **Strongest** (the default). A higher value of yours stays. Flat UI changes these settings at the next reload, never while you play on, and the reload notice names the row until then. More particles can cost frame rate in busy fights.
-- **Glow on the nearest object** (on) puts a pulsing glow with twinkling stars on the herb, vein or quest object your Interact Key would use. **Glow colour** is **Gold** (the default) or **By what it is**: herbs green, ore copper, quest objects gold, and loot and chests white. **Glow size** sizes the glow, its ring and its stars together, from 50% to 200%. **Glow sound** plays once as the glow lands on an object, out of a fight; picking one plays it.
-- With nothing glowing near you, ticking **Glow on the nearest object** or changing **Glow colour** or **Glow size** out of a fight shows the glow for 3 seconds a little above the middle of the screen, at its new size, so you can judge it in a city. With **By what it is** it steps through green, copper, gold and white, so the four colours can be compared.
-- The glow shows only while the game gives that object a nameplate. That needs Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in its Accessibility options. **Turn on what the glow needs** sets both for you at the next reload, and chat says what turns on; the reload notice names it until then. Show All also shows the key's icons over enemies.
 - **Maximum camera distance** (off) lets the camera zoom out past the farthest the game's own Max Camera Distance allows. It is a game setting, the same in every profile, and it changes at the next reload, never while you play on; the reload notice names the row until then. Turned off, the distance you had comes back at the next reload.
-
-### Your character
-
-**Sparkles on your character** twinkles stars where your character stands, like the sparkle under a quest giver. It is **Off** as Flat UI comes. **Always** shows them all the time, and **Out of combat** hides them while you fight.
-
-- Flat UI draws the stars on the screen over your character, sized to the camera's distance, not in the world. They hide in first person, with the interface hidden and in cut scenes, and they show over walls and other players.
-- **Where they gather**: **At your feet** (the default) keeps most stars near the ground with a few up to your waist; **All around you** spreads them from your feet to over your head.
-- **Sparkle colour**: **White** (the default), **Gold** or your **Class colour**, lightened a little so it shines.
-- **Sparkle amount** (12, from 4 to 24) sets how many twinkle at once, and **Sparkle size** (100%, from 50% to 200%) how large they are.
-- **Fit to your character** (100%, from 50% to 150%): Flat UI reckons your height from your race, and a mount adds to it. Raise it if the stars float above your feet or sit too close together, lower it if they sit below your feet or spread too wide. A big mount can need it higher, a steep camera or a smaller shapeshift form lower.
-- They follow **Motion** under **Look**: a quarter slower and with half the drift at **Calm**, and still at **Off**.
-- **Show me** beside these rows in the What's new window shows them for 4 seconds, out of a fight and with the camera out of first person, even with the sparkles off.
 
 ### Cursor
 
@@ -293,5 +276,25 @@ It is an estimate. The game tells addons that fire hit you, not that it was lava
 | `/flatui lava` | Says what the timer sees: the place, the ticks seen and dodged, your best streak this session, the last hit on you and the gaps between ticks. |
 | `/flatui lava test` | Shows a sample bar for 8 seconds, while **Lava tick timer** is not **Off**. |
 | `/flatui lava trace` | Prints a line for each hit on you, so you can check in lava that the game reports its ticks. Type it again to stop. |
+
+### Sparkles tab
+
+The **Sparkles** tab comes with the `FlatUI_Sparkles` part. **Sparkles** (on), at its top, turns the quest item sparkle, the glow and the sparkles on your character off and on together. Off, each stops as turning its own row off would, and the rows keep what you set. Without the part the tab is gone, and nothing gives back the game settings changed for the quest item sparkle, `/flatui giveback` included, so turn **Sparkles** off before you take the part out.
+
+- **Quest item sparkle** (on) makes quest items in the world sparkle, from the next reload; the reload notice names the row until then. It sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start.
+- **Sparkle strength** thickens the sparkle by raising the game's particle settings: **As the game has it**, **Strong** or **Strongest** (the default). A higher value of yours stays. Flat UI changes these settings at the next reload, never while you play on, and the reload notice names the row until then. More particles can cost frame rate in busy fights.
+- **Glow on the nearest object** (on) puts a pulsing glow with twinkling stars on the herb, vein or quest object your Interact Key would use. **Glow colour** is **Gold** (the default) or **By what it is**: herbs green, ore copper, quest objects gold, and loot and chests white. **Glow size** sizes the glow, its ring and its stars together, from 50% to 200%. **Glow sound** plays once as the glow lands on an object, out of a fight; picking one plays it.
+- With nothing glowing near you, ticking **Glow on the nearest object** or changing **Glow colour** or **Glow size** out of a fight shows the glow for 3 seconds a little above the middle of the screen, at its new size, so you can judge it in a city. With **By what it is** it steps through green, copper, gold and white, so the four colours can be compared.
+- The glow shows only while the game gives that object a nameplate. That needs Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in its Accessibility options. **Turn on what the glow needs** sets both for you at the next reload, and chat says what turns on; the reload notice names it until then. Show All also shows the key's icons over enemies.
+
+**Sparkles on your character** twinkles stars where your character stands, like the sparkle under a quest giver. It is **Off** as Flat UI comes. **Always** shows them all the time, and **Out of combat** hides them while you fight.
+
+- Flat UI draws the stars on the screen over your character, sized to the camera's distance, not in the world. They hide in first person, with the interface hidden and in cut scenes, and they show over walls and other players.
+- **Where they gather**: **At your feet** (the default) keeps most stars near the ground with a few up to your waist; **All around you** spreads them from your feet to over your head.
+- **Sparkle colour**: **White** (the default), **Gold** or your **Class colour**, lightened a little so it shines.
+- **Sparkle amount** (12, from 4 to 24) sets how many twinkle at once, and **Sparkle size** (100%, from 50% to 200%) how large they are.
+- **Fit to your character** (100%, from 50% to 150%): Flat UI reckons your height from your race, and a mount adds to it. Raise it if the stars float above your feet or sit too close together, lower it if they sit below your feet or spread too wide. A big mount can need it higher, a steep camera or a smaller shapeshift form lower.
+- They follow **Motion** under **Look**: a quarter slower and with half the drift at **Calm**, and still at **Off**.
+- **Show me** beside these rows in the What's new window shows them for 4 seconds, out of a fight and with the camera out of first person, even with the sparkles off.
 
 Every setting of this group, with its default: [Settings: Helpers](Settings-Helpers).

@@ -1,6 +1,6 @@
 local ADDON_NAME, ns = ...
 
-local MODULE_ORDER = { "nameplates", "combattext", "actionbars", "resource", "ownbuffs", "swing", "castbars", "cooldowns", "trackers", "defensives", "absorbs", "charges", "partycd", "enemycd", "windows", "bags", "unitframes", "hud", "chat", "trinkets", "movers", "barblock", "blocks", "tooltip", "errands", "questlines", "warlock", "shaman", "warrior", "datapanels", "threat", "pulse", "healermana", "consumables", "consumebar", "mount", "grouptools", "pingbar", "killflourish", "fonts", "fade", "hide" }
+local MODULE_ORDER = { "nameplates", "combattext", "actionbars", "resource", "ownbuffs", "swing", "castbars", "cooldowns", "trackers", "defensives", "absorbs", "charges", "partycd", "enemycd", "windows", "bags", "unitframes", "hud", "chat", "trinkets", "movers", "barblock", "blocks", "tooltip", "errands", "questlines", "warlock", "shaman", "warrior", "datapanels", "threat", "pulse", "healermana", "consumables", "consumebar", "mount", "grouptools", "pingbar", "killflourish", "sparkles", "fonts", "fade", "hide" }
 local LEGACY_MODULES = { "nameplates", "actionbars", "resource", "swing", "castbars" }
 local MAX_FAILURES = 5
 local MAX_PART_FAILURES = 3
@@ -893,7 +893,7 @@ function ns.CVarsCarried()
 		char.cvarsWaiting = nil
 	end
 	for _, rec in ipairs(type(kept) == "table" and kept or {}) do
-		if type(rec) == "table" and type(rec.name) == "string" and type(rec.path) == "string" and defs[rec.path] ~= nil and ns.CVarFresh(rec) then
+		if type(rec) == "table" and type(rec.name) == "string" and type(rec.path) == "string" and defs[rec.path] ~= nil and ns.PathInstalled(rec.path) and ns.CVarFresh(rec) then
 			if rec.bit ~= nil then
 				ns.CVarQueueBit(rec.name, rec.bit, rec.on == true, rec.path)
 			elseif type(rec.text) == "string" then
@@ -3413,6 +3413,12 @@ local function Apply(wasSpots)
 	if ns.SpotsChanged then
 		ns.SpotsChanged(wasSpots)
 	end
+	if loggedIn and ns.SparkleChanged then
+		ns.SparkleChanged("general.questSparkle")
+	end
+	if loggedIn and ns.SelfSparkleChanged then
+		ns.SelfSparkleChanged("general.selfSparkle")
+	end
 	for _, key in ipairs(MODULE_ORDER) do
 		if loggedIn and modules[key] and ns.Get(key .. ".enabled") then
 			local state = status[key]
@@ -3427,14 +3433,8 @@ local function Apply(wasSpots)
 	if loggedIn and ns.ScaleChanged then
 		ns.ScaleChanged("general.scale")
 	end
-	if loggedIn and ns.SparkleChanged then
-		ns.SparkleChanged("general.questSparkle")
-	end
 	if loggedIn and ns.CursorRingChanged then
 		ns.CursorRingChanged("general.cursorRing")
-	end
-	if loggedIn and ns.SelfSparkleChanged then
-		ns.SelfSparkleChanged("general.selfSparkle")
 	end
 	if loggedIn and ns.ThemeTitlesRepaint then
 		pcall(ns.ThemeTitlesRepaint)

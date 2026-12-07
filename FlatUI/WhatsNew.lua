@@ -168,10 +168,10 @@ local function Rows()
 			for _, item in ipairs(page) do
 				if type(item) == "table" and IsText(item.section) then
 					section = item.section:lower()
-				elseif type(item) == "table" and item.key and IsText(item.path) and IsText(item.label) and ns.RowShown(item.path) then
+				elseif type(item) == "table" and item.key and IsText(item.path) and IsText(item.label) and (ns.RowShown(item.path) or not ns.PathInstalled(item.path)) then
 					local name = item.label:lower()
 					rows[name] = rows[name] or {}
-					table.insert(rows[name], { path = item.path, label = item.label, section = section, places = places })
+					table.insert(rows[name], { path = item.path, label = item.label, section = section, places = places, gone = not ns.RowShown(item.path) })
 				end
 			end
 		end
@@ -236,6 +236,9 @@ local function Target(raw)
 		if found then
 			break
 		end
+	end
+	if found and found.gone then
+		found = false
 	end
 	W.targets[raw] = found
 	return found or nil

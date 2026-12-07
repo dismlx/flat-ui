@@ -80,7 +80,7 @@ local function Video(name)
 end
 
 local function Wanted()
-	return ns.Get("general.questSparkle") == true and not (ns.GivenBack ~= nil and ns.GivenBack())
+	return ns.Enabled("sparkles") and ns.Get("general.questSparkle") == true and not (ns.GivenBack ~= nil and ns.GivenBack())
 end
 
 local function Strength()

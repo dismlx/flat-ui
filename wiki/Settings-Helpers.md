@@ -1,8 +1,8 @@
-Every setting of the **Helpers** group of the options window, 112 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Helpers](Helpers).
+Every setting of the **Helpers** group of the options window, 113 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Helpers](Helpers).
 
 Pages: [Errands](#errands) · [Quest lines](#quest-lines) · [Drink and health macros](#drink-and-health-macros) · [Consumables bar](#consumables-bar) · [Mount key](#mount-key) · [World and cursor](#world-and-cursor)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.64.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.65.
 
 ## Errands
 
@@ -198,29 +198,13 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.64.
 
 ## World and cursor
 
+### General
+
 **World**
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Quest item sparkle** | On | Quest items in the world sparkle from the next reload. Sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start. |
-| **Sparkle strength** | Strongest | Thickens the sparkle by raising the game's Particle Density, and its Spell Density where the game has one, raid settings too: Strong to High and Reduced, Strongest to Ultra and Everything, at the next reload. A higher value of yours stays. More particles can cost frame rate in busy fights. As the game has it, or Quest item sparkle off, puts your own values back at the next reload. Choices: As the game has it, Strong, Strongest. Needs **Quest item sparkle** on. |
-| **Glow on the nearest object** | On | A pulsing glow, gold or by what it is, with twinkling stars on the herb, vein or quest object your Interact Key would use. It shows only while the game gives that object a nameplate: Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in Accessibility. Turn on what the glow needs sets both. In a fight, a new object gets it once the fight ends. Needs **Quest item sparkle** on. |
-| **Glow colour** | Gold | By what it is: herbs glow green, ore copper, quest objects gold, and loot and chests white, so you tell nodes apart at a glance. Picking one out of a fight, with nothing glowing near you, shows the glow for 3 seconds above the middle of the screen, By what it is stepping through the four colours. Choices: Gold, By what it is. Needs **Glow on the nearest object** on. |
-| **Glow size** | 100% | Sizes the glow, its ring and its stars together, at once on an object that glows now. With nothing glowing near you, a change out of a fight shows the glow at its new size for 3 seconds above the middle of the screen. A change in a fight waits for its end. Needs **Glow on the nearest object** on. |
-| **Glow sound** | None | Plays once as the glow lands on an object, out of a fight and at most once every 2 seconds, so a herb or vein that comes into reach rings softly. Picking one plays it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. Needs **Glow on the nearest object** on. |
-| **Turn on what the glow needs** |  | Ticks the game's Enable Interact Key and sets its Interact Key Icons to Show All at the next reload, so herbs, veins and quest objects get the nameplate the glow sits on. Show All also shows the key's icons over enemies. A line in chat says what turns on. Needs **Glow on the nearest object** on. |
 | **Maximum camera distance** | Off | From the next reload the camera zooms out to 2.6, past the 2.0 that the game's Max Camera Distance allows. A game setting, the same in every profile. Turned off, the distance you had is back at the next reload. |
-
-**Your character**
-
-| Setting | Default | Notes |
-| --- | --- | --- |
-| **Sparkles on your character** | Off | Stars twinkle where your character stands, like the sparkle under a quest giver. Flat UI draws them on the screen over your character, sized to the camera's distance, so they hide in first person, with the interface hidden and in cut scenes, and they show over walls and other players. Out of combat hides them while you fight. Choices: Always, Out of combat, Off. |
-| **Where they gather** | At your feet | At your feet: most stars near the ground, a few up to your waist. All around you: from your feet to over your head. Choices: At your feet, All around you. Needs **Sparkles on your character** at Always or Out of combat. |
-| **Sparkle colour** | White | Choices: White, Gold, Class colour. Needs **Sparkles on your character** at Always or Out of combat. |
-| **Sparkle amount** | 12 | How many stars twinkle at once. Needs **Sparkles on your character** at Always or Out of combat. |
-| **Sparkle size** | 100% | Needs **Sparkles on your character** at Always or Out of combat. |
-| **Fit to your character** | 100% | Flat UI reckons your height from your race, and a mount adds to it. Raise this if the stars float above your feet or sit too close together, lower it if they sit below your feet or spread too wide: a big mount can need it higher, a steep camera or a smaller shapeshift form lower. Needs **Sparkles on your character** at Always or Out of combat. |
 
 **Cursor**
 
@@ -248,3 +232,37 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.64.
 | **Jump sound** | None | Once a tick, as the bar says Jump. Picking one plays it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. Needs **Lava tick timer** at In lava zones or Anywhere. |
 | **Lava bar colour** | #E6732E | Needs **Lava tick timer** at In lava zones or Anywhere. |
 | **Jump colour** | #33D959 | The fill in the jump window, the mark where it starts and the flash. Needs **Lava tick timer** at In lava zones or Anywhere. |
+
+### Sparkles
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Sparkles** | On | Quest item sparkle, the glow on the nearest object and the stars on your character, each as its rows set it. Off stops all three as turning each off would, and their rows keep what you set. |
+
+**Quest items**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Quest item sparkle** | On | Quest items in the world sparkle from the next reload. Sets a game setting that the game's options do not show. Turned off, the game's own value is back from its next start. |
+| **Sparkle strength** | Strongest | Thickens the sparkle by raising the game's Particle Density, and its Spell Density where the game has one, raid settings too: Strong to High and Reduced, Strongest to Ultra and Everything, at the next reload. A higher value of yours stays. More particles can cost frame rate in busy fights. As the game has it, or Quest item sparkle off, puts your own values back at the next reload. Choices: As the game has it, Strong, Strongest. Needs **Quest item sparkle** on. |
+
+**Glow**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Glow on the nearest object** | On | A pulsing glow, gold or by what it is, with twinkling stars on the herb, vein or quest object your Interact Key would use. It shows only while the game gives that object a nameplate: Enable Interact Key in the game's Controls options and Interact Key Icons at Show All in Accessibility. Turn on what the glow needs sets both. In a fight, a new object gets it once the fight ends. Needs **Quest item sparkle** on. |
+| **Glow colour** | Gold | By what it is: herbs glow green, ore copper, quest objects gold, and loot and chests white, so you tell nodes apart at a glance. Picking one out of a fight, with nothing glowing near you, shows the glow for 3 seconds above the middle of the screen, By what it is stepping through the four colours. Choices: Gold, By what it is. Needs **Glow on the nearest object** on. |
+| **Glow size** | 100% | Sizes the glow, its ring and its stars together, at once on an object that glows now. With nothing glowing near you, a change out of a fight shows the glow at its new size for 3 seconds above the middle of the screen. A change in a fight waits for its end. Needs **Glow on the nearest object** on. |
+| **Glow sound** | None | Plays once as the glow lands on an object, out of a fight and at most once every 2 seconds, so a herb or vein that comes into reach rings softly. Picking one plays it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. Needs **Glow on the nearest object** on. |
+| **Turn on what the glow needs** |  | Ticks the game's Enable Interact Key and sets its Interact Key Icons to Show All at the next reload, so herbs, veins and quest objects get the nameplate the glow sits on. Show All also shows the key's icons over enemies. A line in chat says what turns on. Needs **Glow on the nearest object** on. |
+
+**Your character**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Sparkles on your character** | Off | Stars twinkle where your character stands, like the sparkle under a quest giver. Flat UI draws them on the screen over your character, sized to the camera's distance, so they hide in first person, with the interface hidden and in cut scenes, and they show over walls and other players. Out of combat hides them while you fight. Choices: Always, Out of combat, Off. |
+| **Where they gather** | At your feet | At your feet: most stars near the ground, a few up to your waist. All around you: from your feet to over your head. Choices: At your feet, All around you. Needs **Sparkles on your character** at Always or Out of combat. |
+| **Sparkle colour** | White | Choices: White, Gold, Class colour. Needs **Sparkles on your character** at Always or Out of combat. |
+| **Sparkle amount** | 12 | How many stars twinkle at once. Needs **Sparkles on your character** at Always or Out of combat. |
+| **Sparkle size** | 100% | Needs **Sparkles on your character** at Always or Out of combat. |
+| **Fit to your character** | 100% | Flat UI reckons your height from your race, and a mount adds to it. Raise this if the stars float above your feet or sit too close together, lower it if they sit below your feet or spread too wide: a big mount can need it higher, a steep camera or a smaller shapeshift form lower. Needs **Sparkles on your character** at Always or Out of combat. |

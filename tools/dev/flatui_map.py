@@ -1310,7 +1310,7 @@ AREAS = [
         AuraTime XpStats XpBar QuestCount QuestieSkin GuideSkin GuideSkinPolestar MapText ErrorFilter ScreenText MeterClear HitTableCalc HitTable HitTableTip Chat
         ChatText ChatTips ChatLinks ChatNames ItemCompare ChatHistory SpellData SpellModel SpellBook GearSheet GearModel GearAvoid SpellLines GearLines ProcRates ProcRateTip GearWindow
         ItemIndex RotationData GearSearch GearButton TrinketQueue TrinketQueueWindow TrinketQueueButtons MoverOthers Movers MoversMode MoversSnap MoversParts MoverHangs FrameHold Hide Tooltip"""),
-    ("errands", "Errands, panels and world", """Sparkle SparkleGlow CameraZoom CursorTrail CursorRing SelfSparkle MountKey Errands ErrandsMerchant
+    ("errands", "Errands, panels and world", """Sparkle SparkleGlow CameraZoom CursorTrail CursorRing SelfSparkle Sparkles MountKey Errands ErrandsMerchant
         ErrandsLoot ErrandsTrainer ErrandsPopups ErrandsSocial ErrandsQuests ErrandsRanks ErrandsLevelling
         ErrandsNavigation ErrandsBulkBuy QuestLinesData QuestLines QuestLinesCard QuestLinesWindow ConsumableData Consumables ConsumeBar DataPanels DataStreams DataTips LavaWalk ErrandsModule"""),
 ]

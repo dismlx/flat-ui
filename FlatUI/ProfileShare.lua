@@ -79,9 +79,10 @@ end
 
 function Share.Cover(picked)
 	local pages = type(ns.PAGES) == "table" and ns.PAGES or {}
-	local parentOf, top = {}, {}
+	local parentOf, ownerOf, top = {}, {}, {}
 	for _, page in ipairs(pages) do
 		parentOf[page.key] = page.parent
+		ownerOf[page.key] = page.owner
 		top[page.key] = not page.parent
 	end
 	local covered = {}
@@ -95,7 +96,7 @@ function Share.Cover(picked)
 				root = parentOf[root] or root
 			end
 			local prefix = page.owner or page.key
-			if picked[root] and not top[prefix] then
+			if (picked[root] or picked[ownerOf[root] or root]) and not top[prefix] then
 				covered[prefix] = true
 			end
 		end

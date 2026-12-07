@@ -1,6 +1,6 @@
-local ADDON_NAME, ns = ...
+local _, ns = ...
 
-local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
+local MEDIA = "Interface\\AddOns\\FlatUI\\Media\\"
 local GLOW, STAR, RING = MEDIA .. "Glow.tga", MEDIA .. "Star.tga", MEDIA .. "Ring.tga"
 local SIZE, BELOW = 128, -40
 local GOLD, LIGHT = { 1, 0.78, 0.22 }, { 1, 0.93, 0.62 }
@@ -39,7 +39,7 @@ local preview = { token = 0 }
 local Stop
 
 local function Wanted()
-	return ns.Get("general.questSparkle") == true and ns.Get("general.sparkleGlow") == true
+	return ns.Enabled("sparkles") and ns.Get("general.questSparkle") == true and ns.Get("general.sparkleGlow") == true
 end
 
 local function Ask(fn, ...)
@@ -567,8 +567,8 @@ end
 
 local KEY_ON, KEY_ANY = 2, 3
 local SHOW_ALL = { "SoftTargetIconEnemy", "SoftTargetIconInteract", "SoftTargetIconGameObject", "SoftTargetLowPriorityIcons" }
-local HINT_LINE = "Flat UI: Glow on the nearest object shows only with the game's Interact Key on. Turn on what the glow needs, on the World and "
-	.. "cursor page, sets it up."
+local HINT_LINE = "Flat UI: Glow on the nearest object shows only with the game's Interact Key on. Turn on what the glow needs, on the Sparkles tab "
+	.. "of World and cursor, sets it up."
 
 local function Ready()
 	local key = Setting("SoftTargetInteract")
