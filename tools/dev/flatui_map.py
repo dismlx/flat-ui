@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import addon_files
@@ -1704,16 +1705,41 @@ def gaps(fallback_rows, unmatched):
     ]
 
 
+def fold(text):
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).lower()
+
+
+def private_names(repo):
+    path = os.path.join(repo, "FlatUI", "SetupProfiles.lua")
+    text = open(path, encoding="utf-8", errors="replace").read() if os.path.exists(path) else ""
+    return [name for name in re.findall(r'\bonly\s*=\s*"([^"]+)"', text) if any(c.isalnum() for c in name)]
+
+
+def name_pattern(name):
+    parts = []
+    for c in (c for c in fold(name) if c.isalnum()):
+        alike = c + c.upper() + "".join(chr(i) for i in range(0xC0, 0x250) if fold(chr(i)) == c)
+        parts.append("[%s][̀-ͯ]*" % re.escape(alike))
+    return re.compile(r"[\s\-'’`._]{0,2}".join(parts))
+
+
+def mask_private(text, repo):
+    for name in private_names(repo):
+        text = name_pattern(name).sub("Name", text)
+    return text
+
+
 def write_outputs(data, args):
     os.makedirs(args.out, exist_ok=True)
     tag = re.sub(r"\D", "", data["meta"]["version"]).rjust(4, "0")
     json_path = os.path.join(args.out, "data_%s.json" % tag)
+    text = mask_private(json.dumps(data, ensure_ascii=False, separators=(",", ":")), args.repo)
     with open(json_path, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
+        fh.write(text)
     template = open(args.template, encoding="utf-8").read()
     if template.count("__DATA__") != 1:
         raise SystemExit("the template must hold __DATA__ once")
-    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    blob = text.replace("</", "<\\/")
     page = template.replace("__DATA__", blob)
     html_path = os.path.join(args.out, "flat-ui-map.html")
     with open(html_path, "w", encoding="utf-8") as fh:
