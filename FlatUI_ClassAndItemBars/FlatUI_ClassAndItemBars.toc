@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Class and item bars
 ## Notes: Places the class and item bars you pick around your action bars.
-## Version: 0.5.65
+## Version: 0.5.66
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

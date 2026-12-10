@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Flat UI: Boss alerts
+## Notes: Cast bars, warnings and learned timers in boss fights.
+## Version: 0.5.66
+## Author: dismlx
+## X-License: MIT
+## Dependencies: FlatUI
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+FlatUI_BossAlerts.lua
+BossAlerts.lua
+BossCasts.lua
+BossTimers.lua
+BossOnyxia.lua
+BossLook.lua

@@ -711,6 +711,7 @@ New.SHOW = {
 	{ prefix = "trackers.proc", label = "Show me", run = "proc", seconds = 4 },
 	{ prefix = "unitframes.totemBar", label = "Test mode", run = "test", seconds = 6 },
 	{ prefix = "hud.xp", label = "Test mode", run = "test", seconds = 6 },
+	{ prefix = "bossalerts.", label = "Test mode", run = "test", seconds = 6 },
 }
 
 function New.ShowOf(item)

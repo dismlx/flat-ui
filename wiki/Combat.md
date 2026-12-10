@@ -1,4 +1,4 @@
-The **Combat** group holds what you watch in a fight: your own cooldowns, the buffs and items you must keep up, your procs, the shields and defensives on you, the tools of a warlock, shaman or warrior, and the cooldowns of enemy players. Its pages are **Cooldowns**, **Trackers**, **Defensives on you**, **Absorb shields**, **Charges**, **Warlock**, **Shaman**, **Warrior**, **Enemy cooldowns** and **Combat text**.
+The **Combat** group holds what you watch in a fight: your own cooldowns, the buffs and items you must keep up, your procs, the shields and defensives on you, the tools of a warlock, shaman or warrior, the cooldowns of enemy players, and what a boss is about to do. Its pages are **Cooldowns**, **Trackers**, **Defensives on you**, **Absorb shields**, **Charges**, **Warlock**, **Shaman**, **Warrior**, **Enemy cooldowns**, **Boss alerts** and **Combat text**.
 
 Every page has a switch at the top. Out of combat, most changes to a look show samples on screen for a few seconds, so you see the result as you set it. Test mode shows samples of every frame on these pages at once; see [Test mode](Test-mode). To move any of these frames, type `/flatui move` and drag its box; see [Layout](Layout).
 
@@ -741,6 +741,63 @@ Test mode puts a Kick, an Ice Block and a Divine Shield on the target and focus 
 | `/flatui enemy clear` | Forgets the running timers of enemies |
 | `/flatui enemy reset` | Puts the abilities back as Flat UI ships them, undoing every add, hide and typed cooldown |
 | `/flatui test icons` | Three sample icons on **Enemy cooldowns**, among other pages |
+
+## Boss alerts
+
+The **Boss alerts** page (on by default) shows what a boss is about to do, in boss fights only: a bar for each spell a boss casts, large warnings in the middle of the screen, and timers learned from your earlier pulls. The fight with Onyxia has rules of its own. The page needs the Boss alerts part, `FlatUI_BossAlerts`.
+
+A boss fight starts when the game starts a boss encounter, or when a boss frame shows an enemy while you are in combat. It ends with the encounter, or, when the game started none, as you leave combat. Outside boss fights the page shows nothing and does no work.
+
+### What Flat UI can see
+
+The game hides most boss spells and their targets. A spell it hides shows on its bar only as the game draws it: Flat UI cannot read it, so it starts no timer or Onyxia warning, and when its time is hidden too the bar stays full until the cast ends. A target it hides shows only as the game draws it, and plays no sound. `/flatui bossalerts` says how many casts, targets and boss emotes the game hid in the last boss fight, and `/flatui status` adds that line while something was hidden.
+
+### Casts
+
+- **Cast bars** (on) shows a bar for each spell a boss casts, with its icon, name, caster and time left. Casts are amber and channels green.
+- **Also adds on nameplates** (on) adds the casts of the other enemies with a nameplate in the fight, such as Onyxia's guards.
+- **Who it is aimed at** (on) names the caster's target under the bar, as "on Mara". Flat UI reads it as the cast starts, again a moment later, and each time the caster turns to another target.
+
+### Aimed at you
+
+- **Big warning when it is aimed at you** (on) turns the bar of a cast aimed at you red and shows its name in large letters in the middle of the screen, as "Fireball on you", until the cast ends. While you tank the caster, its bar still turns red but no large warning shows, as most of its casts are aimed at you.
+- **Sound when it is aimed at you** (**Raid warning** by default) plays once for each cast aimed at you, unless you tank the caster, and when a boss whispers to you. It never plays for a target the game hides. Picking one plays it.
+
+### Onyxia
+
+In the fight with Onyxia:
+
+- **Deep Breath warning** (on) shows "Deep Breath" in large letters with a count from 5 as it starts, from Onyxia's emote or cast. When the game hides both, no warning shows.
+- **Guards' Blast Nova** (on) names Onyxia's two Lair Guards "Guard 1" and "Guard 2" in the order they first cast. Their Blast Nova bars are purple and their Ignite Weapon bars blue, and "Guard 1: Blast Nova" shows in large letters as one starts. A spell the game hides gets no colour or warning and shows only as the game draws it, and when the game also hides which enemy cast it, so does the guard's name. Their casts show even with **Also adds on nameplates** off, and so do the casts of an add when the game hides which enemy it is, as Flat UI cannot tell it from a guard.
+- **Fireball target** (on) shows who each of Onyxia's casts is aimed at, even with **Who it is aimed at** off, and a Fireball at you in large letters, even with **Big warning when it is aimed at you** off. A target the game hides shows only as the game draws it, and a Fireball the game hides shows in large letters only with **Big warning when it is aimed at you** on.
+- **Threat warning** (on) shows "Your threat is over the tank's" in large letters when your threat on Onyxia passes the tank's, at most once in 5 seconds, unless you tank.
+
+### Timers
+
+- **Timers for what comes next** (on) learns from each pull when a boss's spells come: the time from the pull to the first one, and the time between them. From the next pull on, a dimmer bar counts down to the next one, as "in 12s", and stays 5 seconds past its time before it goes.
+- The first pull of a boss has no timers. Each spell keeps its first time and its middle gap from each of its last 6 pulls, and the bar takes the middle one, so one odd pull does not throw it off. A boss encounter Flat UI joins late, after a reload or when you turn the page on during it, teaches only the time between spells.
+- For every boss it learns the spells its boss frames cast and the spells its emotes name. For Onyxia it also learns Deep Breath, Fireball and her Knock Away, and Threat cut each time someone passes the tank's threat on Onyxia, even with **Threat warning** off; a taunt or her taking off is not counted. While **Guards' Blast Nova** is on, it learns each guard's Blast Nova and Ignite Weapon apart, as "Guard 1: Blast Nova". A spell the game hides starts no timer.
+- What is learned is kept for your account, for every character, up to 60 bosses with 30 spells each. Past that, a new boss or spell takes the place of the one seen longest ago, and other spells never push out Onyxia's Deep Breath, Fireball, Threat cut, Knock Away or guard timers. `/flatui bossalerts` lists it, and `/flatui bossalerts forget` forgets it all.
+
+### Look
+
+- **Bar width** (220 px), **Bar height** (18 px) and **Bar texture** (**Same as the Flat UI page**) set the bars.
+- **Most bars** (5) sets how many show at once. With more than that, the timers furthest off go first, then the oldest casts. Onyxia's timers for Deep Breath, Fireball, Threat cut, Knock Away and the guards go after the other timers.
+- **Grow** (**Down**) stacks the bars down from the top of their box, or **Up** from its bottom.
+- **Warning size** (28 px) sets the large letters. Up to 3 warnings show at once: a cast aimed at you comes first, then the newest. Casts whose target the game hides share one line, which shows only the one aimed at you and stays empty when none is.
+- Two boxes in `/flatui move` place them: **Boss alerts: cast bars** and **Boss alerts: warning**.
+
+### Seeing it
+
+Test mode shows samples under the title "Boss alerts: samples": Onyxia's Fireball aimed at you, with its red bar and "Fireball on you", Guard 1's Blast Nova, a Deep Breath timer and the threat warning, each while its row is on. With **Moving** on they run on a 12 second loop, and the first round of a session plays **Sound when it is aimed at you** once. See [Test mode](Test-mode).
+
+### Boss alert commands
+
+| Command | What it does |
+| --- | --- |
+| `/flatui bossalerts` | What the timers have learned for each boss, and what the game hid in the last boss fight |
+| `/flatui bossalerts forget` | Forgets every learned timer; each boss starts again from its next pull |
+| `/flatui test` | Samples of the bars and warnings, among the other pages |
 
 ## Combat text
 

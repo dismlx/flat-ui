@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Drink and health macros
 ## Notes: Two macros, Flat UI Drink and Flat UI Health, kept up to date with your best items.
-## Version: 0.5.65
+## Version: 0.5.66
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

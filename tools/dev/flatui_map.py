@@ -1302,7 +1302,7 @@ AREAS = [
     ("actionbars", "Action bars", """ActionBars OwnBars OwnPaint ButtonText Cooldowns CooldownLooks ButtonStates CooldownData
         ProcData ActionButtons ButtonGlow Procs ProcArt ProcGlow ButtonEffects ProcTriggers BarBlock BarBlockButtons PetBarShape BarBlockLists BarSwitches Blocks"""),
     ("trackers", "Trackers and cooldowns", """Trackers TrackerSound TrackerSlots IconRow Tracking Defensives PartyCooldowns
-        PartySync EnemyCooldowns Threat ThreatLook ThreatMobs ThreatJudge HealerMana GroupTools OwnBuffs TrackerShapes TrackerKinds TrackerMarks
+        PartySync EnemyCooldowns BossAlerts BossCasts BossTimers BossOnyxia BossLook Threat ThreatLook ThreatMobs ThreatJudge HealerMana GroupTools OwnBuffs TrackerShapes TrackerKinds TrackerMarks
         TrackerShare TrackerGroup TrackerClicks Pulse Items Absorbs ResourceBarrier ChargesLook ChargesBar ChargesGame Charges PingBar
         WarlockData WarlockDotParse WarlockDotTrack WarlockDotLearn WarlockDotMarker WarlockPanel WarlockPicker WarlockShards WarlockSummon Warlock
         ClassKit ClassPanel ClassButtons ClassPicker ShamanData Shaman WarriorData Warrior"""),

@@ -178,6 +178,13 @@ Guide: [Combat](Combat)
 | `/flatui enemy clear` | Forgets the running timers of enemies |
 | `/flatui enemy reset` | Puts the abilities back as Flat UI ships them, undoing every add, hide and typed cooldown |
 
+### Boss alerts
+
+| Command | What it does |
+| --- | --- |
+| `/flatui bossalerts` | Says what the timers have learned for each boss, and how many casts, targets and boss emotes the game hid in the last boss fight |
+| `/flatui bossalerts forget` | Forgets every learned boss timer; each boss starts again from its next pull |
+
 ### Warlock
 
 | Command | What it does |

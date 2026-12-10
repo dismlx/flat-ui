@@ -9,7 +9,7 @@ Any of these turns test mode on, and pressing the same again turns it off:
 - `/flatui test` (also `/flatui test on` and `/flatui test off`);
 - a key: bind **Flat UI test mode** under Key Bindings > Flat UI in the game's options.
 
-**Test mode** beside a new totem bar or XP bar setting in `#new` also turns it on, and pressing it again leaves it on and fades the window again so you can look. Turn it off with the switch on the title bar, or close the window.
+**Test mode** beside a new totem bar, XP bar or **Boss alerts** setting in `#new` also turns it on, and pressing it again leaves it on and fades the window again so you can look. Turn it off with the switch on the title bar, or close the window.
 
 Test mode does not turn on while setup has the options window ("Flat UI: finish or close Setup first.").
 
@@ -83,6 +83,7 @@ Real nameplates are not forced on screen, so threat colours show on the sample p
 - **Flat UI's action buttons**: every 5 seconds, a cast fill, an interrupt flash followed by **Proc glow**, an aim pulse and a sample cooldown sweep in **Sweep colour** that ends with **Flash when ready**, on up to four buttons of your bars. With **Moving** off they hold still at a moment that shows each effect.
 - **Cooldown icons**, with sweeps that loop, **Defensives on you**, **Your buffs** and **Absorb shields**.
 - **Party cooldowns**, on your real rows or on sample rows, and **Enemy cooldowns** on the target and focus bars.
+- **Boss alerts**, under the title "Boss alerts: samples": Onyxia's Fireball aimed at you, with its red bar and "Fireball on you" in large letters, Guard 1's Blast Nova, a Deep Breath timer and the threat warning, each while its row is on, on a 12 second loop. The first round of a session plays **Sound when it is aimed at you** once. With **Moving** off they hold still at a moment that shows each one.
 - **Trackers**, stepping fine, low and missing whatever their Show rule, and your class's first **proc alert** with its art and glow.
 - The **threat list** and **healer mana**, with sample members whose threat and mana change as you watch.
 - The **hit table**, the sample text of empty **data panel** slots, and the **experience bar**: a sample bar while your real one has nothing to show, and sample gains rising from it. Your real numbers stay as they are.
