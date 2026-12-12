@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Killing blow flourish
 ## Notes: A short flourish on screen when you land a killing blow.
-## Version: 0.5.65
+## Version: 0.5.66
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

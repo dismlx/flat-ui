@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Quest lines
 ## Notes: Follows long quest lines step by step.
-## Version: 0.5.65
+## Version: 0.5.66
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

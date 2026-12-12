@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Minimap and HUD
 ## Notes: The minimap, experience bar, error text and other parts of the screen.
-## Version: 0.5.65
+## Version: 0.5.66
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

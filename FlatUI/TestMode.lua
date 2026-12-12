@@ -405,7 +405,7 @@ local function Samples()
 		end
 	end
 	Add(entries, "running", { "combattext", "combatcues", "killflourish", "actionbars", "cooldowns", "trackers", "defensives", "partycd", "enemycd",
-		"threat", "healermana", "grouptools", "pingbar", "ownbuffs", "absorbs", "resourceBarrier", "charges", "procs", "pulse", "pettarget", "totembar",
+		"bossalerts", "threat", "healermana", "grouptools", "pingbar", "ownbuffs", "absorbs", "resourceBarrier", "charges", "procs", "pulse", "pettarget", "totembar",
 		"xpbar", "maptext", "mapping", "hittable", "errandsuprank", "questlines", "warlock", "shaman", "warrior", "consumebar", "datapanels" })
 	Add(standins, "shown", { "party", "raid", "target", "tot", "focus", "focustot", "pet", "targetAuras", "focusAuras", "boss", "totem", "loot", "mirror",
 		"plate", "castPlayer", "castTarget", "castFocus", "castPet", "castBoss", "swingMain", "swingOff", "swingRanged", "debuffs", "buffs", "errortext",

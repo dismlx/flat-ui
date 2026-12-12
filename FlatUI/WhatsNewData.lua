@@ -2,6 +2,31 @@ local _, ns = ...
 
 ns.WhatsNewData = {
 	{
+		version = "0.5.66",
+		lines = {
+			"Boss alerts: a new part, FlatUI_BossAlerts, with a page of its own, \001Boss alerts\002 (on), under \001Combat\002. In boss fights only, \001Cast bars\002 shows a bar for each spell a boss casts, with its icon, name, caster and time left, and \001Who it is aimed at\002 names the caster's target under it; \001Also adds on nameplates\002 adds the casts of the other enemies with a nameplate. \001Big warning when it is aimed at you\002 turns the bar of a cast aimed at you red and shows its name in large letters, as \"Fireball on you\", while it lasts; while you tank the caster, only the bar turns red. \001Sound when it is aimed at you\002 (\001Raid warning\002) plays once for a cast aimed at you, unless you tank the caster, and for a boss whisper. In the fight with Onyxia, \001Deep Breath warning\002 shows \"Deep Breath\" in large letters with a 5 second count as it starts; \001Guards' Blast Nova\002 names the two Lair Guards Guard 1 and Guard 2 in the order they first cast, gives Blast Nova and Ignite Weapon colours of their own and shows \"Guard 1: Blast Nova\" as one starts; \001Fireball target\002 shows who each of Onyxia's casts is aimed at, and a Fireball at you in large letters; and \001Threat warning\002 shows \"Your threat is over the tank's\" when your threat on Onyxia passes the tank's, unless you tank. \001Timers for what comes next\002 learns from your pulls when each boss's spells come and shows dimmer bars that count down to the next one; in the fight with Onyxia it also learns Deep Breath, her Knock Away, Threat cut each time someone passes the tank's threat on her (not a taunt or her taking off), and each guard's Blast Nova and Ignite Weapon while \001Guards' Blast Nova\002 is on. The first pull of a boss has no timers. /flatui bossalerts says what is learned and what the game hid in the last boss fight, and /flatui bossalerts forget forgets every timer. The game hides most boss spells and their targets: a hidden spell shows only as the game draws it and starts no timer or Onyxia warning, and a hidden target shows only as the game draws it and plays no sound. Two boxes in /flatui move place the bars and the warning, and test mode shows samples of each. If you put in only some parts, put in FlatUI_BossAlerts to have the boss alerts.",
+		},
+		rows = {
+			"bossalerts.enabled",
+			"bossalerts.casts",
+			"bossalerts.plates",
+			"bossalerts.aim",
+			"bossalerts.aimWarn",
+			"bossalerts.aimSound",
+			"bossalerts.breath",
+			"bossalerts.guards",
+			"bossalerts.fireball",
+			"bossalerts.threat",
+			"bossalerts.timers",
+			"bossalerts.barWidth",
+			"bossalerts.barHeight",
+			"bossalerts.barTexture",
+			"bossalerts.most",
+			"bossalerts.grow",
+			"bossalerts.warnSize",
+		},
+	},
+	{
 		version = "0.5.65",
 		lines = {
 			"Shipping: the sparkles are now a part of their own, FlatUI_Sparkles, with a page of their own, \001Sparkles\002, under \001World and cursor\002. It holds \001Quest item sparkle\002, \001Glow on the nearest object\002 and \001Sparkles on your character\002 with their rows, and a switch, \001Sparkles\002 (on), that turns all three off and on together. Your settings stay as you set them. A new \001Game look\002 profile from the welcome screen has \001Sparkles\002 off, as it has every other module. If you put in only some parts, put in FlatUI_Sparkles to keep the sparkles. Without it, nothing gives back the game settings changed for the quest item sparkle, /flatui giveback included, so turn \001Sparkles\002 off before you take it out.",
@@ -177,19 +202,6 @@ ns.WhatsNewData = {
 			"unitframes.bossPowerHeight",
 			"unitframes.bossPowerWidth",
 			"unitframes.bossRowHeight",
-		},
-	},
-	{
-		version = "0.5.60",
-		lines = {
-			"Windows: the dark theme is now \001Modern\002, beside \001Flat\002 under \001Theme\002. Its colours come from a \001Palette\002, greyed until \001Modern\002 is picked. \001Your class\002, the default, takes the palette of the class you play: \001Starcaller\002 for a warlock, the deep red and crimson of the old Starcaller Dark Side, and for each other class a palette made from one colour of its own, such as bronze for a warrior, rose for a paladin, green for a hunter, gold for a rogue, ivory for a priest, blue for a shaman, ice blue for a mage and orange for a druid. Each of them can be picked by name too, and \001Neutral\002 is the same near-black with grey-blue edges and highlight. Every palette but Starcaller keeps the game's class colours. A theme you had keeps its look: a profile in Starcaller Dark Side is Modern with the Starcaller palette.",
-			"Warlock tools and the experience bar: in \001Modern\002 the warlock panel's icon edges, the Shadow Trance pop-up and the band of \001DoT damage on health bars\002 take shades of the palette's own colour, violet with \001Starcaller\002 as before, and the experience bar's band in its default colour is the palette's own band, violet with \001Starcaller\002 as before. The colours that tell you something, such as the next spell's gold or a missing DoT's rose, stay as they are.",
-			"Windows: a change of \001Palette\002 repaints at once, with no reload: windows and their glow, tooltips, chat, the friends list, unit frames, cast bars, nameplates, the HUD and the warlock tools.",
-			"Nameplates: \001Target nameplate size\002 goes from 50% to 300%, where it went from 100% to 200%. Under 100% your target's nameplate is smaller than the others. As before, the game keeps it for each character and it changes at the next reload.",
-			"Status: /flatui status names the theme Modern in its lines on windows, cast bars and nameplates.",
-		},
-		rows = {
-			"windows.palette",
 		},
 	},
 }

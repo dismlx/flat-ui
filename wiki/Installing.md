@@ -1,4 +1,4 @@
-Flat UI is an add-on for WoW: Forever, client 1.60.1 (build 70938, interface number 16001). This page shows how to get it, put it in place, update it and take it out again.
+Flat UI is an add-on for WoW: Forever, client 1.60.1 (build 71346, interface number 16001). This page shows how to get it, put it in place, update it and take it out again.
 
 ## What you need
 
@@ -15,6 +15,7 @@ Flat UI is a core add-on, `FlatUI`, and an add-on for each of its parts, in a fo
 | `FlatUI_ActionBars` | Action bars | Flat action buttons and Flat UI's own action bars, with their text, states and effects. |
 | `FlatUI_Bags` | Bags | One bag window with sections and a search, and the bank. |
 | `FlatUI_BarBlock` | Bar block | Keeps the action bars you choose together in one block. |
+| `FlatUI_BossAlerts` | Boss alerts | Cast bars, warnings and learned timers in boss fights. |
 | `FlatUI_CastBars` | Cast bars | Cast bars, swing timers and the personal resource display. |
 | `FlatUI_Charges` | Charges | A bar of your buffs with charges and stacks. |
 | `FlatUI_ChatAndTooltips` | Chat and tooltips | Flat chat and tooltips, with spell lines, the gear comparison and the item finder. |
@@ -76,9 +77,9 @@ Each version is on the releases page: https://github.com/dismlx/flat-ui/releases
 
 Under Assets:
 
-- the zip named after the version, such as `FlatUI-0.5.65.zip`, holds the core and every part;
-- `FlatUI-Core-0.5.65.zip` holds the core alone;
-- a zip for each part, such as `FlatUI_Bags-0.5.65.zip`, holds that part alone.
+- the zip named after the version, such as `FlatUI-0.5.66.zip`, holds the core and every part;
+- `FlatUI-Core-0.5.66.zip` holds the core alone;
+- a zip for each part, such as `FlatUI_Bags-0.5.66.zip`, holds that part alone.
 
 Do not take the "Source code" zip: it holds the whole project, not the add-on folders on their own.
 
@@ -120,6 +121,6 @@ The full list of changes is in the changelog: https://github.com/dismlx/flat-ui/
 
 ## Check that it works
 
-Type `/flatui status`. The first lines name the version and the profile in use, as "Flat UI 0.5.65" and "Profile: Default", and a line follows for each part of Flat UI. A line "Not installed:" names the parts whose add-ons are not loaded. If something looks wrong, see [Troubleshooting](Troubleshooting).
+Type `/flatui status`. The first lines name the version and the profile in use, as "Flat UI 0.5.66" and "Profile: Default", and a line follows for each part of Flat UI. A line "Not installed:" names the parts whose add-ons are not loaded. If something looks wrong, see [Troubleshooting](Troubleshooting).
 
 Next: [Getting started](Getting-started). Every setting, with its default, starts at [Settings: Look](Settings-Look).

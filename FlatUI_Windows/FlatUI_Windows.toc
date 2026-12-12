@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flat UI: Windows
 ## Notes: Flat game windows, the character sheet and the bag clean-up button.
-## Version: 0.5.65
+## Version: 0.5.66
 ## Author: dismlx
 ## X-License: MIT
 ## Dependencies: FlatUI

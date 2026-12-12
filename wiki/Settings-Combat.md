@@ -1,8 +1,8 @@
-Every setting of the **Combat** group of the options window, 426 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
+Every setting of the **Combat** group of the options window, 443 in all, with its default in a new profile, which is how **Jon Default** has it. The guide is [Combat](Combat) and [Combat text](Combat-text).
 
-Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Shaman](#shaman) · [Warrior](#warrior) · [Enemy cooldowns](#enemy-cooldowns) · [Combat text](#combat-text)
+Pages: [Cooldowns](#cooldowns) · [Trackers](#trackers) · [Defensives on you](#defensives-on-you) · [Absorb shields](#absorb-shields) · [Charges](#charges) · [Warlock](#warlock) · [Shaman](#shaman) · [Warrior](#warrior) · [Enemy cooldowns](#enemy-cooldowns) · [Boss alerts](#boss-alerts) · [Combat text](#combat-text)
 
-Made by `tools/dev/make_wiki.py` from Flat UI 0.5.65.
+Made by `tools/dev/make_wiki.py` from Flat UI 0.5.66.
 
 ## Cooldowns
 
@@ -679,6 +679,53 @@ Made by `tools/dev/make_wiki.py` from Flat UI 0.5.65.
 | **Flash when ready** | On | A white flash on the icon as its cooldown ends. |
 | **Sound** | Bell | The sound plays for your target and focus only. Picking one plays it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |
 | **Shortest cooldown that sounds** | 0 s | A cooldown shorter than this ends without the sound, so a Kick or a Pummel on your target stays quiet; the flash still shows. 0 sounds for every cooldown. |
+
+## Boss alerts
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Boss alerts** | On | Cast bars, large warnings and learned timers, only in boss fights. /flatui move places the bars and the warning, and /flatui test shows samples. |
+
+**Casts**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Cast bars** | On | A bar for each spell a boss casts, with its icon, name, caster and time left. The game hides most boss spells: a hidden one shows only as the game draws it, and with its time hidden its bar stays full. |
+| **Also adds on nameplates** | On | In a boss fight, also the casts of other enemies with a nameplate, such as Onyxia's guards. |
+| **Who it is aimed at** | On | The name of the caster's target under the bar, read as the cast starts and when the caster turns. A target the game hides shows only as the game draws it. Needs **Cast bars** on. |
+
+**Aimed at you**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Big warning when it is aimed at you** | On | Turns the bar of a cast at you red and shows the spell's name in large letters while it lasts. While you tank the caster, only the bar turns red. When the game hides the target, both show only as the game draws them. |
+| **Sound when it is aimed at you** | Raid warning | Plays once for a cast at you, unless you tank the caster, and for a boss whisper. It never plays when the game hides the target. Picking one plays it. Choices: None, Spell alert, Chimes, Bell, Warhorn, Raid warning, Alarm, Whisper warning. |
+
+**Onyxia**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Deep Breath warning** | On | Deep Breath in large letters with a 5 second count, from Onyxia's emote or cast. When the game hides both, no warning shows. |
+| **Guards' Blast Nova** | On | Onyxia's two Lair Guards are named Guard 1 and Guard 2 in the order they first cast. Blast Nova and Ignite Weapon get their own colours and a short warning as each starts. A spell the game hides gets no colour or warning and shows only as the game draws it, as does the guard's name when the game also hides which enemy it is. |
+| **Fireball target** | On | Onyxia's casts show who they are aimed at, and a Fireball at you shows in large letters. A target the game hides shows only as the game draws it, and a Fireball the game hides shows in large letters only with Big warning when it is aimed at you. |
+| **Threat warning** | On | When your threat on Onyxia passes the tank's, a large warning says so, unless you tank. |
+
+**Timers**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Timers for what comes next** | On | Dimmer bars that count down to a boss's next spell, learned from your earlier pulls and kept for the account. For Onyxia they also count down to Threat cut, noted each time someone passes the tank's threat on her (a taunt or her taking off is not counted), to her Knock Away when the game names it, and to each guard's Blast Nova and Ignite Weapon while Guards' Blast Nova is on. The first pull of a boss has none. A spell the game hides starts no timer. /flatui bossalerts says what is learned. |
+
+**Look**
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Bar width** | 220 px |  |
+| **Bar height** | 18 px |  |
+| **Bar texture** | `default` |  |
+| **Most bars** | 5 | With more than this, the timers furthest off go first, then the oldest casts. Onyxia's timers for Deep Breath, Fireball, Threat cut, Knock Away and the guards go after the other timers. |
+| **Grow** | Down | Choices: Down, Up. |
+| **Warning size** | 28 px |  |
 
 ## Combat text
 

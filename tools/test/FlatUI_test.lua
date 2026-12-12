@@ -12168,7 +12168,7 @@ local function usable(W, row)
 end
 
 TOC.guard(function()
-	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.65" and TOC.SavedVariables == "FlatUIDB",
+	check("toc: interface, title, version, saved variable", TOC.Interface == "16001" and TOC.Title == "Flat UI" and TOC.Version == "0.5.66" and TOC.SavedVariables == "FlatUIDB",
 		tostring(TOC.Interface) .. " " .. tostring(TOC.Version))
 	local listed, missing, twice = {}, {}, {}
 	for _, file in ipairs(FILES) do
@@ -23476,7 +23476,9 @@ do local PROBES = {
 		"warrior.enabled", "warrior.panel", "warrior.lowTime", "warrior.size", "warrior.stanceMarks", "warrior.rage", "warrior.buttons", "warrior.stances", "warrior.shout",
 		"warrior.buttonSize",
 		"killflourish.enabled", "killflourish.shard", "killflourish.players", "killflourish.offTarget", "killflourish.skipGrey", "killflourish.size", "killflourish.sound", "unitframes.groupGame",
-		"unitframes.raidLayout"
+		"unitframes.raidLayout", "bossalerts.enabled", "bossalerts.casts", "bossalerts.plates", "bossalerts.aim", "bossalerts.aimWarn", "bossalerts.aimSound",
+		"bossalerts.breath", "bossalerts.guards", "bossalerts.fireball", "bossalerts.threat", "bossalerts.timers", "bossalerts.barWidth", "bossalerts.barHeight",
+		"bossalerts.barTexture", "bossalerts.most", "bossalerts.grow", "bossalerts.warnSize"
 	} }) do for _, path in ipairs(list) do
 		local row = assert(ROW[path], path)
 		local to, from, base, changed
@@ -28132,7 +28134,7 @@ TOC.guard(function()
 	W.flush()
 	local line = W.line("Windows")
 	local styled = tonumber(line:match("^Windows: on, (%d+) styled$"))
-	check("status: the module has a line of its own, after the cooldowns, counting what it styled", styled and styled > 100 and select(2, W.status():gsub("\n", "")) == #W.ns.StatusLines() - 1 and W.status():match("Cooldowns: on, %d+ styled\nTrackers: on, %d+ shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nWindows: on"), line)
+	check("status: the module has a line of its own, after the cooldowns, counting what it styled", styled and styled > 100 and select(2, W.status():gsub("\n", "")) == #W.ns.StatusLines() - 1 and W.status():match("Cooldowns: on, %d+ styled\nTrackers: on, %d+ shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nBoss alerts: on\nWindows: on"), line)
 	W.change("windows.enabled", false)
 	check("status: off", W.line("Windows") == "Windows: off")
 	W.change("windows.enabled", true)
@@ -36556,9 +36558,9 @@ TOC.guard(function()
 
 	TOC.guard(function()
 		local W = cdViewerWorld(nil, { SP.KIDNEY, SP.BLIND })
-		check("status: Cooldowns after Cast bars and before Windows, counting the icons and the manager's items", W.status():match("Cast bars: on, %d+ styled\n.-Cooldowns: on, 7 styled\nTrackers: on, 0 shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nWindows: on") ~= nil, W.status())
+		check("status: Cooldowns after Cast bars and before Windows, counting the icons and the manager's items", W.status():match("Cast bars: on, %d+ styled\n.-Cooldowns: on, 7 styled\nTrackers: on, 0 shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nBoss alerts: on\nWindows: on") ~= nil, W.status())
 		W.change("cooldowns.enabled", false)
-		check("status: off", W.status():match("Cast bars: on, %d+ styled\n.-Cooldowns: off\nTrackers: on, 0 shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nWindows: on") ~= nil)
+		check("status: off", W.status():match("Cast bars: on, %d+ styled\n.-Cooldowns: off\nTrackers: on, 0 shown\nDefensives on you: on\nAbsorb shields: on\n.-Charges: on\n.-Party cooldowns: on\nEnemy cooldowns: on\nBoss alerts: on\nWindows: on") ~= nil)
 		W.change("cooldowns.enabled", true)
 		W.sp.secretTimes = true
 		local P = newWorld()
@@ -42114,7 +42116,7 @@ end
 local function outText(W)
 	return table.concat(W.out, "\n")
 end
-local OWN_BOXES = 11
+local OWN_BOXES = 13
 local IDLE_RUNNERS = { CastTime = true, Absorbs = true, Charges = true, HitTable = true, GearButton = true, TrinketQueueButtons = true }
 local function idleRunner(f)
 	local info = debug.getinfo(f.scripts.OnUpdate, "S")
@@ -42380,7 +42382,7 @@ TOC.guard(function()
 	local W = mw({ layout = { missing = { ZoneTextFrame = true, UIWidgetTopCenterContainerFrame = true } }, saved = opt({ ["tooltip.enabled"] = true, ["tooltip.mode"] = "fixed" }) })
 	check("handles: none before the mover mode is opened", #W.handles() == 0)
 	W.slash("move")
-	check("handles: the handles of the frames that exist are shown", table.concat(W.shownHandles(), ",") == "Absorb shields,Alerts,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Minimap,Pet cast bar,Ping bar,Player frame,Proc art,Reload notice,Tooltip,Trinket queue", table.concat(W.shownHandles(), ","))
+	check("handles: the handles of the frames that exist are shown", table.concat(W.shownHandles(), ",") == "Absorb shields,Alerts,Boss alerts: cast bars,Boss alerts: warning,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Minimap,Pet cast bar,Ping bar,Player frame,Proc art,Reload notice,Tooltip,Trinket queue", table.concat(W.shownHandles(), ","))
 	check("handles: the bar is shown with its title and buttons", W.textFrame("Movers") ~= nil and W.textFrame("Pick a frame") ~= nil and W.textFrame("Reset all") ~= nil and W.textFrame("Done") ~= nil)
 	check("handles: a frame that does not exist has none", W.handle("Zone text") == nil and W.handle("Top widgets") == nil)
 	check("handles: a window has none while it is closed", W.handle("Character") == nil and W.handle("Quest") == nil)
@@ -42409,7 +42411,7 @@ TOC.guard(function()
 		return #W.shownHandles() == 0 and not W.textFrame("Movers").shown
 	end)())
 	W.slash("move")
-	check("handles: the slash command opens them again, without a second set of frames", #W.handles() == 22 and #W.shownHandles() == 20, #W.handles() .. " " .. #W.shownHandles())
+	check("handles: the slash command opens them again, without a second set of frames", #W.handles() == 24 and #W.shownHandles() == 22, #W.handles() .. " " .. #W.shownHandles())
 	W.slash("move")
 	check("handles: and closes them", #W.shownHandles() == 0)
 	check("handles: no violation", allClean(W), problems(W))
@@ -46537,7 +46539,7 @@ TOC.guard(function()
 	local W = mw()
 	W.slash("move")
 	check("list: the frames behind Subzone text and Event toasts exist and have no handle, since what they show is placed by other frames", W.env.SubZoneTextFrame ~= nil and W.env.EventToastManagerFrame ~= nil
-		and W.handle("Subzone text") == nil and W.handle("Event toasts") == nil and table.concat(W.shownHandles(), ",") == "Absorb shields,Alerts,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Minimap,Pet cast bar,Ping bar,Player frame,Proc art,Reload notice,Top widgets,Trinket queue,Zone text", table.concat(W.shownHandles(), ","))
+		and W.handle("Subzone text") == nil and W.handle("Event toasts") == nil and table.concat(W.shownHandles(), ",") == "Absorb shields,Alerts,Boss alerts: cast bars,Boss alerts: warning,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Minimap,Pet cast bar,Ping bar,Player frame,Proc art,Reload notice,Top widgets,Trinket queue,Zone text", table.concat(W.shownHandles(), ","))
 	W.drag("Alerts", 1000, 500)
 	W.keys.ctrl = true
 	W.wheel("Alerts", 1)
@@ -46562,7 +46564,7 @@ end)
 TOC.guard(function()
 	local W = tw({ ["tooltip.mode"] = "cursor" })
 	W.slash("move")
-	check("tooltip handle: none while the tooltip follows the cursor", W.handle("Tooltip") == nil and table.concat(W.shownHandles(), ",") == "Absorb shields,Alerts,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Minimap,Pet cast bar,Ping bar,Player frame,Proc art,Reload notice,Top widgets,Trinket queue,Zone text", table.concat(W.shownHandles(), ","))
+	check("tooltip handle: none while the tooltip follows the cursor", W.handle("Tooltip") == nil and table.concat(W.shownHandles(), ",") == "Absorb shields,Alerts,Boss alerts: cast bars,Boss alerts: warning,Buffs,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Flat UI bags,Flat UI bank,Gear comparison,Hit table,Lava tick timer,Loot rolls,Minimap,Pet cast bar,Ping bar,Player frame,Proc art,Reload notice,Top widgets,Trinket queue,Zone text", table.concat(W.shownHandles(), ","))
 	W.change("tooltip.mode", "Fixed")
 	W.run(0.25)
 	check("tooltip handle: it appears within a quarter of a second of choosing Fixed, over the box of Edit Mode", W.handle("Tooltip") ~= nil and W.handle("Tooltip").shown
@@ -61221,7 +61223,7 @@ TOC.guard(function()
 		"SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame", "ObjectiveTrackerFrame", "LootFrame", "GameTooltipDefaultContainer", "EncounterBar",
 		"ExtraAbilityContainer", "TalkingHeadFrame", "DurabilityFrame", "MirrorTimerContainer", "VehicleSeatIndicator", "ArcheologyDigsiteProgressBar", "EssentialCooldownViewer",
 		"UtilityCooldownViewer", "BuffIconCooldownViewer", "BuffBarCooldownViewer", "DamageMeter", "RaidWarningFrame", "LossOfControlFrame" }
-	local LABELS = "Action bar 2,Action bar 3,Action bar 4,Action bar 5,Action bar 6,Action bar 7,Action bar 8,Alerts,Archaeology bar,Bag bar,Boss frames,Buffs,Cast bar,Chat,Damage meter,Debuffs,"
+	local LABELS = "Action bar 2,Action bar 3,Action bar 4,Action bar 5,Action bar 6,Action bar 7,Action bar 8,Alerts,Archaeology bar,Bag bar,Boss alerts: cast bars,Boss alerts: warning,Boss frames,Buffs,Cast bar,Chat,Damage meter,Debuffs,"
 		.. "Durability,Encounter bar,Enemy cooldowns: focus,Enemy cooldowns: target,Error text,Essential cooldowns,Game's experience bar,External defensives,Extra abilities,Focus frame,Group finder,Leave vehicle button,Loot window,Main action bar,"
 		.. "Main hand swing timer,Micro menu,Minimap,Objective tracker,Off hand swing timer,Party frames,Personal resource display,Pet bar,Pet cast bar,Pet frame,Player frame,Possess bar,Raid frames,Raid warning,"
 		.. "Ranged swing timer,Game's second status bar,Stance bar,Talking head,Target frame,Timer bars,Top widgets,Totem bar,Tracked buff bars,Tracked buffs,Tooltip,Utility cooldowns,Vehicle seats,Zone text,"
@@ -67680,7 +67682,7 @@ function PT.runBuild()
 		local W = PT.open()
 		local GROUPS = { { "Look", { "Flat UI", "Fonts" } }, { "Frames and bars", { "Unit frames", "Nameplates", "Cast bars", "Personal resource display", "Swing timers" } },
 			{ "Action bars", { "Action bars", "Bar block", "Class and item bars" } },
-			{ "Combat", { "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Warlock", "Enemy cooldowns", "Combat text" } },
+			{ "Combat", { "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Warlock", "Enemy cooldowns", "Boss alerts", "Combat text" } },
 			{ "Group", { "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar" } },
 			{ "Character and gear", { "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue" } },
 			{ "HUD", { "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels" } },
@@ -69229,7 +69231,7 @@ function PT.runSearchProfiles()
 				end
 			end
 		end
-		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1958 and lost == 0,
+		check("arrival: every setting opened from Search, Home, What's new or a drawing flashes on its page, module switches and chips too", count == 1975 and lost == 0,
 			count .. " " .. lost .. " " .. joined(failed))
 		clean(W, "search go to")
 		PT.ns = nil
@@ -69749,7 +69751,7 @@ function PT.runSearchProfiles()
 		end
 		check("new: Show me sits left of Go to, and a row not used now, as the warlock rows for another class, has none", shows == 18 and beside and overs == 5 and not covered
 			and #PT.byText(V, "Show me") == 18, shows .. " " .. overs)
-		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 1, tostring(clear) .. " " .. plays)
+		check("new: Show me covers no other control of its row, and a sound choice keeps Play alone", clear and plays == 2, tostring(clear) .. " " .. plays)
 		local ground = K.row("Ground markers  New", true)
 		PT.press(V, PT.control(ground))
 		local tools = K.row("Show the group tools")
@@ -69850,8 +69852,8 @@ function PT.runSearchProfiles()
 			end
 			if data[index + 1] and not ns.WhatsNew.Newer(section.version, data[index + 1].version) then ordered = false end
 		end
-		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, windows.palette is in 0.5.60 and general.selfSparkle in 0.5.64",
-			allSettings and ordered and #data == 6 and has("0.5.60", "windows.palette") and has("0.5.64", "general.selfSparkle") and not has("0.5.64", "windows.palette"), joined(versions))
+		check("new: every rows path of ns.WhatsNewData is a setting, the versions are those of the notes in order, general.selfSparkle is in 0.5.64 and bossalerts.enabled in 0.5.66",
+			allSettings and ordered and #data == 6 and has("0.5.64", "general.selfSparkle") and has("0.5.66", "bossalerts.enabled") and not has("0.5.66", "general.selfSparkle"), joined(versions))
 		PT.keepNew(W, PT.NEW_KEPT)
 
 		ns.OpenPanel()
@@ -69887,7 +69889,7 @@ function PT.runSearchProfiles()
 		PT.type(box, "#new")
 		local batch, updated, seen = {}, {}, {}
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" or section.version == "0.5.64" or section.version == "0.5.65" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" or section.version == "0.5.64" or section.version == "0.5.65" or section.version == "0.5.66" then
 				for _, path in ipairs(section.rows) do
 					if ns.RowShown(path) then batch[path] = true end
 				end
@@ -69905,7 +69907,7 @@ function PT.runSearchProfiles()
 			end
 		end
 		for _, section in ipairs(data) do
-			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" or section.version == "0.5.64" or section.version == "0.5.65" then
+			if section.version == "0.5.52" or section.version == "0.5.53" or section.version == "0.5.54" or section.version == "0.5.55" or section.version == "0.5.56" or section.version == "0.5.57" or section.version == "0.5.58" or section.version == "0.5.59" or section.version == "0.5.60" or section.version == "0.5.61" or section.version == "0.5.62" or section.version == "0.5.63" or section.version == "0.5.64" or section.version == "0.5.65" or section.version == "0.5.66" then
 				for _, line in ipairs(section.lines) do
 					local path = ns.WhatsNew.RowOfLine(line)
 					if path and not batch[path] and not seen[path] and ns.RowShown(path) then
@@ -69922,7 +69924,7 @@ function PT.runSearchProfiles()
 		local found = {}
 		for _, text in ipairs(PT.found(W)) do found[#found + 1] = (text:gsub("  New$", "")) end
 		local head = ("%d new and %d updated settings since 0.5.51"):format(count, #updated)
-		check("new: #new lists the batch grouped by page, then Updated settings", count == 141 and joined(found) == joined(wanted) and PT.title(W) == "Search"
+		check("new: #new lists the batch grouped by page, then Updated settings", count == 157 and joined(found) == joined(wanted) and PT.title(W) == "Search"
 			and #PT.byText(W, head) == 1 and #PT.byText(W, "Updated settings") == 1, joined(found) .. " | " .. head)
 		local function old55()
 			return { version = "0.5.55", rows = {}, lines = {
@@ -70104,7 +70106,7 @@ function PT.runSearchProfiles()
 		PT.goPage(O, "chatText")
 		local noTag = PT.row(O, "Colour by who is speaking") ~= nil and not tagged(O, "Colour by who is speaking")
 		PT.go(O, "Home")
-		local noLink = #PT.byText(O, "103 new settings") == 0
+		local noLink = #PT.byText(O, "109 new settings") == 0 and ons.PanelNew.homeLink ~= nil and not PT.shown(O, O.rawOf[ons.PanelNew.homeLink])
 		PT.type(PT.searchBox(O), "#new")
 		check("new: Mark new settings Off hides every New, the Home link and the peek, is kept in FlatUIDB.panel and in no profile, and #new still lists the rows",
 			marks ~= nil and offStored and noTag and noLink and #PT.shownRows(O) > 16 and ons.PanelNew.Count() == 0, tostring(O.env.FlatUIDB.panel.newMarks))
@@ -70115,9 +70117,9 @@ function PT.runSearchProfiles()
 		local hns = H.ns
 		hns.OpenPanel()
 		PT.go(H, "Home")
-		local link = PT.byText(H, "93 new settings")[1]
+		local link = PT.byText(H, "109 new settings")[1]
 		PT.press(H, link)
-		check("new: Home shows 93 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
+		check("new: Home shows 109 new settings beside What's new, and its click opens #new", link ~= nil and PT.title(H) == "Search" and PT.searchBox(H).editText == "#new")
 		H.out = {}
 		clean(H, "new settings, home link")
 
@@ -72815,7 +72817,7 @@ function PT.runSetup()
 		for number, step in ipairs(steps) do
 			if step.built then built[#built + 1] = number end
 		end
-		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 77 and rows == 1955 and doubled == 0 and unknown == 0 and missing == 0,
+		check("setup: SetupSteps.lua has 75 steps and every setting of Config.lua in one of them, and none that is not a setting", #steps == 78 and rows == 1972 and doubled == 0 and unknown == 0 and missing == 0,
 			#steps .. " " .. rows .. " " .. doubled .. " " .. unknown .. " " .. missing)
 		check("setup: 58 of the steps are built, Look, Nameplates, Action buttons, the unit frames, cast bars, hud, windows, chat, trackers and movers among them", #built == 58 and built[1] == 1 and built[#built] == 62
 			and steps[1].title == "Borders and backgrounds" and steps[2].title == "Bar texture and colours" and #steps[1].rows == 6 and #steps[2].rows == 21, #built .. " " .. #steps[2].rows)
@@ -72984,7 +72986,7 @@ function PT.runSetup()
 			end
 			return frame
 		end
-		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.60" } }) do
+		for _, pair in ipairs({ { "GearWindowToggle" }, { "GearSearchToggle" }, { "TrinketWindowOpen", 13 }, { "QuestLinesOpen" }, { "OpenWhatsNew", "0.5.62" } }) do
 			pcall(W.ns[pair[1]], pair[2])
 		end
 		W.flush()
@@ -73014,7 +73016,7 @@ function PT.runSetup()
 		for _, fs in ipairs(titles) do
 			words[#words + 1] = tostring(fs.text) .. (TOC.wrgb(fs.textColour) == "0.541,0.529,0.573" and " grey" or "")
 		end
-		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.60",
+		check("own titles: Flat: those windows have their own titles and colours back", table.concat(words, "|") == "Gear comparison|Item finder|Trinket queue|Quest lines|What's new in Flat UI 0.5.62",
 			table.concat(words, "|"))
 		check("own titles: no error or violation in those windows through both themes", #W.errors == 0 and #W.violations == 0, table.concat(W.errors, "|"))
 	end)
@@ -75987,11 +75989,11 @@ function PT.runNav()
 	local clean, joined, need = PT.clean, PT.joined, PT.need
 	local N = {}
 	N.keys = { "general", "fonts", "unitframes", "nameplates", "castbars", "resource", "swing", "actionbars", "barblock", "blocks", "cooldowns", "trackers", "defensives", "absorbs",
-		"charges", "warlock", "shaman", "warrior", "enemycd", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "questlines", "consumables",
+		"charges", "warlock", "shaman", "warrior", "enemycd", "bossalerts", "combattext", "partycd", "threat", "healermana", "grouptools", "pingbar", "trinkets", "hud", "datapanels", "chat", "windows", "bags", "errands", "questlines", "consumables",
 		"consumebar", "mount", "movers", "fade", "hide", "tooltip" }
 	N.names = { "Home", "Flat UI setup", "Profiles", "Move frames", "Look", "Flat UI", "Fonts", "Frames and bars", "Unit frames", "Nameplates", "Cast bars", "Personal resource display",
 		"Swing timers", "Action bars", "Action bars", "Bar block", "Class and item bars", "Combat", "Cooldowns", "Trackers", "Defensives on you", "Absorb shields", "Charges", "Warlock",
-		"Shaman", "Warrior", "Enemy cooldowns", "Combat text", "Group", "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar", "Character and gear", "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue",
+		"Shaman", "Warrior", "Enemy cooldowns", "Boss alerts", "Combat text", "Group", "Party cooldowns", "Threat list", "Healer mana", "Group tools", "Ping bar", "Character and gear", "Gear comparison", "Spell tooltips", "Hit table", "Trinket queue",
 		"HUD", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers", "Experience and menu bars", "Data panels", "Chat and windows", "Chat", "Tooltips", "Windows",
 		"Bags and items", "Bags", "Item slots", "Helpers", "Errands", "Quest lines", "Drink and health macros", "Consumables bar", "Mount key", "World and cursor", "Layout", "Movers", "Fading", "Hidden frames",
 		"Tooltip position" }
@@ -76138,8 +76140,8 @@ function PT.runNav()
 		local W = PT.world({ firstStart = true })
 		local ns = W.ns
 		ns.OpenPanel()
-		local subtitle = ("%d of 40 modules on"):format(N.on(ns))
-		check("window nav: the first time the window opens on Home, and says how many of the 40 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
+		local subtitle = ("%d of 41 modules on"):format(N.on(ns))
+		check("window nav: the first time the window opens on Home, and says how many of the 41 modules are on", PT.title(W) == "Home" and N.count(W, subtitle) == 1 and PT.button(W, "Reset page") == nil
 			and (W.env.FlatUIDB.panel == nil or W.env.FlatUIDB.panel.page == nil), subtitle .. " " .. tostring(PT.title(W)))
 		PT.go(W, "Nameplates")
 		check("window nav: a page chosen is kept in FlatUIDB.panel and in no profile", W.env.FlatUIDB.panel.page == "nameplates" and W.env.FlatUIDB.profiles[ns.Profile()].options.page == nil)
@@ -76346,14 +76348,14 @@ function PT.runNav()
 		for _, text in ipairs(N.texts(W)) do
 			if text == "Defaults" or text:find("^%d+ changed$") then states = states + 1 end
 		end
-		check("window nav: 40 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 40 and N.has(W, ("%d on"):format(N.on(ns))), states)
+		check("window nav: 41 tiles each say Defaults or how many of their settings changed, and the section says how many modules are on", states == 41 and N.has(W, ("%d on"):format(N.on(ns))), states)
 		check("window nav: Flat UI and Swing timers are at their defaults", N.state(W, "Flat UI") == "Defaults" and N.state(W, "Swing timers") == "Defaults")
 		local tile = N.tile(W, "Nameplates")
 		local switch = N.switchOf(W, tile)
 		check("window nav: a tile has the icon, the name, the state and the switch of the module; Flat UI has none", tile ~= nil and switch ~= nil and N.track(switch) == "9a9cf0" and N.switchOf(W, N.tile(W, "Flat UI")) == nil)
 		PT.press(W, switch)
 		check("window nav: the switch of a tile turns the module off, and Home says one module fewer", ns.Get("nameplates.enabled") == false and N.track(switch) == "353a31"
-			and N.has(W, ("%d of 40 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
+			and N.has(W, ("%d of 41 modules on"):format(N.on(ns))) and N.chip(W, "Nameplates") == "Off", tostring(ns.Get("nameplates.enabled")))
 		PT.press(W, switch)
 		ns.Set("swing.enabled", false)
 		ns.Set("general.thickness", 2)
@@ -76573,7 +76575,7 @@ function PT.runNav()
 		for _, key in ipairs({ "home", "setup", "profiles", "chevron", "check", "search", "close", "reset", "eye", "more" }) do
 			if ns.PanelNav.CELLS[key] == nil then missing[#missing + 1] = key end
 		end
-		check("window nav: the 40 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
+		check("window nav: the 41 modules, Home, setup, Profiles and the glyphs each have a cell in the 8 by 8 atlas, and the 40 cells drawn are all in use", count == 40 and high == 39 and #missing == 0, count .. " " .. high .. " " .. joined(missing))
 		local texture = PT.window(W):CreateTexture(nil, "ARTWORK", nil, 0)
 		ns.PanelNav.Cell(texture, "home")
 		local tc = W.rawOf[texture].texCoord
@@ -76698,7 +76700,7 @@ function PT.runTabs()
 			local got = joined(PT.tabTexts(W))
 			if got ~= item[2] then bad[#bad + 1] = item[1] .. ": " .. got end
 		end
-		local plain = { "Fonts", "Swing timers", "Bar block", "Class and item bars", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns", "Party cooldowns", "Threat list",
+		local plain = { "Fonts", "Swing timers", "Bar block", "Class and item bars", "Defensives on you", "Absorb shields", "Charges", "Enemy cooldowns", "Boss alerts", "Party cooldowns", "Threat list",
 			"Healer mana", "Group tools", "Ping bar", "Spell tooltips", "Hit table", "Trinket queue", "Minimap", "Buffs and debuffs", "Quests and loot", "Messages and timers",
 			"Experience and menu bars", "Data panels", "Bags", "Item slots", "Quest lines", "Drink and health macros", "Consumables bar", "Mount key", "Movers", "Fading",
 			"Hidden frames", "Tooltip position" }
@@ -76707,7 +76709,7 @@ function PT.runTabs()
 			if PT.title(W) ~= name then bad[#bad + 1] = name .. " is not open" end
 			if #PT.tabTexts(W) ~= 0 then bad[#bad + 1] = name .. " has tabs: " .. joined(PT.tabTexts(W)) end
 		end
-		check("window tabs: the 47 child pages are the tabs of sixteen modules, in the order of the design, and the other 32 pages have none", children == 47 and #plain == 32 and #bad == 0, children .. " " .. joined(bad))
+		check("window tabs: the 47 child pages are the tabs of sixteen modules, in the order of the design, and the other 33 pages have none", children == 47 and #plain == 33 and #bad == 0, children .. " " .. joined(bad))
 		PT.go(W, "Nameplates")
 		PT.go(W, "Health bar")
 		check("window tabs: a tab shows under the title of its module, and the sidebar lists the module and no tab", PT.title(W) == "Nameplates" and PT.page(W, "Health bar") == nil
@@ -78861,7 +78863,7 @@ TOC.guard(function()
 	for _, f in ipairs(W.handles()) do
 		buttonIsHandle = buttonIsHandle or f == b or f == box(W, "Buffs")
 	end
-	check("centre: a button is not a handle", #W.handles() == 21 and W.handle("Buffs") ~= nil and not buttonIsHandle, #W.handles())
+	check("centre: a button is not a handle", #W.handles() == 23 and W.handle("Buffs") ~= nil and not buttonIsHandle, #W.handles())
 	local was = pts(W, W.env.BuffFrame)
 	check("centre: before the click the frame is at the right of the screen", rectIs(W, "BuffFrame", 1420, 1010, 300, 60), rectText(W, "BuffFrame"))
 	click(b)
@@ -79991,7 +79993,7 @@ TOC.guard(function()
 	TOC.guard(function()
 		local W = TK.up({ list = { TK.shield() } })
 		check("trackers: the module is registered after the cooldowns, with its page, and counts what it shows", has(W.status(), "\nCooldowns: on, 0 styled\nTrackers: on, 1 shown\nDefensives on you: on\n")
-			and has(W.status(), "\nParty cooldowns: on\nEnemy cooldowns: on\nWindows:"), W.status())
+			and has(W.status(), "\nParty cooldowns: on\nEnemy cooldowns: on\nBoss alerts: on\nWindows:"), W.status())
 		check("trackers merge: CooldownLooks.lua loads right after Cooldowns.lua and TrackerSlots.lua two files after Trackers.lua; ClassData.lua is a core file, so it loads before every module addon; FlatUI_ActionBars, which holds ButtonStates.lua, loads before FlatUI_Cooldowns, and FlatUI_Cooldowns before FlatUI_Trackers; FlatUI_Bags lists FlatUI_Windows as an optional dependency, so FlatUI_Windows loads before FlatUI_Bags, and both before FlatUI_Cooldowns; the modules keep the order cooldowns, trackers, windows", (function()
 			local at, addon = {}, {}
 			for i, name in ipairs(FILES) do
@@ -90765,7 +90767,7 @@ TOC.guard(function()
 		local D = K.ns.DefensivesModule
 		local bags = addon["FlatUI_Bags"]
 		local order = table.concat(K.ns.MODULE_ORDER, ",")
-		return order:find("trackers,defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and TOC.core[at["CooldownData.lua"]] == "CooldownData.lua" and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
+		return order:find("trackers,defensives,absorbs,charges,partycd,enemycd,bossalerts,windows", 1, true) ~= nil and TOC.core[at["CooldownData.lua"]] == "CooldownData.lua" and at["IconRow.lua"] == at["CooldownData.lua"] + 1 and at["Tracking.lua"] == at["IconRow.lua"] + 1
 			and TOC.core[at["Tracking.lua"]] == "Tracking.lua" and TOC.dirOf["TrackerSlots.lua"] == "FlatUI_Trackers" and at["TrackerSlots.lua"] > #TOC.core and TOC.dirOf["Defensives.lua"] == "FlatUI_DefensivesOnYou" and FILES[at["Defensives.lua"] - 1] == "../FlatUI_DefensivesOnYou/FlatUI_DefensivesOnYou.lua"
 			and at["Defensives.lua"] > #TOC.core and type(K.ns.Tracking) == "table" and upvalueOf(D.Start, "T") == K.ns.Tracking and type(K.ns.TestMode) == "table" and upvalueOf(D.Held, "TM") == K.ns.TestMode
 			and before(addon["FlatUI_DefensivesOnYou"], addon["FlatUI_Trackers"]) and before(at["Defensives.lua"], at["TrackerSlots.lua"]) and before(testAt.defensives, testAt.trackers) and TOC.dirOf["Windows.lua"] == "FlatUI_Windows"
@@ -92749,7 +92751,7 @@ TOC.guard(function()
 	W.change("partycd.iconBorder", true)
 	W.advance(1)
 	check("gap bars: partycd: and on again", R1.icons[1].outline.shown and R1.icons[1].outline.backdropOn and PC.ok(W), PC.why(W))
-	check("partycd: the status line is the module's name and its state while all is well", has(W.status(), "Defensives on you: on\nAbsorb shields: off\nCharges: off\nParty cooldowns: on\nEnemy cooldowns: on\nWindows") and not has(W.status(), "off in a raid group") and not has(W.status(), "hides party"), W.status())
+	check("partycd: the status line is the module's name and its state while all is well", has(W.status(), "Defensives on you: on\nAbsorb shields: off\nCharges: off\nParty cooldowns: on\nEnemy cooldowns: on\nBoss alerts: on\nWindows") and not has(W.status(), "off in a raid group") and not has(W.status(), "hides party"), W.status())
 	local t0 = W.now
 	PC.cast(W, "party1", 2139)
 	check("partycd: a cast of Counterspell darkens its icon at 60 percent, desaturated, and starts the sweep with the time left", (function()
@@ -92969,7 +92971,7 @@ TOC.guard(function()
 	end
 	check("partycd: a party of two makes exactly two rows, none for the hidden frames of party3 and party4", rows == 2 and PC.row(Two, PC.guid[1]) ~= nil and PC.row(Two, PC.guid[2]) ~= nil and PC.ok(Two), tostring(rows))
 	local N = PC.world({ group = false })
-	check("partycd: out of a group no row is made and the status has only the line with the module's state", next(PC.mod(N).assigned) == nil and has(N.status(), "Party cooldowns: on\nEnemy cooldowns: on\nWindows") and next(N.ns.Tracking.units) == nil and PC.ok(N), N.status())
+	check("partycd: out of a group no row is made and the status has only the line with the module's state", next(PC.mod(N).assigned) == nil and has(N.status(), "Party cooldowns: on\nEnemy cooldowns: on\nBoss alerts: on\nWindows") and next(N.ns.Tracking.units) == nil and PC.ok(N), N.status())
 	local Off = PC.world({ opts = { saved = { options = { ["partycd.enabled"] = false } } } })
 	check("partycd: with the page off no row is made, and nothing is listened to", next(PC.mod(Off).assigned) == nil and next(Off.ns.Tracking.units) == nil and has(Off.status(), "Party cooldowns: off") and PC.ok(Off), Off.status())
 	Off.change("partycd.enabled", true)
@@ -93018,7 +93020,7 @@ TOC.guard(function()
 		for i, entry in ipairs(upvalueOf(W.ns.TestMode.Register, "entries") or {}) do
 			testAt[entry.id] = i
 		end
-		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,absorbs,charges,partycd,enemycd,windows", 1, true) ~= nil and TOC.dirOf["PartyCooldowns.lua"] == "FlatUI_PartyCooldowns"
+		return table.concat(W.ns.MODULE_ORDER, ","):find("defensives,absorbs,charges,partycd,enemycd,bossalerts,windows", 1, true) ~= nil and TOC.dirOf["PartyCooldowns.lua"] == "FlatUI_PartyCooldowns"
 			and FILES[at["PartyCooldowns.lua"] - 1] == "../FlatUI_PartyCooldowns/FlatUI_PartyCooldowns.lua" and at["PartyCooldowns.lua"] > #TOC.core and type(W.ns.Tracking) == "table" and upvalueOf(W.ns.PartyRaidShown, "T") == W.ns.Tracking
 			and type(W.ns.TestMode) == "table" and upvalueOf(W.ns.PartyRaidShown, "TM") == W.ns.TestMode and TOC.dirOf["Defensives.lua"] == "FlatUI_DefensivesOnYou" and addon["FlatUI_DefensivesOnYou"] < addon["FlatUI_PartyCooldowns"]
 			and at["PartyCooldowns.lua"] > at["Defensives.lua"] and testAt.defensives ~= nil and testAt.partycd == testAt.defensives + 1 and W.setting("partycd.side") ~= nil
@@ -94179,7 +94181,7 @@ TOC.guard(function()
 	local ONLY = { opts = { saved = { options = { ["enemycd.place"] = "plates" } } } }
 	local W = EC.world(ONLY)
 	local mage, unit = EC.enemy(W, 1, { class = "MAGE" })
-	check("enemycd: when the game lets enemy casts through the status has the module's line only", has(W.status(), "Enemy cooldowns: on\nWindows") and not has(W.status(), "Enemy cooldowns: the game hides"), W.status())
+	check("enemycd: when the game lets enemy casts through the status has the module's line only", has(W.status(), "Enemy cooldowns: on\nBoss alerts: on\nWindows") and not has(W.status(), "Enemy cooldowns: the game hides"), W.status())
 	W.au.castsHidden = true
 	check("enemycd: where the game hides enemy casts the status says so in one line", count(W.status(), "Enemy cooldowns: the game hides enemy casts. Abilities with a buff are tracked while you are out of combat.") == 1, W.status())
 	W.beginFight()
@@ -94231,7 +94233,7 @@ TOC.guard(function()
 		for i, file in ipairs(FILES) do
 			at[TOC.base(file)] = i
 		end
-		return table.concat(W.ns.MODULE_ORDER, ","):find("partycd,enemycd,windows", 1, true) ~= nil and at["EnemyCooldowns.lua"] > at["PartyCooldowns.lua"] and W.setting("enemycd.size") ~= nil
+		return table.concat(W.ns.MODULE_ORDER, ","):find("partycd,enemycd,bossalerts,windows", 1, true) ~= nil and at["EnemyCooldowns.lua"] > at["PartyCooldowns.lua"] and W.setting("enemycd.size") ~= nil
 	end)())
 	check("enemycd: the page has the switch on, interrupts, defensives, breaks and wards on, mobility and offensive off, seconds and border on, 24 units", W.ns.Get("enemycd.enabled") == true and W.ns.Get("enemycd.interrupts") == true
 		and W.ns.Get("enemycd.defensives") == true and W.ns.Get("enemycd.breaks") == true and W.ns.Get("enemycd.wards") == true and W.ns.Get("enemycd.mobility") == false and W.ns.Get("enemycd.offensive") == false
